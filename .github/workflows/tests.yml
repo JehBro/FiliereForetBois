@@ -1,0 +1,42 @@
+# Vérifie chaque pull request : types et tests du noyau, tests du registre (D-0185).
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  noyau:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: noyau
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run verifier-types
+      - run: npm test
+
+  tests-du-registre-socle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: tests/socle
+      - run: npm run verifier-types
+        working-directory: tests/socle
+      # Seuls les fichiers des modules déjà construits sont lancés : les autres
+      # restent rouges (« pas encore construit ») jusqu'à leur pull request.
+      # Quand toute la couche C0 est construite, cette liste disparaît et
+      # « npm test » lance les 104 tests.
+      - run: npx vitest run src/argent.test.ts src/hasard.test.ts src/calendrier.test.ts src/noyau-pur.test.ts
+        working-directory: tests/socle
