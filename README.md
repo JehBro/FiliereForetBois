@@ -1,0 +1,27 @@
+# ForetBois
+
+Jeu de gestion de la filière forêt-bois. Code sous licence GNU AGPL v3 (voir `LICENSE`).
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `noyau/` | Noyau de simulation, pur et déterministe : il ne lit ni l'heure, ni le réseau, ni l'aléa de la plateforme. Il tourne à l'identique sur le serveur et dans les navigateurs. |
+| `tests/socle/` | Tests du socle écrits avant le code, repris du registre de spécification. On ne les modifie pas ; seul `src/branchement.ts` relie les tests au noyau. |
+| `REMONTEES.md` | Points de spécification à trancher, trouvés en construisant. |
+
+## Lancer les tests
+
+```
+cd noyau && npm install && npm test && npm run verifier-types
+cd tests/socle && npm install && npm test
+```
+
+
+## Règles d'écriture
+
+- Noms du métier en français, vocabulaire technique en anglais.
+- Les commentaires disent pourquoi et citent la décision appliquée (D-xxxx).
+- Aucun chiffre du jeu dans le code : tout paramètre vient du fichier de
+  paramètres. Un nombre autre que 0 et 1 porte sur sa ligne un commentaire
+  `// constante : <raison>` (unité, calendrier, constante d'un algorithme).
