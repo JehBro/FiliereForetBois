@@ -1,0 +1,40 @@
+# Tests du lot forêt qui restent rouges, en attente d'une décision du registre.
+# Chaque bloc cite la remontée qui le bloque (REMONTEES.md). Retirer les lignes quand la règle est construite.
+
+# R-2 : facteur de densité (le pas mensuel régulier en dépend)
+la production totale P avance selon sa courbe [R03-06, D-0121] sans gêne de densité, P avance comme la courbe pendant le mois, au facteur de densité près
+la production totale P avance selon sa courbe [R03-06, D-0121] l'âge avance du nombre de jours du mois
+la production totale P avance selon sa courbe [R03-06, D-0121] le sur-pied gagne exactement ce que P gagne quand rien ne meurt
+croissance proportionnelle aux jours du mois [D-0183] un mois de 28 jours pousse environ 28/31 d'un mois de 31 jours
+multiplicateurs de croissance [D-0176, D-0152 C1] une fertilité de 1,2 donne un accroissement 1,2 fois plus grand
+multiplicateurs de croissance [D-0176, D-0152 C1] un effet année de 0,9 donne un accroissement 0,9 fois plus petit
+facteur de densité [R03-14, D-0152 C2] vaut 1 au plafond
+facteur de densité [R03-14, D-0152 C2] vaut gain_densite_optimale à densite_optimale
+facteur de densité [R03-14, D-0152 C2] est maximal à densite_optimale
+facteur de densité [R03-14, D-0152 C2] décroît de densite_optimale jusqu'au plafond
+sous-densité [R03-06, D-0121] sous seuil_sous_densite × V(âge), la croissance de P ralentit
+sous-densité [R03-06, D-0121] plus la parcelle est clairsemée sous le seuil, moins P pousse
+plafond du sur-pied [R03-06, D-0124] sans éclaircie, le sur-pied ne dépasse pas V(âge) × facteur_densite_max
+plafond du sur-pied [R03-06, D-0124] l'excédent passe en mortalité, et P continue d'avancer
+plafond du sur-pied [R03-06, D-0124] cette mortalité retire d'abord dans les petites classes [D-0180, I-0060 D4]
+taillis [U-0061, R03-08] il repousse de souche, sans plantation : un an après la coupe, il a du volume
+pureté le pas mensuel ne modifie pas l'état reçu
+pureté les volumes restent des entiers à précision fixe [D-0136]
+
+# R-3 : loi de tirage de l'effet année
+effet année [D-0152 C1] même partie, même région, même année : même effet
+effet année [D-0152 C1] change d'une année à l'autre et d'une région à l'autre
+effet année [D-0152 C1] une autre partie a d'autres années
+effet année [D-0152 C1] sur 2 000 années, la moyenne est proche de 1 et l'écart-type proche de ecart_effet_annee
+effet année [D-0152 C1] un écart nul donne toujours 1
+
+# R-4 : croissance mensuelle en irrégulier
+accroissement par classe de capital [R03-09, D-0189] à 120 m³/ha (classe 100-149), le capital gagne environ 3,3 % en un an
+accroissement par classe de capital [R03-09, D-0189] à 30 m³/ha (classe sous 50), il gagne environ 7,1 % en un an
+accroissement par classe de capital [R03-09, D-0189] un capital plus fort pousse plus en volume mais moins en proportion
+accroissement par classe de capital [R03-09, D-0189] la croissance va dans les classes de la répartition de sa tranche [I-0060 D3]
+accroissement par classe de capital [R03-09, D-0189] un mois de 28 jours pousse environ 28/31 d'un mois de 31 jours [D-0183]
+
+# R-5 : éclaircie par le haut
+éclaircie [D-0121, I-0060 D5] par le haut : on ne touche pas à la plus petite classe
+
