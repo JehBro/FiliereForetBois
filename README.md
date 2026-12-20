@@ -17,8 +17,6 @@ cd noyau && npm install && npm test && npm run verifier-types
 cd tests/socle && npm install && npm test
 ```
 
-Dans `tests/socle`, les tests des modules pas encore construits échouent avec
-« pas encore construit » : c'est attendu tant que la couche C0 n'est pas terminée.
 
 ## Règles d'écriture
 

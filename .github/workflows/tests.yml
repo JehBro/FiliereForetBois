@@ -34,9 +34,5 @@ jobs:
         working-directory: tests/socle
       - run: npm run verifier-types
         working-directory: tests/socle
-      # Seuls les fichiers des modules déjà construits sont lancés : les autres
-      # restent rouges (« pas encore construit ») jusqu'à leur pull request.
-      # Quand toute la couche C0 est construite, cette liste disparaît et
-      # « npm test » lance les 104 tests.
-      - run: npx vitest run src/argent.test.ts src/hasard.test.ts src/calendrier.test.ts src/noyau-pur.test.ts
+      - run: npm test
         working-directory: tests/socle

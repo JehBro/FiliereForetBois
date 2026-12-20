@@ -15,8 +15,10 @@ const DECALAGE_PARIS_EN_HEURES = 1; // constante : UTC+1 fixe toute l'année, D-
 const MILLISECONDES_PAR_HEURE = 3_600_000; // constante : unité de temps
 const MILLISECONDES_PAR_JOUR_REEL = 86_400_000; // constante : unité de temps
 
-/** Position dans l'année de jeu commune à un instant réel (millisecondes UTC). */
-export function positionCommuneParis(instantUtcMs: number, parametres: Parametres): PositionCalendrier {
+// Jour de l'année de jeu commune à un instant réel (millisecondes UTC), avec
+// sa fraction : 0 au début de l'année, juste moins de 365 à sa fin. L'horloge
+// d'une partie en a besoin pour démarrer sans arrondi à la date commune.
+export function jourCommunFractionnaire(instantUtcMs: number, parametres: Parametres): number {
   if (!Number.isSafeInteger(instantUtcMs)) {
     throw new RangeError(`instant réel refusé : ${instantUtcMs}`);
   }
@@ -25,15 +27,27 @@ export function positionCommuneParis(instantUtcMs: number, parametres: Parametre
   if (lireBooleen(parametres, 'suivre_heure_ete')) {
     throw new Error('paramètre « suivre_heure_ete » : le jeu ne suit pas l\'heure d\'été (D-0131)');
   }
-  const anneesParJourReel = lireNombre(parametres, 'annees_de_jeu_par_jour_reel');
-  if (anneesParJourReel <= 0) {
-    throw new RangeError(`paramètre « annees_de_jeu_par_jour_reel » doit être positif : ${anneesParJourReel}`);
-  }
+  const dureeAnneeMs = dureeReelleDUneAnneeMs(lireNombre(parametres, 'annees_de_jeu_par_jour_reel'));
   const heureDebutAnneeParis = lireNombre(parametres, 'heure_paris_debut_annee');
-
-  const dureeAnneeMs = MILLISECONDES_PAR_JOUR_REEL / anneesParJourReel;
   const debutAnneeUtcMs = (heureDebutAnneeParis - DECALAGE_PARIS_EN_HEURES) * MILLISECONDES_PAR_HEURE;
   const ecouleDansLAnneeMs = moduloPositif(instantUtcMs - debutAnneeUtcMs, dureeAnneeMs);
-  const jourDansLAnnee = Math.floor((ecouleDansLAnneeMs * joursParAnnee()) / dureeAnneeMs);
-  return positionDansLAnnee(jourDansLAnnee);
+  return (ecouleDansLAnneeMs * joursParAnnee()) / dureeAnneeMs;
+}
+
+/** Position dans l'année de jeu commune à un instant réel (millisecondes UTC). */
+export function positionCommuneParis(instantUtcMs: number, parametres: Parametres): PositionCalendrier {
+  return positionDansLAnnee(Math.floor(jourCommunFractionnaire(instantUtcMs, parametres)));
+}
+
+// Durée réelle d'une année de jeu, à une vitesse donnée en années de jeu par jour réel.
+export function dureeReelleDUneAnneeMs(anneesParJourReel: number): number {
+  if (!(anneesParJourReel > 0)) {
+    throw new RangeError(`vitesse refusée : ${anneesParJourReel} (une vitesse positive est attendue)`);
+  }
+  return MILLISECONDES_PAR_JOUR_REEL / anneesParJourReel;
+}
+
+// Jours de jeu écoulés pendant une durée réelle, à une vitesse donnée (0 = pause).
+export function joursDeJeuPendant(dureeReelleMs: number, anneesParJourReel: number): number {
+  return (dureeReelleMs * anneesParJourReel * joursParAnnee()) / MILLISECONDES_PAR_JOUR_REEL;
 }
