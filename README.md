@@ -7,7 +7,9 @@ Jeu de gestion de la filière forêt-bois. Code sous licence GNU AGPL v3 (voir `
 | Dossier | Contenu |
 |---|---|
 | `noyau/` | Noyau de simulation, pur et déterministe : il ne lit ni l'heure, ni le réseau, ni l'aléa de la plateforme. Il tourne à l'identique sur le serveur et dans les navigateurs. |
-| `tests/socle/` | Tests du socle écrits avant le code, repris du registre de spécification. On ne les modifie pas ; seul `src/branchement.ts` relie les tests au noyau. |
+| `tests/socle/`, `tests/foret/` | Tests écrits avant le code, repris du registre de spécification. On ne les modifie pas ; seul `src/branchement.ts` relie les tests au noyau. |
+| `tests/foret/rouges-attendus.txt` | Tests encore rouges parce que leur règle attend une décision (voir `REMONTEES.md`). |
+| `ci/` | Script de la CI qui vérifie que seuls les rouges attendus échouent. |
 | `REMONTEES.md` | Points de spécification à trancher, trouvés en construisant. |
 
 ## Lancer les tests
@@ -15,6 +17,7 @@ Jeu de gestion de la filière forêt-bois. Code sous licence GNU AGPL v3 (voir `
 ```
 cd noyau && npm install && npm test && npm run verifier-types
 cd tests/socle && npm install && npm test
+cd tests/foret && npm install && node ../../ci/verifier-rouges-attendus.mjs . rouges-attendus.txt
 ```
 
 

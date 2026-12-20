@@ -36,3 +36,20 @@ jobs:
         working-directory: tests/socle
       - run: npm test
         working-directory: tests/socle
+
+  tests-du-registre-foret:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: tests/foret
+      - run: npm run verifier-types
+        working-directory: tests/foret
+      # Les règles en attente de décision (REMONTEES.md) gardent leurs tests
+      # rouges : le script vérifie que seuls ceux-là échouent.
+      - run: node ci/verifier-rouges-attendus.mjs tests/foret tests/foret/rouges-attendus.txt
