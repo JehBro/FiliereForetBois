@@ -1,7 +1,6 @@
 // Croissance de la forêt : courbes par âge et volume par classe de diamètre.
 //
-// Les éclaircies par le bas, par le haut et mixte attendent la remontée R-6
-// (calcul du diamètre moyen).
+// Les éclaircies sont dans eclaircie.ts.
 
 import { exponentielle, puissance } from '../calcul/fonctions';
 import { depuisM3ParHa, versM3ParHa, type VolumeParHa } from './grandeurs';
@@ -34,9 +33,6 @@ export interface EtatParcelleIrreguliere {
   volumeParClasse: VolumeParHa[];
   fertilite: number;
 }
-
-// D-0202 E1 : quatre types d'éclaircie ; par le bas est le type par défaut (E7).
-export type ModeEclaircie = 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte';
 
 // Lois d'un type de peuplement : toutes leurs valeurs sont des PARAMÈTRES.
 export interface LoisDuType {
@@ -127,30 +123,6 @@ function repartirEntier(volume: VolumeParHa, poids: number[]): VolumeParHa[] {
     dejaReparti = repartiCumule;
     return part;
   });
-}
-
-function verifierVolumeARetirer(etat: { volumeParClasse: VolumeParHa[] }, volume: VolumeParHa): void {
-  if (!Number.isSafeInteger(volume) || volume < 0) throw new RangeError(`volume à retirer refusé : ${volume}`);
-  if (volume > volumeSurPied(etat)) {
-    throw new RangeError(`volume à retirer (${volume}) supérieur au volume sur pied (${volumeSurPied(etat)})`);
-  }
-}
-
-// D-0121 : une éclaircie ne change pas la production totale P ; seul le sur-pied baisse.
-// D-0202 E2 : l'éclaircie systématique prélève la même part dans toutes les classes.
-// Les trois autres types reposent sur le diamètre moyen, dont le calcul attend la remontée R-6.
-export function eclaircir<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(
-  etat: E,
-  volume: VolumeParHa,
-  mode: ModeEclaircie,
-): { etat: E; preleveParClasse: VolumeParHa[] } {
-  verifierVolumeARetirer(etat, volume);
-  if (mode !== 'systematique') {
-    throw new Error(`éclaircie ${mode} : le calcul du diamètre moyen n'est pas tranché (remontée R-6)`);
-  }
-  const preleveParClasse = volume === 0 ? etat.volumeParClasse.map(() => 0) : repartirEntier(volume, etat.volumeParClasse);
-  const volumeParClasse = etat.volumeParClasse.map((v, classe) => v - preleveParClasse[classe]);
-  return { etat: { ...etat, volumeParClasse }, preleveParClasse };
 }
 
 // R03-15 : chaque année, la part tirée du sur-pied meurt ; D-0180 (I-0060 D4) :

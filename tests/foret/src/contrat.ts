@@ -81,6 +81,13 @@ export interface ResultatDePas<E> {
 /** Quatre types d'éclaircie (D-0202 E1) ; par le bas est le type par défaut (E7). */
 export type ModeEclaircie = 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte';
 
+export interface OptionsEclaircie {
+  /** `rapport_ve_v_cible`[type] (PARAMÈTRE, D-0203 F2). */
+  rapportCible: number;
+  /** Volume moyen d'un arbre de chaque classe, en m³ (I-0060 D1) : sert à compter les tiges. */
+  volumeMoyenArbreM3: number[];
+}
+
 export interface ModuleCroissance {
   volumeCourbe(courbe: CourbeParAge, ageAnnees: number): VolumeParHa;
   volumeSurPied(etat: { volumeParClasse: VolumeParHa[] }): VolumeParHa;
@@ -102,23 +109,19 @@ export interface ModuleCroissance {
     mois: { joursDuMois: number; effetAnnee: number },
   ): ResultatDePas<EtatParcelleIrreguliere>;
   /**
-   * Indice de la classe qui contient le diamètre moyen du peuplement. Les classes
-   * au-dessus représentent l'étage dominant, celles en dessous l'étage dominé
-   * (D-0202). Le mode de calcul du diamètre moyen n'est pas fixé par les tests.
-   */
-  classeDuDiametreMoyen(etat: { volumeParClasse: VolumeParHa[] }): number;
-  /**
-   * Éclaircie d'un volume donné : P ne change pas (D-0121), le type choisit les
-   * classes (D-0202). `partHautMixte` = PARAMÈTRE `part_haut_mixte`, utile en mixte.
-   * Un avertissement est rendu quand le volume demandé n'est pas disponible
-   * pour ce type (D-0202 E3).
+   * Éclaircie d'un volume donné (D-0203) : P ne change pas (D-0121) ; le
+   * prélèvement porte sur toutes les classes, avec une pondération monotone en
+   * diamètre réglée pour atteindre le rapport Ve/V cible. Ve/V = volume moyen
+   * d'une tige enlevée / volume moyen d'une tige avant l'éclaircie. Le rapport
+   * obtenu est rendu pour être affiché (F5) ; un avertissement est rendu si la
+   * cible est inaccessible (F4).
    */
   eclaircir<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(
     etat: E,
     volume: VolumeParHa,
     mode: ModeEclaircie,
-    options?: { partHautMixte: number },
-  ): { etat: E; preleveParClasse: VolumeParHa[]; avertissement?: string };
+    options: OptionsEclaircie,
+  ): { etat: E; preleveParClasse: VolumeParHa[]; rapportObtenu: number; avertissement?: string };
   /** Mortalité de fond de l'année, au taux déjà tiré pour cette parcelle (R03-15). */
   mortaliteDeFond<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(etat: E, tauxTire: number): ResultatDePas<E>;
   /** Coupe rase d'un taillis : l'âge repart de zéro, sans plantation (U-0061). */
