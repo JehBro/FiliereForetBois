@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   couperTaillisARas,
-  eclaircir,
   facteurDensite,
   mortaliteDeFond,
   pasMensuelIrregulier,
@@ -26,35 +25,6 @@ describe('grandeurs', () => {
 
   it('refuse un volume non fini', () => {
     expect(() => depuisM3ParHa(Number.NaN)).toThrow(RangeError);
-  });
-});
-
-describe('éclaircie', () => {
-  it('systématique : la somme retirée est exacte même quand les parts tombent mal', () => {
-    const etat = parcelle([7, 13, 29, 3, 1, 0, 0]);
-    const { preleveParClasse } = eclaircir(etat, 17, 'systematique');
-    expect(preleveParClasse.reduce((a, b) => a + b, 0)).toBe(17);
-    preleveParClasse.forEach((retire, classe) => expect(retire).toBeLessThanOrEqual(etat.volumeParClasse[classe]));
-  });
-
-  it('refuse de retirer plus que le sur-pied', () => {
-    expect(() => eclaircir(parcelle([10, 10, 0, 0, 0, 0, 0]), 21, 'systematique')).toThrow(RangeError);
-  });
-
-  it('les types fondés sur le diamètre moyen sont refusés tant que son calcul n\'est pas tranché', () => {
-    for (const mode of ['par_le_bas', 'par_le_haut', 'mixte'] as const) {
-      expect(() => eclaircir(parcelle([10, 10, 0, 0, 0, 0, 0]), 5, mode)).toThrow(/R-6/);
-    }
-  });
-
-  it('un volume nul ne retire rien', () => {
-    expect(eclaircir(parcelle([10, 10, 0, 0, 0, 0, 0]), 0, 'systematique').preleveParClasse).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  });
-
-  it('ne modifie pas l\'état reçu', () => {
-    const etat = parcelle([10, 10, 0, 0, 0, 0, 0]);
-    eclaircir(etat, 5, 'systematique');
-    expect(etat.volumeParClasse).toEqual([10, 10, 0, 0, 0, 0, 0]);
   });
 });
 

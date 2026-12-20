@@ -6,25 +6,10 @@
 import type { ModuleClimat, ModuleCroissance, ModuleGrandeurs } from './contrat';
 import * as climat from '../../../noyau/src/foret/climat';
 import * as croissance from '../../../noyau/src/foret/croissance';
+import * as eclaircie from '../../../noyau/src/foret/eclaircie';
 import * as grandeurs from '../../../noyau/src/foret/grandeurs';
-
-function nonConstruit<T extends object>(nomDuModule: string): T {
-  return new Proxy({} as T, {
-    get(_cible, fonction) {
-      return () => {
-        throw new Error(`${nomDuModule}.${String(fonction)} : pas encore construit`);
-      };
-    },
-  });
-}
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Climat: ModuleClimat = climat;
 
-// Le diamètre moyen attend une décision (REMONTEES.md, R-6) : ses tests et
-// ceux des éclaircies qui en dépendent restent rouges.
-const croissanceNonConstruite = nonConstruit<ModuleCroissance>('croissance');
-export const Croissance: ModuleCroissance = {
-  ...croissance,
-  classeDuDiametreMoyen: croissanceNonConstruite.classeDuDiametreMoyen,
-};
+export const Croissance: ModuleCroissance = { ...croissance, ...eclaircie };
