@@ -4,6 +4,7 @@
  * Tant qu'il ne l'est pas, ses tests échouent avec « pas encore construit ».
  */
 import type { ModuleClimat, ModuleCroissance, ModuleGrandeurs } from './contrat';
+import * as climat from '../../../noyau/src/foret/climat';
 import * as croissance from '../../../noyau/src/foret/croissance';
 import * as grandeurs from '../../../noyau/src/foret/grandeurs';
 
@@ -18,16 +19,12 @@ function nonConstruit<T extends object>(nomDuModule: string): T {
 }
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
+export const Climat: ModuleClimat = climat;
 
-// Le pas mensuel et le facteur de densité attendent des règles non tranchées
-// (REMONTEES.md, R-2 et R-4) : leurs tests restent rouges « pas encore construit ».
+// Le diamètre moyen attend une décision (REMONTEES.md, R-6) : ses tests et
+// ceux des éclaircies qui en dépendent restent rouges.
 const croissanceNonConstruite = nonConstruit<ModuleCroissance>('croissance');
 export const Croissance: ModuleCroissance = {
   ...croissance,
-  facteurDensite: croissanceNonConstruite.facteurDensite,
-  pasMensuelRegulier: croissanceNonConstruite.pasMensuelRegulier,
-  pasMensuelIrregulier: croissanceNonConstruite.pasMensuelIrregulier,
+  classeDuDiametreMoyen: croissanceNonConstruite.classeDuDiametreMoyen,
 };
-
-// L'effet année attend la loi de son tirage (REMONTEES.md, R-3).
-export const Climat = nonConstruit<ModuleClimat>('climat');

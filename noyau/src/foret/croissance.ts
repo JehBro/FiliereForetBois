@@ -1,7 +1,7 @@
 // Croissance de la forêt : courbes par âge et volume par classe de diamètre.
 //
-// Ce module ne contient que les règles tranchées. Le pas mensuel (régulier
-// et irrégulier) et le facteur de densité attendent les remontées R-2 et R-4.
+// Les éclaircies par le bas, par le haut et mixte attendent la remontée R-6
+// (calcul du diamètre moyen).
 
 import { exponentielle, puissance } from '../calcul/fonctions';
 import { depuisM3ParHa, versM3ParHa, type VolumeParHa } from './grandeurs';
@@ -35,12 +35,49 @@ export interface EtatParcelleIrreguliere {
   fertilite: number;
 }
 
-export type ModeEclaircie = 'par_le_bas' | 'par_le_haut' | 'selective';
+// D-0202 E1 : quatre types d'éclaircie ; par le bas est le type par défaut (E7).
+export type ModeEclaircie = 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte';
 
-export function volumeCourbe(courbe: CourbeParAge, ageAnnees: number): VolumeParHa {
+// Lois d'un type de peuplement : toutes leurs valeurs sont des PARAMÈTRES.
+export interface LoisDuType {
+  courbeSurPied: CourbeParAge;
+  courbeProductionTotale: CourbeParAge;
+  facteurDensiteMax: number; // D-0124
+  seuilSousDensite: number; // D-0121
+  densiteOptimale: number; // D-0152 C2
+  gainDensiteOptimale: number; // D-0152 C2
+  repartitionCroissance: TrancheDeRepartition[];
+}
+
+// Taux d'accroissement annuel d'une classe de capital (D-0189 T2).
+export interface TauxParCapital {
+  capitalMin: number;
+  taux: number;
+}
+
+// Ce qui change d'un mois à l'autre : sa longueur (D-0183) et l'effet année de la région (D-0152 C1).
+export interface MoisDeCroissance {
+  joursDuMois: number;
+  effetAnnee: number;
+}
+
+export interface ResultatDePas<E> {
+  etat: E;
+  // Volume mort pendant le pas (auto-éclaircie au plafond), versé au bois mort (D-0152).
+  mortalite: VolumeParHa;
+}
+
+const JOURS_PAR_AN = 365; // constante : année de jeu de 365 jours, D-0183
+
+// Valeur de la courbe en m³/ha, sans arrondi : sert aux différences d'un mois à l'autre.
+function valeurCourbeM3(courbe: CourbeParAge, ageAnnees: number): number {
   if (!Number.isFinite(ageAnnees) || ageAnnees < 0) throw new RangeError(`âge refusé : ${ageAnnees}`);
   const avancement = 1 - exponentielle(-courbe.k * ageAnnees);
-  return depuisM3ParHa(courbe.A * puissance(avancement, courbe.c));
+  return courbe.A * puissance(avancement, courbe.c);
+}
+
+export function volumeCourbe(courbe: CourbeParAge, ageAnnees: number): VolumeParHa {
+  return depuisM3ParHa(valeurCourbeM3(courbe, ageAnnees));
 }
 
 export function volumeSurPied(etat: { volumeParClasse: VolumeParHa[] }): VolumeParHa {
@@ -65,7 +102,7 @@ export function repartitionA(reference: number, tranches: TrancheDeRepartition[]
   return avant.parts.map((part, classe) => part + (apres.parts[classe] - part) * poids);
 }
 
-// Retire un volume en partant des plus petites classes (I-0060 D4 et D5).
+// Retire un volume en partant des plus petites classes (I-0060 D4).
 function retirerParLeBas(volumeParClasse: VolumeParHa[], volume: VolumeParHa): VolumeParHa[] {
   let resteARetirer = volume;
   return volumeParClasse.map((volumeDeLaClasse) => {
@@ -75,19 +112,20 @@ function retirerParLeBas(volumeParClasse: VolumeParHa[], volume: VolumeParHa): V
   });
 }
 
-// Retire la même part de chaque classe (I-0060 D5, éclaircie sélective).
-// Les arrondis sont faits sur les volumes cumulés : la somme retirée vaut
+// Répartit un volume entier entre les classes, en proportion de leurs poids.
+// Les arrondis portent sur les sommes cumulées : le total réparti vaut
 // exactement le volume demandé, sans perte d'unité.
-function retirerLaMemePart(volumeParClasse: VolumeParHa[], volume: VolumeParHa): VolumeParHa[] {
-  const total = volumeParClasse.reduce((somme, v) => somme + v, 0);
-  let cumul = 0;
-  let dejaRetire = 0;
-  return volumeParClasse.map((volumeDeLaClasse) => {
-    cumul += volumeDeLaClasse;
-    const retireCumule = Math.round((cumul * volume) / total);
-    const retire = retireCumule - dejaRetire;
-    dejaRetire = retireCumule;
-    return retire;
+function repartirEntier(volume: VolumeParHa, poids: number[]): VolumeParHa[] {
+  const sommeDesPoids = poids.reduce((somme, p) => somme + p, 0);
+  if (!(sommeDesPoids > 0)) throw new Error('répartition impossible : aucun poids positif');
+  let poidsCumule = 0;
+  let dejaReparti = 0;
+  return poids.map((p) => {
+    poidsCumule += p;
+    const repartiCumule = Math.round((poidsCumule * volume) / sommeDesPoids);
+    const part = repartiCumule - dejaReparti;
+    dejaReparti = repartiCumule;
+    return part;
   });
 }
 
@@ -99,16 +137,18 @@ function verifierVolumeARetirer(etat: { volumeParClasse: VolumeParHa[] }, volume
 }
 
 // D-0121 : une éclaircie ne change pas la production totale P ; seul le sur-pied baisse.
+// D-0202 E2 : l'éclaircie systématique prélève la même part dans toutes les classes.
+// Les trois autres types reposent sur le diamètre moyen, dont le calcul attend la remontée R-6.
 export function eclaircir<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(
   etat: E,
   volume: VolumeParHa,
   mode: ModeEclaircie,
 ): { etat: E; preleveParClasse: VolumeParHa[] } {
   verifierVolumeARetirer(etat, volume);
-  let preleveParClasse: VolumeParHa[];
-  if (mode === 'par_le_bas') preleveParClasse = retirerParLeBas(etat.volumeParClasse, volume);
-  else if (mode === 'selective') preleveParClasse = retirerLaMemePart(etat.volumeParClasse, volume);
-  else throw new Error('éclaircie par le haut : répartition entre les classes non tranchée (remontée R-5)');
+  if (mode !== 'systematique') {
+    throw new Error(`éclaircie ${mode} : le calcul du diamètre moyen n'est pas tranché (remontée R-6)`);
+  }
+  const preleveParClasse = volume === 0 ? etat.volumeParClasse.map(() => 0) : repartirEntier(volume, etat.volumeParClasse);
   const volumeParClasse = etat.volumeParClasse.map((v, classe) => v - preleveParClasse[classe]);
   return { etat: { ...etat, volumeParClasse }, preleveParClasse };
 }
@@ -118,7 +158,7 @@ export function eclaircir<E extends EtatParcelleReguliere | EtatParcelleIrreguli
 export function mortaliteDeFond<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(
   etat: E,
   tauxTire: number,
-): { etat: E; mortalite: VolumeParHa } {
+): ResultatDePas<E> {
   if (!Number.isFinite(tauxTire) || tauxTire < 0 || tauxTire > 1) {
     throw new RangeError(`taux de mortalité refusé : ${tauxTire}`);
   }
@@ -154,4 +194,132 @@ export function tigesParHa(etat: { volumeParClasse: VolumeParHa[] }, volumeMoyen
     0,
   );
   return Math.round(tiges);
+}
+
+// D-0199 (R03-14) : facteur de densité en segments de droite, selon la
+// densité relative (sur-pied / plafond) :
+// - 1 au plafond ;
+// - gain_densite_optimale à densite_optimale ;
+// - 1 au seuil de sous-densité (seuil_sous_densite × V(âge), soit
+//   seuil_sous_densite / facteur_densite_max du plafond) ;
+// - sous ce seuil, ralentissement proportionnel (D-0121).
+export function facteurDensite(densiteRelative: number, lois: LoisDuType): number {
+  const seuil = lois.seuilSousDensite / lois.facteurDensiteMax;
+  const optimum = lois.densiteOptimale;
+  if (!(seuil > 0 && seuil < optimum && optimum < 1)) {
+    throw new Error(`lois de densité incohérentes : seuil ${seuil}, optimum ${optimum}, plafond 1`);
+  }
+  if (!Number.isFinite(densiteRelative) || densiteRelative < 0) {
+    throw new RangeError(`densité relative refusée : ${densiteRelative}`);
+  }
+  if (densiteRelative < seuil) return densiteRelative / seuil;
+  if (densiteRelative <= optimum) {
+    return 1 + ((lois.gainDensiteOptimale - 1) * (densiteRelative - seuil)) / (optimum - seuil);
+  }
+  // Le plafond est rétabli à chaque pas : au-delà, seul un état de départ
+  // trop dense peut se trouver là, et on lui applique la valeur du plafond.
+  if (densiteRelative >= 1) return 1;
+  return lois.gainDensiteOptimale + ((1 - lois.gainDensiteOptimale) * (densiteRelative - optimum)) / (1 - optimum);
+}
+
+// Densité relative d'une parcelle à son âge. À l'âge zéro, la courbe V vaut 0
+// et il n'y a pas encore de plafond : un taillis qui vient d'être coupé doit
+// pouvoir repousser (U-0061), on le compte donc au plafond, sans gêne.
+function densiteRelative(surPied: VolumeParHa, plafond: VolumeParHa): number {
+  if (plafond === 0) return 1;
+  return surPied / plafond;
+}
+
+function verifierMois(mois: MoisDeCroissance): void {
+  if (!Number.isSafeInteger(mois.joursDuMois) || mois.joursDuMois < 1) {
+    throw new RangeError(`longueur de mois refusée : ${mois.joursDuMois}`);
+  }
+  if (!Number.isFinite(mois.effetAnnee) || mois.effetAnnee < 0) {
+    throw new RangeError(`effet année refusé : ${mois.effetAnnee}`);
+  }
+}
+
+// R03-06 (D-0121, D-0124), R03-14 (D-0199), D-0183 : un pas mensuel en futaie
+// régulière ou en taillis.
+// 1. P avance selon sa courbe pendant les jours du mois, multipliée par le
+//    facteur de densité, la fertilité (D-0176) et l'effet année (D-0152 C1).
+// 2. Le sur-pied gagne ce que P gagne, réparti par classe selon l'âge (I-0060 D3).
+// 3. Au-dessus de V(âge) × facteur_densite_max, l'excédent meurt, d'abord
+//    dans les petites classes (I-0060 D4) ; P n'est pas diminuée.
+export function pasMensuelRegulier(
+  etat: EtatParcelleReguliere,
+  lois: LoisDuType,
+  mois: MoisDeCroissance,
+): ResultatDePas<EtatParcelleReguliere> {
+  verifierMois(mois);
+  const ageAvant = etat.ageJours / JOURS_PAR_AN;
+  const ageApres = (etat.ageJours + mois.joursDuMois) / JOURS_PAR_AN;
+
+  const plafondAvant = Math.round(volumeCourbe(lois.courbeSurPied, ageAvant) * lois.facteurDensiteMax);
+  const surPiedAvant = volumeSurPied(etat);
+  const facteur = facteurDensite(densiteRelative(surPiedAvant, plafondAvant), lois);
+  const avanceeDeLaCourbeM3 =
+    valeurCourbeM3(lois.courbeProductionTotale, ageApres) - valeurCourbeM3(lois.courbeProductionTotale, ageAvant);
+  const accroissement = depuisM3ParHa(avanceeDeLaCourbeM3 * facteur * etat.fertilite * mois.effetAnnee);
+
+  const gainParClasse =
+    accroissement === 0
+      ? etat.volumeParClasse.map(() => 0)
+      : repartirEntier(accroissement, repartitionA(ageAvant, lois.repartitionCroissance));
+  const apresCroissance = etat.volumeParClasse.map((v, classe) => v + gainParClasse[classe]);
+
+  const plafondApres = Math.round(volumeCourbe(lois.courbeSurPied, ageApres) * lois.facteurDensiteMax);
+  const excedent = Math.max(0, volumeSurPied({ volumeParClasse: apresCroissance }) - plafondApres);
+  const morts = retirerParLeBas(apresCroissance, excedent);
+
+  return {
+    etat: {
+      ...etat,
+      ageJours: etat.ageJours + mois.joursDuMois,
+      productionTotale: etat.productionTotale + accroissement,
+      volumeParClasse: apresCroissance.map((v, classe) => v - morts[classe]),
+    },
+    mortalite: excedent,
+  };
+}
+
+// Taux de la classe de capital : la classe dont la borne basse est la plus haute sous le capital.
+function tauxDeLaClasse(capitalM3: number, taux: TauxParCapital[]): number {
+  const classes = [...taux].sort((a, b) => a.capitalMin - b.capitalMin);
+  const classe = classes.filter((c) => c.capitalMin <= capitalM3).pop();
+  if (classe === undefined) throw new Error(`aucune classe de capital pour ${capitalM3} m³/ha`);
+  return classe.taux;
+}
+
+// D-0201 : la tranche de répartition dont la borne basse est la plus haute sous le capital.
+function trancheDuCapital(capitalM3: number, tranches: TrancheDeRepartition[]): TrancheDeRepartition {
+  const triees = [...tranches].sort((a, b) => a.reference - b.reference);
+  const tranche = triees.filter((t) => t.reference <= capitalM3).pop();
+  if (tranche === undefined) throw new Error(`aucune tranche de répartition pour ${capitalM3} m³/ha`);
+  return tranche;
+}
+
+// D-0201 (R03-09, D-0189 T2) : chaque mois, accroissement = capital × taux de
+// sa classe de capital actuelle × jours du mois / 365 × fertilité × effet
+// année. La classe est relue tous les mois ; les gains se composent.
+export function pasMensuelIrregulier(
+  etat: EtatParcelleIrreguliere,
+  taux: TauxParCapital[],
+  tranches: TrancheDeRepartition[],
+  mois: MoisDeCroissance,
+): ResultatDePas<EtatParcelleIrreguliere> {
+  verifierMois(mois);
+  const capital = volumeSurPied(etat);
+  const capitalM3 = versM3ParHa(capital);
+  const accroissement = Math.round(
+    (capital * tauxDeLaClasse(capitalM3, taux) * mois.joursDuMois * etat.fertilite * mois.effetAnnee) / JOURS_PAR_AN,
+  );
+  const gainParClasse =
+    accroissement === 0
+      ? etat.volumeParClasse.map(() => 0)
+      : repartirEntier(accroissement, trancheDuCapital(capitalM3, tranches).parts);
+  return {
+    etat: { ...etat, volumeParClasse: etat.volumeParClasse.map((v, classe) => v + gainParClasse[classe]) },
+    mortalite: 0,
+  };
 }
