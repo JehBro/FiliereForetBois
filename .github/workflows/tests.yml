@@ -66,8 +66,8 @@ jobs:
         working-directory: tests/recolte-supply
       - run: npm run verifier-types
         working-directory: tests/recolte-supply
-      # 17 tests attendent les remontées R-7 et R-8 : seuls ceux-là peuvent être rouges.
-      - run: node ci/verifier-rouges-attendus.mjs tests/recolte-supply tests/recolte-supply/rouges-attendus.txt
+      - run: npm test
+        working-directory: tests/recolte-supply
 
   tests-du-registre-marche-argent:
     runs-on: ubuntu-latest
@@ -82,8 +82,8 @@ jobs:
         working-directory: tests/marche-argent
       - run: npm run verifier-types
         working-directory: tests/marche-argent
-      # 8 tests attendent la remontée R-9 : seuls ceux-là peuvent être rouges.
-      - run: node ci/verifier-rouges-attendus.mjs tests/marche-argent tests/marche-argent/rouges-attendus.txt
+      - run: npm test
+        working-directory: tests/marche-argent
 
   serveur:
     runs-on: ubuntu-latest

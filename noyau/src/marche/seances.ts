@@ -6,9 +6,9 @@
 // le prix gagnant et le nombre d'offres reçues.
 // D-0181 : jamais de prorata, un lot va entier à un seul acheteur.
 // R07-02 ter : une égalité se tire au sort, avec le hasard de la partie (D-0136).
-//
-// Le plafond de dépense par acheteur attend la remontée R-9 : l'ordre dans lequel
-// il écarte les lots d'un acheteur n'est pas décidé.
+// D-0207 M5 : les lots se dépouillent dans l'ordre du catalogue ; un acheteur perd
+// ceux qui lui feraient dépasser son plafond, et ils vont à l'offre suivante (S-0268).
+// D-0207 M6 : une offre doit dépasser strictement le prix de retrait.
 
 export interface LotEnSeance {
   id: number;
@@ -43,27 +43,31 @@ export interface Tirage {
   uniforme(): number;
 }
 
-// Les lots se dépouillent dans l'ordre de leur identifiant, et les offres d'un lot
-// sont triées : l'ordre de dépôt ne change rien (ARCHITECTURE §6).
+// Les lots se dépouillent dans l'ordre du tableau (le catalogue) ; les offres d'un
+// lot sont triées, donc l'ordre de dépôt ne change rien (ARCHITECTURE §6).
 export function depouiller(
   lots: LotEnSeance[],
   offres: OffreSousPli[],
   plafonds: PlafondDeDepense[],
   tirage: Tirage,
 ): ResultatDeSeance {
-  if (plafonds.length > 0) {
-    throw new Error('plafond de dépense en séance : pas encore construit (remontée R-9)');
-  }
   verifierUneOffreParAcheteurEtParLot(offres);
+  const plafondDe = new Map(plafonds.map((p) => [p.acheteur, p.montantCentimes]));
+  const depense = new Map<number, number>();
   const attributions: Attribution[] = [];
   const invendus: number[] = [];
-  for (const lot of [...lots].sort((a, b) => a.id - b.id)) {
+  for (const lot of lots) {
     const offresDuLot = offres.filter((o) => o.lot === lot.id);
-    const gagnante = offreGagnante(lot, offresDuLot, tirage);
+    const couvertes = offresDuLot.filter((o) => {
+      const plafond = plafondDe.get(o.acheteur);
+      return plafond === undefined || (depense.get(o.acheteur) ?? 0) + o.montantCentimes <= plafond;
+    });
+    const gagnante = offreGagnante(lot, couvertes, tirage);
     if (gagnante === undefined) {
       invendus.push(lot.id);
       continue;
     }
+    depense.set(gagnante.acheteur, (depense.get(gagnante.acheteur) ?? 0) + gagnante.montantCentimes);
     attributions.push({
       lot: lot.id,
       acheteur: gagnante.acheteur,
@@ -75,9 +79,6 @@ export function depouiller(
 }
 
 function offreGagnante(lot: LotEnSeance, offresDuLot: OffreSousPli[], tirage: Tirage): OffreSousPli | undefined {
-  if (offresDuLot.some((o) => o.montantCentimes === lot.prixRetraitCentimes)) {
-    throw new Error(`offre égale au prix de retrait du lot ${lot.id} : cas limite non tranché (remontée R-9)`);
-  }
   const recevables = offresDuLot.filter((o) => o.montantCentimes > lot.prixRetraitCentimes);
   if (recevables.length === 0) return undefined;
   const meilleurMontant = Math.max(...recevables.map((o) => o.montantCentimes));

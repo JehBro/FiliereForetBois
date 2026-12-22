@@ -17,8 +17,8 @@ describe('arrondi au centime [D-0204]', () => {
 });
 
 describe('fenêtre glissante', () => {
-  it('une transaction pile au bord attend la remontée R-9', () => {
-    expect(() => dansLaFenetre(100, 190, 90)).toThrow(/R-9/);
+  it('une transaction pile au bord compte, une transaction future non [D-0207 M7]', () => {
+    expect(dansLaFenetre(100, 190, 90)).toBe(true);
     expect(dansLaFenetre(101, 190, 90)).toBe(true);
     expect(dansLaFenetre(191, 190, 90)).toBe(false);
   });
@@ -31,8 +31,10 @@ describe('impôt sur les sociétés', () => {
 });
 
 describe('reconstitution', () => {
-  it('le jour même de la fin du délai attend la remontée R-9', () => {
+  it('le lendemain de la fin du délai, l\'amende tombe si contrôle [D-0207 M8]', () => {
     const obligation = { surfaceHa: 1, jourCoupe: 0, reconstituee: false };
-    expect(() => controlerReconstitution(obligation, 100, { delaiJours: 100, penaliteParHaCentimes: 1, probabiliteControle: 1 }, { uniforme: () => 0 })).toThrow(/R-9/);
+    const parametres = { delaiJours: 100, penaliteParHaCentimes: 7, probabiliteControle: 1 };
+    expect(controlerReconstitution(obligation, 100, parametres, { uniforme: () => 0 }).amendeCentimes).toBe(0);
+    expect(controlerReconstitution(obligation, 101, parametres, { uniforme: () => 0 }).amendeCentimes).toBe(7);
   });
 });

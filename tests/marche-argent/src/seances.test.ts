@@ -4,6 +4,8 @@
  * D-0143 : offres cachées, la plus haute au-dessus du prix de retrait l'emporte ; pas de criée.
  * D-0144 (I-0043 P1, P2, P9) : invendus, résultat publié (prix gagnant, nombre d'offres),
  * plafond de dépense par acheteur ; égalité tirée au sort de façon déterministe (R07-02 ter).
+ * D-0207 M5, M6 : lots dépouillés dans l'ordre du catalogue, l'acheteur perd ceux qui dépasseraient son
+ * plafond ; une offre égale au prix de retrait est refusée.
  * D-0181 : jamais de prorata, un lot va entier à un seul acheteur.
  */
 import { describe, expect, it } from 'vitest';
@@ -41,6 +43,11 @@ describe('la plus haute offre au-dessus du prix de retrait l\'emporte [D-0143]',
     const r = depouiller();
     expect(r.invendus).toContain(2);
     expect(r.attributions.find((a) => a.lot === 2)).toBeUndefined();
+  });
+
+  it('une offre égale au prix de retrait est refusée : il faut la dépasser [D-0207 M6]', () => {
+    const r = depouiller([{ acheteur: 1, lot: 3, montantCentimes: euros(3_000) }]);
+    expect(r.invendus).toContain(3);
   });
 
   it('un lot sans aucune offre est invendu', () => {
@@ -124,6 +131,16 @@ describe('plafond de dépense d\'un acheteur sur la séance [I-0043, S-0169]', (
   it('le lot que son plafond ne couvre plus va à l\'offre suivante', () => {
     const acheteurs = r().attributions.map((a) => a.acheteur).sort();
     expect(acheteurs).toEqual([1, 2]);
+  });
+
+  it('les lots se dépouillent dans l\'ordre du catalogue [D-0207 M5]', () => {
+    // Catalogue : lot 1 puis lot 2 → l'acheteur 1 prend le lot 1 (8 000 €) et perd le lot 2.
+    const dansLOrdre = r().attributions.find((a) => a.acheteur === 1)!;
+    expect(dansLOrdre.lot).toBe(1);
+    // Catalogue inversé : lot 2 puis lot 1 → il prend le lot 2 (7 000 €) et perd le lot 1.
+    const inverse = Marche.depouiller([lots[1], lots[0]], offres, [{ acheteur: 1, montantCentimes: euros(10_000) }], tirageDeTest(1));
+    expect(inverse.attributions.find((a) => a.acheteur === 1)!.lot).toBe(2);
+    expect(inverse.attributions.find((a) => a.lot === 1)!.acheteur).toBe(2);
   });
 
   it('sans plafond, il remporte les deux lots', () => {

@@ -15,9 +15,15 @@ describe('séances', () => {
     expect(() => depouiller([{ id: 1, vendeur: 9, prixRetraitCentimes: 100 }], offres, [], tirageNul)).toThrow();
   });
 
-  it('une offre égale au prix de retrait attend la remontée R-9', () => {
-    const offres = [{ acheteur: 1, lot: 1, montantCentimes: 100 }];
-    expect(() => depouiller([{ id: 1, vendeur: 9, prixRetraitCentimes: 100 }], offres, [], tirageNul)).toThrow(/R-9/);
+  it('un acheteur sans plafond n\'est pas limité quand un autre en a un', () => {
+    const lots = [1, 2].map((id) => ({ id, vendeur: 9, prixRetraitCentimes: 100 }));
+    const offres = [
+      { acheteur: 1, lot: 1, montantCentimes: 500 },
+      { acheteur: 1, lot: 2, montantCentimes: 500 },
+      { acheteur: 2, lot: 2, montantCentimes: 400 },
+    ];
+    const r = depouiller(lots, offres, [{ acheteur: 2, montantCentimes: 100 }], tirageNul);
+    expect(r.attributions.map((a) => a.acheteur)).toEqual([1, 1]);
   });
 });
 

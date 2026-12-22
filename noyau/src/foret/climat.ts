@@ -7,11 +7,9 @@
 // l'échelle de ecart_effet_annee. L'écart à 1 est donc borné à 6 écarts-types.
 // Ni trigonométrie ni logarithme : même résultat sur toutes les machines.
 
+import { ecartEnCloche } from '../calcul/cloche';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
-
-const NOMBRE_DE_TIRAGES = 12; // constante : D-0200, 12 tirages uniformes
-const MOYENNE_DE_LA_SOMME = 6; // constante : moyenne de 12 tirages uniformes sur [0, 1[
 
 // La graine ne dépend que de la partie, de la région et de l'année : l'ordre
 // dans lequel les régions sont calculées ne change rien.
@@ -20,11 +18,10 @@ export function effetAnnee(grainePartie: number, region: string, annee: number, 
     throw new RangeError(`écart de l'effet année refusé : ${ecartEffetAnnee}`);
   }
   let hasard = creerHasard(deriverGraine(grainePartie, `effet_annee:${region}`, annee));
-  let somme = 0;
-  for (let i = 0; i < NOMBRE_DE_TIRAGES; i++) {
+  const uniforme = () => {
     const tirage = tirerEntier(hasard, 0, NOMBRE_DE_MOTS_32 - 1);
-    somme += tirage.valeur / NOMBRE_DE_MOTS_32;
     hasard = tirage.etat;
-  }
-  return 1 + ecartEffetAnnee * (somme - MOYENNE_DE_LA_SOMME);
+    return tirage.valeur / NOMBRE_DE_MOTS_32;
+  };
+  return 1 + ecartEffetAnnee * ecartEnCloche(uniforme);
 }

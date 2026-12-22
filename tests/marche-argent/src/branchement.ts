@@ -5,6 +5,7 @@
  */
 import type { ModuleEconomie, ModuleMarche, ModuleReglementation, ModuleTaxes } from './contrat';
 import * as seances from '../../../noyau/src/marche/seances';
+import * as indice from '../../../noyau/src/marche/indice';
 import * as greAGre from '../../../noyau/src/marche/gre-a-gre';
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
@@ -12,13 +13,6 @@ import * as valeur from '../../../noyau/src/economie/valeur';
 import * as dette from '../../../noyau/src/economie/dette';
 import * as taxes from '../../../noyau/src/etat/taxes';
 import * as reglementation from '../../../noyau/src/etat/reglementation';
-
-/** Fonction pas encore construite, en attente d'une remontée. */
-function enAttente(nom: string, remontee: string): () => never {
-  return () => {
-    throw new Error(`${nom} : pas encore construit (remontée ${remontee})`);
-  };
-}
 
 /**
  * Amende encourue pour une coupe sans autorisation, que le contrat de test ne passe pas :
@@ -34,7 +28,7 @@ export const Marche: ModuleMarche = {
   depouiller: seances.depouiller,
   ouvrirGreAGre: greAGre.ouvrirGreAGre,
   repondre: greAGre.repondre,
-  indice: enAttente('marche.indice', 'R-9'),
+  indice: indice.indice,
   signerContrat: contrats.signerContrat,
   prixDuContrat: contrats.prixDuContrat,
   deposerPropositions: reservation.deposerPropositions,

@@ -33,6 +33,10 @@ describe('valeur d\'un actif [D-0063, D-0131]', () => {
     expect(valeur([vente(800, 10_000), vente(900, 50_000, { vendeur: 30, acheteur: 30 })])).toBe(euros(10_000));
   });
 
+  it('une transaction pile au bord de la fenêtre est comptée [D-0207 M7]', () => {
+    expect(valeur([vente(JOUR - DUREE, 10_000), vente(900, 14_000)])).toBe(euros(12_000));
+  });
+
   it('une transaction plus ancienne que la durée de la moyenne ne compte plus', () => {
     expect(valeur([vente(200, 50_000), vente(900, 10_000)])).toBe(euros(10_000));
   });

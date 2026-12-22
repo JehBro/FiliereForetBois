@@ -23,7 +23,7 @@ export interface Tirage {
 export interface LotEnSeance {
   id: number;
   vendeur: IdActeur;
-  /** Prix de retrait, caché aux acheteurs (I-0043 P7). */
+  /** Prix de retrait, caché aux acheteurs (I-0043 P7) ; une offre doit le dépasser strictement (D-0207 M6). */
   prixRetraitCentimes: Centimes;
 }
 
@@ -88,6 +88,8 @@ export interface Transaction {
   volumeM3: number;
   vendeur: IdActeur;
   acheteur: IdActeur;
+  /** Canal de la vente ; le gré à gré compte dans l'indice comme les séances (D-0207 M3). */
+  canal?: 'seance' | 'gre_a_gre' | 'contrat';
 }
 
 export interface ContratAppro {
@@ -108,20 +110,28 @@ export interface PropositionDAchat {
 }
 
 export interface ModuleMarche {
+  /** Dépouille les lots dans l'ordre du catalogue, c'est-à-dire l'ordre du tableau `lots` (D-0207 M5). */
   depouiller(lots: LotEnSeance[], offres: OffreSousPli[], plafonds: PlafondDeDepense[], tirage: Tirage): ResultatDeSeance;
 
   ouvrirGreAGre(lot: number, vendeur: IdActeur, acheteur: IdActeur, prixCentimes: Centimes): Negociation;
   /** Répond à la dernière proposition ; refuse une réponse à une négociation close. */
   repondre(negociation: Negociation, reponse: Reponse, contrePropositionsMax: number): Negociation;
 
-  /** Indice d'un produit dans une région, tiré des transactions de la fenêtre glissante. */
+  /**
+   * Indice d'un produit fin dans une région (D-0207 M1 à M4) : moyenne pondérée par le volume des
+   * transactions de la fenêtre [jour − fenetreJours, jour], bords compris, hors ventes à soi-même et
+   * hors transactions à plus de `ecartAberrant` de l'indice précédent ; sans transaction, l'indice
+   * précédent (au départ, le prix de référence réel).
+   * [CONTRAT PROPOSÉ] `ecartAberrant` est un écart relatif (0,5 = 50 % de l'indice précédent).
+   */
   indice(
     transactions: Transaction[],
     produit: string,
     region: string,
     jour: Jour,
     fenetreJours: number,
-    valeurDeDepart: Centimes,
+    indicePrecedent: Centimes,
+    ecartAberrant: number,
   ): Centimes;
 
   signerContrat(jour: Jour, indice: IndiceParQualiteAuJour, periodeRevisionJours: number): ContratAppro;

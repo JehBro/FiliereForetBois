@@ -51,10 +51,8 @@ export function valeurNette(
   );
 }
 
-// Fenêtre glissante des dureeMoyenneJours jours qui finissent au jour courant.
-// Une transaction pile au bord de la fenêtre n'a pas de règle : remontée R-9.
+// Fenêtre glissante [jour − fenetreJours, jour] ; D-0207 M7 : les bords comptent.
 export function dansLaFenetre(jourTransaction: number, jour: number, fenetreJours: number): boolean {
   const age = jour - jourTransaction;
-  if (age === fenetreJours) throw new Error('transaction pile au bord de la fenêtre : cas limite non tranché (remontée R-9)');
-  return age >= 0 && age < fenetreJours;
+  return age >= 0 && age <= fenetreJours;
 }

@@ -2,8 +2,10 @@
  * Gré à gré, indice des prix, contrats d'approvisionnement, réservation.
  * D-0142 et D-0144 (I-0043 P3, P4) : gré à gré en échanges bornés ; contrat au prix de l'indice à la
  * signature, révisé sur l'indice tous les `periode_revision_contrat`.
- * D-0182 : aucun prix fixé ; le seul prix affiché est un indice tiré des transactions récentes,
- * par produit et par région ; sa valeur de départ vient des prix de référence réels (D-0127).
+ * D-0182 : aucun prix fixé ; le seul prix affiché est un indice tiré des transactions récentes.
+ * D-0207 M1 à M4, M7 : par région et produit fin ; moyenne pondérée par le volume sur la fenêtre, bords
+ * compris ; hors ventes à soi-même et transactions aberrantes ; gré à gré compté ; sans transaction,
+ * dernière valeur (au départ, prix de référence réel, D-0022, D-0127).
  * ARCHITECTURE §6 [PROPOSITION ARCHITECTURE] : une proposition d'achat réserve la trésorerie.
  */
 import { describe, expect, it } from 'vitest';
@@ -79,14 +81,38 @@ function transaction(id: number, jour: number, prixEuros: number, modif: Partial
   };
 }
 
-const DEPART = euros(180);
+const PRECEDENT = euros(180);
 const FENETRE = 90;
-const indice = (transactions: Transaction[], jour = 400) =>
-  Marche.indice(transactions, 'chene_Q2_50', 'loire', jour, FENETRE, DEPART);
+const ECART_ABERRANT = 0.5; // ±50 % de l'indice précédent : de 90 à 270 €
+const indice = (transactions: Transaction[], jour = 400, precedent = PRECEDENT) =>
+  Marche.indice(transactions, 'chene_Q2_50', 'loire', jour, FENETRE, precedent, ECART_ABERRANT);
 
-describe('indice des prix [D-0182, D-0142]', () => {
-  it('sans transaction, l\'indice vaut sa valeur de départ (prix de référence réel, D-0127)', () => {
-    expect(indice([])).toBe(DEPART);
+describe('indice des prix [D-0182, D-0142, D-0207]', () => {
+  it('sans transaction dans la fenêtre, l\'indice garde sa dernière valeur [D-0207 M4]', () => {
+    expect(indice([])).toBe(PRECEDENT);
+    expect(indice([], 400, euros(205))).toBe(euros(205));
+  });
+
+  it('c\'est la moyenne des transactions pondérée par le volume [D-0207 M2]', () => {
+    // (200 € × 100 m³ + 240 € × 300 m³) / 400 m³ = 230 €
+    const i = indice([transaction(1, 380, 200, { volumeM3: 100 }), transaction(2, 390, 240, { volumeM3: 300 })]);
+    expect(i).toBe(euros(230));
+  });
+
+  it('une vente à soi-même ne compte pas [D-0207 M3]', () => {
+    expect(indice([transaction(1, 380, 210), transaction(2, 385, 260, { vendeur: 300, acheteur: 300 })])).toBe(euros(210));
+  });
+
+  it('une transaction aberrante, trop loin de l\'indice précédent, ne compte pas [D-0207 M3]', () => {
+    expect(indice([transaction(1, 380, 210), transaction(2, 385, 500)])).toBe(euros(210));
+  });
+
+  it('le gré à gré compte comme les séances [D-0207 M3]', () => {
+    expect(indice([transaction(1, 380, 220, { canal: 'gre_a_gre' })])).toBe(euros(220));
+  });
+
+  it('une transaction pile au bord de la fenêtre est comptée [D-0207 M7]', () => {
+    expect(indice([transaction(1, 400 - FENETRE, 220)])).toBe(euros(220));
   });
 
   it('il suit les transactions récentes', () => {
@@ -100,7 +126,7 @@ describe('indice des prix [D-0182, D-0142]', () => {
   });
 
   it('une transaction sortie de la fenêtre glissante ne compte plus', () => {
-    expect(indice([transaction(1, 200, 500), transaction(2, 380, 210)])).toBe(euros(210));
+    expect(indice([transaction(1, 200, 250), transaction(2, 380, 210)])).toBe(euros(210));
   });
 
   it('il est propre au produit et à la région', () => {
