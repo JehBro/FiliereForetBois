@@ -1,56 +1,79 @@
 /**
- * Stocks amont : emplacements des lots, dégradation en bord de route et au dépôt.
- * D-0015 (bord de route et dépôt), D-0103 (délai sans perte selon saison et essence, puis déclassement ;
- * attaque qui déclasse le lot entier), D-0104 (trois classes de sensibilité), D-0105 (dépôt arrosé).
- * Métrique M05-6 : ordre rapide < moyenne < lente.
+ * Stocks : emplacements des lots et dégradation des bois stockés.
+ * D-0015 : bord de route et dépôt de bassin.
+ * D-0206 (amende D-0103 à D-0105) : deux sortes de dégâts (coloration plafonnée à Q3, pourriture jusqu'au
+ * rebut), cinq groupes d'essences, apparition au hasard selon la chaleur du mois (L1), vitesse propre au lot
+ * (L2), intensité qui croît de vitesse × chaleur × (1 + accélération × intensité) et s'arrête au froid (L3),
+ * seuils de classe (L4), arrosage possible sur tout stock en amont du parc (L6), dégradation partout ailleurs.
+ *
+ * Le facteur en cloche de L2 suit l'outil de D-0200 (somme de 12 tirages − 6) : avec un tirage constant
+ * de 0,5, il vaut 1, et la vitesse du lot est la vitesse nominale. Les tests s'en servent pour tomber juste.
  */
 import { describe, expect, it } from 'vitest';
 import { Stocks } from './branchement';
-import type { ClasseQualite, EtatStocks, LotEnStock, ParametresDegradation, Tirage } from './contrat';
+import type { ClasseQualite, Emplacement, EtatStocks, LotEnStock, ParametresDegradation, Tirage } from './contrat';
 import { ORDRE_DES_QUALITES } from './contrat';
-import { DEGRADATION_DE_TEST, m3, tirageConstant, tirageDeTest, v, verifierRefus } from './fixtures';
+import {
+  avecLoi,
+  DEGRADATION_DE_TEST,
+  m3,
+  MOIS_CHAUD,
+  MOIS_FROID,
+  tirageConstant,
+  tirageDeTest,
+  v,
+  verifierRefus,
+} from './fixtures';
 
 const rang = (q: ClasseQualite) => ORDRE_DES_QUALITES.indexOf(q);
+const BORD_DE_ROUTE: Emplacement = { type: 'bord_de_route', parcelle: 5 };
+const DEPOT: Emplacement = { type: 'depot', depot: 1 };
+const AU_MILIEU = tirageConstant(0.5); // facteur en cloche = 1 ; apparaît si la chance dépasse 0,5
 
-function lot(id: number, essence: string, jourAbattage: number, modif: Partial<LotEnStock> = {}): LotEnStock {
+function lot(id: number, essence: string, modif: Partial<LotEnStock> = {}): LotEnStock {
   return {
     id,
     essence,
     volume: v(30),
+    qualiteALAbattage: 'Q1',
     qualite: 'Q1',
-    jourAbattage,
-    emplacement: { type: 'bord_de_route', parcelle: 5 },
+    jourAbattage: 0,
+    emplacement: BORD_DE_ROUTE,
+    degats: {
+      coloration: { installe: false, intensite: 0, vitesse: 0 },
+      pourriture: { installe: false, intensite: 0, vitesse: 0 },
+    },
+    attaque: false,
+    sec: false,
     ...modif,
   };
 }
 
-/** Fait vieillir les stocks du jour `debut` au jour `fin` inclus ; rend l'état jour par jour. */
+const stocks = (...lots: LotEnStock[]): EtatStocks => ({ lots, depots: [{ id: 1 }], arrosages: [] });
+
+/** Fait passer `jours` jours du même mois ; rend l'état après chaque jour. */
 function vieillir(
   etat: EtatStocks,
-  debut: number,
-  fin: number,
-  parametres: ParametresDegradation = DEGRADATION_DE_TEST,
-  tirage: Tirage = tirageConstant(0.5),
+  jours: number,
+  parametres: ParametresDegradation,
+  { mois = MOIS_CHAUD, tirage = AU_MILIEU, premierJour = 1 }: { mois?: number; tirage?: Tirage; premierJour?: number } = {},
 ) {
   const historique: EtatStocks[] = [];
-  for (let jour = debut; jour <= fin; jour++) {
-    etat = Stocks.degraderUnJour(etat, jour, parametres, tirage);
+  for (let i = 0; i < jours; i++) {
+    etat = Stocks.degraderUnJour(etat, premierJour + i, mois, parametres, tirage);
     historique.push(etat);
   }
   return historique;
 }
 
-/** Premier jour où la qualité du lot a baissé. */
-function premierDeclassement(historique: EtatStocks[], debut: number, id: number): number {
-  const i = historique.findIndex((e) => e.lots.find((l) => l.id === id)!.qualite !== 'Q1');
-  return i < 0 ? Infinity : debut + i;
-}
+const leLot = (etat: EtatStocks, id = 1) => etat.lots.find((l) => l.id === id)!;
+
+// Lois de test.
+const COLORATION_CERTAINE = avecLoi('pins', 'coloration', { chanceApparition: 1, vitesse: 0.7, acceleration: 0 });
+const POURRITURE_CERTAINE = avecLoi('pins', 'pourriture', { chanceApparition: 1, vitesse: 0.7, acceleration: 0 });
 
 describe('un lot est toujours en un seul emplacement [A-0003 Lot, Emplacement]', () => {
-  const etat = (): EtatStocks => ({
-    lots: [lot(1, 'chene', 0), lot(2, 'chene', 0, { emplacement: { type: 'depot', depot: 1 } })],
-    depots: [{ id: 1, type: 'sec' }],
-  });
+  const etat = () => stocks(lot(1, 'chene'), lot(2, 'chene', { emplacement: DEPOT }));
 
   it('déplacer un lot le retire de son emplacement et le pose au nouveau', () => {
     const apres = Stocks.deplacer(etat(), 1, { type: 'camion', camion: 7 });
@@ -70,91 +93,218 @@ describe('un lot est toujours en un seul emplacement [A-0003 Lot, Emplacement]',
   });
 });
 
-describe('dégradation en bord de route [D-0103, D-0104]', () => {
-  // Pin maritime (classe rapide) abattu en été (jour 200) : délai sans perte de 20 jours.
-  const pinEnEte = (): EtatStocks => ({ lots: [lot(1, 'pin_maritime', 200)], depots: [] });
-
-  it('aucune perte avant le délai propre à la classe et à la saison d\'abattage', () => {
-    const h = vieillir(pinEnEte(), 200, 218);
-    expect(h.at(-1)!.lots[0].qualite).toBe('Q1');
+describe('apparition au hasard, selon la chaleur [D-0206 L1]', () => {
+  it('sans chance d\'apparition, le lot ne se dégrade jamais', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 365, DEGRADATION_DE_TEST);
+    expect(leLot(h.at(-1)!).degats.coloration.installe).toBe(false);
+    expect(leLot(h.at(-1)!).qualite).toBe('Q1');
   });
 
-  // Le rythme du déclassement après le délai (`joursParDeclassement`) est [CONTRAT PROPOSÉ].
-  it('passé le délai, le lot perd de la valeur par déclassement', () => {
-    const h = vieillir(pinEnEte(), 200, 200 + 20 + 30 + 5);
-    expect(rang(h.at(-1)!.lots[0].qualite)).toBeGreaterThan(rang('Q1'));
+  it('par temps chaud, le dégât apparaît quand le tirage tombe sous la chance du jour', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 1, COLORATION_CERTAINE);
+    expect(leLot(h[0]).degats.coloration.installe).toBe(true);
   });
 
-  it('la qualité ne remonte jamais et ne descend pas sous le rebut', () => {
-    const h = vieillir(pinEnEte(), 200, 600);
-    const rangs = h.map((e) => rang(e.lots[0].qualite));
-    rangs.slice(1).forEach((r, i) => expect(r).toBeGreaterThanOrEqual(rangs[i]));
-    expect(h.at(-1)!.lots[0].qualite).toBe('rebut');
+  it('par temps froid (chaleur nulle), rien n\'apparaît', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 60, COLORATION_CERTAINE, { mois: MOIS_FROID });
+    expect(leLot(h.at(-1)!).degats.coloration.installe).toBe(false);
   });
 
-  it('le volume du lot ne change pas : la perte est un déclassement', () => {
-    const h = vieillir(pinEnEte(), 200, 400);
-    expect(m3(h.at(-1)!.lots[0].volume)).toBeCloseTo(30, 6);
+  it('une attaque d\'insectes multiplie la chance d\'apparition', () => {
+    const faible = avecLoi('pins', 'coloration', { chanceApparition: 0.1, vitesse: 1, acceleration: 0 });
+    const tirage = tirageConstant(0.3); // 0,3 > 0,1, mais 0,3 < 0,1 × 4
+    const sans = vieillir(stocks(lot(1, 'pin_maritime')), 1, faible, { tirage });
+    const avec = vieillir(stocks(lot(1, 'pin_maritime', { attaque: true })), 1, faible, { tirage });
+    expect(leLot(sans[0]).degats.coloration.installe).toBe(false);
+    expect(leLot(avec[0]).degats.coloration.installe).toBe(true);
   });
 
-  it('ordre des classes : rapide avant moyenne avant lente [D-0104, M05-6]', () => {
-    const etat: EtatStocks = {
-      lots: [lot(1, 'pin_maritime', 200), lot(2, 'douglas', 200), lot(3, 'chene', 200)],
-      depots: [],
-    };
-    const h = vieillir(etat, 200, 600);
-    const pin = premierDeclassement(h, 200, 1);
-    const douglas = premierDeclassement(h, 200, 2);
-    const chene = premierDeclassement(h, 200, 3);
-    expect(pin).toBeLessThan(douglas);
-    expect(douglas).toBeLessThan(chene);
+  it('le délai sans perte n\'est plus garanti : le jour d\'apparition varie d\'un lot à l\'autre', () => {
+    const loi = avecLoi('pins', 'coloration', { chanceApparition: 0.05, vitesse: 1, acceleration: 0 });
+    const lots = Array.from({ length: 200 }, (_, i) => lot(i + 1, 'pin_maritime'));
+    const h = vieillir(stocks(...lots), 120, loi, { tirage: tirageDeTest(21) });
+    const jourDApparition = (id: number) => h.findIndex((e) => leLot(e, id).degats.coloration.installe);
+    const jours = lots.map((l) => jourDApparition(l.id)).filter((j) => j >= 0);
+    expect(Math.min(...jours)).toBeLessThan(10);
+    expect(Math.max(...jours)).toBeGreaterThan(30);
+  });
+});
+
+describe('vitesse propre au lot [D-0206 L2]', () => {
+  it('deux lots semblables tirent des vitesses différentes', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime'), lot(2, 'pin_maritime')), 1, COLORATION_CERTAINE, {
+      tirage: tirageDeTest(8),
+    });
+    expect(leLot(h[0], 1).degats.coloration.vitesse).not.toBe(leLot(h[0], 2).degats.coloration.vitesse);
   });
 
-  it('le délai dépend de la saison d\'abattage : un pin abattu en hiver tient plus longtemps', () => {
-    const etat: EtatStocks = { lots: [lot(1, 'pin_maritime', 10), lot(2, 'pin_maritime', 200)], depots: [] };
-    const hHiver = vieillir({ ...etat, lots: [etat.lots[0]] }, 10, 300);
-    const hEte = vieillir({ ...etat, lots: [etat.lots[1]] }, 200, 500);
-    const tenueHiver = premierDeclassement(hHiver, 10, 1) - 10;
-    const tenueEte = premierDeclassement(hEte, 200, 2) - 200;
-    expect(tenueHiver).toBeGreaterThan(tenueEte);
+  it('avec un facteur en cloche égal à 1, la vitesse du lot est la vitesse du groupe', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 1, COLORATION_CERTAINE);
+    expect(leLot(h[0]).degats.coloration.vitesse).toBeCloseTo(0.7, 9);
   });
 
   it('le même hasard donne les mêmes stocks [D-0136]', () => {
-    const avecRisque = { ...DEGRADATION_DE_TEST, risqueAttaqueParJour: { rapide: 0.05, moyenne: 0.02, lente: 0.01 } };
-    const etat: EtatStocks = { lots: [lot(1, 'pin_maritime', 0), lot(2, 'chene', 0)], depots: [] };
-    expect(vieillir(etat, 0, 100, avecRisque, tirageDeTest(4))).toEqual(vieillir(etat, 0, 100, avecRisque, tirageDeTest(4)));
+    const loi = avecLoi('pins', 'coloration', { chanceApparition: 0.05, vitesse: 1, acceleration: 0.02 });
+    const etat = stocks(lot(1, 'pin_maritime'), lot(2, 'pin_maritime'));
+    expect(vieillir(etat, 100, loi, { tirage: tirageDeTest(4) })).toEqual(
+      vieillir(etat, 100, loi, { tirage: tirageDeTest(4) }),
+    );
   });
 });
 
-describe('attaque : le lot entier est déclassé [D-0103]', () => {
-  const certaine = { ...DEGRADATION_DE_TEST, risqueAttaqueParJour: { rapide: 1, moyenne: 0, lente: 0 } };
-  const etat = (): EtatStocks => ({ lots: [lot(1, 'pin_maritime', 200)], depots: [] });
+describe('allure du dégât [D-0206 L3]', () => {
+  const intensites = (h: EtatStocks[], sorte: 'coloration' | 'pourriture' = 'coloration') =>
+    h.map((e) => leLot(e).degats[sorte].intensite);
+  const ecarts = (xs: number[]) => xs.slice(1).map((x, i) => x - xs[i]);
 
-  it('une attaque déclasse le lot, même avant la fin du délai sans perte', () => {
-    const apres = Stocks.degraderUnJour(etat(), 201, certaine, tirageConstant(0));
-    expect(rang(apres.lots[0].qualite)).toBeGreaterThan(rang('Q1'));
+  it('sans accélération, l\'intensité croît à vitesse constante (vitesse × chaleur)', () => {
+    const i = intensites(vieillir(stocks(lot(1, 'pin_maritime')), 12, COLORATION_CERTAINE));
+    ecarts(i.slice(2)).forEach((e) => expect(e).toBeCloseTo(0.7, 9));
   });
 
-  it('elle touche le lot entier : il reste un seul lot, de même volume', () => {
-    const apres = Stocks.degraderUnJour(etat(), 201, certaine, tirageConstant(0));
-    expect(apres.lots).toHaveLength(1);
-    expect(m3(apres.lots[0].volume)).toBeCloseTo(30, 6);
+  it('avec une accélération, le dégât s\'emballe', () => {
+    const loi = avecLoi('pins', 'coloration', { chanceApparition: 1, vitesse: 0.7, acceleration: 0.05 });
+    const e = ecarts(intensites(vieillir(stocks(lot(1, 'pin_maritime')), 12, loi)).slice(2));
+    e.slice(1).forEach((x, k) => expect(x).toBeGreaterThan(e[k]));
   });
 
-  it('sans risque, pas d\'attaque', () => {
-    const apres = Stocks.degraderUnJour(etat(), 201, DEGRADATION_DE_TEST, tirageConstant(0));
-    expect(apres.lots[0].qualite).toBe('Q1');
+  it('la croissance suit la chaleur du mois', () => {
+    const tiede = { ...COLORATION_CERTAINE, facteurChaleur: COLORATION_CERTAINE.facteurChaleur.map(() => 0.6) };
+    const i = intensites(vieillir(stocks(lot(1, 'pin_maritime')), 12, tiede, { mois: 3 }));
+    ecarts(i.slice(2)).forEach((e) => expect(e).toBeCloseTo(0.42, 9)); // 0,7 × 0,6
+  });
+
+  it('par temps froid, un dégât installé s\'arrête net', () => {
+    const chaud = vieillir(stocks(lot(1, 'pin_maritime')), 10, COLORATION_CERTAINE);
+    const avant = leLot(chaud.at(-1)!).degats.coloration.intensite;
+    const froid = vieillir(chaud.at(-1)!, 30, COLORATION_CERTAINE, { mois: MOIS_FROID, premierJour: 11 });
+    expect(leLot(froid.at(-1)!).degats.coloration.intensite).toBe(avant);
+  });
+
+  it('quand le bois est sec, la coloration s\'arrête, pas la pourriture', () => {
+    const lesDeux = avecLoi('pins', 'pourriture', { chanceApparition: 1, vitesse: 0.7, acceleration: 0 }, COLORATION_CERTAINE);
+    const h = vieillir(stocks(lot(1, 'pin_maritime', { sec: true })), 10, lesDeux);
+    expect(leLot(h.at(-1)!).degats.coloration.intensite).toBe(0);
+    expect(leLot(h.at(-1)!).degats.pourriture.intensite).toBeGreaterThan(0);
+  });
+
+  it('le groupe de l\'essence fixe sa loi : le chêne ne prend pas la coloration des pins', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime'), lot(2, 'chene')), 20, COLORATION_CERTAINE);
+    expect(leLot(h.at(-1)!, 1).degats.coloration.intensite).toBeGreaterThan(0);
+    expect(leLot(h.at(-1)!, 2).degats.coloration.installe).toBe(false);
   });
 });
 
-describe('dépôt de bassin [D-0015, D-0105]', () => {
-  it('le dépôt arrosé suspend la dégradation, quand le bord de route se dégrade', () => {
-    const etat: EtatStocks = {
-      lots: [lot(1, 'pin_maritime', 200), lot(2, 'pin_maritime', 200, { emplacement: { type: 'depot', depot: 1 } })],
-      depots: [{ id: 1, type: 'arrose' }],
-    };
-    const h = vieillir(etat, 200, 600);
-    expect(h.at(-1)!.lots.find((l) => l.id === 1)!.qualite).not.toBe('Q1');
-    expect(h.at(-1)!.lots.find((l) => l.id === 2)!.qualite).toBe('Q1');
+describe('seuils de classe [D-0206 L4, J2, J3]', () => {
+  /** Vérifie, jour par jour, la qualité attendue pour l'intensité du jour (on évite les valeurs pile au seuil). */
+  function verifierSeuils(h: EtatStocks[], sorte: 'coloration' | 'pourriture', attendue: (i: number) => ClasseQualite) {
+    let verifies = 0;
+    for (const e of h) {
+      const i = leLot(e).degats[sorte].intensite;
+      if ([2, 5, 10, 20, 50].some((s) => Math.abs(i - s) < 1e-6)) continue;
+      expect(leLot(e).qualite).toBe(attendue(i));
+      verifies++;
+    }
+    expect(verifies).toBeGreaterThan(50);
+  }
+
+  it('coloration : une classe perdue à 5 % puis à 20 % de la section, jamais sous Q3', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 110, COLORATION_CERTAINE);
+    expect(leLot(h.at(-1)!).degats.coloration.intensite).toBeGreaterThan(50);
+    verifierSeuils(h, 'coloration', (i) => (i < 5 ? 'Q1' : i < 20 ? 'Q2' : 'Q3'));
+  });
+
+  it('coloration : un lot parti de Q2 descend en Q3 et y reste', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime', { qualiteALAbattage: 'Q2', qualite: 'Q2' })), 110, COLORATION_CERTAINE);
+    verifierSeuils(h, 'coloration', (i) => (i < 5 ? 'Q2' : 'Q3'));
+  });
+
+  it('pourriture : une classe perdue à 2 % et à 5 % de perte de masse, rebut à 10 %', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 60, POURRITURE_CERTAINE);
+    verifierSeuils(h, 'pourriture', (i) => (i < 2 ? 'Q1' : i < 5 ? 'Q2' : i < 10 ? 'Q3' : 'rebut'));
+    expect(leLot(h.at(-1)!).qualite).toBe('rebut');
+  });
+
+  it('la qualité ne remonte jamais', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 60, POURRITURE_CERTAINE);
+    const rangs = h.map((e) => rang(leLot(e).qualite));
+    rangs.slice(1).forEach((r, k) => expect(r).toBeGreaterThanOrEqual(rangs[k]));
+  });
+
+  it('le volume du lot ne change pas : la perte est un déclassement', () => {
+    const h = vieillir(stocks(lot(1, 'pin_maritime')), 60, POURRITURE_CERTAINE);
+    expect(m3(leLot(h.at(-1)!).volume)).toBeCloseTo(30, 6);
+  });
+});
+
+describe('la dégradation s\'applique partout, camion et parc compris [D-0206]', () => {
+  for (const emplacement of [
+    { type: 'camion', camion: 7 },
+    { type: 'stock_entree', scierie: 3 },
+    { type: 'box', scierie: 3, classe: 2 },
+  ] as Emplacement[]) {
+    it(`en ${emplacement.type}`, () => {
+      const h = vieillir(stocks(lot(1, 'pin_maritime', { emplacement })), 20, COLORATION_CERTAINE);
+      expect(leLot(h.at(-1)!).degats.coloration.intensite).toBeGreaterThan(0);
+    });
+  }
+});
+
+describe('arrosage d\'un stock en amont du parc [D-0206 L6, D-0105 amendée]', () => {
+  it('on peut l\'installer en bord de route ou sur un dépôt', () => {
+    let etat = stocks();
+    etat = Stocks.installerArrosage(etat, BORD_DE_ROUTE, 0);
+    etat = Stocks.installerArrosage(etat, DEPOT, 0);
+    expect(etat.arrosages).toHaveLength(2);
+  });
+
+  for (const emplacement of [
+    { type: 'stock_entree', scierie: 3 },
+    { type: 'box', scierie: 3, classe: 2 },
+    { type: 'camion', camion: 7 },
+  ] as Emplacement[]) {
+    it(`on ne peut pas arroser en ${emplacement.type} (le parc à grumes ne s'arrose pas)`, () => {
+      verifierRefus(() => Stocks.installerArrosage(stocks(), emplacement, 0));
+    });
+  }
+
+  it('sous arrosage, rien n\'apparaît ni ne progresse', () => {
+    const arrose = Stocks.installerArrosage(stocks(lot(1, 'pin_maritime', { emplacement: DEPOT })), DEPOT, 0);
+    const h = vieillir(arrose, 300, COLORATION_CERTAINE);
+    expect(leLot(h.at(-1)!).degats.coloration.installe).toBe(false);
+  });
+
+  it('un dégât déjà installé ne progresse plus sous arrosage', () => {
+    const chaud = vieillir(stocks(lot(1, 'pin_maritime', { emplacement: DEPOT })), 10, COLORATION_CERTAINE);
+    const avant = leLot(chaud.at(-1)!).degats.coloration.intensite;
+    const arrose = Stocks.installerArrosage(chaud.at(-1)!, DEPOT, 10);
+    const h = vieillir(arrose, 100, COLORATION_CERTAINE, { premierJour: 11 });
+    expect(leLot(h.at(-1)!).degats.coloration.intensite).toBe(avant);
+  });
+
+  it('passé la durée maximale de suspension, la dégradation reprend', () => {
+    const courte = { ...COLORATION_CERTAINE, dureeSuspensionArroseJours: 30 };
+    const arrose = Stocks.installerArrosage(stocks(lot(1, 'pin_maritime', { emplacement: DEPOT })), DEPOT, 0);
+    const h = vieillir(arrose, 60, courte);
+    expect(leLot(h[10]).degats.coloration.installe).toBe(false);
+    expect(leLot(h.at(-1)!).degats.coloration.installe).toBe(true);
+  });
+
+  it('à l\'arrêt de l\'arrosage, le lot repart comme un bois abattu le jour même', () => {
+    const arrose = Stocks.installerArrosage(stocks(lot(1, 'pin_maritime', { emplacement: DEPOT })), DEPOT, 0);
+    const arrete = Stocks.arreterArrosage(arrose, DEPOT, 400);
+    expect(leLot(arrete).jourAbattage).toBe(400);
+    expect(arrete.arrosages).toHaveLength(0);
+  });
+
+  it('un arrosage ne protège que les lots de son emplacement', () => {
+    const etat = Stocks.installerArrosage(
+      stocks(lot(1, 'pin_maritime', { emplacement: DEPOT }), lot(2, 'pin_maritime')),
+      DEPOT,
+      0,
+    );
+    const h = vieillir(etat, 20, COLORATION_CERTAINE);
+    expect(leLot(h.at(-1)!, 1).degats.coloration.installe).toBe(false);
+    expect(leLot(h.at(-1)!, 2).degats.coloration.installe).toBe(true);
   });
 });

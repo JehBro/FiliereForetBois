@@ -8,8 +8,11 @@ import type {
   ChaineExploitation,
   CoefficientsDeConversion,
   ParametresCoutExploitation,
+  GroupeDEssences,
+  LoiDeDegat,
   ParametresDegradation,
   ProfilDeTige,
+  SorteDeDegat,
   Tirage,
 } from './contrat';
 
@@ -96,24 +99,42 @@ export const COUT_EXPLOITATION_DE_TEST: ParametresCoutExploitation = {
   organisationCentimesParM3: 400,
 };
 
-// ---------------------------------------------------------------- dégradation (classes D-0104)
+// ---------------------------------------------------------------- dégradation (D-0206)
 
-export const SAISONS_DE_TEST = [
-  { nom: 'hiver', debutDansLAnnee: 0 },
-  { nom: 'printemps', debutDansLAnnee: 90 },
-  { nom: 'ete', debutDansLAnnee: 180 },
-  { nom: 'automne', debutDansLAnnee: 270 },
-];
+const SANS_DEGAT: LoiDeDegat = { chanceApparition: 0, vitesse: 0, acceleration: 0 };
+const AUCUN_DEGAT = { coloration: SANS_DEGAT, pourriture: SANS_DEGAT };
 
+/** Chaleur de test : nulle de décembre à février, 1 de mars à novembre. */
+export const CHALEUR_DE_TEST = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0];
+export const MOIS_CHAUD = 6; // juillet
+export const MOIS_FROID = 0; // janvier
+
+/**
+ * Paramètres de test : tout à zéro, sauf ce que chaque test règle avec `avecLoi`.
+ * Les vraies valeurs par groupe sont des PARAMÈTRES à caler (D-0206 L5).
+ */
 export const DEGRADATION_DE_TEST: ParametresDegradation = {
-  classeDeLEssence: { pin_maritime: 'rapide', douglas: 'moyenne', chene: 'lente' },
-  saisons: SAISONS_DE_TEST,
-  delaiSansPerteJours: {
-    rapide: { hiver: 60, printemps: 30, ete: 20, automne: 45 },
-    moyenne: { hiver: 120, printemps: 60, ete: 40, automne: 90 },
-    lente: { hiver: 300, printemps: 180, ete: 120, automne: 240 },
+  groupeDeLEssence: { pin_maritime: 'pins', douglas: 'douglas_meleze', chene: 'chene_chataignier' },
+  lois: {
+    pins: AUCUN_DEGAT,
+    epicea_sapin: AUCUN_DEGAT,
+    douglas_meleze: AUCUN_DEGAT,
+    chene_chataignier: AUCUN_DEGAT,
+    hetre_peuplier: AUCUN_DEGAT,
   },
-  joursParDeclassement: 30,
-  risqueAttaqueParJour: { rapide: 0, moyenne: 0, lente: 0 },
-  suspensionArroseJours: 1460,
+  facteurChaleur: CHALEUR_DE_TEST,
+  effetAttaque: 4,
+  seuilsColoration: [5, 20, 50],
+  seuilsPourriture: [2, 5, 10],
+  dureeSuspensionArroseJours: 1460,
 };
+
+/** Les paramètres de test, avec une loi donnée pour un groupe et une sorte de dégât. */
+export function avecLoi(
+  groupe: GroupeDEssences,
+  sorte: SorteDeDegat,
+  loi: LoiDeDegat,
+  base: ParametresDegradation = DEGRADATION_DE_TEST,
+): ParametresDegradation {
+  return { ...base, lois: { ...base.lois, [groupe]: { ...base.lois[groupe], [sorte]: loi } } };
+}

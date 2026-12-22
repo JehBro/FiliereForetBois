@@ -107,8 +107,8 @@ export function controlerReconstitution(
 ): { amendeCentimes: number; obligationDemeure: boolean } {
   if (obligation.reconstituee) return { amendeCentimes: 0, obligationDemeure: false };
   const finDuDelai = obligation.jourCoupe + parametres.delaiJours;
-  if (jour === finDuDelai) throw new Error('contrôle le jour même de la fin du délai : cas limite non tranché (remontée R-9)');
-  if (jour < finDuDelai) return { amendeCentimes: 0, obligationDemeure: true };
+  // D-0207 M8 : le dernier jour du délai est encore dans les temps.
+  if (jour <= finDuDelai) return { amendeCentimes: 0, obligationDemeure: true };
   const controle = tirage.uniforme() < parametres.probabiliteControle;
   const amendeCentimes = controle ? centimes(Math.round(obligation.surfaceHa * parametres.penaliteParHaCentimes)) : 0;
   return { amendeCentimes, obligationDemeure: true };

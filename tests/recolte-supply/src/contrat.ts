@@ -25,7 +25,10 @@ export interface ModuleGrandeurs {
 
 export type ClasseQualite = 'Q1' | 'Q2' | 'Q3' | 'rebut'; // D-0071, D-0081
 export const ORDRE_DES_QUALITES: ClasseQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
-export type ClasseSensibilite = 'rapide' | 'moyenne' | 'lente'; // D-0104
+/** Cinq groupes d'essences pour la dégradation des bois stockés (D-0206 J4, remplace les trois classes de D-0104). */
+export type GroupeDEssences = 'pins' | 'epicea_sapin' | 'douglas_meleze' | 'chene_chataignier' | 'hetre_peuplier';
+/** Deux sortes de dégâts (D-0206 J1 à J3). */
+export type SorteDeDegat = 'coloration' | 'pourriture';
 
 // ---------------------------------------------------------------- conversions (R04-15)
 
@@ -204,7 +207,7 @@ export interface ModuleExploitation {
 export interface ParametresHiver {
   /** Jour de l'année (0 à 364) où commence le ralentissement. `mois_ralentissement`. */
   premierJourDansLAnnee: number;
-  /** Bornes de la loi de durée, en jours. `loi_duree_hiver`. */
+  /** Bornes de la loi de durée, en jours : loi uniforme en jours entiers (D-0205 G1). */
   dureeMinJours: number;
   dureeMaxJours: number;
   /** `taux_reduction_hiver`. */
@@ -228,11 +231,11 @@ export interface ModuleHiver {
 
 /** Estimation d'un lot sur pied (R04-14, D-0176). */
 export interface ModuleEstimation {
-  /** Volume annoncé = vrai × (1 + e), e d'écart-type `ecartType`. */
+  /** Volume annoncé = vrai × (1 + e) ; e = écart-type × (somme de 12 tirages − 6), borné à 6 écarts-types (D-0205 G2). */
   volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tirage): Volume;
 }
 
-// ---------------------------------------------------------------- stocks (D-0015, D-0103 à D-0105)
+// ---------------------------------------------------------------- stocks (D-0015, D-0206 ; D-0103 à D-0105 amendées)
 
 export type Emplacement =
   | { type: 'bord_de_route'; parcelle: number }
@@ -241,49 +244,73 @@ export type Emplacement =
   | { type: 'stock_entree'; scierie: number }
   | { type: 'box'; scierie: number; classe: number };
 
+/** État d'un dégât sur un lot (D-0206 L1 à L3). */
+export interface Degat {
+  installe: boolean;
+  /** Intensité en % : de la section pour la coloration, de perte de masse pour la pourriture. */
+  intensite: number;
+  /** Vitesse propre au lot, tirée à l'apparition (L2) ; 0 tant que le dégât n'est pas installé. */
+  vitesse: number;
+}
+
 export interface LotEnStock {
   id: number;
   essence: string;
   volume: Volume;
+  /** Qualité à l'abattage ; les seuils de dégât la font descendre (L4). */
+  qualiteALAbattage: ClasseQualite;
   qualite: ClasseQualite;
   jourAbattage: Jour;
   emplacement: Emplacement;
+  degats: Record<SorteDeDegat, Degat>;
+  /** Attaque d'insectes en cours (scolytes, piqûres noires), posée par les aléas (J5). */
+  attaque: boolean;
+  /** [CONTRAT PROPOSÉ] Bois sec (après `jours_sechage` en stock sec, écorcé ou débité) : la coloration s'arrête (L3). */
+  sec: boolean;
 }
 
 export interface Depot {
   id: number;
-  type: 'sec' | 'arrose'; // D-0105
+}
+
+/** Arrosage installé sur un stock en amont du parc à grumes (D-0206 L6, amende D-0105). */
+export interface Arrosage {
+  emplacement: Emplacement;
+  depuis: Jour;
 }
 
 export interface EtatStocks {
   lots: LotEnStock[];
   depots: Depot[];
+  arrosages: Arrosage[];
 }
 
-export interface Saison {
-  nom: string;
-  /** Jour de l'année (0 à 364) où commence la saison. */
-  debutDansLAnnee: number;
+export interface LoiDeDegat {
+  chanceApparition: number; // `chance_apparition`[groupe][sorte], par jour
+  vitesse: number; // `vitesse`[groupe][sorte], en % par jour à chaleur 1
+  acceleration: number; // `acceleration`[groupe][sorte]
 }
 
 export interface ParametresDegradation {
-  classeDeLEssence: Record<string, ClasseSensibilite>; // D-0104
-  saisons: Saison[];
-  /** `delai_sans_perte`[classe][saison d'abattage], en jours. */
-  delaiSansPerteJours: Record<ClasseSensibilite, Record<string, number>>;
-  /** [CONTRAT PROPOSÉ] Jours entre deux déclassements une fois le délai passé (`perte_apres_delai`). */
-  joursParDeclassement: number;
-  /** Probabilité par jour d'une attaque qui déclasse le lot entier (`risque_attaque`), par classe. */
-  risqueAttaqueParJour: Record<ClasseSensibilite, number>;
-  /** Durée pendant laquelle le dépôt arrosé suspend la dégradation (environ 4 ans, S-0029). */
-  suspensionArroseJours: number;
+  groupeDeLEssence: Record<string, GroupeDEssences>;
+  lois: Record<GroupeDEssences, Record<SorteDeDegat, LoiDeDegat>>;
+  /** `facteur_chaleur`[mois], indice 0 = janvier ; nul quand il fait froid. */
+  facteurChaleur: number[];
+  effetAttaque: number;
+  seuilsColoration: number[]; // 5, 20, 50 % de la section
+  seuilsPourriture: number[]; // 2, 5, 10 % de perte de masse
+  dureeSuspensionArroseJours: number; // environ 4 ans
 }
 
 export interface ModuleStocks {
   /** Déplace un lot entier ; refuse un lot inconnu. */
   deplacer(etat: EtatStocks, lot: number, vers: Emplacement): EtatStocks;
-  /** Dégradation d'un jour pour tous les lots. */
-  degraderUnJour(etat: EtatStocks, jour: Jour, parametres: ParametresDegradation, tirage: Tirage): EtatStocks;
+  /** Dégradation d'un jour pour tous les lots ; `mois` = mois du calendrier (0 = janvier). */
+  degraderUnJour(etat: EtatStocks, jour: Jour, mois: number, parametres: ParametresDegradation, tirage: Tirage): EtatStocks;
+  /** Installe un arrosage ; refusé sur le parc à grumes (stock d'entrée, box) et en camion. */
+  installerArrosage(etat: EtatStocks, emplacement: Emplacement, jour: Jour): EtatStocks;
+  /** Arrête un arrosage : les lots repartent comme des bois abattus ce jour-là. */
+  arreterArrosage(etat: EtatStocks, emplacement: Emplacement, jour: Jour): EtatStocks;
 }
 
 // ---------------------------------------------------------------- transport (D-0014, D-0102, D-0155, D-0192)

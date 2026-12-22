@@ -125,6 +125,11 @@ describe('reconstitution non faite : amende et obligation qui demeure [R09-01, R
     expect(r.obligationDemeure).toBe(true);
   });
 
+  it('le dernier jour du délai est encore dans les temps [D-0207 M8]', () => {
+    const r = Reglementation.controlerReconstitution(obligation, 5 * UN_AN, parametres(1), tirageConstant(0.5));
+    expect(r.amendeCentimes).toBe(0);
+  });
+
   it('avant la fin du délai, aucune amende', () => {
     const r = Reglementation.controlerReconstitution(obligation, 4 * UN_AN, parametres(1), tirageConstant(0.5));
     expect(r.amendeCentimes).toBe(0);
