@@ -83,8 +83,8 @@ export interface ParametresDegradation {
   dureeSuspensionArroseJours: number;
   // plancher_coloration (D-0206 J2).
   plancherColoration: ClasseQualite;
-  // Écart-type du facteur en cloche de la vitesse (L2) : sans valeur dans le registre (remontée R-10).
-  ecartTypeVitesse: number;
+  // ecart_vitesse_degradation : écart-type du facteur en cloche de la vitesse (D-0208 N1).
+  ecartVitesse: number;
 }
 
 export interface Tirage {
@@ -151,7 +151,7 @@ function degaterUnJour(lot: LotEnStock, sorte: SorteDeDegat, chaleur: number, pa
   if (!degat.installe) {
     const chance = loi.chanceApparition * chaleur * (lot.attaque ? parametres.effetAttaque : 1);
     if (tirage.uniforme() >= chance) return degat;
-    const facteur = 1 + parametres.ecartTypeVitesse * ecartEnCloche(() => tirage.uniforme());
+    const facteur = 1 + parametres.ecartVitesse * ecartEnCloche(() => tirage.uniforme());
     return { installe: true, intensite: degat.intensite, vitesse: loi.vitesse * facteur };
   }
   const hausse = degat.vitesse * chaleur * (1 + loi.acceleration * degat.intensite);
@@ -165,15 +165,12 @@ function loiDuLot(lot: LotEnStock, sorte: SorteDeDegat, parametres: ParametresDe
 }
 
 // Classes perdues par chaque sorte de dégât ; la qualité ne remonte jamais.
-// Quand les deux sortes ont franchi un seuil, la façon de combiner leurs pertes
-// n'est pas décidée (remontée R-10).
+// D-0208 N2 : un lot qui porte les deux dégâts prend la pire des deux classes,
+// les pertes ne s'additionnent pas.
 function qualiteApres(lot: LotEnStock, degats: Record<SorteDeDegat, Degat>, parametres: ParametresDegradation): ClasseQualite {
   const depart = ORDRE_DES_QUALITES.indexOf(lot.qualiteALAbattage);
   const pertesColoration = seuilsFranchis(degats.coloration.intensite, parametres.seuilsColoration);
   const pertesPourriture = seuilsFranchis(degats.pourriture.intensite, parametres.seuilsPourriture);
-  if (pertesColoration > 0 && pertesPourriture > 0) {
-    throw new Error(`lot ${lot.id} : coloration et pourriture ensemble, pas encore construit (remontée R-10)`);
-  }
   const plancher = Math.max(depart, ORDRE_DES_QUALITES.indexOf(parametres.plancherColoration));
   const parColoration = Math.min(depart + pertesColoration, plancher);
   const parPourriture = Math.min(depart + pertesPourriture, ORDRE_DES_QUALITES.length - 1);

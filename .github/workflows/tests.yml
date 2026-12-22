@@ -98,8 +98,8 @@ jobs:
         working-directory: tests/bots
       - run: npm run verifier-types
         working-directory: tests/bots
-      # 2 tests attendent la remontée R-11 : seuls ceux-là peuvent être rouges.
-      - run: node ci/verifier-rouges-attendus.mjs tests/bots tests/bots/rouges-attendus.txt
+      - run: npm test
+        working-directory: tests/bots
 
   serveur:
     runs-on: ubuntu-latest

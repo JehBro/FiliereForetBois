@@ -2,10 +2,11 @@
  * Le moule commun des bots (D-0184, I-0061 §2) : limite, espoir, urgence, caractère.
  * Le prix va de l'espoir vers la limite selon urgence^(1/caractère) (S-0237) ; on accepte une offre
  * qui vaut au moins sa prochaine proposition (S-0238) ; aucune règle de partage de l'écart.
+ * D-0208 N3 : caractère tiré uniformément sur le logarithme entre `caractere_min` et `caractere_max`.
  */
 import { describe, expect, it } from 'vitest';
 import { Moule } from './branchement';
-import { acheteur, CONCILIANT, DUR, euros, tirageDeTest, vendeur } from './fixtures';
+import { acheteur, CONCILIANT, DUR, euros, tirageConstant, tirageDeTest, vendeur } from './fixtures';
 
 describe('prix du moment [D-0184, I-0061 §2]', () => {
   it('sans urgence, le vendeur demande son espoir et l\'acheteur offre le sien', () => {
@@ -101,6 +102,20 @@ describe('caractère et urgence [D-0184]', () => {
       expect(c).toBeGreaterThanOrEqual(0.5);
       expect(c).toBeLessThanOrEqual(2);
     }
+  });
+
+  it('le tirage est uniforme sur le logarithme : le bot médian de 0,5 à 2 vaut 1 [D-0208 N3]', () => {
+    expect(Moule.caractereALaCreation(0.5, 2, tirageConstant(0.5))).toBeCloseTo(1, 10);
+    expect(Moule.caractereALaCreation(0.5, 2, tirageConstant(0))).toBeCloseTo(0.5, 10);
+    expect(Moule.caractereALaCreation(0.5, 2, tirageConstant(0.25))).toBeCloseTo(Math.SQRT1_2, 10);
+  });
+
+  it('autant de bots durs que de bots conciliants [D-0208 N3]', () => {
+    const t = tirageDeTest(5);
+    const caracteres = Array.from({ length: 4_000 }, () => Moule.caractereALaCreation(0.5, 2, t));
+    const durs = caracteres.filter((c) => c < 1).length / caracteres.length;
+    expect(durs).toBeGreaterThan(0.47);
+    expect(durs).toBeLessThan(0.53);
   });
 
   it('le tirage est reproductible : même graine, même population [D-0136]', () => {

@@ -60,7 +60,7 @@ describe('dégradation des stocks [D-0206]', () => {
     seuilsPourriture: [2, 5, 10],
     dureeSuspensionArroseJours: 10,
     plancherColoration: 'Q3',
-    ecartTypeVitesse: 0,
+    ecartVitesse: 0,
   };
   const lot = (modif: Partial<LotEnStock> = {}): LotEnStock => ({
     id: 1,
@@ -77,11 +77,10 @@ describe('dégradation des stocks [D-0206]', () => {
   });
   const milieu = { uniforme: () => 0.5 };
 
-  it('coloration et pourriture ensemble attendent la remontée R-10', () => {
+  it('coloration plafonnée au plancher et pourriture : la pire des deux classes l\'emporte (D-0208 N2)', () => {
     let etat: EtatStocks = { lots: [lot()], depots: [], arrosages: [] };
-    expect(() => {
-      for (let jour = 0; jour < 5; jour++) etat = degraderUnJour(etat, jour, 6, parametres, milieu);
-    }).toThrow(/R-10/);
+    for (let jour = 0; jour < 200; jour++) etat = degraderUnJour(etat, jour, 6, parametres, milieu);
+    expect(etat.lots[0].qualite).toBe('rebut');
   });
 
   it('un lot déjà sous le plancher de coloration n\'est pas remonté', () => {

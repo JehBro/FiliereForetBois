@@ -143,6 +143,25 @@ describe('vitesse propre au lot [D-0206 L2]', () => {
     expect(leLot(h[0]).degats.coloration.vitesse).toBeCloseTo(0.7, 9);
   });
 
+  it('le facteur en cloche est centré sur 1, d\'écart-type `ecart_vitesse_degradation` [D-0208 N1]', () => {
+    const lots = Array.from({ length: 2_000 }, (_, i) => lot(i + 1, 'pin_maritime'));
+    const h = vieillir(stocks(...lots), 1, COLORATION_CERTAINE, { tirage: tirageDeTest(31) });
+    const facteurs = h[0].lots.map((l) => l.degats.coloration.vitesse / 0.7);
+    const moyenne = facteurs.reduce((a, b) => a + b, 0) / facteurs.length;
+    const ecart = Math.sqrt(facteurs.reduce((a, f) => a + (f - moyenne) ** 2, 0) / facteurs.length);
+    expect(moyenne).toBeGreaterThan(0.98);
+    expect(moyenne).toBeLessThan(1.02);
+    expect(ecart).toBeGreaterThan(0.23);
+    expect(ecart).toBeLessThan(0.27);
+  });
+
+  it('avec un écart nul, tous les lots prennent la vitesse du groupe [D-0208 N1]', () => {
+    const sansEcart = { ...COLORATION_CERTAINE, ecartVitesse: 0 };
+    const h = vieillir(stocks(lot(1, 'pin_maritime'), lot(2, 'pin_maritime')), 1, sansEcart, { tirage: tirageDeTest(8) });
+    expect(leLot(h[0], 1).degats.coloration.vitesse).toBeCloseTo(0.7, 9);
+    expect(leLot(h[0], 2).degats.coloration.vitesse).toBeCloseTo(0.7, 9);
+  });
+
   it('le même hasard donne les mêmes stocks [D-0136]', () => {
     const loi = avecLoi('pins', 'coloration', { chanceApparition: 0.05, vitesse: 1, acceleration: 0.02 });
     const etat = stocks(lot(1, 'pin_maritime'), lot(2, 'pin_maritime'));
@@ -223,6 +242,27 @@ describe('seuils de classe [D-0206 L4, J2, J3]', () => {
     const h = vieillir(stocks(lot(1, 'pin_maritime')), 60, POURRITURE_CERTAINE);
     verifierSeuils(h, 'pourriture', (i) => (i < 2 ? 'Q1' : i < 5 ? 'Q2' : i < 10 ? 'Q3' : 'rebut'));
     expect(leLot(h.at(-1)!).qualite).toBe('rebut');
+  });
+
+  /** Un lot qui porte déjà les deux dégâts, figés (vitesse nulle), pour lire la classe qui en résulte. */
+  const lesDeuxDegats = (coloration: number, pourriture: number) =>
+    lot(1, 'pin_maritime', {
+      degats: {
+        coloration: { installe: true, intensite: coloration, vitesse: 0 },
+        pourriture: { installe: true, intensite: pourriture, vitesse: 0 },
+      },
+    });
+
+  it('coloration et pourriture : le lot prend la pire des deux classes [D-0208 N2]', () => {
+    // coloration 25 % → Q3 ; pourriture 3 % → Q2 : le lot est en Q3
+    const h = vieillir(stocks(lesDeuxDegats(25, 3)), 1, DEGRADATION_DE_TEST);
+    expect(leLot(h[0]).qualite).toBe('Q3');
+  });
+
+  it('les pertes des deux dégâts ne s\'additionnent pas [D-0208 N2]', () => {
+    // coloration 6 % → Q2 (une classe) ; pourriture 6 % → Q3 (deux classes) : Q3, pas trois classes perdues
+    const h = vieillir(stocks(lesDeuxDegats(6, 6)), 1, DEGRADATION_DE_TEST);
+    expect(leLot(h[0]).qualite).toBe('Q3');
   });
 
   it('la qualité ne remonte jamais', () => {

@@ -115,3 +115,12 @@ describe('gré à gré, coupes, production, comptes', () => {
     expect(disponible(0, 0, 0)).toBe(0);
   });
 });
+
+describe('caractère à la création', () => {
+  it('refuse une plage vide ou négative', async () => {
+    const { caractereALaCreation } = await import('./moule');
+    expect(() => caractereALaCreation(0, 2, tirageFixe)).toThrow(RangeError);
+    expect(() => caractereALaCreation(2, 0.5, tirageFixe)).toThrow(RangeError);
+    expect(caractereALaCreation(1, 1, tirageFixe)).toBe(1);
+  });
+});

@@ -6,7 +6,7 @@
 // urgence^(1/caractère) (S-0237). Il accepte une offre qui vaut au moins ce prix ;
 // sinon il contre-propose ce prix, jamais un partage de l'écart (S-0238).
 
-import { puissance } from '../calcul/fonctions';
+import { exponentielle, logarithme, puissance } from '../calcul/fonctions';
 
 export type Cote = 'vendeur' | 'acheteur';
 
@@ -41,6 +41,22 @@ export function repondre(cote: Cote, position: Position, offre: number): Reponse
 export function espoir(cote: Cote, indice: number | null, prixDeDepart: number, ecartEspoir: number): number {
   const base = indice ?? prixDeDepart;
   return auCentime(base * (cote === 'vendeur' ? 1 + ecartEspoir : 1 - ecartEspoir));
+}
+
+export interface Tirage {
+  uniforme(): number;
+}
+
+// D-0208 N3 : le caractère est tiré une fois, à la création, uniformément sur le
+// logarithme entre min et max. De 0,5 à 2, autant de bots durs que de conciliants,
+// et le bot médian vaut 1.
+export function caractereALaCreation(caractereMin: number, caractereMax: number, tirage: Tirage): number {
+  if (!(caractereMin > 0) || !(caractereMax >= caractereMin)) {
+    throw new RangeError(`plage de caractère refusée : ${caractereMin} à ${caractereMax}`);
+  }
+  const bas = logarithme(caractereMin);
+  const haut = logarithme(caractereMax);
+  return exponentielle(bas + tirage.uniforme() * (haut - bas));
 }
 
 export function urgenceRetenue(urgences: number[]): number {

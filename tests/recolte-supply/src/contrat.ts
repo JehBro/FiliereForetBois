@@ -297,6 +297,8 @@ export interface ParametresDegradation {
   /** `facteur_chaleur`[mois], indice 0 = janvier ; nul quand il fait froid. */
   facteurChaleur: number[];
   effetAttaque: number;
+  /** `ecart_vitesse_degradation` : écart-type du facteur en cloche de la vitesse propre au lot (D-0208 N1). */
+  ecartVitesse: number;
   seuilsColoration: number[]; // 5, 20, 50 % de la section
   seuilsPourriture: number[]; // 2, 5, 10 % de perte de masse
   dureeSuspensionArroseJours: number; // environ 4 ans
