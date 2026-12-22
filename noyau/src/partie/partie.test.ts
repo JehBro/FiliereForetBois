@@ -1,8 +1,7 @@
 // Tests du développeur pour la sauvegarde, en plus des tests du registre (tests/socle).
-import {
-  recevoir, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { empreinte, etatInitial, type ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
-import { changerDeVersion, jouer, restaurer, type Sauvegarde } from './partie';
+import { changerDeVersion, jouer, recevoir, restaurer, type Sauvegarde } from './partie';
 
 const parametres = { version: 'p-1', valeurs: { intervalle_photo: 10 } };
 const modules: ModuleDuNoyau[] = [

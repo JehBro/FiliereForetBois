@@ -324,4 +324,138 @@ export interface ModuleGestion {
   remunerationDuGestionnaire(ventesDeBoisCentimes: Centimes, taux: number): Centimes;
   /** Frais de garderie d'une forêt communale : un taux sur les ventes, plus un montant par hectare (D-0101). */
   fraisDeGarderie(ventesCentimes: Centimes, surfaceHa: number, montagne: boolean, p: ParametresGarderie): Centimes;
+  /**
+   * Une coupe du gestionnaire respecte les objectifs du propriétaire (D-0065) : même traitement sylvicole,
+   * et volume coupé sur la période au plus le volume maximal. La longueur de la période n'est pas décidée :
+   * le volume déjà coupé sur la période est une entrée.
+   */
+  respecteLesObjectifs(
+    objectifs: { traitement: string; volumeMaxParPeriodeM3: number },
+    coupe: { traitement: string; volumeM3: number },
+    dejaCoupeSurLaPeriodeM3: number,
+  ): boolean;
+  /**
+   * Rémunération à l'encaissement (D-0226 G2, G4) : `taux_remuneration_gestion` × les ventes encaissées au plus tard
+   * ce jour et signées avant la fin du contrat, même si l'encaissement vient après la fin.
+   */
+  remunerationEncaissee(ventes: VenteGeree[], jour: number, finDuContrat: number | null, taux: number): Centimes;
+  /** Volume qu'un gestionnaire bot coupe : jamais au-delà du volume maximal de l'année, sans report d'une année sur l'autre (D-0226 G3). */
+  volumeAutoriseAuBot(volumeMaxAnnuelM3: number, dejaCoupeCetteAnneeM3: number, souhaiteM3: number): number;
+  /** Ce qu'entraîne la coupe d'un joueur gestionnaire au-delà du volume maximal ; null s'il reste dessous (D-0226 G3). */
+  depassementDuJoueur(volumeMaxAnnuelM3: number, dejaCoupeCetteAnneeM3: number, volumeM3: number): ConsequencesDuDepassement | null;
+  /** À la fin du contrat, les lots invendus et les obligations restent au propriétaire (D-0226 G4). */
+  reprisALaFin(proprietaire: number, gestionnaire: number): { lotsInvendus: number; obligations: number };
+}
+
+export interface VenteGeree {
+  montant: Centimes;
+  signeeLe: number;
+  encaisseeLe: number | null;
+}
+
+export interface ConsequencesDuDepassement {
+  avertissementAvant: true;
+  resiliationSansPreavisPossible: true;
+  ruptureDeContratPourLaReputation: true;
+}
+
+// ---------------------------------------------------------------- revue de couverture du 2026-12-22 : règles décidées encore sans test
+
+/** État, réglementation et aléas (SP-09, SP-08 R08-21). */
+export interface ModuleEtat {
+  /** Aide au renouvellement : `taux_aide_renouvellement` des travaux, plus `bonus_certification` si la forêt est certifiée ; retirée si les travaux ne sont pas finis dans les 3 ans (R08-21). */
+  aideAuRenouvellement(
+    coutTravaux: Centimes,
+    certifiee: boolean,
+    anneesPourFinir: number | null,
+    p: { tauxAide: number; bonusCertification: number; delaiAnnees: number },
+  ): Centimes;
+  /** Cotisation DFCI de l'année : par hectare, seulement en zone à risque d'incendie (R09-04, D-0084). */
+  cotisationDFCI(surfaceHa: number, enZoneARisque: boolean, cotisationParHa: Centimes): Centimes;
+  /** Les forêts de protection et les séries RTM sont hors du marché des forêts (R09-03, D-0083, D-0097). */
+  achetable(foret: { protection: boolean }): boolean;
+  /** Probabilité de vol de l'année : aucune protection en forêt ; la surveillance payante la réduit sur un dépôt (R09-10, D-0099). */
+  probabiliteDeVol(lieu: 'foret' | 'bord_de_route' | 'depot', surveillance: boolean, p: { probabiliteVol: number; reductionSurveillance: number }): number;
+  /** Location de chasse touchée par le propriétaire : par hectare (R09-11, D-0090). */
+  locationDeChasse(surfaceHa: number, loyerParHa: Centimes): Centimes;
+  /** Réussite de la régénération selon la pression de gibier et les protections (R09-11, D-0090). */
+  reussiteDeLaRegeneration(pression: 'faible' | 'moyenne' | 'forte', protegee: boolean): number;
+
+  // Débroussaillement (D-0232 I5)
+  /** Largeur à débroussailler autour d'une construction : 50 m (100 m si la commune l'a décidé) si elle est à moins de 200 m des bois. */
+  largeurADebroussailler(distanceAuBoisM: number, communeA100m: boolean): number;
+  /** Largeur à débroussailler le long d'un accès privé : 10 m. */
+  largeurLeLongDesAcces(): number;
+  /** Travail non fait et contrôlé : amende de 50 €/m² non débroussaillé et exécution d'office au coût du catalogue ; jamais bloqué (D-0161). */
+  sanctionDebroussaillement(surfaceNonFaiteM2: number, coutCatalogueParM2: Centimes): { amende: Centimes; executionDOffice: Centimes; bloque: boolean };
+
+  // Forêt de protection gérée en mission (D-0236)
+  /** P2 : la coupe respecte-t-elle les règles de sylviculture de protection ? Rend la liste des règles dépassées. */
+  reglesDeProtectionDepassees(coupe: {
+    partPreleveeDuPassage: number;
+    plusGrandeOuvertureAres: number;
+    couvertRestant: number;
+    zoneDeDepartDeBlocs: boolean;
+    tigesRestantesParHa: number;
+  }): ('plafond_jardinage' | 'ouverture' | 'couvert' | 'tiges_blocs')[];
+  /** P1 : une infraction en mission : avertissement qui cite la règle, contrôle certain à la revue annuelle, amende, fin de mission, perte de réputation ; jamais bloquée. */
+  infractionEnMission(regle: string): { bloquee: boolean; avertissementCite: string; controleCertain: boolean; finDeMission: boolean; perteDeReputation: boolean };
+
+  // Vol de bois (D-0238)
+  /** V1 : volume retiré par une coupe illégale : 1 à 3 camions d'environ 30 m³, pris dans les gros diamètres. */
+  volumeDUnVolSurPied(tirage: number, chargeCamionM3: number): number;
+  /** V1 : chance relative d'être visée : plus forte près d'une route, et chez un propriétaire absent. */
+  attraitPourUnReseau(parcelle: { distanceRouteM: number; proprietaireAbsent: boolean }): number;
+  /** V2 : coupe au-delà du lot vendu par un acheteur malhonnête : au plus `depassement_contrat_max` (10 %). */
+  depassementDeContrat(tirage: number, volumeDuLot: number, depassementMax: number): number;
+  /** V2 : le dépassement n'est vu que si le lot a été martelé ou vérifié à la réception. */
+  depassementVu(lotMartele: boolean, verifieALaReception: boolean): boolean;
+  /** V3 : chance de vol en bord de route : croît avec la durée de stockage et l'éloignement des habitations ; la surveillance la réduit. */
+  chanceDeVolEnBordDeRoute(joursDeStockage: number, distanceHabitationsM: number, surveillance: boolean): number;
+  /** V4 : aucune assurance ne couvre un vol. */
+  volAssurable(): boolean;
+}
+
+/** Télédétection publique et payante (R18-07, D-0194). */
+export interface ModuleTeledetection {
+  /** Un dépérissement apparaît sur la carte publique après `delai_carte_publique_deperissement` jours. */
+  visibleSurLaCartePublique(jourDApparition: Jour, jour: Jour, delaiJours: number): boolean;
+  /** Le service payant le détecte `avance_detection_jours` plus tôt, sur ses propres unités seulement. */
+  detecteParLeService(jourDApparition: Jour, jour: Jour, delaiPublicJours: number, avanceJours: number, uniteAbonnee: boolean): boolean;
+  /** Un relevé LiDAR réduit l'erreur d'estimation d'un lot de `reduction_erreur_estimation`. */
+  ecartTypeAvecLidar(ecartTypeEstimation: number, reductionErreur: number): number;
+}
+
+/** Cartes à collectionner (SP-10). */
+export interface ModuleCartes {
+  /** Gain quotidien à la connexion : `cartes_par_jour`, une fois par jour réel (R10-05). Rend le nombre de cartes gagnées. */
+  gainALaConnexion(dernierJourDeGain: number | null, jourReel: number, cartesParJour: number): number;
+  /** D-0237 K2 : `prix_carte` décuple à chaque rareté : commune 100 €, rare 1 000 €, très rare 10 000 €. */
+  prixCarte(rarete: 'commune' | 'rare' | 'tres_rare'): Centimes;
+  /** D-0237 K3 : crédit d'une collection complète, en euros du jeu : la somme des prix d'achat de ses cartes. */
+  creditDeCollection(cartes: ('commune' | 'rare' | 'tres_rare')[]): Centimes;
+}
+
+/** Certification et chaîne de contrôle (R07-16). */
+export interface ModuleCertification {
+  /** La mention « certifié » ne passe à l'acheteur que s'il est certifié en chaîne de contrôle. */
+  mentionTransmise(lotCertifie: boolean, acheteurCertifieChaineDeControle: boolean): boolean;
+}
+
+/** Joueur et actifs (SP-08). */
+export interface ModuleActifs {
+  /** Le joueur démarre sans aucun actif, avec `credit_initial` (R08-01). */
+  departDuJoueur(creditInitial: Centimes): { tresorerie: Centimes; actifs: unknown[] };
+  /** Entretien de la période : la somme des entretiens fixes de ses actifs (R08-04). */
+  entretienDeLaPeriode(actifs: { entretienParPeriode: Centimes }[]): Centimes;
+  /** D-0234 A1 : durée d'amortissement par catégorie, en années ; null pour ce qui ne s'amortit pas (forêts, foncier). */
+  dureeDAmortissement(categorie: 'camion' | 'ligne_scierie' | 'batiment' | 'desserte' | 'foret' | 'foncier'): number | null;
+  /** D-0234 A1 : valeur comptable restante, amortissement linéaire. */
+  valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null, ageAnnees: number): Centimes;
+  /** D-0234 A2 : entretien de l'année ; au-delà de la durée d'amortissement, + `hausse_entretien_vieillesse` par an. */
+  entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number, ageAnnees: number, hausseParAn: number): Centimes;
+  /** D-0234 A3 : prix payé par l'acheteur d'occasion abstrait : valeur comptable × (1 − `decote_occasion`). */
+  prixDOccasion(valeurComptable: Centimes, decoteOccasion: number): Centimes;
+  /** D-0234 A3 : plus-value (positive) ou moins-value (négative) de la revente, qui entre dans le résultat. */
+  plusValue(prixObtenu: Centimes, valeurComptable: Centimes): Centimes;
 }

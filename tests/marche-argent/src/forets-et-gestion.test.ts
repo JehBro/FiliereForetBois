@@ -98,3 +98,69 @@ describe('gestion déléguée et garderie [D-0065, D-0101]', () => {
     expect(Gestion.fraisDeGarderie(euros(100_000), 50, true, GARDERIE)).toBe(euros(10_100));
   });
 });
+
+describe('objectifs fixés par le propriétaire [D-0065]', () => {
+  const objectifs = { traitement: 'futaie_reguliere', volumeMaxParPeriodeM3: 500 };
+
+  it('une coupe du traitement fixé, sous le volume maximal, respecte les objectifs', () => {
+    expect(Gestion.respecteLesObjectifs(objectifs, { traitement: 'futaie_reguliere', volumeM3: 200 }, 250)).toBe(true);
+  });
+
+  it('jusqu’au volume maximal compris', () => {
+    expect(Gestion.respecteLesObjectifs(objectifs, { traitement: 'futaie_reguliere', volumeM3: 250 }, 250)).toBe(true);
+  });
+
+  it('le volume maximal est le garde-fou du pourcentage : au-delà, la coupe ne respecte plus les objectifs', () => {
+    expect(Gestion.respecteLesObjectifs(objectifs, { traitement: 'futaie_reguliere', volumeM3: 251 }, 250)).toBe(false);
+  });
+
+  it('un autre traitement que celui du propriétaire ne respecte pas les objectifs', () => {
+    expect(Gestion.respecteLesObjectifs(objectifs, { traitement: 'futaie_irreguliere', volumeM3: 10 }, 0)).toBe(false);
+  });
+});
+
+describe('détails du contrat de gestion [D-0226]', () => {
+  const ventes = [
+    { montant: euros(10_000), signeeLe: 100, encaisseeLe: 160 },
+    { montant: euros(5_000), signeeLe: 200, encaisseeLe: null },
+    { montant: euros(8_000), signeeLe: 300, encaisseeLe: 420 },
+    { montant: euros(4_000), signeeLe: 400, encaisseeLe: 430 },
+  ];
+
+  it('le pourcentage est prélevé à l’encaissement : une vente signée mais pas encore payée ne rapporte rien (G2)', () => {
+    // Au jour 200, seule la première vente est encaissée : 8 % de 10 000 €.
+    expect(Gestion.remunerationEncaissee(ventes, 200, null, 0.08)).toBe(euros(800));
+  });
+
+  it('une vente signée avant la fin du contrat paie le gestionnaire même encaissée après (G4)', () => {
+    // Fin au jour 350 : la vente du jour 300, encaissée au jour 420, compte ; celle du jour 400 non.
+    expect(Gestion.remunerationEncaissee(ventes, 450, 350, 0.08)).toBe(euros(1_440));
+  });
+
+  it('un gestionnaire bot ne dépasse jamais le volume maximal de l’année (G3)', () => {
+    expect(Gestion.volumeAutoriseAuBot(500, 400, 300)).toBe(100);
+    expect(Gestion.volumeAutoriseAuBot(500, 500, 300)).toBe(0);
+    expect(Gestion.volumeAutoriseAuBot(500, 100, 300)).toBe(300);
+  });
+
+  it('sans report : le volume non coupé une année ne s’ajoute pas à la suivante', () => {
+    // Nouvelle année : on repart de zéro coupé, plafond inchangé.
+    expect(Gestion.volumeAutoriseAuBot(500, 0, 800)).toBe(500);
+  });
+
+  it('un joueur peut dépasser après avertissement ; le propriétaire peut résilier sans préavis, et c’est une rupture pour la réputation (G3)', () => {
+    expect(Gestion.depassementDuJoueur(500, 400, 150)).toEqual({
+      avertissementAvant: true,
+      resiliationSansPreavisPossible: true,
+      ruptureDeContratPourLaReputation: true,
+    });
+  });
+
+  it('sous le volume maximal, rien', () => {
+    expect(Gestion.depassementDuJoueur(500, 400, 100)).toBeNull();
+  });
+
+  it('à la fin, les lots invendus et les obligations reviennent au propriétaire (G4)', () => {
+    expect(Gestion.reprisALaFin(1, 2)).toEqual({ lotsInvendus: 1, obligations: 1 });
+  });
+});

@@ -548,7 +548,7 @@ export interface VueDeTransporteur {
   camions: number;
   /** Camions sans voyage dans les jours qui viennent. */
   camionsLibres: number;
-  /** Annulations passées par client (mémoire de relation, R05-15). */
+  /** Annulations retenues par client (mémoire de relation, R05-15, D-0222). */
   annulationsParClient: Record<number, number>;
   indiceVoyage: Centimes | null;
   prixDeDepartVoyage: Centimes;
@@ -568,12 +568,75 @@ export interface VueDETF {
   demandes: DemandeDePrestation[];
 }
 
+/** Départ de conteneurs d'un négociant exportateur (D-0220 N1 à N7). */
+export interface ParametresDepart {
+  nbConteneursDepart: number; // 10
+  echeanceDepartJours: number; // 30
+  chargeUtileKg: number; // 28 780 (S-0286)
+  volumeInterieurM3: number; // 67,3
+  tauxRemplissageConteneur: number; // 0,6
+  longueurMaxBillonM: number; // 11,9
+  coutEmpotage: Centimes; // par conteneur
+  coutConteneurVide: Centimes; // par conteneur parti vide
+  stockMaxNegociantDeparts: number; // 2 départs pleins (D-0221, non sourcé)
+}
+
+export interface DepartDeConteneurs {
+  port: string;
+  dateDepart: Jour;
+  conteneurs: number;
+  capaciteConteneurM3: number;
+  chargeM3: number;
+}
+
+export interface ModuleDeparts {
+  /** min(charge utile / densité verte ; volume intérieur × taux de remplissage) (N2). */
+  capaciteConteneurM3(densiteVerteKgM3: number, p: ParametresDepart): number;
+  /** Réserve un départ de `nbConteneursDepart` conteneurs, daté à jour + `echeanceDepartJours` (N3). */
+  reserver(port: string, jour: Jour, capaciteConteneurM3: number, p: ParametresDepart): DepartDeConteneurs;
+  /** Charge des billons ; refuse au-delà de 11,9 m ou de la place restante (N2). */
+  charger(d: DepartDeConteneurs, volumeM3: number, longueurBillonM: number, p: ParametresDepart): DepartDeConteneurs;
+  /** u = part manquante × (1 − jours restants / échéance), bornée entre 0 et 1 (N4). */
+  urgence(d: DepartDeConteneurs, jour: Jour, p: ParametresDepart): number;
+  /** Le départ part à sa date avec ce qui est chargé ; conteneurs vides payés ; le suivant est réservé aussitôt (N3, N5). */
+  partir(
+    d: DepartDeConteneurs,
+    jour: Jour,
+    p: ParametresDepart,
+    enAttenteM3?: number,
+  ): { conteneursVides: number; coutConteneursVides: Centimes; suivant: DepartDeConteneurs; resteEnAttenteM3: number };
+  /** Un lot acheté entier : ce qui tient va dans le départ, le surplus reste en stock pour le suivant (D-0221). */
+  repartirAchat(d: DepartDeConteneurs, volumeM3: number): { depart: DepartDeConteneurs; surplusM3: number };
+  /** V au m³ = prix extérieur − transport jusqu'au port − empotage ramené au m³ d'un conteneur plein (N6, R07-10 bis). */
+  valeurAuM3(prixExterieurM3: Centimes, transportAuPortM3: Centimes, capaciteConteneurM3: number, p: ParametresDepart): Centimes;
+}
+
+/** [CONTRAT PROPOSÉ] Le `transportM3` d'un lot vu par un négociant est le transport jusqu'au port de son départ. */
+export interface VueDeNegociant {
+  acteur: IdActeur;
+  jour: Jour;
+  tresorerie: Centimes;
+  plancherTresorerie: Centimes;
+  engagementsReserves: Centimes;
+  caractere: number;
+  prixExterieurM3: Centimes;
+  depart: DepartDeConteneurs;
+  /** Bois acheté qui attend le départ suivant (D-0221). */
+  enAttenteM3: number;
+  parametresDepart: ParametresDepart;
+  indiceM3: Centimes | null;
+  prixDeDepartM3: Centimes;
+  lotsEnSeance: LotVuEnSeance[];
+  propositionsRecues: PropositionRecue[];
+}
+
 export interface ModuleDecider {
   scierie(vue: VueDeScierie, regle: RegleDeScierie, tirage: Tirage): CommandeDeJoueur[];
   proprietaire(vue: VueDeProprietaire, regle: RegleDeProprietaire, tirage: Tirage): CommandeDeJoueur[];
   acheteurIndustriel(vue: VueDAcheteurIndustriel, regle: RegleDeScierie, tirage: Tirage): CommandeDeJoueur[];
-  transporteur(vue: VueDeTransporteur, regle: { margeMin: number; ecartEspoir: number }, tirage: Tirage): CommandeDeJoueur[];
+  transporteur(vue: VueDeTransporteur, regle: { margeMin: number; ecartEspoir: number; effetAnnulation: number }, tirage: Tirage): CommandeDeJoueur[];
   etf(vue: VueDETF, regle: { ecartEspoir: number }, tirage: Tirage): CommandeDeJoueur[];
+  negociant(vue: VueDeNegociant, regle: { margeCibleM3: Centimes; ecartEspoir: number }, tirage: Tirage): CommandeDeJoueur[];
 }
 
 // ---------------------------------------------------------------- fichier du scénario SC1 « Après Klaus » (D-0214)
@@ -710,4 +773,150 @@ export interface ModuleBoisBrule {
   fentesApparues(mortSurPiedDepuis: Jour, jour: Jour, delaiFentesJours: number): boolean;
   /** B5 : une tige survivante ne se dégrade pas tant qu'elle est vivante. */
   seDegrade(tige: { vivante: boolean; morteSurPied: boolean }): boolean;
+}
+
+// ---------------------------------------------------------------- marché des forêts tenu par les bots (I-0061 §10, B14)
+
+export type ArchetypeProprietaire = 'A1' | 'A2' | 'A3' | 'A4' | 'public';
+
+/** Coupe attendue du traitement par défaut, en années à partir d'aujourd'hui (D-0224 V1). */
+export interface CoupeAVenir {
+  dansAnnees: number;
+  montant: Centimes;
+}
+
+export interface ParametresMarcheDesForets {
+  droitsMutationForet: number; // 0,058 (S-0287)
+  fraisNotairePct: number; // 0,01
+  fraisVentePct: number; // 0,05
+  urgenceMutation: number; // 0,5
+  delaiVenteMutationAnnees: number; // 2
+  urgenceRendement: number; // 0,2
+  tauxRendementCibleA4: number; // 0,02 (S-0288)
+}
+
+export interface ModuleMarcheDesForetsBot {
+  /** A1 et A2 vendent sur un événement de vie, tiré chaque année avec `taux_mutation_annuel`. */
+  vendSurEvenementDeVie(archetype: ArchetypeProprietaire, tauxMutationAnnuel: number, tirage: Tirage): boolean;
+  /** Rendement d'une forêt d'A4 = (recettes nettes moyennes sur 5 ans + hausse annuelle moyenne de l'estimation) / estimation (D-0224 V5). */
+  rendementA4(recettesNettesMoyennes: Centimes, hausseAnnuelleMoyenne: Centimes, estimation: Centimes): number;
+  /** A4 met en vente si son rendement reste sous la cible deux ans de suite (D-0224 V5). Rendements du plus ancien au plus récent. */
+  a4Vend(rendementsParAn: number[], p: ParametresMarcheDesForets): boolean;
+  /** Acheteurs : A4 et les bots intégrés (§13). */
+  peutAcheterUneForet(archetype: ArchetypeProprietaire | 'scierie' | 'autre', integre: boolean): boolean;
+  /** Valeur d'avenir : coupes du traitement par défaut actualisées ; en irrégulier, sur 30 ans seulement (D-0224 V1). */
+  valeurDAvenir(coupes: CoupeAVenir[], tauxActualisation: number, irregulier: boolean): Centimes;
+  /** Estimation = fonds (prix_fonds_ha × surface) + le plus grand de la valeur de consommation et de la valeur d'avenir (D-0224 V1). */
+  estimation(prixFondsHa: Centimes, surfaceHa: number, valeurDeConsommation: Centimes, valeurDAvenir: Centimes): Centimes;
+  /** Limite de l'acheteur : estimation diminuée des droits de mutation et des frais de notaire (D-0224 V2). */
+  limiteAcheteur(estimation: Centimes, p: ParametresMarcheDesForets): Centimes;
+  /** Ce que paie l'acheteur : prix + droits + notaire, proportionnels au prix (D-0224 V4). */
+  coutPourLAcheteur(prix: Centimes, p: ParametresMarcheDesForets): Centimes;
+  /** Ce que touche le vendeur : prix − `frais_vente_pct` (D-0224 V4). */
+  netPourLeVendeur(prix: Centimes, p: ParametresMarcheDesForets): Centimes;
+  /** Espoir du vendeur = estimation × (1 + ecart_espoir) (D-0224 V3). */
+  espoirVendeur(estimation: Centimes, ecartEspoir: number): Centimes;
+  /** Urgence du vendeur selon son motif (D-0224 V3). */
+  urgenceVendeur(motif: 'evenement_de_vie' | 'rendement_insuffisant', anneesDepuisLeMotif: number, p: ParametresMarcheDesForets): number;
+}
+
+// ---------------------------------------------------------------- réinvestissement (I-0061 §13, B17)
+
+/** Couverture d'un besoin à 5 ans, source par source (R6 de D-0165, D-0225 I1). */
+export interface CouvertureDuBesoin {
+  maillon: string;
+  actifsPropres: number;
+  contratsLongs: number;
+  contreparties: number;
+  marche: number;
+}
+
+export type FamilleIntegree = 'scierie' | 'A4';
+
+export interface ModuleReinvestissement {
+  /** Montant réinvesti cette année : `part_reinvestie` × résultat, pour un bot intégré au résultat positif ; sinon 0. */
+  montantAReinvestir(integre: boolean, resultatAnnee: Centimes, partReinvestie: number): Centimes;
+  /** Besoin à 5 ans d'une scierie : consommation couverte d'abord par ses forêts, puis par ses contrats longs, le reste au marché (D-0225 I1). */
+  couvertureScierie(consommationM3: number, recolteDeSesForetsM3: number, contratsLongsM3: number): CouvertureDuBesoin;
+  /** Besoin à 5 ans d'un A4 : ses coupes couvertes par ses contrats longs de vente, le reste au marché (D-0225 I1). */
+  couvertureA4(coupesPrevuesM3: number, contratsDeVenteM3: number): CouvertureDuBesoin;
+  /** Maillons où il peut réinvestir (D-0225 I2). */
+  maillonsPossibles(famille: FamilleIntegree): string[];
+  /** Le maillon où le marché pèse le plus dans la couverture du besoin. */
+  maillonChoisi(couvertures: CouvertureDuBesoin[]): string;
+  /** Rendement attendu d'un achat = (gain financier annuel + cout_imprevus × part du besoin découvert couverte) / prix (D-0225 I3). */
+  rendementAttendu(gainFinancierAnnuel: Centimes, coutImprevus: Centimes, partDuBesoinDecouvertCouverte: number, prix: Centimes): number;
+  /** N'investit que si le rendement attendu dépasse `taux_rendement_cible`. */
+  investit(rendementAttendu: number, tauxRendementCible: number): boolean;
+  /** Contrat long signé si son prix respecte sa limite, sans calcul de rendement (D-0225 I4). */
+  signeLeContratLong(cote: Cote, prixM3: Centimes, limiteM3: Centimes): boolean;
+}
+
+// ---------------------------------------------------------------- plateforme de données (I-0061 §14 remplacé par D-0223 ; D-0171 F3, F4, F6)
+
+export type SorteDImprevu = 'rupture_ou_arret' | 'surstock_degrade' | 'renfort_urgent' | 'achat_au_dessus_de_la_limite';
+
+export interface Imprevu {
+  sorte: SorteDImprevu;
+  jour: Jour;
+  cout: Centimes;
+}
+
+export interface PlanVerse {
+  acteur: IdActeur;
+  zone: string;
+  essence: string;
+  mois: string;
+  volumeM3: number;
+  prixM3?: Centimes;
+}
+
+export interface LigneDeVuePlateforme {
+  zone: string;
+  essence: string;
+  mois: string;
+  volumeM3: number;
+}
+
+export interface ModulePlateforme {
+  /** Somme des coûts d'imprévus des 12 derniers mois (A1). */
+  coutImprevus(imprevus: Imprevu[], jour: Jour): Centimes;
+  /** Part du bassin couverte s'il adhère, sa propre part comprise (A2, F6). */
+  partCouverteSiAdhere(volumeDesMembresM3: number, volumeDuBassinM3: number, volumeDuBotM3: number, dejaMembre: boolean): number;
+  /** gain attendu = coût des imprévus × part couverte (A2). */
+  gainAttendu(coutImprevus: Centimes, partCouverte: number): Centimes;
+  /** Décision annuelle : adhère si le gain attendu dépasse la cotisation et si la trésorerie le permet (A3). */
+  adhere(gainAttendu: Centimes, cotisation: Centimes, tresorerieLePermet: boolean): boolean;
+  /** Quitte la plateforme si le gain mesuré reste sous la cotisation deux ans de suite (A3). Gains du plus ancien au plus récent. */
+  quitte(gainsMesuresParAn: Centimes[], cotisation: Centimes): boolean;
+  /** Vue d'un membre : plans des membres agrégés par zone, essence et mois, sans noms ni prix (F4). Rien pour un non-membre. */
+  vueDuMembre(plans: PlanVerse[], membres: IdActeur[], demandeur: IdActeur): LigneDeVuePlateforme[];
+}
+
+// ---------------------------------------------------------------- file des chantiers (D-0235)
+
+export interface ChantierDemande {
+  id: string;
+  client: IdActeur;
+  sousContratAnnuel: boolean;
+  /** Prix offert par jour d'équipe, en centimes. */
+  prixParJourEquipe: Centimes;
+  /** Coût de l'ETF par jour d'équipe, déplacement compris, en centimes. */
+  coutParJourEquipe: Centimes;
+  jourDeDemande: Jour;
+  /** Annulations de ce client retenues par la mémoire de l'ETF (D-0222). */
+  annulationsRetenues: number;
+}
+
+export interface ModuleChantiersETF {
+  /**
+   * E1, E3 : ordre dans lequel un ETF prend les chantiers : d'abord ses clients sous contrat annuel ;
+   * puis le gain par jour d'équipe (prix − coût), × 1 / (1 + annulations × `effet_annulation`) ;
+   * à égalité, le plus ancien demandé. Le joueur et les bots sont traités de la même façon.
+   */
+  ordreDesChantiers(chantiers: ChantierDemande[], effetAnnulation: number): string[];
+  /** E4 : un joueur exploitant qui possède ses machines ne passe pas par la file. */
+  passeParLaFile(possedeSesMachines: boolean): boolean;
+  /** E5 : des ETF d'autres régions arrivent `delai_renfort_etf` jours après que la file a dépassé `seuil_file_renfort_mois`. */
+  renfortsPresents(fileEnMois: number, seuilMois: number, joursDepuisLeDepassement: number, delaiJours: number): boolean;
 }

@@ -251,7 +251,7 @@ describe('Decider d’un acheteur d’industrie ou d’énergie (B5)', () => {
  * prix du moment 33 000 − 9 900 × 0,5 = 28 050.
  */
 describe('Decider d’un transporteur (B6)', () => {
-  const REGLE_T = { margeMin: 0.05, ecartEspoir: 0.1 };
+  const REGLE_T = { margeMin: 0.05, ecartEspoir: 0.1, effetAnnulation: 0.25 };
   const demande = (negociation: number, client: number, prixPropose: number) => ({ negociation, client, prixPropose, distanceKm: 80 });
   const vueT = (autre: Partial<import('./contrat').VueDeTransporteur> = {}): import('./contrat').VueDeTransporteur => ({
     acteur: 20,
@@ -293,14 +293,22 @@ describe('Decider d’un transporteur (B6)', () => {
     ]);
   });
 
-  it('un client qui annule souvent se voit demander plus (mémoire de relation, R05-15)', () => {
+  // D-0222 : envers un client, urgence × 1 / (1 + annulations retenues × 0,25).
+  it('5 annulations : urgence 0,5 / 2,25, prix du moment 33 000 − 9 900 × 0,5 / 2,25 = 30 800 ; le client sans annulation garde 28 050', () => {
     const v = vueT({ annulationsParClient: { 8: 5 }, demandes: [demande(1, 7, 25_000), demande(2, 8, 25_000)] });
-    const r = reponseT(v);
-    const prix = (n: number) => {
-      const x = r.find((c) => c.type === 'repondre_gre_a_gre' && c.negociation === n);
-      return x?.type === 'repondre_gre_a_gre' && x.reponse.action === 'contre_propose' ? x.reponse.prix : NaN;
-    };
-    expect(prix(2)).toBeGreaterThan(prix(1));
+    expect(reponseT(v)).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'contre_propose', prix: 28_050 } },
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 2, reponse: { action: 'contre_propose', prix: 30_800 } },
+    ]);
+  });
+
+  it('un client qui annule n’est jamais refusé d’office : il est servi s’il paie le prix du moment', () => {
+    expect(reponseT(vueT({ annulationsParClient: { 8: 5 }, demandes: [demande(1, 8, 31_000)] }))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'accepte' } },
+    ]);
+    expect(reponseT(vueT({ annulationsParClient: { 8: 40 }, demandes: [demande(1, 8, 33_000)] }))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'accepte' } },
+    ]);
   });
 });
 
@@ -329,5 +337,104 @@ describe('Decider d’une ETF (B7)', () => {
 
   it('refuse sous sa limite', () => {
     expect(reponseE(2, 1_700)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 30, negociation: 1, reponse: { action: 'refuse' } }]);
+  });
+});
+
+/**
+ * Négociant exportateur (I-0061 B4, D-0220). Bois vert à 1 000 kg/m³ : 28,78 m³ par conteneur.
+ * V = 20 000 − 1 500 (transport jusqu'au port) − 1 390 (empotage) = 17 110 ; marge cible 2 000.
+ * Départ réservé le jour 100 pour le jour 130, à moitié chargé, vu le jour 115 : urgence 0,25,
+ * limite 17 110 − 2 000 × 0,75 = 15 610.
+ */
+describe('Decider d’un négociant exportateur (B4, D-0220)', () => {
+  const PD = { nbConteneursDepart: 10, echeanceDepartJours: 30, chargeUtileKg: 28_780, volumeInterieurM3: 67.3, tauxRemplissageConteneur: 0.6, longueurMaxBillonM: 11.9, coutEmpotage: 40_000, coutConteneurVide: 150_000, stockMaxNegociantDeparts: 2 };
+  const REGLE_N = { margeCibleM3: 2_000, ecartEspoir: 0.1 };
+  const depart = (chargeM3: number) => ({ port: 'Le Havre', dateDepart: 130, conteneurs: 10, capaciteConteneurM3: 28.78, chargeM3 });
+  const lotN = (lot: number) => lotEnSeance(lot, 12_010, { surPied: false, exploitationM3: 0, transportM3: 1_500, concurrentsAttendus: 4 });
+  const vueN = (autre: Partial<import('./contrat').VueDeNegociant> = {}): import('./contrat').VueDeNegociant => ({
+    acteur: 40,
+    jour: 115,
+    tresorerie: 10_000_000,
+    plancherTresorerie: 1_000_000,
+    engagementsReserves: 0,
+    caractere: 1,
+    prixExterieurM3: 20_000,
+    depart: depart(143.9),
+    enAttenteM3: 0,
+    parametresDepart: PD,
+    indiceM3: 14_000,
+    prixDeDepartM3: 14_000,
+    lotsEnSeance: [],
+    propositionsRecues: [],
+    ...autre,
+  });
+  const offreN = (v: import('./contrat').VueDeNegociant) => offres(Decider.negociant(v, REGLE_N, tirageFixe()));
+
+  it('offre sous pli 12 010 + 3 600 × 3/4 = 14 710', () => {
+    expect(offreN(vueN({ lotsEnSeance: [lotN(1)] }))).toEqual([{ type: 'offre_sous_pli', acteur: 40, lot: 1, prixM3: 14_710 }]);
+  });
+
+  it('un départ qui vient d’être réservé ne presse pas : limite 15 110, offre 14 335', () => {
+    expect(offreN(vueN({ jour: 100, depart: depart(0), lotsEnSeance: [lotN(1)] }))).toEqual([
+      { type: 'offre_sous_pli', acteur: 40, lot: 1, prixM3: 14_335 },
+    ]);
+  });
+
+  it('le jour du départ, vide : urgence 1, limite 17 110, offre 15 835', () => {
+    expect(offreN(vueN({ jour: 130, depart: depart(0), lotsEnSeance: [lotN(1)] }))).toEqual([
+      { type: 'offre_sous_pli', acteur: 40, lot: 1, prixM3: 15_835 },
+    ]);
+  });
+
+  it('gré à gré : accepte une proposition sous son prix du moment, refuse au-delà de sa limite', () => {
+    const v = vueN({ propositionsRecues: [{ ...proposition(1, 12_000), surPied: false, exploitationM3: 0 }, { ...proposition(2, 16_000), surPied: false, exploitationM3: 0 }] });
+    expect(reponses(Decider.negociant(v, REGLE_N, tirageFixe()))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 40, negociation: 1, reponse: { action: 'accepte' } },
+      { type: 'repondre_gre_a_gre', acteur: 40, negociation: 2, reponse: { action: 'refuse' } },
+    ]);
+  });
+});
+
+/**
+ * Lot plus gros que la place restante (D-0221). Le départ en cours (urgence 0,25) a 143,9 m³ de place ;
+ * le suivant, réservé à son départ pour 30 jours plus tard, ne presse pas encore (urgence 0).
+ * Stock maximal : deux départs pleins, 2 × 287,8 = 575,6 m³.
+ * [LECTURE] Le stock compté est le bois chargé dans le départ plus celui qui attend le suivant.
+ */
+describe('Decider d’un négociant : lot qui déborde de son départ (D-0221)', () => {
+  const PD = { nbConteneursDepart: 10, echeanceDepartJours: 30, chargeUtileKg: 28_780, volumeInterieurM3: 67.3, tauxRemplissageConteneur: 0.6, longueurMaxBillonM: 11.9, coutEmpotage: 40_000, coutConteneurVide: 150_000, stockMaxNegociantDeparts: 2 };
+  const lotDe = (volumeEstimeM3: number) => lotEnSeance(1, 12_010, { surPied: false, exploitationM3: 0, transportM3: 1_500, concurrentsAttendus: 4, volumeEstimeM3 });
+  const vueN = (lot: LotVuEnSeance, enAttenteM3 = 0): import('./contrat').VueDeNegociant => ({
+    acteur: 40,
+    jour: 115,
+    tresorerie: 10_000_000,
+    plancherTresorerie: 1_000_000,
+    engagementsReserves: 0,
+    caractere: 1,
+    prixExterieurM3: 20_000,
+    depart: { port: 'Le Havre', dateDepart: 130, conteneurs: 10, capaciteConteneurM3: 28.78, chargeM3: 143.9 },
+    enAttenteM3,
+    parametresDepart: PD,
+    indiceM3: 14_000,
+    prixDeDepartM3: 14_000,
+    lotsEnSeance: [lot],
+    propositionsRecues: [],
+  });
+  const offreN = (v: import('./contrat').VueDeNegociant) => offres(Decider.negociant(v, { margeCibleM3: 2_000, ecartEspoir: 0.1 }, tirageFixe()));
+
+  it('un lot de 200 m³ déborde : limite avec la plus faible urgence (0), 15 110, offre 14 335', () => {
+    expect(offreN(vueN(lotDe(200)))).toEqual([{ type: 'offre_sous_pli', acteur: 40, lot: 1, prixM3: 14_335 }]);
+  });
+
+  it('un lot de 100 m³ tient : limite avec l’urgence du départ en cours, offre 14 710', () => {
+    expect(offreN(vueN(lotDe(100)))).toEqual([{ type: 'offre_sous_pli', acteur: 40, lot: 1, prixM3: 14_710 }]);
+  });
+
+  it('pas d’offre sur un lot qui porterait son stock au-delà de deux départs (143,9 + 300 + 200 > 575,6)', () => {
+    expect(offreN(vueN(lotDe(200), 300))).toEqual([]);
+  });
+
+  it('juste sous le plafond, il peut encore offrir (143,9 + 231 + 200 = 574,9)', () => {
+    expect(offreN(vueN(lotDe(200), 231))).toHaveLength(1);
   });
 });
