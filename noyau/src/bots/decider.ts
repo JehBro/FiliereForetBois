@@ -9,11 +9,13 @@
 //   moment, ou refus au-delà de la limite (S-0238) ;
 // - sous le plancher de trésorerie, plus d'achat tant que le stock ne menace pas l'arrêt.
 
-import { auCentime, espoir, repondre, type Reponse, type Tirage } from './moule';
+import { auCentime, borner, espoir, repondre, type Reponse, type Tirage } from './moule';
 import {
   coutArretEvite,
   limiteProprietaire,
   limiteScierie,
+  limiteTransporteur,
+  urgenceETF,
   urgenceProprietaire,
   urgenceStock,
   valeurDUsage,
@@ -93,6 +95,56 @@ export interface VueDeProprietaire {
   offresRecues: OffreAuProprietaire[];
 }
 
+export interface VueDAcheteurIndustriel {
+  acteur: number;
+  jour: number;
+  tresorerie: number;
+  plancherTresorerie: number;
+  engagementsReserves: number;
+  caractere: number;
+  couverture: Couverture;
+  valeurUsageM3: number;
+  fraisFixesJour: number;
+  indiceM3: number | null;
+  prixDeDepartM3: number;
+  lotsEnSeance: LotVuEnSeance[];
+  propositionsRecues: PropositionRecue[];
+}
+
+export interface DemandeDePrestation {
+  negociation: number;
+  client: number;
+  prixPropose: number;
+  distanceKm?: number;
+  volumeM3?: number;
+}
+
+export interface VueDeTransporteur {
+  acteur: number;
+  jour: number;
+  caractere: number;
+  coutFixeVoyage: number;
+  coutKm: number;
+  camions: number;
+  camionsLibres: number;
+  annulationsParClient: Record<number, number>;
+  indiceVoyage: number | null;
+  prixDeDepartVoyage: number;
+  demandes: DemandeDePrestation[];
+}
+
+export interface VueDETF {
+  acteur: number;
+  jour: number;
+  caractere: number;
+  limiteM3: number;
+  fileDAttente: number;
+  fileCible: number;
+  indiceM3: number | null;
+  prixDeDepartM3: number;
+  demandes: DemandeDePrestation[];
+}
+
 export interface RegleDeProprietaire {
   remiseMax: number;
   ecartEspoir: number;
@@ -105,11 +157,21 @@ export function scierie(vue: VueDeScierie, regle: RegleDeScierie, _tirage: Tirag
   const arretEvite = coutArretEvite(vue.fraisFixesJour, vue.couverture.consommationJourM3);
   const limiteDuLot = (lot: LotVu) =>
     limiteScierie(valeurDUsage({ ...vue.sciage, ...lot }), regle.margeCibleM3, arretEvite, urgence);
+  return acheter({ ...vue, indiceM3: vue.indiceGrumesM3 }, regle, limiteDuLot, urgence);
+}
+
+// Ce que les acheteurs de bois rond (scierie, industrie, énergie) lisent pour acheter.
+type VueDAcheteur = Pick<
+  VueDeScierie,
+  'acteur' | 'tresorerie' | 'plancherTresorerie' | 'engagementsReserves' | 'caractere' | 'prixDeDepartM3' | 'lotsEnSeance' | 'propositionsRecues'
+> & { indiceM3: number | null };
+
+function acheter(vue: VueDAcheteur, regle: RegleDeScierie, limiteDuLot: (lot: LotVu) => number, urgence: number): CommandeDeJoueur[] {
   const achatPermis = peutAcheter(vue.tresorerie, vue.plancherTresorerie, urgence);
   return [...offresEnSeance(vue, limiteDuLot, achatPermis), ...reponsesAuGreAGre(vue, regle, limiteDuLot, urgence, achatPermis)];
 }
 
-function offresEnSeance(vue: VueDeScierie, limiteDuLot: (lot: LotVu) => number, achatPermis: boolean): CommandeDeJoueur[] {
+function offresEnSeance(vue: VueDAcheteur, limiteDuLot: (lot: LotVu) => number, achatPermis: boolean): CommandeDeJoueur[] {
   if (!achatPermis) return [];
   const offresAuM3 = new Map<number, number>();
   const candidats: LotCandidat[] = [];
@@ -127,13 +189,13 @@ function offresEnSeance(vue: VueDeScierie, limiteDuLot: (lot: LotVu) => number, 
 
 // Sous le plancher, sans urgence d'arrêt, le bot refuse toute proposition.
 function reponsesAuGreAGre(
-  vue: VueDeScierie,
+  vue: VueDAcheteur,
   regle: RegleDeScierie,
   limiteDuLot: (lot: LotVu) => number,
   urgence: number,
   achatPermis: boolean,
 ): CommandeDeJoueur[] {
-  const espoirAuM3 = espoir('acheteur', vue.indiceGrumesM3, vue.prixDeDepartM3, regle.ecartEspoir);
+  const espoirAuM3 = espoir('acheteur', vue.indiceM3, vue.prixDeDepartM3, regle.ecartEspoir);
   return vue.propositionsRecues.map((p) => {
     const position = { espoir: espoirAuM3, limite: limiteDuLot(p), urgence, caractere: vue.caractere };
     const reponse: Reponse = achatPermis ? repondre('acheteur', position, p.prixM3) : { action: 'refuse' };
@@ -161,4 +223,42 @@ export function proprietaire(vue: VueDeProprietaire, regle: RegleDeProprietaire,
     return { type: 'repondre_gre_a_gre', acteur: vue.acteur, negociation: o.negociation, reponse };
   });
   return [...ventes, ...reponses];
+}
+
+// B5 : acheteur de bois d'industrie ou d'énergie. Même forme que la scierie, mais sa
+// valeur d'usage (`valeur_usage_bi`) est donnée telle quelle, sans comptes de sciage.
+export function acheteurIndustriel(vue: VueDAcheteurIndustriel, regle: RegleDeScierie, _tirage: Tirage): CommandeDeJoueur[] {
+  const urgence = urgenceStock(regle.joursStockCible, vue.couverture);
+  const arretEvite = coutArretEvite(vue.fraisFixesJour, vue.couverture.consommationJourM3);
+  const limite = limiteScierie(vue.valeurUsageM3, regle.margeCibleM3, arretEvite, urgence);
+  return acheter(vue, regle, () => limite, urgence);
+}
+
+// B6 : transporteur externe. Limite = coût de revient du voyage plus sa marge minimale ;
+// urgence = part de sa flotte libre dans les jours qui viennent.
+// Non construit : la mémoire de relation (R05-15, I-0061 B6), faute de règle chiffrée
+// sur la baisse d'urgence envers un client qui annule (remontée R-12).
+export function transporteur(vue: VueDeTransporteur, regle: { margeMin: number; ecartEspoir: number }, _tirage: Tirage): CommandeDeJoueur[] {
+  if (!(vue.camions > 0)) throw new RangeError(`flotte refusée : ${vue.camions} camions`);
+  const urgence = borner(vue.camionsLibres / vue.camions);
+  const espoirDuVoyage = espoir('vendeur', vue.indiceVoyage, vue.prixDeDepartVoyage, regle.ecartEspoir);
+  return vue.demandes.map((d) => {
+    if (d.distanceKm === undefined) throw new RangeError(`demande ${d.negociation} : distance absente`);
+    const limite = limiteTransporteur(vue.coutFixeVoyage, vue.coutKm, d.distanceKm, regle.margeMin);
+    const reponse = repondre('vendeur', { espoir: espoirDuVoyage, limite, urgence, caractere: vue.caractere }, d.prixPropose);
+    return { type: 'repondre_gre_a_gre', acteur: vue.acteur, negociation: d.negociation, reponse };
+  });
+}
+
+// B7 : entreprise de travaux forestiers. Une file courte la presse ; une file longue lui
+// permet d'être chère et de faire attendre.
+export function etf(vue: VueDETF, regle: { ecartEspoir: number }, _tirage: Tirage): CommandeDeJoueur[] {
+  const urgence = urgenceETF(vue.fileDAttente, vue.fileCible);
+  const espoirAuM3 = espoir('vendeur', vue.indiceM3, vue.prixDeDepartM3, regle.ecartEspoir);
+  return vue.demandes.map((d) => ({
+    type: 'repondre_gre_a_gre',
+    acteur: vue.acteur,
+    negociation: d.negociation,
+    reponse: repondre('vendeur', { espoir: espoirAuM3, limite: vue.limiteM3, urgence, caractere: vue.caractere }, d.prixPropose),
+  }));
 }

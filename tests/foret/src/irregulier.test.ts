@@ -19,8 +19,7 @@ function uneAnnee(etat: EtatParcelleIrreguliere): EtatParcelleIrreguliere {
 }
 
 describe('accroissement par classe de capital [R03-09, D-0189]', () => {
-  // Le mode de capitalisation mensuelle n'est pas décidé : la tolérance couvre
-  // un taux simple et un taux composé sur douze mois.
+  // Gains composés mois après mois (D-0201) : testé au centième dans formes-decidees.test.ts.
   it('à 120 m³/ha (classe 100-149), le capital gagne environ 3,3 % en un an', () => {
     expect(surPiedM3(uneAnnee(irreguliere(120)))).toBeCloseTo(120 * 1.033, 0);
   });

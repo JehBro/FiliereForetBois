@@ -203,3 +203,131 @@ describe('Decider d’un propriétaire (D-0184)', () => {
     expect(reponseA(2_200, { boisMenace: true })).toEqual([{ type: 'repondre_gre_a_gre', acteur: 3, negociation: 9, reponse: { action: 'accepte' } }]);
   });
 });
+
+/**
+ * Acheteur de bois d'industrie ou d'énergie (I-0061 B5) : même forme que la scierie.
+ * Valeur d'usage 5 000, marge 1 000, urgence 0,5 (30 jours couverts pour 60 visés),
+ * coût d'arrêt évité 20 000 / 10 = 2 000 : limite 5 000 − 500 + 1 000 = 5 500.
+ */
+describe('Decider d’un acheteur d’industrie ou d’énergie (B5)', () => {
+  const REGLE_I: RegleDeScierie = { margeCibleM3: 1_000, joursStockCible: 60, ecartEspoir: 0.1 };
+  const vueI = (autre: Partial<import('./contrat').VueDAcheteurIndustriel> = {}): import('./contrat').VueDAcheteurIndustriel => ({
+    acteur: 11,
+    jour: 400,
+    tresorerie: 10_000_000,
+    plancherTresorerie: 1_000_000,
+    engagementsReserves: 0,
+    caractere: 1,
+    couverture: { stockM3: 300, achetesNonLivresM3: 0, contratsAttendusM3: 0, consommationJourM3: 10 },
+    valeurUsageM3: 5_000,
+    fraisFixesJour: 20_000,
+    indiceM3: 4_500,
+    prixDeDepartM3: 4_500,
+    lotsEnSeance: [],
+    propositionsRecues: [],
+    ...autre,
+  });
+
+  it('offre sous pli 4 000 + 1 500 × 3/4 = 5 125', () => {
+    const c = Decider.acheteurIndustriel(vueI({ lotsEnSeance: [lotEnSeance(1, 4_000)] }), REGLE_I, tirageFixe());
+    expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 11, lot: 1, prixM3: 5_125 }]);
+  });
+
+  it('rien au-delà de sa limite', () => {
+    expect(offres(Decider.acheteurIndustriel(vueI({ lotsEnSeance: [lotEnSeance(1, 6_000)] }), REGLE_I, tirageFixe()))).toEqual([]);
+  });
+
+  it('un stock qui baisse le presse : sa limite monte (stock vide : 5 000 + 2 000 = 7 000)', () => {
+    const vide = { stockM3: 0, achetesNonLivresM3: 0, contratsAttendusM3: 0, consommationJourM3: 10 };
+    // 6 000 + 1 000 × 3/4 = 6 750.
+    const c = Decider.acheteurIndustriel(vueI({ couverture: vide, lotsEnSeance: [lotEnSeance(1, 6_000)] }), REGLE_I, tirageFixe());
+    expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 11, lot: 1, prixM3: 6_750 }]);
+  });
+});
+
+/**
+ * Transporteur externe (I-0061 B6). Coût d'un voyage de 80 km : (10 000 + 150 × 80) × 1,05 = 23 100.
+ * La moitié de sa flotte est libre : urgence 0,5. Espoir 30 000 × 1,1 = 33 000 ;
+ * prix du moment 33 000 − 9 900 × 0,5 = 28 050.
+ */
+describe('Decider d’un transporteur (B6)', () => {
+  const REGLE_T = { margeMin: 0.05, ecartEspoir: 0.1 };
+  const demande = (negociation: number, client: number, prixPropose: number) => ({ negociation, client, prixPropose, distanceKm: 80 });
+  const vueT = (autre: Partial<import('./contrat').VueDeTransporteur> = {}): import('./contrat').VueDeTransporteur => ({
+    acteur: 20,
+    jour: 400,
+    caractere: 1,
+    coutFixeVoyage: 10_000,
+    coutKm: 150,
+    camions: 10,
+    camionsLibres: 5,
+    annulationsParClient: {},
+    indiceVoyage: 30_000,
+    prixDeDepartVoyage: 30_000,
+    demandes: [],
+    ...autre,
+  });
+  const reponseT = (v: import('./contrat').VueDeTransporteur) => reponses(Decider.transporteur(v, REGLE_T, tirageFixe()));
+
+  it('accepte un voyage payé au moins au prix du moment', () => {
+    expect(reponseT(vueT({ demandes: [demande(1, 7, 30_000)] }))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'accepte' } },
+    ]);
+  });
+
+  it('contre-propose au prix du moment entre son coût et celui-ci', () => {
+    expect(reponseT(vueT({ demandes: [demande(1, 7, 25_000)] }))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'contre_propose', prix: 28_050 } },
+    ]);
+  });
+
+  it('refuse sous son coût de revient augmenté de sa marge minimale', () => {
+    expect(reponseT(vueT({ demandes: [demande(1, 7, 20_000)] }))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'refuse' } },
+    ]);
+  });
+
+  it('une flotte pleine le rend exigeant : sans camion libre, il ne concède rien sous son espoir', () => {
+    expect(reponseT(vueT({ camionsLibres: 0, demandes: [demande(1, 7, 25_000)] }))).toEqual([
+      { type: 'repondre_gre_a_gre', acteur: 20, negociation: 1, reponse: { action: 'contre_propose', prix: 33_000 } },
+    ]);
+  });
+
+  it('un client qui annule souvent se voit demander plus (mémoire de relation, R05-15)', () => {
+    const v = vueT({ annulationsParClient: { 8: 5 }, demandes: [demande(1, 7, 25_000), demande(2, 8, 25_000)] });
+    const r = reponseT(v);
+    const prix = (n: number) => {
+      const x = r.find((c) => c.type === 'repondre_gre_a_gre' && c.negociation === n);
+      return x?.type === 'repondre_gre_a_gre' && x.reponse.action === 'contre_propose' ? x.reponse.prix : NaN;
+    };
+    expect(prix(2)).toBeGreaterThan(prix(1));
+  });
+});
+
+/** Entreprise de travaux forestiers (I-0061 B7) : urgence 1 − file / file cible. */
+describe('Decider d’une ETF (B7)', () => {
+  const vueE = (fileDAttente: number, prixPropose: number): import('./contrat').VueDETF => ({
+    acteur: 30,
+    jour: 400,
+    caractere: 1,
+    limiteM3: 1_800,
+    fileDAttente,
+    fileCible: 8,
+    indiceM3: 2_400,
+    prixDeDepartM3: 2_400,
+    demandes: [{ negociation: 1, client: 3, prixPropose, volumeM3: 500 }],
+  });
+  const reponseE = (file: number, prix: number) => reponses(Decider.etf(vueE(file, prix), { ecartEspoir: 0.1 }, tirageFixe()));
+
+  it('file courte (2 sur 8, urgence 0,75) : contre-propose au prix du moment 2 640 − 840 × 0,75 = 2 010', () => {
+    expect(reponseE(2, 1_900)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 30, negociation: 1, reponse: { action: 'contre_propose', prix: 2_010 } }]);
+  });
+
+  it('file longue (8 sur 8, urgence 0) : il peut être cher et faire attendre, il demande son espoir', () => {
+    expect(reponseE(8, 1_900)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 30, negociation: 1, reponse: { action: 'contre_propose', prix: 2_640 } }]);
+  });
+
+  it('refuse sous sa limite', () => {
+    expect(reponseE(2, 1_700)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 30, negociation: 1, reponse: { action: 'refuse' } }]);
+  });
+});
