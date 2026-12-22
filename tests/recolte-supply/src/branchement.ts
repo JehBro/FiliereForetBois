@@ -4,6 +4,8 @@
  * Tant qu'il ne l'est pas, ses tests échouent avec « pas encore construit ».
  */
 import type {
+  ModulePilotage,
+  ModuleTransformation,
   ModuleBillonnage,
   ModuleConsignes,
   ModuleConversions,
@@ -27,6 +29,8 @@ import * as reception from '../../../noyau/src/scierie/reception';
 import * as stocks from '../../../noyau/src/supply/stocks';
 import * as transport from '../../../noyau/src/supply/transport';
 import * as consignes from '../../../noyau/src/supply/consignes';
+import * as transformation from '../../../noyau/src/scierie/transformation';
+import * as pilotage from '../../../noyau/src/supply/pilotage';
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Conversions: ModuleConversions = conversions;
@@ -49,3 +53,5 @@ export const Stocks: ModuleStocks = {
 };
 export const Transport: ModuleTransport = transport;
 export const Consignes: ModuleConsignes = consignes;
+export const Transformation: ModuleTransformation = transformation;
+export const Pilotage: ModulePilotage = pilotage;

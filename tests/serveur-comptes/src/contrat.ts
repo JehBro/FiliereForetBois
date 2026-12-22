@@ -336,3 +336,37 @@ export interface ModuleJournalTechnique {
   /** Mesure anonyme : un compteur par vue et par sorte, sans aucun identifiant (D-0170 M11). */
   compterDifficulte(compteurs: Record<string, number>, sorte: SorteDeDifficulte, vue: string): Record<string, number>;
 }
+
+// ---------------------------------------------------------------- télémétrie agrégée (D-0118, D-0120, D-0170 M11)
+
+/**
+ * D-0118 : métriques de décision (retours, décisions après un retour, consignes laissées
+ * avant départ) et métriques usuelles (sessions). La rétention à J1 et J7 demande de relier
+ * les sessions d'un même joueur : sa forme anonyme n'est pas décidée, elle n'est pas testée.
+ */
+export type SorteDeMesure = 'retour_du_joueur' | 'decision_apres_retour' | 'consignes_avant_depart' | 'session';
+
+/** Une mesure ne porte aucun identifiant : ni compte, ni e-mail, ni pseudonyme (D-0120, M11). */
+export interface Mesure {
+  sorte: SorteDeMesure;
+  instant: InstantReel;
+  /** Une durée en millisecondes ou un nombre, selon la sorte ; absente pour un simple compte. */
+  valeur?: number;
+}
+
+export interface StatistiqueDeMesure {
+  nombre: number;
+  /** Moyenne des valeurs présentes ; absente s'il n'y en a aucune. */
+  moyenne?: number;
+}
+
+export interface ModuleTelemetrie {
+  mesurer(mesures: Mesure[], sorte: SorteDeMesure, instant: InstantReel, valeur?: number): Mesure[];
+  /** Statistiques agrégées, réservées à l'éditeur, c'est-à-dire aux administrateurs (D-0120, M9). */
+  statistiques(mesures: Mesure[], role: Role): Partial<Record<SorteDeMesure, StatistiqueDeMesure>>;
+  /**
+   * Efface ce qui a plus de `dureeConservationMois` mois ; refuse une durée de plus de
+   * 25 mois (D-0170 M11). [CONTRAT PROPOSÉ] mois calendaires, en temps universel.
+   */
+  purger(mesures: Mesure[], maintenant: InstantReel, dureeConservationMois: number): Mesure[];
+}

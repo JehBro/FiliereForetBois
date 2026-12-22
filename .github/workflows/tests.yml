@@ -53,6 +53,22 @@ jobs:
       - run: npm test
         working-directory: tests/foret
 
+  tests-du-registre-carte-bassin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: tests/carte-bassin
+      - run: npm run verifier-types
+        working-directory: tests/carte-bassin
+      - run: npm test
+        working-directory: tests/carte-bassin
+
   tests-du-registre-recolte-supply:
     runs-on: ubuntu-latest
     steps:
