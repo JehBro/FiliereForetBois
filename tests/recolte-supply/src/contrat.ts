@@ -313,6 +313,18 @@ export interface ModuleStocks {
   installerArrosage(etat: EtatStocks, emplacement: Emplacement, jour: Jour): EtatStocks;
   /** Arrête un arrosage : les lots repartent comme des bois abattus ce jour-là. */
   arreterArrosage(etat: EtatStocks, emplacement: Emplacement, jour: Jour): EtatStocks;
+  /**
+   * Étape « transport et stocks » d'une journée (D-0215 J2) : d'abord les arrivées du jour,
+   * puis la dégradation. Un lot arrivé ce jour se dégrade dès ce jour.
+   */
+  journeeDesStocks(
+    etat: EtatStocks,
+    arrivees: LotEnStock[],
+    jour: Jour,
+    mois: number,
+    parametres: ParametresDegradation,
+    tirage: Tirage,
+  ): EtatStocks;
 }
 
 // ---------------------------------------------------------------- transport (D-0014, D-0102, D-0155, D-0192)
@@ -462,4 +474,13 @@ export interface ModulePilotage {
   renfort(demandes: number, flotteLibre: number, coutCamion: Centimes, surcoutUrgence: number): { camions: number; coutCentimes: Centimes };
   /** S4 bis : les renforts vont d'abord aux clients fidèles, en dernier à ceux qui annulent souvent. */
   ordreDesRenforts(clients: ReservationsDeCamions[]): number[];
+  /**
+   * D-0215 J3 : le plan s'établit le jour `jour_plan_hebdo` de l'acteur (0 = lundi … 6 = dimanche,
+   * mardi = 1 par défaut). Jour de la semaine = (jour + jour_semaine_depart) modulo 7 (D-0183).
+   */
+  estLeJourDuPlan(jour: Jour, jourSemaineDepart: number, jourPlanHebdo: number): boolean;
+  /** D-0215 J3 : le plan porte sur la semaine suivante, du lundi au dimanche. */
+  semaineDuPlan(jourDuPlan: Jour, jourSemaineDepart: number): { premierJour: Jour; dernierJour: Jour };
+  /** D-0215 J3 : le préavis d'annulation se compte depuis le jour du plan. */
+  preavisJours(jourDuPlan: Jour, jourDuCamion: Jour): number;
 }

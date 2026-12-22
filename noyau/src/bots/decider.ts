@@ -10,8 +10,17 @@
 // - sous le plancher de trésorerie, plus d'achat tant que le stock ne menace pas l'arrêt.
 
 import { auCentime, espoir, repondre, type Reponse, type Tirage } from './moule';
-import { coutArretEvite, limiteScierie, urgenceStock, valeurDUsage, type ComptesDeSciage, type Couverture } from './limites';
-import { choisirLots, offreSousPli, type LotCandidat } from './seance';
+import {
+  coutArretEvite,
+  limiteProprietaire,
+  limiteScierie,
+  urgenceProprietaire,
+  urgenceStock,
+  valeurDUsage,
+  type ComptesDeSciage,
+  type Couverture,
+} from './limites';
+import { choisirLots, offreSousPli, prixDeRetrait, type LotCandidat } from './seance';
 import { disponible, peutAcheter } from './comptes';
 
 export interface LotVu {
@@ -56,7 +65,38 @@ export interface RegleDeScierie {
 
 export type CommandeDeJoueur =
   | { type: 'offre_sous_pli'; acteur: number; lot: number; prixM3: number }
-  | { type: 'repondre_gre_a_gre'; acteur: number; negociation: number; reponse: Reponse };
+  | { type: 'repondre_gre_a_gre'; acteur: number; negociation: number; reponse: Reponse }
+  | { type: 'mettre_en_vente'; acteur: number; lot: number; prixDeRetraitM3: number };
+
+export interface LotDuProprietaire {
+  lot: number;
+  estimationM3: number;
+  pourLaSeance: boolean;
+}
+
+export interface OffreAuProprietaire {
+  negociation: number;
+  lot: number;
+  prixM3: number;
+}
+
+export interface VueDeProprietaire {
+  acteur: number;
+  jour: number;
+  caractere: number;
+  besoinArgent: number;
+  boisMenace: boolean;
+  degradation: number;
+  indiceM3: number | null;
+  prixDeDepartM3: number;
+  lots: LotDuProprietaire[];
+  offresRecues: OffreAuProprietaire[];
+}
+
+export interface RegleDeProprietaire {
+  remiseMax: number;
+  ecartEspoir: number;
+}
 
 // Le caractère est déjà tiré à la création du bot et figure dans sa vue : cette
 // fonction ne tire rien, le tirage est réservé aux règles qui en auront besoin.
@@ -99,4 +139,26 @@ function reponsesAuGreAGre(
     const reponse: Reponse = achatPermis ? repondre('acheteur', position, p.prixM3) : { action: 'refuse' };
     return { type: 'repondre_gre_a_gre', acteur: vue.acteur, negociation: p.negociation, reponse };
   });
+}
+
+// Propriétaire bot (I-0061 §3 B1, §5) : limite = estimation baissée selon son urgence ;
+// les lots de la séance partent en vente publique avec un prix de retrait caché égal à
+// cette limite ; chaque offre reçue a sa réponse du moule commun. Une offre sur un lot
+// qu'il ne possède pas est refusée.
+export function proprietaire(vue: VueDeProprietaire, regle: RegleDeProprietaire, _tirage: Tirage): CommandeDeJoueur[] {
+  const urgence = urgenceProprietaire({ besoinArgent: vue.besoinArgent, boisMenace: vue.boisMenace, degradation: vue.degradation });
+  const limites = new Map(vue.lots.map((l) => [l.lot, limiteProprietaire(l.estimationM3, regle.remiseMax, urgence)]));
+  const ventes: CommandeDeJoueur[] = vue.lots
+    .filter((l) => l.pourLaSeance)
+    .map((l) => ({ type: 'mettre_en_vente', acteur: vue.acteur, lot: l.lot, prixDeRetraitM3: prixDeRetrait(limites.get(l.lot)!) }));
+  const espoirAuM3 = espoir('vendeur', vue.indiceM3, vue.prixDeDepartM3, regle.ecartEspoir);
+  const reponses: CommandeDeJoueur[] = vue.offresRecues.map((o) => {
+    const limite = limites.get(o.lot);
+    const reponse: Reponse =
+      limite === undefined
+        ? { action: 'refuse' }
+        : repondre('vendeur', { espoir: espoirAuM3, limite, urgence, caractere: vue.caractere }, o.prixM3);
+    return { type: 'repondre_gre_a_gre', acteur: vue.acteur, negociation: o.negociation, reponse };
+  });
+  return [...ventes, ...reponses];
 }

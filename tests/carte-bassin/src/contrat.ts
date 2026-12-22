@@ -167,7 +167,36 @@ export interface Essai<B> {
   graines: number[];
 }
 
+/** Repères dont dépendent les fourchettes du banc B5 (D-0197, D-0219). */
+export interface ReperesB5 {
+  partForet: number;
+  proprietes: Record<StatutForet, number>;
+  /** Part de chaque type de peuplement dans les placettes retenues. */
+  partsDesTypes: Record<string, number>;
+}
+
+export type Archetype = 'A1' | 'A2' | 'A3' | 'A4';
+
+/** Surfaces d'un bassin préparé, en hectares (D-0219 G4, G5). */
+export interface SurfacesDuBassin {
+  parcellesCadastralesHa: number[];
+  unitesHa: number[];
+  proprietesParArchetype: Record<Archetype, number[]>;
+  parcellesAmenagementPubliquesHa: number[];
+}
+
 export interface ModuleCalage {
+  /**
+   * D-0219 G1 à G3 : fourchettes nommées comme les statistiques (`part_foret`, `propriete_<statut>`,
+   * `routes_forestieres_m_ha_<relief>`, `ha_de_foret_par_place_de_depot`, `type_<type>`).
+   */
+  fourchettesB5(reperes: ReperesB5): Record<string, Fourchette>;
+  /**
+   * D-0219 G4, G5 : noms des contrôles de surface manqués, parmi `parcelles_cadastrales_bornes`,
+   * `parcelles_cadastrales_mediane`, `unites_bornes`, `unites_mediane_sous_moyenne`, `A1_bornes`,
+   * `A2_bornes`, `A3_A4_moyenne`, `amenagement_public_mediane`. Liste vide si tout passe.
+   */
+  surfacesHorsTolerance(surfaces: SurfacesDuBassin): string[];
   mesurer(zones: Zone[], troncons: Troncon[], placesDeDepot: number): Statistiques;
   /** Les cibles hors de leur fourchette ; une statistique absente compte comme hors fourchette. */
   horsTolerance(statistiques: Statistiques, cibles: Record<string, Fourchette>): string[];

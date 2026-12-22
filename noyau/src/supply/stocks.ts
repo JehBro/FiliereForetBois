@@ -120,6 +120,24 @@ export function arreterArrosage(etat: EtatStocks, emplacement: Emplacement, jour
   };
 }
 
+// D-0215 J2 : étape « transport et stocks » d'une journée. Les arrivées du jour entrent
+// d'abord, puis tout le stock se dégrade : un lot arrivé ce jour se dégrade dès ce jour.
+export function journeeDesStocks(
+  etat: EtatStocks,
+  arrivees: LotEnStock[],
+  jour: number,
+  mois: number,
+  parametres: ParametresDegradation,
+  tirage: Tirage,
+): EtatStocks {
+  const ids = new Set(etat.lots.map((l) => l.id));
+  for (const lot of arrivees) {
+    if (ids.has(lot.id)) throw new RangeError(`lot ${lot.id} déjà en stock`);
+    ids.add(lot.id);
+  }
+  return degraderUnJour({ ...etat, lots: [...etat.lots, ...arrivees] }, jour, mois, parametres, tirage);
+}
+
 // Les lots sont traités dans l'ordre de l'état, la coloration avant la pourriture :
 // cet ordre fixe les tirages, donc le résultat (D-0136).
 export function degraderUnJour(

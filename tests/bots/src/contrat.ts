@@ -475,8 +475,179 @@ export interface RegleDeScierie {
 /** Les commandes d'un joueur que la famille des scieries peut passer. */
 export type CommandeDeJoueur =
   | { type: 'offre_sous_pli'; acteur: IdActeur; lot: number; prixM3: Centimes }
-  | { type: 'repondre_gre_a_gre'; acteur: IdActeur; negociation: number; reponse: Reponse };
+  | { type: 'repondre_gre_a_gre'; acteur: IdActeur; negociation: number; reponse: Reponse }
+  | { type: 'mettre_en_vente'; acteur: IdActeur; lot: number; prixDeRetraitM3: Centimes };
+
+/** Lot qu'un propriétaire met en séance ou dont il reçoit des offres (I-0061 §3 B1, §5). */
+export interface LotDuProprietaire {
+  lot: number;
+  /** Son estimation du bois, au m³. */
+  estimationM3: Centimes;
+  /** À mettre en vente publique à la prochaine séance. */
+  pourLaSeance: boolean;
+}
+
+export interface OffreAuProprietaire {
+  negociation: number;
+  lot: number;
+  prixM3: Centimes;
+}
+
+export interface VueDeProprietaire {
+  acteur: IdActeur;
+  jour: Jour;
+  caractere: number;
+  besoinArgent: number;
+  boisMenace: boolean;
+  degradation: number;
+  indiceM3: Centimes | null;
+  prixDeDepartM3: Centimes;
+  lots: LotDuProprietaire[];
+  offresRecues: OffreAuProprietaire[];
+}
+
+export interface RegleDeProprietaire {
+  remiseMax: number;
+  ecartEspoir: number;
+}
 
 export interface ModuleDecider {
   scierie(vue: VueDeScierie, regle: RegleDeScierie, tirage: Tirage): CommandeDeJoueur[];
+  proprietaire(vue: VueDeProprietaire, regle: RegleDeProprietaire, tirage: Tirage): CommandeDeJoueur[];
+}
+
+// ---------------------------------------------------------------- fichier du scénario SC1 « Après Klaus » (D-0214)
+// [CONTRAT PROPOSÉ] : forme du fichier et dates civiles. Les valeurs viennent de D-0214.
+
+export interface DateCivile {
+  annee: number;
+  mois: number; // 1 à 12
+  jour: number;
+}
+
+export type SorteDAide = 'transport_chablis' | 'stockage_arrose' | 'nettoyage_reconstitution';
+
+export interface FichierDeScenario {
+  id: Scenario;
+  ouverture: DateCivile;
+  anneeAfficheeDepart: number;
+  /** Prix sur pied de départ de l'essence de référence, au m³. */
+  essenceDeReference: string;
+  prixDeReferenceM3: Centimes;
+  joueur: {
+    essence: string;
+    /** `surface_joueur_sc1`. */
+    surfaceHa: number;
+    agesMinMax: [number, number];
+    dette: Centimes;
+    assure: boolean;
+    certifie: boolean;
+  };
+  evenement: {
+    date: DateCivile;
+    partDeLaSurfaceTouchee: number;
+    partLourdeDansLaZoneTouchee: number;
+    /** Au-delà de cette part du volume abattue, le dégât est lourd. */
+    seuilDegatLourd: number;
+    toutesLesParcellesDuJoueurTouchees: boolean;
+  };
+  aides: { sorte: SorteDAide; ouvertureMoisApres: number; dureeAns?: number }[];
+  fin: DateCivile;
+}
+
+/** Fichier du scénario SC2 « Scolytes dans l'Est » (D-0216). [CONTRAT PROPOSÉ] pour la forme. */
+export interface FichierScolytes {
+  id: 'scolytes';
+  ouverture: DateCivile;
+  fin: DateCivile;
+  anneeAfficheeDepart: number;
+  essenceDeReference: string;
+  prixDeReferenceM3: Centimes;
+  scierie: {
+    /** `conso_scierie_sc2`, m³ de grumes par an. */
+    consommationAnnuelleM3: number;
+    parcEnMois: number;
+    partSousContratsAnnuels: number;
+    moisDAchatsEnTresorerie: number;
+    moisDeCommandesFermes: number;
+    dette: Centimes;
+    aUneForet: boolean;
+  };
+  declenchement: DateCivile;
+  /** Part de l'épicéa sur pied tuée, année 1, 2, 3. */
+  partTueeParAn: number[];
+  /** Les foyers s'étendent aux peuplements voisins. */
+  foyersQuiSEtendent: boolean;
+  aideTransportHorsBassin: { montantM3: Centimes; aPartirDeLAnnee: number };
+}
+
+export interface DepartDeLaScierieSc2 {
+  stockM3: number;
+  volumeSousContratParAnM3: number;
+  tresorerie: Centimes;
+  commandesFermesSciagesM3: number;
+}
+
+/** Fichier du scénario SC3 « Corbières » (D-0217). [CONTRAT PROPOSÉ] pour la forme. */
+export interface FichierCorbieres {
+  id: 'corbieres';
+  ouverture: DateCivile;
+  anneeAfficheeDepart: number;
+  feu: DateCivile;
+  fin: DateCivile;
+  joueur: { surfaceHa: number; essences: string[]; zoneDfci: boolean; assure: boolean };
+  feuTraverseToutesLesParcellesDuJoueur: boolean;
+  partDetruiteSansPreparation: number;
+  /** Aides propres au scénario : aucune (C6). */
+  aidesPropres: string[];
+}
+
+/** Fichier du scénario SC4 « Supply après le mégafeu » (D-0218). Non daté : années 1 à 3. */
+export interface FichierMegafeu {
+  id: 'megafeu';
+  /** Non daté : pas d'année affichée réelle. */
+  date: false;
+  ouverture: { annee: number; mois: number; jour: number };
+  fin: { annee: number; mois: number; jour: number };
+  scierie: FichierScolytes['scierie'];
+  aidesPropres: string[];
+  stockageArrosePossible: boolean;
+}
+
+export interface ModuleScenarios {
+  sc3(surfaceJoueurHa: number): FichierCorbieres;
+  /** C2 : un an de frais, plus de quoi payer le débroussaillement OU l'assurance, pas les deux. */
+  tresorerieDeDepartSc3(fraisAnnuels: Centimes, debroussaillement: Centimes, assurance: Centimes): Centimes;
+  /** C3 : 70 % sans préparation, réduit par `effet_equipements_dfci` selon la préparation (0 à 1). */
+  partDetruite(fichier: FichierCorbieres, preparation: number, effetEquipementsDfci: number): number;
+  ficheDOuvertureSc3(fichier: FichierCorbieres): Record<string, unknown>;
+  sc4(consommationAnnuelleM3: number): FichierMegafeu;
+  /** M3 : environ six mois de récolte normale du bassin. */
+  volumeBrule(recolteAnnuelleDuBassinM3: number): number;
+  sc1(surfaceJoueurHa: number): FichierDeScenario;
+  sc2(consommationAnnuelleM3: number): FichierScolytes;
+  /** D-0216 P2 : parc, contrats, trésorerie et commandes de départ, tirés de la consommation. */
+  departDeLaScierieSc2(fichier: FichierScolytes, prixGrumesM3: Centimes, rendementSciage: number): DepartDeLaScierieSc2;
+  ficheDOuvertureSc2(fichier: FichierScolytes): Record<string, unknown>;
+  /** K1 : les autres produits gardent leur rapport actuel au prix de référence. */
+  prixDeDepart(prixActuelsM3: Record<string, Centimes>, essenceDeReference: string, prixDeReferenceM3: Centimes): Record<string, Centimes>;
+  /** K2 : trésorerie de départ = un an de frais de gestion. */
+  tresorerieDeDepart(fraisDeGestionAnnuels: Centimes): Centimes;
+  /** K2 : une assurance souscrite après l'ouverture ne couvre pas l'événement. */
+  assuranceCouvreLEvenement(fichier: FichierDeScenario, souscriteLe: DateCivile): boolean;
+  /** K4 : 'lourd' au-delà du seuil de volume abattu, sinon 'leger'. */
+  degat(partDuVolumeAbattue: number, seuilDegatLourd: number): 'lourd' | 'leger';
+  /** K6 : ce que le joueur voit à l'ouverture ; jamais la date de l'événement. */
+  ficheDOuverture(fichier: FichierDeScenario): Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------- bois brûlé (D-0218 B1 à B5)
+
+export interface ModuleBoisBrule {
+  /** B5 : un propriétaire bot récolte toute la parcelle dès que la part de tiges tuées dépasse le seuil. */
+  recolteTotale(partDeTigesTuees: number, seuilRecolteTotaleBrule: number): boolean;
+  /** B3 : les fentes de séchage déclassent les sciages d'un arbre mort sur pied après `delai_fentes`. */
+  fentesApparues(mortSurPiedDepuis: Jour, jour: Jour, delaiFentesJours: number): boolean;
+  /** B5 : une tige survivante ne se dégrade pas tant qu'elle est vivante. */
+  seDegrade(tige: { vivante: boolean; morteSurPied: boolean }): boolean;
 }

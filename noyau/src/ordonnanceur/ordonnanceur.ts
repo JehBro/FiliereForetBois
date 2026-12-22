@@ -1,10 +1,14 @@
 // Ordonnanceur : fait avancer une partie jour par jour, dans un ordre fixe.
 //
 // D-0038, U-0054 : la forêt se calcule au mois, la supply au jour.
-// ARCHITECTURE §5.3 [PROPOSITION] : un jour donné, d'abord les pas annuels,
-// puis mensuels, puis les commandes du joueur datées de ce jour (dans l'ordre
-// de leur identifiant), puis les pas journaliers. U-0054 l'exige : une coupe
-// décidée en cours de mois prélève sur l'état du dernier pas mensuel.
+// D-0215 J1 : ordre fixe d'une journée : 1. pas annuels, mensuels, puis
+// hebdomadaires ; 2. aléas ; 3. commandes du joueur datées de ce jour (dans
+// l'ordre de leur identifiant) ; 4 à 12. modules journaliers, dans l'ordre de
+// leur étape, quel que soit l'ordre de branchement. U-0054 : une coupe décidée
+// en cours de mois prélève sur l'état du dernier pas mensuel.
+// D-0215 J3 : le pas hebdomadaire n'est pas global ; il tombe le jour
+// `jour_plan_hebdo` de chaque acteur. Un module « semaine » est donc appelé
+// chaque jour et n'agit que pour les acteurs dont c'est le jour.
 // D-0119 : le rattrapage peut s'arrêter entre deux jours et reprendre, avec
 // exactement le même résultat qu'un calcul continu.
 // D-0136 : tout le hasard vient du générateur à graine de la partie.
@@ -16,9 +20,31 @@ import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrie
 
 export { empreinte } from './empreinte';
 
-// Le pas hebdomadaire (rythme « semaine ») n'est pas proposé : le jour de la
-// semaine où il tombe n'est pas encore tranché dans le registre.
-export type Rythme = 'annee' | 'mois' | 'jour';
+export type Rythme = 'annee' | 'mois' | 'semaine' | 'alea' | 'jour';
+
+// Étapes 4 à 12 d'une journée (D-0215 J1).
+export type EtapeDuJour =
+  | 'bots'
+  | 'reglementation'
+  | 'marche'
+  | 'contrats'
+  | 'exploitation'
+  | 'transport_et_stocks'
+  | 'scierie'
+  | 'economie'
+  | 'journal';
+
+export const ORDRE_DES_ETAPES: EtapeDuJour[] = [
+  'bots',
+  'reglementation',
+  'marche',
+  'contrats',
+  'exploitation',
+  'transport_et_stocks',
+  'scierie',
+  'economie',
+  'journal',
+];
 
 export interface CommandeDatee {
   // Identifiant croissant attribué à l'enregistrement de la commande.
@@ -54,6 +80,8 @@ export interface ContexteDePas {
 export interface ModuleDuNoyau {
   nom: string;
   rythme: string;
+  // Pour un module journalier : son étape dans la journée (D-0215 J1).
+  etape?: string;
   agir(etatDuModule: unknown, contexte: ContexteDePas): unknown;
   appliquerCommande?(etatDuModule: unknown, commande: CommandeDatee, contexte: ContexteDePas): unknown;
   etatInitial(): unknown;
@@ -68,15 +96,16 @@ export interface ResultatTranche extends ResultatAvancer {
   termine: boolean;
 }
 
-const RYTHMES_CONNUS: readonly string[] = ['annee', 'mois', 'jour'];
+const RYTHMES_CONNUS: readonly string[] = ['annee', 'mois', 'semaine', 'alea', 'jour'];
 
 function verifierModules(modules: ModuleDuNoyau[]): void {
   const noms = new Set<string>();
   for (const module of modules) {
     if (!RYTHMES_CONNUS.includes(module.rythme)) {
-      throw new Error(
-        `module « ${module.nom} » : rythme « ${module.rythme} » non pris en charge (le jour du pas hebdomadaire n'est pas tranché)`,
-      );
+      throw new Error(`module « ${module.nom} » : rythme « ${module.rythme} » inconnu`);
+    }
+    if (module.etape !== undefined && (module.rythme !== 'jour' || !(ORDRE_DES_ETAPES as string[]).includes(module.etape))) {
+      throw new Error(`module « ${module.nom} » : étape « ${module.etape} » refusée (seul un module journalier a une étape connue)`);
     }
     if (noms.has(module.nom)) throw new Error(`module « ${module.nom} » présent deux fois`);
     noms.add(module.nom);
@@ -128,6 +157,19 @@ function faireAgir(modules: ModuleDuNoyau[], rythme: Rythme, calcul: CalculEnCou
   }
 }
 
+// Les journaliers sans étape (modules d'essai) passent en premier, dans l'ordre de
+// branchement ; puis chaque étape, dans l'ordre fixe. Le tri est stable.
+function rangDeLEtape(module: ModuleDuNoyau): number {
+  return module.etape === undefined ? -1 : (ORDRE_DES_ETAPES as string[]).indexOf(module.etape);
+}
+
+function faireAgirLesJournaliers(modules: ModuleDuNoyau[], calcul: CalculEnCours, contexte: ContexteDePas): void {
+  const journaliers = modules.filter((m) => m.rythme === 'jour').sort((a, b) => rangDeLEtape(a) - rangDeLEtape(b));
+  for (const module of journaliers) {
+    calcul.modules[module.nom] = module.agir(calcul.modules[module.nom], contexte);
+  }
+}
+
 function appliquerCommandesDuJour(
   modules: ModuleDuNoyau[],
   commandesDuJour: CommandeDatee[],
@@ -153,8 +195,10 @@ function calculerUnJour(
   const contexte = contexteDuJour(calcul, jour, parametres);
   if (estPremierJourDeLAnnee(jour)) faireAgir(modules, 'annee', calcul, contexte);
   if (estPremierJourDuMois(jour)) faireAgir(modules, 'mois', calcul, contexte);
+  faireAgir(modules, 'semaine', calcul, contexte);
+  faireAgir(modules, 'alea', calcul, contexte);
   appliquerCommandesDuJour(modules, commandesDuJour, calcul, contexte);
-  faireAgir(modules, 'jour', calcul, contexte);
+  faireAgirLesJournaliers(modules, calcul, contexte);
 }
 
 // Commandes de la période [debut, fin[, rangées par jour puis par identifiant.

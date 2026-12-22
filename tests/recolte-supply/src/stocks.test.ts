@@ -348,3 +348,14 @@ describe('arrosage d\'un stock en amont du parc [D-0206 L6, D-0105 amendée]', (
     expect(leLot(h.at(-1)!, 2).degats.coloration.installe).toBe(true);
   });
 });
+
+describe('Arrivées puis dégradation (D-0215 J2)', () => {
+  it('un lot arrivé ce jour se dégrade dès ce jour : comme s’il était déjà en stock au moment de la dégradation', () => {
+    const avant = stocks(lot(1, 'pin_maritime'));
+    const arrive = lot(2, 'pin_maritime', { emplacement: DEPOT, jourAbattage: 20 });
+    const parametres = DEGRADATION_DE_TEST;
+    expect(Stocks.journeeDesStocks(avant, [arrive], 20, MOIS_CHAUD, parametres, AU_MILIEU)).toEqual(
+      Stocks.degraderUnJour(stocks(lot(1, 'pin_maritime'), arrive), 20, MOIS_CHAUD, parametres, AU_MILIEU),
+    );
+  });
+});

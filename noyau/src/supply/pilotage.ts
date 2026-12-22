@@ -82,3 +82,29 @@ export function ordreDesRenforts(clients: ReservationsDeCamions[]): number[] {
     .sort((a, b) => a.annulationsPassees - b.annulationsPassees || a.client - b.client)
     .map((c) => c.client);
 }
+
+// D-0215 J3 : le plan hebdomadaire s'établit le jour `jour_plan_hebdo` de chaque acteur
+// (0 = lundi … 6 = dimanche ; mardi par défaut, S-0280), pour la semaine suivante, qui
+// commence le lundi. Jour de la semaine = (jour + jour_semaine_depart) modulo 7 (D-0183).
+const JOURS_PAR_SEMAINE = 7; // constante : calendrier
+
+function jourDeLaSemaine(jour: number, jourSemaineDepart: number): number {
+  return (((jour + jourSemaineDepart) % JOURS_PAR_SEMAINE) + JOURS_PAR_SEMAINE) % JOURS_PAR_SEMAINE;
+}
+
+export function estLeJourDuPlan(jour: number, jourSemaineDepart: number, jourPlanHebdo: number): boolean {
+  if (!(Number.isInteger(jourPlanHebdo) && jourPlanHebdo >= 0 && jourPlanHebdo < JOURS_PAR_SEMAINE)) {
+    throw new RangeError(`jour_plan_hebdo hors de 0 à 6 : ${jourPlanHebdo}`);
+  }
+  return jourDeLaSemaine(jour, jourSemaineDepart) === jourPlanHebdo;
+}
+
+// Le lundi qui suit le jour du plan, puis les six jours suivants.
+export function semaineDuPlan(jourDuPlan: number, jourSemaineDepart: number): { premierJour: number; dernierJour: number } {
+  const premierJour = jourDuPlan + JOURS_PAR_SEMAINE - jourDeLaSemaine(jourDuPlan, jourSemaineDepart);
+  return { premierJour, dernierJour: premierJour + JOURS_PAR_SEMAINE - 1 };
+}
+
+export function preavisJours(jourDuPlan: number, jourDuCamion: number): number {
+  return jourDuCamion - jourDuPlan;
+}

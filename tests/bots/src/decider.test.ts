@@ -151,3 +151,55 @@ describe('Decider d’une scierie : sous le plancher de trésorerie (I-0061 §11
     expect(reponses(c)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 7, negociation: 1, reponse: { action: 'accepte' } }]);
   });
 });
+
+/**
+ * Decider d'un propriétaire (I-0061 §3 B1, §5, D-0184).
+ * Estimation 3 000 le m³, remise maximale 0,3, besoin d'argent 0,5 : urgence 0,5,
+ * limite 3 000 × (1 − 0,3 × 0,5) = 2 550. Espoir 3 000 × 1,1 = 3 300 ;
+ * prix du moment 3 300 − 750 × 0,5 = 2 925.
+ */
+describe('Decider d’un propriétaire (D-0184)', () => {
+  const REGLE_P = { remiseMax: 0.3, ecartEspoir: 0.1 };
+  const vueP = (autre: Partial<import('./contrat').VueDeProprietaire> = {}): import('./contrat').VueDeProprietaire => ({
+    acteur: 3,
+    jour: 400,
+    caractere: 1,
+    besoinArgent: 0.5,
+    boisMenace: false,
+    degradation: 0,
+    indiceM3: 3_000,
+    prixDeDepartM3: 3_000,
+    lots: [],
+    offresRecues: [],
+    ...autre,
+  });
+  const lot = (id: number, pourLaSeance = false) => ({ lot: id, estimationM3: 3_000, pourLaSeance });
+  const reponseA = (prixM3: number, autre = {}) =>
+    reponses(Decider.proprietaire(vueP({ lots: [lot(1)], offresRecues: [{ negociation: 9, lot: 1, prixM3 }], ...autre }), REGLE_P, tirageFixe()));
+
+  it('mêmes entrées, mêmes commandes', () => {
+    const v = vueP({ lots: [lot(1, true), lot(2)], offresRecues: [{ negociation: 9, lot: 2, prixM3: 2_700 }] });
+    expect(Decider.proprietaire(v, REGLE_P, tirageFixe())).toEqual(Decider.proprietaire(v, REGLE_P, tirageFixe()));
+  });
+
+  it('met en vente les lots de la séance, avec un prix de retrait égal à sa limite', () => {
+    const c = Decider.proprietaire(vueP({ lots: [lot(1, true), lot(2)] }), REGLE_P, tirageFixe());
+    expect(c.filter((x) => x.type === 'mettre_en_vente')).toEqual([{ type: 'mettre_en_vente', acteur: 3, lot: 1, prixDeRetraitM3: 2_550 }]);
+  });
+
+  it('accepte une offre au moins égale au prix du moment', () => {
+    expect(reponseA(3_000)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 3, negociation: 9, reponse: { action: 'accepte' } }]);
+  });
+
+  it('contre-propose au prix du moment entre sa limite et celui-ci, jamais en coupant la poire en deux', () => {
+    expect(reponseA(2_700)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 3, negociation: 9, reponse: { action: 'contre_propose', prix: 2_925 } }]);
+  });
+
+  it('refuse sous sa limite', () => {
+    expect(reponseA(2_500)).toEqual([{ type: 'repondre_gre_a_gre', acteur: 3, negociation: 9, reponse: { action: 'refuse' } }]);
+  });
+
+  it('bois menacé : urgence à 1, il cède jusqu’à sa limite la plus basse (3 000 × 0,7 = 2 100)', () => {
+    expect(reponseA(2_200, { boisMenace: true })).toEqual([{ type: 'repondre_gre_a_gre', acteur: 3, negociation: 9, reponse: { action: 'accepte' } }]);
+  });
+});
