@@ -1,0 +1,182 @@
+/**
+ * Contrat attendu de la carte et du bassin (module `geographie`, outils `preparation_scenario` et
+ * `extraction_territoire`) — ce que les tests appellent.
+ *
+ * STATUT : PROPOSITION du fil de tests. Les COMPORTEMENTS viennent des décisions citées dans chaque
+ * test (D-0187, D-0188, D-0190 à D-0193, D-0196 à D-0198) ; les NOMS et la FORME ci-dessous peuvent
+ * changer, à condition de mettre à jour ce fichier et `branchement.ts`. Le format commun de bassin
+ * (point O13 de l'architecture) n'est pas fixé : la forme ci-dessous en est une proposition minimale.
+ *
+ * Unités : surfaces du cadastre en mètres carrés entiers, surfaces de zones en hectares ; longueurs en kilomètres ; densités de desserte en mètres par hectare
+ * de forêt ; parts entre 0 et 1.
+ */
+
+export type IdActeur = number;
+export type Relief = 'plaine' | 'colline' | 'montagne';
+
+// ---------------------------------------------------------------- cadastre et unités de gestion (D-0191, D-0198)
+//
+// Forme alignée sur le module `bassin` déjà poussé par le développeur (FiliereForetBois, noyau/src/bassin,
+// commit 14b374f) : surfaces en mètres carrés entiers (ARCHITECTURE §3 règle 6), propriété distincte de
+// l'acteur, identifiants de nouvelles unités par compteur. Le format est le même pour un bassin généré
+// et pour un territoire réel extrait (D-0196).
+
+export type MetresCarres = number;
+export const M2_PAR_HA = 10_000;
+
+/** Une propriété : l'ensemble des parcelles cadastrales d'un propriétaire (D-0191). */
+export interface Propriete {
+  id: number;
+  proprietaire: IdActeur;
+}
+
+/** Niveau de la propriété : ce qu'on achète et ce qu'on vend (D-0067, D-0191). */
+export interface ParcelleCadastrale {
+  id: number;
+  propriete: number;
+  surface: MetresCarres;
+}
+
+/** Part d'une parcelle cadastrale couverte par une unité de gestion. */
+export interface Couverture {
+  parcelle: number;
+  surface: MetresCarres;
+}
+
+/** Niveau de la gestion : type de peuplement et état à l'hectare (D-0188, D-0191). */
+export interface UniteDeGestion<Etat> {
+  id: number;
+  propriete: number;
+  typeDePeuplement: string;
+  couvertures: Couverture[];
+  etatParHectare: Etat;
+}
+
+export interface Bassin<Etat> {
+  proprietes: Propriete[];
+  parcelles: ParcelleCadastrale[];
+  unites: UniteDeGestion<Etat>[];
+  prochaineUnite: number;
+}
+
+export interface ModuleCadastre {
+  surfaceDeLUnite<E>(unite: UniteDeGestion<E>): MetresCarres;
+  surfaceDeLaPropriete<E>(bassin: Bassin<E>, propriete: number): MetresCarres;
+  /** Vend des parcelles cadastrales entières ; une unité coupée se partage (D-0198 K3). */
+  vendreDesParcelles<E>(bassin: Bassin<E>, parcelles: number[], proprieteAcheteuse: number): Bassin<E>;
+  /** Écarts au format commun ; liste vide si le bassin est cohérent. */
+  ecartsDuBassin<E>(bassin: Bassin<E>): string[];
+  /** PSG obligatoire au-dessus de `seuil_psg_ha` (D-0198 K5). */
+  doitAvoirUnPsg<E>(bassin: Bassin<E>, propriete: number, seuilPsgHa: number): boolean;
+  /**
+   * D-0198 K4 : le propriétaire regroupe ses unités. Des unités voisines se fondent en une
+   * seule ; des unités non voisines forment une série. Avec un PSG, il faut un avenant
+   * (`delai_avenant_psg`). [CONTRAT PROPOSÉ] voisinage donné par paires d'unités.
+   * Non testé, faute de décision : le regroupement d'unités voisines de types ou d'états différents.
+   */
+  regrouper<E>(
+    bassin: Bassin<E>,
+    unites: number[],
+    unitesVoisines: [number, number][],
+    aUnPsg: boolean,
+  ): { bassin: Bassin<E>; serie?: Serie; avenantPsg: boolean };
+  /** D-0198 K4 : détache des couvertures d'une unité en une nouvelle unité de même type et de même état à l'hectare. */
+  decouper<E>(
+    bassin: Bassin<E>,
+    unite: number,
+    couverturesDetachees: Couverture[],
+    aUnPsg: boolean,
+  ): { bassin: Bassin<E>; nouvelleUnite: number; avenantPsg: boolean };
+}
+
+/** Unités non voisines d'une même propriété, gérées ensemble (D-0198 K4). */
+export interface Serie {
+  propriete: number;
+  unites: number[];
+}
+
+// ---------------------------------------------------------------- réseau et distances (D-0192)
+
+export type SorteDeTroncon = 'route_publique' | 'route_forestiere' | 'piste';
+
+export interface Troncon {
+  id: string;
+  /** Les tronçons se parcourent dans les deux sens. */
+  de: string;
+  a: string;
+  longueurKm: number;
+  sorte: SorteDeTroncon;
+  relief: Relief;
+  /** Restriction de tonnage, en tonnes (PARAMÈTRE par tronçon). */
+  tonnageMaxT?: number;
+  /** Fermé pendant les barrières de dégel. */
+  fermeEnDegel?: boolean;
+}
+
+export interface Circulation {
+  /** Poids total du camion, en tonnes. */
+  tonnageT: number;
+  degel: boolean;
+}
+
+/** Plus courts chemins précalculés pour une circulation donnée (D-0192, O15). */
+export interface Itineraires {
+  [cle: string]: unknown;
+}
+
+export interface ModuleReseau {
+  /** Prépare les plus courts chemins praticables par un grumier : routes publiques et forestières, jamais les pistes. */
+  precalculer(troncons: Troncon[], circulation: Circulation): Itineraires;
+  /** Distance du plus court chemin praticable, ou null s'il n'y en a pas. */
+  distanceKm(itineraires: Itineraires, de: string, a: string): number | null;
+  /** Tronçons du plus court chemin, dans l'ordre. */
+  chemin(itineraires: Itineraires, de: string, a: string): string[];
+  /** Une desserte créée change le réseau : les itinéraires sont mis à jour. */
+  ajouterTroncon(itineraires: Itineraires, troncon: Troncon): Itineraires;
+}
+
+// ---------------------------------------------------------------- calage du générateur, banc B5 (D-0197)
+
+export type StatutForet = 'domaniale' | 'communale' | 'privee_psg' | 'privee_sans_psg';
+export type SorteDeZone = 'foret' | 'agricole' | 'urbain' | 'activite' | 'protege' | 'eau';
+
+export interface Zone {
+  sorte: SorteDeZone;
+  surfaceHa: number;
+  relief: Relief;
+  /** Pour la forêt seulement. */
+  statut?: StatutForet;
+}
+
+/**
+ * Statistiques mesurées sur un bassin, sous des noms stables :
+ * `part_foret`, `propriete_<statut>` (part de la surface forestière),
+ * `routes_forestieres_m_ha_<relief>` et `pistes_m_ha_<relief>` (par hectare de forêt de ce relief),
+ * `ha_de_foret_par_place_de_depot`.
+ */
+export type Statistiques = Record<string, number>;
+
+export interface Fourchette {
+  min: number;
+  max: number;
+}
+
+export interface Essai<B> {
+  bassin: B;
+  graine: number;
+  graines: number[];
+}
+
+export interface ModuleCalage {
+  mesurer(zones: Zone[], troncons: Troncon[], placesDeDepot: number): Statistiques;
+  /** Les cibles hors de leur fourchette ; une statistique absente compte comme hors fourchette. */
+  horsTolerance(statistiques: Statistiques, cibles: Record<string, Fourchette>): string[];
+  /** D-0197 C9 : un bassin hors tolérance est rejeté et régénéré avec une autre graine. */
+  genererCale<B>(
+    generer: (graine: number) => B,
+    mesurer: (bassin: B) => Statistiques,
+    cibles: Record<string, Fourchette>,
+    graineDeDepart: number,
+    essaisMax: number,
+  ): Essai<B>;
+}
