@@ -511,9 +511,69 @@ export interface RegleDeProprietaire {
   ecartEspoir: number;
 }
 
+/** Acheteur de bois d'industrie ou d'énergie (B5) : même forme que la scierie, valeur d'usage `valeur_usage_bi`. */
+export interface VueDAcheteurIndustriel {
+  acteur: IdActeur;
+  jour: Jour;
+  tresorerie: Centimes;
+  plancherTresorerie: Centimes;
+  engagementsReserves: Centimes;
+  caractere: number;
+  couverture: Couverture;
+  valeurUsageM3: Centimes;
+  fraisFixesJour: Centimes;
+  indiceM3: Centimes | null;
+  prixDeDepartM3: Centimes;
+  lotsEnSeance: LotVuEnSeance[];
+  propositionsRecues: PropositionRecue[];
+}
+
+/** Demande de prestation reçue par un transporteur (B6) ou une ETF (B7). */
+export interface DemandeDePrestation {
+  negociation: number;
+  client: IdActeur;
+  prixPropose: Centimes;
+  /** Transport : distance du voyage. */
+  distanceKm?: number;
+  /** ETF : volume du chantier. */
+  volumeM3?: number;
+}
+
+export interface VueDeTransporteur {
+  acteur: IdActeur;
+  jour: Jour;
+  caractere: number;
+  coutFixeVoyage: Centimes;
+  coutKm: Centimes;
+  camions: number;
+  /** Camions sans voyage dans les jours qui viennent. */
+  camionsLibres: number;
+  /** Annulations passées par client (mémoire de relation, R05-15). */
+  annulationsParClient: Record<number, number>;
+  indiceVoyage: Centimes | null;
+  prixDeDepartVoyage: Centimes;
+  demandes: DemandeDePrestation[];
+}
+
+export interface VueDETF {
+  acteur: IdActeur;
+  jour: Jour;
+  caractere: number;
+  /** Limite au m³ : coût de revient de la chaîne augmenté de sa marge minimale. */
+  limiteM3: Centimes;
+  fileDAttente: number;
+  fileCible: number;
+  indiceM3: Centimes | null;
+  prixDeDepartM3: Centimes;
+  demandes: DemandeDePrestation[];
+}
+
 export interface ModuleDecider {
   scierie(vue: VueDeScierie, regle: RegleDeScierie, tirage: Tirage): CommandeDeJoueur[];
   proprietaire(vue: VueDeProprietaire, regle: RegleDeProprietaire, tirage: Tirage): CommandeDeJoueur[];
+  acheteurIndustriel(vue: VueDAcheteurIndustriel, regle: RegleDeScierie, tirage: Tirage): CommandeDeJoueur[];
+  transporteur(vue: VueDeTransporteur, regle: { margeMin: number; ecartEspoir: number }, tirage: Tirage): CommandeDeJoueur[];
+  etf(vue: VueDETF, regle: { ecartEspoir: number }, tirage: Tirage): CommandeDeJoueur[];
 }
 
 // ---------------------------------------------------------------- fichier du scénario SC1 « Après Klaus » (D-0214)
