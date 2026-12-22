@@ -1,0 +1,100 @@
+/**
+ * Marché des forêts et joueur investisseur (D-0061, D-0163 J1, J2, J5), gestion déléguée (D-0065),
+ * frais de garderie des forêts communales (D-0101). Frais, décote, taux de gestion : PARAMÈTRES
+ * fournis par les tests ; taux de garderie repris de S-0116.
+ */
+import { describe, expect, it } from 'vitest';
+import { Assurance, Forets, Gestion } from './branchement';
+import { euros } from './fixtures';
+
+describe('acheter une forêt [D-0061, D-0163 J1]', () => {
+  it('prix de référence : valeur du fonds plus valeur du peuplement', () => {
+    expect(Forets.prixDeReference(euros(40_000), euros(85_000))).toBe(euros(125_000));
+  });
+
+  it('le prix payé est majoré des frais d\'acquisition', () => {
+    expect(Forets.prixDAchat(euros(125_000), 0.08)).toBe(euros(135_000));
+  });
+
+  it('le prix payé est arrondi au centime le plus proche [D-0204]', () => {
+    expect(Forets.prixDAchat(1_001, 0.075)).toBe(1_076); // 1 076,075 → 1 076
+  });
+});
+
+describe('droits de priorité sur une petite forêt [D-0163 J1, S-0205]', () => {
+  it('sous 4 ha, voisins et commune ont 2 mois ; l\'État, 3 mois, passe avant tous s\'il jouxte une forêt domaniale', () => {
+    expect(Forets.droitsDePriorite(2, true)).toEqual([
+      { titulaire: 'etat', delaiMois: 3 },
+      expect.objectContaining({ delaiMois: 2 }),
+      expect.objectContaining({ delaiMois: 2 }),
+    ]);
+    expect(Forets.droitsDePriorite(2, true).map((d) => d.titulaire).slice(1).sort()).toEqual(['commune', 'voisins']);
+  });
+
+  it('l\'État n\'a de droit que si le bien jouxte une forêt domaniale', () => {
+    expect(Forets.droitsDePriorite(2, false).map((d) => d.titulaire)).not.toContain('etat');
+  });
+
+  it('au-delà de 4 ha, aucun droit de priorité', () => {
+    expect(Forets.droitsDePriorite(12, true)).toEqual([]);
+  });
+
+  it('le joueur peut perdre la vente : un titulaire qui exerce son droit l\'emporte', () => {
+    const droits = Forets.droitsDePriorite(2, false);
+    expect(Forets.emporteLaVente(droits, ['voisins'], 7)).toBe('voisins');
+  });
+
+  it('si l\'État exerce son droit, il passe avant les autres', () => {
+    const droits = Forets.droitsDePriorite(2, true);
+    expect(Forets.emporteLaVente(droits, ['voisins', 'etat'], 7)).toBe('etat');
+  });
+
+  it('si personne n\'exerce, l\'acheteur emporte la forêt', () => {
+    expect(Forets.emporteLaVente(Forets.droitsDePriorite(2, true), [], 7)).toBe(7);
+  });
+
+  it('la revente suit les mêmes droits, plus une décote [D-0163 J5]', () => {
+    expect(Forets.valeurDeRevente(euros(125_000), 0.1)).toBe(euros(112_500));
+  });
+});
+
+describe('assurance forêt [D-0163 J2, S-0206]', () => {
+  it('indemnité = capital par hectare × surface sinistrée', () => {
+    expect(Assurance.indemnite('incendie', euros(3_000), 'incendie', 12.5)).toBe(euros(37_500));
+  });
+
+  it('la formule « incendie » ne couvre pas la tempête', () => {
+    expect(Assurance.indemnite('incendie', euros(3_000), 'tempete', 10)).toBe(0);
+  });
+
+  it('la formule « incendie, tempête et neige » couvre les trois', () => {
+    for (const n of ['incendie', 'tempete', 'neige'] as const) {
+      expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), n, 1)).toBe(euros(2_000));
+    }
+  });
+
+  it('aucune formule ne couvre les scolytes ni la sécheresse', () => {
+    expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), 'scolytes', 5)).toBe(0);
+    expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), 'secheresse', 5)).toBe(0);
+  });
+});
+
+describe('gestion déléguée et garderie [D-0065, D-0101]', () => {
+  it('le gestionnaire touche un pourcentage des ventes de bois de la forêt gérée', () => {
+    expect(Gestion.remunerationDuGestionnaire(euros(48_000), 0.09)).toBe(euros(4_320));
+  });
+
+  it('cette rémunération s\'arrondit au centime le plus proche [D-0204]', () => {
+    expect(Gestion.remunerationDuGestionnaire(1_005, 0.09)).toBe(90); // 90,45 → 90
+  });
+
+  const GARDERIE = { taux: 0.12, tauxMontagne: 0.1, parHaCentimes: euros(2) }; // S-0116
+
+  it('forêt communale : 12 % des ventes plus 2 € par hectare (S-0116)', () => {
+    expect(Gestion.fraisDeGarderie(euros(100_000), 50, false, GARDERIE)).toBe(euros(12_100));
+  });
+
+  it('en montagne, le taux tombe à 10 %', () => {
+    expect(Gestion.fraisDeGarderie(euros(100_000), 50, true, GARDERIE)).toBe(euros(10_100));
+  });
+});

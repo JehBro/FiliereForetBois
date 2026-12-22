@@ -282,3 +282,46 @@ export interface ModuleReglementation {
     tirage: Tirage,
   ): { amendeCentimes: Centimes; obligationDemeure: boolean };
 }
+
+// ---------------------------------------------------------------- forêts, assurance, gestion, garderie (D-0061, D-0065, D-0101, D-0163)
+
+export type TitulaireDePriorite = 'etat' | 'commune' | 'voisins';
+
+export interface DroitDePriorite {
+  titulaire: TitulaireDePriorite;
+  delaiMois: number;
+}
+
+export type FormuleAssurance = 'incendie' | 'incendie_tempete_neige';
+export type NatureDeSinistre = 'incendie' | 'tempete' | 'neige' | 'scolytes' | 'secheresse';
+
+export interface ParametresGarderie {
+  taux: number; // 12 % (S-0116)
+  tauxMontagne: number; // 10 % (S-0116)
+  parHaCentimes: Centimes; // 2 € par ha (S-0116)
+}
+
+export interface ModuleForets {
+  /** Prix de référence d'une forêt : valeur du fonds + valeur du peuplement (D-0061). */
+  prixDeReference(valeurDuFonds: Centimes, valeurDuPeuplement: Centimes): Centimes;
+  /** Prix payé : prix de référence majoré de `frais_acquisition_foret` (D-0163 J1). */
+  prixDAchat(prixDeReference: Centimes, fraisAcquisition: number): Centimes;
+  /** Droits de priorité sur une forêt de moins de 4 ha, l'État d'abord, lui seulement si le bien jouxte une forêt domaniale (D-0163 J1, S-0205). */
+  droitsDePriorite(surfaceHa: number, jouxteUneForetDomaniale: boolean): DroitDePriorite[];
+  /** Qui emporte la forêt : le premier titulaire qui exerce son droit, sinon l'acheteur. */
+  emporteLaVente(droits: DroitDePriorite[], exercent: TitulaireDePriorite[], acheteur: IdActeur): IdActeur | TitulaireDePriorite;
+  /** Revente : mêmes règles qu'à l'achat, plus une décote (D-0163 J5). */
+  valeurDeRevente(prixDeReference: Centimes, decote: number): Centimes;
+}
+
+export interface ModuleAssurance {
+  /** Indemnité = capital par hectare × surface sinistrée, si la formule couvre le sinistre (D-0163 J2). */
+  indemnite(formule: FormuleAssurance, capitalParHaCentimes: Centimes, nature: NatureDeSinistre, surfaceSinistreeHa: number): Centimes;
+}
+
+export interface ModuleGestion {
+  /** Rémunération du gestionnaire : `taux_remuneration_gestion` × ventes de bois de la forêt gérée (D-0065). */
+  remunerationDuGestionnaire(ventesDeBoisCentimes: Centimes, taux: number): Centimes;
+  /** Frais de garderie d'une forêt communale : un taux sur les ventes, plus un montant par hectare (D-0101). */
+  fraisDeGarderie(ventesCentimes: Centimes, surfaceHa: number, montagne: boolean, p: ParametresGarderie): Centimes;
+}

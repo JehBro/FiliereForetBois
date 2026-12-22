@@ -382,3 +382,84 @@ export interface ModuleConsignes {
   /** Consignes d'un acteur qui n'a rien réglé. */
   consignesParDefaut(): Consigne[];
 }
+
+// ---------------------------------------------------------------- transformation à la scierie (D-0157, lot FOR-13)
+
+/** Répartition d'un m³ de billon scié, par essence (D-0157 P1) ; les trois parts font 1. */
+export interface Repartition {
+  sciages: number;
+  connexes: number;
+  pertes: number;
+}
+
+export interface Debit {
+  sciages: Volume;
+  connexes: Volume;
+  pertes: Volume;
+}
+
+export type Debouche = 'structure' | 'emballage' | 'coffrage' | 'palette';
+
+export interface LotDeSciages {
+  id: number;
+  volume: Volume;
+  etat: 'vert' | 'sec';
+  /** Jour où il a été posé au parc pour sécher à l'air libre. */
+  depuisJour: Jour;
+  /** Durée de séchage à l'air libre propre au lot, en semaines (6 à 32, D-0157 P2). */
+  semainesSechageAir: number;
+  /** Numéro de référence du lot de grumes d'origine (traçabilité EUDR, D-0157 P5). */
+  referenceOrigine: string;
+}
+
+export interface Sechoir {
+  capaciteParCycle: Volume;
+  dureeCycleJours: number;
+}
+
+export interface ModuleTransformation {
+  /** Sciages, connexes et pertes ; le volume scié est conservé. */
+  scier(volumeBillons: Volume, essence: string, repartitions: Record<string, Repartition>): Debit;
+  /** Sans séchoir : un lot vert devient sec une fois sa durée de séchage à l'air libre écoulée. */
+  secherALAir(lots: LotDeSciages[], jour: Jour): LotDeSciages[];
+  /** Un cycle de séchoir : sèche au plus sa capacité, en lots entiers, dans l'ordre donné [CONTRAT PROPOSÉ]. */
+  cycleDeSechoir(lots: LotDeSciages[], sechoir: Sechoir): LotDeSciages[];
+  /** Sans marquage CE, pas de bois de structure (D-0157 P3). */
+  debouches(marquageCE: boolean): Debouche[];
+  /** Un équipement ajouté (ligne plus puissante, séchoir, atelier) n'est en service qu'après le délai ICPE (D-0157 P4). */
+  enService(jourDuDossier: Jour, delaiMiseEnServiceJours: number, jour: Jour): boolean;
+}
+
+// ---------------------------------------------------------------- pilotage de la supply à la semaine (D-0160, I-0048)
+
+export interface Commande {
+  client: number;
+  volume: Volume;
+  ferme: boolean;
+}
+
+export interface Etage {
+  nom: string;
+  volume: Volume;
+}
+
+export interface ReservationsDeCamions {
+  client: number;
+  camions: number;
+  annulationsPassees: number;
+}
+
+export interface ModulePilotage {
+  /** Volume attendu : les fermes, plus les prévisionnelles au `taux_confirmation` (S1). */
+  volumeAttendu(carnet: Commande[], tauxConfirmation: number): Volume;
+  /** Plan de production de la semaine, borné par la capacité de la ligne (S2). */
+  planDeLaSemaine(volumeVoulu: Volume, capaciteSemaine: Volume): Volume;
+  /** Chaque étage de la chaîne en jours de sciage couverts, face au plan (S3). */
+  joursCouverts(etages: Etage[], planDeLaSemaine: Volume, joursOuvresParSemaine: number): Record<string, number>;
+  /** Frais d'annulation d'un camion selon le préavis, lus dans une grille qui baisse avec le préavis (S4). */
+  fraisDAnnulation(preavisJours: number, grille: { preavisMinJours: number; fraisCentimes: Centimes }[]): Centimes;
+  /** Renforts : au plus la flotte libre du bassin, chacun avec le surcoût d'urgence (S4). */
+  renfort(demandes: number, flotteLibre: number, coutCamion: Centimes, surcoutUrgence: number): { camions: number; coutCentimes: Centimes };
+  /** S4 bis : les renforts vont d'abord aux clients fidèles, en dernier à ceux qui annulent souvent. */
+  ordreDesRenforts(clients: ReservationsDeCamions[]): number[];
+}
