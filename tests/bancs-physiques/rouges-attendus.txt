@@ -1,0 +1,9 @@
+# Tests du banc B2 qui attendent le fichier de paramètres du jeu et les lois IGN par type
+# (choix du fondateur du 2026-12-22 : attendre les vraies valeurs, pas de monde d'essai).
+Banc à deux clients : mémoire de relation du transporteur [M05-7, D-0222] la capacité du client qui annule vaut celle du fidèle × 1 / (1 + annulations retenues × 0,25), à 5 % près [D-0240 B4]
+Banc à deux clients : mémoire de relation du transporteur [M05-7, D-0222] un client qui annule garde une capacité : il n’est jamais refusé d’office
+Banc à deux clients : mémoire de relation du transporteur [M05-7, D-0222] sans annulation, les deux clients obtiennent la même capacité
+Banc complet, sans joueur, avec les paramètres de la version chaque repère reçoit une mesure
+Banc complet, sans joueur, avec les paramètres de la version même graine, même résultat (D-0136)
+Banc complet, sans joueur, avec les paramètres de la version le budget de calcul est mesuré : évaluations par jour de jeu, un nombre positif (O4)
+Banc complet, sans joueur, avec les paramètres de la version sur 20 graines, tous les repères bornés passent : la version n’est pas bloquée [D-0240 B6]

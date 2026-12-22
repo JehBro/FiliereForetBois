@@ -27,7 +27,7 @@ export function enConversion(
   const partsDeLaParcelle = parts(etat.volumeParClasse);
   const partsCibles = parts(cibleParClasse);
   const sommeDesEcarts = partsDeLaParcelle.reduce((somme, part, classe) => somme + Math.abs(part - partsCibles[classe]), 0);
-  return sommeDesEcarts / 2 > tolerance;
+  return sommeDesEcarts / 2 > tolerance; // constante : chaque écart est compté deux fois, côté manque et côté excès
 }
 
 // D-0233 X2 : le régime régulier ne commence qu'à une coupe de renouvellement

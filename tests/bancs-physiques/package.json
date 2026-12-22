@@ -1,0 +1,16 @@
+{
+  "name": "foretbois-tests-bancs-physiques",
+  "private": true,
+  "description": "Tests TDD du banc B2, bancs physiques sans joueur (lot T10)",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "verifier-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
