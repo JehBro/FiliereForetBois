@@ -22,6 +22,11 @@ export interface ModuleArgent {
   centimes(valeur: number): Centimes;
   additionner(a: Centimes, b: Centimes): Centimes;
   soustraire(a: Centimes, b: Centimes): Centimes;
+  /**
+   * Applique un taux à un montant, arrondi au centime le plus proche, la moitié vers le haut (D-0204).
+   * [CONTRAT PROPOSÉ] Le taux est en dix-millièmes (0,33 % = 33), pour calculer en entiers (D-0136).
+   */
+  appliquerTaux(montant: Centimes, tauxEnDixMilliemes: number): Centimes;
 }
 
 // ---------------------------------------------------------------------------

@@ -1,0 +1,15 @@
+# Tests du lot marché et argent qui restent rouges, en attente d’une décision du registre.
+# Chaque bloc cite la remontée qui le bloque (REMONTEES.md). Retirer les lignes quand la règle est construite.
+
+# R-9 : formule de l’indice des prix
+indice des prix [D-0182, D-0142] sans transaction, l'indice vaut sa valeur de départ (prix de référence réel, D-0127)
+indice des prix [D-0182, D-0142] il suit les transactions récentes
+indice des prix [D-0182, D-0142] il reste entre le plus bas et le plus haut prix de la fenêtre
+indice des prix [D-0182, D-0142] une transaction sortie de la fenêtre glissante ne compte plus
+indice des prix [D-0182, D-0142] il est propre au produit et à la région
+indice des prix [D-0182, D-0142] une transaction future n'est pas lue
+
+# R-9 : ordre dans lequel le plafond de dépense écarte les lots
+plafond de dépense d'un acheteur sur la séance [I-0043, S-0169] l'acheteur ne dépense jamais plus que son plafond
+plafond de dépense d'un acheteur sur la séance [I-0043, S-0169] le lot que son plafond ne couvre plus va à l'offre suivante
+

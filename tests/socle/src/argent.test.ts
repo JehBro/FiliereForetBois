@@ -46,3 +46,33 @@ describe('argent : centimes entiers [D-0136]', () => {
     expect(total).toBe(1_000_000);
   });
 });
+
+describe('taux appliqué à un montant : au centime le plus proche, la moitié vers le haut [D-0204]', () => {
+  it('arrondit au centime le plus proche', () => {
+    // 1 234,56 € × 0,33 % = 4,074048 € → 4,07 €
+    expect(Argent.appliquerTaux(123456, 33)).toBe(407);
+    // 1,49 centime → 1 centime
+    expect(Argent.appliquerTaux(149, 100)).toBe(1);
+  });
+
+  it('une moitié de centime s\'arrondit vers le haut', () => {
+    // 3,00 € × 0,50 % = 1,5 centime → 2 centimes
+    expect(Argent.appliquerTaux(300, 50)).toBe(2);
+    // 10,00 € × 0,25 % = 2,5 centimes → 3 centimes
+    expect(Argent.appliquerTaux(1000, 25)).toBe(3);
+  });
+
+  it('moins d\'un demi-centime donne zéro', () => {
+    expect(Argent.appliquerTaux(100, 25)).toBe(0);
+  });
+
+  it('un résultat exact n\'est pas touché', () => {
+    expect(Argent.appliquerTaux(1_000_000, 50)).toBe(5_000);
+  });
+
+  it('le résultat est toujours un entier de centimes [D-0136]', () => {
+    for (const montant of [1, 7, 99, 12_345, 987_654_321]) {
+      expect(Number.isInteger(Argent.appliquerTaux(montant, 33))).toBe(true);
+    }
+  });
+});

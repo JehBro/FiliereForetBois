@@ -1,0 +1,16 @@
+{
+  "name": "foretbois-tests-marche-argent",
+  "private": true,
+  "description": "Tests écrits avant le code (TDD) pour le marché, l'argent et les règles publiques du noyau ForetBois (couche C3).",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "verifier-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
