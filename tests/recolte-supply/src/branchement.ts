@@ -50,6 +50,8 @@ export const Stocks: ModuleStocks = {
   arreterArrosage: stocks.arreterArrosage,
   degraderUnJour: (etat, jour, mois, parametres, tirage) =>
     stocks.degraderUnJour(etat, jour, mois, { ...parametres, ...COMPLEMENTS_DE_DEGRADATION }, tirage),
+  journeeDesStocks: (etat, arrivees, jour, mois, parametres, tirage) =>
+    stocks.journeeDesStocks(etat, arrivees, jour, mois, { ...parametres, ...COMPLEMENTS_DE_DEGRADATION }, tirage),
 };
 export const Transport: ModuleTransport = transport;
 export const Consignes: ModuleConsignes = consignes;

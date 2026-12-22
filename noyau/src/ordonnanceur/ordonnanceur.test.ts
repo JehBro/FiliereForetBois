@@ -14,8 +14,9 @@ function compteur(rythme: string): ModuleDuNoyau {
 }
 
 describe('ordonnanceur : refus', () => {
-  it('refuse un module hebdomadaire tant que le jour du pas n\'est pas tranché', () => {
-    expect(() => etatInitial([compteur('semaine')], 1, 0)).toThrow(/hebdomadaire/);
+  it('refuse un rythme inconnu et une étape donnée à un module non journalier (D-0215 J1)', () => {
+    expect(() => etatInitial([compteur('quinzaine')], 1, 0)).toThrow(/inconnu/);
+    expect(() => etatInitial([{ ...compteur('mois'), etape: 'marche' }], 1, 0)).toThrow(/étape/);
   });
 
   it('refuse deux modules de même nom', () => {

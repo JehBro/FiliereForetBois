@@ -193,11 +193,38 @@ export interface ModuleParametres {
 // ---------------------------------------------------------------------------
 
 /**
- * Rythmes d'un module (ARCHITECTURE §5.2). Un premier jour : année, puis mois,
- * puis semaine, puis commandes, puis jour. Le découpage de l'année en semaines
- * suit D-0183 (semaines continues) ; le jour du pas hebdomadaire n'est pas encore fixé.
+ * Rythmes d'un module (ARCHITECTURE §5.2, §5.3, D-0215 J1). Ordre d'une journée :
+ * 1. pas annuel, mensuel, puis hebdomadaire ; 2. aléas ; 3. commandes du joueur ;
+ * 4 à 12. modules journaliers, dans l'ordre de leur étape.
+ * [CONTRAT PROPOSÉ] Le pas hebdomadaire n'est pas global : il tombe le jour
+ * `jour_plan_hebdo` de chaque acteur (D-0215 J3). Un module 'semaine' est donc appelé
+ * chaque jour à l'étape 1, et n'agit que pour les acteurs dont c'est le jour.
  */
-export type Rythme = 'annee' | 'mois' | 'semaine' | 'jour';
+export type Rythme = 'annee' | 'mois' | 'semaine' | 'alea' | 'jour';
+
+/** Étapes 4 à 12 d'une journée (D-0215 J1). */
+export type EtapeDuJour =
+  | 'bots'
+  | 'reglementation'
+  | 'marche'
+  | 'contrats'
+  | 'exploitation'
+  | 'transport_et_stocks'
+  | 'scierie'
+  | 'economie'
+  | 'journal';
+
+export const ORDRE_DES_ETAPES: EtapeDuJour[] = [
+  'bots',
+  'reglementation',
+  'marche',
+  'contrats',
+  'exploitation',
+  'transport_et_stocks',
+  'scierie',
+  'economie',
+  'journal',
+];
 
 export interface Evenement {
   jourDeJeu: JourDeJeu;
@@ -243,6 +270,8 @@ export interface ContexteDePas {
 export interface ModuleDuNoyau {
   nom: string;
   rythme: Rythme;
+  /** Pour un module journalier : son étape dans la journée (D-0215 J1). */
+  etape?: EtapeDuJour;
   agir(etatDuModule: unknown, contexte: ContexteDePas): unknown;
   /** Applique une commande du joueur qui concerne ce module (facultatif). */
   appliquerCommande?(etatDuModule: unknown, commande: CommandeDatee, contexte: ContexteDePas): unknown;

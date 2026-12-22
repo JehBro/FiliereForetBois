@@ -23,6 +23,42 @@ export interface Fourchette {
   max: number;
 }
 
+// Repères dont dépendent les fourchettes (D-0197 C1, C3, C7).
+export interface ReperesB5 {
+  partForet: number;
+  proprietes: Record<StatutForet, number>;
+  partsDesTypes: Record<string, number>;
+}
+
+export type Archetype = 'A1' | 'A2' | 'A3' | 'A4';
+
+export interface SurfacesDuBassin {
+  parcellesCadastralesHa: number[];
+  unitesHa: number[];
+  proprietesParArchetype: Record<Archetype, number[]>;
+  parcellesAmenagementPubliquesHa: number[];
+}
+
+// D-0219 G8 : toutes les tolérances du banc B5 sont des PARAMÈTRES, lus dans le fichier.
+export interface ParametresB5 {
+  // G1 : écart permis sur les parts du territoire et de la propriété, en part (3 points = 0,03).
+  ecartPartsPoints: number;
+  // G3 : écart permis sur la part de chaque type de peuplement.
+  ecartTypesPoints: number;
+  // G2 : fourchettes de desserte, par relief, et de surface de forêt par place de dépôt.
+  routesForestieresMHa: Partial<Record<Relief, Fourchette>>;
+  haDeForetParPlaceDeDepot: Fourchette;
+  // G4.
+  parcelleCadastraleHa: Fourchette;
+  medianeCadastraleHa: Fourchette;
+  // G5, avec les bornes d'archétypes de D-0188 S3.
+  uniteHa: Fourchette;
+  bornesArchetypes: { A1: Fourchette; A2: Fourchette };
+  moyenneA3A4Ha: number;
+  medianeAmenagementPublicHa: number;
+  ecartRelatifSurfaces: number;
+}
+
 export interface Essai<B> {
   bassin: B;
   graine: number;
@@ -60,6 +96,57 @@ export function mesurer(zones: Zone[], troncons: Troncon[], placesDeDepot: numbe
   return statistiques;
 }
 
+// D-0219 G1 à G3 : fourchettes nommées comme les statistiques mesurées.
+export function fourchettesB5(reperes: ReperesB5, p: ParametresB5): Record<string, Fourchette> {
+  const autour = (cible: number, ecart: number): Fourchette => ({ min: cible - ecart, max: cible + ecart });
+  const fourchettes: Record<string, Fourchette> = { part_foret: autour(reperes.partForet, p.ecartPartsPoints) };
+  for (const statut of STATUTS) fourchettes[`propriete_${statut}`] = autour(reperes.proprietes[statut], p.ecartPartsPoints);
+  for (const relief of RELIEFS) {
+    const f = p.routesForestieresMHa[relief];
+    if (f !== undefined) fourchettes[`routes_forestieres_m_ha_${relief}`] = { ...f };
+  }
+  fourchettes.ha_de_foret_par_place_de_depot = { ...p.haDeForetParPlaceDeDepot };
+  for (const [type, part] of Object.entries(reperes.partsDesTypes)) fourchettes[`type_${type}`] = autour(part, p.ecartTypesPoints);
+  return fourchettes;
+}
+
+// D-0219 G4, G5 : contrôles des surfaces d'un bassin préparé. Une liste vide passe un
+// contrôle de bornes ; une médiane ou une moyenne sur une liste vide échoue.
+export function surfacesHorsTolerance(s: SurfacesDuBassin, p: ParametresB5): string[] {
+  const dans = (v: number, f: Fourchette) => v >= f.min && v <= f.max;
+  const toutesDans = (valeurs: number[], f: Fourchette) => valeurs.every((v) => dans(v, f));
+  const aPlusOuMoins = (cible: number): Fourchette => ({
+    min: cible * (1 - p.ecartRelatifSurfaces),
+    max: cible * (1 + p.ecartRelatifSurfaces),
+  });
+  const a3a4 = [...s.proprietesParArchetype.A3, ...s.proprietesParArchetype.A4];
+  const controles: [string, boolean][] = [
+    ['parcelles_cadastrales_bornes', toutesDans(s.parcellesCadastralesHa, p.parcelleCadastraleHa)],
+    ['parcelles_cadastrales_mediane', s.parcellesCadastralesHa.length > 0 && dans(mediane(s.parcellesCadastralesHa), p.medianeCadastraleHa)],
+    ['unites_bornes', toutesDans(s.unitesHa, p.uniteHa)],
+    ['unites_mediane_sous_moyenne', s.unitesHa.length > 0 && mediane(s.unitesHa) < moyenne(s.unitesHa)],
+    ['A1_bornes', toutesDans(s.proprietesParArchetype.A1, p.bornesArchetypes.A1)],
+    ['A2_bornes', toutesDans(s.proprietesParArchetype.A2, p.bornesArchetypes.A2)],
+    ['A3_A4_moyenne', a3a4.length > 0 && dans(moyenne(a3a4), aPlusOuMoins(p.moyenneA3A4Ha))],
+    [
+      'amenagement_public_mediane',
+      s.parcellesAmenagementPubliquesHa.length > 0 &&
+        dans(mediane(s.parcellesAmenagementPubliquesHa), aPlusOuMoins(p.medianeAmenagementPublicHa)),
+    ],
+  ];
+  return controles.filter(([, passe]) => !passe).map(([nom]) => nom);
+}
+
+function mediane(valeurs: number[]): number {
+  const triees = [...valeurs].sort((a, b) => a - b);
+  const milieu = Math.floor(triees.length / 2); // constante : moitié de la liste
+  return triees.length % 2 === 1 ? triees[milieu] : (triees[milieu - 1] + triees[milieu]) / 2; // constante : moyenne des deux valeurs du milieu
+}
+
+function moyenne(valeurs: number[]): number {
+  return valeurs.reduce((a, b) => a + b, 0) / valeurs.length;
+}
+
 export function horsTolerance(statistiques: Statistiques, cibles: Record<string, Fourchette>): string[] {
   return Object.entries(cibles)
     .filter(([nom, f]) => {
@@ -79,11 +166,17 @@ export function genererCale<B>(
   essaisMax: number,
 ): Essai<B> {
   const graines: number[] = [];
+  const manquees = new Set<string>();
   for (let essai = 0; essai < essaisMax; essai++) {
     const graine = graineDeDepart + essai;
     graines.push(graine);
     const bassin = generer(graine);
-    if (horsTolerance(mesurerUnBassin(bassin), cibles).length === 0) return { bassin, graine, graines };
+    const horsCible = horsTolerance(mesurerUnBassin(bassin), cibles);
+    if (horsCible.length === 0) return { bassin, graine, graines };
+    for (const nom of horsCible) manquees.add(nom);
   }
-  throw new Error(`calage échoué : aucun bassin dans les tolérances en ${essaisMax} essais (D-0197 C9)`);
+  // D-0219 G6 : on ne garde jamais un mauvais bassin ; le rapport nomme les statistiques manquées.
+  throw new Error(
+    `calage échoué : aucun bassin dans les tolérances en ${essaisMax} essais (D-0197 C9, D-0219 G6) ; manquées : ${[...manquees].join(', ')}`,
+  );
 }

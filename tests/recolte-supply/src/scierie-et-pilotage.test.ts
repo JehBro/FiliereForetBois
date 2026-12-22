@@ -126,3 +126,34 @@ describe('pilotage à la semaine [D-0160]', () => {
     expect(ordre).toEqual([2, 3, 1]);
   });
 });
+
+describe('Jour du plan hebdomadaire (D-0215 J3)', () => {
+  // jour_semaine_depart = 3 : le jour de jeu 0 est un jeudi ; le jour 5 est un mardi.
+  const DEPART = 3;
+
+  it('le plan s’établit le jour réglé de l’acteur, mardi par défaut', () => {
+    expect(Pilotage.estLeJourDuPlan(5, DEPART, 1)).toBe(true);
+    expect(Pilotage.estLeJourDuPlan(12, DEPART, 1)).toBe(true);
+    expect(Pilotage.estLeJourDuPlan(6, DEPART, 1)).toBe(false);
+  });
+
+  it('le jour est réglable par acteur : un acteur au vendredi fait son plan le jour 1', () => {
+    expect(Pilotage.estLeJourDuPlan(1, DEPART, 4)).toBe(true);
+    expect(Pilotage.estLeJourDuPlan(5, DEPART, 4)).toBe(false);
+  });
+
+  it('le plan d’un mardi porte sur la semaine suivante, du lundi au dimanche', () => {
+    // Mardi = jour 5 ; lundi suivant = jour 11 ; dimanche = jour 17.
+    expect(Pilotage.semaineDuPlan(5, DEPART)).toEqual({ premierJour: 11, dernierJour: 17 });
+  });
+
+  it('un plan fait un dimanche porte sur le lendemain et les six jours suivants', () => {
+    // Dimanche = jour 10.
+    expect(Pilotage.semaineDuPlan(10, DEPART)).toEqual({ premierJour: 11, dernierJour: 17 });
+  });
+
+  it('le préavis d’annulation se compte depuis le jour du plan', () => {
+    // Plan le mardi 5, camion annulé du jeudi suivant (jour 14) : 9 jours de préavis.
+    expect(Pilotage.preavisJours(5, 14)).toBe(9);
+  });
+});
