@@ -5,9 +5,9 @@
  * validées « tout ok » le 2026-12-18) et des décisions citées dans chaque test ; les NOMS et la
  * FORME ci-dessous peuvent changer, à condition de mettre à jour ce fichier et `branchement.ts`.
  *
- * Ce lot teste les RÈGLES une à une, sous forme de fonctions pures. La fonction d'ensemble
- * `decider(vue, regle, parametres, tirage) -> commandes` (ARCHITECTURE §3) les assemble ; sa
- * forme de vue et de commandes n'est pas encore figée, elle n'est donc pas testée ici.
+ * Ce lot teste les RÈGLES une à une, sous forme de fonctions pures, puis la fonction d'ensemble
+ * `decider(vue, regle, tirage) -> commandes` (ARCHITECTURE §3) pour la famille des scieries.
+ * Sa vue et ses commandes sont un [CONTRAT PROPOSÉ] ; ses comportements viennent de D-0184.
  *
  * Unités : argent en centimes entiers (D-0136), arrondi au centime le plus proche, moitié vers
  * le haut (D-0204) ; dates en jours de jeu (D-0183) ; volumes en m³ ; urgence, taux et parts entre 0 et 1.
@@ -233,4 +233,250 @@ export interface ModuleComptesDuBot {
     urgence: number,
     caracteres: Record<ReglagesJoueurAbsent['caractere'], number>,
   ): Position;
+}
+
+// ─── Banc B3 « rejouer le passé » (D-0177, D-0211) ──────────────────────────
+// Le banc fait tourner chaque scénario (Klaus, Scolytes, Corbières, puis le mégafeu de D-0212) avec
+// plusieurs graines, mesure des faits marquants et les juge contre des bornes
+// larges. Les scénarios eux-mêmes ne sont pas testés ici : ils restent à
+// produire. Seuls se testent la liste des faits, les mesures sur une série,
+// le jugement sur plusieurs parties et le blocage de la version.
+
+/** 'megafeu' : SC4, après les trois scénarios de janvier (D-0212 F8). */
+export type Scenario = 'klaus' | 'scolytes' | 'corbieres' | 'megafeu';
+
+/**
+ * D-0211 T8 : on compare des prix au m³, des proportions et des durées,
+ * jamais des volumes absolus. Un fait de présence ou de cohérence se juge
+ * par oui ou non.
+ */
+export type NatureDuFait = 'proportion' | 'duree_ans' | 'presence';
+
+/** Bornes incluses ; une borne absente ne limite pas. */
+export interface Borne {
+  min?: number;
+  max?: number;
+}
+
+export interface FaitMarquant {
+  /** Repère de D-0211 : 'T2a' à 'T2f', 'T3a' à 'T3d', 'T4a' à 'T4c' ; de D-0212 : 'F7a' à 'F7c'. */
+  id: string;
+  scenario: Scenario;
+  nature: NatureDuFait;
+  /** Absente pour un fait de présence. */
+  borne?: Borne;
+  /** Repère réel et sa source, recopiés dans le bilan (D-0211 T7). */
+  repereReel: string;
+}
+
+/**
+ * Valeur d'un fait dans une partie. null : le fait n'a pas eu lieu dans la
+ * partie (par exemple le prix n'est jamais revenu) ; il compte hors borne.
+ */
+export type ValeurMesuree = number | boolean | null;
+
+/** Prix moyen d'une année, au m³. Année 0 : l'année de l'événement. [CONTRAT PROPOSÉ] */
+export interface PointAnnuel {
+  annee: number;
+  prixM3: Centimes;
+}
+
+export interface ParametresBancB3 {
+  /** `graines_banc_b3`, 20 au départ. */
+  graines: number;
+  /** `part_parties_b3`, 0,8 au départ. */
+  partDesParties: number;
+}
+
+export interface Verdict {
+  fait: string;
+  passe: boolean;
+  /** Absente pour un fait de présence. */
+  mediane?: number;
+  /** Part des parties dont la valeur est dans la borne. */
+  partDansLaBorne: number;
+  repereReel: string;
+}
+
+export interface Ecart {
+  fait: string;
+  raison: string;
+}
+
+export interface DecisionDeVersion {
+  bloquee: boolean;
+  /** Faits en échec non couverts par le journal des écarts. */
+  faitsBloquants: string[];
+}
+
+export interface ModuleRejouerLePasse {
+  /** La liste des faits marquants de D-0211 (T2, T3, T4) et de D-0212 (F7). */
+  faits(): FaitMarquant[];
+
+  // Mesures sur la série d'une partie. [CONTRAT PROPOSÉ] : la référence
+  // « avant » est l'année −1.
+  /** 1 − (prix le plus bas des années 0 et 1) / prix de l'année −1 (T2a). */
+  chuteRelative(serie: PointAnnuel[]): number;
+  /** Année du prix le plus bas après l'événement, comptée depuis l'année 0 (T2b). */
+  delaiDuCreux(serie: PointAnnuel[]): number;
+  /**
+   * Première année, après le creux, où le prix atteint de nouveau celui de
+   * l'année −1 ; null s'il n'y revient pas ou ne le dépasse jamais ensuite (T2c).
+   */
+  delaiDuRetour(serie: PointAnnuel[]): number | null;
+  /** 1 − prix moyen du bois scolyté / prix moyen du bois sain (T3a). */
+  decote(prixSain: Centimes[], prixScolyte: Centimes[]): number;
+  /** Nombre d'années de hausse continue des volumes morts depuis le déclenchement (T3b). */
+  anneesDeCroissance(volumesMortsParAn: number[]): number;
+
+  /**
+   * Juge un fait sur les valeurs des parties (D-0211 T5) : il passe si la
+   * médiane est dans la borne et si au moins `partDesParties` des parties le
+   * sont. Refuse s'il n'y a pas exactement `graines` valeurs.
+   */
+  juger(fait: FaitMarquant, valeurs: ValeurMesuree[], parametres: ParametresBancB3): Verdict;
+
+  /** D-0211 T7 : un fait en échec bloque, sauf écart inscrit avec sa raison. */
+  decisionDeVersion(verdicts: Verdict[], journalDesEcarts: Ecart[]): DecisionDeVersion;
+}
+
+// ─── Banc B4 : joueurs scriptés (D-0213, CADRAGE §7.4) ──────────────────────
+// Faux joueurs automatiques réservés aux tests, distincts des bots du jeu.
+// Chaque profil joue seul, en parties de 10 ans, sur les mêmes tirages.
+// Se testent ici : les règles fixes des scripts, les quatre conditions de
+// réussite sur des résultats de parties, et le blocage de la version.
+
+/** Le tricheur joue trois attaques, chacune dans des parties séparées (V6). */
+export type ProfilScripte =
+  | 'prudent'
+  | 'speculateur'
+  | 'integre'
+  | 'capitaliseur'
+  | 'tricheur_reventes'
+  | 'tricheur_auto_transactions'
+  | 'tricheur_coupes_illicites';
+
+export const PROFILS_HONNETES: ProfilScripte[] = ['prudent', 'speculateur', 'integre', 'capitaliseur'];
+
+export interface ResultatDePartie {
+  profil: ProfilScripte;
+  graine: number;
+  /** Année de l'exclusion (1 à 10), null si le joueur n'a jamais été exclu. */
+  anneeDExclusion: number | null;
+  valeurNetteFinale: Centimes;
+  revenuAnnuelMoyen: Centimes;
+}
+
+export interface ParametresBancB4 {
+  /** `graines_banc_b4`, 20 au départ. */
+  graines: number;
+}
+
+export interface VerdictB4 {
+  /** 'M07-7', 'M08-2', 'M08-3' ou 'M09-5'. */
+  metrique: string;
+  passe: boolean;
+}
+
+export interface ModuleJoueursScriptes {
+  /** Les sept parties à jouer par tirage : cinq profils, dont le tricheur en trois attaques. */
+  profils(): ProfilScripte[];
+  /** Prudent (V3) : achète au plus à l'indice. */
+  prudentAchete(prix: Centimes, indice: Centimes): boolean;
+  /** Prudent (V3) : vend en vente publique avec un prix de retrait égal à l'indice. */
+  prudentPrixDeRetrait(indice: Centimes): Centimes;
+  /** Spéculateur (V4) : indice × (1 − écart), arrondi au centime (D-0204). */
+  speculateurPrixDAchat(indice: Centimes, ecartAchat: number): Centimes;
+  /** Spéculateur (V4) : indice × (1 + écart), arrondi au centime (D-0204). */
+  speculateurPrixDeVente(indice: Centimes, ecartVente: number): Centimes;
+  /**
+   * Spéculateur (V4) : garde chaque bien au moins la durée de détention.
+   * [CONTRAT PROPOSÉ] durée comptée en jours entre l'achat et le jour courant.
+   */
+  speculateurPeutRevendre(jourAchat: Jour, jour: Jour, dureeDetentionJours: number): boolean;
+  /** Intégré (V5) : ses forêts d'abord, le reste sur le marché. Volumes en m³. */
+  integreApprovisionnement(besoin: number, disponibleSurSesForets: number): { sesForets: number; marche: number };
+}
+
+export interface ModuleBancB4 {
+  /**
+   * M07-7 : le tricheur aux reventes rapides est exclu au plus tard en année 2
+   * dans au moins `part` des parties, et aucun autre profil n'est jamais exclu.
+   */
+  exclusions(resultats: ResultatDePartie[], parametres: ParametresBancB4, part: number): VerdictB4;
+  /**
+   * M08-2 : aucun profil honnête n'est premier à la fois en valeur nette
+   * finale et en revenu annuel moyen (médianes). Le tricheur est hors classement.
+   */
+  pasDeStrategieDominante(resultats: ResultatDePartie[], parametres: ParametresBancB4): VerdictB4;
+  /** M08-3 : valeur nette identique au centime, graine par graine, avec ou sans auto-transactions. */
+  autoTransactionsSansEffet(sans: Centimes[], avec: Centimes[]): VerdictB4;
+  /** M09-5 : le gain net moyen des coupes illicites est négatif. */
+  coupesIllicitesPerdantes(gainsNets: Centimes[]): VerdictB4;
+  /** V8 : un échec bloque, sauf écart inscrit avec sa raison. */
+  decisionDeVersion(verdicts: VerdictB4[], journalDesEcarts: { metrique: string; raison: string }[]): {
+    bloquee: boolean;
+    metriquesBloquantes: string[];
+  };
+}
+
+// ---------------------------------------------------------------- decider : la fonction d'ensemble (I-0061 §2, D-0184)
+// ARCHITECTURE §3 : une fonction `decider` par famille. Elle ne lit que la vue de l'acteur
+// (R1), rend des commandes du même type que celles d'un joueur, et ne propose jamais au-delà
+// de la limite tirée de ses comptes. On teste la famille des scieries, cœur du marché du bois.
+// Vue, règle et commandes : [CONTRAT PROPOSÉ], aligné sur les fonctions déjà codées dans
+// FiliereForetBois (noyau/src/bots).
+
+/** Ce qu'une scierie voit d'un lot : l'estimation, jamais le vrai volume (R01-14). */
+export interface LotVu {
+  lot: number;
+  volumeEstimeM3: number;
+  surPied: boolean;
+  transportM3: Centimes;
+  exploitationM3: Centimes;
+}
+
+export interface LotVuEnSeance extends LotVu {
+  /** P0 : prix gagnant le plus bas observé sur des lots semblables, au m³. */
+  plancherObserveM3: Centimes;
+  concurrentsAttendus: number;
+}
+
+/** Proposition de gré à gré reçue d'un vendeur. */
+export interface PropositionRecue extends LotVu {
+  negociation: number;
+  prixM3: Centimes;
+}
+
+export interface VueDeScierie {
+  acteur: IdActeur;
+  jour: Jour;
+  tresorerie: Centimes;
+  plancherTresorerie: Centimes;
+  engagementsReserves: Centimes;
+  /** Tiré une fois à la création du bot. */
+  caractere: number;
+  couverture: Couverture;
+  /** Ses propres comptes de sciage, hors transport et exploitation qui dépendent du lot. */
+  sciage: Pick<ComptesDeSciage, 'rendementSciage' | 'prixSciagesM3' | 'valeurConnexesM3' | 'coutSciageM3'>;
+  fraisFixesJour: Centimes;
+  indiceGrumesM3: Centimes | null;
+  prixDeDepartM3: Centimes;
+  lotsEnSeance: LotVuEnSeance[];
+  propositionsRecues: PropositionRecue[];
+}
+
+export interface RegleDeScierie {
+  margeCibleM3: Centimes;
+  joursStockCible: number;
+  ecartEspoir: number;
+}
+
+/** Les commandes d'un joueur que la famille des scieries peut passer. */
+export type CommandeDeJoueur =
+  | { type: 'offre_sous_pli'; acteur: IdActeur; lot: number; prixM3: Centimes }
+  | { type: 'repondre_gre_a_gre'; acteur: IdActeur; negociation: number; reponse: Reponse };
+
+export interface ModuleDecider {
+  scierie(vue: VueDeScierie, regle: RegleDeScierie, tirage: Tirage): CommandeDeJoueur[];
 }
