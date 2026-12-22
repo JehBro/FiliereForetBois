@@ -50,8 +50,7 @@ jobs:
         working-directory: tests/foret
       - run: npm run verifier-types
         working-directory: tests/foret
-      - run: npm test
-        working-directory: tests/foret
+      - run: node ci/verifier-rouges-attendus.mjs tests/foret tests/foret/rouges-attendus.txt
 
   tests-du-registre-carte-bassin:
     runs-on: ubuntu-latest

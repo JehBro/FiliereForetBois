@@ -86,3 +86,11 @@ export function jourDeLaSemaine(jour: JourDeJeu, parametres: Parametres): number
 export function anneeAffichee(jour: JourDeJeu, parametres: Parametres): number {
   return lireEntier(parametres, 'annee_affichee_depart') + anneeDe(jour) - 1;
 }
+
+/** Nombre de jours du mois (1 à 12), hors de toute date. */
+export function longueurDuMois(mois: number): number {
+  if (!Number.isSafeInteger(mois) || mois < 1 || mois > LONGUEURS_DES_MOIS.length) {
+    throw new RangeError(`mois refusé : ${mois}`);
+  }
+  return LONGUEURS_DES_MOIS[mois - 1];
+}
