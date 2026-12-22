@@ -151,9 +151,21 @@ export function supprimerCeuxDuCompte(etat: EtatRetours, compte: IdCompte): Etat
   return { ...etat, retours: etat.retours.filter((r) => r.compte !== compte) };
 }
 
+export function idsDuCompte(etat: EtatRetours, compte: IdCompte): string[] {
+  return etat.retours.filter((r) => r.compte === compte).map((r) => r.id);
+}
+
 // D-0210 S1 : la photo et le bout de journal d'un feedback non traité ne se purgent pas.
 export function referencesNonTraitees(etat: EtatRetours): ReferenceEtat[] {
   return etat.retours.filter((r) => r.traiteLe === null).map((r) => ({ ...r.instantane.reference }));
+}
+
+// Taille réelle d'une image envoyée en base64 : le serveur la mesure, il ne la croit pas sur parole.
+export function octetsDuBase64(donnees: string): number {
+  const sansRemplissage = donnees.replace(/=+$/, '');
+  const caracteresParBloc = 4; // constante : 4 caractères base64 portent 3 octets
+  const octetsParBloc = 3; // constante : idem
+  return Math.floor((sansRemplissage.length * octetsParBloc) / caracteresParBloc);
 }
 
 function vise(cible: Cible, compte: IdCompte, groupes: string[]): boolean {

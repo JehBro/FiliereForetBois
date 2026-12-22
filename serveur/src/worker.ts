@@ -1,185 +1,22 @@
-// Worker d'entrée de ForetBois et ses deux Durable Objects (D-0057).
+// Worker d'entrée de ForetBois (D-0057) : il traduit HTTP vers les deux Durable Objects.
 //
-// - `Comptes` : un seul objet pour tous les comptes (adresse et pseudonyme uniques).
-// - `Partie` : un objet par compte, qui garde la partie et la calcule à la demande (D-0119).
+// - `Comptes` (objets/comptes-objet.ts) : comptes, feedbacks, compteurs de difficultés.
+// - `Partie` (objets/partie-objet.ts) : une partie par compte, calculée à la demande.
 // Le navigateur n'envoie que des commandes et ne reçoit que sa vue (D-0051, D-0134 R1).
-//
-// Ce fichier ne fait que traduire HTTP vers les fonctions testées (comptes, serveur de partie) :
-// chaque objet relit son état, appelle une fonction, et range le nouvel état.
 
-import { DurableObject } from 'cloudflare:workers';
-import { creerHorloge, dateCible, noterRequete, type CommandeDeVitesse, type Horloge } from '../../noyau/src/horloge/horloge';
-import { etatInitial, type EtatPartie, type ModuleDuNoyau } from '../../noyau/src/ordonnanceur/ordonnanceur';
-import { parametresEffectifs, type FichierParametres } from '../../noyau/src/parametres/fichier';
-import type { Parametres } from '../../noyau/src/parametres/lecture';
 import * as comptes from './comptes/comptes';
+import { parametresComptes, type Env } from './configuration';
 import { expediteurBrevo } from './courriel/courriel';
-import { noyauDuJeu } from './partie/noyau-du-jeu';
-import { rattraper, recevoirCommande, reponseAuNavigateur, type Partie as PartieDeJeu } from './partie/serveur-de-partie';
+import type { SorteDeDifficulte } from './journal/journal-technique';
+import { Comptes, type Session } from './objets/comptes-objet';
+import { Partie } from './objets/partie-objet';
+import type { CategorieRetour, Cible, Image, Localisation } from './retours/retours';
 
-export interface Env {
-  COMPTES: DurableObjectNamespace<Comptes>;
-  PARTIES: DurableObjectNamespace<Partie>;
-  // Fichier de paramètres du jeu (D-0139), au format du noyau, en JSON.
-  PARAMETRES_DU_JEU: string;
-  VERSION_DES_CONDITIONS: string;
-  ADRESSE_DU_SITE: string;
-  BREVO_CLE_API: string;
-  EXPEDITEUR_ADRESSE: string;
-}
+export { Comptes, Partie };
 
-const MS_PAR_MINUTE = 60_000; // constante : unité de temps
-const MS_PAR_JOUR = 86_400_000; // constante : unité de temps
 const MS_PAR_SECONDE = 1_000; // constante : unité de temps
 const COOKIE_DE_SESSION = 'session';
-
-// Les modules de la filière ne sont pas encore branchés dans l'ordonnanceur :
-// la partie avance son calendrier, sans forêt ni marché pour l'instant.
-const MODULES_DU_JEU: ModuleDuNoyau[] = [];
-
-function parametresDuJeu(env: Env): Parametres {
-  return parametresEffectifs(JSON.parse(env.PARAMETRES_DU_JEU) as FichierParametres, 'publique', []);
-}
-
-function lireParametre(parametres: Parametres, nom: string): number {
-  const valeur = parametres.valeurs[nom];
-  if (typeof valeur !== 'number') throw new Error(`paramètre « ${nom} » absent du fichier de paramètres`);
-  return valeur;
-}
-
-// Unités du fichier de paramètres : minutes pour les liens, jours pour la session et l'effacement.
-function parametresComptes(env: Env): comptes.ParametresComptes {
-  const parametres = parametresDuJeu(env);
-  return {
-    dureeValiditeLienMs: lireParametre(parametres, 'duree_validite_lien') * MS_PAR_MINUTE,
-    dureeSessionMs: lireParametre(parametres, 'duree_session') * MS_PAR_JOUR,
-    limiteLiensParHeure: lireParametre(parametres, 'limite_liens_par_heure'),
-    delaiEffacementMs: lireParametre(parametres, 'delai_effacement') * MS_PAR_JOUR,
-    versionConditions: env.VERSION_DES_CONDITIONS,
-  };
-}
-
-export class Comptes extends DurableObject<Env> {
-  private async lire(): Promise<comptes.EtatComptes> {
-    const etat = (await this.ctx.storage.get<comptes.EtatComptes>('comptes')) ?? comptes.etatVide();
-    // Les adresses des comptes supprimés s'effacent au fil des appels, delai_effacement passé.
-    return comptes.purger(etat, Date.now(), parametresComptes(this.env));
-  }
-
-  private async ranger(etat: comptes.EtatComptes): Promise<void> {
-    await this.ctx.storage.put('comptes', etat);
-  }
-
-  async inscrire(email: string, pseudonyme: string, conditionsAcceptees: boolean): Promise<comptes.Envoi[]> {
-    const r = comptes.inscrire(await this.lire(), email, pseudonyme, conditionsAcceptees, Date.now(), parametresComptes(this.env));
-    await this.ranger(r.etat);
-    return r.envois;
-  }
-
-  async demanderLien(email: string): Promise<comptes.Envoi[]> {
-    const r = comptes.demanderLien(await this.lire(), email, Date.now(), parametresComptes(this.env));
-    await this.ranger(r.etat);
-    return r.envois;
-  }
-
-  async utiliserLien(jeton: string): Promise<{ session: string; pseudonyme: string } | null> {
-    try {
-      const o = comptes.utiliserLien(await this.lire(), jeton, Date.now(), parametresComptes(this.env));
-      await this.ranger(o.etat);
-      return { session: o.session, pseudonyme: comptes.nomAffiche(o.etat, o.compte) };
-    } catch (erreur) {
-      if (erreur instanceof comptes.ErreurDeCompte) return null;
-      throw erreur;
-    }
-  }
-
-  async compteDeLaSession(session: string): Promise<{ compte: string; doitAccepterLesConditions: boolean } | null> {
-    const etat = await this.lire();
-    const compte = comptes.compteDeLaSession(etat, session, Date.now(), parametresComptes(this.env));
-    if (compte === null) return null;
-    return { compte, doitAccepterLesConditions: comptes.doitAccepterLesConditions(etat, compte, this.env.VERSION_DES_CONDITIONS) };
-  }
-
-  async accepterLesConditions(compte: string): Promise<void> {
-    await this.ranger(comptes.accepterLesConditions(await this.lire(), compte, this.env.VERSION_DES_CONDITIONS, Date.now()));
-  }
-
-  async changerDAdresse(compte: string, nouvelEmail: string): Promise<comptes.Envoi[]> {
-    const r = comptes.changerDAdresse(await this.lire(), compte, nouvelEmail, Date.now(), parametresComptes(this.env));
-    await this.ranger(r.etat);
-    return r.envois;
-  }
-
-  async deconnecter(session: string): Promise<void> {
-    await this.ranger(comptes.deconnecter(await this.lire(), session));
-  }
-
-  async exporter(compte: string, partie: unknown, journal: unknown[]) {
-    return comptes.exporter(await this.lire(), compte, partie, journal);
-  }
-
-  async supprimer(compte: string): Promise<void> {
-    await this.ranger(comptes.supprimer(await this.lire(), compte, Date.now()));
-  }
-}
-
-interface EtatDeLaPartie {
-  partie: PartieDeJeu<EtatPartie>;
-  horloge: Horloge;
-  // Changements de vitesse (U-0125) : ils règlent l'horloge, aucun module du noyau ne les applique.
-  journalDesVitesses: CommandeDeVitesse[];
-}
-
-export class Partie extends DurableObject<Env> {
-  private async lire(): Promise<EtatDeLaPartie> {
-    const existante = await this.ctx.storage.get<EtatDeLaPartie>('partie');
-    if (existante !== undefined) return existante;
-    const parametres = parametresDuJeu(this.env);
-    const horloge = creerHorloge(Date.now(), parametres);
-    const jour = dateCible(horloge, Date.now());
-    // La graine vient de l'aléa du serveur, une fois pour toutes : ensuite tout est déterministe (D-0136).
-    const graine = crypto.getRandomValues(new Uint32Array(1))[0];
-    const etat = etatInitial(MODULES_DU_JEU, graine, jour);
-    return { partie: { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false }, horloge, journalDesVitesses: [] };
-  }
-
-  // Une requête du joueur : constate une absence éventuelle (U-0125), puis rattrape au
-  // plus budget_jours_par_requete jours. Le client relance tant que termine vaut false.
-  async avancer(acteur: string) {
-    const parametres = parametresDuJeu(this.env);
-    const etat = await this.lire();
-    const { horloge, commandes } = noterRequete(etat.horloge, Date.now(), parametres);
-    const cible = dateCible(horloge, Date.now());
-    const noyau = noyauDuJeu(MODULES_DU_JEU, parametres);
-    const partie = rattraper(
-      etat.partie,
-      cible,
-      lireParametre(parametres, 'budget_jours_par_requete'),
-      noyau,
-      lireParametre(parametres, 'intervalle_photo'),
-    );
-    await this.ctx.storage.put('partie', { partie, horloge, journalDesVitesses: [...etat.journalDesVitesses, ...commandes] });
-    return { ...reponseAuNavigateur(partie, acteur, noyau), dateCible: cible, termine: partie.jourCalcule === cible };
-  }
-
-  // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).
-  async commander(acteur: string, contenu: unknown): Promise<void> {
-    const etat = await this.lire();
-    const commande = { id: etat.partie.journal.length + 1, acteur, jour: etat.partie.jourCalcule + 1, contenu };
-    await this.ctx.storage.put('partie', { ...etat, partie: recevoirCommande(etat.partie, commande) });
-  }
-
-  // U-0013 : la partie et son journal, dans un format lisible.
-  async exporter(): Promise<{ partie: unknown; journal: unknown[] }> {
-    const etat = await this.ctx.storage.get<EtatDeLaPartie>('partie');
-    if (etat === undefined) return { partie: null, journal: [] };
-    return { partie: { jour: etat.partie.jourCalcule }, journal: [...etat.partie.journal, ...etat.journalDesVitesses] };
-  }
-
-  async supprimer(): Promise<void> {
-    await this.ctx.storage.deleteAll();
-  }
-}
+const SORTES_DE_DIFFICULTE: SorteDeDifficulte[] = ['ecran_abandonne', 'action_annulee', 'aide_ouverte', 'refus_repete'];
 
 function objetDesComptes(env: Env) {
   return env.COMPTES.get(env.COMPTES.idFromName('comptes'));
@@ -206,20 +43,26 @@ function jetonDeSession(requete: Request): string | null {
 const json = (corps: unknown, statut = 200, entetes: Record<string, string> = {}) =>
   new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json', ...entetes } });
 
+async function corps<T>(requete: Request): Promise<T> {
+  return (await requete.json()) as T;
+}
+
+// ---------------------------------------------------------------- sans session
+
 async function routerSansSession(requete: Request, env: Env, chemin: string): Promise<Response | null> {
   if (requete.method !== 'POST') return null;
   if (chemin === '/api/compte') {
-    const { email, pseudonyme, conditionsAcceptees } = (await requete.json()) as { email: string; pseudonyme: string; conditionsAcceptees?: boolean };
+    const { email, pseudonyme, conditionsAcceptees } = await corps<{ email: string; pseudonyme: string; conditionsAcceptees?: boolean }>(requete);
     await envoyer(env, await objetDesComptes(env).inscrire(email, pseudonyme, conditionsAcceptees === true));
     return json({ message: 'Un lien d\'activation vient de partir vers cette adresse.' }, 202);
   }
   if (chemin === '/api/connexion') {
-    const { email } = (await requete.json()) as { email: string };
+    const { email } = await corps<{ email: string }>(requete);
     await envoyer(env, await objetDesComptes(env).demanderLien(email));
     return json({ message: 'Si cette adresse peut recevoir un lien, il vient de partir.' }, 202);
   }
   if (chemin === '/api/connexion/lien') {
-    const { jeton } = (await requete.json()) as { jeton: string };
+    const { jeton } = await corps<{ jeton: string }>(requete);
     const ouverture = await objetDesComptes(env).utiliserLien(jeton);
     if (ouverture === null) return json({ erreur: 'lien_invalide_ou_expire' }, 401);
     const dureeS = Math.floor(parametresComptes(env).dureeSessionMs / MS_PAR_SECONDE);
@@ -229,19 +72,24 @@ async function routerSansSession(requete: Request, env: Env, chemin: string): Pr
   return null;
 }
 
-async function routerAvecSession(requete: Request, env: Env, chemin: string, session: string, compte: string): Promise<Response | null> {
+// ---------------------------------------------------------------- joueur connecté
+
+async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: string, session: Session): Promise<Response | null> {
+  const { compte } = session;
   const methode = requete.method;
+  const url = new URL(requete.url);
   if (methode === 'GET' && chemin === '/api/partie') return json(await partieDu(env, compte).avancer(compte));
   if (methode === 'POST' && chemin === '/api/partie/commandes') {
     await partieDu(env, compte).commander(compte, await requete.json());
     return json({ recue: true }, 202);
   }
   if (methode === 'POST' && chemin === '/api/deconnexion') {
-    await objetDesComptes(env).deconnecter(session);
+    await objetDesComptes(env).deconnecter(jeton);
+    await partieDu(env, compte).consigner({ sorte: 'deconnexion' });
     return json({ deconnecte: true });
   }
   if (methode === 'POST' && chemin === '/api/compte/adresse') {
-    const { email } = (await requete.json()) as { email: string };
+    const { email } = await corps<{ email: string }>(requete);
     await envoyer(env, await objetDesComptes(env).changerDAdresse(compte, email));
     return json({ message: 'Un lien de confirmation vient de partir vers la nouvelle adresse.' }, 202);
   }
@@ -255,30 +103,107 @@ async function routerAvecSession(requete: Request, env: Env, chemin: string, ses
     await partieDu(env, compte).supprimer();
     return json({ supprime: true });
   }
+  // D-0209 R5 : l'écran n'affiche le bouton « Feedback » que là où le joueur y a accès.
+  if (methode === 'GET' && chemin === '/api/feedback/possible') {
+    return json({ possible: await objetDesComptes(env).peutFaireUnFeedback(compte, url.searchParams.get('vue') ?? '') });
+  }
+  // D-0209 R1, D-0210 : l'instantané est pris par le serveur, jamais fourni par le navigateur.
+  if (methode === 'POST' && chemin === '/api/feedback') {
+    const recu = await corps<{ localisation: Localisation; categorie: CategorieRetour; texte: string; image?: { source: Image['source']; donnees: string } }>(requete);
+    const instantane = await partieDu(env, compte).instantane(compte);
+    const id = await objetDesComptes(env).deposerUnFeedback({ compte, ...recu, image: recu.image ?? null, instantane });
+    return json({ id }, 201);
+  }
+  // D-0209 R7 : mesure anonyme, aucun identifiant ne quitte cette ligne.
+  if (methode === 'POST' && chemin === '/api/difficulte') {
+    const { sorte, vue } = await corps<{ sorte: SorteDeDifficulte; vue: string }>(requete);
+    if (!SORTES_DE_DIFFICULTE.includes(sorte)) return json({ erreur: 'sorte_inconnue' }, 400);
+    await objetDesComptes(env).compterDifficulte(sorte, vue);
+    return json({ compte: true }, 202);
+  }
   return null;
+}
+
+// ---------------------------------------------------------------- administrateur (U-0015, U-0016, D-0209)
+// Chaque méthode de l'objet des comptes revérifie le rôle de l'auteur.
+
+async function routerAdministrateur(requete: Request, env: Env, chemin: string, auteur: string): Promise<Response | null> {
+  if (!chemin.startsWith('/api/admin/')) return null;
+  const objet = objetDesComptes(env);
+  const url = new URL(requete.url);
+  const methode = requete.method;
+  if (methode === 'POST' && chemin === '/api/admin/feedback/acces') {
+    const { cible, vues } = await corps<{ cible: Cible; vues: string[] }>(requete);
+    await objet.autoriserLeFeedback(auteur, cible, vues);
+    return json({ autorise: true });
+  }
+  // D-0209 R3 : le fichier à déposer dans le projet de spécification.
+  if (methode === 'GET' && chemin === '/api/admin/feedback/export') {
+    return json(await objet.exporterLesFeedbacks(auteur), 200, { 'content-disposition': 'attachment; filename="feedbacks.json"' });
+  }
+  if (methode === 'GET' && chemin === '/api/admin/feedback/image') {
+    const image = await objet.imageDUnFeedback(auteur, url.searchParams.get('id') ?? '');
+    return image === null ? json({ erreur: 'inconnu' }, 404) : json({ donnees: image });
+  }
+  if (methode === 'POST' && chemin === '/api/admin/feedback/traite') {
+    await objet.marquerTraite(auteur, (await corps<{ id: string }>(requete)).id);
+    return json({ traite: true });
+  }
+  if (methode === 'GET' && chemin === '/api/admin/difficultes') return json(await objet.difficultes(auteur));
+  if (methode === 'GET' && chemin === '/api/admin/journal') return json(await objet.journalAdministrateur(auteur));
+  if (methode === 'GET' && chemin === '/api/admin/compte') return json(await objet.fiche(auteur, url.searchParams.get('id') ?? ''));
+  if (methode === 'POST' && chemin === '/api/admin/compte/suspendre') {
+    await objet.suspendre(auteur, (await corps<{ compte: string }>(requete)).compte);
+    return json({ suspendu: true });
+  }
+  if (methode === 'POST' && chemin === '/api/admin/compte/reactiver') {
+    await objet.reactiver(auteur, (await corps<{ compte: string }>(requete)).compte);
+    return json({ suspendu: false });
+  }
+  if (methode === 'POST' && chemin === '/api/admin/groupe/ajouter') {
+    const { compte, groupe } = await corps<{ compte: string; groupe: string }>(requete);
+    await objet.ajouterAuGroupe(auteur, compte, groupe);
+    return json({ ajoute: true });
+  }
+  if (methode === 'POST' && chemin === '/api/admin/groupe/retirer') {
+    const { compte, groupe } = await corps<{ compte: string; groupe: string }>(requete);
+    await objet.retirerDuGroupe(auteur, compte, groupe);
+    return json({ retire: true });
+  }
+  return json({ erreur: 'inconnu' }, 404);
+}
+
+// ---------------------------------------------------------------- entrée
+
+async function router(requete: Request, env: Env, chemin: string, jeton: string, session: Session): Promise<Response> {
+  // U-0004 : une nouvelle version des conditions doit être acceptée avant de jouer.
+  if (requete.method === 'POST' && chemin === '/api/conditions') {
+    await objetDesComptes(env).accepterLesConditions(session.compte);
+    return json({ acceptees: true });
+  }
+  if (session.doitAccepterLesConditions) return json({ erreur: 'conditions_a_accepter' }, 403);
+  const reponse = (await routerAdministrateur(requete, env, chemin, session.compte)) ?? (await routerJoueur(requete, env, chemin, jeton, session));
+  return reponse ?? json({ erreur: 'inconnu' }, 404);
 }
 
 export default {
   async fetch(requete: Request, env: Env): Promise<Response> {
     const chemin = new URL(requete.url).pathname;
+    let session: Session | null = null;
     try {
       const sansSession = await routerSansSession(requete, env, chemin);
       if (sansSession !== null) return sansSession;
-      const session = jetonDeSession(requete);
-      const connu = session === null ? null : await objetDesComptes(env).compteDeLaSession(session);
-      if (session === null || connu === null) return json({ erreur: 'non_connecte' }, 401);
-      // U-0004 : une nouvelle version des conditions doit être acceptée avant de jouer.
-      if (requete.method === 'POST' && chemin === '/api/conditions') {
-        await objetDesComptes(env).accepterLesConditions(connu.compte);
-        return json({ acceptees: true });
-      }
-      if (connu.doitAccepterLesConditions) return json({ erreur: 'conditions_a_accepter' }, 403);
-      return (await routerAvecSession(requete, env, chemin, session, connu.compte)) ?? json({ erreur: 'inconnu' }, 404);
+      const jeton = jetonDeSession(requete);
+      session = jeton === null ? null : await objetDesComptes(env).session(jeton);
+      if (jeton === null || session === null) return json({ erreur: 'non_connecte' }, 401);
+      return await router(requete, env, chemin, jeton, session);
     } catch (erreur) {
       // Une erreur venue d'un Durable Object n'en garde que le message.
-      const message = erreur instanceof Error ? erreur.message : '';
+      const message = erreur instanceof Error ? erreur.message : String(erreur);
       if ((comptes.CODES_D_ERREUR as readonly string[]).includes(message)) return json({ erreur: message }, 400);
-      throw erreur;
+      // D-0209 R6 : toute autre erreur entre au journal de la partie du joueur connecté.
+      if (session !== null) await partieDu(env, session.compte).consigner({ sorte: 'erreur', detail: message });
+      return json({ erreur: 'refuse', detail: message }, 400);
     }
   },
 } satisfies ExportedHandler<Env>;

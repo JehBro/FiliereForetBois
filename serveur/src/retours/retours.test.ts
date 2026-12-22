@@ -29,3 +29,11 @@ describe('feedback : cas limites', () => {
     expect(retours.exporter(retours.purger(etat, 1_000_000, P), 'administrateur')).toHaveLength(1);
   });
 });
+
+describe('taille d\'une image en base64', () => {
+  it('mesure les octets réels', () => {
+    expect(retours.octetsDuBase64('QUJD')).toBe(3); // « ABC »
+    expect(retours.octetsDuBase64('QUI=')).toBe(2); // « AB »
+    expect(retours.octetsDuBase64('')).toBe(0);
+  });
+});

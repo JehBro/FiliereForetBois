@@ -45,6 +45,8 @@ interface Compte {
   supprimeLe: number | null;
   // Instants des derniers liens de connexion envoyés (limite_liens_par_heure).
   liensEnvoyes: number[];
+  // Groupes de joueurs choisis par l'administrateur (accès au feedback, D-0209 R5).
+  groupes: string[];
 }
 
 interface Lien {
@@ -61,7 +63,7 @@ interface Session {
 
 export interface EntreeJournalAdmin {
   auteur: IdCompte;
-  action: 'suspendre' | 'reactiver';
+  action: 'suspendre' | 'reactiver' | 'ajouter_au_groupe' | 'retirer_du_groupe';
   compte: IdCompte;
   instant: number;
 }
@@ -95,6 +97,7 @@ export type FicheAdministrateur = {
   role: Role;
   adresseConfirmee: boolean;
   supprime: boolean;
+  groupes: string[];
 };
 
 export const CODES_D_ERREUR = [
@@ -106,6 +109,7 @@ export const CODES_D_ERREUR = [
   'lien_invalide_ou_expire',
   'compte_inconnu',
   'reserve_aux_administrateurs',
+  'groupe_invalide',
 ] as const;
 export type CodeDErreur = (typeof CODES_D_ERREUR)[number];
 
@@ -161,6 +165,7 @@ export function inscrire(
     conditions: { version: p.versionConditions, instant: maintenant },
     supprimeLe: null,
     liensEnvoyes: [],
+    groupes: [],
   };
   const avecCompte = { ...etat, comptes: { ...etat.comptes, [id]: compte }, prochainNumero: etat.prochainNumero + 1 };
   const { etat: nouvelEtat, jeton } = creerLien(avecCompte, { compte: id, motif: 'activation', expireLe: maintenant + p.dureeValiditeLienMs });
@@ -324,7 +329,31 @@ export function ficheAdministrateur(etat: EtatComptes, auteur: IdCompte, compte:
     role: c.role,
     adresseConfirmee: c.adresseConfirmee,
     supprime: c.supprimeLe !== null,
+    groupes: [...c.groupes],
   };
+}
+
+// D-0209 R5 : l'administrateur range les joueurs en groupes pour leur ouvrir le feedback.
+export function ajouterAuGroupe(etat: EtatComptes, auteur: IdCompte, compte: IdCompte, groupe: string, maintenant: number): EtatComptes {
+  verifierAdministrateur(etat, auteur);
+  const c = lireCompte(etat, compte);
+  const nom = groupe.trim();
+  if (nom === '') throw new ErreurDeCompte('groupe_invalide');
+  if (c.groupes.includes(nom)) return etat;
+  const avecGroupe = remplacerCompte(etat, { ...c, groupes: [...c.groupes, nom] });
+  return journaliser(avecGroupe, { auteur, action: 'ajouter_au_groupe', compte, instant: maintenant });
+}
+
+export function retirerDuGroupe(etat: EtatComptes, auteur: IdCompte, compte: IdCompte, groupe: string, maintenant: number): EtatComptes {
+  verifierAdministrateur(etat, auteur);
+  const c = lireCompte(etat, compte);
+  if (!c.groupes.includes(groupe)) return etat;
+  const sansGroupe = remplacerCompte(etat, { ...c, groupes: c.groupes.filter((g) => g !== groupe) });
+  return journaliser(sansGroupe, { auteur, action: 'retirer_du_groupe', compte, instant: maintenant });
+}
+
+export function groupesDuCompte(etat: EtatComptes, compte: IdCompte): string[] {
+  return [...lireCompte(etat, compte).groupes];
 }
 
 export function journalAdministrateur(etat: EtatComptes): EntreeJournalAdmin[] {
