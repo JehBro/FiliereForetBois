@@ -26,6 +26,8 @@ export interface Fourchette {
 // Repères dont dépendent les fourchettes (D-0197 C1, C3, C7).
 export interface ReperesB5 {
   partForet: number;
+  // D-0240 B8 : part des propriétaires privés sous 4 ha (S-0293).
+  partProprietairesPrivesSous4Ha: number;
   proprietes: Record<StatutForet, number>;
   partsDesTypes: Record<string, number>;
 }
@@ -48,9 +50,8 @@ export interface ParametresB5 {
   // G2 : fourchettes de desserte, par relief, et de surface de forêt par place de dépôt.
   routesForestieresMHa: Partial<Record<Relief, Fourchette>>;
   haDeForetParPlaceDeDepot: Fourchette;
-  // G4.
-  parcelleCadastraleHa: Fourchette;
-  medianeCadastraleHa: Fourchette;
+  // D-0240 B8 (remplace la médiane fixe de G4) : écart relatif permis sur chaque décile.
+  toleranceDecilesCadastre: number;
   // G5, avec les bornes d'archétypes de D-0188 S3.
   uniteHa: Fourchette;
   bornesArchetypes: { A1: Fourchette; A2: Fourchette };
@@ -106,13 +107,45 @@ export function fourchettesB5(reperes: ReperesB5, p: ParametresB5): Record<strin
     if (f !== undefined) fourchettes[`routes_forestieres_m_ha_${relief}`] = { ...f };
   }
   fourchettes.ha_de_foret_par_place_de_depot = { ...p.haDeForetParPlaceDeDepot };
+  // D-0240 B8 : contrôle de la taille des propriétés, avec l'écart de G1.
+  fourchettes.proprietaires_prives_sous_4ha = autour(reperes.partProprietairesPrivesSous4Ha, p.ecartPartsPoints);
   for (const [type, part] of Object.entries(reperes.partsDesTypes)) fourchettes[`type_${type}`] = autour(part, p.ecartTypesPoints);
   return fourchettes;
 }
 
-// D-0219 G4, G5 : contrôles des surfaces d'un bassin préparé. Une liste vide passe un
-// contrôle de bornes ; une médiane ou une moyenne sur une liste vide échoue.
-export function surfacesHorsTolerance(s: SurfacesDuBassin, p: ParametresB5): string[] {
+// Les neuf déciles du cadastre réel des régions du bassin (D-0229 C2, D-0240 B8).
+export interface ReperesDuCadastre {
+  decilesHa: number[];
+}
+
+const NOMBRE_DE_TRANCHES = 10; // constante : définition des déciles
+
+// Les neuf déciles d'une liste, par interpolation linéaire entre les valeurs triées :
+// la même méthode sert au cadastre réel et au cadastre généré.
+export function deciles(surfacesHa: number[]): number[] {
+  if (surfacesHa.length === 0) throw new RangeError('déciles d\'une liste vide');
+  const triees = [...surfacesHa].sort((a, b) => a - b);
+  const resultat: number[] = [];
+  for (let k = 1; k < NOMBRE_DE_TRANCHES; k++) {
+    const position = ((triees.length - 1) * k) / NOMBRE_DE_TRANCHES;
+    const bas = Math.floor(position);
+    const haut = Math.min(bas + 1, triees.length - 1);
+    resultat.push(triees[bas] + (position - bas) * (triees[haut] - triees[bas]));
+  }
+  return resultat;
+}
+
+// D-0240 B8 : chaque décile généré reste à ±tolerance_deciles_cadastre du décile réel.
+function decilesCales(parcellesHa: number[], reel: ReperesDuCadastre, tolerance: number): boolean {
+  if (parcellesHa.length === 0) return false;
+  const generes = deciles(parcellesHa);
+  if (reel.decilesHa.length !== generes.length) throw new RangeError('le cadastre réel doit donner neuf déciles');
+  return generes.every((d, i) => Math.abs(d - reel.decilesHa[i]) <= tolerance * reel.decilesHa[i]);
+}
+
+// D-0219 G5, D-0240 B8 : contrôles des surfaces d'un bassin préparé. Une liste vide
+// passe un contrôle de bornes ; une médiane, une moyenne ou des déciles sur une liste vide échouent.
+export function surfacesHorsTolerance(s: SurfacesDuBassin, cadastreReel: ReperesDuCadastre, p: ParametresB5): string[] {
   const dans = (v: number, f: Fourchette) => v >= f.min && v <= f.max;
   const toutesDans = (valeurs: number[], f: Fourchette) => valeurs.every((v) => dans(v, f));
   const aPlusOuMoins = (cible: number): Fourchette => ({
@@ -121,8 +154,7 @@ export function surfacesHorsTolerance(s: SurfacesDuBassin, p: ParametresB5): str
   });
   const a3a4 = [...s.proprietesParArchetype.A3, ...s.proprietesParArchetype.A4];
   const controles: [string, boolean][] = [
-    ['parcelles_cadastrales_bornes', toutesDans(s.parcellesCadastralesHa, p.parcelleCadastraleHa)],
-    ['parcelles_cadastrales_mediane', s.parcellesCadastralesHa.length > 0 && dans(mediane(s.parcellesCadastralesHa), p.medianeCadastraleHa)],
+    ['parcelles_cadastrales_deciles', decilesCales(s.parcellesCadastralesHa, cadastreReel, p.toleranceDecilesCadastre)],
     ['unites_bornes', toutesDans(s.unitesHa, p.uniteHa)],
     ['unites_mediane_sous_moyenne', s.unitesHa.length > 0 && mediane(s.unitesHa) < moyenne(s.unitesHa)],
     ['A1_bornes', toutesDans(s.proprietesParArchetype.A1, p.bornesArchetypes.A1)],

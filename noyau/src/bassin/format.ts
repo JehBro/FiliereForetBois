@@ -1,0 +1,131 @@
+// Format commun de bassin [PROPOSITION ARCHITECTURE §8.8, lève O13 ; D-0196, D-0136].
+//
+// Le générateur et l'extraction d'un territoire réel écrivent le même paquet, que le
+// noyau lit sans savoir d'où il vient. Coordonnées (Lambert-93), surfaces et longueurs
+// sont en entiers : les calculs géométriques se font hors ligne, et aucun nombre à
+// virgule n'entre dans le noyau.
+//
+// Seuls les fichiers que le noyau lit déjà sont exigés ; voisinage et occupation
+// viendront avec les règles qui s'en servent.
+
+export interface ManifesteDeBassin {
+  versionDuFormat: string;
+  origine: 'generee' | 'extraite';
+  graine?: number;
+  sources?: { couche: string; millesime: number }[];
+  emprise: { xMin: number; yMin: number; xMax: number; yMax: number };
+}
+
+export interface PaquetDeBassin {
+  manifeste: ManifesteDeBassin;
+  relief: { pasM: number; altitudesM: number[][] };
+  zonage: { type: string; polygone: [number, number][] }[];
+  reseau: {
+    noeuds: { id: string; x: number; y: number }[];
+    troncons: { de: string; a: string; type: string; longueurM: number; tonnageMax: number | null; barriereDeDegel: boolean }[];
+    placesDeDepot: string[];
+  };
+  cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
+  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string }[];
+  acteurs: { id: string; nom: string }[];
+}
+
+const NOM_DU_MANIFESTE = 'bassin.json (manifeste)';
+const FICHIERS: (keyof PaquetDeBassin)[] = ['manifeste', 'relief', 'zonage', 'reseau', 'cadastre', 'unites', 'acteurs'];
+
+type Objet = Record<string, unknown>;
+
+function estObjet(valeur: unknown): valeur is Objet {
+  return typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur);
+}
+
+function nomDuFichier(fichier: keyof PaquetDeBassin): string {
+  return fichier === 'manifeste' ? NOM_DU_MANIFESTE : fichier;
+}
+
+function sontEntiers(valeurs: unknown[]): boolean {
+  return valeurs.every((v) => Number.isSafeInteger(v));
+}
+
+function polygoneEnEntiers(polygone: unknown): boolean {
+  return Array.isArray(polygone) && polygone.every((point) => Array.isArray(point) && sontEntiers(point));
+}
+
+function liste(valeur: unknown): Objet[] | null {
+  return Array.isArray(valeur) && valeur.every(estObjet) ? valeur : null;
+}
+
+function defautsDuManifeste(m: unknown): string[] {
+  if (!estObjet(m)) return [`${NOM_DU_MANIFESTE} : illisible`];
+  const defauts: string[] = [];
+  if (typeof m.versionDuFormat !== 'string' || m.versionDuFormat === '') defauts.push(`${NOM_DU_MANIFESTE} : version du format absente`);
+  if (m.origine === 'generee' && !Number.isSafeInteger(m.graine)) defauts.push(`${NOM_DU_MANIFESTE} : bassin généré sans graine`);
+  if (m.origine === 'extraite' && !Array.isArray(m.sources)) defauts.push(`${NOM_DU_MANIFESTE} : bassin extrait sans sources ni millésimes`);
+  if (m.origine !== 'generee' && m.origine !== 'extraite') defauts.push(`${NOM_DU_MANIFESTE} : origine inconnue`);
+  const e = m.emprise;
+  if (!estObjet(e) || !sontEntiers([e.xMin, e.yMin, e.xMax, e.yMax])) defauts.push(`${NOM_DU_MANIFESTE} : emprise absente ou à virgule`);
+  return defauts;
+}
+
+function defautsDuRelief(r: unknown): string[] {
+  if (!estObjet(r) || !Number.isSafeInteger(r.pasM) || !Array.isArray(r.altitudesM)) return ['relief : pas de grille ou altitudes absents'];
+  return [];
+}
+
+function defautsDuZonage(z: unknown): string[] {
+  const zones = liste(z);
+  if (zones === null) return ['zonage : illisible'];
+  return zones.some((zone) => !polygoneEnEntiers(zone.polygone)) ? ['zonage : coordonnées à virgule'] : [];
+}
+
+function defautsDuReseau(r: unknown): string[] {
+  if (!estObjet(r)) return ['reseau : illisible'];
+  const noeuds = liste(r.noeuds);
+  const troncons = liste(r.troncons);
+  if (noeuds === null || troncons === null || !Array.isArray(r.placesDeDepot)) return ['reseau : nœuds, tronçons ou places de dépôt absents'];
+  const defauts: string[] = [];
+  if (noeuds.some((n) => !sontEntiers([n.x, n.y]))) defauts.push('reseau : coordonnées de nœud à virgule');
+  if (troncons.some((t) => !Number.isSafeInteger(t.longueurM))) defauts.push('reseau : longueur de tronçon à virgule');
+  return defauts;
+}
+
+function defautsDuCadastre(c: unknown): string[] {
+  const parcelles = liste(c);
+  if (parcelles === null) return ['cadastre : illisible'];
+  const defauts: string[] = [];
+  if (parcelles.some((p) => !Number.isSafeInteger(p.surfaceM2))) defauts.push('cadastre : surface à virgule');
+  if (parcelles.some((p) => !polygoneEnEntiers(p.polygone))) defauts.push('cadastre : coordonnées à virgule');
+  return defauts;
+}
+
+function defautsDesUnites(u: unknown): string[] {
+  const unites = liste(u);
+  if (unites === null) return ['unites : illisible'];
+  const couverturesEntieres = unites.every((unite) => {
+    const parcelles = liste(unite.parcelles);
+    return parcelles !== null && parcelles.every((p) => Number.isSafeInteger(p.surfaceM2));
+  });
+  return couverturesEntieres ? [] : ['unites : couverture de parcelle à virgule'];
+}
+
+function defautsDesActeurs(a: unknown): string[] {
+  return liste(a) === null ? ['acteurs : illisible'] : [];
+}
+
+const VERIFICATIONS: Record<keyof PaquetDeBassin, (contenu: unknown) => string[]> = {
+  manifeste: defautsDuManifeste,
+  relief: defautsDuRelief,
+  zonage: defautsDuZonage,
+  reseau: defautsDuReseau,
+  cadastre: defautsDuCadastre,
+  unites: defautsDesUnites,
+  acteurs: defautsDesActeurs,
+};
+
+// Liste des défauts d'un paquet, chacun nommant son fichier ; vide si le paquet est lisible.
+export function defauts(paquet: unknown): string[] {
+  if (!estObjet(paquet)) return ['paquet de bassin illisible'];
+  return FICHIERS.flatMap((fichier) =>
+    paquet[fichier] === undefined ? [`${nomDuFichier(fichier)} : fichier manquant`] : VERIFICATIONS[fichier](paquet[fichier]),
+  );
+}
