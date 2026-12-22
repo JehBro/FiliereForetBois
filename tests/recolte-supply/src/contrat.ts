@@ -1,0 +1,355 @@
+/**
+ * Contrat attendu de la récolte et de la supply (couche C2) — ce que les tests appellent.
+ *
+ * STATUT : PROPOSITION du fil de tests. Les COMPORTEMENTS viennent des décisions
+ * citées dans chaque test ; les NOMS et la FORME ci-dessous peuvent changer, à
+ * condition de mettre à jour ce fichier et `branchement.ts`.
+ *
+ * Unités :
+ * - les volumes passent par `Grandeurs` (entiers à précision fixe, D-0136) ;
+ * - l'argent est en centimes entiers (D-0136) ;
+ * - les diamètres sont en cm, les longueurs en m, les distances de route en km ;
+ * - les dates sont des jours de jeu depuis l'origine de la partie (année de 365 jours, D-0183) ;
+ * - les taux sont des nombres entre 0 et 1 ; la construction peut les stocker en millièmes.
+ */
+
+/** Volume absolu (jamais par hectare), dans l'unité interne du noyau. */
+export type Volume = number;
+export type Centimes = number;
+export type Jour = number;
+
+export interface ModuleGrandeurs {
+  depuisM3(m3: number): Volume;
+  versM3(volume: Volume): number;
+}
+
+export type ClasseQualite = 'Q1' | 'Q2' | 'Q3' | 'rebut'; // D-0071, D-0081
+export const ORDRE_DES_QUALITES: ClasseQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
+export type ClasseSensibilite = 'rapide' | 'moyenne' | 'lente'; // D-0104
+
+// ---------------------------------------------------------------- conversions (R04-15)
+
+/** Coefficients d'une essence (PARAMÈTRES, S-0163). */
+export interface CoefficientsDeConversion {
+  /** Part du volume sur écorce occupée par l'écorce (épicéa-sapin 0,12 ; chêne 0,19…). */
+  tauxEcorce: number;
+  /** m³ apparents (ex-stères) pour 1 m³ de bois sur écorce. */
+  m3ApparentParM3: number;
+  /** Masse volumique du bois vert sur écorce, en kg/m³. */
+  masseVolumiqueKgParM3: number;
+}
+
+export type UniteDeBois = 'm3_sur_ecorce' | 'm3_sous_ecorce' | 'm3_apparent' | 'tonne';
+
+export interface ModuleConversions {
+  /** Convertit une quantité (dans son unité naturelle) d'une unité à l'autre, pour une essence. */
+  convertir(quantite: number, de: UniteDeBois, vers: UniteDeBois, coefficients: CoefficientsDeConversion): number;
+}
+
+// ---------------------------------------------------------------- billonnage (D-0008, D-0009)
+
+export interface ProfilDeTige {
+  decroissanceCmParM: number; // `decroissance_cm_par_m`(essence)
+  ecorceCm: number; // `ecorce`(essence), épaisseur d'un côté
+}
+
+export interface BillonDecoupe {
+  longueurM: number;
+  /** Distance entre 1,30 m et le fin bout du billon. */
+  distanceFinBoutDepuis130M: number;
+  diametreFinBoutSousEcorceCm: number;
+}
+
+export interface ModuleBillonnage {
+  diametreFinBoutSousEcorce(diametre130Cm: number, distanceDepuis130M: number, profil: ProfilDeTige): number;
+  /**
+   * Découpe une tige en billons, dans l'ordre des longueurs demandées, à partir de la
+   * hauteur de coupe (souche). La hauteur de souche est un argument : sa valeur n'est pas décidée.
+   */
+  decouper(diametre130Cm: number, longueursM: number[], hauteurSoucheM: number, profil: ProfilDeTige): BillonDecoupe[];
+}
+
+// ---------------------------------------------------------------- réception à la scierie (D-0005, D-0006, D-0013, D-0068, D-0093)
+
+export interface BillonLivre {
+  essence: string;
+  volume: Volume;
+  diametreFinBoutSousEcorceCm: number;
+  /** Indice de la classe de diamètre, donc du box qu'il alimente (D-0013). */
+  classe: number;
+}
+
+export interface LotLivre {
+  id: number;
+  /** Essence du lot : un lot par essence (D-0032). */
+  essence: string;
+  billons: BillonLivre[];
+}
+
+export interface TypeDeLigne {
+  nom: string;
+  /** Seuil de diamètre fin bout sous écorce, propre au type de ligne (D-0068). */
+  seuilDiametreCm: number;
+}
+
+/** Ce que devient le volume d'une autre essence, selon les équipements (D-0093). */
+export type TraitementAutreEssence = 'non_paye' | 'paye_en_Q3' | 'matiere_a_granuler';
+
+export interface Box {
+  classe: number;
+  capacite: Volume;
+  occupe: Volume;
+}
+
+export interface EtatParc {
+  stockEntree: { capacite: Volume; occupe: Volume };
+  boxes: Box[];
+}
+
+export interface Scierie {
+  /** Nom du type de ligne, lu dans le catalogue : pas de seuil réglable sur la scierie (D-0068). */
+  typeDeLigne: string;
+  traitementAutreEssence: TraitementAutreEssence;
+  parc: EtatParc;
+}
+
+export interface ResultatDeReception {
+  /** false : le camion ne peut pas décharger (D-0013). */
+  decharge: boolean;
+  raison?: 'box_plein' | 'stock_entree_plein';
+  /** Volume payé au vendeur au prix du lot. */
+  volumePayeAuPrixDuLot: Volume;
+  /** Volume au-delà du seuil : gardé par la scierie, non payé, mis en revente (D-0006). */
+  volumeHorsSeuilGardeNonPaye: Volume;
+  /** Volume d'une autre essence que celle du lot, et son traitement (D-0093). */
+  volumeAutreEssence: Volume;
+  traitementAutreEssence: TraitementAutreEssence;
+  parc: EtatParc;
+}
+
+export interface ModuleScierie {
+  receptionner(lot: LotLivre, scierie: Scierie, catalogue: TypeDeLigne[]): ResultatDeReception;
+}
+
+// ---------------------------------------------------------------- coût d'exploitation (D-0189 L9)
+
+export type NomDeChaine = 'manuelle' | 'mecanisee' | 'cable' | 'cheval'; // D-0154
+
+export interface PosteDeChaine {
+  nom: string; // bûcheronnage, abatteuse, porteur, débusqueur, câble…
+  coutCentimesParM3: Centimes;
+}
+
+export interface ChaineExploitation {
+  nom: NomDeChaine;
+  postes: PosteDeChaine[];
+  rendementM3ParJour: number;
+}
+
+export interface ParametresCoutExploitation {
+  /** Structure et marge, de 0,10 à 0,15 (S-0163). */
+  tauxStructureEtMarge: number;
+  /** Organisation de l'exploitation, 4 €/m³ (S-0157). */
+  organisationCentimesParM3: Centimes;
+}
+
+export interface ModuleOperations {
+  coutDuChantier(chaine: ChaineExploitation, volume: Volume, parametres: ParametresCoutExploitation): Centimes;
+}
+
+// ---------------------------------------------------------------- chantiers et file des ETF (D-0154, D-0012)
+
+export interface Equipe {
+  id: number;
+  chaine: NomDeChaine;
+  region: string;
+}
+
+export interface Chantier {
+  id: number;
+  chaine: NomDeChaine;
+  region: string;
+  /** Jour où la coupe convenue est entrée dans la file des ETF. */
+  entreEnFile: Jour;
+  volumeRestant: Volume;
+  /** Équipe au travail ; absente tant que le chantier attend dans la file. */
+  equipe?: number;
+}
+
+export interface EtatExploitation {
+  equipes: Equipe[];
+  chantiers: Chantier[];
+}
+
+export interface SortieDuJour {
+  chantier: number;
+  volume: Volume;
+}
+
+export interface ModuleExploitation {
+  /**
+   * Un jour de chantiers : les équipes libres prennent les chantiers de leur chaîne et de leur
+   * région, puis chaque chantier en cours sort au plus rendement × facteurCapacite.
+   * `facteurCapacite` vaut 1 hors ralentissement d'hiver (voir ModuleHiver).
+   */
+  avancerUnJour(
+    etat: EtatExploitation,
+    jour: Jour,
+    chaines: ChaineExploitation[],
+    facteurCapacite: number,
+  ): { etat: EtatExploitation; sorties: SortieDuJour[] };
+}
+
+/** Ralentissement d'hiver à durée variable (D-0012, R04-10). */
+export interface ParametresHiver {
+  /** Jour de l'année (0 à 364) où commence le ralentissement. `mois_ralentissement`. */
+  premierJourDansLAnnee: number;
+  /** Bornes de la loi de durée, en jours. `loi_duree_hiver`. */
+  dureeMinJours: number;
+  dureeMaxJours: number;
+  /** `taux_reduction_hiver`. */
+  tauxReduction: number;
+}
+
+export interface PeriodeDeRalentissement {
+  premierJour: Jour;
+  dernierJour: Jour;
+}
+
+/** Source de hasard fournie par le socle (D-0136) : un réel uniforme dans [0, 1). */
+export interface Tirage {
+  uniforme(): number;
+}
+
+export interface ModuleHiver {
+  periodeDeRalentissement(annee: number, parametres: ParametresHiver, tirage: Tirage): PeriodeDeRalentissement;
+  facteurCapacite(jour: Jour, periode: PeriodeDeRalentissement, parametres: ParametresHiver): number;
+}
+
+/** Estimation d'un lot sur pied (R04-14, D-0176). */
+export interface ModuleEstimation {
+  /** Volume annoncé = vrai × (1 + e), e d'écart-type `ecartType`. */
+  volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tirage): Volume;
+}
+
+// ---------------------------------------------------------------- stocks (D-0015, D-0103 à D-0105)
+
+export type Emplacement =
+  | { type: 'bord_de_route'; parcelle: number }
+  | { type: 'depot'; depot: number }
+  | { type: 'camion'; camion: number }
+  | { type: 'stock_entree'; scierie: number }
+  | { type: 'box'; scierie: number; classe: number };
+
+export interface LotEnStock {
+  id: number;
+  essence: string;
+  volume: Volume;
+  qualite: ClasseQualite;
+  jourAbattage: Jour;
+  emplacement: Emplacement;
+}
+
+export interface Depot {
+  id: number;
+  type: 'sec' | 'arrose'; // D-0105
+}
+
+export interface EtatStocks {
+  lots: LotEnStock[];
+  depots: Depot[];
+}
+
+export interface Saison {
+  nom: string;
+  /** Jour de l'année (0 à 364) où commence la saison. */
+  debutDansLAnnee: number;
+}
+
+export interface ParametresDegradation {
+  classeDeLEssence: Record<string, ClasseSensibilite>; // D-0104
+  saisons: Saison[];
+  /** `delai_sans_perte`[classe][saison d'abattage], en jours. */
+  delaiSansPerteJours: Record<ClasseSensibilite, Record<string, number>>;
+  /** [CONTRAT PROPOSÉ] Jours entre deux déclassements une fois le délai passé (`perte_apres_delai`). */
+  joursParDeclassement: number;
+  /** Probabilité par jour d'une attaque qui déclasse le lot entier (`risque_attaque`), par classe. */
+  risqueAttaqueParJour: Record<ClasseSensibilite, number>;
+  /** Durée pendant laquelle le dépôt arrosé suspend la dégradation (environ 4 ans, S-0029). */
+  suspensionArroseJours: number;
+}
+
+export interface ModuleStocks {
+  /** Déplace un lot entier ; refuse un lot inconnu. */
+  deplacer(etat: EtatStocks, lot: number, vers: Emplacement): EtatStocks;
+  /** Dégradation d'un jour pour tous les lots. */
+  degraderUnJour(etat: EtatStocks, jour: Jour, parametres: ParametresDegradation, tirage: Tirage): EtatStocks;
+}
+
+// ---------------------------------------------------------------- transport (D-0014, D-0102, D-0155, D-0192)
+
+export interface ParametresCamion {
+  ptraKg: number; // 48 t sur 5 essieux, 57 t sur 6 (D-0155, U-0027)
+  masseTracteurKg: number;
+  masseRemorqueKg: number;
+}
+
+export interface ParametresCoutVoyage {
+  partFixeCentimes: Centimes; // chargement et déchargement
+  partParKmCentimes: Centimes;
+}
+
+export interface ParametresFlotte {
+  camionsParJour: number;
+  /** Coefficient de chaque jour de la semaine, indice = jour de semaine du socle (0 à 6). */
+  profilHebdomadaire: number[];
+}
+
+/** Ce que `transport` lit dans `geographie` (D-0192). */
+export interface VueGeographie {
+  /** Plus court chemin praticable sur le réseau, en km. */
+  distanceReseauKm(origine: number, destination: number): number;
+  /** Distance à vol d'oiseau, en km : le transport ne doit PAS s'en servir. */
+  distanceVolDOiseauKm(origine: number, destination: number): number;
+}
+
+export interface PlaceDeDepot {
+  id: number;
+  /** Longueur de débardage depuis l'unité de gestion, par piste ou cloisonnement, en m. */
+  distanceDebardageM: number;
+}
+
+export type PrioriteEnlevement = 'plus_anciens' | 'plus_proches' | 'commandes_primees'; // C4, D-0037
+
+export interface LotAEnlever {
+  id: number;
+  jourAbattage: Jour;
+  distanceKm: number;
+}
+
+export interface ModuleTransport {
+  /** m³ par camion = (PTRA − tracteur − remorque) / masse volumique verte (R05-09). */
+  chargeParCamionM3(camion: ParametresCamion, masseVolumiqueVerteKgParM3: number): number;
+  coutDuVoyage(origine: number, destination: number, geographie: VueGeographie, parametres: ParametresCoutVoyage): Centimes;
+  /** Nombre de camions disponibles ce jour de la semaine. */
+  camionsDuJour(jourDeSemaine: number, flotte: ParametresFlotte): number;
+  /** Place de dépôt où l'unité de gestion débarde (D-0192). */
+  placeDeDebardage(places: PlaceDeDepot[]): number;
+  /** Lots enlevés en premier selon la consigne C4, dans la limite de `nombre`. */
+  choisirLesEnlevements(lots: LotAEnlever[], priorite: PrioriteEnlevement, nombre: number): number[];
+}
+
+// ---------------------------------------------------------------- consignes (D-0037, D-0122)
+
+export type CodeConsigne = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6';
+
+export interface Consigne {
+  code: CodeConsigne;
+  active: boolean;
+  parametres: Record<string, unknown>;
+}
+
+export interface ModuleConsignes {
+  /** Consignes d'un acteur qui n'a rien réglé. */
+  consignesParDefaut(): Consigne[];
+}
