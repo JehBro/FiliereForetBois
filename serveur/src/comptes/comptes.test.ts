@@ -65,3 +65,32 @@ describe('comptes : cas limites', () => {
     expect(() => comptes.role(comptes.etatVide(), 'compte-99')).toThrow('compte_inconnu');
   });
 });
+
+describe('groupes de joueurs [D-0209 R5]', () => {
+  function avecAdmin() {
+    const jeanne = inscrit();
+    const inscription = comptes.inscrire(jeanne.etat, 'admin@exemple.fr', 'Admin', true, 0, P);
+    const admin = comptes.utiliserLien(inscription.etat, inscription.envois[0].jeton, MINUTE, P);
+    return { etat: comptes.nommerAdministrateur(admin.etat, admin.compte), jeanne: jeanne.compte, admin: admin.compte };
+  }
+
+  it('seul un administrateur range un joueur dans un groupe, et c\'est journalisé', () => {
+    const { etat, jeanne, admin } = avecAdmin();
+    expect(() => comptes.ajouterAuGroupe(etat, jeanne, jeanne, 'testeurs', 0)).toThrow('reserve_aux_administrateurs');
+    const apres = comptes.ajouterAuGroupe(etat, admin, jeanne, 'testeurs', JOUR);
+    expect(comptes.groupesDuCompte(apres, jeanne)).toEqual(['testeurs']);
+    expect(comptes.journalAdministrateur(apres).at(-1)).toMatchObject({ action: 'ajouter_au_groupe', compte: jeanne, instant: JOUR });
+  });
+
+  it('ajouter deux fois ne change rien ; retirer enlève le groupe', () => {
+    const { etat, jeanne, admin } = avecAdmin();
+    const une = comptes.ajouterAuGroupe(etat, admin, jeanne, 'testeurs', JOUR);
+    expect(comptes.ajouterAuGroupe(une, admin, jeanne, 'testeurs', JOUR)).toBe(une);
+    expect(comptes.groupesDuCompte(comptes.retirerDuGroupe(une, admin, jeanne, 'testeurs', JOUR), jeanne)).toEqual([]);
+  });
+
+  it('un nom de groupe vide est refusé', () => {
+    const { etat, jeanne, admin } = avecAdmin();
+    expect(() => comptes.ajouterAuGroupe(etat, admin, jeanne, ' ', 0)).toThrow('groupe_invalide');
+  });
+});
