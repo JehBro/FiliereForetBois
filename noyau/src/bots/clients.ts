@@ -80,7 +80,7 @@ function classerDemandes(demandes: Demande[], tirage: Tirage): Demande[] {
 }
 
 function melanger<T>(liste: T[], tirage: Tirage): T[] {
-  if (liste.length < 2) return liste;
+  if (liste.length <= 1) return liste;
   const copie = [...liste];
   for (let i = copie.length - 1; i > 0; i--) {
     const j = Math.floor(tirage.uniforme() * (i + 1));
