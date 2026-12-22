@@ -84,3 +84,19 @@ jobs:
         working-directory: tests/marche-argent
       # 8 tests attendent la remontée R-9 : seuls ceux-là peuvent être rouges.
       - run: node ci/verifier-rouges-attendus.mjs tests/marche-argent tests/marche-argent/rouges-attendus.txt
+
+  serveur:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: serveur
+      - run: npm run verifier-types
+        working-directory: serveur
+      - run: npm test
+        working-directory: serveur
