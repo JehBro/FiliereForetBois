@@ -28,6 +28,16 @@ Options vues :
 Recommandation du développeur : 1a, 2a, 3a, 4a, 5a, la version la plus simple compatible avec D-0103 à D-0105. Non décidée.
 
 
+### Remontée R-9 : indice des prix, plafond de dépense et cas limites du marché
+Où : D-0182 (indice), D-0144 et I-0043 (plafond de dépense en séance), D-0063 (valeur des actifs), D-0143 (prix de retrait), R09-01 (délai de reconstitution) ; tests `negociation.test.ts` et `seances.test.ts` du lot T4. Le LISEZMOI des tests les liste lui-même comme non décidés.
+Constat : (1) l'indice est « tiré des transactions récentes » sans formule : moyenne simple ou pondérée par le volume, ni longueur de fenêtre ; (2) quand le plafond de dépense d'un acheteur ne couvre pas tous les lots qu'il gagnerait, rien ne dit lequel il perd ; (3) quatre cas limites sans règle : offre égale au prix de retrait, transaction pile au bord de la fenêtre (indice et valeur des actifs), contrôle le jour même de la fin du délai de reconstitution.
+Ce qui est bloqué : 8 tests (6 de l'indice, 2 du plafond). Les cas limites ne bloquent aucun test : le code refuse ces cas avec un message qui renvoie à R-9.
+Options vues :
+- (1) a : moyenne pondérée par le volume : un gros lot pèse plus qu'un petit, comme les indices publiés ; b : moyenne simple : un petit lot vendu cher fait autant bouger l'indice qu'un gros.
+- (2) a : les lots se dépouillent dans l'ordre de la séance, et l'acheteur perd ceux qui arrivent après l'épuisement de son plafond ; b : l'acheteur garde d'abord les lots où son offre est la plus haute ; c : l'acheteur garde d'abord les lots où il devance le plus le deuxième.
+- (3) a : offre égale au prix de retrait acceptée ; transaction au bord : comptée ; jour de fin du délai : encore dans les temps. b : l'inverse.
+Recommandation du développeur : (1) a, plus difficile à manipuler par un joueur qui vend un petit lot à lui-même par un tiers ; (2) a, la règle de dépouillement d'une vraie séance, lot après lot ; (3) a, la lecture courante de « au-dessus du prix de retrait » est discutable, mais « dans les 5 ans » et « les 365 derniers jours » incluent le bord. Non décidée.
+
 ## Closes
 
 ### Remontée R-6 : calcul du diamètre moyen pour les éclaircies
