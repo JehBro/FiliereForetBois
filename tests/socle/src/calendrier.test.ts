@@ -106,7 +106,7 @@ describe('calendrier commun calé sur Paris, à la vitesse par défaut [D-0112, 
     expect(Temps.positionCommuneParis(ete, parametres)).toEqual(Temps.positionCommuneParis(hiver, parametres));
   });
 
-  // M01-5. Dépend du PARAMÈTRE heure_paris_debut_annee = 2 h (valeur déduite, non tranchée).
+  // M01-5. heure_paris_debut_annee = 2 h, en UTC+1 fixe : calage validé par D-0228 S3.
   // On teste au milieu de chaque tranche de 6 h pour ne pas dépendre de la longueur des mois.
   const saisons: Array<[string, number, number[]]> = [
     ['soirée (21 h) : septembre à novembre', 21, [9, 10, 11]],

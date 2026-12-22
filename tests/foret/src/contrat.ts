@@ -126,13 +126,149 @@ export interface ModuleCroissance {
   mortaliteDeFond<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(etat: E, tauxTire: number): ResultatDePas<E>;
   /** Coupe rase d'un taillis : l'âge repart de zéro, sans plantation (U-0061). */
   couperTaillisARas(etat: EtatParcelleReguliere): { etat: EtatParcelleReguliere; recolte: VolumeParHa };
-  /** Passage du régulier à l'irrégulier : le capital vaut le sur-pied (D-0131, C-0003 point 17). */
+  /**
+   * Passage du régulier à l'irrégulier : le capital vaut le sur-pied (D-0131, C-0003 point 17) ; la répartition
+   * par diamètre reste celle du régulier (D-0233 X1).
+   */
   passerEnIrregulier(etat: EtatParcelleReguliere, groupe: 'feuillus' | 'resineux'): EtatParcelleIrreguliere;
+  /**
+   * D-0233 X1 : « en conversion » tant que la répartition s'écarte de la cible de plus de
+   * `tolerance_structure_irreguliere`. Écart = ½ Σ |part de la classe − part cible| [CONTRAT PROPOSÉ].
+   */
+  enConversion(etat: { volumeParClasse: VolumeParHa[] }, cibleParClasse: VolumeParHa[], tolerance: number): boolean;
+  /**
+   * D-0233 X2 : de l'irrégulier au régulier. Le régime régulier ne commence qu'à une coupe de renouvellement
+   * (coupe rase, ou dernière coupe d'une régénération progressive) : âge 0. Toute autre coupe laisse la parcelle irrégulière.
+   */
+  apresUneCoupeVersLeRegulier(
+    etat: EtatParcelleIrreguliere,
+    coupe: 'rase' | 'derniere_coupe_progressive' | 'jardinage' | 'eclaircie',
+  ): EtatParcelleReguliere | EtatParcelleIrreguliere;
   /** Tiges par hectare, déduites du volume moyen d'un arbre de chaque classe (I-0060 D1). */
   tigesParHa(etat: { volumeParClasse: VolumeParHa[] }, volumeMoyenArbreM3: number[]): number;
+  /**
+   * Coupe jardinée (D-0227 F3) : prélève l'excédent des classes au-dessus de la cible, gros bois d'abord ou petits
+   * d'abord, sans dépasser `prelevement_max_jardinage` du volume sur pied.
+   */
+  couperEnJardinant(
+    etat: EtatParcelleIrreguliere,
+    cibleParClasse: VolumeParHa[],
+    options: { ordre: 'gros_d_abord' | 'petits_d_abord'; prelevementMax: number },
+  ): { etat: EtatParcelleIrreguliere; preleveParClasse: VolumeParHa[] };
+  /** La coupe jardinée repasse tous les `rotation_jardinage` ans (D-0227 F3). */
+  estAnneeDeJardinage(anneeDuDernierPassage: number, annee: number, rotationJardinage: number): boolean;
+  /**
+   * Taux de mortalité de fond de l'année (D-0227 F4) :
+   * taux_type × (1 + cv_mortalite × z_parcelle) × (1 + sensib_mortalite_secheresse × max(0, −z_région)), jamais négatif.
+   */
+  tauxDeMortaliteDeLAnnee(tauxDuType: number, zParcelle: number, zRegion: number, p: { cvMortalite: number; sensibMortaliteSecheresse: number }): number;
+}
+
+/** Bois mort d'une parcelle, en deux stocks (R03-12, D-0227 F2). */
+export interface BoisMort {
+  surPied: VolumeParHa;
+  auSol: VolumeParHa;
+}
+
+export interface ModuleBoisMort {
+  /**
+   * Une année : la mortalité entre sur pied ; les chablis non exploités et les rémanents entrent au sol ;
+   * le bois sur pied tombe au sol au rythme `taux_chute_bois_mort` ; les deux stocks se décomposent
+   * en exponentielle négative au taux k de l'essence.
+   */
+  uneAnnee(
+    stock: BoisMort,
+    apports: { mortalite: VolumeParHa; chablisNonExploites: VolumeParHa; remanents: VolumeParHa },
+    p: { tauxChute: number; k: number },
+  ): BoisMort;
 }
 
 export interface ModuleClimat {
   /** Effet année d'une région : multiplicateur tiré autour de 1 avec la graine de la partie (D-0152 C1). */
   effetAnnee(grainePartie: number, region: string, annee: number, ecartEffetAnnee: number): number;
+  /** Effet année d'une essence : 1 + z × ecart_effet_annee[région] × sensibilite_climat[essence] / 0,08, même z pour la région et l'année (D-0227 F1). */
+  effetAnneeDeLEssence(grainePartie: number, region: string, annee: number, ecartEffetAnnee: number, sensibiliteClimat: number): number;
+}
+
+// ---------------------------------------------------------------- aléas et gibier (D-0230, D-0231, D-0232, D-0239)
+
+export type Pression = 'faible' | 'moyenne' | 'forte';
+
+export interface ParametresAleas {
+  probabiliteTempeteMajeure: number;
+  sensibiliteVent: Record<string, number>;
+  tauxAbroutissement: Record<Pression, number>;
+  appetence: Record<string, number>;
+  facteurRegenerationNaturelle: number;
+  partEpiceaTueeParAnnee: number[];
+  facteurEteChaud: number;
+  partSortiePourProteger: number;
+  amendeDebroussaillementParM2Centimes: number;
+}
+
+export type CauseDeDepart = 'travaux' | 'infrastructures' | 'interface_habitat_foret' | 'malveillance' | 'foudre';
+export type ClasseDInflammabilite = 'tres_elevee' | 'elevee' | 'moyenne' | 'faible';
+
+export interface ModuleAleas {
+  /** Valeurs de départ du fichier de paramètres pour ces règles. */
+  parametres(): ParametresAleas;
+
+  // Tempête (D-0230)
+  /** T1 : une tempête majeure frappe la région cet hiver si le tirage est sous la probabilité. */
+  tempeteCetHiver(tirage: number, probabilite: number): boolean;
+  /** T1 : mois de la tempête, tiré dans l'hiver (octobre à mars). */
+  moisDeLaTempete(tirage: number): number;
+  /** T2 : direction du couloir, en degrés ; 0 = d'ouest en est, 45 = du sud-ouest au nord-est. */
+  directionDuCouloir(tirage: number): number;
+  /** T2 : dégâts selon la distance à l'axe, rapportée à la demi-largeur du couloir : cœur = 40 % de la zone. */
+  degatsDansLeCouloir(distanceRelativeALAxe: number): 'lourds' | 'legers' | 'aucun';
+  /** T3 : facteur de sol, d'après les relevés IGN hérités par l'unité. */
+  facteurSol(sol: { superficiel: boolean; engorgeEnHiver: boolean }): number;
+  /** T3 : part abattue = part_abattue[hauteur] × sensibilite_vent[essence] × facteur_sol, au plus 1. */
+  partAbattue(partSelonHauteur: number, sensibiliteVent: number, facteurSol: number): number;
+
+  // Scolytes (D-0231)
+  /** S1 : une tige de cette essence peut-elle être attaquée ? */
+  peutEtreAttaquee(essence: 'epicea' | 'sapin' | 'pin', situation: { chablis: boolean; epidemie: boolean; anneeSeche: boolean }): boolean;
+  /** S2 : bascule en épidémie au deuxième printemps après une tempête si les chablis d'épicéa restés dépassent le seuil, ou après un été sec. */
+  basculeEnEpidemie(e: {
+    printempsDepuisLaTempete: number | null;
+    chablisEpiceaRestesM3Ha: number;
+    seuilChablis: number;
+    zClimatiqueDeLEte: number;
+    seuilSecheresse: number;
+  }): boolean;
+  /** S3 : part d'épicéa tuée dans l'année d'épidémie n (1, 2, 3…), × facteur un été chaud. */
+  partEpiceaTuee(anneeDEpidemie: number, eteChaud: boolean, p: ParametresAleas): number;
+  /** S4 : un propriétaire qui sort au moins 80 % des arbres attaqués avant l'envol (fin avril) ne crée pas de foyer autour de lui. */
+  creeUnFoyer(partSortie: number, sortieAvantLEnvol: boolean): boolean;
+  /** S5 : l'épidémie retombe après deux étés sans sécheresse et sans chablis frais. */
+  epidemieRetombe(etesCalmesDeSuite: number): boolean;
+
+  // Incendie (D-0232)
+  causesDeDepart(): CauseDeDepart[];
+  /** I1 bis : chaque chance de départ est multipliée par le danger du jour. */
+  chanceDeDepart(chanceDeBase: number, dangerDuJour: number): number;
+  /** I1 ter : classe d'inflammabilité et de combustibilité du type de végétation. */
+  classeDuType(type: string): ClasseDInflammabilite;
+  /** I1 ter : inflammabilité d'une unité ; un sous-bois de lande l'augmente, le débroussaillement et l'éclaircie la réduisent. */
+  inflammabilite(type: string, etat: { sousBoisDeLande: boolean; debroussaillee: boolean; eclaircie: boolean }): number;
+  /** I3 : chance qu'une coupure arrête le feu ; plus forte avec un équipement DFCI. */
+  chanceDArret(coupure: 'route' | 'piste' | 'coupure_dfci', equipeeDFCI: boolean): number;
+  /** I4 : chance qu'un feu reste de faible intensité ; plus forte sur une unité débroussaillée ou éclaircie. */
+  chanceFaibleIntensite(type: string, preparee: boolean): number;
+
+  // Gibier (D-0239)
+  /** G1 : part des plants abroutis dans l'année ; aucune pour un plant protégé. */
+  partAbroutie(pression: Pression, essence: string, regenerationNaturelle: boolean, protege: boolean, p: ParametresAleas): number;
+  /** G1 : un plant abrouti perd une année de croissance en hauteur. */
+  ageDeSortieDAtteinte(ageSansAbroutissement: number, anneesAbrouties: number): number;
+  /** G2 : la plantation échoue si la densité de plants vivants et non retardés passe sous le seuil de réussite. */
+  plantationEchoue(densiteVivanteNonRetardee: number, seuilDeReussite: number): boolean;
+  /** G3 : le cerf écorce seulement en pression forte. */
+  ecorcage(pression: Pression): boolean;
+  /** G4 : coût d'une clôture par hectare selon la surface enclose (barème S-0304), en euros. */
+  coutClotureParHa(surfaceHa: number): number;
+  /** G5 : en irrégulier, le gibier réduit le recrutement des petites classes, pas l'accroissement du capital. */
+  effetSurLIrregulier(pression: Pression): { facteurRecrutement: number; facteurAccroissement: number };
 }

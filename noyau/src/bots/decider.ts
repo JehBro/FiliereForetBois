@@ -17,6 +17,8 @@ import {
   limiteTransporteur,
   urgenceETF,
   urgenceProprietaire,
+  limiteNegociant,
+  selonLaMemoireDeRelation,
   urgenceStock,
   valeurDUsage,
   type ComptesDeSciage,
@@ -24,6 +26,16 @@ import {
 } from './limites';
 import { choisirLots, offreSousPli, prixDeRetrait, type LotCandidat } from './seance';
 import { disponible, peutAcheter } from './comptes';
+import {
+  capaciteDuDepartM3,
+  empotageAuM3,
+  placeRestanteM3,
+  repartirAchat,
+  reserver,
+  urgence as urgenceDuDepart,
+  type DepartDeConteneurs,
+  type ParametresDepart,
+} from './departs';
 
 export interface LotVu {
   lot: number;
@@ -236,15 +248,21 @@ export function acheteurIndustriel(vue: VueDAcheteurIndustriel, regle: RegleDeSc
 
 // B6 : transporteur externe. Limite = coût de revient du voyage plus sa marge minimale ;
 // urgence = part de sa flotte libre dans les jours qui viennent.
-// Non construit : la mémoire de relation (R05-15, I-0061 B6), faute de règle chiffrée
-// sur la baisse d'urgence envers un client qui annule (remontée R-12).
-export function transporteur(vue: VueDeTransporteur, regle: { margeMin: number; ecartEspoir: number }, _tirage: Tirage): CommandeDeJoueur[] {
+// D-0222 : envers un client qui annule, l'urgence est divisée par
+// 1 + annulations retenues × effet_annulation ; il n'est jamais refusé d'office.
+export function transporteur(
+  vue: VueDeTransporteur,
+  regle: { margeMin: number; ecartEspoir: number; effetAnnulation: number },
+  _tirage: Tirage,
+): CommandeDeJoueur[] {
   if (!(vue.camions > 0)) throw new RangeError(`flotte refusée : ${vue.camions} camions`);
-  const urgence = borner(vue.camionsLibres / vue.camions);
+  const urgenceDeLaFlotte = borner(vue.camionsLibres / vue.camions);
   const espoirDuVoyage = espoir('vendeur', vue.indiceVoyage, vue.prixDeDepartVoyage, regle.ecartEspoir);
   return vue.demandes.map((d) => {
     if (d.distanceKm === undefined) throw new RangeError(`demande ${d.negociation} : distance absente`);
     const limite = limiteTransporteur(vue.coutFixeVoyage, vue.coutKm, d.distanceKm, regle.margeMin);
+    const annulations = vue.annulationsParClient[d.client] ?? 0;
+    const urgence = selonLaMemoireDeRelation(urgenceDeLaFlotte, annulations, regle.effetAnnulation);
     const reponse = repondre('vendeur', { espoir: espoirDuVoyage, limite, urgence, caractere: vue.caractere }, d.prixPropose);
     return { type: 'repondre_gre_a_gre', acteur: vue.acteur, negociation: d.negociation, reponse };
   });
@@ -261,4 +279,58 @@ export function etf(vue: VueDETF, regle: { ecartEspoir: number }, _tirage: Tirag
     negociation: d.negociation,
     reponse: repondre('vendeur', { espoir: espoirAuM3, limite: vue.limiteM3, urgence, caractere: vue.caractere }, d.prixPropose),
   }));
+}
+
+// B4, D-0220 : négociant exportateur. Il paie au plus ce que le bois vaut au port de
+// son départ : prix extérieur − transport jusqu'au port − empotage, moins sa marge
+// cible réduite par l'urgence de son départ (N4, N6).
+// D-0221 : un lot qui déborde du départ en cours se calcule avec l'urgence la plus
+// faible des deux départs ; aucun achat qui porterait son stock (chargé et en
+// attente) au-delà de stock_max_negociant départs pleins.
+export interface VueDeNegociant {
+  acteur: number;
+  jour: number;
+  tresorerie: number;
+  plancherTresorerie: number;
+  engagementsReserves: number;
+  caractere: number;
+  prixExterieurM3: number;
+  depart: DepartDeConteneurs;
+  enAttenteM3: number;
+  parametresDepart: ParametresDepart;
+  indiceM3: number | null;
+  prixDeDepartM3: number;
+  lotsEnSeance: LotVuEnSeance[];
+  propositionsRecues: PropositionRecue[];
+}
+
+export function negociant(vue: VueDeNegociant, regle: { margeCibleM3: number; ecartEspoir: number }, _tirage: Tirage): CommandeDeJoueur[] {
+  const p = vue.parametresDepart;
+  const empotage = empotageAuM3(vue.depart.capaciteConteneurM3, p);
+  const urgenceEnCours = urgenceDuDepart(vue.depart, vue.jour, p);
+  const suivant = repartirAchat(reserver(vue.depart.port, vue.depart.dateDepart, vue.depart.capaciteConteneurM3, p), vue.enAttenteM3).depart;
+  const urgenceSuivant = urgenceDuDepart(suivant, vue.jour, p);
+  const stockMaxM3 = p.stockMaxNegociantDeparts * capaciteDuDepartM3(vue.depart);
+  const stockM3 = vue.depart.chargeM3 + vue.enAttenteM3;
+
+  const tientDansLeStock = (lot: LotVu) => stockM3 + lot.volumeEstimeM3 <= stockMaxM3;
+  const urgenceDuLot = (lot: LotVu) =>
+    lot.volumeEstimeM3 > placeRestanteM3(vue.depart) ? Math.min(urgenceEnCours, urgenceSuivant) : urgenceEnCours;
+  const limiteDuLot = (lot: LotVu) => {
+    // Comme pour la scierie (B2), l'exploitation ne compte que sur un lot sur pied.
+    const frais = empotage + (lot.surPied ? lot.exploitationM3 : 0);
+    return limiteNegociant(vue.prixExterieurM3, lot.transportM3, frais, regle.margeCibleM3, urgenceDuLot(lot));
+  };
+
+  const achatPermis = peutAcheter(vue.tresorerie, vue.plancherTresorerie, urgenceEnCours);
+  const vueDAchat = { ...vue, lotsEnSeance: vue.lotsEnSeance.filter(tientDansLeStock) };
+  const enSeance = offresEnSeance(vueDAchat, limiteDuLot, achatPermis);
+  const espoirAuM3 = espoir('acheteur', vue.indiceM3, vue.prixDeDepartM3, regle.ecartEspoir);
+  const greAGre: CommandeDeJoueur[] = vue.propositionsRecues.map((proposition) => {
+    const position = { espoir: espoirAuM3, limite: limiteDuLot(proposition), urgence: urgenceDuLot(proposition), caractere: vue.caractere };
+    const reponse: Reponse =
+      achatPermis && tientDansLeStock(proposition) ? repondre('acheteur', position, proposition.prixM3) : { action: 'refuse' };
+    return { type: 'repondre_gre_a_gre', acteur: vue.acteur, negociation: proposition.negociation, reponse };
+  });
+  return [...enSeance, ...greAGre];
 }

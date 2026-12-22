@@ -1,7 +1,7 @@
 // Tests du développeur pour la sauvegarde, en plus des tests du registre (tests/socle).
 import { describe, expect, it } from 'vitest';
 import { empreinte, etatInitial, type ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
-import { changerDeVersion, jouer, restaurer, type Sauvegarde } from './partie';
+import { changerDeVersion, jouer, recevoir, restaurer, type Sauvegarde } from './partie';
 
 const parametres = { version: 'p-1', valeurs: { intervalle_photo: 10 } };
 const modules: ModuleDuNoyau[] = [
@@ -23,10 +23,11 @@ function sauvegardeNeuve(): Sauvegarde {
 }
 
 describe('partie : refus', () => {
-  it('refuse une commande datée d\'un jour déjà calculé', () => {
+  it('écarte une commande datée d\'un jour déjà calculé, avec son motif (D-0228 S2)', () => {
     const sauvegarde = jouer(modules, sauvegardeNeuve(), [], 20, parametres);
     const enRetard = { id: 1, jourDeJeu: 5, type: 'vider', module: 'cuve' };
-    expect(() => jouer(modules, sauvegarde, [enRetard], 30, parametres)).toThrow(/déjà calculé/);
+    expect(recevoir(sauvegarde, enRetard, false)).toMatchObject({ acceptee: false, motif: expect.stringMatching(/déjà calculé/) });
+    expect(jouer(modules, sauvegarde, [enRetard], 30, parametres).journalDesCommandes).toEqual([]);
   });
 
   it('refuse un changement de version dans le passé', () => {

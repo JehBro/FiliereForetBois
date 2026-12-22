@@ -62,6 +62,19 @@ describe('taux appliqué à un montant : au centime le plus proche, la moitié v
     expect(Argent.appliquerTaux(1000, 25)).toBe(3);
   });
 
+  it('un montant négatif sur un demi-centime s\'arrondit en s\'éloignant de zéro [D-0228 S1]', () => {
+    // −3,00 € × 0,50 % = −1,5 centime → −2 centimes
+    expect(Argent.appliquerTaux(-300, 50)).toBe(-2);
+    // −10,00 € × 0,25 % = −2,5 centimes → −3 centimes
+    expect(Argent.appliquerTaux(-1000, 25)).toBe(-3);
+  });
+
+  it('la règle est symétrique : le négatif d\'un montant donne le négatif du résultat [D-0228 S1]', () => {
+    for (const [montant, taux] of [[300, 50], [1000, 25], [123456, 33], [149, 100], [815, 50]]) {
+      expect(Argent.appliquerTaux(-montant, taux)).toBe(-Argent.appliquerTaux(montant, taux));
+    }
+  });
+
   it('moins d\'un demi-centime donne zéro', () => {
     expect(Argent.appliquerTaux(100, 25)).toBe(0);
   });

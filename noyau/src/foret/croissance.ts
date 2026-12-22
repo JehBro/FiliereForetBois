@@ -295,3 +295,17 @@ export function pasMensuelIrregulier(
     mortalite: 0,
   };
 }
+
+// D-0227 F4 : taux de mortalité de fond de l'année. Une parcelle tirée au-dessus
+// de la moyenne meurt plus (z de la parcelle) ; une année sèche augmente la
+// mortalité, une année favorable ne la baisse pas (z de la région). Jamais négatif.
+export function tauxDeMortaliteDeLAnnee(
+  tauxDuType: number,
+  zParcelle: number,
+  zRegion: number,
+  p: { cvMortalite: number; sensibMortaliteSecheresse: number },
+): number {
+  const effetParcelle = 1 + p.cvMortalite * zParcelle;
+  const effetSecheresse = 1 + p.sensibMortaliteSecheresse * Math.max(0, -zRegion);
+  return Math.max(0, tauxDuType * effetParcelle * effetSecheresse);
+}

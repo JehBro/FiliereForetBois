@@ -25,3 +25,22 @@ export function effetAnnee(grainePartie: number, region: string, annee: number, 
   };
   return 1 + ecartEffetAnnee * ecartEnCloche(uniforme);
 }
+
+// D-0227 F1 : l'effet d'une essence garde le même z que celui de la région
+// (z = (effet région − 1) / ecart) et le met à l'échelle de sa sensibilité :
+// 1 + z × ecart × sensibilite / 0,08. Comme z × ecart = effet région − 1, on
+// n'a pas à diviser par l'écart (qui peut être nul).
+const SENSIBILITE_DE_REFERENCE = 0.08; // constante : D-0227 F1, sensibilité qui donne l'effet de la région
+export function effetAnneeDeLEssence(
+  grainePartie: number,
+  region: string,
+  annee: number,
+  ecartEffetAnnee: number,
+  sensibiliteClimat: number,
+): number {
+  if (!Number.isFinite(sensibiliteClimat) || sensibiliteClimat < 0) {
+    throw new RangeError(`sensibilité au climat refusée : ${sensibiliteClimat}`);
+  }
+  const ecartDeLaRegion = effetAnnee(grainePartie, region, annee, ecartEffetAnnee) - 1;
+  return 1 + (ecartDeLaRegion * sensibiliteClimat) / SENSIBILITE_DE_REFERENCE;
+}

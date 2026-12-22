@@ -374,6 +374,11 @@ export interface ModulePartie {
     ancienneVersionParametres: Parametres,
     nouvelleVersion: NouvelleVersion,
   ): Sauvegarde;
+  /**
+   * Une commande datée d'un jour déjà calculé (avant la date courante de la sauvegarde) est refusée avec son motif ;
+   * au rejeu d'un journal (mode test, recalcul d'un feedback), elle est acceptée à sa date d'origine (D-0228 S2).
+   */
+  recevoir(sauvegarde: Sauvegarde, commande: CommandeDatee, rejeu: boolean): { acceptee: true } | { acceptee: false; motif: string };
 }
 
 // ---------------------------------------------------------------------------

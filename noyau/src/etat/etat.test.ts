@@ -11,8 +11,8 @@ describe('arrondi au centime [D-0204]', () => {
     expect(appliquerTaux(-151, 100)).toBe(-2);
   });
 
-  it('une moitié exacte sur un montant négatif est refusée (non tranchée)', () => {
-    expect(() => appliquerTaux(-300, 50)).toThrow(/D-0204/);
+  it('une moitié exacte sur un montant négatif s\'éloigne de zéro (D-0228 S1)', () => {
+    expect(appliquerTaux(-300, 50)).toBe(-2);
   });
 });
 

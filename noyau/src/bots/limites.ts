@@ -73,6 +73,13 @@ export function limiteTransporteur(coutFixeVoyage: number, coutKm: number, dista
   return auCentime((coutFixeVoyage + coutKm * distanceKm) * (1 + margeMin));
 }
 
+// D-0222 : la mémoire de relation divise ce qu'un client vaut pour le prestataire
+// (l'urgence du transporteur envers lui, le gain d'un chantier pour l'ETF, D-0235 E3)
+// par 1 + annulations retenues × effet_annulation. Sans annulation, rien ne change.
+export function selonLaMemoireDeRelation(valeur: number, annulationsRetenues: number, effetAnnulation: number): number {
+  return valeur / (1 + annulationsRetenues * effetAnnulation);
+}
+
 // B7 : une file courte presse l'ETF ; une file longue lui permet d'être cher.
 export function urgenceETF(fileDAttente: number, fileCible: number): number {
   if (!(fileCible > 0)) throw new RangeError(`file cible refusée : ${fileCible}`);

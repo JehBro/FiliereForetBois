@@ -173,11 +173,19 @@ export interface ReperesB5 {
   proprietes: Record<StatutForet, number>;
   /** Part de chaque type de peuplement dans les placettes retenues. */
   partsDesTypes: Record<string, number>;
+  /** Part des propriétaires privés qui ont moins de 4 ha (D-0240 B8 : environ 0,91, S-0293). */
+  partProprietairesPrivesSous4Ha: number;
 }
 
 export type Archetype = 'A1' | 'A2' | 'A3' | 'A4';
 
+/** Les neuf déciles (1er à 9e) des surfaces des parcelles en forêt du cadastre réel des régions du bassin (D-0229 C2, D-0240 B8). */
+export interface ReperesDuCadastre {
+  decilesHa: number[];
+}
+
 /** Surfaces d'un bassin préparé, en hectares (D-0219 G4, G5). */
+
 export interface SurfacesDuBassin {
   parcellesCadastralesHa: number[];
   unitesHa: number[];
@@ -192,11 +200,15 @@ export interface ModuleCalage {
    */
   fourchettesB5(reperes: ReperesB5): Record<string, Fourchette>;
   /**
-   * D-0219 G4, G5 : noms des contrôles de surface manqués, parmi `parcelles_cadastrales_bornes`,
-   * `parcelles_cadastrales_mediane`, `unites_bornes`, `unites_mediane_sous_moyenne`, `A1_bornes`,
+   * D-0219 G4, G5, D-0229 C2, D-0240 B8 : noms des contrôles de surface manqués, parmi
+   * `parcelles_cadastrales_deciles`, `unites_bornes`, `unites_mediane_sous_moyenne`, `A1_bornes`,
    * `A2_bornes`, `A3_A4_moyenne`, `amenagement_public_mediane`. Liste vide si tout passe.
+   * Chaque décile des parcelles cadastrales générées doit rester à ±`tolerance_deciles_cadastre` (20 %)
+   * du décile réel (D-0240 B8) : plus de médiane fixe.
    */
-  surfacesHorsTolerance(surfaces: SurfacesDuBassin): string[];
+  surfacesHorsTolerance(surfaces: SurfacesDuBassin, cadastreReel: ReperesDuCadastre): string[];
+  /** Les neuf déciles d'une liste de surfaces, calculés de la même façon pour le réel et le généré. */
+  deciles(surfacesHa: number[]): number[];
   mesurer(zones: Zone[], troncons: Troncon[], placesDeDepot: number): Statistiques;
   /** Les cibles hors de leur fourchette ; une statistique absente compte comme hors fourchette. */
   horsTolerance(statistiques: Statistiques, cibles: Record<string, Fourchette>): string[];
@@ -208,4 +220,39 @@ export interface ModuleCalage {
     graineDeDepart: number,
     essaisMax: number,
   ): Essai<B>;
+}
+
+// ---------------------------------------------------------------- format commun de bassin [PROPOSITION ARCHITECTURE §8.8, lève O13]
+
+export interface ManifesteDeBassin {
+  versionDuFormat: string;
+  origine: 'generee' | 'extraite';
+  /** Bassin généré : sa graine. */
+  graine?: number;
+  /** Bassin extrait : sources et millésimes des couches. */
+  sources?: { couche: string; millesime: number }[];
+  /** Emprise en mètres Lambert-93. */
+  emprise: { xMin: number; yMin: number; xMax: number; yMax: number };
+}
+
+export interface PaquetDeBassin {
+  manifeste: ManifesteDeBassin;
+  relief: { pasM: number; altitudesM: number[][] };
+  zonage: { type: string; polygone: [number, number][] }[];
+  reseau: {
+    noeuds: { id: string; x: number; y: number }[];
+    troncons: { de: string; a: string; type: string; longueurM: number; tonnageMax: number | null; barriereDeDegel: boolean }[];
+    placesDeDepot: string[];
+  };
+  cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
+  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string }[];
+  acteurs: { id: string; nom: string }[];
+}
+
+export interface ModuleFormatDeBassin {
+  /**
+   * Liste des défauts d'un paquet, chacun nommant le fichier en cause ; vide si le paquet est lisible.
+   * Coordonnées, surfaces et longueurs en entiers ; aucun nombre à virgule n'entre dans le noyau.
+   */
+  defauts(paquet: unknown): string[];
 }

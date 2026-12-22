@@ -18,3 +18,59 @@ export function fraisDeGarderie(ventesCentimes: Centimes, surfaceHa: number, mon
   const taux = montagne ? p.tauxMontagne : p.taux;
   return appliquerTaux(ventesCentimes, tauxEnDixMilliemes(taux)) + Math.round(p.parHaCentimes * surfaceHa);
 }
+
+// D-0065 : une coupe du gestionnaire respecte les objectifs du propriétaire si
+// elle suit le traitement fixé et ne dépasse pas le volume maximal de la période.
+export function respecteLesObjectifs(
+  objectifs: { traitement: string; volumeMaxParPeriodeM3: number },
+  coupe: { traitement: string; volumeM3: number },
+  dejaCoupeSurLaPeriodeM3: number,
+): boolean {
+  return coupe.traitement === objectifs.traitement && dejaCoupeSurLaPeriodeM3 + coupe.volumeM3 <= objectifs.volumeMaxParPeriodeM3;
+}
+
+export interface VenteGeree {
+  montant: Centimes;
+  signeeLe: number;
+  encaisseeLe: number | null;
+}
+
+// D-0226 G2 : le pourcentage est prélevé à chaque encaissement.
+// D-0226 G4 : une vente signée avant la fin du contrat paie le gestionnaire,
+// même encaissée après la fin.
+export function remunerationEncaissee(ventes: VenteGeree[], jour: number, finDuContrat: number | null, taux: number): Centimes {
+  const tauxEntier = tauxEnDixMilliemes(taux);
+  return ventes
+    .filter((vente) => vente.encaisseeLe !== null && vente.encaisseeLe <= jour)
+    .filter((vente) => finDuContrat === null || vente.signeeLe < finDuContrat)
+    .reduce((total, vente) => total + appliquerTaux(vente.montant, tauxEntier), 0);
+}
+
+// D-0226 G3 : un gestionnaire bot ne dépasse jamais le volume maximal de
+// l'année ; le volume non coupé ne se reporte pas.
+export function volumeAutoriseAuBot(volumeMaxAnnuelM3: number, dejaCoupeCetteAnneeM3: number, souhaiteM3: number): number {
+  return Math.min(souhaiteM3, Math.max(0, volumeMaxAnnuelM3 - dejaCoupeCetteAnneeM3));
+}
+
+export interface ConsequencesDuDepassement {
+  avertissementAvant: true;
+  resiliationSansPreavisPossible: true;
+  ruptureDeContratPourLaReputation: true;
+}
+
+// D-0226 G3 : un joueur gestionnaire peut dépasser, après avertissement ; le
+// propriétaire peut alors résilier sans préavis, et c'est une rupture de contrat
+// pour la réputation.
+export function depassementDuJoueur(
+  volumeMaxAnnuelM3: number,
+  dejaCoupeCetteAnneeM3: number,
+  volumeM3: number,
+): ConsequencesDuDepassement | null {
+  if (dejaCoupeCetteAnneeM3 + volumeM3 <= volumeMaxAnnuelM3) return null;
+  return { avertissementAvant: true, resiliationSansPreavisPossible: true, ruptureDeContratPourLaReputation: true };
+}
+
+// D-0226 G4 : à la fin du contrat, les lots invendus et les obligations restent au propriétaire.
+export function reprisALaFin(proprietaire: number, _gestionnaire: number): { lotsInvendus: number; obligations: number } {
+  return { lotsInvendus: proprietaire, obligations: proprietaire };
+}

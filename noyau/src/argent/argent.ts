@@ -40,7 +40,7 @@ export function tauxEnDixMilliemes(taux: number): number {
 
 // D-0204 : un taux appliqué à un montant s'arrondit au centime le plus proche,
 // la moitié vers le haut. Le calcul se fait en entiers : montant × taux / 10 000.
-// Une moitié exacte sur un montant négatif n'est pas tranchée par D-0204 : refusée.
+// D-0228 S1 : une moitié exacte sur un montant négatif s'éloigne de zéro, symétrique de D-0204.
 export function appliquerTaux(montant: Centimes, tauxEnDixMilliemesEntier: number): Centimes {
   centimes(montant);
   if (!Number.isSafeInteger(tauxEnDixMilliemesEntier)) {
@@ -51,8 +51,6 @@ export function appliquerTaux(montant: Centimes, tauxEnDixMilliemesEntier: numbe
   const reste = ((produit % DIX_MILLIEMES) + DIX_MILLIEMES) % DIX_MILLIEMES;
   const partieEntiere = (produit - reste) / DIX_MILLIEMES;
   const moitie = DIX_MILLIEMES / 2; // constante : la moitié d'un centime, en dix-millièmes
-  if (produit < 0 && reste === moitie) {
-    throw new RangeError('moitié de centime sur un montant négatif : arrondi non tranché (D-0204)');
-  }
+  if (produit < 0) return -appliquerTaux(-montant, tauxEnDixMilliemesEntier);
   return centimes(reste >= moitie ? partieEntiere + 1 : partieEntiere);
 }

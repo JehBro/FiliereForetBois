@@ -12,6 +12,7 @@ const REPERES = {
   partForet: 0.337,
   proprietes: { domaniale: 0.09, communale: 0.16, privee_psg: 0.18, privee_sans_psg: 0.57 },
   partsDesTypes: { chenes_reguliers: 0.25, peupleraie: 0.03 },
+  partProprietairesPrivesSous4Ha: 0.91,
 };
 
 describe('Fourchettes des statistiques (G1 à G3)', () => {
@@ -38,12 +39,22 @@ describe('Fourchettes des statistiques (G1 à G3)', () => {
     expect(f().type_chenes_reguliers.max).toBeCloseTo(0.3, 9);
     expect(f().type_peupleraie.max).toBeCloseTo(0.08, 9);
   });
+
+  it('taille des propriétés : 91 % de propriétaires privés sous 4 ha, à ±3 points (D-0240 B8)', () => {
+    expect(f().proprietaires_prives_sous_4ha.min).toBeCloseTo(0.88, 9);
+    expect(f().proprietaires_prives_sous_4ha.max).toBeCloseTo(0.94, 9);
+  });
 });
+
+/** 100 parcelles générées, de 0,2 à 20 ha. */
+const CADASTRE_GENERE = Array.from({ length: 100 }, (_, i) => 0.2 * 1.047 ** i);
+/** Le cadastre réel a les mêmes déciles que le cadastre généré, sauf mention contraire (D-0240 B8). */
+const reel = (modifier: (deciles: number[]) => number[] = (d) => d) => ({ decilesHa: modifier(Calage.deciles(CADASTRE_GENERE)) });
 
 /** Un bassin dont toutes les surfaces sont dans les tolérances. */
 function bonnesSurfaces(): SurfacesDuBassin {
   return {
-    parcellesCadastralesHa: [0.05, 0.4, 0.8, 1, 1.2, 3, 20],
+    parcellesCadastralesHa: CADASTRE_GENERE,
     unitesHa: [0.5, 2, 3, 5, 60], // médiane 3 < moyenne 14,1
     proprietesParArchetype: { A1: [0.5, 2, 4], A2: [4, 10, 25], A3: [80, 90], A4: [86] },
     parcellesAmenagementPubliquesHa: [20, 23, 26],
@@ -52,42 +63,59 @@ function bonnesSurfaces(): SurfacesDuBassin {
 
 describe('Contrôles des surfaces (G4, G5)', () => {
   it('un bassin dans les tolérances ne manque aucun contrôle', () => {
-    expect(Calage.surfacesHorsTolerance(bonnesSurfaces())).toEqual([]);
+    expect(Calage.surfacesHorsTolerance(bonnesSurfaces(), reel())).toEqual([]);
   });
 
-  it('une parcelle cadastrale hors de 0,05 à 20 ha est signalée (G4)', () => {
-    const s = { ...bonnesSurfaces(), parcellesCadastralesHa: [...bonnesSurfaces().parcellesCadastralesHa, 21] };
-    expect(Calage.surfacesHorsTolerance(s)).toContain('parcelles_cadastrales_bornes');
+  it('neuf déciles par liste de surfaces, croissants', () => {
+    const d = Calage.deciles(CADASTRE_GENERE);
+    expect(d.length).toBe(9);
+    for (let i = 1; i < 9; i++) expect(d[i]).toBeGreaterThan(d[i - 1]);
   });
 
-  it('une médiane cadastrale hors de 0,7 à 1,5 ha est signalée (G4)', () => {
-    const s = { ...bonnesSurfaces(), parcellesCadastralesHa: [2, 3, 4] };
-    expect(Calage.surfacesHorsTolerance(s)).toContain('parcelles_cadastrales_mediane');
+  it('pas de borne fixe : une parcelle de 25 ha passe si les déciles restent calés (D-0229 C2, D-0240 B8)', () => {
+    const s = { ...bonnesSurfaces(), parcellesCadastralesHa: CADASTRE_GENERE };
+    expect(Calage.surfacesHorsTolerance(s, reel())).toEqual([]);
+  });
+
+  it('un décile réel 15 % au-dessus du généré reste dans la tolérance de 20 %', () => {
+    expect(Calage.surfacesHorsTolerance(bonnesSurfaces(), reel((d) => d.map((x, i) => (i === 8 ? x * 1.15 : x))))).toEqual([]);
+  });
+
+  it('un seul décile hors de ±20 % suffit à signaler le cadastre, même si la médiane est bonne (D-0240 B8)', () => {
+    expect(Calage.surfacesHorsTolerance(bonnesSurfaces(), reel((d) => d.map((x, i) => (i === 8 ? x * 1.5 : x))))).toContain('parcelles_cadastrales_deciles');
+    expect(Calage.surfacesHorsTolerance(bonnesSurfaces(), reel((d) => d.map((x, i) => (i === 0 ? x * 0.7 : x))))).toContain('parcelles_cadastrales_deciles');
+  });
+
+  it('il n’y a plus de contrôle de médiane fixe (D-0240 B8 remplace D-0219 G4)', () => {
+    const s = { ...bonnesSurfaces(), parcellesCadastralesHa: CADASTRE_GENERE.map((x) => x * 3) };
+    const manques = Calage.surfacesHorsTolerance(s, reel());
+    expect(manques).toContain('parcelles_cadastrales_deciles');
+    expect(manques).not.toContain('parcelles_cadastrales_mediane');
   });
 
   it('une unité hors de 0,5 à 60 ha à la préparation est signalée (G5)', () => {
     const s = { ...bonnesSurfaces(), unitesHa: [0.3, 2, 3, 5, 60] };
-    expect(Calage.surfacesHorsTolerance(s)).toContain('unites_bornes');
+    expect(Calage.surfacesHorsTolerance(s, reel())).toContain('unites_bornes');
   });
 
   it('des unités dont la médiane n’est pas sous la moyenne sont signalées : il faut beaucoup de petites et peu de grandes', () => {
     const s = { ...bonnesSurfaces(), unitesHa: [10, 50, 51, 52] }; // médiane 50,5 > moyenne 40,75
-    expect(Calage.surfacesHorsTolerance(s)).toContain('unites_mediane_sous_moyenne');
+    expect(Calage.surfacesHorsTolerance(s, reel())).toContain('unites_mediane_sous_moyenne');
   });
 
   it('A1 hors de 0,5 à 4 ha, A2 hors de 4 à 25 ha sont signalés', () => {
     const s = { ...bonnesSurfaces(), proprietesParArchetype: { ...bonnesSurfaces().proprietesParArchetype, A1: [5], A2: [30] } };
-    expect(Calage.surfacesHorsTolerance(s)).toEqual(expect.arrayContaining(['A1_bornes', 'A2_bornes']));
+    expect(Calage.surfacesHorsTolerance(s, reel())).toEqual(expect.arrayContaining(['A1_bornes', 'A2_bornes']));
   });
 
   it('la moyenne d’A3 et A4 doit rester à ±30 % de 86 ha (60,2 à 111,8)', () => {
     const trop = { ...bonnesSurfaces(), proprietesParArchetype: { ...bonnesSurfaces().proprietesParArchetype, A3: [120, 130], A4: [115] } };
-    expect(Calage.surfacesHorsTolerance(trop)).toContain('A3_A4_moyenne');
+    expect(Calage.surfacesHorsTolerance(trop, reel())).toContain('A3_A4_moyenne');
   });
 
   it('la médiane des parcelles d’aménagement publiques doit rester à ±30 % de 23 ha (16,1 à 29,9)', () => {
     const s = { ...bonnesSurfaces(), parcellesAmenagementPubliquesHa: [10, 12, 14] };
-    expect(Calage.surfacesHorsTolerance(s)).toContain('amenagement_public_mediane');
+    expect(Calage.surfacesHorsTolerance(s, reel())).toContain('amenagement_public_mediane');
   });
 });
 
