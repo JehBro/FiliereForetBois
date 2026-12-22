@@ -53,8 +53,15 @@ function verifierInstant(instantMs: number): void {
   }
 }
 
+// Le cœur du calcul : un instant réel, la date de jeu exacte à cet instant, la vitesse.
+export interface Ancrage {
+  instantDeReferenceMs: number;
+  jourDeReference: number;
+  vitesseCourante: Vitesse;
+}
+
 // Date de jeu exacte, fraction de jour comprise.
-function jourExact(horloge: Horloge, instantMs: number): number {
+export function jourExact(horloge: Ancrage, instantMs: number): number {
   const ecouleMs = instantMs - horloge.instantDeReferenceMs;
   if (ecouleMs < 0) {
     throw new RangeError(`instant réel antérieur au dernier changement de l'horloge : ${instantMs}`);
@@ -64,7 +71,7 @@ function jourExact(horloge: Horloge, instantMs: number): number {
 
 // Nouvelle vitesse à partir d'un instant : on repart de la date atteinte,
 // donc aucune date ne saute (D-0150).
-function changerDeVitesse(horloge: Horloge, instantMs: number, nouvelleVitesse: Vitesse): Horloge {
+export function changerDeVitesse<A extends Ancrage>(horloge: A, instantMs: number, nouvelleVitesse: Vitesse): A {
   return {
     ...horloge,
     instantDeReferenceMs: instantMs,
@@ -112,7 +119,7 @@ export function dateCible(horloge: Horloge, maintenantServeurMs: number): number
   return Math.floor(jourExact(horloge, maintenantServeurMs));
 }
 
-function verifierVitesse(nom: string, vitesse: Vitesse, minimum: number, maximum: number): void {
+export function verifierVitesse(nom: string, vitesse: Vitesse, minimum: number, maximum: number): void {
   if (!Number.isFinite(vitesse) || vitesse < minimum || vitesse > maximum) {
     throw new RangeError(`${nom} refusée : ${vitesse} (attendue entre ${minimum} et ${maximum})`);
   }

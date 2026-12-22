@@ -1,58 +1,112 @@
-// Comptes des joueurs : e-mail et pseudonyme, connexion par lien, sessions.
+// Comptes des joueurs : e-mail et pseudonyme, connexion par lien, sessions, administration.
 //
 // D-0058 : un compte par adresse e-mail, la partie rattachée au compte.
-// D-0062 : pas de mot de passe ; un lien de connexion à usage unique, valable duree_validite_lien.
-// D-0074 : on ne collecte que l'adresse et le pseudonyme ; export et suppression en libre-service.
-// U-0002 : adresse et pseudonyme uniques ; le premier lien vaut confirmation de l'adresse.
-// U-0006 : la session dure duree_session ; la réponse est la même que l'adresse existe ou non.
-// U-0008 : déconnexion d'un appareil, ou de tous.
-// U-0014 : après suppression, l'e-mail est effacé après delai_effacement et le
-// pseudonyme devient « ancien joueur » dans l'historique partagé.
+// D-0062 : pas de mot de passe ; un lien à usage unique, valable duree_validite_lien.
+// D-0074 : on ne garde que l'adresse et le pseudonyme ; export et suppression en libre-service.
+// D-0170 (I-0056 M1 à M10, stories U-0002 à U-0017) : le détail des écrans de compte.
 //
-// Les jetons ne sont jamais stockés en clair : seule leur empreinte l'est.
+// Chaque fonction reçoit l'état et l'heure et rend le nouvel état : le Durable Object
+// ne fait que garder cet état et appeler ces fonctions (tests du lot T6).
+// Les jetons ne sont jamais gardés en clair, seulement leur empreinte (ARCHITECTURE §8.5).
 
-import type { Coffre } from '../coffre';
-import type { Outils } from '../outils';
+import { createHash, randomBytes } from 'node:crypto';
 
 export type Role = 'joueur' | 'administrateur';
-
-export interface Compte {
-  id: string;
-  // null une fois effacée, après la suppression du compte.
-  email: string | null;
-  pseudonyme: string;
-  role: Role;
-  adresseConfirmee: boolean;
-  creeLeMs: number;
-  supprimeLeMs?: number;
-}
+export type IdCompte = string;
 
 export interface ParametresComptes {
-  dureeValiditeLienMs: number;
-  dureeSessionMs: number;
-  delaiEffacementMs: number;
+  dureeValiditeLienMs: number; // duree_validite_lien
+  dureeSessionMs: number; // duree_session
+  limiteLiensParHeure: number; // limite_liens_par_heure, par adresse
+  delaiEffacementMs: number; // delai_effacement
+  versionConditions: string; // version en vigueur des conditions d'utilisation
 }
 
-// Ce que le Worker doit envoyer par e-mail, s'il y a lieu.
-export interface CourrielAEnvoyer {
+export type Motif = 'activation' | 'connexion' | 'confirmation_adresse' | 'avis_changement_adresse';
+
+// Un e-mail que le Worker doit faire partir. Un avis sans lien porte un jeton vide.
+export interface Envoi {
   a: string;
-  type: 'activation' | 'connexion';
   jeton: string;
+  motif: Motif;
 }
 
-interface LienStocke {
-  compte: string;
-  expireLeMs: number;
+interface Compte {
+  id: IdCompte;
+  // null une fois effacée, delai_effacement après la suppression.
+  email: string | null;
+  // null dès la suppression : l'historique affiche alors « ancien joueur ».
+  pseudonyme: string | null;
+  role: Role;
+  suspendu: boolean;
+  // Le premier lien utilisé confirme l'adresse (U-0003, fusionnée dans U-0002).
+  adresseConfirmee: boolean;
+  conditions: { version: string; instant: number };
+  supprimeLe: number | null;
+  // Instants des derniers liens de connexion envoyés (limite_liens_par_heure).
+  liensEnvoyes: number[];
 }
 
-interface SessionStockee {
-  compte: string;
-  expireLeMs: number;
+interface Lien {
+  compte: IdCompte;
+  motif: 'activation' | 'connexion' | 'confirmation_adresse';
+  expireLe: number;
+  nouvelEmail?: string;
 }
 
-const NOM_D_UN_COMPTE_SUPPRIME = 'ancien joueur';
+interface Session {
+  compte: IdCompte;
+  expireLe: number;
+}
 
-export const CODES_D_ERREUR = ['adresse_invalide', 'pseudonyme_invalide', 'pseudonyme_pris', 'confirmation_manquante', 'compte_inconnu'] as const;
+export interface EntreeJournalAdmin {
+  auteur: IdCompte;
+  action: 'suspendre' | 'reactiver';
+  compte: IdCompte;
+  instant: number;
+}
+
+// Un type plutôt qu'une interface : il se range sous un objet JSON quelconque.
+export type EtatComptes = {
+  comptes: Record<IdCompte, Compte>;
+  // Liens et sessions rangés par empreinte de leur jeton.
+  liens: Record<string, Lien>;
+  sessions: Record<string, Session>;
+  journalAdmin: EntreeJournalAdmin[];
+  prochainNumero: number;
+};
+
+export interface Resultat {
+  etat: EtatComptes;
+  reponse: string;
+  envois: Envoi[];
+}
+
+export interface Ouverture {
+  etat: EtatComptes;
+  session: string;
+  compte: IdCompte;
+}
+
+export type FicheAdministrateur = {
+  compte: IdCompte;
+  pseudonyme: string;
+  suspendu: boolean;
+  role: Role;
+  adresseConfirmee: boolean;
+  supprime: boolean;
+};
+
+export const CODES_D_ERREUR = [
+  'conditions_non_acceptees',
+  'adresse_invalide',
+  'adresse_prise',
+  'pseudonyme_invalide',
+  'pseudonyme_pris',
+  'lien_invalide_ou_expire',
+  'compte_inconnu',
+  'reserve_aux_administrateurs',
+] as const;
 export type CodeDErreur = (typeof CODES_D_ERREUR)[number];
 
 // Le message est le code : il traverse ainsi l'appel entre Worker et Durable Object.
@@ -62,150 +116,272 @@ export class ErreurDeCompte extends Error {
   }
 }
 
-export function creerServiceDeComptes(coffre: Coffre, outils: Outils, parametres: ParametresComptes) {
-  async function nouveauLien(compte: string, type: CourrielAEnvoyer['type'], a: string): Promise<CourrielAEnvoyer> {
-    const jeton = outils.jetonAleatoire();
-    const lien: LienStocke = { compte, expireLeMs: outils.maintenantMs() + parametres.dureeValiditeLienMs };
-    await coffre.put(`lien:${await outils.empreinte(jeton)}`, lien);
-    return { a, type, jeton };
-  }
+const NOM_D_UN_COMPTE_SUPPRIME = 'ancien joueur';
+const MS_PAR_HEURE = 3_600_000; // constante : limite_liens_par_heure se compte sur une heure
+const OCTETS_PAR_JETON = 32; // constante : 256 bits d'aléa par jeton
+const LONGUEUR_MAX_PSEUDONYME = 30; // constante : garde-fou d'affichage, pas une règle du jeu
+const FORME_D_UNE_ADRESSE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  async function deconnecterPartout(compte: string): Promise<void> {
-    for (const empreinteSession of (await coffre.get<string[]>(`sessions:${compte}`)) ?? []) {
-      await coffre.delete(`session:${empreinteSession}`);
-    }
-    await coffre.delete(`sessions:${compte}`);
-  }
+// U-0006 : la même réponse, que l'adresse existe ou non.
+const REPONSE_NEUTRE = 'Si cette adresse peut recevoir un lien, il vient de partir.';
+const REPONSE_INSCRIPTION = 'Un lien d\'activation vient de partir vers cette adresse.';
+const REPONSE_CHANGEMENT = 'Un lien de confirmation vient de partir vers la nouvelle adresse.';
 
-  async function compteActif(id: string): Promise<Compte | undefined> {
-    const compte = await coffre.get<Compte>(`compte:${id}`);
-    return compte === undefined || compte.supprimeLeMs !== undefined ? undefined : compte;
-  }
+export function etatVide(): EtatComptes {
+  return { comptes: {}, liens: {}, sessions: {}, journalAdmin: [], prochainNumero: 1 };
+}
 
+// ---------------------------------------------------------------- inscription et connexion
+
+// U-0002, U-0004 : e-mail, pseudonyme et acceptation explicite des conditions.
+export function inscrire(
+  etat: EtatComptes,
+  email: string,
+  pseudonyme: string,
+  conditionsAcceptees: boolean,
+  maintenant: number,
+  p: ParametresComptes,
+): Resultat {
+  if (!conditionsAcceptees) throw new ErreurDeCompte('conditions_non_acceptees');
+  const adresse = normaliserAdresse(email);
+  const nom = pseudonyme.trim();
+  if (nom === '' || nom.length > LONGUEUR_MAX_PSEUDONYME) throw new ErreurDeCompte('pseudonyme_invalide');
+  if (compteParAdresse(etat, adresse) !== null) throw new ErreurDeCompte('adresse_prise');
+  if (Object.values(etat.comptes).some((c) => c.pseudonyme?.toLowerCase() === nom.toLowerCase())) {
+    throw new ErreurDeCompte('pseudonyme_pris');
+  }
+  const id = `compte-${etat.prochainNumero}`;
+  const compte: Compte = {
+    id,
+    email: adresse,
+    pseudonyme: nom,
+    role: 'joueur',
+    suspendu: false,
+    adresseConfirmee: false,
+    conditions: { version: p.versionConditions, instant: maintenant },
+    supprimeLe: null,
+    liensEnvoyes: [],
+  };
+  const avecCompte = { ...etat, comptes: { ...etat.comptes, [id]: compte }, prochainNumero: etat.prochainNumero + 1 };
+  const { etat: nouvelEtat, jeton } = creerLien(avecCompte, { compte: id, motif: 'activation', expireLe: maintenant + p.dureeValiditeLienMs });
+  return { etat: nouvelEtat, reponse: REPONSE_INSCRIPTION, envois: [{ a: adresse, jeton, motif: 'activation' }] };
+}
+
+// U-0006 : rien ne part vers une adresse inconnue, un compte supprimé ou suspendu,
+// ni au-delà de limite_liens_par_heure ; la réponse affichée ne le dit jamais.
+export function demanderLien(etat: EtatComptes, email: string, maintenant: number, p: ParametresComptes): Resultat {
+  const rien: Resultat = { etat, reponse: REPONSE_NEUTRE, envois: [] };
+  const compte = FORME_D_UNE_ADRESSE.test(email.trim()) ? compteParAdresse(etat, normaliserAdresse(email)) : null;
+  if (compte === null || compte.suspendu || compte.email === null) return rien;
+  const recents = compte.liensEnvoyes.filter((instant) => maintenant - instant < MS_PAR_HEURE);
+  if (recents.length >= p.limiteLiensParHeure) return rien;
+  const avecEnvoi = remplacerCompte(etat, { ...compte, liensEnvoyes: [...recents, maintenant] });
+  const { etat: nouvelEtat, jeton } = creerLien(avecEnvoi, { compte: compte.id, motif: 'connexion', expireLe: maintenant + p.dureeValiditeLienMs });
+  return { etat: nouvelEtat, reponse: REPONSE_NEUTRE, envois: [{ a: compte.email, jeton, motif: 'connexion' }] };
+}
+
+// Un lien sert une fois, avant son expiration. Il confirme l'adresse (activation),
+// ou la nouvelle adresse (U-0011), puis ouvre une session sur cet appareil.
+export function utiliserLien(etat: EtatComptes, jeton: string, maintenant: number, p: ParametresComptes): Ouverture {
+  const cle = empreinte(jeton);
+  const lien = etat.liens[cle];
+  if (lien === undefined || maintenant > lien.expireLe) throw new ErreurDeCompte('lien_invalide_ou_expire');
+  const compte = etat.comptes[lien.compte];
+  if (compte === undefined || compte.supprimeLe !== null || compte.suspendu) throw new ErreurDeCompte('lien_invalide_ou_expire');
+
+  const { [cle]: _utilise, ...liensRestants } = etat.liens;
+  let confirme: Compte = { ...compte, adresseConfirmee: true };
+  if (lien.motif === 'confirmation_adresse' && lien.nouvelEmail !== undefined) {
+    if (compteParAdresse(etat, lien.nouvelEmail) !== null) throw new ErreurDeCompte('adresse_prise');
+    confirme = { ...confirme, email: lien.nouvelEmail };
+  }
+  const session = jetonAleatoire();
+  const nouvelEtat: EtatComptes = {
+    ...remplacerCompte({ ...etat, liens: liensRestants }, confirme),
+    sessions: { ...etat.sessions, [empreinte(session)]: { compte: compte.id, expireLe: maintenant + p.dureeSessionMs } },
+  };
+  return { etat: nouvelEtat, session, compte: compte.id };
+}
+
+// p reste dans la signature : la durée est fixée à l'ouverture, mais l'appelant
+// passe toujours les paramètres en vigueur.
+export function compteDeLaSession(etat: EtatComptes, session: string, maintenant: number, p: ParametresComptes): IdCompte | null {
+  void p;
+  const trouvee = etat.sessions[empreinte(session)];
+  if (trouvee === undefined || maintenant > trouvee.expireLe) return null;
+  const compte = etat.comptes[trouvee.compte];
+  if (compte === undefined || compte.supprimeLe !== null || compte.suspendu) return null;
+  return compte.id;
+}
+
+// U-0008 : seule la session de cet appareil est fermée.
+export function deconnecter(etat: EtatComptes, session: string): EtatComptes {
+  const { [empreinte(session)]: _fermee, ...sessions } = etat.sessions;
+  return { ...etat, sessions };
+}
+
+// ---------------------------------------------------------------- conditions d'utilisation (U-0004)
+
+export function doitAccepterLesConditions(etat: EtatComptes, compte: IdCompte, versionEnVigueur: string): boolean {
+  return lireCompte(etat, compte).conditions.version !== versionEnVigueur;
+}
+
+export function accepterLesConditions(etat: EtatComptes, compte: IdCompte, version: string, maintenant: number): EtatComptes {
+  return remplacerCompte(etat, { ...lireCompte(etat, compte), conditions: { version, instant: maintenant } });
+}
+
+export function acceptation(etat: EtatComptes, compte: IdCompte): { version: string; instant: number } {
+  return { ...lireCompte(etat, compte).conditions };
+}
+
+// ---------------------------------------------------------------- adresse, export, suppression
+
+// U-0011, I-0056 M5 : l'adresse ne change qu'une fois la nouvelle confirmée ; l'ancienne est prévenue.
+export function changerDAdresse(etat: EtatComptes, compte: IdCompte, nouvelEmail: string, maintenant: number, p: ParametresComptes): Resultat {
+  const actuel = lireCompte(etat, compte);
+  const adresse = normaliserAdresse(nouvelEmail);
+  if (compteParAdresse(etat, adresse) !== null) throw new ErreurDeCompte('adresse_prise');
+  const { etat: nouvelEtat, jeton } = creerLien(etat, {
+    compte,
+    motif: 'confirmation_adresse',
+    expireLe: maintenant + p.dureeValiditeLienMs,
+    nouvelEmail: adresse,
+  });
+  const envois: Envoi[] = [{ a: adresse, jeton, motif: 'confirmation_adresse' }];
+  if (actuel.email !== null) envois.push({ a: actuel.email, jeton: '', motif: 'avis_changement_adresse' });
+  return { etat: nouvelEtat, reponse: REPONSE_CHANGEMENT, envois };
+}
+
+export function emailDuCompte(etat: EtatComptes, compte: IdCompte): string | null {
+  return etat.comptes[compte]?.email ?? null;
+}
+
+// U-0013 : ce que le jeu garde du joueur, dans un format lisible.
+export function exporter(etat: EtatComptes, compte: IdCompte, partie: unknown, journal: unknown[]) {
+  const c = lireCompte(etat, compte);
+  return { email: c.email ?? '', pseudonyme: c.pseudonyme ?? NOM_D_UN_COMPTE_SUPPRIME, partie, journal };
+}
+
+// U-0014 : le pseudonyme disparaît tout de suite, les sessions et liens aussi ;
+// l'adresse attend delai_effacement (purger).
+export function supprimer(etat: EtatComptes, compte: IdCompte, maintenant: number): EtatComptes {
+  const c = lireCompte(etat, compte);
+  const sansAcces = retirerAccesDuCompte(etat, compte);
+  return remplacerCompte(sansAcces, { ...c, pseudonyme: null, supprimeLe: maintenant, liensEnvoyes: [] });
+}
+
+// Efface les adresses des comptes supprimés depuis delai_effacement, et les liens
+// et sessions échus.
+export function purger(etat: EtatComptes, maintenant: number, p: ParametresComptes): EtatComptes {
+  const comptes: Record<IdCompte, Compte> = {};
+  for (const c of Object.values(etat.comptes)) {
+    const aEffacer = c.supprimeLe !== null && maintenant - c.supprimeLe >= p.delaiEffacementMs;
+    comptes[c.id] = aEffacer ? { ...c, email: null } : c;
+  }
   return {
-    // Si l'adresse a déjà un compte, on envoie un lien de connexion à la place :
-    // la réponse ne révèle pas qu'un compte existe (U-0006).
-    async creerCompte(emailSaisi: string, pseudonymeSaisi: string): Promise<CourrielAEnvoyer> {
-      const email = normaliserEmail(emailSaisi);
-      const pseudonyme = pseudonymeSaisi.trim();
-      if (pseudonyme === '' || pseudonyme.toLowerCase() === NOM_D_UN_COMPTE_SUPPRIME) {
-        throw new ErreurDeCompte('pseudonyme_invalide');
-      }
-      const existant = await coffre.get<string>(`email:${email}`);
-      if (existant !== undefined) return nouveauLien(existant, 'connexion', email);
-      // Pseudonyme unique sans tenir compte des majuscules : « Chene » et « chene » se confondraient à l'écran.
-      if ((await coffre.get<string>(`pseudo:${pseudonyme.toLowerCase()}`)) !== undefined) {
-        throw new ErreurDeCompte('pseudonyme_pris');
-      }
-      const compte: Compte = {
-        id: outils.jetonAleatoire(),
-        email,
-        pseudonyme,
-        role: 'joueur',
-        adresseConfirmee: false,
-        creeLeMs: outils.maintenantMs(),
-      };
-      await coffre.put(`compte:${compte.id}`, compte);
-      await coffre.put(`email:${email}`, compte.id);
-      await coffre.put(`pseudo:${pseudonyme.toLowerCase()}`, compte.id);
-      return nouveauLien(compte.id, 'activation', email);
-    },
-
-    // Rend un courriel à envoyer seulement si l'adresse a un compte ; le Worker
-    // répond la même chose dans les deux cas (U-0006).
-    async demanderConnexion(emailSaisi: string): Promise<CourrielAEnvoyer | null> {
-      const email = normaliserEmail(emailSaisi);
-      const id = await coffre.get<string>(`email:${email}`);
-      if (id === undefined || (await compteActif(id)) === undefined) return null;
-      return nouveauLien(id, 'connexion', email);
-    },
-
-    // Usage unique : le lien est effacé dès qu'il sert, même s'il a expiré.
-    async utiliserLien(jeton: string): Promise<{ jetonDeSession: string; compte: Compte } | null> {
-      const cle = `lien:${await outils.empreinte(jeton)}`;
-      const lien = await coffre.get<LienStocke>(cle);
-      if (lien === undefined) return null;
-      await coffre.delete(cle);
-      if (outils.maintenantMs() > lien.expireLeMs) return null;
-      const compte = await compteActif(lien.compte);
-      if (compte === undefined) return null;
-      const confirme: Compte = { ...compte, adresseConfirmee: true };
-      await coffre.put(`compte:${compte.id}`, confirme);
-      const jetonDeSession = outils.jetonAleatoire();
-      const empreinteSession = await outils.empreinte(jetonDeSession);
-      const session: SessionStockee = { compte: compte.id, expireLeMs: outils.maintenantMs() + parametres.dureeSessionMs };
-      await coffre.put(`session:${empreinteSession}`, session);
-      const sessions = (await coffre.get<string[]>(`sessions:${compte.id}`)) ?? [];
-      await coffre.put(`sessions:${compte.id}`, [...sessions, empreinteSession]);
-      return { jetonDeSession, compte: confirme };
-    },
-
-    async compteDeLaSession(jetonDeSession: string): Promise<Compte | null> {
-      const session = await coffre.get<SessionStockee>(`session:${await outils.empreinte(jetonDeSession)}`);
-      if (session === undefined || outils.maintenantMs() > session.expireLeMs) return null;
-      return (await compteActif(session.compte)) ?? null;
-    },
-
-    async deconnecter(jetonDeSession: string): Promise<void> {
-      await coffre.delete(`session:${await outils.empreinte(jetonDeSession)}`);
-    },
-
-    deconnecterPartout,
-
-    // U-0013 : la partie et le journal s'ajoutent à l'export côté partie.
-    async exporter(id: string): Promise<{ email: string | null; pseudonyme: string; creeLeMs: number }> {
-      const compte = await compteActif(id);
-      if (compte === undefined) throw new ErreurDeCompte('compte_inconnu');
-      return { email: compte.email, pseudonyme: compte.pseudonyme, creeLeMs: compte.creeLeMs };
-    },
-
-    // L'adresse est libérée tout de suite (elle peut servir à un nouveau compte),
-    // mais n'est effacée du compte supprimé qu'après delai_effacement.
-    async supprimerCompte(id: string, confirmation: boolean): Promise<void> {
-      if (!confirmation) throw new ErreurDeCompte('confirmation_manquante');
-      const compte = await compteActif(id);
-      if (compte === undefined) throw new ErreurDeCompte('compte_inconnu');
-      await deconnecterPartout(id);
-      if (compte.email !== null) await coffre.delete(`email:${compte.email}`);
-      await coffre.delete(`pseudo:${compte.pseudonyme.toLowerCase()}`);
-      await coffre.put(`compte:${id}`, { ...compte, supprimeLeMs: outils.maintenantMs() });
-      const aEffacer = (await coffre.get<string[]>('comptes_a_effacer')) ?? [];
-      await coffre.put('comptes_a_effacer', [...aEffacer, id]);
-    },
-
-    // À appeler régulièrement : efface l'adresse des comptes supprimés depuis delai_effacement.
-    async effacerLesAdressesEchues(): Promise<number> {
-      const aEffacer = (await coffre.get<string[]>('comptes_a_effacer')) ?? [];
-      const restants: string[] = [];
-      let effaces = 0;
-      for (const id of aEffacer) {
-        const compte = await coffre.get<Compte>(`compte:${id}`);
-        if (compte === undefined || compte.supprimeLeMs === undefined) continue;
-        if (outils.maintenantMs() - compte.supprimeLeMs < parametres.delaiEffacementMs) {
-          restants.push(id);
-          continue;
-        }
-        await coffre.put(`compte:${id}`, { ...compte, email: null });
-        effaces += 1;
-      }
-      await coffre.put('comptes_a_effacer', restants);
-      return effaces;
-    },
-
-    // Nom affiché dans l'historique partagé (marché, contrats).
-    async nomAffiche(id: string): Promise<string> {
-      const compte = await coffre.get<Compte>(`compte:${id}`);
-      if (compte === undefined || compte.supprimeLeMs !== undefined) return NOM_D_UN_COMPTE_SUPPRIME;
-      return compte.pseudonyme;
-    },
+    ...etat,
+    comptes,
+    liens: garderLesValables(etat.liens, maintenant),
+    sessions: garderLesValables(etat.sessions, maintenant),
   };
 }
 
-export type ServiceDeComptes = ReturnType<typeof creerServiceDeComptes>;
+export function nomAffiche(etat: EtatComptes, compte: IdCompte): string {
+  return etat.comptes[compte]?.pseudonyme ?? NOM_D_UN_COMPTE_SUPPRIME;
+}
 
-function normaliserEmail(saisie: string): string {
-  const email = saisie.trim().toLowerCase();
-  // Contrôle de forme minimal : la vraie vérification est le lien reçu (U-0002).
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErreurDeCompte('adresse_invalide');
-  return email;
+// ---------------------------------------------------------------- rôles et administration (U-0015, U-0016)
+
+export function role(etat: EtatComptes, compte: IdCompte): Role {
+  return lireCompte(etat, compte).role;
+}
+
+// Appelée par le serveur pour les comptes désignés dans sa configuration, jamais depuis le navigateur.
+export function nommerAdministrateur(etat: EtatComptes, compte: IdCompte): EtatComptes {
+  return remplacerCompte(etat, { ...lireCompte(etat, compte), role: 'administrateur' });
+}
+
+export function suspendre(etat: EtatComptes, auteur: IdCompte, compte: IdCompte, maintenant: number): EtatComptes {
+  verifierAdministrateur(etat, auteur);
+  const suspendu = remplacerCompte(retirerAccesDuCompte(etat, compte), { ...lireCompte(etat, compte), suspendu: true });
+  return journaliser(suspendu, { auteur, action: 'suspendre', compte, instant: maintenant });
+}
+
+export function reactiver(etat: EtatComptes, auteur: IdCompte, compte: IdCompte, maintenant: number): EtatComptes {
+  verifierAdministrateur(etat, auteur);
+  const reactive = remplacerCompte(etat, { ...lireCompte(etat, compte), suspendu: false });
+  return journaliser(reactive, { auteur, action: 'reactiver', compte, instant: maintenant });
+}
+
+// L'administrateur ne voit ni lien ni session : l'état n'en garde que l'empreinte.
+export function ficheAdministrateur(etat: EtatComptes, auteur: IdCompte, compte: IdCompte): FicheAdministrateur {
+  verifierAdministrateur(etat, auteur);
+  const c = lireCompte(etat, compte);
+  return {
+    compte: c.id,
+    pseudonyme: c.pseudonyme ?? NOM_D_UN_COMPTE_SUPPRIME,
+    suspendu: c.suspendu,
+    role: c.role,
+    adresseConfirmee: c.adresseConfirmee,
+    supprime: c.supprimeLe !== null,
+  };
+}
+
+export function journalAdministrateur(etat: EtatComptes): EntreeJournalAdmin[] {
+  return [...etat.journalAdmin];
+}
+
+// ---------------------------------------------------------------- outils internes
+
+function normaliserAdresse(email: string): string {
+  const adresse = email.trim().toLowerCase();
+  if (!FORME_D_UNE_ADRESSE.test(adresse)) throw new ErreurDeCompte('adresse_invalide');
+  return adresse;
+}
+
+// Compte actif ou en attente qui porte cette adresse ; un compte supprimé ne la retient plus.
+function compteParAdresse(etat: EtatComptes, adresse: string): Compte | null {
+  return Object.values(etat.comptes).find((c) => c.email === adresse && c.supprimeLe === null) ?? null;
+}
+
+function lireCompte(etat: EtatComptes, compte: IdCompte): Compte {
+  const trouve = etat.comptes[compte];
+  if (trouve === undefined) throw new ErreurDeCompte('compte_inconnu');
+  return trouve;
+}
+
+function remplacerCompte(etat: EtatComptes, compte: Compte): EtatComptes {
+  return { ...etat, comptes: { ...etat.comptes, [compte.id]: compte } };
+}
+
+function verifierAdministrateur(etat: EtatComptes, auteur: IdCompte): void {
+  if (etat.comptes[auteur]?.role !== 'administrateur') throw new ErreurDeCompte('reserve_aux_administrateurs');
+}
+
+function journaliser(etat: EtatComptes, entree: EntreeJournalAdmin): EtatComptes {
+  return { ...etat, journalAdmin: [...etat.journalAdmin, entree] };
+}
+
+function creerLien(etat: EtatComptes, lien: Lien): { etat: EtatComptes; jeton: string } {
+  const jeton = jetonAleatoire();
+  return { etat: { ...etat, liens: { ...etat.liens, [empreinte(jeton)]: lien } }, jeton };
+}
+
+function retirerAccesDuCompte(etat: EtatComptes, compte: IdCompte): EtatComptes {
+  const autres = <T extends { compte: IdCompte }>(table: Record<string, T>) =>
+    Object.fromEntries(Object.entries(table).filter(([, valeur]) => valeur.compte !== compte));
+  return { ...etat, liens: autres(etat.liens), sessions: autres(etat.sessions) };
+}
+
+function garderLesValables<T extends { expireLe: number }>(table: Record<string, T>, maintenant: number): Record<string, T> {
+  return Object.fromEntries(Object.entries(table).filter(([, valeur]) => maintenant <= valeur.expireLe));
+}
+
+// Le serveur a droit à l'aléa de la plateforme (le noyau, non : D-0136).
+function jetonAleatoire(): string {
+  return randomBytes(OCTETS_PAR_JETON).toString('hex');
+}
+
+function empreinte(jeton: string): string {
+  return createHash('sha256').update(jeton).digest('hex');
 }
