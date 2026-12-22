@@ -5,6 +5,7 @@
  */
 import type {
   ModuleBancB4,
+  ModuleBoisBrule,
   ModuleClients,
   ModuleComptesDuBot,
   ModuleDecider,
@@ -15,6 +16,7 @@ import type {
   ModuleMoule,
   ModuleProduction,
   ModuleRejouerLePasse,
+  ModuleScenarios,
   ModuleSeanceBot,
 } from './contrat';
 import * as moule from '../../../noyau/src/bots/moule';
@@ -29,6 +31,8 @@ import * as decider from '../../../noyau/src/bots/decider';
 import * as rejouerLePasse from '../../../noyau/src/bancs/rejouer-le-passe';
 import * as joueursScriptes from '../../../noyau/src/bancs/joueurs-scriptes';
 import * as bancB4 from '../../../noyau/src/bancs/banc-b4';
+import * as scenarios from '../../../noyau/src/scenarios/scenarios';
+import * as boisBrule from '../../../noyau/src/supply/bois-brule';
 
 export const Moule: ModuleMoule = moule;
 export const Limites: ModuleLimites = limites;
@@ -42,3 +46,5 @@ export const RejouerLePasse: ModuleRejouerLePasse = rejouerLePasse;
 export const JoueursScriptes: ModuleJoueursScriptes = joueursScriptes;
 export const BancB4: ModuleBancB4 = bancB4;
 export const Decider: ModuleDecider = decider;
+export const Scenarios: ModuleScenarios = scenarios;
+export const BoisBrule: ModuleBoisBrule = boisBrule;
