@@ -52,3 +52,19 @@ jobs:
         working-directory: tests/foret
       - run: npm test
         working-directory: tests/foret
+
+  tests-du-registre-recolte-supply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: tests/recolte-supply
+      - run: npm run verifier-types
+        working-directory: tests/recolte-supply
+      # 17 tests attendent les remontées R-7 et R-8 : seuls ceux-là peuvent être rouges.
+      - run: node ci/verifier-rouges-attendus.mjs tests/recolte-supply tests/recolte-supply/rouges-attendus.txt
