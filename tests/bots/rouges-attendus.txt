@@ -1,4 +1,0 @@
-# Tests du lot T5 qui attendent une remontée (REMONTEES.md).
-# R-11 : loi du tirage du caractère dans sa plage.
-caractère et urgence [D-0184] le caractère est tiré dans la plage du type
-caractère et urgence [D-0184] le tirage est reproductible : même graine, même population [D-0136]

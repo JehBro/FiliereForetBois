@@ -37,13 +37,8 @@ export const Exploitation: ModuleExploitation = exploitation;
 export const Hiver: ModuleHiver = hiver;
 export const Estimation: ModuleEstimation = estimation;
 
-/**
- * Deux valeurs que le contrat de test ne passe pas :
- * - plancher_coloration, décidé à Q3 par D-0206 J2 ;
- * - l'écart-type du facteur en cloche de la vitesse (D-0206 L2), sans valeur dans le
- *   registre (remontée R-10) : VALEUR DE TEST, qui ne sert qu'à rendre les vitesses différentes.
- */
-const COMPLEMENTS_DE_DEGRADATION = { plancherColoration: 'Q3' as const, ecartTypeVitesse: 0.1 };
+/** Valeur que le contrat de test ne passe pas : plancher_coloration, décidé à Q3 par D-0206 J2. */
+const COMPLEMENTS_DE_DEGRADATION = { plancherColoration: 'Q3' as const };
 
 export const Stocks: ModuleStocks = {
   deplacer: stocks.deplacer,

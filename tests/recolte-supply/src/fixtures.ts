@@ -124,6 +124,7 @@ export const DEGRADATION_DE_TEST: ParametresDegradation = {
   },
   facteurChaleur: CHALEUR_DE_TEST,
   effetAttaque: 4,
+  ecartVitesse: 0.25,
   seuilsColoration: [5, 20, 50],
   seuilsPourriture: [2, 5, 10],
   dureeSuspensionArroseJours: 1460,

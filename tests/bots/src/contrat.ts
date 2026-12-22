@@ -51,7 +51,7 @@ export interface ModuleMoule {
   repondre(cote: Cote, position: Position, offre: Centimes): Reponse;
   /** indice × (1 ± ecartEspoir), au-dessus pour le vendeur, en dessous pour l'acheteur ; sans indice, depuis le prix de départ réel. */
   espoir(cote: Cote, indice: Centimes | null, prixDeDepart: Centimes, ecartEspoir: number): Centimes;
-  /** Caractère tiré à la création dans la plage du type. */
+  /** Caractère tiré à la création dans la plage du type, uniformément sur le logarithme (D-0208 N3). */
   caractereALaCreation(caractereMin: number, caractereMax: number, tirage: Tirage): number;
   /** On retient la plus forte des urgences, ramenée entre 0 et 1. */
   urgenceRetenue(urgences: number[]): number;

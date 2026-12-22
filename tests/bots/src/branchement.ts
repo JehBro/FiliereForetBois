@@ -22,13 +22,7 @@ import * as coupes from '../../../noyau/src/bots/coupes';
 import * as production from '../../../noyau/src/bots/production';
 import * as comptes from '../../../noyau/src/bots/comptes';
 
-// La loi du tirage du caractère dans sa plage attend la remontée R-11.
-export const Moule: ModuleMoule = {
-  ...moule,
-  caractereALaCreation() {
-    throw new Error('bots.moule.caractereALaCreation : pas encore construit (remontée R-11)');
-  },
-};
+export const Moule: ModuleMoule = moule;
 export const Limites: ModuleLimites = limites;
 export const SeanceBot: ModuleSeanceBot = seance;
 export const Clients: ModuleClients = clients;

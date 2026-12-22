@@ -3,6 +3,8 @@
 name = "foretbois"
 main = "src/worker.ts"
 compatibility_date = "2026-12-01"
+# node:crypto (empreinte SHA-256 et aléa des jetons, en appel direct).
+compatibility_flags = ["nodejs_compat"]
 
 [[durable_objects.bindings]]
 name = "COMPTES"

@@ -1,133 +1,67 @@
 import { describe, expect, it } from 'vitest';
-import { coffreEnMemoire } from '../coffre';
-import type { Outils } from '../outils';
-import { creerServiceDeComptes } from './comptes';
+import * as comptes from './comptes';
 
-const PARAMETRES = { dureeValiditeLienMs: 15 * 60_000, dureeSessionMs: 30 * 86_400_000, delaiEffacementMs: 30 * 86_400_000 };
+const MINUTE = 60_000;
+const JOUR = 86_400_000;
+const P: comptes.ParametresComptes = {
+  dureeValiditeLienMs: 15 * MINUTE,
+  dureeSessionMs: 30 * JOUR,
+  limiteLiensParHeure: 3,
+  delaiEffacementMs: 30 * JOUR,
+  versionConditions: 'v1',
+};
 
-function banc() {
-  let maintenant = 1_000_000;
-  let compteur = 0;
-  const outils: Outils = {
-    maintenantMs: () => maintenant,
-    jetonAleatoire: () => `jeton-${++compteur}`,
-    empreinte: async (texte) => `empreinte(${texte})`,
-  };
-  const coffre = coffreEnMemoire();
-  return {
-    service: creerServiceDeComptes(coffre, outils, PARAMETRES),
-    coffre,
-    avancer: (ms: number) => {
-      maintenant += ms;
-    },
-  };
+function inscrit(email = 'jeanne@exemple.fr', pseudonyme = 'Jeanne') {
+  const r = comptes.inscrire(comptes.etatVide(), email, pseudonyme, true, 0, P);
+  return { ...comptes.utiliserLien(r.etat, r.envois[0].jeton, MINUTE, P), envois: r.envois };
 }
 
-describe('créer un compte [U-0002, D-0062, D-0074]', () => {
-  it('envoie un lien d\'activation, et le premier lien confirme l\'adresse', async () => {
-    const { service } = banc();
-    const courriel = await service.creerCompte(' Jeanne@Exemple.fr ', 'Jeanne');
-    expect(courriel).toMatchObject({ a: 'jeanne@exemple.fr', type: 'activation' });
-    const connexion = await service.utiliserLien(courriel.jeton);
-    expect(connexion?.compte.adresseConfirmee).toBe(true);
+describe('comptes : cas limites', () => {
+  it('l\'adresse est rangée sans espaces ni majuscules, et une adresse mal formée est refusée', () => {
+    const r = comptes.inscrire(comptes.etatVide(), ' Jeanne@Exemple.FR ', 'Jeanne', true, 0, P);
+    expect(r.envois[0].a).toBe('jeanne@exemple.fr');
+    expect(() => comptes.inscrire(comptes.etatVide(), 'pas-une-adresse', 'Jeanne', true, 0, P)).toThrow('adresse_invalide');
   });
 
-  it('une adresse déjà inscrite reçoit un lien de connexion, sans second compte', async () => {
-    const { service } = banc();
-    await service.creerCompte('jeanne@exemple.fr', 'Jeanne');
-    const second = await service.creerCompte('jeanne@exemple.fr', 'Autre');
-    expect(second.type).toBe('connexion');
-    const connexion = await service.utiliserLien(second.jeton);
-    expect(connexion?.compte.pseudonyme).toBe('Jeanne');
+  it('le pseudonyme est unique sans tenir compte des majuscules, et ne peut être vide', () => {
+    const { etat } = inscrit();
+    expect(() => comptes.inscrire(etat, 'autre@exemple.fr', 'JEANNE', true, 0, P)).toThrow('pseudonyme_pris');
+    expect(() => comptes.inscrire(etat, 'autre@exemple.fr', '  ', true, 0, P)).toThrow('pseudonyme_invalide');
   });
 
-  it('le pseudonyme est unique, sans tenir compte des majuscules', async () => {
-    const { service } = banc();
-    await service.creerCompte('a@exemple.fr', 'Chene');
-    await expect(service.creerCompte('b@exemple.fr', 'chene')).rejects.toThrow('pseudonyme_pris');
+  it('un lien utilisé pile à son expiration passe encore', () => {
+    const r = comptes.inscrire(comptes.etatVide(), 'jeanne@exemple.fr', 'Jeanne', true, 0, P);
+    expect(() => comptes.utiliserLien(r.etat, r.envois[0].jeton, 15 * MINUTE, P)).not.toThrow();
   });
 
-  it('refuse une adresse mal formée', async () => {
-    await expect(banc().service.creerCompte('pas-une-adresse', 'X')).rejects.toThrow('adresse_invalide');
+  it('un compte suspendu perd ses sessions et ne reçoit plus de lien', () => {
+    const jeanne = inscrit();
+    const inscription = comptes.inscrire(jeanne.etat, 'admin@exemple.fr', 'Admin', true, 0, P);
+    const admin = comptes.utiliserLien(inscription.etat, inscription.envois[0].jeton, MINUTE, P);
+    const etat = comptes.suspendre(comptes.nommerAdministrateur(admin.etat, admin.compte), admin.compte, jeanne.compte, JOUR);
+    expect(comptes.compteDeLaSession(etat, jeanne.session, JOUR, P)).toBeNull();
+    expect(comptes.demanderLien(etat, 'jeanne@exemple.fr', JOUR, P).envois).toEqual([]);
   });
 
-  it('ne stocke jamais un jeton en clair', async () => {
-    const { service, coffre } = banc();
-    const courriel = await service.creerCompte('a@exemple.fr', 'A');
-    expect(await coffre.get(`lien:${courriel.jeton}`)).toBeUndefined();
-  });
-});
-
-describe('se connecter [U-0006, D-0062]', () => {
-  it('une adresse inconnue ne reçoit rien', async () => {
-    expect(await banc().service.demanderConnexion('inconnu@exemple.fr')).toBeNull();
+  it('une adresse déjà prise par un autre compte ne peut pas être demandée', () => {
+    const jeanne = inscrit();
+    const r = comptes.inscrire(jeanne.etat, 'paul@exemple.fr', 'Paul', true, 0, P);
+    expect(() => comptes.changerDAdresse(r.etat, jeanne.compte, 'paul@exemple.fr', MINUTE, P)).toThrow('adresse_prise');
   });
 
-  it('le lien ne sert qu\'une fois', async () => {
-    const { service } = banc();
-    const { jeton } = await service.creerCompte('a@exemple.fr', 'A');
-    expect(await service.utiliserLien(jeton)).not.toBeNull();
-    expect(await service.utiliserLien(jeton)).toBeNull();
+  it('après suppression, la même adresse peut ouvrir un nouveau compte', () => {
+    const jeanne = inscrit();
+    const etat = comptes.supprimer(jeanne.etat, jeanne.compte, JOUR);
+    expect(() => comptes.inscrire(etat, 'jeanne@exemple.fr', 'Jeanne2', true, JOUR, P)).not.toThrow();
   });
 
-  it('le lien expire après duree_validite_lien', async () => {
-    const b = banc();
-    const { jeton } = await b.service.creerCompte('a@exemple.fr', 'A');
-    b.avancer(PARAMETRES.dureeValiditeLienMs + 1);
-    expect(await b.service.utiliserLien(jeton)).toBeNull();
+  it('purger retire les liens et sessions échus', () => {
+    const jeanne = inscrit();
+    const purge = comptes.purger(jeanne.etat, 31 * JOUR, P);
+    expect(Object.keys(purge.sessions)).toHaveLength(0);
   });
 
-  it('la session dure duree_session', async () => {
-    const b = banc();
-    const { jeton } = await b.service.creerCompte('a@exemple.fr', 'A');
-    const { jetonDeSession } = (await b.service.utiliserLien(jeton))!;
-    expect((await b.service.compteDeLaSession(jetonDeSession))?.pseudonyme).toBe('A');
-    b.avancer(PARAMETRES.dureeSessionMs + 1);
-    expect(await b.service.compteDeLaSession(jetonDeSession)).toBeNull();
-  });
-});
-
-describe('se déconnecter [U-0008]', () => {
-  it('d\'un appareil, ou de tous', async () => {
-    const { service } = banc();
-    const lien1 = await service.creerCompte('a@exemple.fr', 'A');
-    const s1 = (await service.utiliserLien(lien1.jeton))!;
-    const s2 = (await service.utiliserLien((await service.demanderConnexion('a@exemple.fr'))!.jeton))!;
-    const s3 = (await service.utiliserLien((await service.demanderConnexion('a@exemple.fr'))!.jeton))!;
-    await service.deconnecter(s1.jetonDeSession);
-    expect(await service.compteDeLaSession(s1.jetonDeSession)).toBeNull();
-    expect(await service.compteDeLaSession(s2.jetonDeSession)).not.toBeNull();
-    await service.deconnecterPartout(s1.compte.id);
-    expect(await service.compteDeLaSession(s2.jetonDeSession)).toBeNull();
-    expect(await service.compteDeLaSession(s3.jetonDeSession)).toBeNull();
-  });
-});
-
-describe('exporter et supprimer [U-0013, U-0014, D-0074]', () => {
-  it('l\'export contient l\'adresse et le pseudonyme', async () => {
-    const { service } = banc();
-    const { jeton } = await service.creerCompte('a@exemple.fr', 'A');
-    const { compte } = (await service.utiliserLien(jeton))!;
-    expect(await service.exporter(compte.id)).toMatchObject({ email: 'a@exemple.fr', pseudonyme: 'A' });
-  });
-
-  it('la suppression demande une confirmation', async () => {
-    const { service } = banc();
-    const { jeton } = await service.creerCompte('a@exemple.fr', 'A');
-    const { compte } = (await service.utiliserLien(jeton))!;
-    await expect(service.supprimerCompte(compte.id, false)).rejects.toThrow('confirmation_manquante');
-  });
-
-  it('après suppression : sessions coupées, « ancien joueur », adresse effacée après le délai', async () => {
-    const b = banc();
-    const { jeton } = await b.service.creerCompte('a@exemple.fr', 'A');
-    const { compte, jetonDeSession } = (await b.service.utiliserLien(jeton))!;
-    await b.service.supprimerCompte(compte.id, true);
-    expect(await b.service.compteDeLaSession(jetonDeSession)).toBeNull();
-    expect(await b.service.nomAffiche(compte.id)).toBe('ancien joueur');
-    expect(await b.service.effacerLesAdressesEchues()).toBe(0);
-    b.avancer(PARAMETRES.delaiEffacementMs);
-    expect(await b.service.effacerLesAdressesEchues()).toBe(1);
-    expect((await b.coffre.get<{ email: string | null }>(`compte:${compte.id}`))?.email).toBeNull();
+  it('un compte inconnu est signalé', () => {
+    expect(() => comptes.role(comptes.etatVide(), 'compte-99')).toThrow('compte_inconnu');
   });
 });
