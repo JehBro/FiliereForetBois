@@ -62,6 +62,16 @@ function dernierePhoto(sauvegarde: Sauvegarde): Photo {
   return photoDeDepart(sauvegarde, Number.MAX_SAFE_INTEGER);
 }
 
+// Sauvegarde d'une nouvelle partie : une première photo de l'état de départ, journal vide.
+export function nouvelleSauvegarde(etatDeDepart: EtatPartie, parametres: Parametres, versionRegles: string): Sauvegarde {
+  return { photos: [photographier(etatDeDepart, parametres.version, versionRegles)], journalDesCommandes: [] };
+}
+
+// Jour atteint par la partie : celui de sa dernière photo (D-0119).
+export function jourAtteint(sauvegarde: Sauvegarde): number {
+  return dernierePhoto(sauvegarde).jourDeJeu;
+}
+
 // Prochain jour de photo régulière strictement après ce jour.
 function prochainJourDePhoto(jour: number, intervallePhoto: number): number {
   return (Math.floor(jour / intervallePhoto) + 1) * intervallePhoto;

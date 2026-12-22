@@ -1,0 +1,18 @@
+# Configuration Cloudflare du serveur (D-0057). Rien n'est mis en ligne sans l'accord du fondateur.
+# Les secrets (BREVO_CLE_API) se posent avec « wrangler secret put », jamais dans ce fichier.
+name = "foretbois"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "COMPTES"
+class_name = "Comptes"
+
+[[durable_objects.bindings]]
+name = "PARTIES"
+class_name = "Partie"
+
+# Durable Objects à base SQLite, ceux de l'offre gratuite.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Comptes", "Partie"]
