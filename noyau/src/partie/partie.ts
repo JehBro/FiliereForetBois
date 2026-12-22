@@ -91,15 +91,10 @@ export function jouer(
     throw new RangeError(`paramètre « intervalle_photo » : au moins un jour attendu, reçu ${intervallePhoto}`);
   }
   const depart = dernierePhoto(sauvegarde);
-  // Une commande datée d'un jour déjà calculé ne pourrait plus s'appliquer
-  // sans recalculer le passé : on la refuse plutôt que de la perdre.
-  for (const commande of nouvellesCommandes) {
-    if (commande.jourDeJeu < depart.jourDeJeu) {
-      throw new Error(`commande ${commande.id} refusée : datée du jour ${commande.jourDeJeu}, déjà calculé`);
-    }
-  }
-
-  const journalDesCommandes = [...sauvegarde.journalDesCommandes, ...nouvellesCommandes];
+  // D-0228 S2 : une commande datée d'un jour déjà calculé est refusée ; elle n'entre
+  // pas au journal et l'état n'en tient pas compte. Son motif se lit avec recevoir.
+  const acceptees = nouvellesCommandes.filter((commande) => recevoir(sauvegarde, commande, false).acceptee);
+  const journalDesCommandes = [...sauvegarde.journalDesCommandes, ...acceptees];
   const photos = [...sauvegarde.photos];
   let etat = depart.etat;
   while (etat.jourCourant < dateCible) {
@@ -108,6 +103,21 @@ export function jouer(
     photos.push(photographier(etat, parametres.version, depart.versionRegles));
   }
   return { photos, journalDesCommandes };
+}
+
+// D-0228 S2 : une commande datée d'avant le dernier jour calculé ne pourrait plus
+// s'appliquer sans recalculer le passé : elle est refusée avec son motif. Au rejeu d'un
+// journal (mode test, recalcul d'un feedback), elle s'exécute à sa date d'origine.
+export function recevoir(
+  sauvegarde: Sauvegarde,
+  commande: CommandeDatee,
+  rejeu: boolean,
+): { acceptee: true } | { acceptee: false; motif: string } {
+  const dernierJourCalcule = jourAtteint(sauvegarde);
+  if (!rejeu && commande.jourDeJeu < dernierJourCalcule) {
+    return { acceptee: false, motif: `commande ${commande.id} datée du jour ${commande.jourDeJeu}, déjà calculé (partie au jour ${dernierJourCalcule})` };
+  }
+  return { acceptee: true };
 }
 
 // Recharge la dernière photo au plus tard à cette date et rejoue les commandes.

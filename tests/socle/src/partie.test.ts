@@ -112,3 +112,28 @@ describe('nouvelle version des règles ou des paramètres [D-0140]', () => {
     expect(etatMigre.migree).toBe(true);
   });
 });
+
+describe('commande datée d\'un jour déjà calculé [D-0228 S2]', () => {
+  const jusquA100 = () => Partie.jouer(modules, sauvegardeNeuve(), [], 100, parametres);
+
+  it('elle est refusée, avec son motif', () => {
+    const r = Partie.recevoir(jusquA100(), commandeVider(1, 40), false);
+    expect(r.acceptee).toBe(false);
+    if (!r.acceptee) expect(r.motif.length).toBeGreaterThan(0);
+  });
+
+  it('une commande datée après le dernier jour calculé est acceptée', () => {
+    expect(Partie.recevoir(jusquA100(), commandeVider(1, 150), false)).toEqual({ acceptee: true });
+  });
+
+  it('au rejeu d\'un journal, elle est acceptée à sa date d\'origine', () => {
+    expect(Partie.recevoir(jusquA100(), commandeVider(1, 40), true)).toEqual({ acceptee: true });
+  });
+
+  it('jouer ne garde pas une commande refusée, et l\'état n\'en tient pas compte', () => {
+    const avec = Partie.jouer(modules, jusquA100(), [commandeVider(1, 40)], 200, parametres);
+    const sans = Partie.jouer(modules, jusquA100(), [], 200, parametres);
+    expect(avec.journalDesCommandes).not.toContainEqual(commandeVider(1, 40));
+    expect(avec.photos.at(-1)?.empreinte).toBe(sans.photos.at(-1)?.empreinte);
+  });
+});
