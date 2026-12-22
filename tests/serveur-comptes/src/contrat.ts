@@ -215,3 +215,124 @@ export interface ModuleModeTest {
   /** Crée un monde d'essai : réservé aux administrateurs. */
   creerMondeDEssai(role: Role): MondeDeJeu;
 }
+
+// ---------------------------------------------------------------- feedback localisé (D-0209, D-0210, I-0071)
+
+export type CategorieRetour = 'bug' | 'incomprehension' | 'realisme_metier' | 'idee';
+
+/** Où se trouvait le joueur, enregistré automatiquement (D-0209 R1). */
+export interface Localisation {
+  vue: string;
+  objetSelectionne: string | null;
+  dateDeJeu: number;
+  versionRegles: string;
+  zoom: number;
+  positionCarte: { x: number; y: number };
+}
+
+/** Profondeur complète, par référence : de quoi recalculer l'état à l'identique (D-0210 S1). */
+export interface ReferenceEtat {
+  jourCalcule: number;
+  jourPhoto: number;
+  /** Nombre de commandes du journal prises en compte à cet instant. */
+  positionJournal: number;
+}
+
+/** Instantané : la référence plus un extrait lisible, limité à ce que le joueur voit (D-0210 S2). */
+export interface Instantane<V> {
+  reference: ReferenceEtat;
+  extrait: V;
+}
+
+export interface Image {
+  source: 'capture_fenetre' | 'televersement';
+  octets: number;
+  donnees: string;
+}
+
+export interface Depot {
+  compte: IdCompte;
+  pseudonyme: string;
+  groupes: string[];
+  localisation: Localisation;
+  categorie: CategorieRetour;
+  texte: string;
+  image: Image | null;
+  instantane: Instantane<unknown>;
+}
+
+export interface ParametresRetours {
+  tailleMaxCaptureOctets: number; // `taille_max_capture`, 300 Ko (D-0209 R2)
+  retoursMaxParJour: number; // `retours_max_par_jour`, par compte
+  dureeConservationRetoursMs: number; // `duree_conservation_retours`, 12 mois (R9)
+}
+
+/** Qui peut faire un feedback, et dans quelles vues (D-0209 R5 remplacée). */
+export type Cible = { compte: IdCompte } | { groupe: string };
+
+export interface RetourExporte {
+  id: string;
+  pseudonyme: string;
+  categorie: CategorieRetour;
+  texte: string;
+  localisation: Localisation;
+  extrait: unknown;
+  avecImage: boolean;
+}
+
+export interface EtatRetours {
+  [cle: string]: unknown;
+}
+
+export interface ModuleRetours {
+  etatVide(): EtatRetours;
+  /** Réservé aux administrateurs : ouvre le bouton à un joueur ou à un groupe, pour les vues listées. */
+  autoriser(etat: EtatRetours, role: Role, cible: Cible, vues: string[]): EtatRetours;
+  /** Par défaut, personne n'y a accès. */
+  peutFaireUnFeedback(etat: EtatRetours, compte: IdCompte, groupes: string[], vue: string): boolean;
+  /** Refusé hors accès, image trop lourde ou plafond du jour atteint. */
+  deposer(etat: EtatRetours, depot: Depot, maintenant: InstantReel, p: ParametresRetours): { etat: EtatRetours; id: string };
+  /** Réservé aux administrateurs : le fichier à déposer dans le projet de spécification (D-0209 R3, D-0210 S3). */
+  exporter(etat: EtatRetours, role: Role): RetourExporte[];
+  marquerTraite(etat: EtatRetours, id: string, maintenant: InstantReel): EtatRetours;
+  /** Efface les feedbacks traités depuis plus de `duree_conservation_retours` (R9). */
+  purger(etat: EtatRetours, maintenant: InstantReel, p: ParametresRetours): EtatRetours;
+  /** La suppression du compte supprime ses feedbacks et leurs images (R8). */
+  supprimerCeuxDuCompte(etat: EtatRetours, compte: IdCompte): EtatRetours;
+  /** Références des feedbacks non traités : leurs photos et journal ne se purgent pas (S1). */
+  referencesNonTraitees(etat: EtatRetours): ReferenceEtat[];
+}
+
+export interface ModuleInstantane {
+  /** Instantané pris par le serveur au moment du feedback. */
+  prendre<E, V>(partie: Partie<E>, acteur: string, noyau: Noyau<E, V>): Instantane<V>;
+  /** Outil administrateur : recalcule l'état complet de ce moment à partir de la référence (S3). */
+  recalculer<E, V>(partie: Partie<E>, reference: ReferenceEtat, noyau: Noyau<E, V>): E;
+  /** Purge les photos anciennes en gardant les `garder` dernières et toutes celles qu'une référence protège. */
+  purgerPhotos<E>(partie: Partie<E>, garder: number, protegees: ReferenceEtat[]): Partie<E>;
+}
+
+// ---------------------------------------------------------------- journal des échecs et difficultés (D-0209 R6, R7)
+
+export type SorteDEchec = 'erreur' | 'commande_refusee' | 'calcul_trop_long' | 'deconnexion';
+
+export interface EntreeTechnique {
+  sorte: SorteDEchec;
+  /** Rattachée à la partie, jamais à l'adresse e-mail. */
+  partie: string;
+  instant: InstantReel;
+  /** Obligatoire pour une commande refusée. */
+  motif?: string;
+  detail?: string;
+}
+
+export type SorteDeDifficulte = 'ecran_abandonne' | 'action_annulee' | 'aide_ouverte' | 'refus_repete';
+
+export interface ModuleJournalTechnique {
+  consigner(journal: EntreeTechnique[], entree: EntreeTechnique): EntreeTechnique[];
+  entreesDeLaPartie(journal: EntreeTechnique[], partie: string): EntreeTechnique[];
+  /** Garde `duree_conservation_journal` (6 mois, S-0273). */
+  purger(journal: EntreeTechnique[], maintenant: InstantReel, dureeConservationMs: number): EntreeTechnique[];
+  /** Mesure anonyme : un compteur par vue et par sorte, sans aucun identifiant (D-0170 M11). */
+  compterDifficulte(compteurs: Record<string, number>, sorte: SorteDeDifficulte, vue: string): Record<string, number>;
+}
