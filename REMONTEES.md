@@ -6,6 +6,16 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
+### Remontée R-11 : comment le caractère d'un bot est tiré dans sa plage
+Où : D-0184, I-0061 §2 et §16 (`caractere_min`, `caractere_max`) ; module `bots/moule`, tests « caractère et urgence ».
+Constat : le caractère est « tiré une fois, à sa création, dans une plage propre à son type », de 0,5 (dur) à 2 (conciliant). La loi du tirage dans cette plage n'est pas dite. Or elle fait la population du marché : 0,5 et 2 sont symétriques autour de 1 en rapport (un dur concède comme un conciliant à l'envers), pas en écart.
+Ce qui est bloqué : 2 tests sur 84 du lot T5 ; la création des bots dans le jeu.
+Options vues :
+- a : uniforme entre min et max : de 0,5 à 2, deux bots sur trois ont un caractère au-dessus de 1, donc le marché penche vers les conciliants (les prix bougent tôt).
+- b : uniforme « en rapport » (sur le logarithme) entre min et max : autant de bots durs (sous 1) que de conciliants (au-dessus de 1), marché équilibré.
+- c : trois caractères seulement (dur, moyen, conciliant) à parts égales, comme les réglages du joueur absent (§15).
+Recommandation du développeur : b, parce qu'un bot « moyen » vaut 1 et que la plage proposée est symétrique autour de 1 en rapport. Non décidée.
+
 ### Remontée R-10 : deux précisions sur la dégradation des bois stockés (D-0206)
 Où : D-0206 L2 et J1 à J3 ; module `stocks`.
 Constat : (1) la vitesse d'un lot est « vitesse × un facteur en cloche (outil de D-0200) », mais l'écart-type de ce facteur n'a ni nom ni valeur : sans lui, tous les lots d'un groupe se dégradent à la même vitesse ; (2) quand un lot a à la fois de la coloration et de la pourriture qui ont franchi un seuil, rien ne dit comment les pertes se combinent.
