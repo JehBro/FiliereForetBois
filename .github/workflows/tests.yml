@@ -97,8 +97,7 @@ jobs:
         working-directory: tests/marche-argent
       - run: npm run verifier-types
         working-directory: tests/marche-argent
-      - run: npm test
-        working-directory: tests/marche-argent
+      - run: node ci/verifier-rouges-attendus.mjs tests/marche-argent tests/marche-argent/rouges-attendus.txt
 
   tests-du-registre-bots:
     runs-on: ubuntu-latest

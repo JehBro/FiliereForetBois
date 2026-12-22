@@ -50,8 +50,17 @@ const PARAMETRES_ALEAS: ParametresAleasDuJeu = {
 const aleas = creerAleas(PARAMETRES_ALEAS);
 const CENTIMES_PAR_EURO = 100;
 
+// Règles décidées dont les valeurs manquent au registre : remontée R-13.
+function pasEncoreConstruit(regle: string): never {
+  throw new Error(`pas encore construit : ${regle} (remontée R-13)`);
+}
+
 export const Aleas: ModuleAleas = {
   ...aleas,
+  inflammabilite: () => pasEncoreConstruit('inflammabilité d\'une unité (D-0232 I1 ter)'),
+  chanceDArret: () => pasEncoreConstruit('chance qu\'une coupure arrête le feu (D-0232 I3)'),
+  chanceFaibleIntensite: () => pasEncoreConstruit('chance d\'un feu de faible intensité (D-0232 I4)'),
+  effetSurLIrregulier: () => pasEncoreConstruit('effet du gibier sur le recrutement en irrégulier (D-0239 G5)'),
   parametres: (): ParametresAleas => aleas.parametres(),
   // Le contrat attend des euros ; le jeu compte en centimes (D-0136).
   coutClotureParHa: (surfaceHa: number) => aleas.coutClotureParHaCentimes(surfaceHa) / CENTIMES_PAR_EURO,

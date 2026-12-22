@@ -1,0 +1,7 @@
+# Tests du lot marché et argent qui attendent une remontée (REMONTEES.md).
+# R-13 : formes ou valeurs absentes du registre (D-0234 A2, D-0238 V1 et V3, D-0090).
+amortissement et revente [D-0234] un actif amorti continue de servir ; son entretien monte chaque année au-delà de sa durée (A2)
+vol de bois [D-0238] une parcelle proche d’une route, chez un propriétaire absent, attire davantage les réseaux (V1)
+vol de bois [D-0238] bord de route : la chance croît avec la durée et l’éloignement, la surveillance la réduit (V3)
+DFCI, forêts de protection, vol, gibier [R09-03, R09-04, R09-10, R09-11] plus la pression du gibier est forte, moins la régénération réussit
+DFCI, forêts de protection, vol, gibier [R09-03, R09-04, R09-10, R09-11] des protections améliorent la réussite sous forte pression

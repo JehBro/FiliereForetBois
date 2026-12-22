@@ -4,11 +4,11 @@
 // lui-même vient de la source de hasard de la partie (D-0136). Les valeurs
 // nommées PARAMÈTRE dans le registre arrivent par `creerAleas`, jamais en dur.
 //
-// Non construit, faute de valeur dans le registre (remontée R-13) :
+// Pas encore construit, faute de valeur dans le registre (remontée R-13) :
 // l'inflammabilité chiffrée d'une unité, les chances d'arrêt d'un feu, la chance
-// d'un feu de faible intensité, le coût d'une clôture entre 4 et 10 ha, l'effet
-// du gibier sur le recrutement en irrégulier, la part d'épicéa tuée après la
-// troisième année d'épidémie.
+// d'un feu de faible intensité, l'effet du gibier sur le recrutement en
+// irrégulier. Le coût d'une clôture entre 4 et 10 ha et la part d'épicéa tuée
+// après la troisième année d'épidémie sont refusés pour la même raison.
 
 import { longueurDuMois } from '../temps/calendrier';
 
@@ -75,8 +75,8 @@ function valeurDe(table: Record<string, number>, cle: string, quoi: string): num
   return valeur;
 }
 
-function nonConstruit(regle: string): never {
-  throw new Error(`${regle} : pas encore construit, valeur absente du registre (remontée R-13)`);
+function valeurAbsenteDuRegistre(regle: string): never {
+  throw new Error(`${regle} : valeur absente du registre (remontée R-13)`);
 }
 
 // Mois de l'hiver dans l'ordre : octobre, novembre, décembre, janvier, février, mars.
@@ -166,7 +166,7 @@ export function creerAleas(p: ParametresAleas) {
         throw new RangeError(`année d'épidémie refusée : ${anneeDEpidemie}`);
       }
       const profil = parametres.partEpiceaTueeParAnnee;
-      if (anneeDEpidemie > profil.length) nonConstruit(`part d'épicéa tuée l'année ${anneeDEpidemie} d'une épidémie`);
+      if (anneeDEpidemie > profil.length) valeurAbsenteDuRegistre(`part d'épicéa tuée l'année ${anneeDEpidemie} d'une épidémie`);
       return profil[anneeDEpidemie - 1] * (eteChaud ? parametres.facteurEteChaud : 1);
     },
 
@@ -190,23 +190,15 @@ export function creerAleas(p: ParametresAleas) {
       return chanceDeBase * dangerDuJour;
     },
 
+    // D-0232 I1 ter : classe d'inflammabilité et de combustibilité du type de végétation.
     classeDuType(type: string): ClasseDInflammabilite {
       const classe = CLASSE_DES_TYPES[type];
       if (classe === undefined) throw new RangeError(`type de végétation inconnu : « ${type} »`);
       return classe;
     },
 
-    inflammabilite(_type: string, _etat: { sousBoisDeLande: boolean; debroussaillee: boolean; eclaircie: boolean }): number {
-      return nonConstruit('inflammabilité d\'une unité (D-0232 I1 ter)');
-    },
 
-    chanceDArret(_coupure: 'route' | 'piste' | 'coupure_dfci', _equipeeDFCI: boolean): number {
-      return nonConstruit('chance qu\'une coupure arrête le feu (D-0232 I3)');
-    },
 
-    chanceFaibleIntensite(_type: string, _preparee: boolean): number {
-      return nonConstruit('chance d\'un feu de faible intensité (D-0232 I4)');
-    },
 
     // D-0239 G1 et G4 : taux selon la pression × appétence de l'essence ; moins en
     // régénération naturelle ; rien pour un plant protégé.
@@ -243,12 +235,9 @@ export function creerAleas(p: ParametresAleas) {
       const tarif = p.cloture;
       if (surfaceHa <= tarif.surfaceMaxTarifPleinHa) return tarif.coutTarifPleinCentimesParHa;
       if (surfaceHa >= tarif.surfaceMinTarifReduitHa) return tarif.coutTarifReduitCentimesParHa;
-      return nonConstruit('coût d\'une clôture entre les deux tarifs (D-0239 G4)');
+      return valeurAbsenteDuRegistre('coût d\'une clôture entre les deux tarifs (D-0239 G4)');
     },
 
-    effetSurLIrregulier(_pression: Pression): { facteurRecrutement: number; facteurAccroissement: number } {
-      return nonConstruit('effet du gibier sur le recrutement en irrégulier (D-0239 G5)');
-    },
   };
 }
 
