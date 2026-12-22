@@ -6,16 +6,29 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-12 : de combien la mémoire de relation fait-elle monter le prix d'un transporteur ?
-Où : I-0061 B6 et R05-15 (U-0034, U-0143), test T5 « un client qui annule souvent se voit demander plus », module noyau/src/bots/decider.ts (transporteur).
-Constat : I-0061 B6 dit qu'« un client qui annule souvent voit l'urgence du transporteur à son égard baisser ». R05-15 dit que les annulations fréquentes réduisent la capacité réservée et font passer ses renforts en dernier. Aucun texte ne dit de combien l'urgence baisse, ni à partir de combien d'annulations. `memoire_relation_transport_semaines` donne la durée de la mémoire, pas l'effet.
-Ce qui est bloqué : ce seul test (1 sur 219 du lot T5) ; le reste du transporteur est construit.
+### Remontée R-13 : valeurs et formes absentes pour l'incendie, le gibier, le vol et l'usure des actifs
+Où : D-0232 I1 ter, I3, I4 ; D-0239 G4, G5 ; D-0090 ; D-0234 A2 ; D-0238 V1, V3 ; D-0231 S3. Tests forêt (aleas-et-transition) et marché (etat-actifs-d0232-d0238, regles-sans-test).
+Constat : ces règles sont décidées dans leur principe, mais le registre ne donne ni la valeur ni la forme du calcul. « Valeurs non sourcées » est écrit sans valeur. Les coder demanderait d'inventer un chiffre ou une formule.
+1. Inflammabilité d'une unité (I1 ter) : l'ordre des classes est donné, pas la valeur de chaque classe, ni l'effet d'un sous-bois de lande, du débroussaillement ou de l'éclaircie.
+2. Chance qu'une route, une piste ou une coupure arrête le feu, avec et sans équipement DFCI (I3) : rien.
+3. Chance qu'un feu reste de faible intensité, avec et sans préparation (I4) : rien.
+4. Coût d'une clôture entre 4 et 10 ha (G4) : le registre donne 4 400 €/ha sous 4 ha et 2 000 €/ha au-delà de 10 ha, mais pas la forme entre les deux.
+5. Effet du gibier sur le recrutement en irrégulier (G5) : le principe est donné, pas le facteur par pression.
+6. Réussite de la régénération selon la pression et les protections (D-0090) : rien de chiffré, et D-0239 décrit maintenant le gibier par l'abroutissement.
+7. Hausse de l'entretien au-delà de la durée d'amortissement (D-0234 A2) : « + `hausse_entretien_vieillesse` par an » peut se lire en hausse simple ou composée.
+8. Vol (D-0238) : l'attrait d'une parcelle selon la distance à la route et l'absence du propriétaire (V1), et la chance de vol en bord de route selon la durée et l'éloignement (V3), n'ont pas de forme.
+9. Scolytes (S3) : le profil donne 2 %, 7 %, 9 % pour trois ans, mais rien pour la suite, alors qu'une épidémie dure de 6 à 8 ans.
+Ce qui est bloqué : 10 tests sur 288 (forêt 5 sur 128, marché 5 sur 160) ; ces aléas dans la partie assemblée. Le reste de D-0227 à D-0239 est construit.
 Options vues :
-- a) L'urgence envers un client est multipliée par 1 / (1 + annulations retenues × `effet_annulation`), avec un nouveau PARAMÈTRE (non sourcé). Un client qui n'annule jamais est servi comme aujourd'hui. Chaque annulation le rapproche du prix d'espoir sans jamais le refuser d'office.
-- b) Au-delà de `seuil_annulations` sur la période de mémoire, l'urgence envers ce client tombe à 0 : il paie le prix d'espoir. L'effet est plus simple à expliquer au joueur, mais il tombe d'un coup.
-Recommandation du développeur : a), car l'effet est progressif et le banc M05-7 peut caler un seul paramètre. Non décidée.
+- a) Le registre fixe, pour chaque point, une forme simple avec des PARAMÈTRES « sans source », calés plus tard en partie d'essai ou par le banc B5.
+- b) Le registre réutilise des règles déjà décidées là où c'est possible : pour 3, la règle des Corbières confirmée par le fondateur (part détruite = 0,7 × (1 − effet_equipements_dfci × préparation), donc faible intensité = 1 − part détruite) ; pour 5 et 6, la part abroutie de D-0239 G1 (réussite = 1 − part abroutie, 1 pour un plant protégé ; recrutement × (1 − part abroutie)).
+Recommandation du développeur, non décidée : b) pour 3, 5 et 6, parce qu'aucun paramètre nouveau n'est nécessaire. a) pour le reste, avec ces formes : 1, une valeur par classe, multipliée par un facteur pour la lande, le débroussaillement et l'éclaircie ; 2, une chance par type de coupure, multipliée par un facteur DFCI, au plus 1 ; 4, une baisse linéaire entre 4 et 10 ha ; 7, une hausse simple (base × (1 + hausse × années au-delà)), qui s'explique mieux au joueur ; 8, une chance proportionnelle à la durée et à l'éloignement, réduite par la surveillance comme en R09-10 ; 9, 9 % par an jusqu'à ce que l'épidémie retombe (S5).
+Lectures faites sans remontée, à corriger si elles trahissent l'intention : quand une décision dit « tiré entre » sans donner de loi, chaque valeur a la même chance. Cela concerne la direction du couloir de tempête, le jour de la tempête dans l'hiver, le nombre de camions d'un vol et la part d'un dépassement de contrat.
 
 ## Closes
+
+### Remontée R-12 : de combien la mémoire de relation fait-elle monter le prix d'un transporteur ?
+Close le 2026-12-22 par D-0222 (urgence × 1 / (1 + annulations retenues × `effet_annulation`), 0,25), construite ; la même règle sert à la file des chantiers des ETF (D-0235 E3).
 
 ### Remontée R-11 : comment le caractère d'un bot est tiré dans sa plage
 Close le 2026-12-22 par D-0208 N3 (uniforme sur le logarithme entre `caractere_min` et `caractere_max`), construite.

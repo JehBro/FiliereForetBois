@@ -6,15 +6,20 @@
 import type {
   ModuleBancB4,
   ModuleBoisBrule,
+  ModuleChantiersETF,
   ModuleClients,
   ModuleComptesDuBot,
   ModuleDecider,
   ModuleCoupes,
+  ModuleDeparts,
   ModuleGreAGreBot,
   ModuleJoueursScriptes,
   ModuleLimites,
+  ModuleMarcheDesForetsBot,
   ModuleMoule,
+  ModulePlateforme,
   ModuleProduction,
+  ModuleReinvestissement,
   ModuleRejouerLePasse,
   ModuleScenarios,
   ModuleSeanceBot,
@@ -33,6 +38,11 @@ import * as joueursScriptes from '../../../noyau/src/bancs/joueurs-scriptes';
 import * as bancB4 from '../../../noyau/src/bancs/banc-b4';
 import * as scenarios from '../../../noyau/src/scenarios/scenarios';
 import * as boisBrule from '../../../noyau/src/supply/bois-brule';
+import * as departs from '../../../noyau/src/bots/departs';
+import * as marcheDesForets from '../../../noyau/src/bots/marche-des-forets';
+import * as reinvestissement from '../../../noyau/src/bots/reinvestissement';
+import * as plateforme from '../../../noyau/src/bots/plateforme';
+import * as chantiersETF from '../../../noyau/src/bots/chantiers-etf';
 
 export const Moule: ModuleMoule = moule;
 export const Limites: ModuleLimites = limites;
@@ -48,3 +58,8 @@ export const BancB4: ModuleBancB4 = bancB4;
 export const Decider: ModuleDecider = decider;
 export const Scenarios: ModuleScenarios = scenarios;
 export const BoisBrule: ModuleBoisBrule = boisBrule;
+export const Departs: ModuleDeparts = departs;
+export const MarcheDesForetsBot: ModuleMarcheDesForetsBot = marcheDesForets;
+export const Reinvestissement: ModuleReinvestissement = reinvestissement;
+export const Plateforme: ModulePlateforme = plateforme;
+export const ChantiersETF: ModuleChantiersETF = chantiersETF;

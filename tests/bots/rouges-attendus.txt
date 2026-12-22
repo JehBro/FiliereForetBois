@@ -1,3 +1,0 @@
-# Tests du lot T5 qui attendent une remontée (REMONTEES.md).
-# R-12 : effet chiffré de la mémoire de relation du transporteur (R05-15, I-0061 B6).
-Decider d’un transporteur (B6) un client qui annule souvent se voit demander plus (mémoire de relation, R05-15)

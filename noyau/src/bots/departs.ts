@@ -1,0 +1,104 @@
+// Départ de conteneurs d'un négociant exportateur (D-0220 N1 à N7, D-0221).
+//
+// Un départ est un lot de conteneurs de 40 pieds réservé à un port hors du bassin,
+// avec une date. Les volumes sont en m³ ; les comparaisons de place se font en
+// unités entières de volume (D-0136), pour qu'un départ plein le soit exactement.
+
+import { depuisM3, versM3 } from '../foret/grandeurs';
+import { auCentime, borner } from './moule';
+
+export interface ParametresDepart {
+  nbConteneursDepart: number; // nb_conteneurs_depart
+  echeanceDepartJours: number; // echeance_depart_jours
+  chargeUtileKg: number; // charge utile d'un conteneur (S-0286)
+  volumeInterieurM3: number;
+  tauxRemplissageConteneur: number; // taux_remplissage_conteneur
+  longueurMaxBillonM: number;
+  coutEmpotage: number; // cout_empotage, par conteneur, en centimes
+  coutConteneurVide: number; // cout_conteneur_vide, par conteneur, en centimes
+  stockMaxNegociantDeparts: number; // stock_max_negociant, en départs pleins (D-0221)
+}
+
+export interface DepartDeConteneurs {
+  port: string;
+  dateDepart: number;
+  conteneurs: number;
+  capaciteConteneurM3: number;
+  chargeM3: number;
+}
+
+// N2 : la charge utile ou le volume intérieur rempli, selon ce qui limite d'abord.
+export function capaciteConteneurM3(densiteVerteKgM3: number, p: ParametresDepart): number {
+  if (!(densiteVerteKgM3 > 0)) throw new RangeError(`densité verte refusée : ${densiteVerteKgM3}`);
+  return Math.min(p.chargeUtileKg / densiteVerteKgM3, p.volumeInterieurM3 * p.tauxRemplissageConteneur);
+}
+
+// N3 : un départ de nb_conteneurs_depart conteneurs vides, daté à echeance_depart_jours.
+export function reserver(port: string, jour: number, capacite: number, p: ParametresDepart): DepartDeConteneurs {
+  return { port, dateDepart: jour + p.echeanceDepartJours, conteneurs: p.nbConteneursDepart, capaciteConteneurM3: capacite, chargeM3: 0 };
+}
+
+export function capaciteDuDepartM3(d: DepartDeConteneurs): number {
+  return d.conteneurs * d.capaciteConteneurM3;
+}
+
+export function placeRestanteM3(d: DepartDeConteneurs): number {
+  return versM3(Math.max(0, depuisM3(capaciteDuDepartM3(d)) - depuisM3(d.chargeM3)));
+}
+
+// N2 : des billons d'au plus longueurMaxBillonM, dans la place qui reste.
+export function charger(d: DepartDeConteneurs, volumeM3: number, longueurBillonM: number, p: ParametresDepart): DepartDeConteneurs {
+  if (longueurBillonM > p.longueurMaxBillonM) {
+    throw new RangeError(`billons de ${longueurBillonM} m refusés : au plus ${p.longueurMaxBillonM} m dans un conteneur`);
+  }
+  if (!(volumeM3 >= 0)) throw new RangeError(`volume refusé : ${volumeM3}`);
+  if (depuisM3(volumeM3) > depuisM3(placeRestanteM3(d))) {
+    throw new RangeError(`${volumeM3} m³ refusés : il reste ${placeRestanteM3(d)} m³ dans le départ`);
+  }
+  return { ...d, chargeM3: versM3(depuisM3(d.chargeM3) + depuisM3(volumeM3)) };
+}
+
+// N4 : u = part manquante × (1 − jours restants / échéance), bornée entre 0 et 1.
+export function urgence(d: DepartDeConteneurs, jour: number, p: ParametresDepart): number {
+  const partManquante = 1 - d.chargeM3 / capaciteDuDepartM3(d);
+  const joursRestants = d.dateDepart - jour;
+  return borner(partManquante * (1 - joursRestants / p.echeanceDepartJours));
+}
+
+// N3, N5 : le départ part à sa date avec ce qui est chargé ; chaque conteneur vide
+// est payé ; le suivant est réservé aussitôt au même port, et le bois en attente
+// (D-0221) y est chargé dans la place disponible.
+export function partir(
+  d: DepartDeConteneurs,
+  jour: number,
+  p: ParametresDepart,
+  enAttenteM3 = 0,
+): { conteneursVides: number; coutConteneursVides: number; suivant: DepartDeConteneurs; resteEnAttenteM3: number } {
+  if (jour < d.dateDepart) throw new RangeError(`le départ du jour ${d.dateDepart} ne part pas le jour ${jour}`);
+  const conteneursServis = Math.ceil(depuisM3(d.chargeM3) / depuisM3(d.capaciteConteneurM3));
+  const conteneursVides = d.conteneurs - conteneursServis;
+  const reserve = reserver(d.port, jour, d.capaciteConteneurM3, p);
+  const { depart: suivant, surplusM3 } = repartirAchat(reserve, enAttenteM3);
+  return { conteneursVides, coutConteneursVides: conteneursVides * p.coutConteneurVide, suivant, resteEnAttenteM3: surplusM3 };
+}
+
+// D-0221 : un lot acheté entier ; ce qui tient va dans le départ, le surplus reste en stock.
+export function repartirAchat(d: DepartDeConteneurs, volumeM3: number): { depart: DepartDeConteneurs; surplusM3: number } {
+  const place = depuisM3(placeRestanteM3(d));
+  const volume = depuisM3(volumeM3);
+  const charge = Math.min(place, volume);
+  return {
+    depart: { ...d, chargeM3: versM3(depuisM3(d.chargeM3) + charge) },
+    surplusM3: versM3(volume - charge),
+  };
+}
+
+// N6, R07-10 bis : V au m³ = prix extérieur − transport jusqu'au port − empotage
+// ramené au m³ d'un conteneur plein.
+export function empotageAuM3(capacite: number, p: ParametresDepart): number {
+  return auCentime(p.coutEmpotage / capacite);
+}
+
+export function valeurAuM3(prixExterieurM3: number, transportAuPortM3: number, capacite: number, p: ParametresDepart): number {
+  return prixExterieurM3 - transportAuPortM3 - empotageAuM3(capacite, p);
+}
