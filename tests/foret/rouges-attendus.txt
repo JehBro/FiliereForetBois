@@ -1,7 +1,0 @@
-# Tests du lot forêt qui attendent une remontée (REMONTEES.md).
-# R-13 : valeurs absentes du registre pour l'incendie (D-0232) et le gibier (D-0239).
-incendie [D-0232] un sous-bois de lande augmente l’inflammabilité ; débroussailler ou éclaircir la réduit (I1 ter)
-incendie [D-0232] un équipement DFCI augmente la chance qu’une coupure arrête le feu (I3)
-incendie [D-0232] une unité débroussaillée ou éclaircie brûle plus souvent en faible intensité (I4)
-gibier [D-0239] clôture : 4 400 €/ha sous 4 ha, 2 000 €/ha au-delà de 10 ha, de moins en moins cher entre les deux (G4)
-gibier [D-0239] en irrégulier, le gibier réduit le recrutement, pas l’accroissement du capital (G5)

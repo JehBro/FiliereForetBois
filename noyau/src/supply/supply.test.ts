@@ -18,8 +18,13 @@ describe('transport', () => {
     expect(() => placeDeDebardage([])).toThrow();
   });
 
-  it('les commandes primées attendent le marché', () => {
-    expect(() => choisirLesEnlevements([{ id: 1, jourAbattage: 0, distanceKm: 1 }], 'commandes_primees', 1)).toThrow(/pas encore construit/);
+  it('« commandes du carnet » : à égalité de commande, le plus ancien abattu d\'abord (D-0245)', () => {
+    const lots = [
+      { id: 1, jourAbattage: 5, distanceKm: 1, sertUneCommandeFerme: true },
+      { id: 2, jourAbattage: 2, distanceKm: 1, sertUneCommandeFerme: true },
+      { id: 3, jourAbattage: 0, distanceKm: 1 },
+    ];
+    expect(choisirLesEnlevements(lots, 'commandes_du_carnet', 3)).toEqual([2, 1, 3]);
   });
 });
 

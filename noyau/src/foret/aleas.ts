@@ -1,43 +1,62 @@
-// Aléas de la forêt : tempête (D-0230), scolytes (D-0231), incendie (D-0232) et gibier (D-0239).
+// Aléas de la forêt : tempête (D-0230, D-0248), scolytes (D-0231), incendie (D-0232)
+// et gibier (D-0239), avec les valeurs et les formes de D-0241.
 //
 // Ces fonctions décident d'un fait à partir d'un tirage déjà fait : le tirage
 // lui-même vient de la source de hasard de la partie (D-0136). Les valeurs
-// nommées PARAMÈTRE dans le registre arrivent par `creerAleas`, jamais en dur.
-//
-// Pas encore construit, faute de valeur dans le registre (remontée R-13) :
-// l'inflammabilité chiffrée d'une unité, les chances d'arrêt d'un feu, la chance
-// d'un feu de faible intensité, l'effet du gibier sur le recrutement en
-// irrégulier. Le coût d'une clôture entre 4 et 10 ha et la part d'épicéa tuée
-// après la troisième année d'épidémie sont refusés pour la même raison.
+// nommées PARAMÈTRE dans le registre arrivent par `creerAleas`, lues dans le
+// fichier de paramètres par `parametresAleasDepuis`, jamais en dur.
 
 import { longueurDuMois } from '../temps/calendrier';
+import {
+  cleDuJeu,
+  lireListe,
+  lireNombre,
+  lireTable,
+  lireTableParEssence,
+  valeurDeLaTable,
+  type Parametres,
+} from '../parametres';
 
 export type Pression = 'faible' | 'moyenne' | 'forte';
 export type CauseDeDepart = 'travaux' | 'infrastructures' | 'interface_habitat_foret' | 'malveillance' | 'foudre';
 export type ClasseDInflammabilite = 'tres_elevee' | 'elevee' | 'moyenne' | 'faible';
 export type Degats = 'lourds' | 'legers' | 'aucun';
+export type GroupeDeHauteur = 'resineux' | 'feuillus';
+export type Coupure = 'route' | 'piste_dfci' | 'pare_feu' | 'autre_piste';
 
-export interface TarifDeCloture {
-  // Sous cette surface, le tarif plein s'applique (barème S-0304).
-  surfaceMaxTarifPleinHa: number;
-  coutTarifPleinCentimesParHa: number;
-  // Au-delà de cette surface, le tarif réduit s'applique.
-  surfaceMinTarifReduitHa: number;
-  coutTarifReduitCentimesParHa: number;
+// D-0241 R4 : paliers du barème S-0304, en centimes par hectare.
+export interface PaliersDeSurface {
+  moinsDe4Ha: number;
+  de4A10Ha: number;
+  plusDe10Ha: number;
+}
+
+export interface EtatDuCombustible {
+  sousBoisDeLande: boolean;
+  debroussaillee: boolean;
+  anneesDepuisEclaircie: number | null;
 }
 
 export interface ParametresAleas {
   probabiliteTempeteMajeure: number; // probabilite_tempete_majeure
   sensibiliteVent: Record<string, number>; // sensibilite_vent
-  facteurSol: { superficiel: number; engorgeEnHiver: number; lesDeux: number }; // facteur_sol
-  partEpiceaTueeParAnnee: number[];
-  facteurEteChaud: number;
-  partSortiePourProteger: number;
+  facteurSol: { superficiel: number; engorgeEnHiver: number; lesDeux: number; autre: number }; // facteur_sol
+  partAbattueSelonLaHauteur: { sousSeuil: number; jusquA25M: number; auDela25M: number }; // part_abattue
+  seuilHauteurTempeteM: Record<GroupeDeHauteur, number>; // seuil_hauteur_tempete_m
+  partEpiceaTueeParAnnee: number[]; // mortalite_epidemie_scolytes
+  facteurEteChaud: number; // facteur_ete_chaud_scolytes
+  partSortiePourProteger: number; // part_sortie_lutte_scolytes
+  valeurDeLaClasse: Record<ClasseDInflammabilite, number>; // inflammabilite_classe
+  facteurs: { lande: number; debroussaille: number; eclairciRecemment: number }; // facteurs_inflammabilite
+  chanceDArret: Record<Coupure, number>; // chance_arret_feu
+  facteurMassifEquipe: number; // facteur_massif_equipe_dfci
+  partDetruiteSansPreparation: number; // D-0241 R3 : repère des Corbières (D-0217 C3)
   tauxAbroutissement: Record<Pression, number>; // taux_abroutissement
   appetence: Record<string, number>; // appetence
-  facteurRegenerationNaturelle: number;
-  amendeDebroussaillementParM2Centimes: number;
-  cloture: TarifDeCloture;
+  facteurRegenerationNaturelle: number; // D-0239 G1
+  amendeDebroussaillementParM2Centimes: number; // amende_old_m2
+  cloture: PaliersDeSurface; // cout_cloture_gibier
+  protectionsIndividuelles: PaliersDeSurface; // cout_protection_individuelle
 }
 
 const MOIS_DE_DEBUT_DE_L_HIVER = 10; // constante : D-0230 T1, l'hiver va d'octobre…
@@ -47,6 +66,11 @@ const PART_DU_COEUR_DU_COULOIR = 0.4; // constante : D-0214 et D-0230 T2, dégâ
 const PRINTEMPS_DE_BASCULE_APRES_TEMPETE = 2; // constante : D-0231 S2, deuxième printemps après la tempête
 const ETES_CALMES_POUR_RETOMBER = 2; // constante : D-0231 S5
 const MOIS_PAR_AN = 12; // constante : calendrier
+const HAUTEUR_DU_DERNIER_PALIER_M = 25; // constante : D-0248 P3, palier nommé dans part_abattue (jusqu_a_25_m)
+const ANNEES_D_EFFET_DE_L_ECLAIRCIE = 5; // constante : D-0241 R1, nommé dans facteurs_inflammabilite (éclairci_5_ans)
+const SURFACE_DU_PREMIER_PALIER_HA = 4; // constante : D-0241 R4, paliers du barème S-0304 nommés dans le fichier
+const SURFACE_DU_DERNIER_PALIER_HA = 10; // constante : idem
+const CENTIMES_PAR_EURO = 100; // constante : D-0136, l'argent compte en centimes
 
 // D-0232 I1 ter : ordre des types de végétation tiré de S-0301.
 const CLASSE_DES_TYPES: Record<string, ClasseDInflammabilite> = {
@@ -75,8 +99,12 @@ function valeurDe(table: Record<string, number>, cle: string, quoi: string): num
   return valeur;
 }
 
-function valeurAbsenteDuRegistre(regle: string): never {
-  throw new Error(`${regle} : valeur absente du registre (remontée R-13)`);
+// D-0241 R4 : sous 4 ha, de 4 à 10 ha compris, au-delà.
+function selonLaSurface(paliers: PaliersDeSurface, surfaceHa: number): number {
+  if (!(surfaceHa > 0)) throw new RangeError(`surface refusée : ${surfaceHa}`);
+  if (surfaceHa < SURFACE_DU_PREMIER_PALIER_HA) return paliers.moinsDe4Ha;
+  if (surfaceHa <= SURFACE_DU_DERNIER_PALIER_HA) return paliers.de4A10Ha;
+  return paliers.plusDe10Ha;
 }
 
 // Mois de l'hiver dans l'ordre : octobre, novembre, décembre, janvier, février, mars.
@@ -127,7 +155,15 @@ export function creerAleas(p: ParametresAleas) {
       if (sol.superficiel && sol.engorgeEnHiver) return p.facteurSol.lesDeux;
       if (sol.superficiel) return p.facteurSol.superficiel;
       if (sol.engorgeEnHiver) return p.facteurSol.engorgeEnHiver;
-      return 1;
+      return p.facteurSol.autre;
+    },
+
+    // D-0248 P3 : sous le seuil du groupe, jusqu'à 25 m compris, au-delà.
+    partSelonLaHauteur(hauteurDominanteM: number, groupe: GroupeDeHauteur): number {
+      const parts = p.partAbattueSelonLaHauteur;
+      if (hauteurDominanteM < p.seuilHauteurTempeteM[groupe]) return parts.sousSeuil;
+      if (hauteurDominanteM <= HAUTEUR_DU_DERNIER_PALIER_M) return parts.jusquA25M;
+      return parts.auDela25M;
     },
 
     // D-0230 T3 : part_abattue[hauteur] × sensibilite_vent[essence] × facteur_sol, au plus tout le peuplement.
@@ -161,13 +197,14 @@ export function creerAleas(p: ParametresAleas) {
     },
 
     // D-0231 S3 : profil 2 %, 7 %, 9 % (S-0230) ; un été chaud multiplie la mortalité de l'année.
+    // D-0241 R9 : après la dernière année du profil, la dernière valeur jusqu'à la retombée.
     partEpiceaTuee(anneeDEpidemie: number, eteChaud: boolean, parametres: ParametresAleas): number {
       if (!Number.isSafeInteger(anneeDEpidemie) || anneeDEpidemie < 1) {
         throw new RangeError(`année d'épidémie refusée : ${anneeDEpidemie}`);
       }
       const profil = parametres.partEpiceaTueeParAnnee;
-      if (anneeDEpidemie > profil.length) valeurAbsenteDuRegistre(`part d'épicéa tuée l'année ${anneeDEpidemie} d'une épidémie`);
-      return profil[anneeDEpidemie - 1] * (eteChaud ? parametres.facteurEteChaud : 1);
+      const part = profil[Math.min(anneeDEpidemie, profil.length) - 1];
+      return part * (eteChaud ? parametres.facteurEteChaud : 1);
     },
 
     // D-0231 S4 : sortir assez d'arbres attaqués avant l'envol de fin avril évite un nouveau foyer.
@@ -197,8 +234,29 @@ export function creerAleas(p: ParametresAleas) {
       return classe;
     },
 
+    // D-0241 R1 : valeur de la classe × facteurs de l'état de l'unité.
+    inflammabilite(type: string, etat: EtatDuCombustible): number {
+      return valeurDuCombustible(p, CLASSE_DES_TYPES[type], type, etat);
+    },
 
+    // D-0241 R1 : même forme et mêmes valeurs que l'inflammabilité.
+    combustibilite(type: string, etat: EtatDuCombustible): number {
+      return valeurDuCombustible(p, CLASSE_DES_TYPES[type], type, etat);
+    },
 
+    // D-0241 R2 : chance par type de coupure, × facteur en massif équipé, au plus 1.
+    chanceDArret(coupure: Coupure, massifEquipeDFCI: boolean): number {
+      const chance = valeurDe(p.chanceDArret, coupure, 'chance d\'arrêt');
+      return Math.min(1, chance * (massifEquipeDFCI ? p.facteurMassifEquipe : 1));
+    },
+
+    // D-0241 R3 : règle des Corbières, part détruite = 0,7 × (1 − effet × préparation).
+    partFaibleIntensite(preparation: number, effetEquipementsDfci: number): number {
+      if (!(preparation >= 0 && preparation <= 1) || !(effetEquipementsDfci >= 0 && effetEquipementsDfci <= 1)) {
+        throw new RangeError('préparation et effet_equipements_dfci doivent être entre 0 et 1');
+      }
+      return 1 - p.partDetruiteSansPreparation * (1 - effetEquipementsDfci * preparation);
+    },
 
     // D-0239 G1 et G4 : taux selon la pression × appétence de l'essence ; moins en
     // régénération naturelle ; rien pour un plant protégé.
@@ -230,15 +288,95 @@ export function creerAleas(p: ParametresAleas) {
       return pression === 'forte';
     },
 
-    // D-0239 G4 : tarif plein pour les petits enclos, réduit pour les grands.
+    // D-0241 R4 : paliers du barème S-0304.
     coutClotureParHaCentimes(surfaceHa: number): number {
-      const tarif = p.cloture;
-      if (surfaceHa <= tarif.surfaceMaxTarifPleinHa) return tarif.coutTarifPleinCentimesParHa;
-      if (surfaceHa >= tarif.surfaceMinTarifReduitHa) return tarif.coutTarifReduitCentimesParHa;
-      return valeurAbsenteDuRegistre('coût d\'une clôture entre les deux tarifs (D-0239 G4)');
+      return selonLaSurface(p.cloture, surfaceHa);
     },
 
+    coutProtectionsIndividuellesParHaCentimes(surfaceHa: number): number {
+      return selonLaSurface(p.protectionsIndividuelles, surfaceHa);
+    },
+
+    // D-0241 R5 : le recrutement perd la part abroutie ; l'accroissement du capital ne change pas.
+    effetSurLIrregulier(partAbroutie: number): { facteurRecrutement: number; facteurAccroissement: number } {
+      if (!(partAbroutie >= 0 && partAbroutie <= 1)) throw new RangeError(`part abroutie refusée : ${partAbroutie}`);
+      return { facteurRecrutement: 1 - partAbroutie, facteurAccroissement: 1 };
+    },
   };
 }
 
 export type ModuleAleas = ReturnType<typeof creerAleas>;
+
+function valeurDuCombustible(p: ParametresAleas, classe: ClasseDInflammabilite | undefined, type: string, etat: EtatDuCombustible): number {
+  if (classe === undefined) throw new RangeError(`type de végétation inconnu : « ${type} »`);
+  const eclairciRecemment = etat.anneesDepuisEclaircie !== null && etat.anneesDepuisEclaircie < ANNEES_D_EFFET_DE_L_ECLAIRCIE;
+  return (
+    p.valeurDeLaClasse[classe] *
+    (etat.sousBoisDeLande ? p.facteurs.lande : 1) *
+    (etat.debroussaillee ? p.facteurs.debroussaille : 1) *
+    (eclairciRecemment ? p.facteurs.eclairciRecemment : 1)
+  );
+}
+
+function paliersEnCentimes(parametres: Parametres, nom: string): PaliersDeSurface {
+  const t = lireTable(parametres, nom);
+  return {
+    moinsDe4Ha: valeurDeLaTable(t, 'moins de 4 ha', nom) * CENTIMES_PAR_EURO,
+    de4A10Ha: valeurDeLaTable(t, '4 à 10 ha', nom) * CENTIMES_PAR_EURO,
+    plusDe10Ha: valeurDeLaTable(t, 'plus de 10 ha', nom) * CENTIMES_PAR_EURO,
+  };
+}
+
+function tableAuxClesDuJeu(table: Record<string, number>): Record<string, number> {
+  return Object.fromEntries(Object.entries(table).map(([cle, valeur]) => [cleDuJeu(cle), valeur]));
+}
+
+// Valeurs lues dans le fichier de paramètres. Deux valeurs décidées n'y ont pas de
+// nom et arrivent à part : la part détruite sans préparation (D-0217 C3, reprise par
+// D-0241 R3) et le facteur de la régénération naturelle (D-0239 G1).
+export function parametresAleasDepuis(
+  parametres: Parametres,
+  horsFichier: { partDetruiteSansPreparation: number; facteurRegenerationNaturelle: number },
+): ParametresAleas {
+  const sol = lireTable(parametres, 'facteur_sol');
+  const hauteur = lireTable(parametres, 'part_abattue');
+  const seuils = lireTable(parametres, 'seuil_hauteur_tempete_m');
+  const facteurs = lireTable(parametres, 'facteurs_inflammabilite');
+  return {
+    probabiliteTempeteMajeure: lireNombre(parametres, 'probabilite_tempete_majeure'),
+    sensibiliteVent: lireTableParEssence(parametres, 'sensibilite_vent'),
+    facteurSol: {
+      superficiel: valeurDeLaTable(sol, 'superficiel', 'facteur_sol'),
+      engorgeEnHiver: valeurDeLaTable(sol, 'engorgé', 'facteur_sol'),
+      lesDeux: valeurDeLaTable(sol, 'superficiel et engorgé', 'facteur_sol'),
+      autre: valeurDeLaTable(sol, 'autre', 'facteur_sol'),
+    },
+    partAbattueSelonLaHauteur: {
+      sousSeuil: valeurDeLaTable(hauteur, 'sous_seuil', 'part_abattue'),
+      jusquA25M: valeurDeLaTable(hauteur, 'jusqu_a_25_m', 'part_abattue'),
+      auDela25M: valeurDeLaTable(hauteur, 'au_dela_25_m', 'part_abattue'),
+    },
+    seuilHauteurTempeteM: {
+      resineux: valeurDeLaTable(seuils, 'resineux', 'seuil_hauteur_tempete_m'),
+      feuillus: valeurDeLaTable(seuils, 'feuillus', 'seuil_hauteur_tempete_m'),
+    },
+    partEpiceaTueeParAnnee: lireListe(parametres, 'mortalite_epidemie_scolytes'),
+    facteurEteChaud: lireNombre(parametres, 'facteur_ete_chaud_scolytes'),
+    partSortiePourProteger: lireNombre(parametres, 'part_sortie_lutte_scolytes'),
+    valeurDeLaClasse: lireTable(parametres, 'inflammabilite_classe') as Record<ClasseDInflammabilite, number>,
+    facteurs: {
+      lande: valeurDeLaTable(facteurs, 'lande', 'facteurs_inflammabilite'),
+      debroussaille: valeurDeLaTable(facteurs, 'débroussaillé', 'facteurs_inflammabilite'),
+      eclairciRecemment: valeurDeLaTable(facteurs, 'éclairci_5_ans', 'facteurs_inflammabilite'),
+    },
+    chanceDArret: tableAuxClesDuJeu(lireTable(parametres, 'chance_arret_feu')) as Record<Coupure, number>,
+    facteurMassifEquipe: lireNombre(parametres, 'facteur_massif_equipe_dfci'),
+    partDetruiteSansPreparation: horsFichier.partDetruiteSansPreparation,
+    tauxAbroutissement: lireTable(parametres, 'taux_abroutissement') as Record<Pression, number>,
+    appetence: lireTableParEssence(parametres, 'appetence'),
+    facteurRegenerationNaturelle: horsFichier.facteurRegenerationNaturelle,
+    amendeDebroussaillementParM2Centimes: lireNombre(parametres, 'amende_old_m2') * CENTIMES_PAR_EURO,
+    cloture: paliersEnCentimes(parametres, 'cout_cloture_gibier'),
+    protectionsIndividuelles: paliersEnCentimes(parametres, 'cout_protection_individuelle'),
+  };
+}

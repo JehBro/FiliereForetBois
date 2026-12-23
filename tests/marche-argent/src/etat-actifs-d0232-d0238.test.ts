@@ -43,11 +43,11 @@ describe('amortissement et revente [D-0234]', () => {
     expect(Actifs.valeurComptable(euros(200_000), null, 20)).toBe(euros(200_000));
   });
 
-  it('un actif amorti continue de servir ; son entretien monte chaque année au-delà de sa durée (A2)', () => {
+  it('un actif amorti continue de servir ; son entretien × (1 + 0,10 × années au-delà de sa durée) (A2, D-0241 R7)', () => {
     expect(Actifs.entretienAvecLAge(euros(1_000), 5, 4, 0.1)).toBe(euros(1_000));
     expect(Actifs.entretienAvecLAge(euros(1_000), 5, 5, 0.1)).toBe(euros(1_000));
-    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 7, 0.1)).toBeGreaterThan(euros(1_000));
-    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 8, 0.1)).toBeGreaterThan(Actifs.entretienAvecLAge(euros(1_000), 5, 7, 0.1));
+    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 7, 0.1)).toBe(euros(1_200));
+    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 8, 0.1)).toBe(euros(1_300));
   });
 
   it('acheteur d’occasion abstrait : valeur comptable × (1 − 0,5) (A3)', () => {
@@ -111,10 +111,18 @@ describe('vol de bois [D-0238]', () => {
     expect(Etat.volumeDUnVolSurPied(0.999, 30)).toBe(90);
   });
 
-  it('une parcelle proche d’une route, chez un propriétaire absent, attire davantage les réseaux (V1)', () => {
-    const a = (d: number, absent: boolean) => Etat.attraitPourUnReseau({ distanceRouteM: d, proprietaireAbsent: absent });
-    expect(a(50, false)).toBeGreaterThan(a(2_000, false));
-    expect(a(50, true)).toBeGreaterThan(a(50, false));
+  it('coupe illégale : 0,5 % par an jusqu’à 200 m d’une route, puis linéaire jusqu’à 0 à 1 km (V1, D-0241 R8)', () => {
+    const c = (d: number) => Etat.chanceAnnuelleDeVolSurPied({ distanceRouteM: d, moisDepuisLaDerniereVisite: 3 });
+    expect(c(100)).toBeCloseTo(0.005, 12);
+    expect(c(200)).toBeCloseTo(0.005, 12);
+    expect(c(600)).toBeCloseTo(0.0025, 12);
+    expect(c(1_000)).toBe(0);
+    expect(c(1_500)).toBe(0);
+  });
+
+  it('× 2 si le propriétaire n’est pas venu depuis 12 mois (V1, D-0241 R8)', () => {
+    expect(Etat.chanceAnnuelleDeVolSurPied({ distanceRouteM: 100, moisDepuisLaDerniereVisite: 12 })).toBeCloseTo(0.01, 12);
+    expect(Etat.chanceAnnuelleDeVolSurPied({ distanceRouteM: 100, moisDepuisLaDerniereVisite: 11 })).toBeCloseTo(0.005, 12);
   });
 
   it('dépassement de contrat : au plus 10 % du lot (V2)', () => {
@@ -128,11 +136,11 @@ describe('vol de bois [D-0238]', () => {
     expect(Etat.depassementVu(false, true)).toBe(true);
   });
 
-  it('bord de route : la chance croît avec la durée et l’éloignement, la surveillance la réduit (V3)', () => {
-    const c = Etat.chanceDeVolEnBordDeRoute;
-    expect(c(60, 1_000, false)).toBeGreaterThan(c(10, 1_000, false));
-    expect(c(30, 3_000, false)).toBeGreaterThan(c(30, 300, false));
-    expect(c(30, 1_000, true)).toBeLessThan(c(30, 1_000, false));
+  it('bord de route : 0,1 % par semaine de stockage, × 2 au-delà de 500 m du bâti, × 0,3 sous surveillance (V3, D-0241 R8)', () => {
+    const c = Etat.chanceDeVolParSemaineEnBordDeRoute;
+    expect(c(300, false)).toBeCloseTo(0.001, 12);
+    expect(c(800, false)).toBeCloseTo(0.002, 12);
+    expect(c(800, true)).toBeCloseTo(0.0006, 12);
   });
 
   it('aucune assurance ne couvre un vol (V4)', () => {

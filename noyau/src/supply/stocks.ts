@@ -77,6 +77,9 @@ export interface ParametresDegradation {
   lois: Record<GroupeDEssences, Record<SorteDeDegat, LoiDeDegat>>;
   // Indice 0 = janvier ; nul quand il fait froid.
   facteurChaleur: number[];
+  // D-0242 P4 : facteur propre à un groupe et à une sorte, qui remplace le facteur commun
+  // (chêne et châtaignier : coloration de juin à septembre seulement).
+  facteurChaleurDuGroupe?: Partial<Record<GroupeDEssences, Partial<Record<SorteDeDegat, number[]>>>>;
   effetAttaque: number;
   seuilsColoration: number[];
   seuilsPourriture: number[];
@@ -147,14 +150,13 @@ export function degraderUnJour(
   parametres: ParametresDegradation,
   tirage: Tirage,
 ): EtatStocks {
-  const chaleur = parametres.facteurChaleur[mois];
-  if (chaleur === undefined || !(chaleur >= 0)) throw new RangeError(`facteur de chaleur absent pour le mois ${mois}`);
   return {
     ...etat,
     lots: etat.lots.map((lot) => {
       if (estArrose(lot, etat.arrosages, jour, parametres)) return lot;
       const degats = { ...lot.degats };
       for (const sorte of SORTES_DE_DEGAT) {
+        const chaleur = facteurChaleurDuMois(groupeDuLot(lot, parametres), sorte, mois, parametres);
         degats[sorte] = degaterUnJour(lot, sorte, chaleur, parametres, tirage);
       }
       return { ...lot, degats, qualite: qualiteApres(lot, degats, parametres) };
@@ -176,10 +178,22 @@ function degaterUnJour(lot: LotEnStock, sorte: SorteDeDegat, chaleur: number, pa
   return { ...degat, intensite: Math.min(INTENSITE_MAX, degat.intensite + hausse) };
 }
 
-function loiDuLot(lot: LotEnStock, sorte: SorteDeDegat, parametres: ParametresDegradation): LoiDeDegat {
+function groupeDuLot(lot: LotEnStock, parametres: ParametresDegradation): GroupeDEssences {
   const groupe = parametres.groupeDeLEssence[lot.essence];
   if (groupe === undefined) throw new RangeError(`essence sans groupe de dégradation : ${lot.essence}`);
-  return parametres.lois[groupe][sorte];
+  return groupe;
+}
+
+function loiDuLot(lot: LotEnStock, sorte: SorteDeDegat, parametres: ParametresDegradation): LoiDeDegat {
+  return parametres.lois[groupeDuLot(lot, parametres)][sorte];
+}
+
+// D-0242 P4 : le facteur du groupe pour cette sorte s'il existe, sinon le facteur commun.
+export function facteurChaleurDuMois(groupe: GroupeDEssences, sorte: SorteDeDegat, mois: number, parametres: ParametresDegradation): number {
+  const propre = parametres.facteurChaleurDuGroupe?.[groupe]?.[sorte];
+  const chaleur = (propre ?? parametres.facteurChaleur)[mois];
+  if (chaleur === undefined || !(chaleur >= 0)) throw new RangeError(`facteur de chaleur absent pour le mois ${mois}`);
+  return chaleur;
 }
 
 // Classes perdues par chaque sorte de dégât ; la qualité ne remonte jamais.

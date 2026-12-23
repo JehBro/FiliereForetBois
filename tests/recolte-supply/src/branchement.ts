@@ -17,6 +17,7 @@ import type {
   ModuleScierie,
   ModuleStocks,
   ModuleTransport,
+  ModuleRecolte,
 } from './contrat';
 import * as grandeurs from '../../../noyau/src/foret/grandeurs';
 import * as conversions from '../../../noyau/src/recolte/conversions';
@@ -31,6 +32,9 @@ import * as transport from '../../../noyau/src/supply/transport';
 import * as consignes from '../../../noyau/src/supply/consignes';
 import * as transformation from '../../../noyau/src/scierie/transformation';
 import * as pilotage from '../../../noyau/src/supply/pilotage';
+import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
+import { lireTable } from '../../../noyau/src/parametres';
+import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Conversions: ModuleConversions = conversions;
@@ -46,6 +50,8 @@ const COMPLEMENTS_DE_DEGRADATION = { plancherColoration: 'Q3' as const };
 
 export const Stocks: ModuleStocks = {
   deplacer: stocks.deplacer,
+  facteurChaleurDuMois: (groupe, sorte, mois, parametres) =>
+    stocks.facteurChaleurDuMois(groupe, sorte, mois, { ...parametres, ...COMPLEMENTS_DE_DEGRADATION }),
   installerArrosage: stocks.installerArrosage,
   arreterArrosage: stocks.arreterArrosage,
   degraderUnJour: (etat, jour, mois, parametres, tirage) =>
@@ -55,5 +61,16 @@ export const Stocks: ModuleStocks = {
 };
 export const Transport: ModuleTransport = transport;
 export const Consignes: ModuleConsignes = consignes;
-export const Transformation: ModuleTransformation = transformation;
+// delai_mise_en_service_icpe_mois vient du fichier : le contrat ne le passe pas.
+const DELAIS_ICPE = lireTable(PARAMETRES_DU_JEU, 'delai_mise_en_service_icpe_mois');
+export const Transformation: ModuleTransformation = {
+  ...transformation,
+  delaiICPEMois: (regime, tirage, chanceCoderst) =>
+    transformation.delaiICPEMois(regime, tirage, chanceCoderst, {
+      declaration: DELAIS_ICPE.declaration,
+      enregistrement: DELAIS_ICPE.enregistrement,
+      enregistrementCoderst: DELAIS_ICPE.enregistrement_coderst,
+    }),
+};
+export const Recolte: ModuleRecolte = creerRecolte(PARAMETRES_DU_JEU);
 export const Pilotage: ModulePilotage = pilotage;

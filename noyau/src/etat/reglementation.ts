@@ -81,7 +81,7 @@ function coupeSansAutorisationRequise(coupe: CoupeEnvisagee, seuils: SeuilsDuSce
   return coupe.coupeRase && coupe.surfaceCoupeHa > seuils.seuilCoupeForteHa;
 }
 
-function amendeCoupeIllicite(surfaceHa: number, amende: AmendeCoupeIllicite): number {
+export function amendeCoupeIllicite(surfaceHa: number, amende: AmendeCoupeIllicite): number {
   const premiers = Math.min(surfaceHa, amende.nombrePremiersHectares);
   const auDela = surfaceHa - premiers;
   return centimes(Math.round(premiers * amende.parHaPremiersHectaresCentimes + auDela * amende.parHaAuDelaCentimes));

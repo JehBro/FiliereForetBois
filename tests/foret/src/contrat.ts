@@ -224,6 +224,11 @@ export interface ModuleAleas {
   degatsDansLeCouloir(distanceRelativeALAxe: number): 'lourds' | 'legers' | 'aucun';
   /** T3 : facteur de sol, d'après les relevés IGN hérités par l'unité. */
   facteurSol(sol: { superficiel: boolean; engorgeEnHiver: boolean }): number;
+  /**
+   * D-0248 P3 : part abattue selon la hauteur dominante : 0,05 sous le seuil (15 m en résineux, 20 m en feuillus),
+   * 0,3 jusqu'à 25 m, 0,6 au-delà.
+   */
+  partSelonLaHauteur(hauteurDominanteM: number, groupe: 'resineux' | 'feuillus'): number;
   /** T3 : part abattue = part_abattue[hauteur] × sensibilite_vent[essence] × facteur_sol, au plus 1. */
   partAbattue(partSelonHauteur: number, sensibiliteVent: number, facteurSol: number): number;
 
@@ -251,12 +256,17 @@ export interface ModuleAleas {
   chanceDeDepart(chanceDeBase: number, dangerDuJour: number): number;
   /** I1 ter : classe d'inflammabilité et de combustibilité du type de végétation. */
   classeDuType(type: string): ClasseDInflammabilite;
-  /** I1 ter : inflammabilité d'une unité ; un sous-bois de lande l'augmente, le débroussaillement et l'éclaircie la réduisent. */
-  inflammabilite(type: string, etat: { sousBoisDeLande: boolean; debroussaillee: boolean; eclaircie: boolean }): number;
-  /** I3 : chance qu'une coupure arrête le feu ; plus forte avec un équipement DFCI. */
-  chanceDArret(coupure: 'route' | 'piste' | 'coupure_dfci', equipeeDFCI: boolean): number;
-  /** I4 : chance qu'un feu reste de faible intensité ; plus forte sur une unité débroussaillée ou éclaircie. */
-  chanceFaibleIntensite(type: string, preparee: boolean): number;
+  /**
+   * I1 ter, D-0241 R1 : valeur de la classe (très élevée 1, élevée 0,7, moyenne 0,4, faible 0,15)
+   * × 1,5 sous-bois de lande × 0,6 débroussaillé × 0,8 éclairci depuis moins de 5 ans.
+   */
+  inflammabilite(type: string, etat: { sousBoisDeLande: boolean; debroussaillee: boolean; anneesDepuisEclaircie: number | null }): number;
+  /** I1 ter, D-0241 R1 : même forme et mêmes valeurs pour la combustibilité. */
+  combustibilite(type: string, etat: { sousBoisDeLande: boolean; debroussaillee: boolean; anneesDepuisEclaircie: number | null }): number;
+  /** I3, D-0241 R2 : route 0,5, piste DFCI 0,6, pare-feu 0,8, autre piste 0,3 ; × 1,5 en massif équipé DFCI, au plus 1. */
+  chanceDArret(coupure: 'route' | 'piste_dfci' | 'pare_feu' | 'autre_piste', massifEquipeDFCI: boolean): number;
+  /** I4, D-0241 R3 : part en faible intensité = 1 − 0,7 × (1 − `effet_equipements_dfci` × préparation), préparation de 0 à 1. */
+  partFaibleIntensite(preparation: number, effetEquipementsDfci: number): number;
 
   // Gibier (D-0239)
   /** G1 : part des plants abroutis dans l'année ; aucune pour un plant protégé. */
@@ -267,8 +277,10 @@ export interface ModuleAleas {
   plantationEchoue(densiteVivanteNonRetardee: number, seuilDeReussite: number): boolean;
   /** G3 : le cerf écorce seulement en pression forte. */
   ecorcage(pression: Pression): boolean;
-  /** G4 : coût d'une clôture par hectare selon la surface enclose (barème S-0304), en euros. */
+  /** G4, D-0241 R4 : coût d'une clôture par hectare, paliers du barème S-0304, en euros : sous 4 ha, de 4 à 10 ha, au-delà. */
   coutClotureParHa(surfaceHa: number): number;
-  /** G5 : en irrégulier, le gibier réduit le recrutement des petites classes, pas l'accroissement du capital. */
-  effetSurLIrregulier(pression: Pression): { facteurRecrutement: number; facteurAccroissement: number };
+  /** G4, D-0241 R4 : coût des protections individuelles par hectare, mêmes paliers de surface. */
+  coutProtectionsIndividuellesParHa(surfaceHa: number): number;
+  /** G5, D-0241 R5 : en irrégulier, le recrutement est × (1 − part abroutie) ; l'accroissement du capital ne change pas. */
+  effetSurLIrregulier(partAbroutie: number): { facteurRecrutement: number; facteurAccroissement: number };
 }

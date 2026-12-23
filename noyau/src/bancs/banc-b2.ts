@@ -11,6 +11,7 @@
 // demande la partie assemblée, qui attend les valeurs du fichier de paramètres.
 
 import { atteintLaPart, mediane } from './rejouer-le-passe';
+import { selonLaMemoireDeRelation } from '../bots/limites';
 
 export type SorteDeBanc = 'parcelle' | 'bassin' | 'chantiers' | 'saisonnier' | 'transport' | 'supply' | 'stocks' | 'scierie' | 'marche' | 'unitaire';
 
@@ -211,4 +212,38 @@ export function decisionDeVersion(verdicts: VerdictB2[], journal: EcartInscrit[]
   const enEchec = verdicts.filter((v) => v.passe === false).map((v) => v.repere);
   const inscrits = enEchec.filter((id) => avecRaison.has(id));
   return { bloquee: enEchec.length > inscrits.length, enEchec, inscrits };
+}
+
+// ------------------------------------------------------------ banc à deux clients (M05-7)
+
+export interface ParametresDeuxClients {
+  memoireSemaines: number; // memoire_relation_transport_semaines (D-0242 P6)
+  effetAnnulation: number; // effet_annulation (D-0222)
+}
+
+const PART_DE_FLOTTE_LIBRE = 1; // constante : banc, flotte entièrement libre ; seul l'écart entre clients compte
+
+// D-0240 B4 : le banc porte sur la règle de D-0222. Deux clients demandent chaque
+// semaine au même transporteur ; l'un annule `annulationsParSemaine` voyages par
+// semaine. Le transporteur ne retient que les annulations des `memoireSemaines`
+// dernières semaines, et divise ce qu'il accorde à ce client par
+// 1 + annulations retenues × effet_annulation (selonLaMemoireDeRelation).
+export function deuxClients(
+  semaines: number,
+  annulationsParSemaine: number,
+  p: ParametresDeuxClients,
+): { fidele: number[]; annuleur: number[]; annulationsRetenues: number[] } {
+  if (!Number.isSafeInteger(semaines) || semaines < 0) throw new RangeError(`nombre de semaines refusé : ${semaines}`);
+  const annulationsDeLaSemaine: number[] = [];
+  const fidele: number[] = [];
+  const annuleur: number[] = [];
+  const annulationsRetenues: number[] = [];
+  for (let semaine = 0; semaine < semaines; semaine++) {
+    annulationsDeLaSemaine.push(annulationsParSemaine);
+    const retenues = annulationsDeLaSemaine.slice(-p.memoireSemaines).reduce((somme, n) => somme + n, 0);
+    fidele.push(selonLaMemoireDeRelation(PART_DE_FLOTTE_LIBRE, 0, p.effetAnnulation));
+    annuleur.push(selonLaMemoireDeRelation(PART_DE_FLOTTE_LIBRE, retenues, p.effetAnnulation));
+    annulationsRetenues.push(retenues);
+  }
+  return { fidele, annuleur, annulationsRetenues };
 }

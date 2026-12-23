@@ -7,6 +7,7 @@
 // référence du lot de grumes d'origine.
 
 import type { Volume } from '../foret/grandeurs';
+import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 
 export interface Repartition {
   sciages: number;
@@ -90,4 +91,92 @@ export function debouches(marquageCE: boolean): Debouche[] {
 
 export function enService(jourDuDossier: number, delaiMiseEnServiceJours: number, jour: number): boolean {
   return jour >= jourDuDossier + delaiMiseEnServiceJours;
+}
+
+// ------------------------------------------------------------ valeurs de D-0243
+
+export type RegimeICPE = 'aucun' | 'declaration' | 'enregistrement';
+
+export interface SeuilsICPE {
+  declaration: number;
+  enregistrement: number;
+}
+
+// delai_mise_en_service_icpe_mois : délai selon le régime ; l'enregistrement passe
+// par le CODERST avec une chance de chance_coderst, et prend alors plus longtemps.
+export interface DelaisICPE {
+  declaration: number;
+  enregistrement: number;
+  enregistrementCoderst: number;
+}
+
+// D-0243 P7 : sous le seuil de déclaration, aucun dossier ; jusqu'au seuil
+// d'enregistrement compris, déclaration ; au-delà, enregistrement.
+export function regimeICPE(puissanceCumuleeKw: number, seuils: SeuilsICPE): RegimeICPE {
+  if (puissanceCumuleeKw < seuils.declaration) return 'aucun';
+  if (puissanceCumuleeKw <= seuils.enregistrement) return 'declaration';
+  return 'enregistrement';
+}
+
+export function delaiICPEMois(regime: RegimeICPE, tirage: number, chanceCoderst: number, delais: DelaisICPE): number {
+  if (regime === 'aucun') return 0;
+  if (regime === 'declaration') return delais.declaration;
+  return tirage < chanceCoderst ? delais.enregistrementCoderst : delais.enregistrement;
+}
+
+export interface VolumesDuSciage {
+  billonsSurEcorce: number;
+  ecorce: number;
+  scie: number;
+  perteDeParc: number;
+}
+
+export interface RepartitionDesConnexes {
+  plaquettes: number;
+  sciures: number;
+}
+
+// D-0243 P5 : l'écorce part en écorces ; le reste non scié se partage selon
+// repartition_connexes ; la perte de parc part en plaquettes. Rien ne se perd.
+export function connexesDuSciage(
+  v: VolumesDuSciage,
+  repartition: RepartitionDesConnexes,
+): { ecorces: number; plaquettes: number; sciures: number } {
+  const reste = v.billonsSurEcorce - v.ecorce - v.scie - v.perteDeParc;
+  if (!(reste >= 0)) throw new RangeError(`sciage impossible : écorce, sciages et perte dépassent les billons (${reste})`);
+  return {
+    ecorces: v.ecorce,
+    plaquettes: reste * repartition.plaquettes + v.perteDeParc,
+    sciures: reste * repartition.sciures,
+  };
+}
+
+// D-0243 P4 : gros bois hors seuil revendu au marché abstrait, décoté de taux_decote_gros_bois.
+export function prixDuGrosBois(prixDuLotCentimes: Centimes, tauxDecote: number): Centimes {
+  return prixDuLotCentimes - appliquerTaux(prixDuLotCentimes, tauxEnDixMilliemes(tauxDecote));
+}
+
+// D-0243 P4, D-0241 R10 : délai tiré uniformément, en jours entiers, entre les deux
+// bornes de delai_revente_gros_bois_semaines, bornes comprises.
+export function delaiDeReventeGrosBoisJours(tirage: number, bornesSemaines: [number, number]): number {
+  if (!(tirage >= 0 && tirage < 1)) throw new RangeError(`tirage refusé : ${tirage}`);
+  const minimum = bornesSemaines[0] * JOURS_PAR_SEMAINE;
+  const maximum = bornesSemaines[1] * JOURS_PAR_SEMAINE;
+  return minimum + Math.floor(tirage * (maximum - minimum + 1));
+}
+
+// D-0243 P8 : une commande livrée en retard coûte penalite_retard × sa valeur.
+export function penaliteDeRetard(valeurCommandeCentimes: Centimes, taux: number): Centimes {
+  return appliquerTaux(valeurCommandeCentimes, tauxEnDixMilliemes(taux));
+}
+
+export interface RendementsDeLaLigne {
+  parc: number;
+  sciage: number;
+  tri: number;
+}
+
+// D-0243 P2.
+export function sciagesEtiquetesParAn(debitM3Jour: number, jours: number, rendements: RendementsDeLaLigne): number {
+  return debitM3Jour * jours * rendements.parc * rendements.sciage * rendements.tri;
 }

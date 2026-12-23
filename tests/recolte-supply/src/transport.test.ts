@@ -109,6 +109,12 @@ describe('priorité des enlèvements, consigne C4 [D-0037, D-0122]', () => {
     expect(Transport.choisirLesEnlevements(lots, 'plus_proches', 2)).toEqual([1, 3]);
   });
 
+  it('« commandes du carnet » enlève d\'abord les lots qui servent une commande ferme [D-0245, R06-18]', () => {
+    const avecCommandes = lots.map((l, i) => ({ ...l, sertUneCommandeFerme: i === 0 || i === 2 }));
+    const ids = avecCommandes.filter((l) => l.sertUneCommandeFerme).map((l) => l.id).sort();
+    expect([...Transport.choisirLesEnlevements(avecCommandes, 'commandes_du_carnet', 2)].sort()).toEqual(ids);
+  });
+
   it('n\'enlève jamais plus de lots que la capacité', () => {
     expect(Transport.choisirLesEnlevements(lots, 'plus_anciens', 1)).toHaveLength(1);
   });

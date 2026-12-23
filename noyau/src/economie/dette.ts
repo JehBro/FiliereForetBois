@@ -4,7 +4,8 @@
 // défaut, les actifs sont saisis dans l'ordre donné, avec une décote, jusqu'à
 // couvrir l'impayé. La relance n'est possible ni sous dette, ni s'il reste de quoi vendre.
 
-import { appliquerTaux, tauxEnDixMilliemes } from '../argent/argent';
+import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { lireEntier, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 
 export interface ActifSaisissable {
   id: number;
@@ -67,4 +68,60 @@ export function jourDePaiement(jourDeVente: number, typeDeVente: string, delaisJ
   const delai = delaisJours[typeDeVente];
   if (delai === undefined) throw new RangeError(`type de vente sans délai de paiement : ${typeDeVente}`);
   return jourDeVente + delai;
+}
+
+// ------------------------------------------------------------ valeurs de D-0246 P8
+
+export type CategorieSaisissable = 'stock' | 'camion' | 'ligne_scierie' | 'foret';
+
+// Le fichier écrit « stocks » ce que le jeu appelle « stock ».
+const CATEGORIE_DU_FICHIER: Record<string, CategorieSaisissable> = {
+  stocks: 'stock',
+  camion: 'camion',
+  ligne_scierie: 'ligne_scierie',
+  foret: 'foret',
+};
+
+const MOITIE = 0.5; // constante : la marche du taux monte ou baisse à pile ou face (D-0246 P8)
+
+export function creerFinances(parametres: Parametres) {
+  const seuilRelance = lireNombre(parametres, 'seuil_relance');
+  const montantRelance = lireNombre(parametres, 'montant_relance');
+  const nbRelancesMax = lireEntier(parametres, 'nb_relances_max');
+  const ordre = (lireValeur(parametres, 'ordre_saisie') as string[]).map((nom) => {
+    const categorie = CATEGORIE_DU_FICHIER[nom];
+    if (categorie === undefined) throw new Error(`paramètre « ordre_saisie » : catégorie inconnue « ${nom} »`);
+    return categorie;
+  });
+  const marche = lireTable(parametres, 'scenario_taux');
+  const pas = valeurDeLaTable(marche, 'pas_par_an', 'scenario_taux');
+  const minimum = valeurDeLaTable(marche, 'minimum', 'scenario_taux');
+  const maximum = valeurDeLaTable(marche, 'maximum', 'scenario_taux');
+
+  return {
+    // Seuil et montant en part du crédit initial ; nombre de relances au plus.
+    parametresDeRelance(creditInitialCentimes: Centimes): ParametresRelance & { montantCentimes: Centimes } {
+      return {
+        seuilRelanceCentimes: appliquerTaux(creditInitialCentimes, tauxEnDixMilliemes(seuilRelance)),
+        nbRelancesMax,
+        montantCentimes: appliquerTaux(creditInitialCentimes, tauxEnDixMilliemes(montantRelance)),
+      };
+    },
+
+    // Rend les ids dans l'ordre de saisie ; à catégorie égale, l'ordre reçu (A-0003 : tri stable).
+    ordreDeSaisie(actifs: { id: number; categorie: CategorieSaisissable }[]): number[] {
+      const rang = (c: CategorieSaisissable) => {
+        const r = ordre.indexOf(c);
+        if (r < 0) throw new Error(`catégorie absente de ordre_saisie : ${c}`);
+        return r;
+      };
+      return [...actifs].sort((a, b) => rang(a.categorie) - rang(b.categorie)).map((a) => a.id);
+    },
+
+    // Marche aléatoire du taux, bornée par scenario_taux.
+    tauxDeLAnneeSuivante(taux: number, tirage: number): number {
+      const suivant = tirage < MOITIE ? taux - pas : taux + pas;
+      return Math.min(maximum, Math.max(minimum, suivant));
+    },
+  };
 }

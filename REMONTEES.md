@@ -6,26 +6,20 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-13 : valeurs et formes absentes pour l'incendie, le gibier, le vol et l'usure des actifs
-Où : D-0232 I1 ter, I3, I4 ; D-0239 G4, G5 ; D-0090 ; D-0234 A2 ; D-0238 V1, V3 ; D-0231 S3. Tests forêt (aleas-et-transition) et marché (etat-actifs-d0232-d0238, regles-sans-test).
-Constat : ces règles sont décidées dans leur principe, mais le registre ne donne ni la valeur ni la forme du calcul. « Valeurs non sourcées » est écrit sans valeur. Les coder demanderait d'inventer un chiffre ou une formule.
-1. Inflammabilité d'une unité (I1 ter) : l'ordre des classes est donné, pas la valeur de chaque classe, ni l'effet d'un sous-bois de lande, du débroussaillement ou de l'éclaircie.
-2. Chance qu'une route, une piste ou une coupure arrête le feu, avec et sans équipement DFCI (I3) : rien.
-3. Chance qu'un feu reste de faible intensité, avec et sans préparation (I4) : rien.
-4. Coût d'une clôture entre 4 et 10 ha (G4) : le registre donne 4 400 €/ha sous 4 ha et 2 000 €/ha au-delà de 10 ha, mais pas la forme entre les deux.
-5. Effet du gibier sur le recrutement en irrégulier (G5) : le principe est donné, pas le facteur par pression.
-6. Réussite de la régénération selon la pression et les protections (D-0090) : rien de chiffré, et D-0239 décrit maintenant le gibier par l'abroutissement.
-7. Hausse de l'entretien au-delà de la durée d'amortissement (D-0234 A2) : « + `hausse_entretien_vieillesse` par an » peut se lire en hausse simple ou composée.
-8. Vol (D-0238) : l'attrait d'une parcelle selon la distance à la route et l'absence du propriétaire (V1), et la chance de vol en bord de route selon la durée et l'éloignement (V3), n'ont pas de forme.
-9. Scolytes (S3) : le profil donne 2 %, 7 %, 9 % pour trois ans, mais rien pour la suite, alors qu'une épidémie dure de 6 à 8 ans.
-Ce qui est bloqué : 10 tests sur 288 (forêt 5 sur 128, marché 5 sur 160) ; ces aléas dans la partie assemblée. Le reste de D-0227 à D-0239 est construit.
+### Remontée R-14 : quatre réglages du serveur absents du fichier de paramètres
+Où : U-0006 (`duree_session`), U-0017 (`limite_liens_par_heure`, `duree_blocage`), U-0014 (`delai_effacement`) ; MANQUANTS.md dit le recensement complet depuis la version 2026-12-23.4.
+Constat : ces quatre noms sont dans les stories, pas dans le fichier. Le serveur les lit au démarrage d'une connexion : avec le fichier actuel, aucun compte ne peut s'ouvrir (test serveur « les comptes ne démarrent pas »). Le code n'invente pas de valeur.
+Ce qui est bloqué : la mise en ligne des comptes (C5). Rien d'autre.
 Options vues :
-- a) Le registre fixe, pour chaque point, une forme simple avec des PARAMÈTRES « sans source », calés plus tard en partie d'essai ou par le banc B5.
-- b) Le registre réutilise des règles déjà décidées là où c'est possible : pour 3, la règle des Corbières confirmée par le fondateur (part détruite = 0,7 × (1 − effet_equipements_dfci × préparation), donc faible intensité = 1 − part détruite) ; pour 5 et 6, la part abroutie de D-0239 G1 (réussite = 1 − part abroutie, 1 pour un plant protégé ; recrutement × (1 − part abroutie)).
-Recommandation du développeur, non décidée : b) pour 3, 5 et 6, parce qu'aucun paramètre nouveau n'est nécessaire. a) pour le reste, avec ces formes : 1, une valeur par classe, multipliée par un facteur pour la lande, le débroussaillement et l'éclaircie ; 2, une chance par type de coupure, multipliée par un facteur DFCI, au plus 1 ; 4, une baisse linéaire entre 4 et 10 ha ; 7, une hausse simple (base × (1 + hausse × années au-delà)), qui s'explique mieux au joueur ; 8, une chance proportionnelle à la durée et à l'éloignement, réduite par la surveillance comme en R09-10 ; 9, 9 % par an jusqu'à ce que l'épidémie retombe (S5).
-Lectures faites sans remontée, à corriger si elles trahissent l'intention : quand une décision dit « tiré entre » sans donner de loi, chaque valeur a la même chance. Cela concerne la direction du couloir de tempête, le jour de la tempête dans l'hiver, le nombre de camions d'un vol et la part d'un dépassement de contrat.
+- a) Le registre ajoute ces quatre valeurs au fichier, même « sans source ». Le serveur démarre sans changement de code.
+- b) Le registre les déclare réglages techniques hors du fichier, laissés au développeur. Le code les fixe lui-même et le dit.
+Recommandation du développeur, non décidée : a), parce que la durée de session et le délai d'effacement touchent le joueur (rester connecté, droit à l'effacement) et ne sont pas de purs réglages techniques.
+À noter sans remontée : deux valeurs décidées n'ont pas de nom dans le fichier et sont passées à part, avec leur décision. La part détruite sans préparation, 0,7, vient du scénario des Corbières (D-0217 C3) et D-0241 R3 l'étend à tous les feux. Le facteur 0,5 de la régénération naturelle vient de D-0239 G1. Si le registre veut qu'elles vivent dans le fichier, il suffit de leur donner un nom.
 
 ## Closes
+
+### Remontée R-13 : valeurs et formes absentes pour l'incendie, le gibier, le vol et l'usure des actifs
+Close le 2026-12-23 par D-0241 (R1 à R10, recommandation du développeur reprise ; clôture par paliers du barème S-0304 au lieu d'une baisse linéaire), construite : forêt 136/136, marché 173/173.
 
 ### Remontée R-12 : de combien la mémoire de relation fait-elle monter le prix d'un transporteur ?
 Close le 2026-12-22 par D-0222 (urgence × 1 / (1 + annulations retenues × `effet_annulation`), 0,25), construite ; la même règle sert à la file des chantiers des ETF (D-0235 E3).

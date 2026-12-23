@@ -46,7 +46,8 @@ export class Comptes extends DurableObject<Env> {
   // Les feedbacks traités depuis duree_conservation_retours s'effacent, images comprises (R9).
   private async lireRetours(): Promise<retours.EtatRetours> {
     const etat = (await this.ctx.storage.get<retours.EtatRetours>(CLE_RETOURS)) ?? retours.etatVide();
-    const purge = retours.purger(etat, Date.now(), parametresRetours(this.env));
+    const maintenant = Date.now();
+    const purge = retours.purger(etat, maintenant, parametresRetours(this.env, maintenant));
     const restants = new Set(purge.retours.map((r) => r.id));
     const effaces = etat.retours.filter((r) => !restants.has(r.id)).map((r) => cleImage(r.id));
     if (effaces.length > 0) await this.ctx.storage.delete(effaces);
@@ -152,7 +153,7 @@ export class Comptes extends DurableObject<Env> {
       image,
       instantane: nouveau.instantane,
     };
-    const { etat, id } = retours.deposer(await this.lireRetours(), depot, Date.now(), parametresRetours(this.env));
+    const { etat, id } = retours.deposer(await this.lireRetours(), depot, Date.now(), parametresRetours(this.env, Date.now()));
     // D-0209 R4 : en attendant de savoir si R2 s'active sans carte bancaire, l'image va dans la base.
     if (nouveau.image !== null) await this.ctx.storage.put(cleImage(id), nouveau.image.donnees);
     await this.rangerRetours(etat);
