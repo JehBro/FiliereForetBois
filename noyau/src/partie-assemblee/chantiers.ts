@@ -3,7 +3,7 @@
 // D-0154 : file d'attente, puis un rendement journalier par équipe ; U-0054, D-0012 : moins
 // de travail pendant l'hiver. Le bois d'industrie se vend au bord de la route.
 
-import type { Centimes } from '../argent/argent';
+import { appliquerTaux, type Centimes } from '../argent/argent';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
@@ -14,7 +14,7 @@ import type { ClasseQualite } from '../supply/stocks';
 import type { EtatDesAleas } from './aleas-de-la-partie';
 import { volumeTotal, type Composant } from './coupes';
 import type { Monde } from './monde';
-import { payer, tirage } from './ordres';
+import { EXTERIEUR, payer, tirage } from './ordres';
 import type { Arrivage } from './stocks-et-transport';
 
 // Le bois d'un chantier : à qui il est, et ce qu'il reste à sortir.
@@ -85,7 +85,9 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       abattu += volume;
       // Les travaux d'un bot sont payés à leur coût (D-0131 point 4).
       const etf = monde().equipes.find((e) => e.id === equipe)!.etf;
-      payer(contexte, { de: bois.acheteur, vers: etf, montant: Math.round(versM3(volume) * bois.coutM3) });
+      const travaux = Math.round(versM3(volume) * bois.coutM3);
+      payer(contexte, { de: bois.acheteur, vers: etf, montant: travaux });
+      payer(contexte, { de: etf, vers: EXTERIEUR, montant: appliquerTaux(travaux, monde().tauxCvo.etf) });
       for (const c of sorti) {
         const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.

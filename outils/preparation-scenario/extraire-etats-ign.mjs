@@ -88,13 +88,13 @@ if (!dossier || !sortie) {
 // 1. Une ligne par placette.
 const placettes = new Map();
 const pourLaQualite = new Set();
-await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'PORTANCE', 'ASPERITE'], (campagne, idp, visite, dep, pentexp, sver, portance, asperite) => {
+await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, pentexp, sver, portance, asperite, itineraire) => {
   if (visite !== '1') return;
   if (Number(campagne) <= DERNIERE_CAMPAGNE_AVEC_QUALITE) pourLaQualite.add(`${campagne}|${idp}`);
   if (Number(campagne) < PREMIERE_CAMPAGNE || !['2', '3', '4', '5', '6'].includes(sver)) return;
   const region = REGION.get(dep) ?? null; // hors des six régions : sert aux lois « france »
   placettes.set(`${campagne}|${idp}`, {
-    region, sver, portance, asperite, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
+    region, sver, portance, asperite, itineraire, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
     ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null, exposition: null,
   });
 });
@@ -282,7 +282,7 @@ for (const region of regions) {
       if (p.sol !== null) ajouter(sols, p.sol);
       ajouter(pentes, p.penteMinPct);
       if (p.exposition !== null) ajouter(expositions, p.exposition);
-      if (['0', '1', '2'].includes(p.portance) && ['0', '1', '2'].includes(p.asperite)) ajouter(terrains, `${p.portance}|${p.asperite}`);
+      if (['0', '1', '2'].includes(p.portance) && ['0', '1', '2'].includes(p.asperite) && ['0', '1', '2', '3'].includes(p.itineraire)) ajouter(terrains, `${p.portance}|${p.asperite}|${p.itineraire}`);
     }
     relevesDuSol[r] = sols;
     terrain[r] = terrains;

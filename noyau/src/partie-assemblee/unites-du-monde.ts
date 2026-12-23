@@ -1,0 +1,81 @@
+// Les unités de gestion vues par la partie : à qui, comment on y travaille, ce que le
+// propriétaire verse sur ses ventes. Rien de cela ne change pendant la partie.
+
+import { tauxEnDixMilliemes } from '../argent/argent';
+import type { PaquetDeBassin } from '../bassin/format';
+import { creerStation, type ClasseDExploitabilite } from '../geographie/station';
+import { lireTable, type Parametres } from '../parametres';
+import type { NiveauDeDesserte, RegleDeRecolte } from '../recolte/valeurs';
+import type { Archetype } from './valeurs';
+
+export interface Proprietaire {
+  id: string;
+  archetype: Archetype;
+  unites: number[];
+  surfaceHa: number;
+}
+
+export interface UniteDuMonde {
+  proprietaire: Proprietaire;
+  surfaceM2: number;
+  terrain: 'mecanisable' | 'cable';
+  desserte: NiveauDeDesserte;
+  // CVO et frais de garderie : part du prix de vente sur pied, en dix-millièmes.
+  prelevementsSurLaVente: number;
+}
+
+type UniteDuPaquet = PaquetDeBassin['unites'][number];
+
+const M2_PAR_HA = 10_000; // constante : unité de surface
+const TOUJOURS_PORTANT = 2; // constante : code IGN de la portance
+const ITINERAIRE_A_CREER = 2; // constante : code IGN de l'itinéraire de débardage
+const ITINERAIRE_IMPOSSIBLE = 3; // constante : code IGN de l'itinéraire de débardage
+
+function surfaceDe(unite: UniteDuPaquet): number {
+  return unite.parcelles.reduce((s, pa) => s + pa.surfaceM2, 0);
+}
+
+export function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
+  const proprietaires = bassin.acteurs.map((a): Proprietaire => ({ id: a.id, archetype: (a.archetype ?? 'publique') as Archetype, unites: [], surfaceHa: 0 }));
+  const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
+  bassin.unites.forEach((u, rang) => {
+    const proprietaire = parId.get(u.propriete ?? '');
+    if (proprietaire === undefined) throw new Error(`unité ${u.id} : propriétaire absent du bassin`);
+    proprietaire.unites.push(rang);
+    proprietaire.surfaceHa += surfaceDe(u) / M2_PAR_HA;
+  });
+  return proprietaires;
+}
+
+export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[], recolte: RegleDeRecolte, p: Parametres): UniteDuMonde[] {
+  const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
+  const station = creerStation(p);
+  const cvo = tauxEnDixMilliemes(lireTable(p, 'taux_cvo').proprietaire_sur_pied);
+  const garderie = lireTable(p, 'frais_garderie');
+
+  return bassin.unites.map((u): UniteDuMonde => {
+    const proprietaire = parId.get(u.propriete ?? '')!;
+    const pente = u.depart?.terrain.penteMinPct;
+    if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
+    // D-0290 P6 : la forêt publique verse ses frais de garderie en plus de la CVO.
+    const partGarderie = u.enMontagne === true ? garderie.montagne : garderie.plaine;
+    return {
+      proprietaire,
+      surfaceM2: surfaceDe(u),
+      terrain: recolte.cableNecessaire(pente) ? 'cable' : 'mecanisable',
+      desserte: recolte.niveauDeDepart(exploitabilite(u, pente, station)),
+      prelevementsSurLaVente: cvo + (proprietaire.archetype === 'publique' ? tauxEnDixMilliemes(partGarderie) : 0),
+    };
+  });
+}
+
+// D-0284 P4 : distance, pente, et terrain accidenté, sans piste ou non portant une partie
+// de l'année.
+function exploitabilite(unite: UniteDuPaquet, pentePct: number, station: ReturnType<typeof creerStation>): ClasseDExploitabilite {
+  const { distanceDebardageM, depart } = unite;
+  const { portance, asperite, itineraire } = depart!.terrain;
+  if (distanceDebardageM === undefined || itineraire === undefined) throw new Error(`unité ${unite.id} : débardage absent du bassin`);
+  const impraticable = asperite > 0 || itineraire === ITINERAIRE_A_CREER || portance < TOUJOURS_PORTANT;
+  const points = station.pointsDExploitabilite(distanceDebardageM, pentePct, impraticable);
+  return station.classeDExploitabilite(points, itineraire === ITINERAIRE_IMPOSSIBLE);
+}

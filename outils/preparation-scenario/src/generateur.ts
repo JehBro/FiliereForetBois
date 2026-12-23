@@ -188,7 +188,7 @@ function zonesDessinees(g: Grille): { type: string; polygone: [number, number][]
 
 // D-0192 : le bois d'une unité se débarde à la place de dépôt la plus proche. Distance de
 // Manhattan, comme les liaisons du réseau ; à égalité, la première place créée.
-function placeDeDepotDe(b: BassinGenere, unite: Unite): string {
+function placeDeDepotDe(b: BassinGenere, unite: Unite): { placeDeDepot: string; distanceDebardageM: number } {
   const { foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
   const cellules = foncier.parcelles[unite.parcelles[0]].cellules;
@@ -202,7 +202,7 @@ function placeDeDepotDe(b: BassinGenere, unite: Unite): string {
     const distance = Math.abs(n.x - x) + Math.abs(n.y - y);
     if (distance < meilleure.distance) meilleure = { id: n.id, distance };
   }
-  return meilleure.id;
+  return { placeDeDepot: meilleure.id, distanceDebardageM: meilleure.distance };
 }
 
 // Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
@@ -239,7 +239,8 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(gc) })),
       type: u.type,
       propriete: `pr-${u.propriete}`,
-      placeDeDepot: placeDeDepotDe(b, u),
+      ...placeDeDepotDe(b, u),
+      enMontagne: u.relief === 'montagne',
       ...(departs === undefined ? {} : { depart: departs[u.id] }),
     })),
     acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? {} : { archetype: pr.archetype }) })),

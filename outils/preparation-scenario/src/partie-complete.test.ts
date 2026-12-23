@@ -8,6 +8,8 @@ import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { avancer, avancerUneTranche, empreinte } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
+import type { EtatDesContrats } from '../../../noyau/src/partie-assemblee/ordres';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
@@ -46,6 +48,31 @@ describe('une année complète', () => {
     const ventes = partie.transactions(annee);
     for (const acheteur of ['scierie-', 'industrie-']) expect(ventes.some((v) => v.acheteur.startsWith(acheteur))).toBe(true);
     for (const v of ventes) expect(Number.isSafeInteger(v.prixCentimes) && v.prixCentimes > 0).toBe(true);
+  });
+
+  it('une vente sur pied se paie en quatre fois, tous les trois mois (D-0290 P9)', () => {
+    const { ventes } = annee.modules.marche as EtatDuMarche;
+    const { echeances } = annee.modules.contrats as EtatDesContrats;
+    const vente = ventes[ventes.length - 1];
+    const dues = echeances.filter((e) => e.de === vente.acheteur && e.vers === vente.vendeur && e.jour > vente.jour);
+    const delais = [91, 183, 274, 365].map((d) => vente.jour + d);
+    expect(delais.every((jour) => dues.some((e) => e.jour === jour))).toBe(true);
+    expect(dues.filter((e) => delais.includes(e.jour)).reduce((s, e) => s + e.montant, 0)).toBeGreaterThanOrEqual(vente.prix);
+  });
+
+  it('un lot sans acheteur après trois séances est retiré pour un an (D-0289 P5)', () => {
+    const { lots, retires } = annee.modules.marche as EtatDuMarche;
+    expect(lots.every((l) => l.seancesPassees < 3)).toBe(true);
+    expect(retires.length).toBeGreaterThan(0);
+    const enVente = new Set(lots.map((l) => l.unite));
+    expect(retires.every((r) => !enVente.has(r.unite) && r.retourLe - UN_AN <= UN_AN)).toBe(true);
+  });
+
+  it('chaque unité a sa desserte, et la forêt publique verse plus que la forêt privée', () => {
+    const { unites } = partie.monde();
+    expect(new Set(unites.map((u) => u.desserte)).size).toBe(3);
+    const taux = (publique: boolean) => unites.filter((u) => (u.proprietaire.archetype === 'publique') === publique).map((u) => u.prelevementsSurLaVente);
+    expect(Math.min(...taux(true))).toBeGreaterThan(Math.max(...taux(false)));
   });
 
   it('même graine, même année ; autre graine, autre année (D-0136)', () => {
