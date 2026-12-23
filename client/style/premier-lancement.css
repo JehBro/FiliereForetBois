@@ -1,0 +1,269 @@
+/* V16, écran de premier lancement. */
+#jeu {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.entete {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 2rem;
+  padding: 1.25rem 2.5rem;
+}
+
+.marque {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--foret);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.reperes {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--encre-douce);
+}
+
+.repere {
+  padding-bottom: 0.25rem;
+  border-bottom: 3px solid transparent;
+}
+
+.repere-fait::before {
+  content: '✓ ';
+}
+
+.repere-en_cours {
+  border-color: var(--foret);
+  color: var(--encre);
+  font-weight: 700;
+}
+
+.etape {
+  width: 100%;
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 2rem 2.5rem;
+}
+
+.chapeau {
+  max-width: 42rem;
+  margin: 0.75rem 0 2rem;
+  color: var(--encre-douce);
+  font-size: 1.125rem;
+}
+
+.formulaire {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 28rem;
+}
+
+.formulaire label {
+  font-weight: 700;
+}
+
+.formulaire input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--contour);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+  font-size: 1.25rem;
+}
+
+.formulaire input[aria-invalid] {
+  border-color: var(--refus);
+}
+
+.aide {
+  margin: 0 0 0.5rem;
+  color: var(--encre-douce);
+}
+
+/* Cartes à choisir */
+.carte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 2px solid var(--contour);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.carte:hover {
+  border-color: var(--foret);
+}
+
+.carte > .icone {
+  color: var(--foret);
+}
+
+.carte-titre {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.carte-phrase {
+  color: var(--encre-douce);
+}
+
+.cartes-entree {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.carte-en-avant {
+  border-color: var(--foret);
+  background: var(--foret);
+  color: var(--sur-foret);
+}
+
+.carte-en-avant:hover {
+  background: var(--foret-sombre);
+}
+
+.carte-en-avant > .icone,
+.carte-en-avant .carte-phrase {
+  color: inherit;
+}
+
+.carte-en-avant .carte-titre {
+  font-size: 1.75rem;
+}
+
+.carte-en-avant .icone svg {
+  width: 3rem;
+  height: 3rem;
+}
+
+.cartes-metier {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+  gap: 1rem;
+}
+
+.cartes-metier .carte {
+  /* Les cinq parties de chaque carte s'alignent d'une carte à l'autre. */
+  display: grid;
+  grid-row: span 5;
+  grid-template-rows: subgrid;
+  padding: 1.25rem;
+}
+
+.carte-detail strong {
+  display: block;
+}
+
+.cartes-region {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+  gap: 1rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.carte-region {
+  gap: 0.35rem;
+  overflow: hidden;
+  padding: 0 1.25rem 1rem;
+}
+
+.carte-region .carte-titre {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.carte-region input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--foret);
+}
+
+.carte-region:has(input:checked) {
+  border-color: var(--foret);
+  box-shadow: 0 0 0 2px var(--foret);
+}
+
+.carte-region:has(input:focus-visible) {
+  outline: 3px solid var(--encre);
+  outline-offset: 3px;
+}
+
+.carte-region input:focus-visible {
+  outline: none;
+}
+
+.chiffres {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.vignette {
+  align-self: stretch;
+  margin: 0 -1.25rem 0.5rem;
+  background: var(--fond);
+}
+
+.vignette svg {
+  display: block;
+  width: 100%;
+  height: 6rem;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1rem;
+}
+
+/* Paysages */
+.paysage-lointain {
+  fill: var(--lointain);
+}
+
+.paysage-sol {
+  fill: var(--sol);
+}
+
+.paysage-arbres {
+  fill: var(--arbres);
+}
+
+.decor {
+  display: block;
+  margin-top: auto;
+}
+
+.decor svg {
+  display: block;
+  width: 100%;
+  height: 10rem;
+}
+
+@media (max-width: 60rem) {
+  .cartes-entree {
+    grid-template-columns: 1fr;
+  }
+}

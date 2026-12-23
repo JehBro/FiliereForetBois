@@ -7,6 +7,7 @@ import { etatInitial, type EtatPartie, type ModuleDuNoyau } from '../../../noyau
 import { lireNombre } from '../../../noyau/src/parametres/lecture';
 import { dureeConservationJournalMs, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
+import type { Depart } from '../partie/depart';
 import { noyauDuJeu } from '../partie/noyau-du-jeu';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { prendre, type Instantane } from '../retours/instantane';
@@ -20,6 +21,8 @@ const BUDGET_JOURS_PAR_REQUETE = 7;
 const MODULES_DU_JEU: ModuleDuNoyau[] = [];
 
 interface EtatDeLaPartie {
+  // Choisi une fois, au premier lancement (D-0263).
+  depart: Depart;
   partie: PartieDeJeu<EtatPartie>;
   horloge: Horloge;
   // Changements de vitesse (U-0125) : ils règlent l'horloge, aucun module du noyau ne les applique.
@@ -30,16 +33,32 @@ const CLE_PARTIE = 'partie';
 const CLE_JOURNAL = 'journal_technique';
 
 export class Partie extends DurableObject<Env> {
-  private async lire(): Promise<EtatDeLaPartie> {
-    const existante = await this.ctx.storage.get<EtatDeLaPartie>(CLE_PARTIE);
-    if (existante !== undefined) return existante;
+  // null tant que le joueur n'a pas choisi son départ (V16).
+  private async lire(): Promise<EtatDeLaPartie | null> {
+    return (await this.ctx.storage.get<EtatDeLaPartie>(CLE_PARTIE)) ?? null;
+  }
+
+  async estCommencee(): Promise<boolean> {
+    return (await this.lire()) !== null;
+  }
+
+  // L'horloge de la partie part du choix du joueur, pas de sa connexion.
+  // Rend false si la partie existe déjà : le départ ne se choisit qu'une fois.
+  async commencer(depart: Depart): Promise<boolean> {
+    if (await this.estCommencee()) return false;
     const parametres = parametresDuJeu(this.env);
     const horloge = creerHorloge(Date.now(), parametres);
     const jour = dateCible(horloge, Date.now());
     // La graine vient de l'aléa du serveur, une fois pour toutes : ensuite tout est déterministe (D-0136).
     const graine = crypto.getRandomValues(new Uint32Array(1))[0];
     const etat = etatInitial(MODULES_DU_JEU, graine, jour);
-    return { partie: { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false }, horloge, journalDesVitesses: [] };
+    const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false };
+    await this.ranger({ depart, partie, horloge, journalDesVitesses: [] });
+    return true;
+  }
+
+  private async ranger(etat: EtatDeLaPartie): Promise<void> {
+    await this.ctx.storage.put(CLE_PARTIE, etat);
   }
 
   // Rattachée à la partie, jamais à l'e-mail ; gardée duree_conservation_journal (R6).
@@ -57,23 +76,26 @@ export class Partie extends DurableObject<Env> {
   async avancer(acteur: string) {
     const parametres = parametresDuJeu(this.env);
     const etat = await this.lire();
+    if (etat === null) return null;
     const { horloge, commandes } = noterRequete(etat.horloge, Date.now(), parametres);
     const cible = dateCible(horloge, Date.now());
     const noyau = noyauDuJeu(MODULES_DU_JEU, parametres);
     const partie = rattraper(etat.partie, cible, BUDGET_JOURS_PAR_REQUETE, noyau, lireNombre(parametres, 'intervalle_photo'));
-    await this.ctx.storage.put(CLE_PARTIE, { partie, horloge, journalDesVitesses: [...etat.journalDesVitesses, ...commandes] });
+    await this.ranger({ ...etat, partie, horloge, journalDesVitesses: [...etat.journalDesVitesses, ...commandes] });
     const termine = partie.jourCalcule === cible;
     if (!termine) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${partie.jourCalcule} sur ${cible}` });
     return { ...reponseAuNavigateur(partie, acteur, noyau), dateCible: cible, termine };
   }
 
   // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).
-  // Un refus entre au journal avec son motif (R6).
-  async commander(acteur: string, contenu: unknown): Promise<void> {
+  // Un refus entre au journal avec son motif (R6). Rend false si la partie n'a pas commencé.
+  async commander(acteur: string, contenu: unknown): Promise<boolean> {
     const etat = await this.lire();
+    if (etat === null) return false;
     const commande = { id: etat.partie.journal.length + 1, acteur, jour: etat.partie.jourCalcule + 1, contenu };
     try {
-      await this.ctx.storage.put(CLE_PARTIE, { ...etat, partie: recevoirCommande(etat.partie, commande) });
+      await this.ranger({ ...etat, partie: recevoirCommande(etat.partie, commande) });
+      return true;
     } catch (erreur) {
       await this.consigner({ sorte: 'commande_refusee', motif: erreur instanceof Error ? erreur.message : String(erreur) });
       throw erreur;
@@ -81,16 +103,17 @@ export class Partie extends DurableObject<Env> {
   }
 
   // D-0210 : pris par le serveur au moment du feedback, limité à ce que le joueur voit.
-  async instantane(acteur: string): Promise<Instantane<unknown>> {
+  async instantane(acteur: string): Promise<Instantane<unknown> | null> {
     const etat = await this.lire();
+    if (etat === null) return null;
     return prendre(etat.partie, acteur, noyauDuJeu(MODULES_DU_JEU, parametresDuJeu(this.env)));
   }
 
   // U-0013 : la partie et son journal, dans un format lisible.
   async exporter(): Promise<{ partie: unknown; journal: unknown[] }> {
-    const etat = await this.ctx.storage.get<EtatDeLaPartie>(CLE_PARTIE);
-    if (etat === undefined) return { partie: null, journal: [] };
-    return { partie: { jour: etat.partie.jourCalcule }, journal: [...etat.partie.journal, ...etat.journalDesVitesses] };
+    const etat = await this.lire();
+    if (etat === null) return { partie: null, journal: [] };
+    return { partie: { jour: etat.partie.jourCalcule, depart: etat.depart }, journal: [...etat.partie.journal, ...etat.journalDesVitesses] };
   }
 
   async supprimer(): Promise<void> {

@@ -116,6 +116,14 @@ export class Comptes extends DurableObject<Env> {
     return r.envois;
   }
 
+  async pseudonyme(compte: string): Promise<string> {
+    return comptes.nomAffiche(await this.lireComptes(), compte);
+  }
+
+  async changerDePseudonyme(compte: string, pseudonyme: string): Promise<void> {
+    await this.rangerComptes(comptes.changerDePseudonyme(await this.lireComptes(), compte, pseudonyme));
+  }
+
   async deconnecter(jeton: string): Promise<void> {
     await this.rangerComptes(comptes.deconnecter(await this.lireComptes(), jeton));
   }

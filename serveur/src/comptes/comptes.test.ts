@@ -39,6 +39,14 @@ describe('comptes : cas limites', () => {
     expect(() => comptes.inscrire(etat, 'autre@exemple.fr', '  ', true, 0, P)).toThrow('pseudonyme_invalide');
   });
 
+  it('le pseudonyme se change, y compris de casse, mais pas pour celui d\'un autre (D-0074)', () => {
+    const { etat, compte } = inscrit();
+    const deux = comptes.inscrire(etat, 'paul@exemple.fr', 'Paul', true, 0, P).etat;
+    expect(comptes.nomAffiche(comptes.changerDePseudonyme(deux, compte, ' JEANNE '), compte)).toBe('JEANNE');
+    expect(() => comptes.changerDePseudonyme(deux, compte, 'paul')).toThrow('pseudonyme_pris');
+    expect(() => comptes.changerDePseudonyme(deux, compte, ' ')).toThrow('pseudonyme_invalide');
+  });
+
   it('un lien utilisé pile à son expiration passe encore', () => {
     const r = comptes.inscrire(comptes.etatVide(), 'jeanne@exemple.fr', 'Jeanne', true, 0, P);
     expect(() => comptes.utiliserLien(r.etat, r.envois[0].jeton, 15 * MINUTE, P)).not.toThrow();

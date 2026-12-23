@@ -7,7 +7,7 @@ Jeu de gestion de la filière forêt-bois. Code sous licence GNU AGPL v3 (voir `
 | Dossier | Contenu |
 |---|---|
 | `noyau/` | Noyau de simulation, pur et déterministe : il ne lit ni l'heure, ni le réseau, ni l'aléa de la plateforme. Il tourne à l'identique sur le serveur et dans les navigateurs. |
-| `client/` | Client du navigateur. Pour l'instant : le contenu des vues, sans dessin. |
+| `client/` | Client du navigateur. Dessiné : l'écran de premier lancement (V16). Des autres vues, seulement le contenu. `npm run construire` l'assemble dans `client/dist/`. |
 | `outils/preparation-scenario/` | Outil hors ligne : fabrique le bassin d'une région (relief, forêt, propriétés, cadastre, unités, réseau) et le contrôle au banc B5. `donnees/` contient des mesures tirées des données ouvertes de l'IGN (Licence Ouverte), refaites par les scripts `extraire-*`. |
 | `tests/socle/`, `tests/foret/` | Tests écrits avant le code, repris du registre de spécification. On ne les modifie pas ; seul `src/branchement.ts` relie les tests au noyau. |
 | `REMONTEES.md` | Points de spécification à trancher, trouvés en construisant. |

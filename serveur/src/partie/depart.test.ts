@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { parametresEffectifs, type FichierParametres } from '../../../noyau/src/parametres/fichier';
+import type { Parametres } from '../../../noyau/src/parametres/lecture';
+import { lireDepart, propositionDeDepart } from './depart';
+
+const EURO = 100;
+const fichier = JSON.parse(readFileSync(new URL('../../../parametres/parametres-foretbois.json', import.meta.url), 'utf8')) as FichierParametres;
+const P: Parametres = parametresEffectifs(fichier, 'publique', []);
+
+describe('départ d\'une partie (V16)', () => {
+  it('le camion de départ donne les montants de D-0261', () => {
+    const { creditInitial, camion } = propositionDeDepart(P);
+    expect(creditInitial).toBe(200_000 * EURO);
+    expect(camion).toEqual({ prix: 220_000 * EURO, apport: 88_000 * EURO, emprunt: 132_000 * EURO, reste: 112_000 * EURO });
+  });
+
+  it('la petite scierie s\'achète avec le crédit en apport et un emprunt (D-0256)', () => {
+    const { petiteScierie } = propositionDeDepart(P);
+    expect(petiteScierie.apport + petiteScierie.emprunt).toBe(petiteScierie.prix);
+    expect(petiteScierie.reste).toBeGreaterThan(0);
+  });
+
+  it('les six régions de D-0279 sont proposées, chacune avec son relief complet', () => {
+    const { regions } = propositionDeDepart(P);
+    expect(regions).toHaveLength(6);
+    for (const { relief } of regions) expect(relief.plaine + relief.colline + relief.montagne).toBeCloseTo(1, 6);
+  });
+
+  it('un choix complet est gardé ; le métier est oublié hors de l\'entrée par métier', () => {
+    expect(lireDepart({ entree: 'metier', metier: 'scieur', region: 'grand_est' }, P)).toEqual({ entree: 'metier', metier: 'scieur', region: 'grand_est' });
+    expect(lireDepart({ entree: 'carte_libre', metier: 'scieur', region: 'occitanie' }, P)).toEqual({ entree: 'carte_libre', metier: null, region: 'occitanie' });
+  });
+
+  it('un choix incomplet ou inconnu est refusé', () => {
+    for (const recu of [
+      null,
+      'scieur',
+      { entree: 'metier', region: 'grand_est' },
+      { entree: 'metier', metier: 'papetier', region: 'grand_est' },
+      { entree: 'tutoriel' },
+      { entree: 'tutoriel', region: 'bretagne' },
+      { entree: 'autre', region: 'grand_est' },
+    ]) {
+      expect(lireDepart(recu, P)).toBeNull();
+    }
+  });
+});

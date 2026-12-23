@@ -1,0 +1,168 @@
+// V16, écran de premier lancement : ses étapes et ses textes, sans dessin.
+//
+// D-0263 : pseudonyme, puis trois entrées, puis cinq métiers. D-0278 ajoute le choix de la
+// région. Textes courts, lisibles par un enfant (D-0074).
+
+import { objectifsDuRole, type RoleDEntree } from './objectifs';
+
+export type Entree = 'metier' | 'tutoriel' | 'carte_libre';
+export type Etape = 'pseudonyme' | 'entree' | 'metier' | 'region';
+
+export interface Parcours {
+  etape: Etape;
+  entree: Entree | null;
+  metier: RoleDEntree | null;
+}
+
+// Montants en centimes, calculés par le serveur.
+export interface AchatDeDepart {
+  prix: number;
+  apport: number;
+  emprunt: number;
+  reste: number;
+}
+
+export type Relief = Record<'plaine' | 'colline' | 'montagne', number>;
+
+export interface RegionProposee {
+  id: string;
+  partBoisee: number;
+  relief: Relief;
+  scieries: number;
+}
+
+export interface PropositionDeDepart {
+  creditInitial: number;
+  camion: AchatDeDepart;
+  petiteScierie: AchatDeDepart;
+  regions: RegionProposee[];
+}
+
+// ---------------------------------------------------------------- étapes
+
+export function debutDuParcours(): Parcours {
+  return { etape: 'pseudonyme', entree: null, metier: null };
+}
+
+export function pseudonymeValide(parcours: Parcours): Parcours {
+  return { ...parcours, etape: 'entree' };
+}
+
+export function choisirEntree(parcours: Parcours, entree: Entree): Parcours {
+  return { ...parcours, etape: entree === 'metier' ? 'metier' : 'region', entree, metier: null };
+}
+
+export function choisirMetier(parcours: Parcours, metier: RoleDEntree): Parcours {
+  return { ...parcours, etape: 'region', metier };
+}
+
+export function revenir(parcours: Parcours): Parcours {
+  if (parcours.etape === 'region') return { ...parcours, etape: parcours.entree === 'metier' ? 'metier' : 'entree' };
+  if (parcours.etape === 'metier') return { ...parcours, etape: 'entree' };
+  return { ...parcours, etape: 'pseudonyme' };
+}
+
+// Repères en haut de l'écran. Le métier fait partie du choix du départ : ainsi le nombre
+// de repères ne change pas selon l'entrée choisie.
+export function reperes(etape: Etape): { libelle: string; etat: 'fait' | 'en_cours' | 'a_venir' }[] {
+  const libelles = ['Pseudonyme', 'Départ', 'Région'];
+  const courant = { pseudonyme: 0, entree: 1, metier: 1, region: 2 }[etape];
+  return libelles.map((libelle, i) => ({ libelle, etat: i < courant ? 'fait' : i === courant ? 'en_cours' : 'a_venir' }));
+}
+
+// ---------------------------------------------------------------- textes
+
+export interface CarteDEntree {
+  entree: Entree;
+  titre: string;
+  phrase: string;
+  miseEnAvant: boolean;
+}
+
+export function cartesDEntree(): CarteDEntree[] {
+  return [
+    { entree: 'metier', titre: 'Choisir un métier', phrase: 'Le jeu vous propose quatre objectifs, dans l’ordre, pour débuter dans le métier qui vous attire.', miseEnAvant: true },
+    { entree: 'tutoriel', titre: 'Apprendre pas à pas', phrase: 'Le jeu vous guide pour acheter une parcelle, commander une coupe et vendre un lot. Vous pouvez arrêter quand vous voulez.', miseEnAvant: false },
+    { entree: 'carte_libre', titre: 'Carte libre', phrase: 'Toute la carte est ouverte, avec des objectifs facultatifs.', miseEnAvant: false },
+  ];
+}
+
+export interface CarteDeMetier {
+  metier: RoleDEntree;
+  titre: string;
+  phrase: string;
+  situation: string;
+  premierObjectif: string;
+}
+
+const METIERS: { metier: RoleDEntree; titre: string; phrase: string }[] = [
+  { metier: 'proprietaire', titre: 'Propriétaire forestier', phrase: 'Vous faites pousser des forêts et vous vendez leurs coupes.' },
+  { metier: 'exploitant', titre: 'Exploitant', phrase: 'Vous achetez des arbres sur pied, vous les faites couper et vous vendez le bois.' },
+  { metier: 'transporteur', titre: 'Transporteur', phrase: 'Vos camions portent le bois de la forêt aux scieries.' },
+  { metier: 'scieur', titre: 'Scieur', phrase: 'Vous achetez des grumes et vous les sciez pour vos clients.' },
+  { metier: 'negociant', titre: 'Négociant', phrase: 'Vous achetez du bois et vous le revendez avec une marge.' },
+];
+
+export function cartesDeMetier(proposition: PropositionDeDepart): CarteDeMetier[] {
+  return METIERS.map((m) => ({ ...m, situation: situationDeDepart(m.metier, proposition), premierObjectif: objectifsDuRole(m.metier)[0].texte }));
+}
+
+// D-0256, D-0261 : le scieur et le transporteur commencent par un achat à crédit.
+function situationDeDepart(metier: RoleDEntree, p: PropositionDeDepart): string {
+  const caisse = `${euros(p.creditInitial)} en caisse.`;
+  if (metier === 'transporteur') return `${caisse} ${achat('Un camion grumier', p.camion)}`;
+  if (metier === 'scieur') return `${caisse} ${achat('Une petite scierie, au prix du neuf,', p.petiteScierie)}`;
+  return `${caisse} Vous ne possédez encore rien.`;
+}
+
+function achat(bien: string, a: AchatDeDepart): string {
+  return `${bien} coûte ${euros(a.prix)} : si vous empruntez ${euros(a.emprunt)}, il vous reste ${euros(a.reste)}.`;
+}
+
+const NOMS_DES_REGIONS: Record<string, string> = {
+  bourgogne_franche_comte: 'Bourgogne-Franche-Comté',
+  grand_est: 'Grand Est',
+  nouvelle_aquitaine: 'Nouvelle-Aquitaine',
+  auvergne_rhone_alpes: 'Auvergne-Rhône-Alpes',
+  occitanie: 'Occitanie',
+  centre_val_de_loire: 'Centre-Val de Loire',
+};
+
+export interface CarteDeRegion {
+  id: string;
+  nom: string;
+  foret: string;
+  relief: string;
+  scieries: string;
+}
+
+export function carteDeRegion(region: RegionProposee): CarteDeRegion {
+  const { plaine, colline, montagne } = region.relief;
+  return {
+    id: region.id,
+    nom: NOMS_DES_REGIONS[region.id] ?? region.id,
+    foret: `${pourCent(region.partBoisee)} de forêt`,
+    relief: `${pourCent(plaine)} plaine, ${pourCent(colline)} colline, ${pourCent(montagne)} montagne`,
+    scieries: `${region.scieries} scieries`,
+  };
+}
+
+const MESSAGES_DE_REFUS: Record<string, string> = {
+  pseudonyme_pris: 'Ce pseudonyme est déjà pris. Essayez-en un autre.',
+  pseudonyme_invalide: 'Écrivez un pseudonyme court, d’au moins une lettre.',
+  lien_invalide_ou_expire: 'Ce lien a déjà servi ou n’est plus valable. Demandez-en un nouveau.',
+  depart_deja_choisi: 'Votre partie a déjà commencé. Rechargez la page.',
+  non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
+};
+
+export function messageDeRefus(code: string): string {
+  return MESSAGES_DE_REFUS[code] ?? 'Le serveur n’a pas répondu comme prévu. Réessayez dans un instant.';
+}
+
+function euros(centimes: number): string {
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(centimes / 100);
+}
+
+function pourCent(part: number): string {
+  return new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 }).format(part);
+}

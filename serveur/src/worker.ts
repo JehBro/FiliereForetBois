@@ -5,11 +5,12 @@
 // Le navigateur n'envoie que des commandes et ne reçoit que sa vue (D-0051, D-0134 R1).
 
 import * as comptes from './comptes/comptes';
-import { parametresComptes, type Env } from './configuration';
+import { parametresComptes, parametresDuJeu, type Env } from './configuration';
 import { expediteurBrevo } from './courriel/courriel';
 import type { SorteDeDifficulte } from './journal/journal-technique';
 import { Comptes, type Session } from './objets/comptes-objet';
 import { Partie } from './objets/partie-objet';
+import { lireDepart, propositionDeDepart } from './partie/depart';
 import type { CategorieRetour, Cible, Image, Localisation } from './retours/retours';
 
 export { Comptes, Partie };
@@ -42,6 +43,9 @@ function jetonDeSession(requete: Request): string | null {
 
 const json = (corps: unknown, statut = 200, entetes: Record<string, string> = {}) =>
   new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json', ...entetes } });
+
+// Aucune partie n'existe avant le choix du premier lancement.
+const departAChoisir = () => json({ erreur: 'depart_a_choisir' }, 409);
 
 async function corps<T>(requete: Request): Promise<T> {
   return (await requete.json()) as T;
@@ -78,15 +82,35 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
   const { compte } = session;
   const methode = requete.method;
   const url = new URL(requete.url);
-  if (methode === 'GET' && chemin === '/api/partie') return json(await partieDu(env, compte).avancer(compte));
+  // V16 (D-0263) : l'écran de premier lancement s'affiche tant que la partie n'a pas commencé.
+  if (methode === 'GET' && chemin === '/api/depart') {
+    const pseudonyme = await objetDesComptes(env).pseudonyme(compte);
+    const aChoisir = !(await partieDu(env, compte).estCommencee());
+    return json({ pseudonyme, aChoisir, proposition: aChoisir ? propositionDeDepart(parametresDuJeu(env)) : null });
+  }
+  if (methode === 'POST' && chemin === '/api/depart') {
+    const depart = lireDepart(await requete.json(), parametresDuJeu(env));
+    if (depart === null) return json({ erreur: 'depart_invalide' }, 400);
+    const commencee = await partieDu(env, compte).commencer(depart);
+    return commencee ? json({ commencee: true }, 201) : json({ erreur: 'depart_deja_choisi' }, 409);
+  }
+  if (methode === 'GET' && chemin === '/api/partie') {
+    const vue = await partieDu(env, compte).avancer(compte);
+    return vue === null ? departAChoisir() : json(vue);
+  }
   if (methode === 'POST' && chemin === '/api/partie/commandes') {
-    await partieDu(env, compte).commander(compte, await requete.json());
-    return json({ recue: true }, 202);
+    const recue = await partieDu(env, compte).commander(compte, await requete.json());
+    return recue ? json({ recue }, 202) : departAChoisir();
   }
   if (methode === 'POST' && chemin === '/api/deconnexion') {
     await objetDesComptes(env).deconnecter(jeton);
     await partieDu(env, compte).consigner({ sorte: 'deconnexion' });
     return json({ deconnecte: true });
+  }
+  if (methode === 'POST' && chemin === '/api/compte/pseudonyme') {
+    const { pseudonyme } = await corps<{ pseudonyme: unknown }>(requete);
+    await objetDesComptes(env).changerDePseudonyme(compte, String(pseudonyme ?? ''));
+    return json({ change: true });
   }
   if (methode === 'POST' && chemin === '/api/compte/adresse') {
     const { email } = await corps<{ email: string }>(requete);
@@ -111,6 +135,7 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
   if (methode === 'POST' && chemin === '/api/feedback') {
     const recu = await corps<{ localisation: Localisation; categorie: CategorieRetour; texte: string; image?: { source: Image['source']; donnees: string } }>(requete);
     const instantane = await partieDu(env, compte).instantane(compte);
+    if (instantane === null) return departAChoisir();
     const id = await objetDesComptes(env).deposerUnFeedback({ compte, ...recu, image: recu.image ?? null, instantane });
     return json({ id }, 201);
   }
