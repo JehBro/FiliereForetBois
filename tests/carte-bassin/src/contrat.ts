@@ -266,3 +266,16 @@ export interface ModuleFormatDeBassin {
    */
   defauts(paquet: unknown): string[];
 }
+
+/** Station et exploitabilité d'une unité (D-0284 P3, P4). [CONTRAT PROPOSÉ] forme. */
+export type ClasseDExploitabilite = 'facile' | 'moyenne' | 'difficile' | 'tres_difficile';
+export interface ModuleStation {
+  /** P3 : sol superficiel sous `seuil_sol_superficiel_cm` (35) de profondeur. */
+  solSuperficiel(profondeurCm: number): boolean;
+  /** P3 : sol engorgé si une trace d'hydromorphie apparaît avant 50 cm ; null = aucune trace. */
+  solEngorge(profondeurHydromorphieCm: number | null): boolean;
+  /** P4 : points = distance de débardage + pente de débusquage + 1 si impraticable. */
+  pointsDExploitabilite(distanceDebardageM: number, pentePct: number, impraticable: boolean): number;
+  /** P4 : 0-1 facile, 2 moyenne, 3 difficile, 4 et plus très difficile ; itinéraire impossible à créer = très difficile. */
+  classeDExploitabilite(points: number, itineraireImpossible: boolean): ClasseDExploitabilite;
+}

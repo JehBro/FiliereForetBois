@@ -89,6 +89,13 @@ export interface OptionsEclaircie {
 }
 
 export interface ModuleCroissance {
+  /**
+   * D-0284 P1 : plafond du sur-pied propre à l'unité = courbe × `facteur_densite_max` × multiplicateur de fertilité,
+   * jamais inférieur au volume de départ de l'unité (m³/ha). [CONTRAT PROPOSÉ] forme.
+   */
+  plafondDeLUnite(volumeCourbeM3Ha: number, facteurDensiteMax: number, multiplicateurFertilite: number, volumeDeDepartM3Ha: number): number;
+  /** D-0284 P2 : multiplicateur de croissance = indice de fertilité ^ `exposant_fertilite` du type. */
+  multiplicateurDeCroissance(indiceDeFertilite: number, exposantDuType: number): number;
   volumeCourbe(courbe: CourbeParAge, ageAnnees: number): VolumeParHa;
   volumeSurPied(etat: { volumeParClasse: VolumeParHa[] }): VolumeParHa;
   /** Facteur appliqué à l'accroissement de P selon la densité relative (sur-pied / plafond), D-0152 C2. */

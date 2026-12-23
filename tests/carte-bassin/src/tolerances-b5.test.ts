@@ -29,9 +29,13 @@ describe('Fourchettes des statistiques (G1 à G3)', () => {
     expect(f()).not.toHaveProperty('propriete_privee_sans_psg');
   });
 
-  it('desserte : 9 à 16,5 m/ha en plaine, 27 à 44 m/ha en montagne (G2)', () => {
-    expect(f().routes_forestieres_m_ha_plaine).toEqual({ min: 9, max: 16.5 });
-    expect(f().routes_forestieres_m_ha_montagne).toEqual({ min: 27, max: 44 });
+  it('routes forestières, fourchette élargie de 10 % : plaine 9 à 16,5 m/ha, colline 13,5 à 22, montagne 18 à 27,5 (G2, D-0283 corrige C5)', () => {
+    expect(f().routes_forestieres_m_ha_plaine.min).toBeCloseTo(9, 9);
+    expect(f().routes_forestieres_m_ha_plaine.max).toBeCloseTo(16.5, 9);
+    expect(f().routes_forestieres_m_ha_colline.min).toBeCloseTo(13.5, 9);
+    expect(f().routes_forestieres_m_ha_colline.max).toBeCloseTo(22, 9);
+    expect(f().routes_forestieres_m_ha_montagne.min).toBeCloseTo(18, 9);
+    expect(f().routes_forestieres_m_ha_montagne.max).toBeCloseTo(27.5, 9);
   });
 
   it('une place de dépôt pour 27 à 55 ha de forêt (G2)', () => {

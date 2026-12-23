@@ -3,10 +3,11 @@
  * le SEUL fichier à modifier. Remplacer chaque module « non construit » par l'import réel.
  * Tant qu'il ne l'est pas, ses tests échouent avec « pas encore construit ».
  */
-import type { ModuleCadastre, ModuleCalage, ModuleFormatDeBassin, ModuleReseau } from './contrat';
+import type { ModuleCadastre, ModuleCalage, ModuleFormatDeBassin, ModuleReseau, ModuleStation } from './contrat';
 import * as bassin from '../../../noyau/src/bassin/bassin';
 import * as regroupement from '../../../noyau/src/bassin/regroupement';
 import * as reseau from '../../../noyau/src/geographie/reseau';
+import { creerStation } from '../../../noyau/src/geographie/station';
 import * as calage from '../../../noyau/src/preparation/calage';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 import * as format from '../../../noyau/src/bassin/format';
@@ -38,4 +39,5 @@ export const Calage: ModuleCalage = {
   regionsJouables: () => calage.regionsJouables(PARAMETRES_DU_JEU),
 };
 
+export const Station: ModuleStation = creerStation(PARAMETRES_DU_JEU);
 export const FormatDeBassin: ModuleFormatDeBassin = format;

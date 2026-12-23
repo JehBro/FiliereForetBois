@@ -24,7 +24,11 @@ export interface EtatParcelleReguliere {
   ageJours: number;
   productionTotale: VolumeParHa;
   volumeParClasse: VolumeParHa[];
+  // Multiplicateur de croissance de la station, 1 = médiane du type (multiplicateurDeCroissance).
   fertilite: number;
+  // Volume au premier jour de la partie : le plafond ne descend jamais dessous (D-0284 P1).
+  // Absent pour un peuplement né pendant la partie.
+  volumeDeDepart?: VolumeParHa;
 }
 
 export interface EtatParcelleIrreguliere {
@@ -74,6 +78,34 @@ function valeurCourbeM3(courbe: CourbeParAge, ageAnnees: number): number {
 
 export function volumeCourbe(courbe: CourbeParAge, ageAnnees: number): VolumeParHa {
   return depuisM3ParHa(valeurCourbeM3(courbe, ageAnnees));
+}
+
+// D-0284 P2 : une station fertile pousse plus vite, selon l'indice de hauteur (I-0036,
+// 1 = médiane du type) et l'exposant mesuré sur l'inventaire pour le type.
+export function multiplicateurDeCroissance(indiceDeFertilite: number, exposantDuType: number): number {
+  if (!(indiceDeFertilite > 0)) throw new RangeError(`indice de fertilité refusé : ${indiceDeFertilite}`);
+  return puissance(indiceDeFertilite, exposantDuType);
+}
+
+// D-0284 P1 (amende D-0124) : plafond du volume sur pied propre à l'unité, en m³/ha. Une
+// forêt déjà plus dense au départ garde son volume.
+export function plafondDeLUnite(
+  volumeCourbeM3Ha: number,
+  facteurDensiteMax: number,
+  multiplicateurFertilite: number,
+  volumeDeDepartM3Ha: number,
+): number {
+  return Math.max(volumeCourbeM3Ha * facteurDensiteMax * multiplicateurFertilite, volumeDeDepartM3Ha);
+}
+
+function plafondDeLEtat(etat: EtatParcelleReguliere, lois: LoisDuType, ageAnnees: number): VolumeParHa {
+  const plafond = plafondDeLUnite(
+    volumeCourbe(lois.courbeSurPied, ageAnnees),
+    lois.facteurDensiteMax,
+    etat.fertilite,
+    etat.volumeDeDepart ?? 0,
+  );
+  return Math.round(plafond);
 }
 
 export function volumeSurPied(etat: { volumeParClasse: VolumeParHa[] }): VolumeParHa {
@@ -144,8 +176,10 @@ export function mortaliteDeFond<E extends EtatParcelleReguliere | EtatParcelleIr
 // plantation. Tout le sur-pied est récolté ; l'âge et P repartent de zéro.
 export function couperTaillisARas(etat: EtatParcelleReguliere): { etat: EtatParcelleReguliere; recolte: VolumeParHa } {
   if (etat.traitement !== 'taillis') throw new Error('coupe rase de taillis refusée : la parcelle n\'est pas un taillis');
+  // Le volume de départ était celui du peuplement coupé : la repousse n'en hérite pas.
+  const { volumeDeDepart: _coupe, ...reste } = etat;
   return {
-    etat: { ...etat, ageJours: 0, productionTotale: 0, volumeParClasse: etat.volumeParClasse.map(() => 0) },
+    etat: { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse: etat.volumeParClasse.map(() => 0) },
     recolte: volumeSurPied(etat),
   };
 }
@@ -188,8 +222,8 @@ export function facteurDensite(densiteRelative: number, lois: LoisDuType): numbe
   if (densiteRelative <= optimum) {
     return 1 + ((lois.gainDensiteOptimale - 1) * (densiteRelative - seuil)) / (optimum - seuil);
   }
-  // Le plafond est rétabli à chaque pas : au-delà, seul un état de départ
-  // trop dense peut se trouver là, et on lui applique la valeur du plafond.
+  // Une unité fertile, ou très dense au départ, peut dépasser le plafond du type
+  // (D-0284 P1) : on lui applique la valeur du plafond.
   if (densiteRelative >= 1) return 1;
   return lois.gainDensiteOptimale + ((1 - lois.gainDensiteOptimale) * (densiteRelative - optimum)) / (1 - optimum);
 }
@@ -216,7 +250,7 @@ function verifierMois(mois: MoisDeCroissance): void {
 // 1. P avance selon sa courbe pendant les jours du mois, multipliée par le
 //    facteur de densité, la fertilité (D-0176) et l'effet année (D-0152 C1).
 // 2. Le sur-pied gagne ce que P gagne, réparti par classe selon l'âge (I-0060 D3).
-// 3. Au-dessus de V(âge) × facteur_densite_max, l'excédent meurt, d'abord
+// 3. Au-dessus du plafond de l'unité (D-0284 P1), l'excédent meurt, d'abord
 //    dans les petites classes (I-0060 D4) ; P n'est pas diminuée.
 export function pasMensuelRegulier(
   etat: EtatParcelleReguliere,
@@ -227,6 +261,8 @@ export function pasMensuelRegulier(
   const ageAvant = etat.ageJours / JOURS_PAR_AN;
   const ageApres = (etat.ageJours + mois.joursDuMois) / JOURS_PAR_AN;
 
+  // La densité se mesure au plafond du type, sans la fertilité : celle-ci agit une seule
+  // fois, comme multiplicateur (D-0176). Lecture à confirmer, remontée R-19.
   const plafondAvant = Math.round(volumeCourbe(lois.courbeSurPied, ageAvant) * lois.facteurDensiteMax);
   const surPiedAvant = volumeSurPied(etat);
   const facteur = facteurDensite(densiteRelative(surPiedAvant, plafondAvant), lois);
@@ -240,7 +276,7 @@ export function pasMensuelRegulier(
       : repartirEntier(accroissement, repartitionA(ageAvant, lois.repartitionCroissance));
   const apresCroissance = etat.volumeParClasse.map((v, classe) => v + gainParClasse[classe]);
 
-  const plafondApres = Math.round(volumeCourbe(lois.courbeSurPied, ageApres) * lois.facteurDensiteMax);
+  const plafondApres = plafondDeLEtat(etat, lois, ageApres);
   const excedent = Math.max(0, volumeSurPied({ volumeParClasse: apresCroissance }) - plafondApres);
   const morts = retirerParLeBas(apresCroissance, excedent);
 

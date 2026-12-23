@@ -52,7 +52,7 @@ export interface ParametresDuGenerateur {
   haDeForetParPlaceDeDepot: number;
   // D-0197 C7 : part de chaque type de peuplement, selon le relief (lois tirées des placettes IGN).
   partsDesTypesSelonLeRelief: Record<Relief, Record<string, number>>;
-  // D-0281 points 6 et 7 : usines du bassin ; nombre de villes : remontée R-17.
+  // D-0281 points 6 et 7 : usines du bassin ; nombre de villes : D-0283 point 1.
   nombreDeVilles: number;
   nombreDUsines: number;
 }

@@ -1,21 +1,13 @@
 // Réglages du générateur pour une région (D-0278 à D-0281) : ce que dit le fichier de
 // paramètres du jeu, plus les types de peuplement comptés sur les placettes de l'IGN.
-//
-// Ce que le registre ne fixe pas encore est rassemblé dans ReglagesProposes (remontée
-// R-17). Un bassin fait avec eux est un essai, pas le bassin du jeu.
 
 import { tolerancesDepuis, type ParametresB5, type ReperesB5 } from '../../../noyau/src/preparation/calage';
 import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../../../noyau/src/parametres';
 import { M2_PAR_HA, type Relief } from './grille';
 import type { Fourchette, ParametresDuGenerateur } from './parametres';
 
-export interface ReglagesProposes {
-  haDeTerritoireParVille: number;
-  // Part des villes dans « villes et zones d'activité », que D-0281 ne sépare pas.
-  partDesVilles: number;
-  // D-0197 C5 donne la plaine et la montagne, pas la colline.
-  routesEnCollineMHa: number;
-  // Choix techniques : grilles et taille des reliefs.
+// Choix techniques, sans effet sur les règles : grilles et taille des reliefs.
+export interface ReglagesTechniques {
   pasM: number;
   pasCadastreM: number;
   mailleReliefM: number;
@@ -97,19 +89,18 @@ export function reglagesDeLaRegion(
   typesIgn: TypesIgn,
   cadastreIgn: CadastreIgn,
   region: string,
-  proposes: ReglagesProposes,
+  techniques: ReglagesTechniques,
   surfaceForestiereHa: number = lireNombre(parametres, 'surface_forestiere_bassin_ha'),
 ): ReglagesDeLaRegion {
   const boisement = valeurDeLaRegion<number>(parametres, 'taux_boisement_region', region);
   const territoireHa = surfaceForestiereHa / boisement; // D-0280
-  const cote = Math.round(Math.sqrt((territoireHa * M2_PAR_HA) / (proposes.pasM * proposes.pasM)));
+  const cote = Math.round(Math.sqrt((territoireHa * M2_PAR_HA) / (techniques.pasM * techniques.pasM)));
 
   const cultures = valeurDeLaRegion<Record<string, number>>(parametres, 'occupation_agricole_region', region);
   const agricole = Object.values(cultures).reduce((s, x) => s + x, 0);
   const reste = 1 - boisement - agricole;
   const partsDuReste = lireTable(parametres, 'repartition_reste_territoire');
   const duReste = (cle: string) => reste * valeurDeLaTable(partsDuReste, cle, 'repartition_reste_territoire');
-  const bati = duReste('villes_zones_activite');
 
   const placettes = typesIgn.regions[region];
   if (placettes === undefined) throw new Error(`types IGN : pas de région « ${region} »`);
@@ -121,7 +112,7 @@ export function reglagesDeLaRegion(
   const bruit = BRUIT_DE_FORET[region];
   if (bruit === undefined) throw new Error(`massifs non calés pour la région « ${region} »`);
   const publique = lireTable(parametres, 'part_propriete_foret');
-  const desserte = lireValeur(parametres, 'densite_desserte_m_ha') as { plaine: { routes: number[]; pistes: number }; montagne: { routes: number[] } };
+  const desserte = lireValeur(parametres, 'densite_desserte_m_ha') as Record<Relief, { routes: number[]; pistes: number[] }>;
   const tolerances = tolerancesDepuis(parametres, { A1: SURFACE_A1_HA, A2: SURFACE_A2_HA });
   const grandes = { min: SURFACE_MIN_A3_A4_HA, max: maximumPourLaMoyenne(SURFACE_MIN_A3_A4_HA, tolerances.moyenneA3A4Ha) };
   const acheteurs = Object.values(lireTable(parametres, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0);
@@ -132,16 +123,16 @@ export function reglagesDeLaRegion(
     generateur: {
       largeurCellules: cote,
       hauteurCellules: cote,
-      pasM: proposes.pasM,
-      pasCadastreM: proposes.pasCadastreM,
-      mailleReliefM: proposes.mailleReliefM,
+      pasM: techniques.pasM,
+      pasCadastreM: techniques.pasCadastreM,
+      mailleReliefM: techniques.mailleReliefM,
       bruitDeForet: bruit,
       partsDuRelief: valeurDeLaRegion<Record<Relief, number>>(parametres, 'relief_region', region),
       partsDesOccupations: {
         foret: boisement,
         agricole,
-        urbain: bati * proposes.partDesVilles,
-        activite: bati * (1 - proposes.partDesVilles),
+        urbain: duReste('villes'), // D-0283 point 2
+        activite: duReste('zones_activite'),
         eau: duReste('eau'),
         lande: duReste('landes'),
       },
@@ -156,12 +147,12 @@ export function reglagesDeLaRegion(
       decilesCadastreHa: cadastre.decilesHa,
       moyenneCadastreHa: cadastre.moyenneHa,
       surfaceUniteHa: tolerances.uniteHa,
-      routesForestieresMHa: { plaine: milieu(desserte.plaine.routes), colline: proposes.routesEnCollineMHa, montagne: milieu(desserte.montagne.routes) },
-      // Le fichier ne donne les pistes qu'en plaine ; même densité partout (R-17).
-      pistesMHa: { plaine: desserte.plaine.pistes, colline: desserte.plaine.pistes, montagne: desserte.plaine.pistes },
+      // D-0197 C5, corrigée par D-0283 points 3 à 5.
+      routesForestieresMHa: { plaine: milieu(desserte.plaine.routes), colline: milieu(desserte.colline.routes), montagne: milieu(desserte.montagne.routes) },
+      pistesMHa: { plaine: milieu(desserte.plaine.pistes), colline: milieu(desserte.colline.pistes), montagne: milieu(desserte.montagne.pistes) },
       haDeForetParPlaceDeDepot: milieu(lireListe(parametres, 'surface_par_place_depot_ha')),
       partsDesTypesSelonLeRelief: { plaine: parts(placettes.plaine), colline: parts(placettes.colline), montagne: parts(placettes.montagne) },
-      nombreDeVilles: Math.max(1, Math.round(territoireHa / proposes.haDeTerritoireParVille)),
+      nombreDeVilles: Math.max(1, Math.round(territoireHa / lireNombre(parametres, 'territoire_par_ville_ha'))),
       nombreDUsines: valeurDeLaRegion<number>(parametres, 'scieries_bots_par_bassin', region) + acheteurs,
     },
     reperes: {
