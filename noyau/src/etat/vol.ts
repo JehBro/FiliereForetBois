@@ -1,8 +1,6 @@
 // Vol de bois (R09-10, D-0099, D-0238).
 //
-// Pas encore construit, faute de forme dans le registre (remontée R-13) :
-// l'attrait d'une parcelle pour un réseau (V1) et la chance de vol en bord de
-// route selon la durée et l'éloignement (V3).
+// Les chances chiffrées de V1 et V3 (D-0241 R8) sont dans etat/valeurs.ts.
 
 const CAMIONS_MIN_D_UN_VOL = 1; // constante : D-0238 V1, 1 à 3 camions
 const CAMIONS_MAX_D_UN_VOL = 3; // constante : D-0238 V1

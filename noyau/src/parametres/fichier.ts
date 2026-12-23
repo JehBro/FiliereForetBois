@@ -114,3 +114,15 @@ export function parametresEffectifs(
 
   return { version: fichier.version, valeurs };
 }
+
+// Choix du fondateur (2026-12-23) : les valeurs tirées de témoignages d'usage interne
+// ne sont pas dans le dépôt public ; le serveur les reçoit à part, au déploiement.
+// Les deux parties doivent venir de la même version du fichier ; un nom présent des
+// deux côtés est refusé par la validation.
+export function completerFichier(publique: FichierParametres, privee: FichierParametres | null): FichierParametres {
+  if (privee === null) return publique;
+  if (privee.version !== publique.version) {
+    throw new Error(`paramètres privés de la version ${privee.version}, fichier public de la version ${publique.version}`);
+  }
+  return { version: publique.version, entrees: [...publique.entrees, ...privee.entrees] };
+}

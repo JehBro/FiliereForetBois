@@ -53,14 +53,12 @@ describe('DFCI, forêts de protection, vol, gibier [R09-03, R09-04, R09-10, R09-
     expect(Etat.locationDeChasse(30, euros(15))).toBe(euros(450));
   });
 
-  it('plus la pression du gibier est forte, moins la régénération réussit', () => {
-    const r = (p: 'faible' | 'moyenne' | 'forte') => Etat.reussiteDeLaRegeneration(p, false);
-    expect(r('forte')).toBeLessThan(r('moyenne'));
-    expect(r('moyenne')).toBeLessThan(r('faible'));
+  it('réussite de la régénération = 1 − part abroutie (D-0241 R6)', () => {
+    expect(Etat.reussiteDeLaRegeneration(0.3, false)).toBeCloseTo(0.7, 12);
   });
 
-  it('des protections améliorent la réussite sous forte pression', () => {
-    expect(Etat.reussiteDeLaRegeneration('forte', true)).toBeGreaterThan(Etat.reussiteDeLaRegeneration('forte', false));
+  it('un plant protégé réussit toujours (D-0241 R6)', () => {
+    expect(Etat.reussiteDeLaRegeneration(0.3, true)).toBe(1);
   });
 });
 

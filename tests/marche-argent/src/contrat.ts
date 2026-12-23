@@ -201,6 +201,12 @@ export interface ModuleEconomie {
     ordre: number[],
   ): { saisis: number[]; produitCentimes: Centimes };
   relancePossible(situation: SituationPourRelance, parametres: ParametresRelance): boolean;
+  /** D-0246 P8 : seuil de relance = 10 % du crédit initial ; montant de la relance = la moitié du crédit initial ; 3 relances au plus. */
+  parametresDeRelance(creditInitialCentimes: Centimes): ParametresRelance & { montantCentimes: Centimes };
+  /** D-0246 P8 : ordre de saisie par catégorie : stocks, puis camions, puis lignes, puis forêts. Rend les ids dans cet ordre. */
+  ordreDeSaisie(actifs: { id: number; categorie: 'stock' | 'camion' | 'ligne_scierie' | 'foret' }[]): number[];
+  /** D-0246 P8 : taux de l'année suivante : marche de ±0,25 point (tirage < 0,5 : baisse), bornée entre 1 et 8 %. */
+  tauxDeLAnneeSuivante(taux: number, tirage: number): number;
 
   /** Jour où l'argent d'une vente arrive (D-0091). */
   jourDePaiement(jourDeVente: Jour, typeDeVente: string, delaisJours: Record<string, number>): Jour;
@@ -317,6 +323,11 @@ export interface ModuleForets {
 export interface ModuleAssurance {
   /** Indemnité = capital par hectare × surface sinistrée, si la formule couvre le sinistre (D-0163 J2). */
   indemnite(formule: FormuleAssurance, capitalParHaCentimes: Centimes, nature: NatureDeSinistre, surfaceSinistreeHa: number): Centimes;
+  /**
+   * D-0246 P4 : prime annuelle par hectare selon la formule et le capital garanti (grille S-0206, capital de 1 000, 2 000 ou 5 000 €/ha) :
+   * incendie 2,75 / 4,06 / 7,98 €/ha ; incendie, tempête et neige 4,79 / 8,13 / 18,17 €/ha.
+   */
+  primeParHa(formule: FormuleAssurance, capitalParHaCentimes: Centimes): Centimes;
 }
 
 export interface ModuleGestion {
@@ -378,8 +389,8 @@ export interface ModuleEtat {
   probabiliteDeVol(lieu: 'foret' | 'bord_de_route' | 'depot', surveillance: boolean, p: { probabiliteVol: number; reductionSurveillance: number }): number;
   /** Location de chasse touchée par le propriétaire : par hectare (R09-11, D-0090). */
   locationDeChasse(surfaceHa: number, loyerParHa: Centimes): Centimes;
-  /** Réussite de la régénération selon la pression de gibier et les protections (R09-11, D-0090). */
-  reussiteDeLaRegeneration(pression: 'faible' | 'moyenne' | 'forte', protegee: boolean): number;
+  /** Réussite de la régénération = 1 − part abroutie ; 1 pour un plant protégé (R09-11, D-0239, D-0241 R6). */
+  reussiteDeLaRegeneration(partAbroutie: number, protegee: boolean): number;
 
   // Débroussaillement (D-0232 I5)
   /** Largeur à débroussailler autour d'une construction : 50 m (100 m si la commune l'a décidé) si elle est à moins de 200 m des bois. */
@@ -404,16 +415,34 @@ export interface ModuleEtat {
   // Vol de bois (D-0238)
   /** V1 : volume retiré par une coupe illégale : 1 à 3 camions d'environ 30 m³, pris dans les gros diamètres. */
   volumeDUnVolSurPied(tirage: number, chargeCamionM3: number): number;
-  /** V1 : chance relative d'être visée : plus forte près d'une route, et chez un propriétaire absent. */
-  attraitPourUnReseau(parcelle: { distanceRouteM: number; proprietaireAbsent: boolean }): number;
+  /**
+   * V1, D-0241 R8 : chance annuelle qu'une parcelle soit visée = 0,5 % × facteur route (1 jusqu'à 200 m,
+   * puis linéaire jusqu'à 0 à 1 km) × 2 si le propriétaire n'est pas venu depuis 12 mois.
+   */
+  chanceAnnuelleDeVolSurPied(parcelle: { distanceRouteM: number; moisDepuisLaDerniereVisite: number }): number;
   /** V2 : coupe au-delà du lot vendu par un acheteur malhonnête : au plus `depassement_contrat_max` (10 %). */
   depassementDeContrat(tirage: number, volumeDuLot: number, depassementMax: number): number;
   /** V2 : le dépassement n'est vu que si le lot a été martelé ou vérifié à la réception. */
   depassementVu(lotMartele: boolean, verifieALaReception: boolean): boolean;
-  /** V3 : chance de vol en bord de route : croît avec la durée de stockage et l'éloignement des habitations ; la surveillance la réduit. */
-  chanceDeVolEnBordDeRoute(joursDeStockage: number, distanceHabitationsM: number, surveillance: boolean): number;
+  /** V3, D-0241 R8 : chance par semaine de stockage = 0,1 % × 2 au-delà de 500 m du bâti × 0,3 sous surveillance. */
+  chanceDeVolParSemaineEnBordDeRoute(distanceAuBatiM: number, surveillance: boolean): number;
   /** V4 : aucune assurance ne couvre un vol. */
   volAssurable(): boolean;
+
+  // D-0248
+  /** P1 : amende d'une coupe illicite : 20 000 €/ha pour les 2 premiers hectares, puis 60 000 €/ha. */
+  amendeCoupeIllicite(surfaceHa: number): Centimes;
+  /** P5 : coût du débroussaillement par m² : 0,65 € la première mise aux normes, la moitié pour l'entretien annuel. */
+  coutDebroussaillementM2(premiereMiseAuxNormes: boolean): Centimes;
+  /** P6 : coût d'un plan simple de gestion : 500 € plus 20 €/ha ; il vaut 15 ans. */
+  coutPSG(surfaceHa: number): Centimes;
+  dureePSGAnnees(): number;
+
+  // Sols (D-0246 P9)
+  /** Chance d'ornière par chantier : 0,3 sur sol engorgé en saison humide, 0,05 sinon. */
+  chanceDOrniere(solEngorge: boolean, saisonHumide: boolean): number;
+  /** Facteur de croissance sur la part orniérée : −10 % pendant 10 ans après le chantier, puis 1. */
+  facteurTassement(anneesDepuisLeChantier: number): number;
 }
 
 /** Télédétection publique et payante (R18-07, D-0194). */
@@ -448,11 +477,13 @@ export interface ModuleActifs {
   departDuJoueur(creditInitial: Centimes): { tresorerie: Centimes; actifs: unknown[] };
   /** Entretien de la période : la somme des entretiens fixes de ses actifs (R08-04). */
   entretienDeLaPeriode(actifs: { entretienParPeriode: Centimes }[]): Centimes;
+  /** D-0246 P7 : entretien annuel en part du prix d'achat : camion 10 %, ligne de scierie 5 %, bâtiment 1 %, desserte 2 %. */
+  entretienAnnuel(prixDAchat: Centimes, categorie: 'camion' | 'ligne_scierie' | 'batiment' | 'desserte'): Centimes;
   /** D-0234 A1 : durée d'amortissement par catégorie, en années ; null pour ce qui ne s'amortit pas (forêts, foncier). */
   dureeDAmortissement(categorie: 'camion' | 'ligne_scierie' | 'batiment' | 'desserte' | 'foret' | 'foncier'): number | null;
   /** D-0234 A1 : valeur comptable restante, amortissement linéaire. */
   valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null, ageAnnees: number): Centimes;
-  /** D-0234 A2 : entretien de l'année ; au-delà de la durée d'amortissement, + `hausse_entretien_vieillesse` par an. */
+  /** D-0234 A2, D-0241 R7 : entretien × (1 + `hausse_entretien_vieillesse` × années au-delà de la durée d'amortissement). */
   entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number, ageAnnees: number, hausseParAn: number): Centimes;
   /** D-0234 A3 : prix payé par l'acheteur d'occasion abstrait : valeur comptable × (1 − `decote_occasion`). */
   prixDOccasion(valeurComptable: Centimes, decoteOccasion: number): Centimes;

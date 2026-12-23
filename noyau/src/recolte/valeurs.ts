@@ -1,0 +1,85 @@
+// Règles chiffrées de la récolte (D-0247), lues dans le fichier de paramètres.
+//
+// P1 : coût d'abattage et de débardage tiré uniformément dans une plage, plus
+// l'organisation du chantier. P5 : erreur d'une classe sur la qualité annoncée,
+// prix de départ par classe, effet de l'élagage. P6 : niveaux de desserte.
+
+import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import type { ClasseQualite } from '../supply/stocks';
+
+export type TerrainDeRecolte = 'mecanisable' | 'cable';
+export type NiveauDeDesserte = 'sans_desserte' | 'piste' | 'route_empierree';
+
+interface NiveauDuFichier {
+  multiplicateur_debardage: number;
+  cout_m: number;
+  humide_possible: boolean;
+}
+
+// Le fichier nomme « aucune » ce que le jeu appelle « sans desserte ».
+const CLE_DU_NIVEAU: Record<NiveauDeDesserte, string> = {
+  sans_desserte: 'aucune',
+  piste: 'piste',
+  route_empierree: 'route_empierree',
+};
+
+const CLASSES: ClasseQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
+const MOITIE = 0.5; // constante : le sens de l'erreur est tiré à pile ou face
+
+export interface RegleDeRecolte {
+  coutAbattageDebardageM3(terrain: TerrainDeRecolte, tirage: number): number;
+  classeAnnoncee(vraie: ClasseQualite, martele: boolean, tirageErreur: number, tirageSens: number): ClasseQualite;
+  prixDeReferenceDeLaClasse(prixQ2: number, classe: ClasseQualite): number;
+  partMonteeParLElagage(anneesDepuisLElagage: number): number;
+  facteurDebardage(niveau: NiveauDeDesserte): number;
+  chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
+  coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;
+}
+
+export function creerRecolte(parametres: Parametres): RegleDeRecolte {
+  const plages = lireValeur(parametres, 'cout_abattage_debardage') as Record<TerrainDeRecolte, [number, number]>;
+  const organisation = lireNombre(parametres, 'cout_organisation_exploitation');
+  const erreur = lireTable(parametres, 'erreur_qualite');
+  const ecarts = lireTable(parametres, 'ecarts_prix_qualite');
+  const elagage = lireTable(parametres, 'effet_intervention_qualite');
+  const niveaux = lireValeur(parametres, 'niveaux_desserte') as Record<string, NiveauDuFichier>;
+
+  const niveau = (n: NiveauDeDesserte): NiveauDuFichier => {
+    const trouve = niveaux[CLE_DU_NIVEAU[n]];
+    if (trouve === undefined) throw new Error(`paramètre « niveaux_desserte » : pas de niveau « ${CLE_DU_NIVEAU[n]} »`);
+    return trouve;
+  };
+
+  return {
+    // P1 : uniforme entre les deux bornes, plus cout_organisation_exploitation.
+    coutAbattageDebardageM3(terrain, tirage) {
+      const plage = plages[terrain];
+      if (plage === undefined) throw new Error(`paramètre « cout_abattage_debardage » : pas de terrain « ${terrain} »`);
+      return plage[0] + (plage[1] - plage[0]) * tirage + organisation;
+    },
+
+    // P5 : l'annonce est fausse d'une classe avec la chance d'erreur_qualite. Le sens
+    // est tiré à pile ou face (D-0241 : lois uniformes) ; une classe extrême ne peut
+    // se tromper que vers sa seule voisine.
+    classeAnnoncee(vraie, martele, tirageErreur, tirageSens) {
+      const chance = valeurDeLaTable(erreur, martele ? 'martelage_payant' : 'defaut', 'erreur_qualite');
+      if (tirageErreur >= chance) return vraie;
+      const rang = CLASSES.indexOf(vraie);
+      const versLeHaut = rang === CLASSES.length - 1 || (rang > 0 && tirageSens < MOITIE);
+      return CLASSES[versLeHaut ? rang - 1 : rang + 1];
+    },
+
+    prixDeReferenceDeLaClasse(prixQ2, classe) {
+      return prixQ2 * valeurDeLaTable(ecarts, classe, 'ecarts_prix_qualite');
+    },
+
+    partMonteeParLElagage(anneesDepuisLElagage) {
+      const delai = valeurDeLaTable(elagage, 'delai_ans', 'effet_intervention_qualite');
+      return anneesDepuisLElagage < delai ? 0 : valeurDeLaTable(elagage, 'part_bille_pied', 'effet_intervention_qualite');
+    },
+
+    facteurDebardage: (n) => niveau(n).multiplicateur_debardage,
+    chantierPossible: (n, periodeHumide) => !periodeHumide || niveau(n).humide_possible,
+    coutDeCreationParM: (n) => niveau(n).cout_m,
+  };
+}

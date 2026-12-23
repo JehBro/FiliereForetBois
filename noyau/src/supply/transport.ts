@@ -14,6 +14,9 @@ export interface ParametresCamion {
 export interface ParametresCoutVoyage {
   partFixeCentimes: number;
   partParKmCentimes: number;
+  // D-0242 P2 bis : au-delà du palier, le km coûte partParKmAuDelaCentimes. Sans palier, un seul tarif.
+  palierKm?: number;
+  partParKmAuDelaCentimes?: number;
 }
 
 export interface ParametresFlotte {
@@ -34,12 +37,15 @@ export interface PlaceDeDepot {
   distanceDebardageM: number;
 }
 
-export type PrioriteEnlevement = 'plus_anciens' | 'plus_proches' | 'commandes_primees';
+// D-0245 : « commandes du carnet » remplace les commandes primées.
+export type PrioriteEnlevement = 'plus_anciens' | 'plus_proches' | 'commandes_du_carnet';
 
 export interface LotAEnlever {
   id: number;
   jourAbattage: number;
   distanceKm: number;
+  // D-0245 : le lot sert une commande ferme du carnet de la scierie (R06-18).
+  sertUneCommandeFerme?: boolean;
 }
 
 // R05-09 : m³ par camion = (PTRA − tracteur − remorque) / masse volumique verte.
@@ -58,7 +64,12 @@ export function coutDuVoyage(
 ): number {
   const distanceKm = geographie.distanceReseauKm(origine, destination);
   if (!(distanceKm >= 0)) throw new RangeError(`distance par le réseau refusée : ${distanceKm}`);
-  return parametres.partFixeCentimes + Math.round(parametres.partParKmCentimes * distanceKm);
+  const { palierKm, partParKmAuDelaCentimes } = parametres;
+  if (palierKm === undefined || partParKmAuDelaCentimes === undefined || distanceKm <= palierKm) {
+    return parametres.partFixeCentimes + Math.round(parametres.partParKmCentimes * distanceKm);
+  }
+  const partDuKm = parametres.partParKmCentimes * palierKm + partParKmAuDelaCentimes * (distanceKm - palierKm);
+  return parametres.partFixeCentimes + Math.round(partDuKm);
 }
 
 // Le nombre de camions est entier et ne dépasse jamais la flotte.
@@ -77,16 +88,16 @@ export function placeDeDebardage(places: PlaceDeDepot[]): number {
   return triees[0].id;
 }
 
-// D-0037 C4. À égalité, le plus petit identifiant passe d'abord (A-0003).
+// D-0037 C4, D-0245. À égalité, le plus petit identifiant passe d'abord (A-0003).
+// « Commandes du carnet » prend d'abord les lots qui servent une commande ferme,
+// puis les plus anciens parmi chaque groupe.
 export function choisirLesEnlevements(lots: LotAEnlever[], priorite: PrioriteEnlevement, nombre: number): number[] {
-  if (priorite === 'commandes_primees') {
-    // Les commandes primées viennent du marché (couche C3).
-    throw new Error('priorité « commandes primées » : pas encore construit (dépend des commandes, C3)');
-  }
-  const triees = [...lots].sort((a, b) => cleDeTri(a, priorite) - cleDeTri(b, priorite) || a.id - b.id);
+  const departage = (a: LotAEnlever, b: LotAEnlever) => (priorite === 'commandes_du_carnet' ? a.jourAbattage - b.jourAbattage : 0);
+  const triees = [...lots].sort((a, b) => cleDeTri(a, priorite) - cleDeTri(b, priorite) || departage(a, b) || a.id - b.id);
   return triees.slice(0, Math.max(0, nombre)).map((l) => l.id);
 }
 
-function cleDeTri(lot: LotAEnlever, priorite: 'plus_anciens' | 'plus_proches'): number {
+function cleDeTri(lot: LotAEnlever, priorite: PrioriteEnlevement): number {
+  if (priorite === 'commandes_du_carnet') return lot.sertUneCommandeFerme ? 0 : 1;
   return priorite === 'plus_anciens' ? lot.jourAbattage : lot.distanceKm;
 }

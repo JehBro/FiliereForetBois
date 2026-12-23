@@ -11,6 +11,10 @@ import { noyauDuJeu } from '../partie/noyau-du-jeu';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { prendre, type Instantane } from '../retours/instantane';
 
+// Choix technique, pas une règle du jeu : jours calculés par requête, pour rester sous la
+// limite de calcul d'un Worker. Une semaine de jeu ; à ajuster quand le coût d'un jour sera mesuré (O4).
+const BUDGET_JOURS_PAR_REQUETE = 7;
+
 // Les modules de la filière ne sont pas encore branchés dans l'ordonnanceur :
 // la partie avance son calendrier, sans forêt ni marché pour l'instant.
 const MODULES_DU_JEU: ModuleDuNoyau[] = [];
@@ -42,12 +46,13 @@ export class Partie extends DurableObject<Env> {
   async consigner(entree: Omit<EntreeTechnique, 'partie' | 'instant'>): Promise<void> {
     const journal = (await this.ctx.storage.get<EntreeTechnique[]>(CLE_JOURNAL)) ?? [];
     const complete: EntreeTechnique = { ...entree, partie: this.ctx.id.toString(), instant: Date.now() };
-    const purge = purgerLeJournal(journal, Date.now(), dureeConservationJournalMs(this.env));
+    const maintenant = Date.now();
+    const purge = purgerLeJournal(journal, maintenant, dureeConservationJournalMs(this.env, maintenant));
     await this.ctx.storage.put(CLE_JOURNAL, consigner(purge, complete));
   }
 
   // Une requête du joueur : constate une absence éventuelle (U-0125), puis rattrape au
-  // plus budget_jours_par_requete jours. Le client relance tant que termine vaut false ;
+  // plus BUDGET_JOURS_PAR_REQUETE jours. Le client relance tant que termine vaut false ;
   // une partie qui n'a pas fini son rattrapage le signale au journal (calcul trop long).
   async avancer(acteur: string) {
     const parametres = parametresDuJeu(this.env);
@@ -55,7 +60,7 @@ export class Partie extends DurableObject<Env> {
     const { horloge, commandes } = noterRequete(etat.horloge, Date.now(), parametres);
     const cible = dateCible(horloge, Date.now());
     const noyau = noyauDuJeu(MODULES_DU_JEU, parametres);
-    const partie = rattraper(etat.partie, cible, lireNombre(parametres, 'budget_jours_par_requete'), noyau, lireNombre(parametres, 'intervalle_photo'));
+    const partie = rattraper(etat.partie, cible, BUDGET_JOURS_PAR_REQUETE, noyau, lireNombre(parametres, 'intervalle_photo'));
     await this.ctx.storage.put(CLE_PARTIE, { partie, horloge, journalDesVitesses: [...etat.journalDesVitesses, ...commandes] });
     const termine = partie.jourCalcule === cible;
     if (!termine) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${partie.jourCalcule} sur ${cible}` });

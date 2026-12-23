@@ -1,7 +1,7 @@
 // Ce que le serveur lit dans son environnement : le fichier de paramètres du jeu
 // (D-0139) et quelques réglages de déploiement.
 
-import { parametresEffectifs, type FichierParametres } from '../../noyau/src/parametres/fichier';
+import { completerFichier, parametresEffectifs, type FichierParametres } from '../../noyau/src/parametres/fichier';
 import { lireNombre } from '../../noyau/src/parametres/lecture';
 import type { Parametres } from '../../noyau/src/parametres/lecture';
 import type { ParametresComptes } from './comptes/comptes';
@@ -12,8 +12,10 @@ import type { Partie } from './objets/partie-objet';
 export interface Env {
   COMPTES: DurableObjectNamespace<Comptes>;
   PARTIES: DurableObjectNamespace<Partie>;
-  // Fichier de paramètres du jeu, au format du noyau, en JSON.
+  // Fichier de paramètres du jeu, au format du noyau, en JSON (parametres/ du dépôt).
   PARAMETRES_DU_JEU: string;
+  // Secret : les valeurs tirées de témoignages, gardées hors du dépôt public (même format, même version).
+  PARAMETRES_PRIVES?: string;
   VERSION_DES_CONDITIONS: string;
   VERSION_DES_REGLES: string;
   // Adresses des comptes à nommer administrateurs à leur connexion, séparées par des virgules.
@@ -25,17 +27,29 @@ export interface Env {
 
 const MS_PAR_MINUTE = 60_000; // constante : unité de temps
 export const MS_PAR_JOUR = 86_400_000; // constante : unité de temps
-const OCTETS_PAR_KO = 1_000; // constante : taille_max_capture est donnée en Ko (D-0209 R2)
+const OCTETS_PAR_KO = 1_000; // constante : taille_max_capture_ko est donnée en Ko (D-0209 R2)
 
 export function parametresDuJeu(env: Env): Parametres {
-  return parametresEffectifs(JSON.parse(env.PARAMETRES_DU_JEU) as FichierParametres, 'publique', []);
+  const publique = JSON.parse(env.PARAMETRES_DU_JEU) as FichierParametres;
+  const privee = env.PARAMETRES_PRIVES ? (JSON.parse(env.PARAMETRES_PRIVES) as FichierParametres) : null;
+  return parametresEffectifs(completerFichier(publique, privee), 'publique', []);
 }
 
-// Unités du fichier : minutes pour les liens, jours pour les durées longues.
+// Durée en millisecondes de « N mois avant maintenant », au calendrier : les durées
+// de conservation sont données en mois (D-0249), et un mois n'a pas de longueur fixe.
+export function msDepuisMoisAvant(maintenant: number, mois: number): number {
+  const d = new Date(maintenant);
+  const avant = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - mois, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
+  return maintenant - avant;
+}
+
+// Unités du fichier : le nom porte l'unité quand elle n'est pas le jour (D-0249).
+// duree_session, limite_liens_par_heure et delai_effacement manquent au fichier
+// (remontée R-14) : le serveur refuse de démarrer tant qu'ils n'y sont pas.
 export function parametresComptes(env: Env): ParametresComptes {
   const p = parametresDuJeu(env);
   return {
-    dureeValiditeLienMs: lireNombre(p, 'duree_validite_lien') * MS_PAR_MINUTE,
+    dureeValiditeLienMs: lireNombre(p, 'duree_validite_lien_min') * MS_PAR_MINUTE,
     dureeSessionMs: lireNombre(p, 'duree_session') * MS_PAR_JOUR,
     limiteLiensParHeure: lireNombre(p, 'limite_liens_par_heure'),
     delaiEffacementMs: lireNombre(p, 'delai_effacement') * MS_PAR_JOUR,
@@ -43,17 +57,17 @@ export function parametresComptes(env: Env): ParametresComptes {
   };
 }
 
-export function parametresRetours(env: Env): ParametresRetours {
+export function parametresRetours(env: Env, maintenant: number): ParametresRetours {
   const p = parametresDuJeu(env);
   return {
-    tailleMaxCaptureOctets: lireNombre(p, 'taille_max_capture') * OCTETS_PAR_KO,
+    tailleMaxCaptureOctets: lireNombre(p, 'taille_max_capture_ko') * OCTETS_PAR_KO,
     retoursMaxParJour: lireNombre(p, 'retours_max_par_jour'),
-    dureeConservationRetoursMs: lireNombre(p, 'duree_conservation_retours') * MS_PAR_JOUR,
+    dureeConservationRetoursMs: msDepuisMoisAvant(maintenant, lireNombre(p, 'duree_conservation_retours_mois')),
   };
 }
 
-export function dureeConservationJournalMs(env: Env): number {
-  return lireNombre(parametresDuJeu(env), 'duree_conservation_journal') * MS_PAR_JOUR;
+export function dureeConservationJournalMs(env: Env, maintenant: number): number {
+  return msDepuisMoisAvant(maintenant, lireNombre(parametresDuJeu(env), 'duree_conservation_journal_mois'));
 }
 
 export function estAdministrateurDesigne(env: Env, email: string | null): boolean {

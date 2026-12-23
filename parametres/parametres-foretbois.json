@@ -1,0 +1,3190 @@
+{
+ "version": "2026-12-23.4",
+ "entrees": [
+  {
+   "nom": "taux_mortalite_fond",
+   "valeur": {
+    "1 Chênes réguliers": 0.0044,
+    "2 Autres feuillus réguliers": 0.0072,
+    "3 Feuillus irréguliers": 0.0082,
+    "4 Résineux plantation": 0.0023,
+    "5 Résineux montagne": 0.0072,
+    "5 Résineux montagne irréguliers": 0.0059,
+    "6 Taillis": 0.0066,
+    "7 Peupleraie": 0.0118
+   },
+   "unite": "part du volume par an",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0152"
+  },
+  {
+   "nom": "volume_moyen_arbre",
+   "valeur": {
+    "feuillus": {
+     "10": 0.048,
+     "20": 0.261,
+     "30": 0.672,
+     "40": 1.28,
+     "50": 2.056,
+     "60": 2.929,
+     "70": 4.355
+    },
+    "résineux": {
+     "10": 0.054,
+     "20": 0.28,
+     "30": 0.744,
+     "40": 1.45,
+     "50": 2.433,
+     "60": 3.577,
+     "70": 5.567
+    }
+   },
+   "unite": "m3 par tige, par classe de diamètre",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0180"
+  },
+  {
+   "nom": "ecart_effet_annee",
+   "valeur": {
+    "A": {
+     "feuillus": 0.072,
+     "résineux": 0.101
+    },
+    "B": {
+     "feuillus": 0.094,
+     "résineux": 0.08
+    },
+    "C": {
+     "feuillus": 0.099,
+     "résineux": 0.091
+    },
+    "D": {
+     "feuillus": 0.094,
+     "résineux": 0.112
+    },
+    "E": {
+     "feuillus": 0.105,
+     "résineux": 0.108
+    },
+    "F": {
+     "feuillus": 0.085,
+     "résineux": 0.108
+    },
+    "G": {
+     "feuillus": 0.074,
+     "résineux": 0.071
+    },
+    "H": {
+     "feuillus": 0.052,
+     "résineux": 0.049
+    },
+    "I": {
+     "feuillus": 0.045,
+     "résineux": 0.031
+    },
+    "J": {
+     "feuillus": 0.04,
+     "résineux": 0.068
+    }
+   },
+   "unite": "écart-type, par grande région écologique et par groupe",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0152"
+  },
+  {
+   "nom": "repartition_diametres",
+   "valeur": {
+    "1 Chênes réguliers": {
+     "âge 0+": {
+      "10": 0.6,
+      "20": 0.2,
+      "30": 0.05,
+      "40": 0.03,
+      "50": 0.03,
+      "60": 0.04,
+      "70": 0.06
+     },
+     "âge 100+": {
+      "10": 0.06,
+      "20": 0.09,
+      "30": 0.16,
+      "40": 0.22,
+      "50": 0.21,
+      "60": 0.15,
+      "70": 0.11
+     },
+     "âge 120+": {
+      "10": 0.05,
+      "20": 0.07,
+      "30": 0.11,
+      "40": 0.18,
+      "50": 0.23,
+      "60": 0.19,
+      "70": 0.17
+     },
+     "âge 140+": {
+      "10": 0.04,
+      "20": 0.06,
+      "30": 0.07,
+      "40": 0.13,
+      "50": 0.19,
+      "60": 0.22,
+      "70": 0.3
+     },
+     "âge 20+": {
+      "10": 0.4,
+      "20": 0.37,
+      "30": 0.12,
+      "40": 0.05,
+      "50": 0.02,
+      "60": 0.01,
+      "70": 0.02
+     },
+     "âge 40+": {
+      "10": 0.17,
+      "20": 0.33,
+      "30": 0.26,
+      "40": 0.12,
+      "50": 0.06,
+      "60": 0.03,
+      "70": 0.03
+     },
+     "âge 60+": {
+      "10": 0.11,
+      "20": 0.26,
+      "30": 0.28,
+      "40": 0.17,
+      "50": 0.09,
+      "60": 0.04,
+      "70": 0.04
+     },
+     "âge 80+": {
+      "10": 0.07,
+      "20": 0.16,
+      "30": 0.23,
+      "40": 0.22,
+      "50": 0.16,
+      "60": 0.09,
+      "70": 0.07
+     }
+    },
+    "2 Autres feuillus réguliers": {
+     "âge 0+": {
+      "10": 0.62,
+      "20": 0.22,
+      "30": 0.07,
+      "40": 0.03,
+      "50": 0.02,
+      "60": 0.01,
+      "70": 0.03
+     },
+     "âge 100+": {
+      "10": 0.09,
+      "20": 0.15,
+      "30": 0.18,
+      "40": 0.19,
+      "50": 0.17,
+      "60": 0.12,
+      "70": 0.11
+     },
+     "âge 120+": {
+      "10": 0.08,
+      "20": 0.13,
+      "30": 0.16,
+      "40": 0.18,
+      "50": 0.18,
+      "60": 0.14,
+      "70": 0.13
+     },
+     "âge 140+": {
+      "10": 0.06,
+      "20": 0.1,
+      "30": 0.13,
+      "40": 0.15,
+      "50": 0.17,
+      "60": 0.15,
+      "70": 0.23
+     },
+     "âge 20+": {
+      "10": 0.35,
+      "20": 0.36,
+      "30": 0.17,
+      "40": 0.06,
+      "50": 0.03,
+      "60": 0.02,
+      "70": 0.02
+     },
+     "âge 40+": {
+      "10": 0.17,
+      "20": 0.31,
+      "30": 0.25,
+      "40": 0.13,
+      "50": 0.07,
+      "60": 0.03,
+      "70": 0.04
+     },
+     "âge 60+": {
+      "10": 0.12,
+      "20": 0.24,
+      "30": 0.25,
+      "40": 0.18,
+      "50": 0.11,
+      "60": 0.05,
+      "70": 0.05
+     },
+     "âge 80+": {
+      "10": 0.1,
+      "20": 0.19,
+      "30": 0.22,
+      "40": 0.19,
+      "50": 0.14,
+      "60": 0.09,
+      "70": 0.07
+     }
+    },
+    "3 Feuillus irréguliers": {
+     "capital 0+": {
+      "10": 0.35,
+      "20": 0.23,
+      "30": 0.14,
+      "40": 0.12,
+      "50": 0.07,
+      "60": 0.04,
+      "70": 0.03
+     },
+     "capital 100+": {
+      "10": 0.2,
+      "20": 0.21,
+      "30": 0.18,
+      "40": 0.13,
+      "50": 0.11,
+      "60": 0.08,
+      "70": 0.09
+     },
+     "capital 200+": {
+      "10": 0.12,
+      "20": 0.2,
+      "30": 0.19,
+      "40": 0.14,
+      "50": 0.12,
+      "60": 0.09,
+      "70": 0.14
+     },
+     "capital 300+": {
+      "10": 0.1,
+      "20": 0.2,
+      "30": 0.18,
+      "40": 0.14,
+      "50": 0.12,
+      "60": 0.08,
+      "70": 0.18
+     },
+     "capital 400+": {
+      "10": 0.06,
+      "20": 0.16,
+      "30": 0.2,
+      "40": 0.15,
+      "50": 0.12,
+      "60": 0.1,
+      "70": 0.22
+     }
+    },
+    "4 Résineux de plantation": {
+     "âge 0+": {
+      "10": 0.35,
+      "20": 0.5,
+      "30": 0.12,
+      "40": 0.01,
+      "50": 0,
+      "60": 0.01,
+      "70": 0
+     },
+     "âge 20+": {
+      "10": 0.04,
+      "20": 0.21,
+      "30": 0.41,
+      "40": 0.25,
+      "50": 0.07,
+      "60": 0.02,
+      "70": 0.01
+     },
+     "âge 40+": {
+      "10": 0.01,
+      "20": 0.06,
+      "30": 0.18,
+      "40": 0.33,
+      "50": 0.27,
+      "60": 0.11,
+      "70": 0.03
+     },
+     "âge 60+": {
+      "10": 0.02,
+      "20": 0.04,
+      "30": 0.13,
+      "40": 0.26,
+      "50": 0.25,
+      "60": 0.18,
+      "70": 0.13
+     },
+     "âge 80+": {
+      "10": 0.03,
+      "20": 0.04,
+      "30": 0.11,
+      "40": 0.22,
+      "50": 0.24,
+      "60": 0.16,
+      "70": 0.19
+     }
+    },
+    "5 Résineux de montagne": {
+     "âge 0+": {
+      "10": 0.39,
+      "20": 0.43,
+      "30": 0.1,
+      "40": 0.03,
+      "50": 0.02,
+      "60": 0.01,
+      "70": 0.01
+     },
+     "âge 100+": {
+      "10": 0.04,
+      "20": 0.12,
+      "30": 0.19,
+      "40": 0.23,
+      "50": 0.19,
+      "60": 0.12,
+      "70": 0.11
+     },
+     "âge 120+": {
+      "10": 0.03,
+      "20": 0.09,
+      "30": 0.16,
+      "40": 0.21,
+      "50": 0.22,
+      "60": 0.16,
+      "70": 0.13
+     },
+     "âge 140+": {
+      "10": 0.03,
+      "20": 0.08,
+      "30": 0.16,
+      "40": 0.21,
+      "50": 0.2,
+      "60": 0.15,
+      "70": 0.16
+     },
+     "âge 20+": {
+      "10": 0.13,
+      "20": 0.37,
+      "30": 0.32,
+      "40": 0.11,
+      "50": 0.04,
+      "60": 0.01,
+      "70": 0.01
+     },
+     "âge 40+": {
+      "10": 0.06,
+      "20": 0.19,
+      "30": 0.33,
+      "40": 0.24,
+      "50": 0.11,
+      "60": 0.04,
+      "70": 0.02
+     },
+     "âge 60+": {
+      "10": 0.05,
+      "20": 0.15,
+      "30": 0.27,
+      "40": 0.24,
+      "50": 0.16,
+      "60": 0.08,
+      "70": 0.05
+     },
+     "âge 80+": {
+      "10": 0.05,
+      "20": 0.14,
+      "30": 0.22,
+      "40": 0.24,
+      "50": 0.18,
+      "60": 0.1,
+      "70": 0.08
+     }
+    },
+    "5 Résineux de montagne (irrégulier)": {
+     "capital 0+": {
+      "10": 0.25,
+      "20": 0.24,
+      "30": 0.2,
+      "40": 0.17,
+      "50": 0.09,
+      "60": 0.04,
+      "70": 0.02
+     },
+     "capital 100+": {
+      "10": 0.14,
+      "20": 0.19,
+      "30": 0.21,
+      "40": 0.2,
+      "50": 0.13,
+      "60": 0.07,
+      "70": 0.06
+     },
+     "capital 200+": {
+      "10": 0.1,
+      "20": 0.15,
+      "30": 0.2,
+      "40": 0.21,
+      "50": 0.17,
+      "60": 0.1,
+      "70": 0.07
+     },
+     "capital 300+": {
+      "10": 0.06,
+      "20": 0.13,
+      "30": 0.17,
+      "40": 0.18,
+      "50": 0.19,
+      "60": 0.13,
+      "70": 0.13
+     },
+     "capital 400+": {
+      "10": 0.04,
+      "20": 0.1,
+      "30": 0.18,
+      "40": 0.18,
+      "50": 0.18,
+      "60": 0.14,
+      "70": 0.18
+     }
+    },
+    "6 Taillis": {
+     "âge 0+": {
+      "10": 0.67,
+      "20": 0.1,
+      "30": 0.05,
+      "40": 0.02,
+      "50": 0.04,
+      "60": 0.05,
+      "70": 0.05
+     },
+     "âge 100+": {
+      "10": 0.42,
+      "20": 0.39,
+      "30": 0.12,
+      "40": 0.04,
+      "50": 0.03,
+      "60": 0.01,
+      "70": 0
+     },
+     "âge 20+": {
+      "10": 0.76,
+      "20": 0.15,
+      "30": 0.03,
+      "40": 0.01,
+      "50": 0,
+      "60": 0.01,
+      "70": 0.03
+     },
+     "âge 40+": {
+      "10": 0.72,
+      "20": 0.2,
+      "30": 0.05,
+      "40": 0.01,
+      "50": 0.01,
+      "60": 0,
+      "70": 0
+     },
+     "âge 60+": {
+      "10": 0.73,
+      "20": 0.21,
+      "30": 0.04,
+      "40": 0.01,
+      "50": 0.01,
+      "60": 0,
+      "70": 0
+     },
+     "âge 80+": {
+      "10": 0.58,
+      "20": 0.32,
+      "30": 0.07,
+      "40": 0.01,
+      "50": 0.01,
+      "60": 0,
+      "70": 0
+     }
+    },
+    "7 Peupleraie": {
+     "âge 0+": {
+      "10": 0.3,
+      "20": 0.35,
+      "30": 0.14,
+      "40": 0.14,
+      "50": 0.06,
+      "60": 0.02,
+      "70": 0
+     },
+     "âge 20+": {
+      "10": 0.06,
+      "20": 0.17,
+      "30": 0.22,
+      "40": 0.22,
+      "50": 0.16,
+      "60": 0.08,
+      "70": 0.08
+     }
+    }
+   },
+   "unite": "part du volume par classe de 10 cm",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0180"
+  },
+  {
+   "nom": "taux_accroissement_annuel",
+   "valeur": {
+    "feuillus": {
+     "0-49": 0.071,
+     "50-99": 0.041,
+     "100-149": 0.033,
+     "150-199": 0.03,
+     "200-249": 0.025,
+     "250-299": 0.025,
+     "300-349": 0.023
+    },
+    "résineux": {
+     "0-49": 0.055,
+     "50-99": 0.04,
+     "100-149": 0.035,
+     "150-199": 0.033,
+     "200-249": 0.027,
+     "250-299": 0.028,
+     "300-349": 0.024,
+     "350-399": 0.025,
+     "400-plus": 0.023
+    }
+   },
+   "unite": "part du capital par an, par tranche de m3/ha",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0201"
+  },
+  {
+   "nom": "courbe_sur_pied",
+   "valeur": {
+    "1 Chênes réguliers": {
+     "A": 270,
+     "k": 0.021,
+     "c": 1.7
+    },
+    "2 Autres feuillus réguliers": {
+     "A": 252,
+     "k": 0.032,
+     "c": 2.1
+    },
+    "4 Résineux plantation": {
+     "A": 425,
+     "k": 0.052,
+     "c": 2.9
+    },
+    "5 Résineux montagne": {
+     "A": 366,
+     "k": 0.032,
+     "c": 2.3
+    },
+    "6 Taillis": {
+     "A": 80,
+     "k": 0.015,
+     "c": 1.5
+    },
+    "7 Peupleraie": {
+     "A": 284,
+     "k": 0.08,
+     "c": 2.9
+    }
+   },
+   "unite": "m3/ha, âge total en années",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0109"
+  },
+  {
+   "nom": "courbe_production_totale",
+   "valeur": {
+    "1 Chênes réguliers": {
+     "A": 1097,
+     "k": 0.004,
+     "c": 1.2
+    },
+    "2 Autres feuillus réguliers": {
+     "A": 1167,
+     "k": 0.004,
+     "c": 1.1
+    },
+    "4 Résineux plantation": {
+     "A": 553,
+     "k": 0.058,
+     "c": 3.9
+    },
+    "5 Résineux montagne": {
+     "A": 1882,
+     "k": 0.005,
+     "c": 1.3
+    },
+    "6 Taillis": {
+     "A": 80,
+     "k": 0.015,
+     "c": 1.5
+    }
+   },
+   "unite": "m3/ha, âge total en années",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0110"
+  },
+  {
+   "nom": "decalage_age_13",
+   "valeur": {
+    "1 Chênes réguliers": 6,
+    "2 Autres feuillus réguliers": 5,
+    "4 Résineux plantation": 4,
+    "5 Résineux montagne": 8,
+    "6 Taillis": 2,
+    "7 Peupleraie": 1
+   },
+   "unite": "années",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0109"
+  },
+  {
+   "nom": "facteur_densite_max",
+   "valeur": {
+    "1 Chênes réguliers": 1.37,
+    "2 Autres feuillus réguliers": 1.38,
+    "4 Résineux plantation": 1.42,
+    "5 Résineux montagne": 1.51,
+    "6 Taillis": 1.55,
+    "7 Peupleraie": 1.66
+   },
+   "unite": "rapport au volume V(âge)",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0121"
+  },
+  {
+   "nom": "seuil_sous_densite",
+   "valeur": 0.5,
+   "unite": "rapport au volume V(âge)",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0121"
+  },
+  {
+   "nom": "gain_densite_optimale",
+   "valeur": 1.16,
+   "unite": "multiplicateur",
+   "source": "S-0176",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0152"
+  },
+  {
+   "nom": "densite_optimale",
+   "valeur": 0.7,
+   "unite": "densité relative",
+   "source": "S-0176",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0152"
+  },
+  {
+   "nom": "sensibilite_climat",
+   "valeur": {
+    "hêtre": 0.11,
+    "sapin": 0.095,
+    "épicéa": 0.093,
+    "chêne rouvre": 0.09,
+    "chêne pédonculé": 0.087,
+    "douglas": 0.073,
+    "châtaignier": 0.072,
+    "chêne pubescent": 0.061,
+    "pin sylvestre": 0.052
+   },
+   "unite": "écart-type propre à l'essence",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "rapport_ve_v_cible",
+   "valeur": {
+    "par_le_bas": 0.6,
+    "mixte": 0.8,
+    "par_le_haut": 1.1,
+    "systematique": 1
+   },
+   "unite": "rapport",
+   "source": "S-0254",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0203"
+  },
+  {
+   "nom": "cv_mortalite",
+   "valeur": 0.5,
+   "unite": "coefficient de variation",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "sensib_mortalite_secheresse",
+   "valeur": 0.5,
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "taux_chute_bois_mort",
+   "valeur": 0.1,
+   "unite": "part par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "taux_decomposition",
+   "valeur": {
+    "hêtre": 0.054,
+    "épicéa": 0.033,
+    "pin": 0.032,
+    "chênes et châtaignier": 0.032,
+    "douglas, sapin, mélèze": 0.033,
+    "autres feuillus": 0.054
+   },
+   "unite": "k par an (exponentielle)",
+   "source": "S-0235",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "bois_mort_initial",
+   "valeur": {
+    "sur_pied": 9.6,
+    "au_sol": 18
+   },
+   "unite": "m3/ha",
+   "source": "S-0164",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "rotation_jardinage",
+   "valeur": 10,
+   "unite": "années (8 à 15)",
+   "source": "S-0291",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "prelevement_max_jardinage",
+   "valeur": 0.25,
+   "unite": "part du volume par passage",
+   "source": "S-0291",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0227"
+  },
+  {
+   "nom": "tolerance_structure_irreguliere",
+   "valeur": 0.2,
+   "unite": "écart à la répartition cible",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0233"
+  },
+  {
+   "nom": "probabilite_tempete_majeure",
+   "valeur": 0.05,
+   "unite": "par région et par hiver",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0230"
+  },
+  {
+   "nom": "sensibilite_vent",
+   "valeur": {
+    "épicéa": 1,
+    "pin maritime": 1,
+    "peupliers": 1,
+    "douglas": 0.8,
+    "autres pins": 0.8,
+    "hêtre": 0.7,
+    "sapin": 0.5,
+    "mélèze": 0.5,
+    "chênes, frêne, charme, autres feuillus": 0.4
+   },
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0230"
+  },
+  {
+   "nom": "facteur_sol",
+   "valeur": {
+    "superficiel": 1.5,
+    "engorgé": 1.5,
+    "superficiel et engorgé": 2,
+    "autre": 1
+   },
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0230"
+  },
+  {
+   "nom": "mortalite_epidemie_scolytes",
+   "valeur": [
+    0.02,
+    0.07,
+    0.09
+   ],
+   "unite": "part de l'épicéa tuée par an, ensuite 0,09",
+   "source": "S-0230",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "distance_nouveaux_foyers_m",
+   "valeur": 500,
+   "unite": "m (80 % des foyers)",
+   "source": "S-0297",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0231"
+  },
+  {
+   "nom": "part_sortie_lutte_scolytes",
+   "valeur": 0.8,
+   "unite": "part des arbres attaqués",
+   "source": "S-0297",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0231"
+  },
+  {
+   "nom": "facteur_ete_chaud_scolytes",
+   "valeur": 1.5,
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0231"
+  },
+  {
+   "nom": "inflammabilite_classe",
+   "valeur": {
+    "tres_elevee": 1,
+    "elevee": 0.7,
+    "moyenne": 0.4,
+    "faible": 0.15
+   },
+   "unite": "indice",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "facteurs_inflammabilite",
+   "valeur": {
+    "lande": 1.5,
+    "débroussaillé": 0.6,
+    "éclairci_5_ans": 0.8
+   },
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "chance_arret_feu",
+   "valeur": {
+    "route": 0.5,
+    "piste DFCI": 0.6,
+    "pare-feu": 0.8,
+    "autre piste": 0.3
+   },
+   "unite": "probabilité",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "facteur_massif_equipe_dfci",
+   "valeur": 1.5,
+   "unite": "multiplicateur (plafond 1)",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "cotisation_dfci",
+   "valeur": 2.5,
+   "unite": "€/ha/an",
+   "source": "S-0100",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0084"
+  },
+  {
+   "nom": "amende_old_m2",
+   "valeur": 50,
+   "unite": "€/m2 non débroussaillé",
+   "source": "S-0099",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0232"
+  },
+  {
+   "nom": "cout_cloture_gibier",
+   "valeur": {
+    "moins de 4 ha": 4380,
+    "4 à 10 ha": 3070,
+    "plus de 10 ha": 2020
+   },
+   "unite": "€/ha",
+   "source": "S-0304",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "cout_protection_individuelle",
+   "valeur": {
+    "moins de 4 ha": 3003,
+    "4 à 10 ha": 2856,
+    "plus de 10 ha": 2693
+   },
+   "unite": "€/ha",
+   "source": "S-0304",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "taux_abroutissement",
+   "valeur": {
+    "faible": 0.05,
+    "moyenne": 0.15,
+    "forte": 0.3
+   },
+   "unite": "part par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0239"
+  },
+  {
+   "nom": "appetence",
+   "valeur": {
+    "feuillus et sapin": 1,
+    "douglas, épicéa, pins": 0.5
+   },
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0239"
+  },
+  {
+   "nom": "probabilite_vol_reseau",
+   "valeur": 0.005,
+   "unite": "par parcelle et par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "chance_vol_bord_route",
+   "valeur": 0.001,
+   "unite": "par semaine de stockage",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "depassement_contrat_max",
+   "valeur": 0.1,
+   "unite": "part du lot",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0238"
+  },
+  {
+   "nom": "ptra",
+   "valeur": 48,
+   "unite": "t",
+   "source": "S-0025",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "masse_remorque",
+   "valeur": 14,
+   "unite": "t (semi-remorque à grue)",
+   "source": "S-0136",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "masse_tracteur",
+   "valeur": 9,
+   "unite": "t",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "densite_verte",
+   "valeur": {
+    "épicéa-sapin": 790,
+    "douglas": 710,
+    "pin sylvestre": 855,
+    "pin maritime": 880,
+    "chêne": 950,
+    "hêtre": 1025,
+    "peuplier": 790,
+    "châtaignier": 850
+   },
+   "unite": "kg/m3 sur écorce",
+   "source": "S-0135",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "cout_fixe_voyage",
+   "valeur": 90,
+   "unite": "€ par voyage",
+   "source": "S-0031",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "cout_km",
+   "valeur": 5.4,
+   "unite": "€ par km de distance, retour compris, jusqu'au palier",
+   "source": "S-0031",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "palier_km",
+   "valeur": 150,
+   "unite": "km",
+   "source": "S-0031",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "cout_km_au_dela",
+   "valeur": 2.7,
+   "unite": "€ par km au-delà du palier",
+   "source": "S-0031",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "marge_flotte",
+   "valeur": 0.2,
+   "unite": "part au-dessus de la consommation des scieries",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "chance_apparition_coloration_epicea",
+   "valeur": 0.05,
+   "unite": "par jour, facteur de chaleur 1",
+   "source": "S-0259",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "facteur_chaleur",
+   "valeur": {
+    "1": 0,
+    "2": 0,
+    "3": 0.1,
+    "4": 0.15,
+    "5": 0.4,
+    "6": 0.8,
+    "7": 1,
+    "8": 1,
+    "9": 0.7,
+    "10": 0.3,
+    "11": 0.1,
+    "12": 0
+   },
+   "unite": "multiplicateur par mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "vitesse_coloration_epicea",
+   "valeur": 0.134,
+   "unite": "points de section par jour",
+   "source": "S-0266",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "acceleration_coloration",
+   "valeur": 0.29,
+   "unite": "par point d'intensité",
+   "source": "S-0266",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "multiplicateur_groupe_degradation",
+   "valeur": {
+    "pins": 1.5,
+    "epicea_sapin": 1,
+    "douglas_meleze": 0.5,
+    "chene_chataignier": 0.7,
+    "hetre_peuplier": 0
+   },
+   "unite": "multiplicateur de la coloration ; hetre_peuplier : pas de coloration, pourriture seulement",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "mois_coloration_chene_chataignier",
+   "valeur": [
+    6,
+    7,
+    8,
+    9
+   ],
+   "unite": "mois actifs",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "rapport_apparition_pourriture",
+   "valeur": 0.1,
+   "unite": "rapport à la coloration",
+   "source": "S-0261",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "vitesse_pourriture",
+   "valeur": 0.0274,
+   "unite": "points de perte de masse par jour (10 % en un an)",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "multiplicateur_pourriture_hetre_peuplier_seve",
+   "valeur": 3,
+   "unite": "en saison de sève",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "effet_attaque",
+   "valeur": 3,
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "jours_sechage",
+   "valeur": 90,
+   "unite": "jours",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "seuils_coloration",
+   "valeur": [
+    0.05,
+    0.2,
+    0.5
+   ],
+   "unite": "part de la section",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0206"
+  },
+  {
+   "nom": "seuils_pourriture",
+   "valeur": [
+    0.02,
+    0.05,
+    0.1
+   ],
+   "unite": "part de masse perdue",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0206"
+  },
+  {
+   "nom": "plancher_coloration",
+   "valeur": "Q3",
+   "unite": "classe de qualité",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0206"
+  },
+  {
+   "nom": "ecart_vitesse_degradation",
+   "valeur": 0.25,
+   "unite": "écart-type relatif",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0208"
+  },
+  {
+   "nom": "duree_suspension_arrose",
+   "valeur": 4,
+   "unite": "années",
+   "source": "S-0029",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0206"
+  },
+  {
+   "nom": "cout_arrosage",
+   "valeur": {
+    "installation": 5,
+    "fonctionnement_par_an": 3.5,
+    "destockage": 2
+   },
+   "unite": "€/m3",
+   "source": "S-0029",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "cout_depot_sec",
+   "valeur": 0.5,
+   "unite": "€/m3 par an",
+   "source": "S-0030",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "delai_autorisation_depot",
+   "valeur": 9,
+   "unite": "mois",
+   "source": "S-0027",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "perte_rendement_aspersion",
+   "valeur": 0.02,
+   "unite": "part du rendement",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "capacite_depot",
+   "valeur": 20000,
+   "unite": "m3",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "cout_surveillance",
+   "valeur": 0.2,
+   "unite": "€/m3 par mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "memoire_relation_transport_semaines",
+   "valeur": 12,
+   "unite": "semaines",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "effet_annulation",
+   "valeur": 0.25,
+   "unite": "par annulation retenue",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0222"
+  },
+  {
+   "nom": "preavis_annulation_gratuite_h",
+   "valeur": 24,
+   "unite": "heures",
+   "source": "S-0305",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "frais_annulation_tardive",
+   "valeur": 1,
+   "unite": "part du prix du voyage",
+   "source": "S-0305",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "surcout_renfort_urgent",
+   "valeur": 0.3,
+   "unite": "part du prix",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0242"
+  },
+  {
+   "nom": "jour_plan_hebdo",
+   "valeur": 1,
+   "unite": "jour de la semaine, 0 = lundi",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0215"
+  },
+  {
+   "nom": "rendement_sciage",
+   "valeur": {
+    "epicea_sapin": 0.62,
+    "hetre": 0.53,
+    "pin_maritime": 0.45,
+    "chene": 0.43
+   },
+   "unite": "part du volume de billons",
+   "source": "S-0163",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "rendement_tri",
+   "valeur": 0.95,
+   "unite": "part des sciages étiquetés",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "cout_reception_m3",
+   "valeur": 1,
+   "unite": "€/m3",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "taux_decote_gros_bois",
+   "valeur": 0.5,
+   "unite": "part du prix du lot",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "delai_revente_gros_bois_semaines",
+   "valeur": [
+    2,
+    12
+   ],
+   "unite": "semaines, tirage uniforme",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "repartition_connexes",
+   "valeur": {
+    "plaquettes": 0.6,
+    "sciures": 0.4
+   },
+   "unite": "part du volume non scié hors écorce",
+   "source": "S-0306",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "prix_reference_connexes",
+   "valeur": {
+    "plaquettes": 45.8,
+    "sciures_resineux": 43.5,
+    "sciures_feuillus": 35.7,
+    "ecorces_resineux": 25,
+    "ecorces_feuillus": 12.9
+   },
+   "unite": "€/t départ scierie, 2015",
+   "source": "S-0307",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "capacite_sechoir_m3",
+   "valeur": 250,
+   "unite": "m3 par cellule",
+   "source": "S-0311",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "duree_cycle_sechage_j",
+   "valeur": {
+    "resineux": 5,
+    "feuillus": 40
+   },
+   "unite": "jours",
+   "source": "S-0311",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "connexes_brules_par_m3_seche",
+   "valeur": 0.25,
+   "unite": "t par m3",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "cout_energie_sechage_m3",
+   "valeur": 15,
+   "unite": "€/m3 sans chaudière à connexes",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "duree_sechage_air_semaines",
+   "valeur": {
+    "resineux_ete": 6,
+    "resineux_hiver": 16,
+    "feuillus_ete": 16,
+    "feuillus_hiver": 32
+   },
+   "unite": "semaines",
+   "source": "S-0187",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "cout_certification_structure_an",
+   "valeur": 5000,
+   "unite": "€ par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "seuils_icpe_kw",
+   "valeur": {
+    "declaration": 50,
+    "enregistrement": 250
+   },
+   "unite": "kW cumulés",
+   "source": "S-0185",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "delai_mise_en_service_icpe_mois",
+   "valeur": {
+    "declaration": 0,
+    "enregistrement": 5,
+    "enregistrement_coderst": 7
+   },
+   "unite": "mois",
+   "source": "S-0308",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "chance_coderst",
+   "valeur": 0.25,
+   "unite": "probabilité",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "puissance_equipements_kw",
+   "valeur": {
+    "sechoir": 100,
+    "atelier_granulation": 500
+   },
+   "unite": "kW",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "taux_confirmation",
+   "valeur": 0.7,
+   "unite": "part des commandes prévisionnelles",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "penalite_retard",
+   "valeur": 0.1,
+   "unite": "part de la valeur de la commande",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "marge_negoce_sciages",
+   "valeur": 0.1,
+   "unite": "part du prix du marché",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "mix_longueur_diametre",
+   "valeur": {
+    "3": 0.2,
+    "4": 0.4,
+    "5": 0.3,
+    "6": 0.1
+   },
+   "unite": "part du volume par longueur en m (provisoire, D-0011)",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0243"
+  },
+  {
+   "nom": "caractere_min",
+   "valeur": 0.5,
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0208"
+  },
+  {
+   "nom": "caractere_max",
+   "valeur": 2,
+   "unite": "multiplicateur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0208"
+  },
+  {
+   "nom": "fenetre_indice",
+   "valeur": 365,
+   "unite": "jours",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0207"
+  },
+  {
+   "nom": "ecart_aberrant",
+   "valeur": 0.5,
+   "unite": "écart relatif à l'indice précédent",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "frais_vente_pct",
+   "valeur": 0.05,
+   "unite": "part du prix de la forêt",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0224"
+  },
+  {
+   "nom": "nb_conteneurs_depart",
+   "valeur": 10,
+   "unite": "conteneurs de 40 pieds",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0220"
+  },
+  {
+   "nom": "echeance_depart_jours",
+   "valeur": 30,
+   "unite": "jours",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0220"
+  },
+  {
+   "nom": "stock_max_negociant_departs",
+   "valeur": 2,
+   "unite": "départs",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0221"
+  },
+  {
+   "nom": "taux_remplissage_conteneur",
+   "valeur": 0.6,
+   "unite": "part du volume du conteneur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0220"
+  },
+  {
+   "nom": "periode_revision_contrat_mois",
+   "valeur": 6,
+   "unite": "mois",
+   "source": "S-0152",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0144"
+  },
+  {
+   "nom": "prix_fonds_ha",
+   "valeur": {
+    "france": 4850,
+    "ouest": 6910
+   },
+   "unite": "€/ha, 2024",
+   "source": "S-0160",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0176"
+  },
+  {
+   "nom": "repartition_archetypes",
+   "valeur": {
+    "A1": 0.15,
+    "A2": 0.35,
+    "A3": 0.25,
+    "A4": 0.25
+   },
+   "unite": "part de la surface privée",
+   "source": "S-0081",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0080"
+  },
+  {
+   "nom": "prix_reference_sur_pied",
+   "valeur": {
+    "chene": 190,
+    "hetre": 49,
+    "frene": 155,
+    "chataignier": 97,
+    "douglas": 93,
+    "epicea": 69,
+    "sapin": 53,
+    "pin_maritime": 53,
+    "pin_laricio": 45,
+    "pin_sylvestre": 44,
+    "peuplier": 62
+   },
+   "unite": "€/m3, 2025",
+   "source": "S-0151",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "prix_reference_sciages",
+   "valeur": {
+    "sapin_epicea_choix_2": 239,
+    "sapin_epicea_choix_4": 163,
+    "pin_maritime_choix_1": 265,
+    "pin_maritime_choix_2": 289,
+    "douglas_choix_1": 362,
+    "douglas_choix_2": 314,
+    "chene_plots_qba": 1716,
+    "chene_plateaux_qs2": 799,
+    "hetre_plots": 375,
+    "peuplier_choix_1": 345
+   },
+   "unite": "€/m3, 2025-T3",
+   "source": "S-0153",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "prix_reference_chutes_scierie",
+   "valeur": 28.1,
+   "unite": "€/t, 2025-T3",
+   "source": "S-0153",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "cout_certification_gestion",
+   "valeur": {
+    "forfait_5_ans": 20,
+    "par_ha_5_ans": 0.65
+   },
+   "unite": "€",
+   "source": "S-0312",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "part_certifiee_region",
+   "valeur": 0.2,
+   "unite": "part des forêts privées des bots",
+   "source": "S-0313",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "probabilite_audit_certification",
+   "valeur": 0.05,
+   "unite": "par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "cout_audit_chaine_controle",
+   "valeur": 1500,
+   "unite": "€ par an, en plus du barème PEFC",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "part_demande_certifiee",
+   "valeur": {
+    "structure": 0.5,
+    "emballage": 0.3,
+    "coffrage": 0.3,
+    "palette": 0.2
+   },
+   "unite": "part de la demande",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "part_scieries_bots_certifie",
+   "valeur": 0.5,
+   "unite": "part",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "part_marche_alerte",
+   "valeur": 0.3,
+   "unite": "part d'une classe sur un an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "seuil_refus_reputation",
+   "valeur": 0.3,
+   "unite": "indice de 0 à 1",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "vitesse_remontee_reputation",
+   "valeur": 0.05,
+   "unite": "par mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "delai_vente_foret_mois",
+   "valeur": [
+    2,
+    6
+   ],
+   "unite": "mois, tirage uniforme",
+   "source": "S-0205",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "intensite_reaction_bots",
+   "valeur": 0.5,
+   "unite": "part de l'écart comblée par révision",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "nb_bots_negociants",
+   "valeur": 3,
+   "unite": "par région",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "plancher_tresorerie_bot_mois",
+   "valeur": 3,
+   "unite": "mois de charges",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "distance_exterieur_km",
+   "valeur": 300,
+   "unite": "km",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "cout_conteneur_vide",
+   "valeur": 1000,
+   "unite": "€ par conteneur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0244"
+  },
+  {
+   "nom": "taux_interet_depart",
+   "valeur": 0.0384,
+   "unite": "par an",
+   "source": "S-0207",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "duree_contrat_gestion_ans",
+   "valeur": 5,
+   "unite": "années",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0065"
+  },
+  {
+   "nom": "preavis_resiliation_mois",
+   "valeur": 6,
+   "unite": "mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0065"
+  },
+  {
+   "nom": "decote_revente",
+   "valeur": 0.5,
+   "unite": "part de la valeur comptable",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0234"
+  },
+  {
+   "nom": "seuil_coupe_forte_ha",
+   "valeur": 2,
+   "unite": "ha",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "seuil_psg_ha",
+   "valeur": 20,
+   "unite": "ha",
+   "source": "S-0250",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "seuil_coupe_rase_reconstitution_ha",
+   "valeur": 1,
+   "unite": "ha",
+   "source": "S-0101",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0189"
+  },
+  {
+   "nom": "penalite_non_reconstitution",
+   "valeur": 1200,
+   "unite": "€/ha",
+   "source": "S-0233",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0189"
+  },
+  {
+   "nom": "credit_initial",
+   "valeur": 200000,
+   "unite": "€",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "frais_acquisition_foret",
+   "valeur": {
+    "droits": 0.058,
+    "notaire": 0.01
+   },
+   "unite": "part du prix",
+   "source": "S-0315",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "impot_forfaitaire_ha",
+   "valeur": 10,
+   "unite": "€/ha par an, impôt et taxe foncière",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "exoneration_taxe_fonciere_ans",
+   "valeur": {
+    "peuplier": 10,
+    "resineux": 30,
+    "feuillus": 50
+   },
+   "unite": "années après plantation",
+   "source": "S-0199",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "grille_prime_assurance",
+   "valeur": {
+    "incendie": {
+     "1000": 2.75,
+     "2000": 4.06,
+     "5000": 7.98
+    },
+    "incendie_tempete_neige": {
+     "1000": 4.79,
+     "2000": 8.13,
+     "5000": 18.17
+    }
+   },
+   "unite": "€/ha par an selon le capital garanti en €/ha",
+   "source": "S-0206",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "taux_aide_renouvellement",
+   "valeur": 0.4,
+   "unite": "part des travaux",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "bonus_certification",
+   "valeur": 0.1,
+   "unite": "points d'aide en plus",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "taux_remuneration_gestion",
+   "valeur": 0.08,
+   "unite": "part des ventes",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "delai_paiement_jours",
+   "valeur": {
+    "bois_rond": 45,
+    "sciages_et_transformes": 60
+   },
+   "unite": "jours",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "entretien_par_actif",
+   "valeur": {
+    "camion": 0.1,
+    "ligne_scierie": 0.05,
+    "batiment": 0.01,
+    "desserte": 0.02
+   },
+   "unite": "part du prix d'achat par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "plafond_emprunt",
+   "valeur": 0.6,
+   "unite": "part de la valeur des actifs",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "scenario_taux",
+   "valeur": {
+    "pas_par_an": 0.0025,
+    "minimum": 0.01,
+    "maximum": 0.08
+   },
+   "unite": "marche aléatoire",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "ordre_saisie",
+   "valeur": [
+    "stocks",
+    "camion",
+    "ligne_scierie",
+    "foret"
+   ],
+   "unite": "ordre",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "decote_saisie",
+   "valeur": 0.7,
+   "unite": "part de la valeur comptable",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "seuil_relance",
+   "valeur": 0.1,
+   "unite": "part du crédit initial, sans dette",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "montant_relance",
+   "valeur": 0.5,
+   "unite": "part du crédit initial",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "nb_relances_max",
+   "valeur": 3,
+   "unite": "relances",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "proba_orniere",
+   "valeur": {
+    "sol_engorge_saison_humide": 0.3,
+    "autre": 0.05
+   },
+   "unite": "par chantier",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "perte_tassement",
+   "valeur": {
+    "perte_croissance": 0.1,
+    "duree_ans": 10
+   },
+   "unite": "sur la part orniérée",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "duree_coupe_recente_ans",
+   "valeur": 5,
+   "unite": "années",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "duree_moyenne_valorisation_ans",
+   "valeur": 7,
+   "unite": "années de jeu",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0246"
+  },
+  {
+   "nom": "cout_abattage_debardage",
+   "valeur": {
+    "mecanisable": [
+     20,
+     37
+    ],
+    "cable": [
+     35,
+     60
+    ]
+   },
+   "unite": "€/m3, tirage uniforme",
+   "source": "S-0156",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "cout_organisation_exploitation",
+   "valeur": 4,
+   "unite": "€/m3",
+   "source": "S-0157",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "erreur_estimation",
+   "valeur": {
+    "defaut": 0.1,
+    "martelage_payant": 0.04
+   },
+   "unite": "écart-type relatif",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "decroissance_cm_par_m",
+   "valeur": {
+    "chenes": 1.06,
+    "hetre": 1.07,
+    "chataignier": 1.17,
+    "pin_sylvestre": 1.58,
+    "pin_maritime": 1.73,
+    "sapin": 1.34,
+    "epicea": 1.21,
+    "douglas": 1.2
+   },
+   "unite": "cm par m, sur écorce",
+   "source": "S-0007",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "ecorce_mm",
+   "valeur": {
+    "hetre": 7,
+    "epicea": 8,
+    "sapin": 10,
+    "chataignier": 12,
+    "chenes": 18,
+    "douglas": 20,
+    "pin_sylvestre": 20,
+    "pin_maritime": 30
+   },
+   "unite": "mm à 1,30 m, épaisseur simple",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "taux_reduction_hiver",
+   "valeur": 0.5,
+   "unite": "part de la capacité qui reste",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "capacite_chantiers_mois",
+   "valeur": {
+    "mecanisee": 1500,
+    "manuelle": 400,
+    "cable": 600
+   },
+   "unite": "m3 par équipe et par mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "cout_salarial",
+   "valeur": 2700,
+   "unite": "€ par mois, charges comprises",
+   "source": "S-0317",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "difficulte_recrutement",
+   "valeur": 0.3,
+   "unite": "chance par mois de pourvoir un poste",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "seuil_file_renfort_mois",
+   "valeur": 2,
+   "unite": "mois de travail en file",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "delai_renfort_etf_jours",
+   "valeur": 14,
+   "unite": "jours",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "ecarts_prix_qualite",
+   "valeur": {
+    "Q1": 1.5,
+    "Q2": 1,
+    "Q3": 0.7,
+    "rebut": 0.4
+   },
+   "unite": "rapport au prix de Q2, au départ",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "erreur_qualite",
+   "valeur": {
+    "defaut": 0.15,
+    "martelage_payant": 0.05
+   },
+   "unite": "chance d'une classe d'écart",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "effet_intervention_qualite",
+   "valeur": {
+    "part_bille_pied": 0.3,
+    "delai_ans": 15
+   },
+   "unite": "élagage : gain d'une classe",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "niveaux_desserte",
+   "valeur": {
+    "aucune": {
+     "multiplicateur_debardage": 1.5,
+     "cout_m": 0,
+     "humide_possible": false
+    },
+    "piste": {
+     "multiplicateur_debardage": 1.2,
+     "cout_m": 15,
+     "humide_possible": true
+    },
+    "route_empierree": {
+     "multiplicateur_debardage": 1,
+     "cout_m": 50,
+     "humide_possible": true
+    }
+   },
+   "unite": "€ par mètre linéaire",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "entretien_desserte",
+   "valeur": 0.02,
+   "unite": "part du coût par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0247"
+  },
+  {
+   "nom": "amende_coupe_illicite",
+   "valeur": {
+    "par_ha_2_premiers": 20000,
+    "par_ha_ensuite": 60000
+   },
+   "unite": "€/ha parcouru",
+   "source": "S-0231",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "amende_defrichement_m2",
+   "valeur": 150,
+   "unite": "€/m²",
+   "source": "S-0234",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "delai_reconstitution_ans",
+   "valeur": 5,
+   "unite": "années",
+   "source": "S-0233",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "delai_autorisation_coupe_mois",
+   "valeur": 4,
+   "unite": "mois au plus, silence vaut accord",
+   "source": "S-0180",
+   "version": "2026-12-23.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "tolerance_programme_ans",
+   "valeur": 4,
+   "unite": "années",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0154"
+  },
+  {
+   "nom": "part_abattue",
+   "valeur": {
+    "sous_seuil": 0.05,
+    "jusqu_a_25_m": 0.3,
+    "au_dela_25_m": 0.6
+   },
+   "unite": "part du volume, avant essence et sol",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "seuil_hauteur_tempete_m",
+   "valeur": {
+    "resineux": 15,
+    "feuillus": 20
+   },
+   "unite": "m",
+   "source": "S-0296",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "repartition_causes_feu",
+   "valeur": {
+    "travaux": 0.3,
+    "interface_habitat_foret": 0.25,
+    "malveillance": 0.2,
+    "infrastructures": 0.15,
+    "foudre": 0.1
+   },
+   "unite": "part des départs, avant calage B5",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "cout_debroussaillement",
+   "valeur": {
+    "premiere_fois_m2": 0.65,
+    "entretien_annuel_m2": 0.325
+   },
+   "unite": "€/m²",
+   "source": "S-0318",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "duree_psg_ans",
+   "valeur": 15,
+   "unite": "années",
+   "source": "S-0319",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "cout_psg",
+   "valeur": {
+    "forfait": 500,
+    "par_ha": 20
+   },
+   "unite": "€",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "delai_agrement_psg_mois",
+   "valeur": 6,
+   "unite": "mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "probabilite_controle",
+   "valeur": {
+    "coupe_illicite": 0.3,
+    "defrichement": 0.2,
+    "non_reconstitution": 0.5,
+    "debroussaillement": 0.1
+   },
+   "unite": "par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "taux_refus",
+   "valeur": 0.1,
+   "unite": "part des demandes d'autorisation de coupe",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "location_chasse_ha",
+   "valeur": 20,
+   "unite": "€/ha par an",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0248"
+  },
+  {
+   "nom": "surface_parcelle_min",
+   "valeur": 0.5,
+   "unite": "ha",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "surface_parcelle_max",
+   "valeur": 60,
+   "unite": "ha",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "taux_prelevement",
+   "valeur": {
+    "defaut": 0.15,
+    "minimum": 0.1,
+    "maximum": 0.2
+   },
+   "unite": "part du volume",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0021"
+  },
+  {
+   "nom": "effet_qualite_eclaircie",
+   "valeur": {
+    "par_le_haut": 0.15,
+    "mixte": 0.1,
+    "par_le_bas": 0.05,
+    "systematique": 0
+   },
+   "unite": "part du volume restant qui gagne une classe",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "cartes_par_jour",
+   "valeur": 1,
+   "unite": "cartes",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "taille_collection",
+   "valeur": 12,
+   "unite": "cartes",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "rarete",
+   "valeur": {
+    "commune": 0.7,
+    "rare": 0.25,
+    "tres_rare": 0.05
+   },
+   "unite": "part des tirages",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "seuils_metriques",
+   "valeur": {
+    "retention_j1": 0.4,
+    "retention_j7": 0.2
+   },
+   "unite": "part des joueurs",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "duree_validite_lien_min",
+   "valeur": 15,
+   "unite": "minutes",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "retours_max_par_jour",
+   "valeur": 10,
+   "unite": "retours par joueur",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "duree_conservation_journal_mois",
+   "valeur": 6,
+   "unite": "mois",
+   "source": "S-0273",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "duree_conservation_retours_mois",
+   "valeur": 12,
+   "unite": "mois",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "taille_max_capture_ko",
+   "valeur": 300,
+   "unite": "Ko",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0249"
+  },
+  {
+   "nom": "duree_amortissement",
+   "valeur": {
+    "camion": 5,
+    "ligne_scierie": 10,
+    "batiment": 30,
+    "desserte": 15
+   },
+   "unite": "années",
+   "source": "S-0302",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0234"
+  },
+  {
+   "nom": "hausse_entretien_vieillesse",
+   "valeur": 0.1,
+   "unite": "part par an au-delà de la durée d'amortissement",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0241"
+  },
+  {
+   "nom": "decote_occasion",
+   "valeur": 0.5,
+   "unite": "part de la valeur comptable",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0234"
+  },
+  {
+   "nom": "prix_carte",
+   "valeur": {
+    "commune": 100,
+    "rare": 1000,
+    "très rare": 10000
+   },
+   "unite": "€ du jeu",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0237"
+  },
+  {
+   "nom": "annees_de_jeu_par_jour_reel",
+   "valeur": 1,
+   "unite": "années de jeu par jour réel",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0112"
+  },
+  {
+   "nom": "suivre_heure_ete",
+   "valeur": false,
+   "unite": "booléen (UTC+1 fixe)",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0228"
+  },
+  {
+   "nom": "vitesse_min_absence",
+   "valeur": 0,
+   "unite": "années de jeu par jour réel (0 = pause)",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0149"
+  },
+  {
+   "nom": "vitesse_max",
+   "valeur": 10,
+   "unite": "années de jeu par jour réel ; valeur technique à caler par mesure en mode test",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0148"
+  },
+  {
+   "nom": "delai_absence",
+   "valeur": 15,
+   "unite": "minutes réelles sans requête du joueur ; valeur technique",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0148"
+  },
+  {
+   "nom": "intervalle_photo",
+   "valeur": 30,
+   "unite": "jours de jeu entre deux photos de l'état ; valeur technique",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0138"
+  },
+  {
+   "nom": "jour_semaine_depart",
+   "valeur": 0,
+   "unite": "0 = lundi",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "scenario",
+   "decision": "D-0183"
+  },
+  {
+   "nom": "annee_affichee_depart",
+   "valeur": 1,
+   "unite": "année",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "scenario",
+   "decision": "D-0183"
+  },
+  {
+   "nom": "heure_paris_debut_annee",
+   "valeur": 2,
+   "unite": "heure (UTC+1 fixe)",
+   "source": "provisoire",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0228"
+  },
+  {
+   "nom": "plafond_perte_absence",
+   "valeur": 0.02,
+   "unite": "part de la valeur nette par semaine",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0240"
+  },
+  {
+   "nom": "tolerance_reperes_b2",
+   "valeur": 0.25,
+   "unite": "part",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0240"
+  },
+  {
+   "nom": "graines_banc_b2",
+   "valeur": 20,
+   "unite": "parties",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0240"
+  },
+  {
+   "nom": "graines_banc_b3",
+   "valeur": 20,
+   "unite": "parties",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0211"
+  },
+  {
+   "nom": "part_parties_b3",
+   "valeur": 0.8,
+   "unite": "part",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0211"
+  },
+  {
+   "nom": "tolerance_deciles_cadastre",
+   "valeur": 0.2,
+   "unite": "part",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0240"
+  },
+  {
+   "nom": "essais_max_b5",
+   "valeur": 20,
+   "unite": "graines",
+   "source": "sans source",
+   "version": "2026-12-23.4",
+   "statut": "provisoire",
+   "portee": "global",
+   "decision": "D-0219"
+  }
+ ]
+}

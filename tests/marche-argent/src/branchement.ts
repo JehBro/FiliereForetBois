@@ -37,16 +37,9 @@ import * as vol from '../../../noyau/src/etat/vol';
 import * as teledetection from '../../../noyau/src/geographie/teledetection';
 import * as cartes from '../../../noyau/src/cartes/cartes';
 import * as certification from '../../../noyau/src/marche/certification';
-
-/**
- * Amende encourue pour une coupe sans autorisation, que le contrat de test ne passe pas :
- * valeurs de R09-13 (L362-1, S-0231, S-0232), en attendant le fichier de paramètres du jeu.
- */
-const AMENDE_COUPE_ILLICITE: reglementation.AmendeCoupeIllicite = {
-  parHaPremiersHectaresCentimes: 2_000_000,
-  nombrePremiersHectares: 2,
-  parHaAuDelaCentimes: 6_000_000,
-};
+import * as valeursDeLEtat from '../../../noyau/src/etat/valeurs';
+import { cleDuJeu, lireNombre, lireTable } from '../../../noyau/src/parametres';
+import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
 export const Marche: ModuleMarche = {
   depouiller: seances.depouiller,
@@ -65,38 +58,35 @@ export const Economie: ModuleEconomie = {
   saisir: dette.saisir,
   relancePossible: dette.relancePossible,
   jourDePaiement: dette.jourDePaiement,
+  ...dette.creerFinances(PARAMETRES_DU_JEU),
 };
 
 export const Taxes: ModuleTaxes = taxes;
 
 export const Reglementation: ModuleReglementation = {
-  verifierCoupe: (coupe, seuils) => reglementation.verifierCoupe(coupe, seuils, AMENDE_COUPE_ILLICITE),
+  verifierCoupe: (coupe, seuils) => reglementation.verifierCoupe(coupe, seuils, valeursDeLEtat.amendeDepuis(PARAMETRES_DU_JEU)),
   obligeDeReconstituer: reglementation.obligeDeReconstituer,
   controlerReconstitution: reglementation.controlerReconstitution,
 };
 
 export const Forets: ModuleForets = forets;
-export const Assurance: ModuleAssurance = assurance;
+export const Assurance: ModuleAssurance = { ...assurance, ...assurance.creerPrimes(PARAMETRES_DU_JEU) };
 export const Gestion: ModuleGestion = gestion;
 
-// Valeurs fixées par les décisions, que le contrat de test ne passe pas, en
-// attendant le fichier de paramètres du jeu.
-const DUREES_D_AMORTISSEMENT: actifs.DureesDAmortissement = { camion: 5, ligne_scierie: 10, batiment: 30, desserte: 15 }; // D-0234 A1 (fourchettes S-0302), choix sans source
-const PRIX_DES_CARTES: cartes.PrixDesCartes = { commune: 10_000, rare: 100_000, tres_rare: 1_000_000 }; // D-0237 K2, sans source
-const AMENDE_DEBROUSSAILLEMENT_PAR_M2 = 5_000; // D-0232 I5 (S-0099), plafond légal
-const PROTECTION: protection.ParametresProtection = { prelevementMaxJardinage: 0.25 }; // D-0227 F3, D-0236 P2
-
-// Règles décidées dont la forme ou les valeurs manquent au registre : remontée R-13.
-function pasEncoreConstruit(regle: string): never {
-  throw new Error(`pas encore construit : ${regle} (remontée R-13)`);
-}
+const CENTIMES_PAR_EURO = 100;
+const PRIX_DES_CARTES = Object.fromEntries(
+  Object.entries(lireTable(PARAMETRES_DU_JEU, 'prix_carte')).map(([rarete, euros]) => [cleDuJeu(rarete), euros * CENTIMES_PAR_EURO]),
+) as cartes.PrixDesCartes;
+const AMENDE_DEBROUSSAILLEMENT_PAR_M2 = lireNombre(PARAMETRES_DU_JEU, 'amende_old_m2') * CENTIMES_PAR_EURO;
+const PROTECTION: protection.ParametresProtection = { prelevementMaxJardinage: lireNombre(PARAMETRES_DU_JEU, 'prelevement_max_jardinage') };
 
 export const Actifs: ModuleActifs = {
   departDuJoueur: actifs.departDuJoueur,
   entretienDeLaPeriode: actifs.entretienDeLaPeriode,
-  ...actifs.creerAmortissement(DUREES_D_AMORTISSEMENT),
+  ...actifs.creerAmortissement(actifs.dureesDepuis(PARAMETRES_DU_JEU)),
+  ...actifs.creerEntretien(PARAMETRES_DU_JEU),
   valeurComptable: actifs.valeurComptable,
-  entretienAvecLAge: () => pasEncoreConstruit('hausse de l\'entretien au-delà de la durée d\'amortissement (D-0234 A2)'),
+  entretienAvecLAge: actifs.entretienAvecLAge,
   prixDOccasion: actifs.prixDOccasion,
   plusValue: actifs.plusValue,
 };
@@ -105,7 +95,8 @@ export const Etat: ModuleEtat = {
   ...aides,
   achetable: protection.achetable,
   probabiliteDeVol: vol.probabiliteDeVol,
-  reussiteDeLaRegeneration: () => pasEncoreConstruit('réussite de la régénération selon la pression de gibier (D-0090, D-0239)'),
+  reussiteDeLaRegeneration: valeursDeLEtat.reussiteDeLaRegeneration,
+  ...valeursDeLEtat.creerRegleDeLEtat(PARAMETRES_DU_JEU),
   largeurADebroussailler: debroussaillement.largeurADebroussailler,
   largeurLeLongDesAcces: debroussaillement.largeurLeLongDesAcces,
   sanctionDebroussaillement: (surface, coutCatalogue) =>
@@ -113,10 +104,8 @@ export const Etat: ModuleEtat = {
   reglesDeProtectionDepassees: (coupe) => protection.reglesDeProtectionDepassees(coupe, PROTECTION),
   infractionEnMission: protection.infractionEnMission,
   volumeDUnVolSurPied: vol.volumeDUnVolSurPied,
-  attraitPourUnReseau: () => pasEncoreConstruit('attrait d\'une parcelle pour un réseau de voleurs (D-0238 V1)'),
   depassementDeContrat: vol.depassementDeContrat,
   depassementVu: vol.depassementVu,
-  chanceDeVolEnBordDeRoute: () => pasEncoreConstruit('chance de vol en bord de route (D-0238 V3)'),
   volAssurable: vol.volAssurable,
 };
 

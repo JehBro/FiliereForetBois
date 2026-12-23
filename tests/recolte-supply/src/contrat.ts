@@ -302,6 +302,11 @@ export interface ParametresDegradation {
   seuilsColoration: number[]; // 5, 20, 50 % de la section
   seuilsPourriture: number[]; // 2, 5, 10 % de perte de masse
   dureeSuspensionArroseJours: number; // environ 4 ans
+  /**
+   * D-0242 P4 : facteur de chaleur propre à un groupe et à une sorte, qui remplace `facteurChaleur` pour eux
+   * (chêne et châtaignier : coloration de juin à septembre seulement). Indice 0 = janvier.
+   */
+  facteurChaleurDuGroupe?: Partial<Record<GroupeDEssences, Partial<Record<SorteDeDegat, number[]>>>>;
 }
 
 export interface ModuleStocks {
@@ -309,6 +314,8 @@ export interface ModuleStocks {
   deplacer(etat: EtatStocks, lot: number, vers: Emplacement): EtatStocks;
   /** Dégradation d'un jour pour tous les lots ; `mois` = mois du calendrier (0 = janvier). */
   degraderUnJour(etat: EtatStocks, jour: Jour, mois: number, parametres: ParametresDegradation, tirage: Tirage): EtatStocks;
+  /** Facteur de chaleur appliqué à un groupe et à une sorte ce mois-ci (0 = janvier) : celui du groupe s'il existe (D-0242 P4). */
+  facteurChaleurDuMois(groupe: GroupeDEssences, sorte: SorteDeDegat, mois: number, parametres: ParametresDegradation): number;
   /** Installe un arrosage ; refusé sur le parc à grumes (stock d'entrée, box) et en camion. */
   installerArrosage(etat: EtatStocks, emplacement: Emplacement, jour: Jour): EtatStocks;
   /** Arrête un arrosage : les lots repartent comme des bois abattus ce jour-là. */
@@ -338,6 +345,9 @@ export interface ParametresCamion {
 export interface ParametresCoutVoyage {
   partFixeCentimes: Centimes; // chargement et déchargement
   partParKmCentimes: Centimes;
+  /** D-0242 P2 bis : au-delà de `palierKm` (150 km), le km coûte `partParKmAuDelaCentimes` (la moitié). Sans palier, un seul tarif. */
+  palierKm?: number;
+  partParKmAuDelaCentimes?: Centimes;
 }
 
 export interface ParametresFlotte {
@@ -360,12 +370,15 @@ export interface PlaceDeDepot {
   distanceDebardageM: number;
 }
 
-export type PrioriteEnlevement = 'plus_anciens' | 'plus_proches' | 'commandes_primees'; // C4, D-0037
+/** C4 (D-0037) ; « commandes du carnet » remplace les commandes primées (D-0245). */
+export type PrioriteEnlevement = 'plus_anciens' | 'plus_proches' | 'commandes_du_carnet';
 
 export interface LotAEnlever {
   id: number;
   jourAbattage: Jour;
   distanceKm: number;
+  /** D-0245 : le lot sert une commande ferme du carnet (R06-18). */
+  sertUneCommandeFerme?: boolean;
 }
 
 export interface ModuleTransport {
@@ -440,6 +453,26 @@ export interface ModuleTransformation {
   debouches(marquageCE: boolean): Debouche[];
   /** Un équipement ajouté (ligne plus puissante, séchoir, atelier) n'est en service qu'après le délai ICPE (D-0157 P4). */
   enService(jourDuDossier: Jour, delaiMiseEnServiceJours: number, jour: Jour): boolean;
+  /** D-0243 P7 : régime ICPE selon la puissance cumulée : sous `seuils.declaration` aucun, puis déclaration, puis enregistrement. */
+  regimeICPE(puissanceCumuleeKw: number, seuils: { declaration: number; enregistrement: number }): 'aucun' | 'declaration' | 'enregistrement';
+  /** D-0243 P7 : délai de mise en service en mois : 0 sans dossier ou en déclaration ; enregistrement 5 mois, ou 7 si le tirage tombe sous `chance_coderst`. */
+  delaiICPEMois(regime: 'aucun' | 'declaration' | 'enregistrement', tirage: number, chanceCoderst: number): number;
+  /**
+   * D-0243 P5 : connexes d'un sciage, en m³ : l'écorce part en écorces ; le reste non scié (billons − écorce − scié − perte de parc)
+   * se partage selon `repartition_connexes` (plaquettes 0,6, sciures 0,4) ; la perte de parc part en plaquettes.
+   */
+  connexesDuSciage(
+    v: { billonsSurEcorce: Volume; ecorce: Volume; scie: Volume; perteDeParc: Volume },
+    repartition: { plaquettes: number; sciures: number },
+  ): { ecorces: Volume; plaquettes: Volume; sciures: Volume };
+  /** D-0243 P4 : prix d'un gros bois hors seuil revendu au marché abstrait : prix du lot × (1 − `taux_decote_gros_bois`). */
+  prixDuGrosBois(prixDuLotCentimes: Centimes, tauxDecote: number): Centimes;
+  /** D-0243 P4 : délai de revente en jours, tiré uniformément entre 2 et 12 semaines. */
+  delaiDeReventeGrosBoisJours(tirage: number, bornesSemaines: [number, number]): number;
+  /** D-0243 P8 : pénalité d'une commande livrée en retard : `penalite_retard` × valeur de la commande. */
+  penaliteDeRetard(valeurCommandeCentimes: Centimes, taux: number): Centimes;
+  /** D-0243 P2 : sciages étiquetés d'une année = débit × jours × rendement de parc × rendement de sciage × rendement de tri. */
+  sciagesEtiquetesParAn(debitM3Jour: number, jours: number, rendements: { parc: number; sciage: number; tri: number }): Volume;
 }
 
 // ---------------------------------------------------------------- pilotage de la supply à la semaine (D-0160, I-0048)
@@ -483,4 +516,25 @@ export interface ModulePilotage {
   semaineDuPlan(jourDuPlan: Jour, jourSemaineDepart: number): { premierJour: Jour; dernierJour: Jour };
   /** D-0215 J3 : le préavis d'annulation se compte depuis le jour du plan. */
   preavisJours(jourDuPlan: Jour, jourDuCamion: Jour): number;
+}
+
+// ---------------------------------------------------------------- récolte : valeurs et règles de D-0247
+
+export type NiveauDeDesserte = 'sans_desserte' | 'piste' | 'route_empierree';
+
+export interface ModuleRecolte {
+  /** P1 : coût d'abattage et de débardage au m³, en euros : tiré uniformément entre 20 et 37 (mécanisable) ou 35 et 60 (câble), plus 4 d'organisation. */
+  coutAbattageDebardageM3(terrain: 'mecanisable' | 'cable', tirage: number): number;
+  /** P5 : classe de qualité annoncée : fausse d'une classe avec une chance de 0,15, de 0,05 avec un martelage payant. */
+  classeAnnoncee(vraie: ClasseQualite, martele: boolean, tirageErreur: number, tirageSens: number): ClasseQualite;
+  /** P5 : prix de référence de départ d'une classe, par rapport à Q2 : Q1 1,5 ; Q2 1 ; Q3 0,7 ; rebut 0,4. */
+  prixDeReferenceDeLaClasse(prixQ2: number, classe: ClasseQualite): number;
+  /** P5 : part du volume de la bille de pied qui monte d'une classe après un élagage : 0,3, 15 ans plus tard. */
+  partMonteeParLElagage(anneesDepuisLElagage: number): number;
+  /** P6 : facteur du coût de débardage : sans desserte 1,5 ; piste 1,2 ; route empierrée 1. */
+  facteurDebardage(niveau: NiveauDeDesserte): number;
+  /** P6 : sans desserte, pas de chantier en période humide. */
+  chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
+  /** P6 : coût de création par mètre linéaire, en euros : piste 15, route empierrée 50. */
+  coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;
 }

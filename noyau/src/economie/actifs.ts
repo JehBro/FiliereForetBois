@@ -1,6 +1,7 @@
 // Actifs du joueur : départ, entretien, amortissement et revente (SP-08, D-0234).
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 
 export type CategorieDActif = 'camion' | 'ligne_scierie' | 'batiment' | 'desserte' | 'foret' | 'foncier';
 
@@ -42,4 +43,31 @@ export function prixDOccasion(valeurComptableRestante: Centimes, decoteOccasion:
 // D-0234 A3 : l'écart avec la valeur comptable entre dans le résultat.
 export function plusValue(prixObtenu: Centimes, valeurComptableRestante: Centimes): Centimes {
   return prixObtenu - valeurComptableRestante;
+}
+
+// D-0234 A2, D-0241 R7 : entretien × (1 + hausse_entretien_vieillesse × années au-delà
+// de la durée d'amortissement). Ce qui ne s'amortit pas ne vieillit pas.
+export function entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number | null, ageAnnees: number, hausseParAn: number): Centimes {
+  if (dureeAnnees === null || ageAnnees <= dureeAnnees) return entretienDeBase;
+  const hausse = appliquerTaux(entretienDeBase, tauxEnDixMilliemes(hausseParAn * (ageAnnees - dureeAnnees)));
+  return entretienDeBase + hausse;
+}
+
+export type CategorieEntretenue = Exclude<CategorieDActif, 'foret' | 'foncier'>;
+
+// D-0246 P7 : entretien annuel en part du prix d'achat, lu dans entretien_par_actif.
+export function creerEntretien(parametres: Parametres) {
+  const parts = lireTable(parametres, 'entretien_par_actif');
+  return {
+    entretienAnnuel(prixDAchat: Centimes, categorie: CategorieEntretenue): Centimes {
+      return appliquerTaux(prixDAchat, tauxEnDixMilliemes(valeurDeLaTable(parts, categorie, 'entretien_par_actif')));
+    },
+  };
+}
+
+// D-0234 A1 : durées lues dans duree_amortissement.
+export function dureesDepuis(parametres: Parametres): DureesDAmortissement {
+  const t = lireTable(parametres, 'duree_amortissement');
+  const lire = (c: CategorieEntretenue) => valeurDeLaTable(t, c, 'duree_amortissement');
+  return { camion: lire('camion'), ligne_scierie: lire('ligne_scierie'), batiment: lire('batiment'), desserte: lire('desserte') };
 }

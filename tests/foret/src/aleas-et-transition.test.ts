@@ -55,6 +55,10 @@ describe('tempête [D-0230]', () => {
     for (const u of [0, 0.2, 0.5, 0.8, 0.999]) expect([10, 11, 12, 1, 2, 3]).toContain(Aleas.moisDeLaTempete(u));
   });
 
+  it('« tiré entre » se lit comme une loi uniforme : le milieu du tirage donne le milieu de l’intervalle (D-0241 R10)', () => {
+    expect(Aleas.directionDuCouloir(0.5)).toBeCloseTo(22.5, 9);
+  });
+
   it('le couloir va d’ouest en est ou du sud-ouest au nord-est (T2)', () => {
     for (const u of [0, 0.5, 0.999]) {
       const d = Aleas.directionDuCouloir(u);
@@ -85,6 +89,18 @@ describe('tempête [D-0230]', () => {
     expect(Aleas.facteurSol({ superficiel: false, engorgeEnHiver: true })).toBe(1.5);
     expect(Aleas.facteurSol({ superficiel: true, engorgeEnHiver: true })).toBe(2);
     expect(Aleas.facteurSol({ superficiel: false, engorgeEnHiver: false })).toBe(1);
+  });
+
+  it('part selon la hauteur : 0,05 sous le seuil, 0,3 jusqu’à 25 m, 0,6 au-delà (D-0248 P3)', () => {
+    expect(Aleas.partSelonLaHauteur(12, 'resineux')).toBe(0.05);
+    expect(Aleas.partSelonLaHauteur(18, 'resineux')).toBe(0.3);
+    expect(Aleas.partSelonLaHauteur(25, 'resineux')).toBe(0.3);
+    expect(Aleas.partSelonLaHauteur(30, 'resineux')).toBe(0.6);
+  });
+
+  it('le seuil est plus haut pour les feuillus : 20 m au lieu de 15 (D-0248 P3, S-0296)', () => {
+    expect(Aleas.partSelonLaHauteur(18, 'feuillus')).toBe(0.05);
+    expect(Aleas.partSelonLaHauteur(22, 'feuillus')).toBe(0.3);
   });
 
   it('part abattue = part selon la hauteur × sensibilité × sol, jamais plus que tout (T3)', () => {
@@ -131,6 +147,12 @@ describe('scolytes [D-0231]', () => {
     expect(Aleas.partEpiceaTuee(2, true, p)).toBeCloseTo(0.105, 12);
   });
 
+  it('après la 3e année, 9 % par an jusqu’à la retombée (D-0241 R9)', () => {
+    const p = Aleas.parametres();
+    expect(Aleas.partEpiceaTuee(4, false, p)).toBeCloseTo(0.09, 12);
+    expect(Aleas.partEpiceaTuee(7, false, p)).toBeCloseTo(0.09, 12);
+  });
+
   it('sortir 80 % des arbres attaqués avant l’envol de fin avril évite un nouveau foyer (S4)', () => {
     expect(Aleas.parametres().partSortiePourProteger).toBe(0.8);
     expect(Aleas.creeUnFoyer(0.8, true)).toBe(false);
@@ -161,20 +183,42 @@ describe('incendie [D-0232]', () => {
     expect(Aleas.classeDuType('chene_pubescent')).toBe('faible');
   });
 
-  it('un sous-bois de lande augmente l’inflammabilité ; débroussailler ou éclaircir la réduit (I1 ter)', () => {
-    const i = (e: Partial<{ sousBoisDeLande: boolean; debroussaillee: boolean; eclaircie: boolean }>) =>
-      Aleas.inflammabilite('pin_maritime', { sousBoisDeLande: false, debroussaillee: false, eclaircie: false, ...e });
-    expect(i({ sousBoisDeLande: true })).toBeGreaterThan(i({}));
-    expect(i({ debroussaillee: true })).toBeLessThan(i({}));
-    expect(i({ eclaircie: true })).toBeLessThan(i({}));
+  const nu = { sousBoisDeLande: false, debroussaillee: false, anneesDepuisEclaircie: null };
+
+  it('valeur par classe : très élevée 1, élevée 0,7, moyenne 0,4, faible 0,15 (D-0241 R1)', () => {
+    expect(Aleas.inflammabilite('garrigue', nu)).toBeCloseTo(1, 12);
+    expect(Aleas.inflammabilite('pin_maritime', nu)).toBeCloseTo(0.7, 12);
+    expect(Aleas.inflammabilite('taillis_chene_vert', nu)).toBeCloseTo(0.4, 12);
+    expect(Aleas.inflammabilite('chene_pubescent', nu)).toBeCloseTo(0.15, 12);
+    expect(Aleas.combustibilite('pin_maritime', nu)).toBeCloseTo(0.7, 12);
   });
 
-  it('un équipement DFCI augmente la chance qu’une coupure arrête le feu (I3)', () => {
-    expect(Aleas.chanceDArret('piste', true)).toBeGreaterThan(Aleas.chanceDArret('piste', false));
+  it('lande × 1,5, débroussaillé × 0,6, éclairci depuis moins de 5 ans × 0,8 (I1 ter, D-0241 R1)', () => {
+    expect(Aleas.inflammabilite('pin_maritime', { ...nu, sousBoisDeLande: true })).toBeCloseTo(1.05, 12);
+    expect(Aleas.inflammabilite('pin_maritime', { ...nu, debroussaillee: true })).toBeCloseTo(0.42, 12);
+    expect(Aleas.inflammabilite('pin_maritime', { ...nu, anneesDepuisEclaircie: 3 })).toBeCloseTo(0.56, 12);
+    expect(Aleas.combustibilite('pin_maritime', { ...nu, sousBoisDeLande: true, debroussaillee: true })).toBeCloseTo(0.63, 12);
   });
 
-  it('une unité débroussaillée ou éclaircie brûle plus souvent en faible intensité (I4)', () => {
-    expect(Aleas.chanceFaibleIntensite('pin_maritime', true)).toBeGreaterThan(Aleas.chanceFaibleIntensite('pin_maritime', false));
+  it('une éclaircie de 5 ans ou plus ne réduit plus rien (D-0241 R1)', () => {
+    expect(Aleas.inflammabilite('pin_maritime', { ...nu, anneesDepuisEclaircie: 5 })).toBeCloseTo(0.7, 12);
+  });
+
+  it('chance d’arrêt : route 0,5, piste DFCI 0,6, pare-feu 0,8, autre piste 0,3 (I3, D-0241 R2)', () => {
+    expect(Aleas.chanceDArret('route', false)).toBeCloseTo(0.5, 12);
+    expect(Aleas.chanceDArret('piste_dfci', false)).toBeCloseTo(0.6, 12);
+    expect(Aleas.chanceDArret('pare_feu', false)).toBeCloseTo(0.8, 12);
+    expect(Aleas.chanceDArret('autre_piste', false)).toBeCloseTo(0.3, 12);
+  });
+
+  it('massif équipé DFCI : × 1,5, au plus 1 (D-0241 R2)', () => {
+    expect(Aleas.chanceDArret('autre_piste', true)).toBeCloseTo(0.45, 12);
+    expect(Aleas.chanceDArret('pare_feu', true)).toBe(1);
+  });
+
+  it('faible intensité : 1 − 0,7 × (1 − effet × préparation) ; 30 % sans préparation, plus avec (I4, D-0241 R3)', () => {
+    expect(Aleas.partFaibleIntensite(0, 0.5)).toBeCloseTo(0.3, 12);
+    expect(Aleas.partFaibleIntensite(1, 0.5)).toBeCloseTo(0.65, 12);
   });
 });
 
@@ -212,18 +256,23 @@ describe('gibier [D-0239]', () => {
     expect(Aleas.ecorcage('moyenne')).toBe(false);
   });
 
-  it('clôture : 4 400 €/ha sous 4 ha, 2 000 €/ha au-delà de 10 ha, de moins en moins cher entre les deux (G4)', () => {
-    expect(Aleas.coutClotureParHa(3)).toBe(4400);
-    expect(Aleas.coutClotureParHa(12)).toBe(2000);
-    const milieu = Aleas.coutClotureParHa(7);
-    expect(milieu).toBeLessThan(4400);
-    expect(milieu).toBeGreaterThan(2000);
-    expect(Aleas.coutClotureParHa(9)).toBeLessThanOrEqual(milieu);
+  it('clôture : 4 380 €/ha sous 4 ha, 3 070 de 4 à 10 ha, 2 020 au-delà, sans interpolation (G4, D-0241 R4)', () => {
+    expect(Aleas.coutClotureParHa(3)).toBe(4380);
+    expect(Aleas.coutClotureParHa(4)).toBe(3070);
+    expect(Aleas.coutClotureParHa(7)).toBe(3070);
+    expect(Aleas.coutClotureParHa(10)).toBe(3070);
+    expect(Aleas.coutClotureParHa(12)).toBe(2020);
   });
 
-  it('en irrégulier, le gibier réduit le recrutement, pas l’accroissement du capital (G5)', () => {
-    const e = Aleas.effetSurLIrregulier('forte');
-    expect(e.facteurRecrutement).toBeLessThan(1);
+  it('protections individuelles : 3 003, 2 856 et 2 693 €/ha selon les mêmes paliers (G4, D-0241 R4)', () => {
+    expect(Aleas.coutProtectionsIndividuellesParHa(2)).toBe(3003);
+    expect(Aleas.coutProtectionsIndividuellesParHa(6)).toBe(2856);
+    expect(Aleas.coutProtectionsIndividuellesParHa(20)).toBe(2693);
+  });
+
+  it('en irrégulier, le recrutement est × (1 − part abroutie), l’accroissement du capital ne change pas (G5, D-0241 R5)', () => {
+    const e = Aleas.effetSurLIrregulier(0.3);
+    expect(e.facteurRecrutement).toBeCloseTo(0.7, 12);
     expect(e.facteurAccroissement).toBe(1);
   });
 });
