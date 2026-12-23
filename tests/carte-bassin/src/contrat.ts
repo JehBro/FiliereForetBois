@@ -173,8 +173,6 @@ export interface ReperesB5 {
   proprietes: Record<StatutForet, number>;
   /** Part de chaque type de peuplement dans les placettes retenues. */
   partsDesTypes: Record<string, number>;
-  /** Part des propriétaires privés qui ont moins de 4 ha (D-0240 B8 : environ 0,91, S-0293). */
-  partProprietairesPrivesSous4Ha: number;
 }
 
 export type Archetype = 'A1' | 'A2' | 'A3' | 'A4';
@@ -209,6 +207,18 @@ export interface ModuleCalage {
   surfacesHorsTolerance(surfaces: SurfacesDuBassin, cadastreReel: ReperesDuCadastre): string[];
   /** Les neuf déciles d'une liste de surfaces, calculés de la même façon pour le réel et le généré. */
   deciles(surfacesHa: number[]): number[];
+  /**
+   * D-0279 point 6 : surface d'une propriété tirée dans la fourchette de son archétype selon une loi
+   * décroissante (beaucoup de très petites). `tirage` dans [0, 1[. [CONTRAT PROPOSÉ] forme ; loi exacte non fixée.
+   */
+  tirerSurfaceDePropriete(minHa: number, maxHa: number, tirage: number): number;
+  /**
+   * D-0280 : scieries bots d'un bassin = entreprises de scierie de la région × surface forestière du bassin
+   * / surface forestière de la région, arrondi.
+   */
+  scieriesBotsDuBassin(entreprisesDeScierieDeLaRegion: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number): number;
+  /** D-0278 : les régions jouables, un bassin généré par région. */
+  regionsJouables(): string[];
   mesurer(zones: Zone[], troncons: Troncon[], placesDeDepot: number): Statistiques;
   /** Les cibles hors de leur fourchette ; une statistique absente compte comme hors fourchette. */
   horsTolerance(statistiques: Statistiques, cibles: Record<string, Fourchette>): string[];

@@ -12,7 +12,6 @@ const REPERES = {
   partForet: 0.337,
   proprietes: { domaniale: 0.09, communale: 0.16, privee_psg: 0.18, privee_sans_psg: 0.57 },
   partsDesTypes: { chenes_reguliers: 0.25, peupleraie: 0.03 },
-  partProprietairesPrivesSous4Ha: 0.91,
 };
 
 describe('Fourchettes des statistiques (G1 à G3)', () => {
@@ -21,8 +20,13 @@ describe('Fourchettes des statistiques (G1 à G3)', () => {
   it('part de forêt et parts de propriété à ±3 points (G1)', () => {
     expect(f().part_foret.min).toBeCloseTo(0.307, 9);
     expect(f().part_foret.max).toBeCloseTo(0.367, 9);
-    expect(f().propriete_privee_sans_psg.min).toBeCloseTo(0.54, 9);
+    expect(f().propriete_communale.min).toBeCloseTo(0.13, 9);
     expect(f().propriete_domaniale.max).toBeCloseTo(0.12, 9);
+  });
+
+  it('la forêt soumise à PSG est mesurée, pas imposée : aucune fourchette sur le partage avec ou sans PSG (D-0279 point 5)', () => {
+    expect(f()).not.toHaveProperty('propriete_privee_psg');
+    expect(f()).not.toHaveProperty('propriete_privee_sans_psg');
   });
 
   it('desserte : 9 à 16,5 m/ha en plaine, 27 à 44 m/ha en montagne (G2)', () => {
@@ -40,9 +44,8 @@ describe('Fourchettes des statistiques (G1 à G3)', () => {
     expect(f().type_peupleraie.max).toBeCloseTo(0.08, 9);
   });
 
-  it('taille des propriétés : 91 % de propriétaires privés sous 4 ha, à ±3 points (D-0240 B8)', () => {
-    expect(f().proprietaires_prives_sous_4ha.min).toBeCloseTo(0.88, 9);
-    expect(f().proprietaires_prives_sous_4ha.max).toBeCloseTo(0.94, 9);
+  it('plus de cible de 91 % de propriétaires sous 4 ha : la valeur vient des archétypes (D-0279 point 5, amende D-0240 B8)', () => {
+    expect(f()).not.toHaveProperty('proprietaires_prives_sous_4ha');
   });
 });
 
@@ -147,5 +150,28 @@ describe('Échec du banc (G6)', () => {
       ),
     );
     expect(essais).toBeLessThanOrEqual(20);
+  });
+});
+
+describe('Bassins par région [D-0278, D-0279, D-0280]', () => {
+  it('six régions jouables', () => {
+    expect([...Calage.regionsJouables()].sort()).toEqual(
+      ['auvergne_rhone_alpes', 'bourgogne_franche_comte', 'centre_val_de_loire', 'grand_est', 'nouvelle_aquitaine', 'occitanie'],
+    );
+  });
+
+  it('scieries bots : 160 entreprises en Bourgogne-Franche-Comté × 100 000 / 1 746 000 ha ≈ 9', () => {
+    expect(Calage.scieriesBotsDuBassin(160, 1_746_000, 100_000)).toBe(9);
+  });
+
+  it('surfaces de propriété tirées dans la fourchette, selon une loi décroissante', () => {
+    const tirages = [0, 0.1, 0.25, 0.5, 0.75, 0.9, 0.999].map((u) => Calage.tirerSurfaceDePropriete(4, 25, u));
+    for (const x of tirages) {
+      expect(x).toBeGreaterThanOrEqual(4);
+      expect(x).toBeLessThanOrEqual(25);
+    }
+    for (let i = 1; i < tirages.length; i++) expect(tirages[i]).toBeGreaterThanOrEqual(tirages[i - 1]!);
+    // beaucoup de très petites : la médiane est sous le milieu de la fourchette
+    expect(Calage.tirerSurfaceDePropriete(4, 25, 0.5)).toBeLessThan(14.5);
   });
 });

@@ -1,0 +1,167 @@
+{
+ "source": "IGN, BD Forêt V2, Parcellaire Express (PCI) et Admin Express, Licence Ouverte",
+ "regions": {
+  "bourgogne_franche_comte": {
+   "departement": "39",
+   "tauxDeBoisement": 0.519,
+   "parcellesEnForet": 201813,
+   "decilesHa": [
+    0.0401,
+    0.0745,
+    0.1126,
+    0.1607,
+    0.2243,
+    0.3219,
+    0.4951,
+    0.9103,
+    2.4741
+   ],
+   "moyenneHa": 1.221,
+   "massifs": {
+    "nombrePour1000Ha": 30.16,
+    "partDeSurfaceSousHa": {
+     "5": 0.0332,
+     "25": 0.0595,
+     "100": 0.0877,
+     "1000": 0.1714,
+     "10000": 0.3177
+    }
+   }
+  },
+  "grand_est": {
+   "departement": "88",
+   "tauxDeBoisement": 0.531,
+   "parcellesEnForet": 302672,
+   "decilesHa": [
+    0.0333,
+    0.0609,
+    0.0913,
+    0.1236,
+    0.1629,
+    0.2128,
+    0.2864,
+    0.4301,
+    0.8928
+   ],
+   "moyenneHa": 0.9821,
+   "massifs": {
+    "nombrePour1000Ha": 22.65,
+    "partDeSurfaceSousHa": {
+     "5": 0.0252,
+     "25": 0.0488,
+     "100": 0.0819,
+     "1000": 0.1803,
+     "10000": 0.3878
+    }
+   }
+  },
+  "nouvelle_aquitaine": {
+   "departement": "40",
+   "tauxDeBoisement": 0.644,
+   "parcellesEnForet": 368456,
+   "decilesHa": [
+    0.0417,
+    0.0898,
+    0.1531,
+    0.2438,
+    0.3718,
+    0.5594,
+    0.8889,
+    1.568,
+    3.6005
+   ],
+   "moyenneHa": 1.5804,
+   "massifs": {
+    "nombrePour1000Ha": 16.47,
+    "partDeSurfaceSousHa": {
+     "5": 0.0191,
+     "25": 0.0441,
+     "100": 0.072,
+     "1000": 0.1255,
+     "10000": 0.1505
+    }
+   }
+  },
+  "auvergne_rhone_alpes": {
+   "departement": "07",
+   "tauxDeBoisement": 0.593,
+   "parcellesEnForet": 541401,
+   "decilesHa": [
+    0.0258,
+    0.0584,
+    0.096,
+    0.1424,
+    0.2034,
+    0.2886,
+    0.4191,
+    0.6477,
+    1.2035
+   ],
+   "moyenneHa": 0.5808,
+   "massifs": {
+    "nombrePour1000Ha": 20.47,
+    "partDeSurfaceSousHa": {
+     "5": 0.0227,
+     "25": 0.0438,
+     "100": 0.065,
+     "1000": 0.1086,
+     "10000": 0.1277
+    }
+   }
+  },
+  "occitanie": {
+   "departement": "09",
+   "tauxDeBoisement": 0.525,
+   "parcellesEnForet": 592154,
+   "decilesHa": [
+    0.0171,
+    0.035,
+    0.0536,
+    0.0746,
+    0.1005,
+    0.1353,
+    0.1868,
+    0.2768,
+    0.5027
+   ],
+   "moyenneHa": 0.4104,
+   "massifs": {
+    "nombrePour1000Ha": 23.98,
+    "partDeSurfaceSousHa": {
+     "5": 0.0282,
+     "25": 0.0548,
+     "100": 0.0795,
+     "1000": 0.117,
+     "10000": 0.2282
+    }
+   }
+  },
+  "centre_val_de_loire": {
+   "departement": "41",
+   "tauxDeBoisement": 0.373,
+   "parcellesEnForet": 192755,
+   "decilesHa": [
+    0.0334,
+    0.0656,
+    0.1051,
+    0.1592,
+    0.2411,
+    0.3741,
+    0.6304,
+    1.2051,
+    2.8603
+   ],
+   "moyenneHa": 1.1604,
+   "massifs": {
+    "nombrePour1000Ha": 37.68,
+    "partDeSurfaceSousHa": {
+     "5": 0.045,
+     "25": 0.0987,
+     "100": 0.1522,
+     "1000": 0.2461,
+     "10000": 0.367
+    }
+   }
+  }
+ }
+}

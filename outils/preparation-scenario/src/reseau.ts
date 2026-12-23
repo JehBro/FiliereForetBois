@@ -85,22 +85,42 @@ function centresDesPaquets(g: Grille, occupation: 'urbain' | 'activite'): number
 
 // Arbre couvrant de longueur minimale (Prim), départage par indice : même arbre partout.
 function arbreCouvrant(g: Grille, cellules: number[]): [number, number][] {
-  if (cellules.length < 2) return [];
-  const dans = new Set([0]);
   const aretes: [number, number][] = [];
-  while (dans.size < cellules.length) {
-    let meilleure: [number, number, number] | null = null;
-    for (const a of dans) {
-      for (let b = 0; b < cellules.length; b++) {
-        if (dans.has(b)) continue;
-        const d = distanceM(g, cellules[a], cellules[b]);
-        if (meilleure === null || d < meilleure[2]) meilleure = [a, b, d];
+  const dansLArbre = cellules.map(() => false);
+  const distance = cellules.map(() => Infinity);
+  const voisin = cellules.map(() => 0);
+  let dernier = 0;
+  dansLArbre[0] = true;
+  for (let pose = 1; pose < cellules.length; pose++) {
+    let suivant = -1;
+    for (let b = 0; b < cellules.length; b++) {
+      if (dansLArbre[b]) continue;
+      const d = distanceM(g, cellules[dernier], cellules[b]);
+      if (d < distance[b]) {
+        distance[b] = d;
+        voisin[b] = dernier;
       }
+      if (suivant === -1 || distance[b] < distance[suivant]) suivant = b;
     }
-    dans.add(meilleure![1]);
-    aretes.push([meilleure![0], meilleure![1]]);
+    dansLArbre[suivant] = true;
+    aretes.push([voisin[suivant], suivant]);
+    dernier = suivant;
   }
   return aretes;
+}
+
+// Range les cellules d'un massif par carreaux d'environ une place de dépôt, en serpentin :
+// des pas réguliers dans cet ordre répartissent les places sur tout le massif.
+function parCarreaux(g: Grille, cellules: number[], cote: number): number[] {
+  const rang = (i: number) => {
+    const { x, y } = coordonnees(g, i);
+    const cy = Math.floor(y / cote);
+    const cx = Math.floor(x / cote);
+    const colonnes = Math.ceil(g.largeur / cote);
+    return cy * colonnes + (cy % 2 === 0 ? cx : colonnes - 1 - cx);
+  };
+  const rangs = new Map(cellules.map((i) => [i, rang(i)]));
+  return [...cellules].sort((a, b) => rangs.get(a)! - rangs.get(b)! || a - b);
 }
 
 export function genererReseau(g: Grille, foncier: Foncier, p: ParametresDuGenerateur, tireur: Tireur): Reseau {
@@ -124,8 +144,8 @@ export function genererReseau(g: Grille, foncier: Foncier, p: ParametresDuGenera
   const poles = [...villes, ...usines];
   for (const [a, b] of arbreCouvrant(g, poles.map((n) => n.cellule))) relier(poles[a], poles[b], 'route_publique', g.relief[poles[b].cellule]);
 
-  // Places de dépôt, réparties dans chaque massif par pas réguliers dans l'ordre de
-  // lecture. Un massif trop petit pour une place à lui est desservi par la place la
+  // Places de dépôt, réparties dans chaque massif par pas réguliers, carreau par carreau.
+  // Un massif trop petit pour une place à lui est desservi par la place la
   // plus proche d'un autre massif (le noyau choisit la place de débardage, D-0192).
   // Dans un massif, les places sont reliées entre elles par des routes forestières
   // (arbre couvrant) ; le massif rejoint le réseau public par une route publique, depuis
@@ -138,13 +158,15 @@ export function genererReseau(g: Grille, foncier: Foncier, p: ParametresDuGenera
     else liste.push(i);
   });
   const haParCellule = surfaceCelluleM2(g) / M2_PAR_HA;
+  const coteDUnCarreau = Math.max(1, Math.round(Math.sqrt(p.haDeForetParPlaceDeDepot / haParCellule)));
   const places: Noeud[] = [];
   const publics: Noeud[] = [...poles];
   for (const [, cellules] of [...cellulesParMassif.entries()].sort((a, b) => a[0] - b[0])) {
     const nombre = Math.round((cellules.length * haParCellule) / p.haDeForetParPlaceDeDepot);
     if (nombre === 0) continue;
     const pas = cellules.length / nombre;
-    const placesDuMassif = Array.from({ length: nombre }, (_, k) => ajouterNoeud('depot', cellules[Math.floor((k + 0.5) * pas)]));
+    const rangees = parCarreaux(g, cellules, coteDUnCarreau);
+    const placesDuMassif = Array.from({ length: nombre }, (_, k) => ajouterNoeud('depot', rangees[Math.floor((k + 0.5) * pas)]));
     places.push(...placesDuMassif);
     for (const [a, b] of arbreCouvrant(g, placesDuMassif.map((pl) => pl.cellule))) {
       relier(placesDuMassif[a], placesDuMassif[b], 'route_forestiere', g.relief[placesDuMassif[b].cellule]);
@@ -160,25 +182,30 @@ export function genererReseau(g: Grille, foncier: Foncier, p: ParametresDuGenera
     publics.push(meilleure![0]);
   }
 
-  // Compléter chaque relief jusqu'à la densité visée, par antennes depuis ses places.
-  const foretHa = (r: Relief) => g.occupation.filter((o, i) => o === 'foret' && g.relief[i] === r).length * haParCellule;
-  const longueur = (sorte: SorteDeTroncon, r: Relief) => troncons.filter((t) => t.sorte === sorte && t.relief === r).reduce((s, t) => s + t.longueurM, 0);
-  const foretDuRelief = (r: Relief) => g.occupation.map((o, i) => (o === 'foret' && g.relief[i] === r ? i : -1)).filter((i) => i >= 0);
+  // Compléter chaque relief jusqu'à la densité visée : une antenne part de la place la
+  // plus proche d'une cellule de forêt tirée au hasard dans ce relief.
   for (const r of RELIEFS) {
     const placesDuRelief = places.filter((pl) => g.relief[pl.cellule] === r);
-    const cellules = foretDuRelief(r);
+    const cellules: number[] = [];
+    g.occupation.forEach((o, i) => {
+      if (o === 'foret' && g.relief[i] === r) cellules.push(i);
+    });
     if (placesDuRelief.length === 0 || cellules.length === 0) continue;
+    const placeLaPlusProche = (cellule: number) =>
+      placesDuRelief.reduce((m, pl) => (distanceM(g, pl.cellule, cellule) < distanceM(g, m.cellule, cellule) ? pl : m));
     for (const [sorte, densite] of [
       ['route_forestiere', p.routesForestieresMHa[r]],
       ['piste', p.pistesMHa[r]],
     ] as [SorteDeTroncon, number][]) {
-      const visee = densite * foretHa(r);
-      while (longueur(sorte, r) < visee) {
-        const depart = tireur.choisir(placesDuRelief);
+      let manque = densite * cellules.length * haParCellule;
+      for (const t of troncons) if (t.sorte === sorte && t.relief === r) manque -= t.longueurM;
+      while (manque > 0) {
         const bout = ajouterNoeud(sorte === 'piste' ? 'piste' : 'antenne', tireur.choisir(cellules));
+        const depart = placeLaPlusProche(bout.cellule);
         // La dernière antenne s'arrête à la longueur qui manque : elle ne va pas jusqu'au bout tiré.
-        const manque = visee - longueur(sorte, r);
-        troncons.push({ id: `t-${troncons.length}`, de: depart.id, a: bout.id, sorte, relief: r, longueurM: Math.max(g.pasM, Math.min(Math.round(manque), distanceM(g, depart.cellule, bout.cellule))) });
+        const longueurM = Math.max(g.pasM, Math.min(Math.round(manque), distanceM(g, depart.cellule, bout.cellule)));
+        troncons.push({ id: `t-${troncons.length}`, de: depart.id, a: bout.id, sorte, relief: r, longueurM });
+        manque -= longueurM;
       }
     }
   }
