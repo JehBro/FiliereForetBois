@@ -32,6 +32,7 @@
 .carte-reglages,
 .carte-panneau,
 .carte-bulle,
+.carte-orientation,
 .carte-zoom {
   background: var(--surface);
   border: 1px solid var(--lointain);
@@ -255,4 +256,59 @@
 
 .carte-zoom button:focus-visible {
   outline-offset: -3px;
+}
+
+/* Nord, échelle et mini-carte, à côté des boutons de zoom. */
+.carte-orientation {
+  position: absolute;
+  right: 5rem;
+  bottom: 1rem;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.375rem 1rem;
+  width: 15rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.carte-orientation p {
+  margin: 0;
+}
+
+.carte-orientation p:last-child,
+.carte-mini {
+  grid-column: 1 / -1;
+}
+
+.carte-mini {
+  width: 208px;
+  cursor: pointer;
+}
+
+.carte-mini[hidden] {
+  display: none;
+}
+
+.carte-nord {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 700;
+}
+
+.carte-nord svg {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: currentColor;
+}
+
+.carte-echelle {
+  box-sizing: border-box;
+  max-width: 100%;
+  border: 2px solid var(--encre);
+  border-top: 0;
+  text-align: center;
+  line-height: 1.2;
 }

@@ -5,8 +5,10 @@ import croix from 'lucide-static/icons/x.svg';
 import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
 import plus from 'lucide-static/icons/plus.svg';
+import fleche from 'lucide-static/icons/navigation.svg';
 import toutVoir from 'lucide-static/icons/maximize.svg';
 import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
+import { longueurDeLEchelle } from '../vues/carte';
 import { dessin, element } from './elements';
 import { SceneDeLaCarte } from './scene-carte';
 
@@ -15,6 +17,8 @@ const PAS_DU_ZOOM = 1.5;
 const PAS_DU_CLAVIER_PX = 120;
 const DECALAGE_POUR_LE_PANNEAU_PX = 130;
 const LARGEUR_VUE_SUR_UN_ACTIF_M = 2000;
+const ECHELLE_MAX_PX = 110;
+const MINI_CARTE = { largeurPx: 208, pasCellules: 4 };
 const ETIQUETTE_PX = { largeur: 110, hauteur: 34 }; // en dessous, deux étiquettes se recouvrent
 
 interface Pixel {
@@ -36,8 +40,14 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
   const cadre = element('div', { class: 'carte-cadre', hidden: '' });
   const panneau = element('aside', { class: 'carte-panneau', 'aria-label': 'Sélection', hidden: '' });
 
+  const nord = element('p', { class: 'carte-nord' }, dessin(fleche, 'icone'), 'Nord');
+  const echelle = element('p', { class: 'carte-echelle' });
+  const courbes = element('p', {});
+  const miniCarte = element('canvas', { class: 'carte-mini', title: 'Cliquer pour aller à cet endroit', 'aria-hidden': 'true' });
+  let fondDeLaMiniCarte: HTMLCanvasElement | null = null;
+
   page.replaceChildren(
-    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, bandeau(), reglages(), panneau, boutonsDeZoom()),
+    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, bandeau(), reglages(), panneau, orientation(), boutonsDeZoom()),
   );
 
   const reperes = bassin.scieries().map((s) => {
@@ -48,7 +58,11 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
     return { bouton, nom, scierie: s };
   });
 
-  const scene = new SceneDeLaCarte(toile, bassin, placerLesReperes);
+  const scene = new SceneDeLaCarte(toile, bassin, () => {
+    placerLesReperes();
+    mettreAJourLOrientation();
+  });
+  preparerLaMiniCarte(CALQUES_DE_COULEUR[0].id);
   voirToutLeBassin();
   brancherLaSouris();
   brancherLeClavier();
@@ -74,6 +88,7 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
       bouton.addEventListener('change', () => {
         montrer(id);
         scene.colorier(id);
+        preparerLaMiniCarte(id);
       });
       choix.append(element('label', {}, bouton, libelle));
     });
@@ -117,6 +132,62 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
       bouton('Dézoomer', moins, () => scene.zoomer(PAS_DU_ZOOM)),
       bouton('Voir tout le bassin', toutVoir, voirToutLeBassin),
     );
+  }
+
+  // ------------------------------------------------------------ se repérer
+
+  function orientation(): HTMLElement {
+    miniCarte.addEventListener('click', (e) => {
+      const { metresParPixel, hauteur } = cadreDeLaMiniCarte();
+      const [x, y] = [(e.offsetX - MINI_CARTE.largeurPx / 2) * metresParPixel, (e.offsetY - hauteur / 2) * metresParPixel];
+      scene.centrer(scene.depuisAPlat({ x, y }));
+    });
+    return element('div', { class: 'carte-orientation' }, miniCarte, nord, echelle, courbes);
+  }
+
+  function cadreDeLaMiniCarte(): { metresParPixel: number; hauteur: number } {
+    const { largeurM, hauteurM } = bassin;
+    const largeur = scene.aPlat({ x: largeurM, y: hauteurM }).x - scene.aPlat({ x: 0, y: 0 }).x;
+    const hauteur = scene.aPlat({ x: 0, y: hauteurM }).y - scene.aPlat({ x: largeurM, y: 0 }).y;
+    const metresParPixel = largeur / MINI_CARTE.largeurPx;
+    return { metresParPixel, hauteur: Math.ceil(hauteur / metresParPixel) };
+  }
+
+  function preparerLaMiniCarte(calque: CalqueDeCouleur): void {
+    const { largeur, hauteur, octets } = bassin.vignette(calque, MINI_CARTE.pasCellules);
+    fondDeLaMiniCarte = element('canvas', { width: String(largeur), height: String(hauteur) });
+    fondDeLaMiniCarte.getContext('2d')!.putImageData(new ImageData(octets, largeur, hauteur), 0, 0);
+  }
+
+  // Le bassin entier sous le même angle que la carte, et le cadre de ce qu'on regarde.
+  function dessinerLaMiniCarte(): void {
+    if (fondDeLaMiniCarte === null) return;
+    const { metresParPixel, hauteur } = cadreDeLaMiniCarte();
+    const finesse = window.devicePixelRatio;
+    Object.assign(miniCarte, { width: MINI_CARTE.largeurPx * finesse, height: hauteur * finesse });
+    miniCarte.style.height = `${hauteur}px`;
+    const crayon = miniCarte.getContext('2d')!;
+    const parMetre = finesse / metresParPixel;
+    crayon.setTransform(parMetre, 0, 0, parMetre, miniCarte.width / 2, miniCarte.height / 2);
+    const vue = scene.vueAPlat();
+    const [coin, est, sud] = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }].map((p) => scene.aPlat(p));
+    crayon.save();
+    crayon.transform(est.x - coin.x, est.y - coin.y, sud.x - coin.x, sud.y - coin.y, coin.x, coin.y);
+    crayon.drawImage(fondDeLaMiniCarte, 0, 0, bassin.largeurM, bassin.hauteurM);
+    crayon.restore();
+    crayon.lineWidth = 2 * metresParPixel;
+    crayon.strokeRect(vue.x, vue.y, vue.largeur, vue.hauteur);
+  }
+
+  function mettreAJourLOrientation(): void {
+    // L'icône de Lucide pointe déjà à 45 degrés vers la droite.
+    (nord.firstElementChild as HTMLElement).style.transform = `rotate(${scene.angleDuNord() - Math.PI / 4}rad)`;
+    const longueurM = longueurDeLEchelle(ECHELLE_MAX_PX * scene.metresParPixel());
+    echelle.textContent = longueurM >= 1000 ? `${longueurM / 1000} km` : `${longueurM} m`;
+    echelle.style.width = `${longueurM / scene.metresParPixel()}px`;
+    courbes.textContent = `Une courbe tous les ${scene.equidistance()} m`;
+    miniCarte.hidden = scene.niveau() === 'bassin';
+    if (!miniCarte.hidden) dessinerLaMiniCarte();
   }
 
   // Les repères suivent la carte ; celui qui en sort est caché. Des usines voisines à
@@ -243,6 +314,7 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
     bulle.hidden = occupation === null;
     if (occupation === null) return;
     const lignes = unite === null ? [occupation] : bassin.infoBulle(unite);
+    lignes.push(`Altitude ${Math.round(bassin.altitudeEn(x, y))} m`);
     bulle.replaceChildren(...lignes.map((l) => element('p', {}, l)));
     const aGauche = ici.px > toile.clientWidth / 2;
     bulle.style.transform = `translate(${ici.px + (aGauche ? -14 : 14)}px, ${ici.py + 14}px)${aGauche ? ' translateX(-100%)' : ''}`;

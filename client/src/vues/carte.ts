@@ -78,3 +78,19 @@ const PULSATIONS_PAR_SECONDE = 1;
 export function pulsationsParSecondeDuRepere(animationCoupeeDansLeCompte: boolean): number {
   return animationCoupeeDansLeCompte ? 0 : PULSATIONS_PAR_SECONDE;
 }
+
+// Mètres d'altitude entre deux courbes de niveau, selon la largeur de terrain à l'écran.
+export function equidistanceDesCourbes(largeurVueM: number): number {
+  if (largeurVueM > 20_000) return 100;
+  if (largeurVueM > 6_000) return 50;
+  return largeurVueM > 2_500 ? 20 : 10;
+}
+
+// La plus grande longueur ronde (1, 2 ou 5 fois une puissance de dix) qui tient dans `maxM`.
+export function longueurDeLEchelle(maxM: number): number {
+  let ronde = 1;
+  for (let puissance = 1; puissance <= maxM; puissance *= 10) {
+    for (const m of [1, 2, 5]) if (m * puissance <= maxM) ronde = m * puissance;
+  }
+  return ronde;
+}

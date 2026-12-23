@@ -8,14 +8,23 @@ import type { Bassin } from '../vues/bassin';
 import { arbresAffiches } from '../vues/carte';
 
 // Choix d'affichage, sans effet sur le jeu.
-const TIGES_PAR_ARBRE = 25;
-const ARBRES_MAX_PAR_UNITE = 3000;
-const ARBRES_MAX_A_L_ECRAN = 40_000;
-const TIGES_HA_DES_JEUNES = 2500; // semis et fourré n'ont pas encore de tige comptée
+const TIGES_PAR_ARBRE = 7;
+const ARBRES_MAX_PAR_UNITE = 5000;
+const ARBRES_MAX_A_L_ECRAN = 60_000;
+// Semis, fourrés et rejets de taillis sont trop fins pour être comptés comme tiges : on les
+// montre quand même.
+const TIGES_HA_DES_JEUNES = 900;
+const REJETS_HA_DU_TAILLIS = 500;
 
 // Hauteur dessinée, en mètres, un peu plus que nature pour rester lisible.
 const HAUTEUR_M: Record<StadeDeCroissance, number> = { semis: 3, fourre: 7, perchis: 14, jeune_futaie: 22, futaie_adulte: 32, gros_bois: 40 };
 const HAUTEUR_DU_TAILLIS_M = 13;
+// Largeur du houppier par rapport à la silhouette : un jeune peuplement est serré, les cimes
+// s'y touchent.
+const LARGEUR: Record<StadeDeCroissance, number> = { semis: 1.4, fourre: 1.4, perchis: 1.3, jeune_futaie: 1, futaie_adulte: 0.9, gros_bois: 0.9 };
+const LARGEUR_DU_TAILLIS = 1.4;
+// Pas qui répartissent les arbres d'une cellule sans trou ni paquet (suite R2 de Roberts).
+const PAS_REGULIERS = [0.7548776662, 0.5698402910];
 
 const TRONC = '#7a5b40';
 const FEUILLAGE: Record<GroupeDArbres, string> = {
@@ -39,7 +48,7 @@ function peindre(geometrie: THREE.BufferGeometry, couleur: string): THREE.Buffer
 
 // Un arbre de hauteur 1, le pied à l'origine.
 function silhouette(groupe: GroupeDArbres): THREE.BufferGeometry {
-  const tronc = (hauteur: number) => peindre(new THREE.CylinderGeometry(0.02, 0.03, hauteur, 5).translate(0, hauteur / 2, 0), TRONC);
+  const tronc = (hauteur: number) => peindre(new THREE.CylinderGeometry(0.02, 0.03, hauteur, 4, 1, true).translate(0, hauteur / 2, 0), TRONC);
   const cone = (rayon: number, hauteur: number, bas: number) => peindre(new THREE.ConeGeometry(rayon, hauteur, 7).translate(0, bas + hauteur / 2, 0), FEUILLAGE[groupe]);
   const boule = (rayon: number, aplatissement: number, centre: number) =>
     peindre(new THREE.IcosahedronGeometry(rayon, 1).scale(1, aplatissement, 1).translate(0, centre, 0), FEUILLAGE[groupe]);
@@ -97,29 +106,32 @@ export class ForetDessinee {
     }
   }
 
-  // Plante les cellules visibles ; le compte par unité suit la densité et son plafond.
+  // Plante les cellules données ; le compte par unité suit la densité et son plafond. Trop
+  // d'arbres pour la carte graphique : on en retire partout dans la même proportion.
   planter(cellules: number[]): void {
     const { fond } = this.bassin;
-    const parUnite = this.bassin.cellulesParUnite();
+    const boisees = cellules.filter((c) => this.bassin.uniteDeLaCellule(c) !== null);
+    const voulus = boisees.reduce((s, c) => s + this.arbresParCellule(this.bassin.uniteDeLaCellule(c)!), 0);
+    const part = Math.min(1, ARBRES_MAX_A_L_ECRAN / Math.max(voulus, 1));
     const comptes = Object.fromEntries(GROUPES.map((g) => [g, 0]));
     const matrice = new THREE.Matrix4();
-    let total = 0;
-    for (const cellule of cellules) {
-      const unite = this.bassin.uniteDeLaCellule(cellule);
-      if (unite === null) continue;
-      const u = fond.unites[unite];
-      const tigesHa = u.stade === 'semis' || u.stade === 'fourre' ? TIGES_HA_DES_JEUNES : u.tigesHa;
-      const voulus = arbresAffiches(tigesHa * u.surfaceHa, TIGES_PAR_ARBRE, ARBRES_MAX_PAR_UNITE) / parUnite[unite].length;
+    for (const cellule of boisees) {
       const alea = suite(cellule + 1);
-      const nombre = Math.floor(voulus + alea());
-      const hauteurM = u.taillis ? HAUTEUR_DU_TAILLIS_M : HAUTEUR_M[u.stade];
-      for (let i = 0; i < nombre && total < ARBRES_MAX_A_L_ECRAN; i++, total++) {
-        const x = ((cellule % fond.largeur) + alea()) * fond.pasM;
-        const y = (Math.floor(cellule / fond.largeur) + alea()) * fond.pasM;
-        const groupe = tirerLeGroupe(u.arbres, alea());
-        const h = hauteurM * (0.8 + 0.4 * alea());
-        const largeur = u.taillis ? h * 1.5 : h;
-        matrice.makeRotationY(alea() * Math.PI).scale(new THREE.Vector3(largeur, h, largeur));
+      const nombre = Math.floor(this.arbresParCellule(this.bassin.uniteDeLaCellule(cellule)!) * part + alea());
+      const [departX, departY] = [alea(), alea()];
+      for (let i = 0; i < nombre; i++) {
+        const x = ((cellule % fond.largeur) + ((departX + i * PAS_REGULIERS[0]) % 1)) * fond.pasM;
+        const y = (Math.floor(cellule / fond.largeur) + ((departY + i * PAS_REGULIERS[1]) % 1)) * fond.pasM;
+        const [tirageDuGroupe, tirageDeLaTaille, tirageDuTour] = [alea(), alea(), alea()];
+        // Près d'une limite adoucie, l'arbre suit la parcelle où tombe son pied.
+        const unite = this.bassin.uniteEn(x, y);
+        if (unite === null) continue;
+        const u = fond.unites[unite];
+        const groupe = tirerLeGroupe(u.arbres, tirageDuGroupe);
+        if (comptes[groupe] === ARBRES_MAX_A_L_ECRAN) continue;
+        const h = (u.taillis ? HAUTEUR_DU_TAILLIS_M : HAUTEUR_M[u.stade]) * (0.8 + 0.4 * tirageDeLaTaille);
+        const largeur = h * (u.taillis ? LARGEUR_DU_TAILLIS : LARGEUR[u.stade]);
+        matrice.makeRotationY(tirageDuTour * Math.PI).scale(new THREE.Vector3(largeur, h, largeur));
         matrice.setPosition(x, this.hauteurDuSol(x, y), y);
         this.instances[groupe].setMatrixAt(comptes[groupe]++, matrice);
       }
@@ -128,5 +140,12 @@ export class ForetDessinee {
       this.instances[groupe].count = comptes[groupe];
       this.instances[groupe].instanceMatrix.needsUpdate = true;
     }
+  }
+
+  private arbresParCellule(unite: number): number {
+    const u = this.bassin.fond.unites[unite];
+    const jeune = u.stade === 'semis' || u.stade === 'fourre';
+    const tigesHa = u.taillis ? u.tigesHa + REJETS_HA_DU_TAILLIS : jeune ? TIGES_HA_DES_JEUNES : u.tigesHa;
+    return arbresAffiches(tigesHa * u.surfaceHa, TIGES_PAR_ARBRE, ARBRES_MAX_PAR_UNITE) / this.bassin.cellulesParUnite()[unite].length;
   }
 }
