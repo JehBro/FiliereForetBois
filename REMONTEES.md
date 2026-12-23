@@ -6,39 +6,6 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-24 : des coupes trop grosses pour les petites scieries, et deux règles de combustibilité
-Où : D-0288 (une coupe porte sur toute l'unité), D-0142 (lots indivisibles), D-0293 P1 et P5, D-0241 R1.
-
-**1. Taille des lots.** Les réponses de D-0293 sont branchées et la récolte remonte, sans atteindre la référence. Mesures sur 40 000 ha de forêt, deuxième année :
-
-| Région | Avant D-0293 | Après | Référence |
-|---|---|---|---|
-| Nouvelle-Aquitaine | 72 000 m³ (50 %) | 103 300 m³ (72 %) | 144 400 |
-| Auvergne-Rhône-Alpes | 38 800 m³ (39 %) | 53 900 m³ (54 %) | 100 400 |
-
-Sur un bassin entier (100 000 ha, Nouvelle-Aquitaine), la récolte tient autour de 72 % de la référence pendant quatre ans, puis tombe à 50 % la cinquième année, pendant que les lots invendus passent de 160 à 580.
-
-Constat : l'offre ne manque plus. Au bout de 600 jours, 111 000 m³ attendent un acheteur en Nouvelle-Aquitaine et 89 000 m³ en Auvergne-Rhône-Alpes, pendant que des scieries n'ont plus de bois au parc. La raison est la taille des lots : une coupe porte sur l'unité entière et se vend d'un bloc.
-
-| Coupes possibles au départ (Nouvelle-Aquitaine) | Forêt publique | A3 | A4 | A2 | A1 |
-|---|---|---|---|---|---|
-| Lot médian | 1 900 m³ | 690 | 550 | 250 | 70 |
-| Un lot sur dix dépasse | 5 700 m³ | 3 000 | 2 700 | 1 200 | 340 |
-| Plus gros lot | 15 300 m³ | 11 600 | 22 600 | 11 600 | 1 600 |
-
-En forêt publique, 94 % du volume est dans des lots de plus de 1 000 m³. Une petite scierie scie 8 800 m³ par an : un seul gros lot dépasse son besoin annuel et sa trésorerie.
-
-Ce qui est bloqué : le banc B3 (rejouer le passé).
-
-Options vues : a) une coupe porte sur une partie de l'unité, avec une surface ou un volume maximum par lot ; le reste se coupe les années suivantes, et la forêt se renouvelle par morceaux ; b) la coupe reste entière mais se vend en plusieurs lots la même année ; c) plusieurs scieries achètent ensemble, ou un exploitant forestier achète et revend par petits volumes : un métier de plus à modéliser.
-Recommandation du développeur : b, avec un volume maximum par lot à donner (la forêt n'a pas besoin d'être découpée, et les petites scieries trouvent des lots à leur taille), non décidée. Si le nombre d'hectares coupés d'un coup te paraît trop grand sur le terrain, c'est a qu'il faut.
-
-**2. Combustibilité.** Deux règles portent ce nom : D-0241 R1 la lit par type de sous-bois (lande, débroussaillage, éclaircie récente), D-0293 P5 par type de peuplement. Rien ne dit comment elles se combinent.
-
-Ce qui est bloqué : le feu dans la partie complète.
-
-Options vues : a) les multiplier ; b) garder seulement celle de D-0293 et lui appliquer les facteurs lande, débroussaillé et éclairci de D-0241. Recommandation du développeur : b, une seule échelle à caler, non décidée.
-
 ### Remontée R-25 : formes des parcelles et du réseau de desserte, choix faits sans spécification
 Où : D-0190 (géographie générée), D-0191 et D-0198 (cadastre et unités), D-0197 C5 et D-0283 (desserte), D-0264 (carte). Code : `outils/preparation-scenario/src/ilots.ts`, `reseau.ts`, `decoupe.ts`, `lisieres.ts`, `prolongements.ts`.
 
@@ -71,7 +38,35 @@ Ce qui est bloqué : rien.
 Options vues : a) valider ces choix tels quels, à l'œil, sur les cartes des six régions ; b) les caler sur des mesures réelles : longueur de chemins et densité de routes dans la BD TOPO de l'IGN, forme des parcelles dans le Parcellaire Express ; c) faire compter les chemins dans la desserte, avec un effet sur le débardage.
 Recommandation du développeur : a pour janvier, puis b si une région paraît fausse ; pas c, qui changerait les coûts d'exploitation déjà calés. Non décidée.
 
+### Remontée R-26 : renforts d'équipes de travaux forestiers, et une échelle retirée encore testée
+Où : D-0235 E5, D-0247, D-0288 P8, D-0292 P4 (renforts) ; D-0295 P4 et `tests/foret/src/aleas-et-transition.test.ts` (combustibilité).
+
+**1. Renforts.** Les lots de 1 000 m³ (D-0295) sont branchés. Récolte sur 40 000 ha de forêt, en part de la référence :
+
+| Région | 1re année | 2e | 3e | 4e |
+|---|---|---|---|---|
+| Nouvelle-Aquitaine | 83 % | 83 % | 76 % | 64 % |
+| Auvergne-Rhône-Alpes | 56 % | 47 % | 48 % | 57 % |
+
+Constat : en Nouvelle-Aquitaine, les scieries tournent entre 76 et 83 % de leur capacité. En Auvergne-Rhône-Alpes, la scierie de ligne moyenne a de l'argent et achète, mais son bois reste en forêt : 10 000 à 18 000 m³ de bois à scier attendent une équipe certains mois, pendant qu'elle manque de grumes jusqu'à 24 jours sur 30. Le bassin a 13 équipes, 3 mécanisées et 10 au câble. Les bots achètent presque seulement des coupes accessibles aux machines : les 3 équipes mécanisées sont débordées, celles au câble n'ont presque rien à faire.
+
+D-0235 E5 prévoit la réponse : des équipes d'autres régions arrivent 14 jours après que la file a dépassé 2 mois, avec un surcoût de 20 %. Il manque le nombre d'équipes qui viennent et le moment où elles repartent.
+
+Ce qui est bloqué : les renforts dans la partie complète, et le banc B3 (rejouer le passé).
+
+Options vues : a) il en vient assez pour ramener la file sous 2 mois, et elles repartent quand elle y est ; b) un nombre fixe, par exemple une équipe par entreprise débordée, pour trois mois ; c) pas de renforts en temps normal, seulement après une tempête, et des équipes de départ réparties selon les coupes que les bots achètent vraiment.
+Recommandation du développeur : a, qui ne demande aucun chiffre nouveau, non décidée.
+
+**2. Test de l'échelle retirée.** D-0295 P4 retire l'échelle par classe de végétation (1 ; 0,7 ; 0,4 ; 0,15). Les tests de la forêt la vérifient encore, dans trois cas de « incendie [D-0232] ». Le jeu ne l'utilise plus ; elle est gardée dans le branchement des tests pour ne pas modifier les tests.
+
+Ce qui est bloqué : rien.
+
+Options vues : a) réécrire ces trois cas avec la combustibilité par type de peuplement, multipliée par les facteurs de sous-bois ; b) les supprimer. Recommandation du développeur : a, non décidée.
+
 ## Closes
+
+### Remontée R-24 : des coupes trop grosses pour les petites scieries, et deux règles de combustibilité
+Close le 2026-12-23 par D-0295. Construit : une coupe se vend en lots égaux de 1 000 m³ au plus, présentés ensemble ; une seule échelle de combustibilité, celle du type de peuplement, multipliée par l'état du sous-bois. Mesure et suite dans R-26.
 
 ### Remontée R-23 : ce que D-0289 à D-0292 laissent encore ouvert
 Close le 2026-12-23 par D-0293 (douze réponses). Règles construites et testées. Branché dans la partie complète : réserve de trésorerie à 3 mois, charges annexes des ETF, chantiers arrêtés en période humide sans desserte. Reste à brancher : prix des sciages, acheteurs d'industrie, feu, besoin d'argent, coupe non exploitée, impôt, dégagement.

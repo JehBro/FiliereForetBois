@@ -47,7 +47,6 @@ export interface ParametresAleas {
   partEpiceaTueeParAnnee: number[]; // mortalite_epidemie_scolytes
   facteurEteChaud: number; // facteur_ete_chaud_scolytes
   partSortiePourProteger: number; // part_sortie_lutte_scolytes
-  valeurDeLaClasse: Record<ClasseDInflammabilite, number>; // inflammabilite_classe
   facteurs: { lande: number; debroussaille: number; eclairciRecemment: number }; // facteurs_inflammabilite
   chanceDArret: Record<Coupure, number>; // chance_arret_feu
   facteurMassifEquipe: number; // facteur_massif_equipe_dfci
@@ -243,14 +242,14 @@ export function creerAleas(p: ParametresAleas) {
       return classe;
     },
 
-    // D-0241 R1 : valeur de la classe × facteurs de l'état de l'unité.
-    inflammabilite(type: string, etat: EtatDuCombustible): number {
-      return valeurDuCombustible(p, CLASSE_DES_TYPES[type], type, etat);
-    },
-
-    // D-0241 R1 : même forme et mêmes valeurs que l'inflammabilité.
-    combustibilite(type: string, etat: EtatDuCombustible): number {
-      return valeurDuCombustible(p, CLASSE_DES_TYPES[type], type, etat);
+    // D-0241 R1, D-0295 P4 : ce que l'état du sous-bois ajoute ou retire à la combustibilité.
+    facteurDuSousBois(etat: EtatDuCombustible): number {
+      const eclairciRecemment = etat.anneesDepuisEclaircie !== null && etat.anneesDepuisEclaircie < ANNEES_D_EFFET_DE_L_ECLAIRCIE;
+      return (
+        (etat.sousBoisDeLande ? p.facteurs.lande : 1) *
+        (etat.debroussaillee ? p.facteurs.debroussaille : 1) *
+        (eclairciRecemment ? p.facteurs.eclairciRecemment : 1)
+      );
     },
 
     // D-0241 R2 : chance par type de coupure, × facteur en massif équipé, au plus 1.
@@ -316,17 +315,6 @@ export function creerAleas(p: ParametresAleas) {
 
 export type ModuleAleas = ReturnType<typeof creerAleas>;
 
-function valeurDuCombustible(p: ParametresAleas, classe: ClasseDInflammabilite | undefined, type: string, etat: EtatDuCombustible): number {
-  if (classe === undefined) throw new RangeError(`type de végétation inconnu : « ${type} »`);
-  const eclairciRecemment = etat.anneesDepuisEclaircie !== null && etat.anneesDepuisEclaircie < ANNEES_D_EFFET_DE_L_ECLAIRCIE;
-  return (
-    p.valeurDeLaClasse[classe] *
-    (etat.sousBoisDeLande ? p.facteurs.lande : 1) *
-    (etat.debroussaillee ? p.facteurs.debroussaille : 1) *
-    (eclairciRecemment ? p.facteurs.eclairciRecemment : 1)
-  );
-}
-
 function paliersEnCentimes(parametres: Parametres, nom: string): PaliersDeSurface {
   const t = lireTable(parametres, nom);
   return {
@@ -368,7 +356,6 @@ export function parametresAleasDepuis(parametres: Parametres): ParametresAleas {
     partEpiceaTueeParAnnee: lireListe(parametres, 'mortalite_epidemie_scolytes'),
     facteurEteChaud: lireNombre(parametres, 'facteur_ete_chaud_scolytes'),
     partSortiePourProteger: lireNombre(parametres, 'part_sortie_lutte_scolytes'),
-    valeurDeLaClasse: lireTable(parametres, 'inflammabilite_classe') as Record<ClasseDInflammabilite, number>,
     facteurs: {
       lande: valeurDeLaTable(facteurs, 'lande', 'facteurs_inflammabilite'),
       debroussaille: valeurDeLaTable(facteurs, 'débroussaillé', 'facteurs_inflammabilite'),

@@ -155,13 +155,13 @@ export interface ModuleMarche {
   lotRetire(seancesSansVente: number): boolean;
   /** ... et représenté `delai_representation_mois` (12) mois plus tard (date ISO du premier jour du mois). */
   moisDeRepresentation(moisDuRetrait: string): string;
-  /** D-0293 P3 : variation mensuelle de l'indice des sciages : 5 % pour 10 % d'écart offre-demande, bornée à ± 3 % par mois. */
+  /** D-0293 P3 : variation mensuelle de l'indice des sciages : 5 % pour 10 % d'écart offre-demande, bornée à ± 3 % par mois. Écart positif = la demande dépasse l'offre, l'indice monte (précision de D-0293). */
   variationDeLIndiceDesSciages(ecartOffreDemande: number): number;
   /** D-0293 P3 : famille de sciage d'une vente. [CONTRAT PROPOSÉ pour la forme de l'entrée] */
   familleDeSciage(v: { essence: string; groupe: 'resineux' | 'feuillus' | 'peuplier'; choix: 1 | 2 | 3 | 4; enExterieur: boolean }): 'construction' | 'emballage' | 'menuiserie' | 'exterieur' | 'divers';
   /** D-0293 P4 : prix maximum d'un acheteur d'industrie ou d'énergie = indice courant × 1,1. */
   prixMaxAcheteurIndustrie(indiceCourant: Centimes): Centimes;
-  /** D-0293 P7 : sort d'une coupe vendue et non exploitée, selon les mois écoulés depuis la vente. */
+  /** D-0293 P7 : sort d'une coupe vendue et non exploitée, selon les mois écoulés depuis la vente : jusqu'à 18 mois inclus dans les délais, prolongation jusqu'à 24 mois inclus (précision de D-0293). */
   sortDUneCoupeNonExploitee(moisDepuisLaVente: number): 'dans_les_delais' | 'prolongee_avec_penalite' | 'rendue_au_proprietaire';
   /** D-0293 P7 : pénalité de prolongation = 10 % du prix de la coupe. */
   penaliteDeProlongation(prixDeLaCoupe: Centimes): Centimes;

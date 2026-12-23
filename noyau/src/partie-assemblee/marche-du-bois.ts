@@ -11,7 +11,7 @@ import type { Volume, VolumeParHa } from '../foret/grandeurs';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { composer, coutDeRenouvellement, estimer, type Composant } from './coupes';
+import { composer, coutDeRenouvellement, estimer, partEgale, type Composant } from './coupes';
 import type { Monde } from './monde';
 import { EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
@@ -19,7 +19,10 @@ export interface LotSurPied {
   id: number;
   unite: number;
   vendeur: string;
+  // Ce lot dans la coupe de l'unité (D-0295 P1) : 1 quand la coupe se vend d'un bloc.
+  partDeLaCoupe: number;
   prelevement: VolumeParHa[];
+  // Coupe finale : l'unité repart de zéro quand le dernier lot est vendu.
   repartDeZero: boolean;
   composants: Composant[];
   // Volume annoncé aux acheteurs, avec son erreur d'estimation (D-0176).
@@ -35,6 +38,8 @@ export interface LotSurPied {
 
 export interface UniteRetiree {
   unite: number;
+  // Ce qui reste à vendre de la coupe, les autres lots ayant trouvé preneur.
+  partDeLaCoupe: number;
   retourLe: number;
 }
 
@@ -102,15 +107,17 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     const presents = unites[lot.unite].peuplement.volumeParClasse;
     // Entre la mise en vente et la vente, la forêt a poussé ou perdu des arbres.
-    const prelevement = lot.prelevement.map((v, classe) => (lot.repartDeZero ? presents[classe] : Math.min(v, presents[classe])));
-    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero });
+    const lotsRestants = etat.lots.filter((l) => l.unite === lot.unite).length;
+    const coupeTerminee = lot.repartDeZero && lotsRestants === 1;
+    const prelevement = lot.repartDeZero ? partEgale(presents, lotsRestants) : lot.prelevement.map((v, classe) => Math.min(v, presents[classe]));
+    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: coupeTerminee });
     // Des arbres ont pu grossir depuis la mise en vente : un industriel ne scie pas pour autant.
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = composer(prelevement, unites[lot.unite], monde()).map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
     contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3 } });
     const fin = payerEnEcheances(lot, acheteur, prix, contexte);
     // Le propriétaire paie sa plantation quand il a touché le prix de la coupe.
-    if (lot.repartDeZero) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()) });
+    if (coupeTerminee) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()) });
     const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
     return {
       ...etat,
@@ -182,7 +189,10 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       return presentes.has(l.id) || attendAussi ? { ...l, seancesPassees: l.seancesPassees + 1 } : l;
     });
     const retourLe = jour + enJours(ventes.moisAvantRepresentation);
-    const retires = lots.filter((l) => ventes.lotRetire(l.seancesPassees)).map((l) => ({ unite: l.unite, retourLe }));
+    // Les lots d'une même coupe ont été présentés ensemble : ils se retirent ensemble.
+    const parUnite = new Map<number, number>();
+    for (const l of lots) if (ventes.lotRetire(l.seancesPassees)) parUnite.set(l.unite, (parUnite.get(l.unite) ?? 0) + l.partDeLaCoupe);
+    const retires = [...parUnite].map(([unite, partDeLaCoupe]): UniteRetiree => ({ unite, partDeLaCoupe, retourLe }));
     return { ...etat, lots: lots.filter((l) => !ventes.lotRetire(l.seancesPassees)), retires: [...etat.retires, ...retires] };
   }
 
