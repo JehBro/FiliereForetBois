@@ -10,7 +10,7 @@ import { destinataires, peutRelancer, prendLInitiative } from '../bots/gre-a-gre
 import { coutArretEvite, limiteProprietaire, limiteScierie, urgenceStock, urgenceTresorerie } from '../bots/limites';
 import { caractereALaCreation, espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
 import { choisirLots, offreSousPli } from '../bots/seance';
-import { versM3 } from '../foret/grandeurs';
+import { versM3, type Volume } from '../foret/grandeurs';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
@@ -29,6 +29,8 @@ export interface EtatDesBots {
   echecs: Record<string, number>;
   // Multiplicateur des chances de coupe de l'année en cours ; null avant le premier calcul.
   rythmeDesCoupes: number | null;
+  // Bois au câble mis en vente depuis le début de l'année (D-0300 P3).
+  vendueAuCable: Volume;
 }
 
 const JOURS_PAR_MEMOIRE = 7; // constante : jours d'une semaine
@@ -222,19 +224,20 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     nom: 'bots',
     rythme: 'jour',
     etape: 'bots',
-    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null }),
+    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null, vendueAuCable: 0 }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const delai = nombre('delai_relance_jours');
       // Un échec plus vieux que le délai de relance ne sert plus à rien.
       const echecs = Object.fromEntries(Object.entries((etat as EtatDesBots).echecs).filter(([, jour]) => !peutRelancer(jour, jourDeJeu, delai)));
-      let { rythmeDesCoupes } = etat as EtatDesBots;
+      let { rythmeDesCoupes, vendueAuCable } = etat as EtatDesBots;
       if (rythmeDesCoupes === null || estPremierJourDeLAnnee(jourDeJeu)) rythmeDesCoupes = proprietaires.rythmeDeLAnnee(contexte);
-      if (estPremierJourDuMois(jourDeJeu)) proprietaires.deciderLesCoupes(rythmeDesCoupes, contexte);
+      if (estPremierJourDeLAnnee(jourDeJeu)) vendueAuCable = 0;
+      if (estPremierJourDuMois(jourDeJeu)) vendueAuCable = proprietaires.deciderLesCoupes(rythmeDesCoupes, vendueAuCable, contexte);
       if (estJourDeSeance(jourDeJeu, monde(), p)) offrirEnSeance(contexte);
       for (const scierie of monde().scieries) prospecter(scierie, echecs, contexte);
       vendreALIndustrie(contexte);
-      return { echecs, rythmeDesCoupes };
+      return { echecs, rythmeDesCoupes, vendueAuCable };
     },
   };
 }

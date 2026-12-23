@@ -1,12 +1,15 @@
 // Ce que dit l'écran des consignes (V6, U-0101, D-0267) : textes, champs et comparaisons,
 // sans dessin. Les règles de saisie viennent du noyau, et le serveur les vérifie de nouveau.
 
-import { champsUtiles, consignesParDefaut, formeDeLaConsigne, type BoisDuBassin, type Champ, type CodeConsigne, type Consigne } from '../../../noyau/src/supply/consignes';
+import { champsUtiles, formeDeLaConsigne, type BoisDuBassin, type Champ, type CodeConsigne, type Consigne } from '../../../noyau/src/supply/consignes';
 import { nomDeLEssence } from './fiche-de-parcelle';
 import { consignesDuRole, type Role } from './pilotage';
 
 export interface ConsignesDuJoueur {
   consignes: Consigne[];
+  parDefaut: Consigne[];
+  // Jours avant qu'un bois abattu aujourd'hui s'abîme, par essence (D-0299).
+  delaisDeVente: Record<string, number>;
   bois: BoisDuBassin;
   metiers: Role[];
   pertesMaximalesParSemaine: number;
@@ -50,7 +53,7 @@ const INTITULES: Record<string, string> = {
   priorite: 'Enlever d’abord',
   partOffertePourCent: 'Part de mes camions proposée aux autres',
   serviceSiManque: 'S’il me manque des camions',
-  niveauSemaines: 'Niveau visé',
+  semaines: 'Niveau visé',
   moisDeDebut: 'Commencer en',
 };
 
@@ -62,11 +65,11 @@ const UNITES: Record<string, string> = {
   cibleM3: 'm³',
   alerteM3: 'm³',
   partOffertePourCent: '%',
-  niveauSemaines: 'semaines de consommation',
+  semaines: 'semaines de consommation',
 };
 
 const CHOIX: Record<string, string> = {
-  avant_degradation: 'avant que le bois s’abîme',
+  avant_degradation: 'automatique, avant que le bois s’abîme',
   des_la_recolte: 'dès la récolte',
   prix_plancher: 'au-dessus d’un prix plancher',
   duree_maximale: 'après une attente maximale',
@@ -149,16 +152,12 @@ export function consigneSaisie(code: CodeConsigne, { active, champs, lignes }: B
   return { code, active, parametres: { ...parametres, lignes: lignes.map((ligne) => lire([...cles, ...valeurs], ligne)) } };
 }
 
-export function parDefaut(code: CodeConsigne): Consigne {
-  return consignesParDefaut().find((c) => c.code === code)!;
-}
-
 export function memeConsigne(a: Consigne, b: Consigne): boolean {
   return JSON.stringify([a.active, a.parametres]) === JSON.stringify([b.active, b.parametres]);
 }
 
-export function estModifiee(consigne: Consigne): boolean {
-  return !memeConsigne(consigne, parDefaut(consigne.code));
+export function estModifiee(consigne: Consigne, parDefaut: Consigne[]): boolean {
+  return !parDefaut.some((c) => c.code === consigne.code && memeConsigne(consigne, c));
 }
 
 export function consignesDuMetier(metier: Role, consignes: Consigne[]): Consigne[] {
@@ -167,11 +166,19 @@ export function consignesDuMetier(metier: Role, consignes: Consigne[]): Consigne
 }
 
 // Les protections encore en place, avec le plafond de pertes qu'elles assurent (D-0122, D-0240).
-export function protectionsEnPlace(consignes: Consigne[]): string[] {
-  return consignes.filter((c) => !estModifiee(c)).flatMap(({ code }) => PROTECTIONS[code] ?? []);
+export function protectionsEnPlace(consignes: Consigne[], parDefaut: Consigne[]): string[] {
+  return consignes.filter((c) => !estModifiee(c, parDefaut)).flatMap(({ code }) => PROTECTIONS[code] ?? []);
 }
 
 export function phraseDuPlafond(pertesMaximalesParSemaine: number): string {
   const part = (pertesMaximalesParSemaine * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
   return `Les réglages par défaut vous protègent pendant une absence : vous ne perdez pas plus de ${part} % de votre valeur par semaine.`;
+}
+
+// Le délai « automatique » de la vente change avec l'essence et la saison (D-0299 P5).
+export function phraseDuDelai(delais: Record<string, number>): string {
+  const jours = Object.values(delais);
+  const [court, long] = [Math.min(...jours), Math.max(...jours)];
+  const attente = court === long ? `${court} jours` : `de ${court} à ${long} jours selon l’essence`;
+  return `En ce moment, un bois abattu peut attendre ${attente}.`;
 }

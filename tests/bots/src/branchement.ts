@@ -74,6 +74,6 @@ export const Departs: ModuleDeparts = departs;
 export const MarcheDesForetsBot: ModuleMarcheDesForetsBot = marcheDesForets;
 export const Reinvestissement: ModuleReinvestissement = reinvestissement;
 export const Plateforme: ModulePlateforme = plateforme;
-export const ChantiersETF: ModuleChantiersETF = chantiersETF;
+export const ChantiersETF: ModuleChantiersETF = { ...chantiersETF, ...chantiersETF.creerCable(PARAMETRES_DU_JEU) };
 export const DebouchesExterieurs: ModuleDebouchesExterieurs = creerDebouchesExterieurs(PARAMETRES_DU_JEU);
 export const DepartDuBassin: ModuleDepartDuBassin = creerDepartDuBassin(PARAMETRES_DU_JEU);

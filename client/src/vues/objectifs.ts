@@ -96,8 +96,30 @@ export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi
 
 // La ligne de l'encart replié.
 export function resumeDesObjectifs(suivis: ObjectifSuivi[]): { rang: string; texte: string } {
-  if (suivis.length === 0) return { rang: 'Objectifs', texte: 'Aucun pour la carte libre' };
+  if (suivis.length === 0) return { rang: 'Objectifs', texte: 'Choisir un métier à suivre' };
   const enCours = suivis.findIndex((o) => o.etat === 'en_cours');
-  if (enCours === -1) return { rang: 'Objectifs', texte: 'Les quatre objectifs sont atteints' };
+  if (enCours === -1) return { rang: 'Objectifs', texte: 'Atteints : essayez un autre métier' };
   return { rang: `Objectif ${enCours + 1} sur ${suivis.length}`, texte: suivis[enCours].texte };
+}
+
+// ---------------------------------------------------------------- D-0298
+
+const OBJECTIFS_PAR_METIER = 4;
+
+// Les objectifs communs de la carte libre sont remis après janvier.
+export function objectifsCommuns(): Objectif[] {
+  return [];
+}
+
+export function proposeUnAutreMetier(atteints: number): boolean {
+  return atteints >= OBJECTIFS_PAR_METIER;
+}
+
+// Une ligne par camion, ses voyages vendus du lundi au vendredi.
+export function semaineCompleteDeVoyages(voyagesVendusParCamion: number[][]): boolean {
+  return voyagesVendusParCamion.length > 0 && voyagesVendusParCamion.every((jours) => jours.every((voyages) => voyages >= 1));
+}
+
+export function stockEcouleAvantDegradation(lot: { partVendue: number; classePerdueAvantLaFinDeLaVente: boolean }): boolean {
+  return lot.partVendue >= 1 && !lot.classePerdueAvantLaFinDeLaVente;
 }

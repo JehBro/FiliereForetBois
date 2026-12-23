@@ -20,6 +20,8 @@ export interface UniteDuMonde {
   surfaceM2: number;
   terrain: 'mecanisable' | 'cable';
   desserte: NiveauDeDesserte;
+  // Faux là où le relief interdit toute exploitation (D-0301 P5).
+  exploitable: boolean;
   // CVO et frais de garderie : part du prix de vente sur pied, en dix-millièmes.
   prelevementsSurLaVente: number;
 }
@@ -59,14 +61,23 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
     if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
     // D-0290 P6 : la forêt publique verse ses frais de garderie en plus de la CVO.
     const partGarderie = u.enMontagne === true ? garderie.montagne : garderie.plaine;
+    const classe = exploitabilite(u, pente, station);
     return {
       proprietaire,
       surfaceM2: surfaceDe(u),
-      terrain: recolte.cableNecessaire(pente) ? 'cable' : 'mecanisable',
-      desserte: recolte.niveauDeDepart(exploitabilite(u, pente, station)),
+      terrain: recolte.cableNecessaire(pente, pisteAPortee(u)) ? 'cable' : 'mecanisable',
+      desserte: recolte.niveauDeDepart(classe),
+      exploitable: station.peutEtreMiseEnVente(classe),
       prelevementsSurLaVente: cvo + (proprietaire.archetype === 'publique' ? tauxEnDixMilliemes(partGarderie) : 0),
     };
   });
+}
+
+// R-29 : faute de distance de treuil dans le registre, une piste est à portée quand l'IGN
+// relève un itinéraire de débardage qui existe déjà.
+function pisteAPortee({ depart }: UniteDuPaquet): boolean {
+  const itineraire = depart?.terrain.itineraire;
+  return itineraire !== ITINERAIRE_A_CREER && itineraire !== ITINERAIRE_IMPOSSIBLE;
 }
 
 // D-0284 P4 : distance, pente, et terrain accidenté, sans piste ou non portant une partie

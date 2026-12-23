@@ -2,21 +2,22 @@
 // Tant qu'il n'a rien touché, ce sont celles qui le protègent en son absence (D-0122).
 
 import type { ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
+import type { Parametres } from '../parametres';
 import { consignesParDefaut, type Consigne } from '../supply/consignes';
 
 export type EtatDesConsignes = Record<string, Consigne[]>;
 
 export const COMMANDE_DE_CONSIGNE = { type: 'regler_consigne', module: 'consignes' };
 
-export function consignesDuJoueur(etat: EtatDesConsignes, joueur: string): Consigne[] {
-  return etat[joueur] ?? consignesParDefaut();
+export function consignesDuJoueur(etat: EtatDesConsignes, joueur: string, p: Parametres): Consigne[] {
+  return etat[joueur] ?? consignesParDefaut(p);
 }
 
 export function regler(consignes: Consigne[], reglee: Consigne): Consigne[] {
   return consignes.map((c) => (c.code === reglee.code ? reglee : c));
 }
 
-export function creerConsignes(): ModuleDuNoyau {
+export function creerConsignes(p: Parametres): ModuleDuNoyau {
   return {
     nom: 'consignes',
     rythme: 'jour',
@@ -28,7 +29,7 @@ export function creerConsignes(): ModuleDuNoyau {
     appliquerCommande(etat, commande) {
       const consignes = etat as EtatDesConsignes;
       const joueur = commande.acteur as string;
-      return { ...consignes, [joueur]: regler(consignesDuJoueur(consignes, joueur), commande.consigne as Consigne) };
+      return { ...consignes, [joueur]: regler(consignesDuJoueur(consignes, joueur, p), commande.consigne as Consigne) };
     },
   };
 }

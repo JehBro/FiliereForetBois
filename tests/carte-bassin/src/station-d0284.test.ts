@@ -49,3 +49,11 @@ describe('Exploitabilité [D-0284 P4]', () => {
     expect(Station.classeDExploitabilite(0, true)).toBe('tres_difficile');
   });
 });
+
+describe('Unités très difficiles [D-0301 P2]', () => {
+  it('une unité « très difficile » n’est jamais mise en vente', () => {
+    expect(Station.peutEtreMiseEnVente('tres_difficile')).toBe(false);
+    expect(Station.peutEtreMiseEnVente('difficile')).toBe(true);
+    expect(Station.peutEtreMiseEnVente('facile')).toBe(true);
+  });
+});

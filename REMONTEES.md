@@ -6,83 +6,29 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-25 : formes des parcelles et du réseau de desserte, choix faits sans spécification
-Où : D-0190 (géographie générée), D-0191 et D-0198 (cadastre et unités), D-0197 C5 et D-0283 (desserte), D-0264 (carte). Code : `outils/preparation-scenario/src/ilots.ts`, `reseau.ts`, `decoupe.ts`, `lisieres.ts`, `prolongements.ts`.
+### Remontée R-29 : quelle distance pour « une piste à portée de treuil » ?
+Où : D-0301 point 4 (débardage en forte pente), D-0284 (classe d'exploitabilité), `noyau/src/partie-assemblee/unites-du-monde.ts`.
 
-Constat : le registre fixe les surfaces des parcelles et la densité de la desserte, mais ne dit rien de leur forme. Les premières cartes avaient des parcelles au hasard et des pistes en cul-de-sac. Le fondateur a demandé le 2026-12-23, sur les cartes :
-- des parcelles au cordeau ou calées sur le relief, la fantaisie restant minoritaire ;
-- un réseau de chemins, pistes et routes forestières raisonné, qui respecte le relief, avec beaucoup moins d'impasses, raccordé aux routes de circulation normale ;
-- des parcelles délimitées en majorité par les chemins, pistes et routes.
+Constat : au-delà de 30 % de pente, une coupe se fait à la machine s'il y a une piste ou une route « à portée de treuil », sinon au câble. Le registre ne donne pas cette distance.
 
-C'est construit, pour ne pas bloquer les écrans. **Les choix ci-dessous sont ceux du développeur, sans source : ils sont à vérifier par le projet de cadrage.**
+Ce qui est bloqué : rien. En attendant, le code considère qu'une piste est à portée quand l'inventaire de l'IGN indique, pour ce type de terrain, un itinéraire de débardage qui existe déjà.
 
-| Choix fait | Valeur | Effet sur les règles |
-|---|---|---|
-| Forêt découpée en îlots bordés de chemins | 7 à 14 ha de forêt par îlot | forme des parcelles |
-| Terrain où les limites suivent les courbes de niveau et la pente | pente moyenne de 12 % ou plus ; ailleurs, lignes droites | forme des parcelles |
-| Surface où les lignes gardent la même orientation | environ 600 ha | aucun |
-| Propriétés, parcelles et unités posées îlot par îlot | 63 % des limites entre unités suivent un chemin, une piste ou une route (Nouvelle-Aquitaine, bassin de 10 000 ha) | taille des coupes |
-| Lisières entre bois et champs mises au droit | 8 îlots sur 10, même surface boisée | aucun |
-| Routes publiques | une maille d'environ 4 km, plus les routes de campagne qui prolongent les routes forestières | distances de transport |
-| Grandes routes | entre villes, et 4 sorties du bassin | distances de transport |
-| Impasses gardées | 15 % de celles qui apparaissent ; environ 1 nœud du réseau sur 20 à la fin | aucun |
-| Places de dépôt | au bord d'une route, à un carrefour ou au milieu d'un tronçon | distance de débardage |
-| **Chemins**, une catégorie nouvelle | toutes les limites d'îlots en forêt qui ne sont ni route ni piste | aucun : ils se voient, et ne comptent ni dans la densité de D-0197 ni pour le débardage |
-
-Ce qui ne change pas : densités de routes et de pistes, forêt par place de dépôt, surfaces des propriétés, des unités et des parcelles cadastrales. Le banc B5 passe dans les six régions, déciles du cadastre à part ; avec les déciles, il est vérifié en Occitanie.
-
-Effet mesuré sur l'économie (40 000 ha, deuxième année, une seule graine) : la récolte passe de 72 à 83 % de la référence en Nouvelle-Aquitaine, de 54 à 57 % en Auvergne-Rhône-Alpes. Les chiffres de R-24 datent d'avant ce changement ; le constat reste le même.
-
-Ce qui est bloqué : rien.
-
-Options vues : a) valider ces choix tels quels, à l'œil, sur les cartes des six régions ; b) les caler sur des mesures réelles : longueur de chemins et densité de routes dans la BD TOPO de l'IGN, forme des parcelles dans le Parcellaire Express ; c) faire compter les chemins dans la desserte, avec un effet sur le débardage.
-Recommandation du développeur : a pour janvier, puis b si une région paraît fausse ; pas c, qui changerait les coûts d'exploitation déjà calés. Non décidée.
-
-### Remontée R-26 : renforts d'équipes de travaux forestiers, et une échelle retirée encore testée
-Où : D-0235 E5, D-0247, D-0288 P8, D-0292 P4 (renforts) ; D-0295 P4 et `tests/foret/src/aleas-et-transition.test.ts` (combustibilité).
-
-**1. Renforts.** Les lots de 1 000 m³ (D-0295) sont branchés. Récolte sur 40 000 ha de forêt, en part de la référence :
-
-| Région | 1re année | 2e | 3e | 4e |
-|---|---|---|---|---|
-| Nouvelle-Aquitaine | 83 % | 83 % | 76 % | 64 % |
-| Auvergne-Rhône-Alpes | 56 % | 47 % | 48 % | 57 % |
-
-Constat : en Nouvelle-Aquitaine, les scieries tournent entre 76 et 83 % de leur capacité. En Auvergne-Rhône-Alpes, la scierie de ligne moyenne a de l'argent et achète, mais son bois reste en forêt : 10 000 à 18 000 m³ de bois à scier attendent une équipe certains mois, pendant qu'elle manque de grumes jusqu'à 24 jours sur 30. Le bassin a 13 équipes, 3 mécanisées et 10 au câble. Les bots achètent presque seulement des coupes accessibles aux machines : les 3 équipes mécanisées sont débordées, celles au câble n'ont presque rien à faire.
-
-D-0235 E5 prévoit la réponse : des équipes d'autres régions arrivent 14 jours après que la file a dépassé 2 mois, avec un surcoût de 20 %. Il manque le nombre d'équipes qui viennent et le moment où elles repartent.
-
-Ce qui est bloqué : les renforts dans la partie complète, et le banc B3 (rejouer le passé).
-
-Options vues : a) il en vient assez pour ramener la file sous 2 mois, et elles repartent quand elle y est ; b) un nombre fixe, par exemple une équipe par entreprise débordée, pour trois mois ; c) pas de renforts en temps normal, seulement après une tempête, et des équipes de départ réparties selon les coupes que les bots achètent vraiment.
-Recommandation du développeur : a, qui ne demande aucun chiffre nouveau, non décidée.
-
-**2. Test de l'échelle retirée.** Réglé : les tests du registre ont été mis à jour le 2026-12-23, l'échelle par classe a quitté le code.
-
-### Remontée R-27 : objectifs communs de la carte libre, et moment où un objectif est atteint
-Où : D-0252 (carte libre), D-0260 et D-0266 (panneau d'objectifs, V17), D-0263 (« Apprendre pas à pas »).
-
-Constat : le panneau est dessiné, avec les quatre objectifs de chacun des cinq métiers. Le registre parle aussi d'objectifs communs à la carte libre, où l'on arrive après les quatre, mais ne les nomme pas. Le panneau dit donc que la carte libre n'a pas encore d'objectifs. La partie guidée affiche la même chose. Pour les objectifs des métiers, certains mots n'ont pas de seuil : « remplir une semaine complète de voyages », « écouler un stock avant qu'il se dégrade ».
-
-Ce qui est bloqué : la suite des objectifs après les quatre du métier, et le panneau d'une partie en carte libre ou guidée.
-
-Options vues : a) une liste courte et commune, par exemple finir une année sans dette en retard, posséder deux sortes d'actifs, traverser une tempête ou un été sec sans faillite ; b) pas d'objectif commun, le panneau disparaît après les quatre du métier ou propose un autre métier ; c) enchaîner sur les scores de D-0111.
-Recommandation du développeur : b pour janvier, le changement de métier est déjà dans le panneau, non décidée.
-
-### Remontée R-28 : valeurs par défaut des consignes, et ce que règle la vente des bois
-Où : U-0101, U-0115, U-0024, D-0037, D-0122, D-0267 / écran des consignes (V6), noyau/src/supply/consignes.ts.
-Constat : l'écran et l'enregistrement des consignes sont faits, mais quatre points ne sont pas écrits.
-1. Vendre avant que le bois s'abîme (défaut de C1) : le registre ne dit pas combien de jours avant la dégradation.
-2. Stock d'hiver (défaut de C6) : la consigne est active d'office, sans niveau (en semaines de consommation) ni date de début. À l'écran, ces deux champs sont vides.
-3. Vente des bois : D-0037 règle le moment de la vente (dès la récolte, prix plancher, durée maximale) ; U-0024, marquée dépassée en partie, règle le canal de vente et le prix de retrait. L'écran suit D-0037.
-4. Achats de la scierie : D-0037 fixe un volume et un prix par essence et diamètre ; U-0029 parle d'essence et qualité, et d'un budget par séance. L'écran suit D-0037, par semaine.
-Ce qui est bloqué : l'effet des consignes C1 et C6 par défaut, donc la promesse « pas plus de 2 % de pertes par semaine d'absence », qui ne peut pas encore être vérifiée. Rien n'est bloqué tant que le joueur ne possède rien.
-Options vues :
-- a : fixer une valeur unique pour chacun (marge en jours, niveau en semaines, mois de début). Simple à expliquer au joueur.
-- b : les déduire de ce que le jeu sait déjà (vitesse de dégradation selon l'essence et la saison, durée moyenne du ralentissement d'hiver). Plus juste, mais le joueur voit « automatique » au lieu d'un chiffre.
-Recommandation du développeur : b pour la vente, car le délai change beaucoup entre l'été et l'hiver ; a pour le stock d'hiver, car le joueur doit voir un niveau et un mois à modifier. Pour les points 3 et 4, garder D-0037. Non décidée.
+Options vues : a) garder cette lecture, qui ne demande aucun chiffre ; b) fixer une distance, et la mesurer sur la carte entre la parcelle et la piste la plus proche : une parcelle sans piste passe alors au câble, et le joueur le voit sur la carte.
+Recommandation du développeur : a pour janvier, b si les joueurs ne comprennent pas pourquoi deux parcelles voisines n'ont pas le même débardage, non décidée.
 
 ## Closes
+
+### Remontée R-28 : valeurs par défaut des consignes, et ce que règle la vente des bois
+Close le 2026-12-23 par D-0299 (délai de vente calculé selon l'essence et la saison, affiché « automatique » avec son nombre de jours ; stock d'hiver de quatre semaines à partir de novembre ; D-0037 l'emporte), construite dans `noyau/src/supply/`.
+
+### Remontée R-27 : objectifs communs de la carte libre, et moment où un objectif est atteint
+Close le 2026-12-23 par D-0298 (pas d'objectif commun en janvier, un autre métier est proposé après les quatre ; seuils fixés). Règles et textes construits ; elles serviront quand le joueur pourra agir.
+
+### Remontée R-26 : renforts d'équipes de travaux forestiers, et une échelle retirée encore testée
+Close le 2026-12-23 par D-0297, D-0300 et D-0301 (renforts après 14 jours, prix majoré ; une équipe au câble au plus, en montagne ; forêts trop escarpées jamais vendues), construites dans la partie complète. Récolte sur 40 000 ha, en part de la référence, années 1 à 4, une seule graine : Nouvelle-Aquitaine 99, 99, 71 et 64 % ; Auvergne-Rhône-Alpes 106, 106, 102 et 96 %.
+
+### Remontée R-25 : formes des parcelles et du réseau de desserte, choix faits sans spécification
+Close le 2026-12-23 par D-0296 et D-0301 (îlots de 7 à 60 ha, cours d'eau tracés avant le relief, plans d'eau sur le réseau, altitude limite de la forêt, calage sur la BD TOPO et le Parcellaire Express). Les règles de contrôle sont écrites (`noyau/src/preparation/formes.ts`) ; le générateur est à refaire en conséquence.
 
 ### Remontée R-24 : des coupes trop grosses pour les petites scieries, et deux règles de combustibilité
 Close le 2026-12-23 par D-0295. Construit : une coupe se vend en lots égaux de 1 000 m³ au plus, présentés ensemble ; une seule échelle de combustibilité, celle du type de peuplement, multipliée par l'état du sous-bois. Mesure et suite dans R-26.

@@ -416,6 +416,8 @@ export interface Consigne {
 export interface ModuleConsignes {
   /** Consignes d'un acteur qui n'a rien réglé. */
   consignesParDefaut(): Consigne[];
+  /** D-0299 : C1 par défaut : délai calculé depuis la dégradation de l'essence à la saison, affiché « automatique » avec les jours. */
+  delaiC1ParDefaut(essence: string, saison: 'hiver' | 'printemps' | 'ete' | 'automne'): { automatique: true; jours: number };
 }
 
 // ---------------------------------------------------------------- transformation à la scierie (D-0157, lot FOR-13)
@@ -561,8 +563,11 @@ export interface ModuleRecolte {
   destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): 'sciage' | 'industrie_energie';
   /** P7 : prix du bois d'industrie bord de route, € par tonne (41,7). */
   prixBoisIndustrieParTonne(): number;
-  /** P9 : câble au-delà de 30 % de pente. */
-  cableNecessaire(pentePct: number): boolean;
+  /**
+   * P9 corrigé par D-0301 : au-delà de 30 % de pente, exploitation mécanisée depuis une piste ou une route proche ;
+   * le câble seulement pour une coupe en forte pente sans piste à portée de treuil.
+   */
+  cableNecessaire(pentePct: number, pisteAPorteeDeTreuil: boolean): boolean;
   /** P9 : desserte selon l'exploitabilité : route empierrée (facile), piste (moyenne), aucune au-delà. */
   desserteDeDepart(classe: 'facile' | 'moyenne' | 'difficile' | 'tres_difficile'): 'route_empierree' | 'piste' | 'aucune';
   /** D-0293 P2 : gazole, assurance et transferts d'une ETF = 12 % du prix du chantier. */

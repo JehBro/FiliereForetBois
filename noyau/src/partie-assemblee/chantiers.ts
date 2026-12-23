@@ -4,16 +4,17 @@
 // de travail pendant l'hiver. Le bois d'industrie se vend au bord de la route.
 
 import { appliquerTaux, type Centimes } from '../argent/argent';
+import { equipesDeRenfort, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { avancerUnJour, type EtatExploitation } from '../recolte/exploitation';
+import { avancerUnJour, type Equipe, type EtatExploitation } from '../recolte/exploitation';
 import { enRalentissement, facteurCapacite } from '../recolte/hiver';
 import type { ChaineExploitation, NomDeChaine } from '../recolte/operations';
 import type { ClasseQualite } from '../supply/stocks';
 import type { EtatDesAleas } from './aleas-de-la-partie';
 import { volumeTotal, type Composant } from './coupes';
-import type { Monde } from './monde';
+import { capaciteAnnuelleM3, type Monde } from './monde';
 import { EXTERIEUR, payer, tirage } from './ordres';
 import type { Arrivage } from './stocks-et-transport';
 
@@ -26,9 +27,13 @@ export interface BoisDuChantier {
   coutM3: Centimes;
 }
 
+type Jour = number;
+
 export interface EtatDeLExploitation {
   chantiers: EtatExploitation;
   bois: BoisDuChantier[];
+  // D-0297 P1 : jour où la file a dépassé le seuil ; null quand elle est en dessous.
+  fileLongueDepuis: Jour | null;
   // Cumuls depuis le début de la partie.
   abattu: Volume;
   consommeParLIndustrie: Volume;
@@ -81,7 +86,41 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     return { sorti, reste };
   }
 
-  function agir(etat: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
+  const estUnRenfort = (equipe: number) => equipe > monde().equipes.length;
+
+  // D-0297 P1 : des équipes d'autres régions viennent quand la file dure, et repartent
+  // quand elle est résorbée, chacune une fois son chantier fini.
+  function ajusterLesRenforts(etat: EtatDeLExploitation, jour: Jour): EtatDeLExploitation {
+    const { equipes, chantiers } = etat.chantiers;
+    const mecanisees = equipes.filter((e) => e.chaine === 'mecanisee').length;
+    const enFileM3 = versM3(chantiers.filter((c) => c.chaine === 'mecanisee').reduce((s, c) => s + c.volumeRestant, 0));
+    const fileEnMois = enFileM3 / ((mecanisees * capaciteAnnuelleM3('mecanisee', p)) / MOIS_PAR_AN);
+    const seuil = lireNombre(p, 'seuil_file_renfort_mois');
+    const depuis = fileEnMois > seuil ? (etat.fileLongueDepuis ?? jour) : null;
+    let presentes = equipes;
+    if (depuis !== null && renfortsPresents(fileEnMois, seuil, jour - depuis, lireNombre(p, 'delai_renfort_etf_jours'))) {
+      const premier = equipes.reduce((max, e) => Math.max(max, e.id), 0) + 1;
+      const renforts = Array.from({ length: equipesDeRenfort(fileEnMois, mecanisees, seuil) }, (_, i): Equipe => ({ id: premier + i, chaine: 'mecanisee', region: monde().region }));
+      presentes = [...equipes, ...renforts];
+    } else if (renfortsRepartent(fileEnMois, lireNombre(p, 'seuil_depart_renfort_mois'))) {
+      presentes = equipes.filter((e) => !estUnRenfort(e.id) || chantiers.some((c) => c.equipe === e.id));
+    }
+    return { ...etat, fileLongueDepuis: depuis, chantiers: { equipes: presentes, chantiers } };
+  }
+
+  function payerLesTravaux(contexte: ContexteDePas, acheteur: string, equipe: number, montant: Centimes): void {
+    if (estUnRenfort(equipe)) {
+      payer(contexte, { de: acheteur, vers: EXTERIEUR, montant: prixAvecRenfort(montant, lireNombre(p, 'surcout_renfort_etf')) });
+      return;
+    }
+    const { etf } = monde().equipes[equipe - 1];
+    payer(contexte, { de: acheteur, vers: etf, montant });
+    payer(contexte, { de: etf, vers: EXTERIEUR, montant: appliquerTaux(montant, monde().tauxCvo.etf) });
+    payer(contexte, { de: etf, vers: EXTERIEUR, montant: Math.round(monde().recolte.chargesAnnexesETF(montant)) });
+  }
+
+  function agir(precedent: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
+    const etat = ajusterLesRenforts(precedent, contexte.jourDeJeu);
     const enAttente = suspendus(etat, contexte);
     const ouverts = etat.chantiers.chantiers.filter((c) => !enAttente.has(c.id));
     const { etat: avances, sorties } = avancerUnJour({ ...etat.chantiers, chantiers: ouverts }, contexte.jourDeJeu, chaines(), capaciteDuJour(contexte));
@@ -96,11 +135,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       parId.set(chantier, { ...bois, composants: reste });
       abattu += volume;
       // Les travaux d'un bot sont payés à leur coût (D-0131 point 4).
-      const etf = monde().equipes.find((e) => e.id === equipe)!.etf;
-      const travaux = Math.round(versM3(volume) * bois.coutM3);
-      payer(contexte, { de: bois.acheteur, vers: etf, montant: travaux });
-      payer(contexte, { de: etf, vers: EXTERIEUR, montant: appliquerTaux(travaux, monde().tauxCvo.etf) });
-      payer(contexte, { de: etf, vers: EXTERIEUR, montant: Math.round(monde().recolte.chargesAnnexesETF(travaux)) });
+      payerLesTravaux(contexte, bois.acheteur, equipe, Math.round(versM3(volume) * bois.coutM3));
       for (const c of sorti) {
         const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
@@ -115,7 +150,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       }
     }
     if (arrivages.length > 0) contexte.ordonner('stocks', { type: 'deposer_au_bord_de_route', arrivages });
-    return { chantiers, bois: [...parId.values()].filter((b) => b.composants.length > 0), abattu, consommeParLIndustrie };
+    return { ...etat, chantiers, bois: [...parId.values()].filter((b) => b.composants.length > 0), abattu, consommeParLIndustrie };
   }
 
   function ouvrir(etat: EtatDeLExploitation, bois: BoisDuChantier, contexte: ContexteDePas): EtatDeLExploitation {
@@ -134,6 +169,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     etatInitial: (): EtatDeLExploitation => ({
       chantiers: { equipes: monde().equipes.map(({ id, chaine }) => ({ id, chaine, region: monde().region })), chantiers: [] },
       bois: [],
+      fileLongueDepuis: null,
       abattu: depuisM3(0),
       consommeParLIndustrie: depuisM3(0),
     }),

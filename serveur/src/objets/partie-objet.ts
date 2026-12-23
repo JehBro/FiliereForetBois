@@ -7,7 +7,7 @@ import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
 import { assemblerLaPartie, type BassinDeLaPartie, type VueDeParcelle } from '../../../noyau/src/partie-assemblee/partie-assemblee';
-import { lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
+import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
@@ -57,11 +57,14 @@ interface PartieOuverte {
   nombreDeParcelles(): number;
   boisDuBassin(): BoisDuBassin;
   consignes(etat: EtatPartie, joueur: string): Consigne[];
+  delaisDeVente(etat: EtatPartie): Record<string, number>;
 }
 
 // Ce que l'écran V6 montre (D-0267).
 export interface ConsignesDuJoueur {
   consignes: Consigne[];
+  parDefaut: Consigne[];
+  delaisDeVente: Record<string, number>;
   bois: BoisDuBassin;
   // Métiers où le joueur a des actifs : un onglet chacun. Il ne peut encore rien posséder.
   metiers: string[];
@@ -235,7 +238,8 @@ export class Partie extends DurableObject<Env> {
       const { etat, journal, jourCalcule } = ouverte.partie;
       const enAttente = journal.filter((c) => c.jour > jourCalcule && c.acteur === joueur).map((c) => c.contenu as { type: string; consigne: Consigne });
       const consignes = enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), ouverte.consignes(etat, joueur));
-      return { consignes, bois: ouverte.boisDuBassin(), metiers: [], pertesMaximalesParSemaine: lireNombre(parametresDuJeu(this.env), 'plafond_perte_absence') };
+      const parametres = parametresDuJeu(this.env);
+      return { consignes, parDefaut: consignesParDefaut(parametres), delaisDeVente: ouverte.delaisDeVente(etat), bois: ouverte.boisDuBassin(), metiers: [], pertesMaximalesParSemaine: lireNombre(parametres, 'plafond_perte_absence') };
     });
   }
 
@@ -297,6 +301,7 @@ function jeuDeLaPartie(assemblee: ReturnType<typeof assemblerLaPartie>, parametr
     nombreDeParcelles: () => assemblee.monde().unites.length,
     boisDuBassin: assemblee.boisDuBassin,
     consignes: assemblee.consignes,
+    delaisDeVente: assemblee.delaisDeVente,
   };
 }
 

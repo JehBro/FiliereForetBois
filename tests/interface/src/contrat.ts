@@ -184,4 +184,12 @@ export interface ModuleInterface {
   arbresAffiches(tiges: number, tigesParArbreAffiche: number, plafondParParcelle: number): number;
 
   ecranDeRetour(rattrapage: { joursFaits: number; joursTotal: number }, journalDeLAbsence: EvenementJournal[]): EcranDeRetour;
+  /** D-0298 : pas d'objectifs communs en janvier. */
+  objectifsCommuns(): { id: string }[];
+  /** D-0298 : une fois les quatre objectifs d'un rôle atteints, le panneau propose un autre métier. */
+  proposeUnAutreMetier(objectifsAtteints: number): boolean;
+  /** D-0298 : « semaine complète de voyages » : chaque camion a au moins un voyage vendu chaque jour du lundi au vendredi d'une même semaine. Une ligne par camion, cinq nombres (lundi à vendredi). */
+  semaineCompleteDeVoyages(voyagesVendusParCamion: number[][]): boolean;
+  /** D-0298 : « écouler un stock avant qu'il se dégrade » : tout le lot vendu avant la perte d'une classe de qualité. */
+  stockEcouleAvantDegradation(lot: { partVendue: number; classePerdueAvantLaFinDeLaVente: boolean }): boolean;
 }

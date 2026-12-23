@@ -54,7 +54,7 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
     entete.replaceChildren(element('span', { class: 'objectifs-rang' }, rang, dessin(deplier, 'icone')), element('strong', {}, texte));
     contenu.replaceChildren(
       suivis.length === 0
-        ? element('p', { class: 'aide' }, 'La carte libre n’a pas encore d’objectifs. Vous pouvez suivre ceux d’un métier.')
+        ? element('p', { class: 'aide' }, 'La carte libre n’impose aucun objectif. Vous pouvez suivre ceux d’un métier.')
         : element('ol', { class: 'objectifs-liste' }, ...suivis.map(ligne)),
     );
   }

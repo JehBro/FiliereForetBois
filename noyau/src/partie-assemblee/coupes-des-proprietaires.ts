@@ -4,8 +4,9 @@
 // forêts publiques suivent un plan. D-0289 P5 : les taux du fichier donnent l'écart entre
 // propriétaires ; le niveau est calé sur la récolte de référence du bassin.
 
+import { volumeAuCableMisEnVente } from '../bots/chantiers-etf';
 import { probabiliteMensuelleDeBase } from '../bots/coupes';
-import { versM3 } from '../foret/grandeurs';
+import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { nombreDeLots } from '../marche/lots-d-une-coupe';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
@@ -13,13 +14,21 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import { volumeAnnonce } from '../recolte/estimation';
 import { composer, coupePossible, partEgale, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
-import type { Monde } from './monde';
+import { capaciteAnnuelleM3, type Monde } from './monde';
 import { tirage, uniformePour } from './ordres';
 import type { Proprietaire } from './unites-du-monde';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
 
 export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
+  // D-0301 P5 : ce qui est trop escarpé n'est jamais mis en vente ; D-0300 P3 : au câble,
+  // rien ne se vend sans équipe.
+  const equipesAuCable = () => monde().equipes.filter((e) => e.chaine === 'cable').length;
+  const vendable = (rang: number) => {
+    const { exploitable, terrain } = monde().unites[rang];
+    return exploitable && (terrain !== 'cable' || equipesAuCable() > 0);
+  };
+
   const decideLuiMeme = ({ archetype }: Proprietaire) => archetype === 'A1' || archetype === 'A2';
 
   // Chance de base, chaque mois, qu'il coupe : pour toute la forêt s'il décide lui-même,
@@ -37,7 +46,7 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     let offreAttendueM3 = 0;
     for (const proprietaire of monde().proprietaires) {
-      const { unites: rangs } = proprietaire;
+      const rangs = proprietaire.unites.filter(vendable);
       if (rangs.length === 0) continue;
       const chanceParUnite = chanceDuMois(proprietaire) / (decideLuiMeme(proprietaire) ? rangs.length : 1);
       for (const rang of rangs) {
@@ -49,7 +58,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
   }
 
   function unitesACouper(proprietaire: Proprietaire, rythme: number, contexte: ContexteDePas): number[] {
-    const { unites, id } = proprietaire;
+    const { id } = proprietaire;
+    const unites = proprietaire.unites.filter(vendable);
     if (unites.length === 0) return [];
     const chance = chanceDuMois(proprietaire) * rythme;
     if (decideLuiMeme(proprietaire)) {
@@ -94,13 +104,26 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
 
   // Chaque premier du mois : les lots retirés dont le délai est passé reviennent, puis
   // chacun décide de ses nouvelles coupes.
-  function deciderLesCoupes(rythme: number, contexte: ContexteDePas): void {
+  // vendueAuCable : ce qui a été mis en vente au câble depuis le début de l'année ; rend le total.
+  function deciderLesCoupes(rythme: number, vendueAuCable: Volume, contexte: ContexteDePas): Volume {
+    let auCable = vendueAuCable;
+    const { unites } = contexte.lire<EtatDeLaForet>('croissance');
+    const resteDuCable = (): Volume => depuisM3(volumeAuCableMisEnVente(Infinity, capaciteAnnuelleM3('cable', p), equipesAuCable())) - auCable;
     const { lots, retires } = contexte.lire<EtatDuMarche>('marche');
     for (const { unite, partDeLaCoupe, retourLe } of retires) if (retourLe <= contexte.jourDeJeu) mettreEnVente(unite, partDeLaCoupe, contexte);
     const occupees = new Set([...lots, ...retires].map((l) => l.unite));
     for (const proprietaire of monde().proprietaires) {
-      for (const rang of unitesACouper(proprietaire, rythme, contexte)) if (!occupees.has(rang)) mettreEnVente(rang, 1, contexte);
+      for (const rang of unitesACouper(proprietaire, rythme, contexte)) {
+        if (occupees.has(rang)) continue;
+        if (monde().unites[rang].terrain === 'cable') {
+          const volume = volumeDeLaCoupePossible(unites[rang], monde(), p);
+          if (volume > resteDuCable()) continue;
+          auCable += volume;
+        }
+        mettreEnVente(rang, 1, contexte);
+      }
     }
+    return auCable;
   }
 
   return { rythmeDeLAnnee, deciderLesCoupes };

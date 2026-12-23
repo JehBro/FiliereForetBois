@@ -55,5 +55,8 @@ export function creerStation(parametres: Parametres) {
       if (trouvee === undefined) throw new RangeError(`points d'exploitabilité refusés : ${total}`);
       return trouvee[0] as ClasseDExploitabilite;
     },
+
+    // D-0301 P5 : trop escarpée, la forêt pousse et vieillit sans coupe.
+    peutEtreMiseEnVente: (classe: ClasseDExploitabilite): boolean => classe !== 'tres_difficile',
   };
 }
