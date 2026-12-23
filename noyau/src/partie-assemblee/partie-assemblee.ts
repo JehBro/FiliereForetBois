@@ -71,7 +71,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   return {
     monde,
     modules: () => modules,
-    nouvellePartie: (graine: number): EtatPartie => etatInitial(modules, graine, 0),
+    nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
     // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.
     bilanMatiere(etat: EtatPartie): BilanMatiere {
@@ -90,8 +90,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     },
 
     bilanArgent(etat: EtatPartie): BilanArgent {
-      const { comptes, fluxExterieurs } = etat.modules.economie as EtatDeLEconomie;
-      return { tresoreriesInitiales: { ...monde().tresoreriesDeDepart }, tresoreries: { ...comptes }, fluxExterieurs };
+      const { soldes, fluxExterieurs } = etat.modules.economie as EtatDeLEconomie;
+      return { tresoreriesInitiales: { ...monde().tresoreriesDeDepart }, tresoreries: Object.fromEntries([...monde().rangsDesComptes].map(([acteur, rang]) => [acteur, soldes[rang]])), fluxExterieurs };
     },
 
     transactions(etat: EtatPartie): { jourDeJeu: number; vendeur: string; acheteur: string; prixCentimes: Centimes }[] {

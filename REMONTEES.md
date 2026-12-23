@@ -16,6 +16,8 @@ Où : D-0288 (une coupe porte sur toute l'unité), D-0142 (lots indivisibles), D
 | Nouvelle-Aquitaine | 72 000 m³ (50 %) | 103 300 m³ (72 %) | 144 400 |
 | Auvergne-Rhône-Alpes | 38 800 m³ (39 %) | 53 900 m³ (54 %) | 100 400 |
 
+Sur un bassin entier (100 000 ha, Nouvelle-Aquitaine), la récolte tient autour de 72 % de la référence pendant quatre ans, puis tombe à 50 % la cinquième année, pendant que les lots invendus passent de 160 à 580.
+
 Constat : l'offre ne manque plus. Au bout de 600 jours, 111 000 m³ attendent un acheteur en Nouvelle-Aquitaine et 89 000 m³ en Auvergne-Rhône-Alpes, pendant que des scieries n'ont plus de bois au parc. La raison est la taille des lots : une coupe porte sur l'unité entière et se vend d'un bloc.
 
 | Coupes possibles au départ (Nouvelle-Aquitaine) | Forêt publique | A3 | A4 | A2 | A1 |

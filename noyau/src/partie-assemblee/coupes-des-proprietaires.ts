@@ -10,7 +10,7 @@ import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { volumeAnnonce } from '../recolte/estimation';
-import { composer, coupePossible, volumeTotal } from './coupes';
+import { composer, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { tirage, uniformePour } from './ordres';
@@ -40,8 +40,7 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
       if (rangs.length === 0) continue;
       const chanceParUnite = chanceDuMois(proprietaire) / (decideLuiMeme(proprietaire) ? rangs.length : 1);
       for (const rang of rangs) {
-        const coupe = coupePossible(unites[rang], monde(), p);
-        if (coupe !== null) offreAttendueM3 += versM3(volumeTotal(composer(coupe.prelevement, unites[rang], monde()))) * chanceParUnite * MOIS_PAR_AN;
+        offreAttendueM3 += versM3(volumeDeLaCoupePossible(unites[rang], monde(), p)) * chanceParUnite * MOIS_PAR_AN;
       }
     }
     if (offreAttendueM3 === 0) return 1;

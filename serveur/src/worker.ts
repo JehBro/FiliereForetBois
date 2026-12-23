@@ -214,6 +214,8 @@ async function router(requete: Request, env: Env, chemin: string, jeton: string,
 export default {
   async fetch(requete: Request, env: Env): Promise<Response> {
     const chemin = new URL(requete.url).pathname;
+    // Le site a aussi des fichiers réservés au serveur (bassins/) : ils n'ont pas d'adresse publique.
+    if (!chemin.startsWith('/api/')) return json({ erreur: 'inconnu' }, 404);
     let session: Session | null = null;
     try {
       const sansSession = await routerSansSession(requete, env, chemin);

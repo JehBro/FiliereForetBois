@@ -115,7 +115,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
     for (const scierie of monde().scieries) {
       const urgence = urgenceDeLaScierie(scierie, contexte);
-      const solde = tresorerie(contexte, scierie.id);
+      const solde = tresorerie(contexte, monde(), scierie.id);
       const plancher = plancherDeTresorerie(scierie);
       if (!peutAcheter(solde, plancher, urgence)) continue;
       const montants = new Map<number, Centimes>();
@@ -126,7 +126,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         montants.set(lot.id, auLot(offre, lot));
         return [{ lot: lot.id, limite: auLot(limite, lot), offre: auLot(offre, lot) }];
       });
-      const budget = disponible(tresorerieLibre(contexte, scierie.id, nombre('horizon_engagements_mois')), plancher, 0);
+      const budget = disponible(tresorerieLibre(contexte, monde(), scierie.id, nombre('horizon_engagements_mois')), plancher, 0);
       for (const id of choisirLots(candidats, budget)) offrir(scierie.id, id, montants.get(id)!);
     }
     // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
@@ -145,7 +145,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // (k_besoin vaut 0, D-0285) et le bois sur pied ne se dégrade pas.
   function urgenceDuVendeur(lot: LotSurPied, contexte: ContexteDePas): number {
     const seuil = monde().chargesMensuelles[lot.vendeur] * nombre('plancher_tresorerie_bot_mois');
-    return seuil > 0 ? urgenceTresorerie(tresorerie(contexte, lot.vendeur), seuil) : 0;
+    return seuil > 0 ? urgenceTresorerie(tresorerie(contexte, monde(), lot.vendeur), seuil) : 0;
   }
 
   // null : pas d'accord. Le nombre de contre-propositions est borné (D-0142).
@@ -168,11 +168,11 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function prospecter(scierie: Scierie, echecs: Record<string, number>, contexte: ContexteDePas): void {
     const urgence = urgenceDeLaScierie(scierie, contexte);
     if (!prendLInitiative(urgence, nombre('seuil_initiative'), { archetype: 'scierie', boisDeChauffage: false })) return;
-    const solde = tresorerie(contexte, scierie.id);
+    const solde = tresorerie(contexte, monde(), scierie.id);
     const plancher = plancherDeTresorerie(scierie);
     if (!peutAcheter(solde, plancher, urgence)) return;
 
-    let budget = disponible(tresorerieLibre(contexte, scierie.id, nombre('horizon_engagements_mois')), plancher, 0);
+    let budget = disponible(tresorerieLibre(contexte, monde(), scierie.id, nombre('horizon_engagements_mois')), plancher, 0);
     const { lots, indices } = contexte.lire<EtatDuMarche>('marche');
     const positionDAchat = (limite: number, estimation: number): Position => ({
       espoir: Math.min(limite, espoir('acheteur', estimation, estimation, nombre('ecart_espoir'))),

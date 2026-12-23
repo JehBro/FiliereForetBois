@@ -6,7 +6,7 @@ import { element } from './dessin/elements';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
-import { messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
+import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
 
 const page = document.getElementById('jeu')!;
 
@@ -45,8 +45,24 @@ async function afficher(): Promise<void> {
   });
 }
 
+interface ReponseDePartie {
+  region: string;
+  date: DateDeJeu;
+  termine: boolean;
+  resteAvantLArrivee: number;
+}
+
+// Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
+async function rejoindreLaPartie(): Promise<ReponseDePartie> {
+  for (;;) {
+    const reponse = await appeler<ReponseDePartie>('GET', '/api/partie');
+    if (reponse.termine) return reponse;
+    avis(...messageDAttente(reponse.resteAvantLArrivee, dateEnClair(reponse.date)));
+  }
+}
+
 async function afficherLeBassin(): Promise<void> {
-  const { region, date } = await appeler<{ region: string; date: DateDeJeu }>('GET', '/api/partie');
+  const { region, date } = await rejoindreLaPartie();
   const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
   // La vue de la partie ne dit pas encore ce que le joueur possède.
   const bassin = new Bassin(fond, new Set());
