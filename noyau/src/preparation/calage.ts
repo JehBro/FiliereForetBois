@@ -4,6 +4,8 @@
 // on compare aux cibles C1 à C9 (fourchettes de tolérance : PARAMÈTRES), et un bassin
 // hors tolérance est rejeté et régénéré avec une autre graine (D-0197 C9).
 
+import { exponentielle, logarithme } from '../calcul/fonctions';
+import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import type { Relief, Troncon } from '../geographie/reseau';
 
 export type StatutForet = 'domaniale' | 'communale' | 'privee_psg' | 'privee_sans_psg';
@@ -26,8 +28,6 @@ export interface Fourchette {
 // Repères dont dépendent les fourchettes (D-0197 C1, C3, C7).
 export interface ReperesB5 {
   partForet: number;
-  // D-0240 B8 : part des propriétaires privés sous 4 ha (S-0293).
-  partProprietairesPrivesSous4Ha: number;
   proprietes: Record<StatutForet, number>;
   partsDesTypes: Record<string, number>;
 }
@@ -67,7 +67,9 @@ export interface Essai<B> {
 }
 
 const STATUTS: StatutForet[] = ['domaniale', 'communale', 'privee_psg', 'privee_sans_psg'];
+const STATUTS_CIBLES: StatutForet[] = ['domaniale', 'communale'];
 const RELIEFS: Relief[] = ['plaine', 'colline', 'montagne'];
+const POINTS_PAR_UNITE = 100; // constante : un point de pourcentage
 const METRES_PAR_KM = 1000; // constante : définition du kilomètre
 
 // Noms stables : part_foret, propriete_<statut>, routes_forestieres_m_ha_<relief>,
@@ -101,14 +103,14 @@ export function mesurer(zones: Zone[], troncons: Troncon[], placesDeDepot: numbe
 export function fourchettesB5(reperes: ReperesB5, p: ParametresB5): Record<string, Fourchette> {
   const autour = (cible: number, ecart: number): Fourchette => ({ min: cible - ecart, max: cible + ecart });
   const fourchettes: Record<string, Fourchette> = { part_foret: autour(reperes.partForet, p.ecartPartsPoints) };
-  for (const statut of STATUTS) fourchettes[`propriete_${statut}`] = autour(reperes.proprietes[statut], p.ecartPartsPoints);
+  // D-0279 point 5 : la forêt soumise à PSG et la taille des propriétés privées sont
+  // mesurées, pas imposées ; elles découlent des archétypes.
+  for (const statut of STATUTS_CIBLES) fourchettes[`propriete_${statut}`] = autour(reperes.proprietes[statut], p.ecartPartsPoints);
   for (const relief of RELIEFS) {
     const f = p.routesForestieresMHa[relief];
     if (f !== undefined) fourchettes[`routes_forestieres_m_ha_${relief}`] = { ...f };
   }
   fourchettes.ha_de_foret_par_place_de_depot = { ...p.haDeForetParPlaceDeDepot };
-  // D-0240 B8 : contrôle de la taille des propriétés, avec l'écart de G1.
-  fourchettes.proprietaires_prives_sous_4ha = autour(reperes.partProprietairesPrivesSous4Ha, p.ecartPartsPoints);
   for (const [type, part] of Object.entries(reperes.partsDesTypes)) fourchettes[`type_${type}`] = autour(part, p.ecartTypesPoints);
   return fourchettes;
 }
@@ -211,4 +213,57 @@ export function genererCale<B>(
   throw new Error(
     `calage échoué : aucun bassin dans les tolérances en ${essaisMax} essais (D-0197 C9, D-0219 G6) ; manquées : ${[...manquees].join(', ')}`,
   );
+}
+
+// D-0279 point 6 : beaucoup de très petites propriétés, peu de grandes. La loi exacte
+// n'est pas fixée ; on prend la plus simple loi décroissante sur une fourchette, uniforme
+// sur le logarithme : autant de propriétés de 4 à 8 ha que de 8 à 16 ha.
+export function tirerSurfaceDePropriete(minHa: number, maxHa: number, tirage: number): number {
+  if (!(minHa > 0 && maxHa >= minHa)) throw new RangeError(`fourchette de surface refusée : ${minHa} à ${maxHa} ha`);
+  if (!(tirage >= 0 && tirage < 1)) throw new RangeError(`tirage refusé : ${tirage}`);
+  const surface = minHa * exponentielle(tirage * logarithme(maxHa / minHa));
+  return Math.min(maxHa, Math.max(minHa, surface));
+}
+
+// D-0280 : autant de scieries à l'hectare de forêt que dans la région.
+export function scieriesBotsDuBassin(entreprisesDeLaRegion: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number): number {
+  if (!(surfaceForestiereRegionHa > 0)) throw new RangeError(`surface forestière de la région refusée : ${surfaceForestiereRegionHa}`);
+  return Math.round((entreprisesDeLaRegion * surfaceForestiereBassinHa) / surfaceForestiereRegionHa);
+}
+
+// D-0278, D-0279 : les régions que le joueur peut choisir, un bassin par région.
+export function regionsJouables(parametres: Parametres): string[] {
+  return [...(lireValeur(parametres, 'regions_jouables') as string[])];
+}
+
+// D-0188 S3 : bornes de surface d'une unité A1 et d'une propriété A2, en ha. Le fichier
+// de paramètres ne les nomme pas ; l'appelant les donne.
+export type BornesDArchetypes = ParametresB5['bornesArchetypes'];
+
+// D-0279 point 4 : tolérances du banc B5 lues dans le fichier de paramètres.
+export function tolerancesDepuis(parametres: Parametres, bornesArchetypes: BornesDArchetypes): ParametresB5 {
+  const t = lireTable(parametres, 'tolerances_b5');
+  const lire = (cle: string) => valeurDeLaTable(t, cle, 'tolerances_b5');
+  const desserte = lireValeur(parametres, 'densite_desserte_m_ha') as Record<string, { routes: [number, number] }>;
+  // Calcul en centièmes, pour tomber juste sur les bornes décidées (50 ha + 10 % = 55 ha).
+  const elargissement = lire('desserte_elargissement') * POINTS_PAR_UNITE;
+  const elargir = ([min, max]: number[]): Fourchette => ({
+    min: (min * (POINTS_PAR_UNITE - elargissement)) / POINTS_PAR_UNITE,
+    max: (max * (POINTS_PAR_UNITE + elargissement)) / POINTS_PAR_UNITE,
+  });
+  if (lire('ecart_moyenne_a3_a4') !== lire('ecart_mediane_public')) {
+    throw new Error('paramètre « tolerances_b5 » : le banc attend le même écart pour A3-A4 et pour la forêt publique');
+  }
+  return {
+    ecartPartsPoints: lire('parts_points') / POINTS_PAR_UNITE,
+    ecartTypesPoints: lire('types_points') / POINTS_PAR_UNITE,
+    routesForestieresMHa: { plaine: elargir(desserte.plaine.routes), montagne: elargir(desserte.montagne.routes) },
+    haDeForetParPlaceDeDepot: elargir(lireListe(parametres, 'surface_par_place_depot_ha')),
+    toleranceDecilesCadastre: lireNombre(parametres, 'tolerance_deciles_cadastre'),
+    uniteHa: { min: lire('unite_min_ha'), max: lire('unite_max_ha') },
+    bornesArchetypes,
+    moyenneA3A4Ha: lire('moyenne_a3_a4_ha'),
+    medianeAmenagementPublicHa: lire('mediane_amenagement_public_ha'),
+    ecartRelatifSurfaces: lire('ecart_moyenne_a3_a4'),
+  };
 }

@@ -10,7 +10,10 @@ import type { ParametresDuGenerateur } from './parametres';
 import type { Tireur } from './tirage';
 
 const PASSES_MAX = 10; // technique : quelques passes suffisent à ne plus laisser de bosquet
-const ECHELLES = [16, 8, 4]; // tailles des mailles du bruit, en cellules, de la plus large à la plus fine
+// Chaque échelle du bruit a une maille deux fois plus fine que la précédente. Le relief
+// s'arrête à trois ; la forêt descend jusqu'à la cellule, pour faire aussi les petits bois.
+const ECHELLES_DU_RELIEF = 3;
+const PERSISTANCE_DU_RELIEF = 0.5;
 const ALTITUDE_MAX_M = 1500; // affichage seulement : les règles lisent la classe de relief, pas l'altitude
 const RELIEFS_DU_BAS_VERS_LE_HAUT: Relief[] = ['plaine', 'colline', 'montagne'];
 
@@ -36,13 +39,14 @@ function bruit(largeur: number, hauteur: number, maille: number, tireur: Tireur)
   return valeurs;
 }
 
-function bruitMultiEchelle(largeur: number, hauteur: number, tireur: Tireur): number[] {
+function bruitMultiEchelle(largeur: number, hauteur: number, mailleMax: number, nombreDEchelles: number, persistance: number, tireur: Tireur): number[] {
   const total = new Array<number>(largeur * hauteur).fill(0);
   let poids = 1;
-  for (const maille of ECHELLES) {
+  for (let echelle = 0; echelle < nombreDEchelles; echelle++) {
+    const maille = Math.max(1, Math.round(mailleMax / 2 ** echelle));
     const b = bruit(largeur, hauteur, maille, tireur);
     for (let i = 0; i < total.length; i++) total[i] += poids * b[i];
-    poids /= 2;
+    poids *= persistance;
   }
   return total;
 }
@@ -62,7 +66,7 @@ function poserParRang<T>(ordre: number[], parts: [T, number][], cible: T[]): voi
 export function genererTerritoire(p: ParametresDuGenerateur, tireur: Tireur): Grille {
   const { largeurCellules: largeur, hauteurCellules: hauteur } = p;
   const n = largeur * hauteur;
-  const hauteurRelative = bruitMultiEchelle(largeur, hauteur, tireur);
+  const hauteurRelative = bruitMultiEchelle(largeur, hauteur, p.mailleReliefM / p.pasM, ECHELLES_DU_RELIEF, PERSISTANCE_DU_RELIEF, tireur);
   const plusBasses = ordreDecroissant(hauteurRelative.map((h) => -h));
 
   const relief = new Array<Relief>(n).fill('plaine');
@@ -72,7 +76,9 @@ export function genererTerritoire(p: ParametresDuGenerateur, tireur: Tireur): Gr
 
   // La forêt prend les cellules au meilleur attrait : relief marqué, plus un bruit qui
   // la regroupe en massifs. Les autres occupations se partagent le reste.
-  const bruitDeForet = bruitMultiEchelle(largeur, hauteur, tireur);
+  const mailleDeForet = p.bruitDeForet.mailleM / p.pasM;
+  const echellesDeForet = Math.max(1, Math.floor(Math.log2(mailleDeForet)) + 1);
+  const bruitDeForet = bruitMultiEchelle(largeur, hauteur, mailleDeForet, echellesDeForet, p.bruitDeForet.persistance, tireur);
   const attrait = bruitDeForet.map((b, i) => b + p.attraitDeLaForetSelonLeRelief[relief[i]]);
   const occupation = new Array<Occupation>(n).fill('agricole');
   const ordreForet = ordreDecroissant(attrait);
@@ -92,10 +98,16 @@ export function genererTerritoire(p: ParametresDuGenerateur, tireur: Tireur): Gr
   const plaines = reste.slice(nEau, reste.length - nLande);
   // Villes et zones d'activité : en paquets autour de centres tirés en plaine.
   const centres = Array.from({ length: Math.max(1, p.nombreDeVilles) }, () => tireur.choisir(plaines.slice(0, Math.max(1, Math.floor(plaines.length / 2)))));
-  const distanceAuCentre = (i: number) =>
-    Math.min(...centres.map((c) => Math.abs((c % largeur) - (i % largeur)) + Math.abs(Math.floor(c / largeur) - Math.floor(i / largeur))));
-  const distances = new Map(plaines.map((i) => [i, distanceAuCentre(i)]));
-  const parProximite = [...plaines].sort((a, b) => distances.get(a)! - distances.get(b)! || a - b);
+  const distances = new Float64Array(n);
+  for (const i of plaines) {
+    let plusProche = Infinity;
+    for (const c of centres) {
+      const d = Math.abs((c % largeur) - (i % largeur)) + Math.abs(Math.floor(c / largeur) - Math.floor(i / largeur));
+      if (d < plusProche) plusProche = d;
+    }
+    distances[i] = plusProche;
+  }
+  const parProximite = [...plaines].sort((a, b) => distances[a] - distances[b] || a - b);
   parProximite.slice(0, nUrbain).forEach((i) => (occupation[i] = 'urbain'));
   parProximite.slice(nUrbain, nUrbain + nActivite).forEach((i) => (occupation[i] = 'activite'));
   reste.slice(reste.length - nLande).forEach((i) => (occupation[i] = 'lande'));

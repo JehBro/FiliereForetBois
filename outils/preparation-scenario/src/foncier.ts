@@ -6,7 +6,8 @@
 // gestion, qui regroupent des parcelles entières d'une même propriété. Une unité porte
 // un type de peuplement tiré selon son relief (D-0197 C7).
 
-import { AUCUN, cellulesPourHa, composantes, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille, type Relief } from './grille';
+import { tirerSurfaceDePropriete } from '../../../noyau/src/preparation/calage';
+import { AUCUN, celluleGrossiere, cellulesFines, cellulesPourHa, composantes, morceauxConnexes, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille, type Relief } from './grille';
 import type { Archetype, Fourchette, ParametresDuGenerateur, StatutForet } from './parametres';
 import type { Tireur } from './tirage';
 
@@ -27,7 +28,7 @@ export interface Propriete {
 export interface Parcelle {
   id: number;
   propriete: number;
-  cellules: number[];
+  cellules: number[]; // cellules de la grille du cadastre, plus fine que celle du territoire
 }
 
 export interface Unite {
@@ -44,8 +45,7 @@ export interface Foncier {
   parcelles: Parcelle[];
   unites: Unite[];
   proprieteDeLaCellule: number[];
-  parcelleDeLaCellule: number[];
-  uniteDeLaCellule: number[];
+  grilleDuCadastre: { largeur: number; hauteur: number; pasM: number };
 }
 
 function tirerDans(f: Fourchette, tireur: Tireur): number {
@@ -54,7 +54,7 @@ function tirerDans(f: Fourchette, tireur: Tireur): number {
 
 // Fait croître une région depuis une cellule libre, de proche en proche, parmi les
 // cellules qui `peuvent` la rejoindre, jusqu'à `taille` cellules ou faute de place.
-function croitre(g: Grille, depart: number, taille: number, peut: (i: number) => boolean, prendre: (i: number) => void): number[] {
+function croitre(g: { largeur: number; hauteur: number }, depart: number, taille: number, peut: (i: number) => boolean, prendre: (i: number) => void): number[] {
   const region: number[] = [];
   const file = [depart];
   const vue = new Set([depart]);
@@ -73,11 +73,21 @@ function croitre(g: Grille, depart: number, taille: number, peut: (i: number) =>
   return region;
 }
 
-// Déciles réels → surface tirée : on interpole entre les déciles (et les bornes de la
-// distribution, prises au premier et au dernier décile prolongés), ce qui reproduit
-// les déciles du cadastre de référence par construction (D-0229 C2).
-export function surfaceSelonLesDeciles(deciles: number[], tirage: number): number {
-  const points = [deciles[0] / 2, ...deciles, deciles[deciles.length - 1] * 2];
+// Surface de la plus grande parcelle tirée : au-delà du dernier décile, la surface va en
+// ligne droite jusqu'à ce maximum, choisi pour retrouver la surface moyenne réelle.
+export function maximumDuCadastre(deciles: number[], moyenneHa: number): number {
+  const points = [deciles[0] / 2, ...deciles];
+  let sommeDesTranches = 0;
+  for (let k = 1; k < points.length; k++) sommeDesTranches += (points[k - 1] + points[k]) / 2;
+  const derniere = moyenneHa * points.length - sommeDesTranches;
+  const dernierDecile = deciles[deciles.length - 1];
+  return Math.max(dernierDecile, 2 * derniere - dernierDecile);
+}
+
+// Déciles réels → surface tirée : on interpole entre les déciles et les deux bouts de la
+// distribution, ce qui reproduit les déciles du cadastre réel par construction (D-0229 C2).
+export function surfaceSelonLesDeciles(deciles: number[], maximumHa: number, tirage: number): number {
+  const points = [deciles[0] / 2, ...deciles, Math.max(maximumHa, deciles[deciles.length - 1])];
   const position = tirage * (points.length - 1);
   const bas = Math.floor(position);
   const haut = Math.min(bas + 1, points.length - 1);
@@ -115,16 +125,16 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
     const depart = tirerUneCelluleLibre();
     if (depart === null) return 0;
     const region = croitre(g, depart, taille, libre, (i) => (proprieteDeLaCellule[i] = pr.id));
-    pr.cellules.push(...region);
+    pr.cellules = pr.cellules.concat(region);
     return region.length;
   };
 
   // Forêt publique : la domaniale en grands blocs ; une forêt communale par ville.
-  const cible = (s: StatutForet) => Math.round(p.partsDesStatuts[s] * foret.length);
+  const cible = (s: 'domaniale' | 'communale') => Math.round(p.partsPubliques[s] * foret.length);
   for (const [statut, nombreDeForets] of [
     ['domaniale', 1],
     ['communale', Math.max(1, p.nombreDeVilles)],
-  ] as [StatutForet, number][]) {
+  ] as ['domaniale' | 'communale', number][]) {
     for (let k = 0; k < nombreDeForets; k++) {
       const pr = nouvellePropriete(statut, null);
       let manque = Math.round(cible(statut) / nombreDeForets);
@@ -142,7 +152,8 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
   for (const archetype of ARCHETYPES_DANS_L_ORDRE_DE_POSE) {
     let manque = Math.round(p.partsDesArchetypes[archetype] * privee);
     while (manque > 0) {
-      const surfaceHa = tirerDans(p.surfaceDesProprietesHa[archetype], tireur);
+      const { min, max } = p.surfaceDesProprietesHa[archetype];
+      const surfaceHa = tirerSurfaceDePropriete(min, max, tireur.uniforme()); // D-0279 point 6
       const taille = Math.min(manque, cellulesPourHa(g, surfaceHa));
       const morceaux = morceauxDe(archetype, surfaceHa, tireur);
       const pr = nouvellePropriete('privee_sans_psg', archetype);
@@ -155,7 +166,7 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
         if (pose === 0) break;
         if (archetype === 'A1' && pr.cellules.length < taille && essai < ESSAIS_SUPPLEMENTAIRES) {
           for (const i of pr.cellules) proprieteDeLaCellule[i] = AUCUN;
-          reserve.push(...pr.cellules);
+          for (const i of pr.cellules) reserve.push(i);
           pr.cellules = [];
         }
       }
@@ -176,15 +187,39 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
       : ((pr.cellules.length + cellules) * surfaceCelluleM2(g)) / M2_PAR_HA <= p.surfaceDesProprietesHa[pr.archetype].max;
   rattacherLesRestes(g, foret, proprieteDeLaCellule, proprietes, peutRecevoir);
   fondreLesMiettes(g, proprieteDeLaCellule, proprietes, cellulesPourHa(g, p.surfaceUniteHa.min), peutRecevoir);
+  classerParSurface(g, p, proprietes);
   // D-0198 K5 : au-delà du seuil, le PSG est obligatoire (surfaces finales, restes compris).
   for (const pr of proprietes) {
     if (pr.statut !== 'privee_sans_psg') continue;
     if ((pr.cellules.length * surfaceCelluleM2(g)) / M2_PAR_HA >= p.seuilPsgHa) pr.statut = 'privee_psg';
   }
 
-  const { parcelles, parcelleDeLaCellule } = decouperLeCadastre(g, p, proprietes, tireur);
-  const { unites, uniteDeLaCellule } = formerLesUnites(g, p, proprietes, parcelles, parcelleDeLaCellule, tireur);
-  return { massif, proprietes, parcelles, unites, proprieteDeLaCellule, parcelleDeLaCellule, uniteDeLaCellule };
+  const finesse = p.pasM / p.pasCadastreM;
+  const grilleDuCadastre = { largeur: g.largeur * finesse, hauteur: g.hauteur * finesse, pasM: p.pasCadastreM };
+  const parcelles: Parcelle[] = [];
+  const unites: Unite[] = [];
+  // Propriété par propriété : la grille fine n'est jamais tenue en entier en mémoire.
+  for (const pr of proprietes) {
+    const siennes = decouperLeCadastre(grilleDuCadastre, p, pr, cellulesFines(g, finesse, pr.cellules), tireur);
+    formerLesUnites(grilleDuCadastre, p, pr, siennes, tireur, parcelles, unites);
+  }
+  for (const u of unites) {
+    u.relief = reliefMajoritaire(g, finesse, u.parcelles.map((pa) => parcelles[pa]));
+    u.type = tireur.selonLesPoids(Object.entries(p.partsDesTypesSelonLeRelief[u.relief]));
+  }
+  return { massif, proprietes, parcelles, unites, proprieteDeLaCellule, grilleDuCadastre };
+}
+
+// D-0080 : l'archétype d'une propriété privée suit sa surface. Une propriété coincée
+// plus petite que prévu, ou grossie par des restes, prend la classe de sa surface finale.
+function classerParSurface(g: Grille, p: ParametresDuGenerateur, proprietes: Propriete[]): void {
+  for (const pr of proprietes) {
+    if (pr.archetype === null) continue;
+    const surfaceHa = (pr.cellules.length * surfaceCelluleM2(g)) / M2_PAR_HA;
+    if (surfaceHa <= p.surfaceDesProprietesHa.A1.max) pr.archetype = 'A1';
+    else if (surfaceHa <= p.surfaceDesProprietesHa.A2.max) pr.archetype = 'A2';
+    else if (pr.archetype !== 'A4') pr.archetype = 'A3';
+  }
 }
 
 // Parts de la surface d'une propriété privée dans chacun de ses morceaux.
@@ -225,7 +260,7 @@ function rattacherLesRestes(g: Grille, foret: number[], proprieteDeLaCellule: nu
     proprietes.push(pr);
     const estForet = new Set(restes);
     const region = croitre(g, restes[0], Number.MAX_SAFE_INTEGER, (i) => proprieteDeLaCellule[i] === AUCUN && estForet.has(i), (i) => (proprieteDeLaCellule[i] = pr.id));
-    pr.cellules.push(...region);
+    pr.cellules = region;
     restes = restes.filter((i) => proprieteDeLaCellule[i] === AUCUN);
     sansPlafond = false;
   }
@@ -236,11 +271,8 @@ function rattacherLesRestes(g: Grille, foret: number[], proprieteDeLaCellule: nu
 // garde son propriétaire.
 function fondreLesMiettes(g: Grille, proprieteDeLaCellule: number[], proprietes: Propriete[], tailleMin: number, peutRecevoir: PeutRecevoir): void {
   for (const pr of proprietes) {
-    const siennes = new Set(pr.cellules);
-    const { numero, tailles } = composantes(g, (i) => siennes.has(i));
-    tailles.forEach((taille, morceau) => {
-      if (taille >= tailleMin) return;
-      const cellules = pr.cellules.filter((i) => numero[i] === morceau);
+    for (const cellules of morceauxConnexes(g, pr.cellules)) {
+      if (cellules.length >= tailleMin) continue;
       const limite = new Map<number, number>();
       for (const i of cellules) {
         for (const v of voisines(g, i)) {
@@ -248,14 +280,17 @@ function fondreLesMiettes(g: Grille, proprieteDeLaCellule: number[], proprietes:
           if (autre !== AUCUN && autre !== pr.id) limite.set(autre, (limite.get(autre) ?? 0) + 1);
         }
       }
-      const hotes = [...limite.entries()].filter(([autre]) => peutRecevoir(proprietes[autre], cellules.length));
-      if (hotes.length === 0) return;
+      if (limite.size === 0) continue;
+      // Toutes les voisines sont à leur plafond : la mieux placée reçoit quand même, et
+      // change de classe s'il le faut (classerParSurface).
+      const sousPlafond = [...limite.entries()].filter(([autre]) => peutRecevoir(proprietes[autre], cellules.length));
+      const hotes = sousPlafond.length > 0 ? sousPlafond : [...limite.entries()];
       const hote = hotes.sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
       for (const i of cellules) proprieteDeLaCellule[i] = hote;
-      proprietes[hote].cellules.push(...cellules);
+      proprietes[hote].cellules = proprietes[hote].cellules.concat(cellules);
       const retirees = new Set(cellules);
       pr.cellules = pr.cellules.filter((i) => !retirees.has(i));
-    });
+    }
   }
   // Une propriété vidée disparaît ; les identifiants sont renumérotés dans l'ordre.
   const gardees = proprietes.filter((pr) => pr.cellules.length > 0);
@@ -266,139 +301,126 @@ function fondreLesMiettes(g: Grille, proprieteDeLaCellule: number[], proprietes:
   proprietes.splice(0, proprietes.length, ...gardees);
 }
 
+type GrilleDuCadastre = Foncier['grilleDuCadastre'];
+
+// Parcelles d'une seule propriété, numérotées à partir de zéro, avec leurs voisines.
+interface CadastreDUnePropriete {
+  cellules: number[][];
+  voisines: number[][];
+}
+
 // D-0229 C2 : en forêt privée, surfaces tirées dans la distribution du cadastre réel.
 // D-0198 K1 : en forêt publique, de grandes parcelles, à la taille des parcelles
 // d'aménagement (D-0188 S4).
-function decouperLeCadastre(g: Grille, p: ParametresDuGenerateur, proprietes: Propriete[], tireur: Tireur) {
-  const parcelleDeLaCellule = new Array<number>(g.largeur * g.hauteur).fill(AUCUN);
-  const parcelles: Parcelle[] = [];
-  for (const pr of proprietes) {
-    const dansLaPropriete = new Set(pr.cellules);
-    const libre = (i: number) => dansLaPropriete.has(i) && parcelleDeLaCellule[i] === AUCUN;
-    const siennes: { parcelle: Parcelle; prevue: number }[] = [];
-    for (const depart of [...pr.cellules].sort((a, b) => a - b)) {
-      if (!libre(depart)) continue;
-      const surfaceHa =
-        pr.archetype === null ? tirerDans(p.surfaceAmenagementPublicHa, tireur) : surfaceSelonLesDeciles(p.decilesCadastreHa, tireur.uniforme());
-      const id = parcelles.length;
-      const prevue = cellulesPourHa(g, surfaceHa);
-      const cellules = croitre(g, depart, prevue, libre, (i) => (parcelleDeLaCellule[i] = id));
-      const parcelle = { id, propriete: pr.id, cellules };
-      parcelles.push(parcelle);
-      siennes.push({ parcelle, prevue });
-    }
-    fondreLesChutes(g, siennes, parcelleDeLaCellule);
+function decouperLeCadastre(g: GrilleDuCadastre, p: ParametresDuGenerateur, pr: Propriete, cellules: number[], tireur: Tireur): CadastreDUnePropriete {
+  const parcelleDeLaCellule = new Map<number, number>(cellules.map((i) => [i, AUCUN]));
+  const libre = (i: number) => parcelleDeLaCellule.get(i) === AUCUN;
+  const maximumHa = maximumDuCadastre(p.decilesCadastreHa, p.moyenneCadastreHa);
+  const parcelles: number[][] = [];
+  const prevues: number[] = [];
+  for (const depart of cellules) {
+    if (!libre(depart)) continue;
+    const surfaceHa =
+      pr.archetype === null ? tirerDans(p.surfaceAmenagementPublicHa, tireur) : surfaceSelonLesDeciles(p.decilesCadastreHa, maximumHa, tireur.uniforme());
+    const id = parcelles.length;
+    prevues.push(cellulesPourHa(g, surfaceHa));
+    parcelles.push(croitre(g, depart, prevues[id], libre, (i) => parcelleDeLaCellule.set(i, id)));
   }
-  // Les parcelles vidées par la fusion disparaissent ; les identifiants sont renumérotés.
-  const gardees = parcelles.filter((pa) => pa.cellules.length > 0);
+  fondreLesChutes(g, parcelles, prevues, parcelleDeLaCellule);
+
+  // Les parcelles vidées par la fusion disparaissent ; les autres sont renumérotées.
+  const gardees = parcelles.filter((pa) => pa.length > 0);
   gardees.forEach((pa, k) => {
-    pa.id = k;
-    for (const i of pa.cellules) parcelleDeLaCellule[i] = k;
+    for (const i of pa) parcelleDeLaCellule.set(i, k);
   });
-  return { parcelles: gardees, parcelleDeLaCellule };
+  return { cellules: gardees, voisines: gardees.map((pa, k) => parcellesAutour(g, pa, k, parcelleDeLaCellule)) };
+}
+
+// Autres parcelles de la même propriété qui touchent celle-ci, dans l'ordre des numéros.
+function parcellesAutour(g: GrilleDuCadastre, cellules: number[], id: number, parcelleDeLaCellule: Map<number, number>): number[] {
+  const autour = new Set<number>();
+  for (const i of cellules) {
+    for (const v of voisines(g, i)) {
+      const autre = parcelleDeLaCellule.get(v);
+      if (autre !== undefined && autre !== id) autour.add(autre);
+    }
+  }
+  return [...autour].sort((a, b) => a - b);
 }
 
 // Une parcelle coincée entre ses voisines n'atteint pas la surface tirée : c'est une
 // chute de découpe, pas une parcelle du cadastre. Si elle n'a pas la moitié de sa
 // surface prévue, elle rejoint la plus petite parcelle voisine de la même propriété,
 // pour ne pas fausser la distribution des surfaces (D-0229 C2).
-function fondreLesChutes(g: Grille, siennes: { parcelle: Parcelle; prevue: number }[], parcelleDeLaCellule: number[]): void {
-  const parId = new Map(siennes.map((s) => [s.parcelle.id, s.parcelle]));
-  for (const { parcelle, prevue } of siennes) {
-    if (parcelle.cellules.length === 0 || 2 * parcelle.cellules.length >= prevue) continue;
-    const voisinesDeLaPropriete = new Set<number>();
-    for (const i of parcelle.cellules) {
-      for (const v of voisines(g, i)) {
-        const autre = parcelleDeLaCellule[v];
-        if (autre !== parcelle.id && parId.has(autre) && parId.get(autre)!.cellules.length > 0) voisinesDeLaPropriete.add(autre);
-      }
+function fondreLesChutes(g: GrilleDuCadastre, parcelles: number[][], prevues: number[], parcelleDeLaCellule: Map<number, number>): void {
+  parcelles.forEach((cellules, id) => {
+    if (2 * cellules.length >= prevues[id]) return;
+    const autour = parcellesAutour(g, cellules, id, parcelleDeLaCellule);
+    if (autour.length === 0) return;
+    const hote = autour.reduce((petite, v) => (parcelles[v].length < parcelles[petite].length ? v : petite));
+    for (const i of cellules) {
+      parcelleDeLaCellule.set(i, hote);
+      parcelles[hote].push(i);
     }
-    if (voisinesDeLaPropriete.size === 0) continue;
-    const hote = [...voisinesDeLaPropriete].map((id) => parId.get(id)!).sort((a, b) => a.cellules.length - b.cellules.length || a.id - b.id)[0];
-    for (const i of parcelle.cellules) parcelleDeLaCellule[i] = hote.id;
-    hote.cellules.push(...parcelle.cellules);
-    parcelle.cellules = [];
-  }
+    parcelles[id] = [];
+  });
 }
 
 // Une unité regroupe des parcelles entières et voisines d'une même propriété, jusqu'à
 // une surface tirée entre les bornes de D-0188 S2. Une unité plus petite que le
 // minimum est fondue dans une unité voisine de la même propriété quand il y en a une.
+// Ajoute les parcelles et les unités de la propriété à celles du bassin.
 function formerLesUnites(
-  g: Grille,
+  g: GrilleDuCadastre,
   p: ParametresDuGenerateur,
-  proprietes: Propriete[],
-  parcelles: Parcelle[],
-  parcelleDeLaCellule: number[],
+  pr: Propriete,
+  cadastre: CadastreDUnePropriete,
   tireur: Tireur,
-) {
-  const uniteDeLaCellule = new Array<number>(g.largeur * g.hauteur).fill(AUCUN);
-  const uniteDeLaParcelle = new Array<number>(parcelles.length).fill(AUCUN);
-  const unites: Unite[] = [];
-  const haDe = (cellules: number) => (cellules * surfaceCelluleM2(g)) / M2_PAR_HA;
-  const parcellesVoisines = (pa: Parcelle) => {
-    const ids = new Set<number>();
-    for (const i of pa.cellules) for (const v of voisines(g, i)) if (parcelleDeLaCellule[v] !== AUCUN && parcelleDeLaCellule[v] !== pa.id) ids.add(parcelleDeLaCellule[v]);
-    return [...ids].sort((a, b) => a - b);
-  };
-
-  const parcellesParPropriete: Parcelle[][] = proprietes.map(() => []);
-  for (const pa of parcelles) parcellesParPropriete[pa.propriete].push(pa);
-  for (const pr of proprietes) {
-    for (const premiere of parcellesParPropriete[pr.id]) {
-      if (uniteDeLaParcelle[premiere.id] !== AUCUN) continue;
-      const cibleHa = pr.archetype === null ? tirerDans(p.surfaceAmenagementPublicHa, tireur) : tirerDans(p.surfaceUniteHa, tireur);
-      const id = unites.length;
-      const membres: number[] = [];
-      let cellules = 0;
-      const file = [premiere.id];
-      for (let tete = 0; tete < file.length; tete++) {
-        const pa = parcelles[file[tete]];
-        if (uniteDeLaParcelle[pa.id] !== AUCUN || pa.propriete !== pr.id) continue;
-        if (membres.length > 0 && haDe(cellules + pa.cellules.length) > Math.min(cibleHa, p.surfaceUniteHa.max)) continue;
-        uniteDeLaParcelle[pa.id] = id;
-        membres.push(pa.id);
-        cellules += pa.cellules.length;
-        file.push(...parcellesVoisines(pa));
-      }
-      unites.push({ id, propriete: pr.id, parcelles: membres, type: '', relief: 'plaine' });
-    }
-  }
-  fondreLesPetitesUnites(unites, parcelles, uniteDeLaParcelle, haDe, p.surfaceUniteHa, parcellesVoisines);
-
-  const restantes = unites.filter((u) => u.parcelles.length > 0);
-  restantes.forEach((u, k) => {
-    u.id = k;
-    for (const pa of u.parcelles) for (const i of parcelles[pa].cellules) uniteDeLaCellule[i] = k;
-    u.relief = reliefMajoritaire(g, u.parcelles.flatMap((pa) => parcelles[pa].cellules));
-    const parts = p.partsDesTypesSelonLeRelief[u.relief];
-    u.type = tireur.selonLesPoids(Object.entries(parts));
-  });
-  return { unites: restantes, uniteDeLaCellule };
-}
-
-function fondreLesPetitesUnites(
-  unites: Unite[],
   parcelles: Parcelle[],
-  uniteDeLaParcelle: number[],
-  haDe: (cellules: number) => number,
-  bornes: Fourchette,
-  parcellesVoisines: (pa: Parcelle) => number[],
+  unites: Unite[],
 ): void {
-  const surface = (u: Unite) => haDe(u.parcelles.reduce((s, pa) => s + parcelles[pa].cellules.length, 0));
-  for (const u of unites) {
-    if (u.parcelles.length === 0 || surface(u) >= bornes.min) continue;
-    const voisines = u.parcelles.flatMap((pa) => parcellesVoisines(parcelles[pa])).map((pa) => uniteDeLaParcelle[pa]);
-    const hote = voisines.map((id) => unites[id]).find((v) => v !== undefined && v.id !== u.id && v.propriete === u.propriete && v.parcelles.length > 0);
-    if (hote === undefined) continue;
-    for (const pa of u.parcelles) uniteDeLaParcelle[pa] = hote.id;
-    hote.parcelles.push(...u.parcelles);
-    u.parcelles = [];
+  const haDe = (cellules: number) => (cellules * surfaceCelluleM2(g)) / M2_PAR_HA;
+  const uniteDeLaParcelle = cadastre.cellules.map(() => AUCUN);
+  const groupes: { parcelles: number[]; cellules: number }[] = [];
+  cadastre.cellules.forEach((_, premiere) => {
+    if (uniteDeLaParcelle[premiere] !== AUCUN) return;
+    const cibleHa = tirerDans(pr.archetype === null ? p.surfaceAmenagementPublicHa : p.surfaceUniteHa, tireur);
+    const groupe = { parcelles: [] as number[], cellules: 0 };
+    const file = [premiere];
+    for (let tete = 0; tete < file.length; tete++) {
+      const pa = file[tete];
+      if (uniteDeLaParcelle[pa] !== AUCUN) continue;
+      const cellules = cadastre.cellules[pa].length;
+      if (groupe.parcelles.length > 0 && haDe(groupe.cellules + cellules) > cibleHa) continue;
+      uniteDeLaParcelle[pa] = groupes.length;
+      groupe.parcelles.push(pa);
+      groupe.cellules += cellules;
+      for (const v of cadastre.voisines[pa]) if (uniteDeLaParcelle[v] === AUCUN) file.push(v);
+    }
+    groupes.push(groupe);
+  });
+
+  groupes.forEach((groupe, id) => {
+    if (haDe(groupe.cellules) >= p.surfaceUniteHa.min) return;
+    const autour = groupe.parcelles.flatMap((pa) => cadastre.voisines[pa]).map((pa) => uniteDeLaParcelle[pa]).filter((u) => u !== id);
+    if (autour.length === 0) return;
+    const hote = autour.reduce((petite, u) => (groupes[u].cellules < groupes[petite].cellules ? u : petite));
+    for (const pa of groupe.parcelles) uniteDeLaParcelle[pa] = hote;
+    groupes[hote].parcelles.push(...groupe.parcelles);
+    groupes[hote].cellules += groupe.cellules;
+    groupes[id] = { parcelles: [], cellules: 0 };
+  });
+
+  const premiereParcelle = parcelles.length;
+  for (const cellules of cadastre.cellules) parcelles.push({ id: parcelles.length, propriete: pr.id, cellules });
+  for (const groupe of groupes) {
+    if (groupe.parcelles.length === 0) continue;
+    unites.push({ id: unites.length, propriete: pr.id, parcelles: groupe.parcelles.map((pa) => premiereParcelle + pa), type: '', relief: 'plaine' });
   }
 }
 
-function reliefMajoritaire(g: Grille, cellules: number[]): Relief {
+function reliefMajoritaire(g: Grille, finesse: number, parcelles: Parcelle[]): Relief {
   const compte: Record<Relief, number> = { plaine: 0, colline: 0, montagne: 0 };
-  for (const i of cellules) compte[g.relief[i]]++;
+  for (const pa of parcelles) for (const i of pa.cellules) compte[g.relief[celluleGrossiere(g, finesse, i)]]++;
   return (['montagne', 'colline', 'plaine'] as Relief[]).reduce((m, r) => (compte[r] > compte[m] ? r : m), 'plaine');
 }

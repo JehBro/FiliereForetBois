@@ -18,8 +18,8 @@ import {
   type Zone,
 } from '../../../noyau/src/preparation/calage';
 import type { Troncon } from '../../../noyau/src/geographie/reseau';
-import { contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
-import { genererFoncier, type Foncier } from './foncier';
+import { celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
+import { genererFoncier, type Foncier, type Unite } from './foncier';
 import { verifierParametres, type ParametresDuGenerateur } from './parametres';
 import { genererReseau, type Reseau } from './reseau';
 import { genererTerritoire } from './territoire';
@@ -29,6 +29,7 @@ const VERSION_DU_FORMAT = '1';
 const METRES_PAR_KM = 1000;
 const SEUIL_PETIT_PROPRIETAIRE_HA = 4; // D-0229 C3, D-0240 B8 : propriétaires privés sous 4 ha
 
+const TYPES_DE_PEUPLEMENT = ['1', '2', '3', '4', '5', '6', '7']; // D-0003, D-0107, D-0095
 const PASSES_DE_CORRECTION = 3; // technique : la correction converge en deux ou trois passes
 
 export interface BassinGenere {
@@ -47,7 +48,7 @@ export function genererBassin(p: ParametresDuGenerateur, graine: number): Bassin
   return { graine, grille, foncier, reseau };
 }
 
-function haDe(g: Grille, cellules: number): number {
+function haDe(g: { pasM: number }, cellules: number): number {
   return (cellules * surfaceCelluleM2(g)) / M2_PAR_HA;
 }
 
@@ -77,7 +78,8 @@ export function statistiquesDuBassin(b: BassinGenere): Statistiques {
   if (privees.length > 0) {
     s.proprietaires_prives_sous_4ha = privees.filter((pr) => haDe(grille, pr.cellules.length) < SEUIL_PETIT_PROPRIETAIRE_HA).length / privees.length;
   }
-  const surfaceDesUnites = new Map<string, number>();
+  // Un type rare peut manquer dans un bassin : sa part vaut alors 0, elle n'est pas inconnue.
+  const surfaceDesUnites = new Map<string, number>(TYPES_DE_PEUPLEMENT.map((type) => [type, 0]));
   let total = 0;
   for (const u of foncier.unites) {
     const cellules = u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0);
@@ -91,14 +93,16 @@ export function statistiquesDuBassin(b: BassinGenere): Statistiques {
 export function surfacesDuBassin(b: BassinGenere): SurfacesDuBassin {
   const { foncier, grille: g } = b;
   const ha = (cellules: number[]) => haDe(g, cellules.length);
+  const haDUneParcelle = (pa: number) => haDe(foncier.grilleDuCadastre, foncier.parcelles[pa].cellules.length);
+  const haDUneUnite = (u: Unite) => haDe(foncier.grilleDuCadastre, u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0));
   const publique = (pr: number) => foncier.proprietes[pr].archetype === null;
   const parArchetype: SurfacesDuBassin['proprietesParArchetype'] = { A1: [], A2: [], A3: [], A4: [] };
   for (const pr of foncier.proprietes) if (pr.archetype !== null) parArchetype[pr.archetype].push(ha(pr.cellules));
   return {
-    parcellesCadastralesHa: foncier.parcelles.filter((pa) => !publique(pa.propriete)).map((pa) => ha(pa.cellules)),
-    unitesHa: foncier.unites.map((u) => haDe(g, u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0))),
+    parcellesCadastralesHa: foncier.parcelles.filter((pa) => !publique(pa.propriete)).map((pa) => haDUneParcelle(pa.id)),
+    unitesHa: foncier.unites.map(haDUneUnite),
     proprietesParArchetype: parArchetype,
-    parcellesAmenagementPubliquesHa: foncier.unites.filter((u) => publique(u.propriete)).map((u) => haDe(g, u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0))),
+    parcellesAmenagementPubliquesHa: foncier.unites.filter((u) => publique(u.propriete)).map(haDUneUnite),
   };
 }
 
@@ -175,6 +179,7 @@ function zonesDessinees(g: Grille): { type: string; polygone: [number, number][]
 // entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
 export function paquetDuBassin(b: BassinGenere): PaquetDeBassin {
   const { grille: g, foncier, reseau } = b;
+  const gc = foncier.grilleDuCadastre;
   const altitudesM: number[][] = [];
   for (let y = 0; y < g.hauteur; y++) altitudesM.push(g.altitudesM.slice(y * g.largeur, (y + 1) * g.largeur));
   return {
@@ -193,14 +198,14 @@ export function paquetDuBassin(b: BassinGenere): PaquetDeBassin {
     },
     cadastre: foncier.parcelles.map((pa) => ({
       id: `p-${pa.id}`,
-      section: `m-${foncier.massif[pa.cellules[0]]}`,
-      surfaceM2: pa.cellules.length * surfaceCelluleM2(g),
-      polygone: contour(g, pa.cellules),
+      section: `m-${foncier.massif[celluleGrossiere(g, g.pasM / gc.pasM, pa.cellules[0])]}`,
+      surfaceM2: pa.cellules.length * surfaceCelluleM2(gc),
+      polygone: contour(gc, pa.cellules),
       propriete: `pr-${pa.propriete}`,
     })),
     unites: foncier.unites.map((u) => ({
       id: `u-${u.id}`,
-      parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(g) })),
+      parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(gc) })),
       type: u.type,
     })),
     acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}` })),

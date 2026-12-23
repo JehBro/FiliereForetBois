@@ -80,6 +80,21 @@ export function composantes(g: { largeur: number; hauteur: number }, retenue: (i
   return { numero, tailles };
 }
 
+// Morceaux connexes d'une liste de cellules, sans parcourir toute la grille.
+export function morceauxConnexes(g: { largeur: number; hauteur: number }, cellules: number[]): number[][] {
+  const restantes = new Set(cellules);
+  const morceaux: number[][] = [];
+  for (const depart of cellules) {
+    if (!restantes.delete(depart)) continue;
+    const morceau = [depart];
+    for (let t = 0; t < morceau.length; t++) {
+      for (const v of voisines(g, morceau[t])) if (restantes.delete(v)) morceau.push(v);
+    }
+    morceaux.push(morceau);
+  }
+  return morceaux;
+}
+
 // Rang de chaque cellule selon un score (le plus haut d'abord), à égalité la plus
 // petite cellule d'abord : sert à atteindre des parts exactes par seuils de rang.
 export function ordreDecroissant(scores: number[]): number[] {
@@ -136,6 +151,23 @@ function simplifier(anneau: [number, number][]): [number, number][] {
     const b = anneau[(k + 1) % anneau.length];
     return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
   });
+}
+
+// Grille plus fine sur le même territoire : chaque cellule y devient un carré de k × k cellules.
+export function cellulesFines(g: { largeur: number }, k: number, cellules: number[]): number[] {
+  const largeurFine = g.largeur * k;
+  const fines: number[] = [];
+  for (const i of cellules) {
+    const { x, y } = coordonnees(g, i);
+    for (let dy = 0; dy < k; dy++) for (let dx = 0; dx < k; dx++) fines.push((y * k + dy) * largeurFine + x * k + dx);
+  }
+  return fines;
+}
+
+// Cellule de la grille du territoire qui contient une cellule fine.
+export function celluleGrossiere(g: { largeur: number }, k: number, fine: number): number {
+  const largeurFine = g.largeur * k;
+  return Math.floor(Math.floor(fine / largeurFine) / k) * g.largeur + Math.floor((fine % largeurFine) / k);
 }
 
 export const M2_PAR_HA = 10_000; // conversion d'unités
