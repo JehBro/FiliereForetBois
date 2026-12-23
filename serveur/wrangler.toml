@@ -6,6 +6,13 @@ compatibility_date = "2026-12-01"
 # node:crypto (empreinte SHA-256 et aléa des jetons, en appel direct).
 compatibility_flags = ["nodejs_compat"]
 
+# Le client, assemblé par « npm run construire » dans client/. Seul /api/ passe par le Worker ;
+# toute autre adresse sans fichier (/connexion) rend la page du jeu.
+[assets]
+directory = "../client/dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
 [[durable_objects.bindings]]
 name = "COMPTES"
 class_name = "Comptes"

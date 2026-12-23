@@ -1,0 +1,103 @@
+/* Charte visuelle (D-0275) : tons naturels doux, fond clair, pas de mode sombre.
+   Les contrastes de ces couleurs sont vérifiés par src/dessin/contraste.test.ts. */
+:root {
+  --fond: #edf1e6;
+  --surface: #fbfcf8;
+  --encre: #1d2a22;
+  --encre-douce: #4a5a4f;
+  --foret: #2c5a3c;
+  --foret-sombre: #1f4430;
+  --sur-foret: #ffffff;
+  --contour: #7a8a7c;
+  --refus: #a33f00;
+  --lointain: #cfdbc6;
+  --sol: #a9c09b;
+  --arbres: #4d7a55;
+  --arrondi: 0.5rem;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fond);
+  color: var(--encre);
+  font-family: 'Atkinson Hyperlegible', sans-serif;
+  line-height: 1.5;
+}
+
+/* Les tailles sont en rem : les trois tailles de texte (D-0274) agrandissent tout l'écran. */
+h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+h1:focus {
+  outline: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--encre);
+  outline-offset: 3px;
+}
+
+.icone {
+  display: inline-flex;
+}
+
+.icone svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.invisible {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.bouton {
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  border-radius: var(--arrondi);
+  background: var(--foret);
+  color: var(--sur-foret);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.bouton:hover {
+  background: var(--foret-sombre);
+}
+
+.bouton-retour {
+  padding: 0.75rem 0;
+  border: 0;
+  background: none;
+  color: var(--foret);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.message {
+  margin: 0;
+  color: var(--refus);
+  font-weight: 700;
+}
+
+.message:empty {
+  display: none;
+}

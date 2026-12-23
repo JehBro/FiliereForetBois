@@ -151,13 +151,9 @@ export function inscrire(
 ): Resultat {
   if (!conditionsAcceptees) throw new ErreurDeCompte('conditions_non_acceptees');
   const adresse = normaliserAdresse(email);
-  const nom = pseudonyme.trim();
-  if (nom === '' || nom.length > LONGUEUR_MAX_PSEUDONYME) throw new ErreurDeCompte('pseudonyme_invalide');
   if (compteParAdresse(etat, adresse) !== null) throw new ErreurDeCompte('adresse_prise');
-  if (Object.values(etat.comptes).some((c) => c.pseudonyme?.toLowerCase() === nom.toLowerCase())) {
-    throw new ErreurDeCompte('pseudonyme_pris');
-  }
   const id = `compte-${etat.prochainNumero}`;
+  const nom = pseudonymeLibre(etat, id, pseudonyme);
   const compte: Compte = {
     id,
     email: adresse,
@@ -173,6 +169,20 @@ export function inscrire(
   const avecCompte = { ...etat, comptes: { ...etat.comptes, [id]: compte }, prochainNumero: etat.prochainNumero + 1 };
   const { etat: nouvelEtat, jeton } = creerLien(avecCompte, { compte: id, motif: 'activation', expireLe: maintenant + p.dureeValiditeLienMs });
   return { etat: nouvelEtat, reponse: REPONSE_INSCRIPTION, envois: [{ a: adresse, jeton, motif: 'activation' }] };
+}
+
+// D-0074, U-0011 : le pseudonyme se change librement, tant qu'il reste unique.
+export function changerDePseudonyme(etat: EtatComptes, compte: IdCompte, pseudonyme: string): EtatComptes {
+  return remplacerCompte(etat, { ...lireCompte(etat, compte), pseudonyme: pseudonymeLibre(etat, compte, pseudonyme) });
+}
+
+// Rend le pseudonyme nettoyé, ou refuse s'il est vide, trop long ou porté par un autre compte.
+function pseudonymeLibre(etat: EtatComptes, compte: IdCompte, pseudonyme: string): string {
+  const nom = pseudonyme.trim();
+  if (nom === '' || nom.length > LONGUEUR_MAX_PSEUDONYME) throw new ErreurDeCompte('pseudonyme_invalide');
+  const dejaPris = Object.values(etat.comptes).some((c) => c.id !== compte && c.pseudonyme?.toLowerCase() === nom.toLowerCase());
+  if (dejaPris) throw new ErreurDeCompte('pseudonyme_pris');
+  return nom;
 }
 
 // U-0006 : rien ne part vers une adresse inconnue, un compte supprimé ou suspendu,

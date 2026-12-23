@@ -5,9 +5,17 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
+    "construire": "node construire.mjs",
+    "test": "vitest run",
     "verifier-types": "tsc --noEmit"
   },
+  "dependencies": {
+    "@fontsource/atkinson-hyperlegible": "^5.3.1",
+    "lucide-static": "^1.96.0"
+  },
   "devDependencies": {
-    "typescript": "^5.6.0"
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
   }
 }
