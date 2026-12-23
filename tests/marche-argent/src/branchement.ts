@@ -62,6 +62,11 @@ export const Marche: ModuleMarche = {
   lotPublicAdmis: ventes.lotPublicAdmis,
   // Le jeu compte en jours depuis le début de la partie ; le contrat attend des dates réelles.
   dateDeLaSeance: (annee, mois) => enIso(joursDuMois(annee, mois).find((d) => ventes.estLeJourDeLaSeance(d.getUTCDate(), (d.getUTCDay() + 6) % 7))!),
+  lotRetire: ventes.lotRetire,
+  moisDeRepresentation: (retrait) => {
+    const date = new Date(Date.parse(retrait));
+    return enIso(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + ventes.moisAvantRepresentation, 1)));
+  },
   dateDePublicationDuCatalogue: (seance) => enIso(new Date(Date.parse(seance) - ventes.joursDePublication * MS_PAR_JOUR)),
 };
 

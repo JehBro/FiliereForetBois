@@ -1,0 +1,68 @@
+// Tests du développeur : ce que la carte lit dans le fond de carte (V1, D-0264).
+
+import { describe, expect, it } from 'vitest';
+import type { FondDeCarte, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
+import { Bassin, CALQUES_DE_COULEUR, couleursDesCalques, dateEnClair, deplier } from './bassin';
+
+const unite = (type: string, publique: boolean, surfaceHa: number): UniteDuFond => ({
+  type, publique, surfaceHa, desserte: 'piste', stade: 'perchis', taillis: false, tigesHa: 800, arbres: { pins: 100 },
+});
+
+// Quatre cellules sur trois lignes : deux parcelles en haut, un champ en bas.
+const FOND: FondDeCarte = {
+  region: 'essai', pasM: 10, largeur: 4, hauteur: 3,
+  relief: { pasCellules: 2, largeur: 2, hauteur: 2, altitudesM: [0, 100, 200, 300] },
+  occupations: ['foret', 'agricole'], occupation: [0, 8, 1, 4],
+  unite: [1, 2, 2, 2, 1, 2, 2, 2, 0, 4], massif: [1, 8, 0, 4], typeDuMassif: ['4'],
+  unites: [unite('1', true, 3), unite('4', false, 12)],
+  routes: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
+};
+const bassin = new Bassin(FOND, new Set([1]));
+
+describe('le bassin de la carte', () => {
+  it('un point de la carte donne sa parcelle, ou rien hors forêt et hors carte', () => {
+    expect([bassin.uniteEn(5, 5), bassin.uniteEn(25, 15), bassin.uniteEn(5, 25), bassin.uniteEn(-1, 5)]).toEqual([0, 1, null, null]);
+    expect(bassin.occupationEn(5, 25)).toBe('Champs et prés');
+  });
+
+  it('de loin, un massif prend la couleur de son type principal ; de près, chaque parcelle a la sienne', () => {
+    expect(bassin.couleurDeLaCellule(0, 'type', 'bassin')).toBe(bassin.couleurDeLaCellule(3, 'type', 'bassin'));
+    expect(bassin.couleurDeLaCellule(0, 'type', 'massif')).not.toBe(bassin.couleurDeLaCellule(3, 'type', 'massif'));
+  });
+
+  it('la légende ne montre que ce qui est sur la carte, et mes parcelles à part', () => {
+    expect(bassin.legende('type').map((l) => l.libelle)).toEqual(['Chênes', 'Résineux de plantation', 'Champs et prés']);
+    expect(bassin.legende('propriete').map((l) => l.libelle)).toEqual(['Mes parcelles', 'Forêt publique', 'Champs et prés']);
+  });
+
+  it('deux couleurs d\'un même calque ne sont jamais identiques', () => {
+    for (const { id } of CALQUES_DE_COULEUR) {
+      const couleurs = couleursDesCalques(id);
+      expect(new Set(couleurs).size).toBe(couleurs.length);
+    }
+  });
+
+  it('plusieurs parcelles : surfaces additionnées, la plus étendue d\'abord (D-0264 point 7)', () => {
+    expect(bassin.selection([0, 1])).toEqual({
+      nombre: 2, surfaceHa: 15,
+      parType: [{ libelle: 'Résineux de plantation', surfaceHa: 12 }, { libelle: 'Chênes', surfaceHa: 3 }],
+    });
+  });
+
+  it('les limites suivent les côtés des cellules entre deux parcelles', () => {
+    expect(bassin.limites()).toHaveLength(4 * (2 + 4));
+    expect(bassin.limites(new Set([0]))).toHaveLength(4 * (2 + 2));
+  });
+
+  it('le relief est lu sur les mêmes triangles que le dessin', () => {
+    expect([bassin.altitudeEn(0, 0), bassin.altitudeEn(10, 0), bassin.altitudeEn(10, 10)].map(Math.round)).toEqual([0, 50, 150]);
+  });
+
+  it('un fond de carte incomplet est refusé', () => {
+    expect(() => deplier([1, 3], 4)).toThrow(/illisible/);
+  });
+
+  it('la date s\'écrit en toutes lettres', () => {
+    expect(dateEnClair({ annee: 2, mois: 8, jourDuMois: 1 })).toBe('1er août, année 2');
+  });
+});

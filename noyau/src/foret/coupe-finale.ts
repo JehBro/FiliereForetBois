@@ -5,20 +5,14 @@ import { lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 export type GroupeDePlantation = 'pin_maritime' | 'autres_resineux' | 'peuplier' | 'feuillus';
 
 export interface ClasseDeDiametre {
-  diametreCm: number; // au centre de la classe
+  diametreCm: number; // celui de la classe
   volume: number;
 }
 
-const DEMI_CLASSE_CM = 5; // constante : classes de 10 cm, D-0180
-// Les classes de l'IGN reprises par D-0180 portent un nom rond : « 50 » va de 47,5 à 57,5 cm.
-const DECALAGE_DU_NOM_CM = 2.5; // constante : écart entre le nom et le bas de la classe
-
-export function centreDeLaClasseCm(borneBasseCm: number): number {
-  return borneBasseCm + DEMI_CLASSE_CM;
-}
-
-export function centreDeLaClasseNommee(nomCm: number): number {
-  return centreDeLaClasseCm(nomCm - DECALAGE_DU_NOM_CM);
+// D-0292 P8 : une classe de 10 cm porte le nom de son centre (« 50 » va de 45 à 55 cm) ; la
+// dernière, ouverte, compte pour diametre_classe_ouverte_cm.
+export function diametreDeLaClasseCm(nomCm: number, ouverte: boolean, diametreClasseOuverteCm: number): number {
+  return ouverte ? diametreClasseOuverteCm : nomCm;
 }
 
 // P2 : diamètre moyen pondéré par le volume.

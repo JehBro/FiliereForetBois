@@ -83,3 +83,15 @@ describe('voyage avec son propre camion [D-0259]', () => {
     expect(Transport.coutDuVoyageCamionPropre(1, 2, A_200_KM, TARIF_D0242, 0.67)).toBe(69_345);
   });
 });
+
+describe('voyages d’un camion par jour [D-0289 P1]', () => {
+  it('9 h / (aller-retour à 50 km/h + 1,5 h), arrondi vers le bas', () => {
+    expect(Transport.voyagesParJour(10)).toBe(4); // 9 / 1,9
+    expect(Transport.voyagesParJour(30)).toBe(3); // 9 / 2,7
+    expect(Transport.voyagesParJour(100)).toBe(1); // 9 / 5,5
+  });
+
+  it('au moins un voyage, même au-delà d’une journée de conduite', () => {
+    expect(Transport.voyagesParJour(200)).toBe(1); // 9 / 9,5
+  });
+});

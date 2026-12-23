@@ -1,6 +1,7 @@
 // Marché des forêts tenu par les bots (I-0061 §10, D-0061, D-0224).
 
 import { appliquerTaux, tauxEnDixMilliemes } from '../argent/argent';
+import { prixDeReference } from '../marche/forets';
 import { puissance } from '../calcul/fonctions';
 import { auCentime, type Tirage } from './moule';
 
@@ -55,10 +56,9 @@ export function valeurDAvenir(coupes: CoupeAVenir[], tauxActualisation: number, 
   return auCentime(somme);
 }
 
-// D-0224 V1 : fonds + le plus grand de la valeur de consommation et de la valeur d'avenir.
-export function estimation(prixFondsHa: number, surfaceHa: number, valeurDeConsommation: number, valeurDAvenirDuPeuplement: number): number {
-  return auCentime(prixFondsHa * surfaceHa) + Math.max(valeurDeConsommation, valeurDAvenirDuPeuplement);
-}
+// D-0290 P3 : un bot estime une forêt comme le prix de référence, avec la valeur de bois
+// qu'il a calculée (consommation ou avenir, D-0224 V1).
+export const estimation = prixDeReference;
 
 // D-0224 V2, V4 : l'acheteur paie au plus un prix tel que prix + droits + notaire = estimation.
 export function limiteAcheteur(estimationDeLaForet: number, p: ParametresMarcheDesForets): number {

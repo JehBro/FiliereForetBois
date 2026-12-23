@@ -3,8 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { Croissance } from './branchement';
 
 describe('Coupe finale au diamètre d’exploitabilité [D-0288 P2]', () => {
-  it('diamètre moyen pondéré par le volume : 100 m³ en 40 et 300 m³ en 50 → 52,5 cm', () => {
-    expect(Croissance.diametreMoyenPondere([{ borneBasseCm: 40, volumeM3: 100 }, { borneBasseCm: 50, volumeM3: 300 }])).toBeCloseTo(52.5, 9);
+  it('diamètre moyen pondéré par le volume, classes de 10 cm nommées par leur centre : 100 m³ en classe 40 et 300 m³ en classe 60 → 55 cm (D-0292 P8)', () => {
+    expect(Croissance.diametreMoyenPondere([{ classeCm: 40, volumeM3: 100 }, { classeCm: 60, volumeM3: 300 }])).toBeCloseTo(55, 9);
+  });
+
+  it('la classe ouverte « 70 et plus » compte pour 75 cm (D-0292 P8)', () => {
+    expect(Croissance.diametreMoyenPondere([{ classeCm: 70, classeOuverte: true, volumeM3: 100 }])).toBeCloseTo(75, 9);
   });
 
   it('exploitable dès que le diamètre atteint celui de l’essence (chêne 55 cm), pas avant', () => {

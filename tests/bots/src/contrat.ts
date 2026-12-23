@@ -748,6 +748,8 @@ export interface ModuleScenarios {
   /** M3 : environ six mois de récolte normale du bassin. */
   volumeBrule(recolteAnnuelleDuBassinM3: number): number;
   sc1(surfaceJoueurHa: number): FichierDeScenario;
+  /** D-0291 : dans SC1, une scierie bot stocke sous arrosage si la perte par dégradation évitée dépasse le coût de l'aire. */
+  scierieBotArrose(perteParDegradationEvitee: Centimes, coutDeLAireArrosee: Centimes): boolean;
   sc2(consommationAnnuelleM3: number): FichierScolytes;
   /** D-0216 P2 : parc, contrats, trésorerie et commandes de départ, tirés de la consommation. */
   departDeLaScierieSc2(fichier: FichierScolytes, prixGrumesM3: Centimes, rendementSciage: number): DepartDeLaScierieSc2;
@@ -806,8 +808,12 @@ export interface ModuleMarcheDesForetsBot {
   peutAcheterUneForet(archetype: ArchetypeProprietaire | 'scierie' | 'autre', integre: boolean): boolean;
   /** Valeur d'avenir : coupes du traitement par défaut actualisées ; en irrégulier, sur 30 ans seulement (D-0224 V1). */
   valeurDAvenir(coupes: CoupeAVenir[], tauxActualisation: number, irregulier: boolean): Centimes;
-  /** Estimation = fonds (prix_fonds_ha × surface) + le plus grand de la valeur de consommation et de la valeur d'avenir (D-0224 V1). */
-  estimation(prixFondsHa: Centimes, surfaceHa: number, valeurDeConsommation: Centimes, valeurDAvenir: Centimes): Centimes;
+  /**
+   * Estimation (D-0290 P3, amende D-0224 V1) = surface × max(`plancher_sol_nu_ha`,
+   * `prix_fonds_ha` × valeur de son bois à l'hectare / valeur moyenne du bois du bassin à l'hectare) ; la valeur du bois ne s'ajoute plus.
+   * [CONTRAT PROPOSÉ] la valeur du bois reste celle que le bot calcule (consommation ou avenir, D-0224 V1).
+   */
+  estimation(prixFondsHa: Centimes, surfaceHa: number, valeurDuBoisHa: Centimes, valeurMoyenneDuBoisHaDuBassin: Centimes, plancherHa: Centimes): Centimes;
   /** Limite de l'acheteur : estimation diminuée des droits de mutation et des frais de notaire (D-0224 V2). */
   limiteAcheteur(estimation: Centimes, p: ParametresMarcheDesForets): Centimes;
   /** Ce que paie l'acheteur : prix + droits + notaire, proportionnels au prix (D-0224 V4). */
@@ -935,4 +941,16 @@ export interface ModuleDepartDuBassin {
   stockDeDepartDeLaScierie(consommationJournaliereM3: number, capaciteDuParcM3: number): { parcM3: number; bordDeRouteM3: number };
   /** P6 : une grande ligne au plus, puis moyennes et petites jusqu'à la consommation du bassin. */
   scieriesBotsDeDepart(consommationDuBassinM3: number, capaciteParTaille: Record<TailleDeScierie, number>): TailleDeScierie[];
+}
+
+/** Acheteurs d'industrie et d'énergie, prix extérieur du négociant (D-0290 P1, P2). [CONTRAT PROPOSÉ] forme. */
+export interface ModuleDebouchesExterieurs {
+  /** P1 : capacité annuelle d'un acheteur = part non sciable de la récolte de référence / 3 × (1 + `marge_capacite_acheteurs_industrie`). */
+  capaciteAcheteurIndustrie(volumeNonSciableDeReferenceM3: number, marge: number): number;
+  /** P1 : demande d'énergie × 1,3 d'octobre à mars, × 0,7 d'avril à septembre. */
+  facteurSaisonEnergie(mois: number): number;
+  /** P2 : prix extérieur = prix de référence, sauf chêne × `prime_export_chene` (1,25). */
+  prixExterieur(prixDeReference: Centimes, essence: string): Centimes;
+  /** P2 : le négociant achète quand le prix local tombe sous le prix extérieur moins le transport. */
+  negociantAchete(prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean;
 }

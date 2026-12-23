@@ -30,7 +30,10 @@ export interface EtatDeDepart {
   // sont dans geographie/station.ts (D-0284 P3 et P4).
   sol: { profondeurDm: number; gleyDm: number | null; pseudogleyDm: number | null };
   // penteMinPct : bas de la classe de pente de débusquage (0, 15, 30, 45, 60 ou 100 %).
-  terrain: { portance: number; asperite: number; penteMinPct?: number };
+  // expositionDegres : côté vers lequel descend la pente (0 au nord, 270 à l'ouest) ; null
+  // sur un terrain sans pente (D-0291).
+  // itineraire : débardage à moins de 200 m, 0 route, 1 piste, 2 à créer, 3 impossible.
+  terrain: { portance: number; asperite: number; itineraire?: number; penteMinPct?: number; expositionDegres?: number | null };
 }
 
 export interface PaquetDeBassin {
@@ -45,7 +48,16 @@ export interface PaquetDeBassin {
     usines?: string[];
   };
   cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
-  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string; propriete?: string; placeDeDepot?: string; depart?: EtatDeDepart }[];
+  unites: {
+    id: string;
+    parcelles: { parcelle: string; surfaceM2: number }[];
+    type: string;
+    propriete?: string;
+    placeDeDepot?: string;
+    distanceDebardageM?: number; // de l'unité à sa place de dépôt
+    enMontagne?: boolean;
+    depart?: EtatDeDepart;
+  }[];
   // archetype : A1 à A4 en forêt privée (D-0080), absent en forêt publique.
   acteurs: { id: string; nom: string; archetype?: string }[];
 }

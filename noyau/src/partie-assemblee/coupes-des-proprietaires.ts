@@ -1,0 +1,98 @@
+// Quand un propriétaire coupe, et comment il met son bois en vente.
+//
+// D-0184 (I-0061 §8) : A1 et A2 décident, puis l'unité est tirée au sort ; A3, A4 et les
+// forêts publiques suivent un plan. D-0289 P5 : les taux du fichier donnent l'écart entre
+// propriétaires ; le niveau est calé sur la récolte de référence du bassin.
+
+import { probabiliteMensuelleDeBase } from '../bots/coupes';
+import { versM3 } from '../foret/grandeurs';
+import type { EtatDeLaForet } from '../foret/module-croissance';
+import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { volumeAnnonce } from '../recolte/estimation';
+import { composer, coupePossible, volumeTotal } from './coupes';
+import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
+import type { Monde } from './monde';
+import { tirage, uniformePour } from './ordres';
+import type { Proprietaire } from './unites-du-monde';
+
+const MOIS_PAR_AN = 12; // constante : calendrier
+
+export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
+  const decideLuiMeme = ({ archetype }: Proprietaire) => archetype === 'A1' || archetype === 'A2';
+
+  // Chance de base, chaque mois, qu'il coupe : pour toute la forêt s'il décide lui-même,
+  // pour chaque unité s'il suit un plan.
+  function chanceDuMois(proprietaire: Proprietaire): number {
+    const { archetype } = proprietaire;
+    return decideLuiMeme(proprietaire)
+      ? probabiliteMensuelleDeBase(valeurDeLaTable(lireTable(p, 'taux_5_ans'), archetype, 'taux_5_ans'))
+      : probabiliteMensuelleDeBase(valeurDeLaTable(monde().valeurs.rythmeCoupeUnites, archetype, 'rythme_coupe_unites_5_ans'));
+  }
+
+  // Multiplicateur des chances de base, recalculé chaque année : l'offre attendue vaut
+  // alors la récolte de référence et sa marge.
+  function rythmeDeLAnnee(contexte: ContexteDePas): number {
+    const { unites } = contexte.lire<EtatDeLaForet>('croissance');
+    let offreAttendueM3 = 0;
+    for (const proprietaire of monde().proprietaires) {
+      const { unites: rangs } = proprietaire;
+      if (rangs.length === 0) continue;
+      const chanceParUnite = chanceDuMois(proprietaire) / (decideLuiMeme(proprietaire) ? rangs.length : 1);
+      for (const rang of rangs) {
+        const coupe = coupePossible(unites[rang], monde(), p);
+        if (coupe !== null) offreAttendueM3 += versM3(volumeTotal(composer(coupe.prelevement, unites[rang], monde()))) * chanceParUnite * MOIS_PAR_AN;
+      }
+    }
+    if (offreAttendueM3 === 0) return 1;
+    return (monde().recolteDeReferenceM3 * (1 + lireNombre(p, 'marge_offre_coupes'))) / offreAttendueM3;
+  }
+
+  function unitesACouper(proprietaire: Proprietaire, rythme: number, contexte: ContexteDePas): number[] {
+    const { unites, id } = proprietaire;
+    if (unites.length === 0) return [];
+    const chance = chanceDuMois(proprietaire) * rythme;
+    if (decideLuiMeme(proprietaire)) {
+      if (uniformePour(contexte, `coupe:${id}`) >= chance) return [];
+      return [unites[contexte.tirerEntierPourObjet(`unite:${id}`, 0, unites.length - 1)]];
+    }
+    return unites.filter((u) => uniformePour(contexte, `coupe:${id}:${u}`) < chance);
+  }
+
+  function mettreEnVente(rang: number, contexte: ContexteDePas): void {
+    const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
+    const { proprietaire, terrain, desserte } = monde().unites[rang];
+    const coupe = coupePossible(unite, monde(), p);
+    if (coupe === null) return;
+    const composants = composer(coupe.prelevement, unite, monde());
+    if (composants.length === 0) return;
+    const erreur = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
+    const annonce = Math.max(1, volumeAnnonce(volumeTotal(composants), erreur, tirage(contexte)));
+    const coutM3 = monde().recolte.coutAbattageDebardageM3(terrain, uniformePour(contexte, `chantier:${rang}`), desserte);
+    const enSeance = uniformePour(contexte, `canal:${rang}`) < monde().ventes.partVendueEnSeance(proprietaire.archetype);
+    const lot: Omit<LotSurPied, 'id' | 'enVenteDepuis' | 'seancesPassees'> = {
+      unite: rang,
+      vendeur: proprietaire.id,
+      ...coupe,
+      composants,
+      volumeAnnonce: annonce,
+      exploitationM3: Math.round(coutM3 * 100), // constante : centimes dans un euro
+      enSeance,
+      enGreAGre: !enSeance,
+    };
+    contexte.ordonner('marche', { type: 'creer_lot', lot });
+  }
+
+  // Chaque premier du mois : les lots retirés dont le délai est passé reviennent, puis
+  // chacun décide de ses nouvelles coupes.
+  function deciderLesCoupes(rythme: number, contexte: ContexteDePas): void {
+    const { lots, retires } = contexte.lire<EtatDuMarche>('marche');
+    for (const { unite, retourLe } of retires) if (retourLe <= contexte.jourDeJeu) mettreEnVente(unite, contexte);
+    const occupees = new Set([...lots, ...retires].map((l) => l.unite));
+    for (const proprietaire of monde().proprietaires) {
+      for (const rang of unitesACouper(proprietaire, rythme, contexte)) if (!occupees.has(rang)) mettreEnVente(rang, contexte);
+    }
+  }
+
+  return { rythmeDeLAnnee, deciderLesCoupes };
+}

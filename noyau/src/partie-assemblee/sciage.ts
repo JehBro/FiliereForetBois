@@ -3,6 +3,7 @@
 // D-0160 S2, D-0215 J3 : le plan se fait le mardi pour la semaine suivante, dans la limite
 // de la capacité. D-0243 : rendements en chaîne. Les sciages partent sur le marché national.
 
+import { appliquerTaux } from '../argent/argent';
 import { ecartEnCloche } from '../calcul/cloche';
 import { versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
@@ -82,6 +83,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     payerPlusTard(contexte, delai, { de: EXTERIEUR, vers: scierie.id, montant: Math.round(recette) });
     // D-0288 P7 : les acheteurs d'industrie prennent aussi les connexes.
     payerPlusTard(contexte, delai, { de: monde().industriels[scierie.rang % monde().industriels.length], vers: scierie.id, montant: Math.round(connexes) });
+    payerPlusTard(contexte, delai, { de: scierie.id, vers: EXTERIEUR, montant: appliquerTaux(Math.round(recette + connexes), monde().tauxCvo.scierie) });
     return voulu - reste;
   }
 

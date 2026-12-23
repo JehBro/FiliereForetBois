@@ -34,3 +34,14 @@ describe('Calendrier des séances [D-0288 P5]', () => {
     expect(Marche.dateDePublicationDuCatalogue('2027-04-06')).toBe('2027-03-07');
   });
 });
+
+describe('Lots invendus [D-0289 P5]', () => {
+  it('retiré après 3 séances sans vente', () => {
+    expect(Marche.lotRetire(2)).toBe(false);
+    expect(Marche.lotRetire(3)).toBe(true);
+  });
+
+  it('représenté 12 mois plus tard', () => {
+    expect(Marche.moisDeRepresentation('2027-04-01')).toBe('2028-04-01');
+  });
+});

@@ -94,10 +94,11 @@ describe('acheteurs du marché des forêts (I-0061 §10)', () => {
     expect(MarcheDesForetsBot.valeurDAvenir(coupes, 0.05, false)).toBeLessThan(MarcheDesForetsBot.valeurDAvenir(coupes, 0.03, false));
   });
 
-  it('estimation = fonds + le plus grand de la valeur de consommation et de la valeur d’avenir (D-0224 V1)', () => {
-    // 4 850 €/ha × 20 ha = 97 000 € de fonds.
-    expect(MarcheDesForetsBot.estimation(485_000, 20, 6_000_000, 3_720_470)).toBe(15_700_000);
-    expect(MarcheDesForetsBot.estimation(485_000, 20, 2_000_000, 3_720_470)).toBe(13_420_470);
+  it('estimation = fonds × (valeur de son bois / valeur moyenne du bassin), sans ajouter le bois (D-0290 P3)', () => {
+    // 4 850 €/ha × 6 000 / 4 000 = 7 275 €/ha × 20 ha = 145 500 €
+    expect(MarcheDesForetsBot.estimation(485_000, 20, 600_000, 400_000, 100_000)).toBe(14_550_000);
+    // plancher du sol nu : 1 000 €/ha × 20 ha
+    expect(MarcheDesForetsBot.estimation(485_000, 20, 50_000, 400_000, 100_000)).toBe(2_000_000);
   });
 
   it('limite de l’acheteur : un prix tel que prix + droits (5,8 %) + notaire (1 %) = estimation, soit 100 000 / 1,068 = 93 632,96 € (D-0224 V2, V4)', () => {

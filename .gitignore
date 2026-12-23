@@ -1,3 +1,4 @@
 node_modules/
 parametres/parametres-prives.json
 client/dist/
+client/cartes/

@@ -11,12 +11,18 @@ import { reglagesDeLaRegion } from './region';
 const lire = (nom: string) => JSON.parse(readFileSync(new URL(`../donnees/${nom}`, import.meta.url), 'utf8'));
 
 export function bassinDEssai(p: Parametres, region: string, surfaceHa: number): BassinDeLaPartie {
+  return bassinEtSonDessin(p, region, surfaceHa).pourLaPartie;
+}
+
+// Le même, avec ce qu'il faut pour en dessiner la carte.
+export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: number) {
   const techniques = { pasM: 36, pasCadastreM: 9, mailleReliefM: 3000 };
   const { generateur } = reglagesDeLaRegion(p, lire('types-ign.json'), lire('cadastre-massifs-ign.json'), region, techniques, surfaceHa);
   const bassin = genererBassin(generateur, 1);
   const etats = lire('etats-ign.json');
   const departs = etatsDeDepart(bassin, etats, p.valeurs.courbe_sur_pied as Record<string, CourbeParAge>, region);
-  return { paquet: paquetDuBassin(bassin, departs), region, qualites: etats.qualiteParEssence };
+  const pourLaPartie: BassinDeLaPartie = { paquet: paquetDuBassin(bassin, departs), region, qualites: etats.qualiteParEssence };
+  return { bassin, departs, pourLaPartie };
 }
 
 // Dix valeurs réelles sont privées et absentes du dépôt public. Là où elles manquent, comme

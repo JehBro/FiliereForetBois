@@ -18,7 +18,7 @@ export interface ModuleGrandeurs {
   versM3ParHa(volume: VolumeParHa): number;
 }
 
-/** Les 7 classes de diamètre de 10 cm : 10, 20, 30, 40, 50, 60, 70+ (D-0180, E113). */
+/** Les 7 classes de diamètre de 10 cm, nommées par leur centre : 10 (5 à 15 cm), 20, 30, 40, 50, 60, 70+ (dès 65 cm, compte pour 75) (D-0180, E113, D-0292 P8). */
 export const NOMBRE_DE_CLASSES = 7;
 
 /** Courbe `A × (1 − exp(−k × t))^c`, t = âge total en années (R03-05, D-0109). */
@@ -173,8 +173,11 @@ export interface ModuleCroissance {
   /** D-0287 P1 : dans une année, la parcelle perd la plus forte des deux mortalités (de fond, au plafond), pas leur somme. [CONTRAT PROPOSÉ] forme. */
   mortaliteRetenueDeLAnnee(mortaliteDeFondM3Ha: number, mortaliteAuPlafondM3Ha: number): number;
   // D-0288 P2, P3
-  /** Diamètre moyen pondéré par le volume : Σ(centre de classe × volume) / Σ volume. Classes de 10 cm, centre = borne basse + 5. [CONTRAT PROPOSÉ] */
-  diametreMoyenPondere(volumesParClasse: { borneBasseCm: number; volumeM3: number }[]): number;
+  /**
+   * Diamètre moyen pondéré par le volume : Σ(diamètre de la classe × volume) / Σ volume.
+   * Classes nommées par leur centre (D-0292 P8, comme l'IGN) ; la classe ouverte « 70 et plus » compte pour `diametre_classe_ouverte_cm` (75). [CONTRAT PROPOSÉ]
+   */
+  diametreMoyenPondere(volumesParClasse: { classeCm: number; classeOuverte?: boolean; volumeM3: number }[]): number;
   /** P2 : une unité régulière est exploitable quand ce diamètre atteint `diametre_exploitabilite_cm` de son essence ; le propriétaire décide ensuite. */
   exploitable(diametreMoyenCm: number, diametreDExploitabiliteCm: number): boolean;
   /** P2 : un taillis se coupe à `age_coupe_taillis_ans` (30). */
@@ -247,6 +250,8 @@ export interface ModuleAleas {
    * D-0248 P3 : part abattue selon la hauteur dominante : 0,05 sous le seuil (15 m en résineux, 20 m en feuillus),
    * 0,3 jusqu'à 25 m, 0,6 au-delà.
    */
+  /** D-0291 : facteur d'exposition : 1,3 si l'exposition va de 225 à 315° (ouest) ; 1 sinon ; une unité de plaine sans pente (null) n'a pas d'exposition. */
+  facteurExposition(expositionDegres: number | null): number;
   partSelonLaHauteur(hauteurDominanteM: number, groupe: 'resineux' | 'feuillus'): number;
   /** T3 : part abattue = part_abattue[hauteur] × sensibilite_vent[essence] × facteur_sol, au plus 1. */
   partAbattue(partSelonHauteur: number, sensibiliteVent: number, facteurSol: number): number;

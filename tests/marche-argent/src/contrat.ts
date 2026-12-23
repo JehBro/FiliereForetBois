@@ -151,6 +151,10 @@ export interface ModuleMarche {
   lotPublicAdmis(mois: number): boolean;
   /** P5 : catalogue publié 30 jours avant la séance (date ISO). */
   dateDePublicationDuCatalogue(dateDeSeance: string): string;
+  /** D-0289 P5 : un lot invendu après `seances_avant_retrait` (3) séances est retiré... */
+  lotRetire(seancesSansVente: number): boolean;
+  /** ... et représenté `delai_representation_mois` (12) mois plus tard (date ISO du premier jour du mois). */
+  moisDeRepresentation(moisDuRetrait: string): string;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -326,8 +330,12 @@ export interface ParametresGarderie {
 }
 
 export interface ModuleForets {
-  /** Prix de référence d'une forêt : valeur du fonds + valeur du peuplement (D-0061). */
-  prixDeReference(valeurDuFonds: Centimes, valeurDuPeuplement: Centimes): Centimes;
+  /**
+   * Prix de référence d'une forêt (D-0290 P3, amende D-0061 et R07-14) :
+   * surface × max(`plancher_sol_nu_ha`, `prix_fonds_ha` × valeur de son bois à l'hectare / valeur moyenne du bois du bassin à l'hectare).
+   * La valeur du bois ne s'ajoute plus.
+   */
+  prixDeReference(prixFondsHa: Centimes, surfaceHa: number, valeurDuBoisHa: Centimes, valeurMoyenneDuBoisHaDuBassin: Centimes, plancherHa: Centimes): Centimes;
   /** Prix payé : prix de référence majoré de `frais_acquisition_foret` (D-0163 J1). */
   prixDAchat(prixDeReference: Centimes, fraisAcquisition: number): Centimes;
   /** Droits de priorité sur une forêt de moins de 4 ha, l'État d'abord, lui seulement si le bien jouxte une forêt domaniale (D-0163 J1, S-0205). */

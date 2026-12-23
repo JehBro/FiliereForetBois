@@ -24,6 +24,7 @@ describe('Câble et desserte de départ [D-0288 P9]', () => {
   it('câble au-delà de 30 % de pente', () => {
     expect(Recolte.cableNecessaire(35)).toBe(true);
     expect(Recolte.cableNecessaire(25)).toBe(false);
+    expect(Recolte.cableNecessaire(30)).toBe(true); // la classe qui commence à 30 % compte comme « au-delà » (D-0292 P9)
   });
 
   it('route empierrée si facile, piste si moyenne, aucune au-delà', () => {

@@ -13,13 +13,14 @@ import * as jardinage from '../../../noyau/src/foret/jardinage';
 import * as transition from '../../../noyau/src/foret/transition';
 import * as boisMort from '../../../noyau/src/foret/bois-mort';
 import { creerAleas, parametresAleasDepuis } from '../../../noyau/src/foret/aleas';
+import { lireNombre } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Climat: ModuleClimat = climat;
 
 export const Croissance: ModuleCroissance = { ...croissance, ...eclaircie, ...jardinage, ...transition,
-  diametreMoyenPondere: (classes) => coupeFinale.diametreMoyen(classes.map((c) => ({ diametreCm: coupeFinale.centreDeLaClasseCm(c.borneBasseCm), volume: c.volumeM3 }))),
+  diametreMoyenPondere: (classes) => coupeFinale.diametreMoyen(classes.map((c) => ({ diametreCm: coupeFinale.diametreDeLaClasseCm(c.classeCm, c.classeOuverte === true, lireNombre(PARAMETRES_DU_JEU, 'diametre_classe_ouverte_cm')), volume: c.volumeM3 }))),
   exploitable: coupeFinale.exploitable,
   taillisACouper: coupeFinale.taillisACouper,
   ...coupeFinale.creerPlantation(PARAMETRES_DU_JEU),

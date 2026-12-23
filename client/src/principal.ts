@@ -1,10 +1,12 @@
 // Entrée du client : ouvre la session si l'adresse porte un lien, puis demande au serveur
 // quel écran montrer.
 
+import type { FondDeCarte } from '../../noyau/src/bassin/fond-de-carte';
 import { element } from './dessin/elements';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { appeler, RefusDuServeur } from './serveur';
-import { messageDeRefus, type PropositionDeDepart } from './vues/premier-lancement';
+import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
+import { messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
 
 const page = document.getElementById('jeu')!;
 
@@ -30,8 +32,7 @@ async function ouvrirLaSession(): Promise<void> {
 async function afficher(): Promise<void> {
   const { pseudonyme, proposition } = await appeler<{ pseudonyme: string; proposition: PropositionDeDepart | null }>('GET', '/api/depart');
   if (proposition === null) {
-    // V1, la carte du bassin, n'est pas encore dessinée.
-    avis('Votre partie a commencé', 'La carte de votre bassin n’est pas encore construite.');
+    await afficherLeBassin();
     return;
   }
   afficherPremierLancement(page, pseudonyme, proposition, {
@@ -42,6 +43,16 @@ async function afficher(): Promise<void> {
         await afficher();
       }),
   });
+}
+
+async function afficherLeBassin(): Promise<void> {
+  const { region, date } = await appeler<{ region: string; date: DateDeJeu }>('GET', '/api/partie');
+  const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
+  // La vue de la partie ne dit pas encore ce que le joueur possède.
+  const bassin = new Bassin(fond, new Set());
+  // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
+  const { afficherCarte } = await import('./dessin/carte');
+  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) });
 }
 
 function avis(titre: string, texte: string): void {

@@ -1,6 +1,6 @@
 // Canaux de vente des bots propriétaires et calendrier des séances (D-0288 P4 et P5).
 
-import { lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 
 export type Vendeur = 'A1' | 'A2' | 'A3' | 'A4' | 'publique';
 
@@ -15,6 +15,7 @@ const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 export function creerCalendrierDesVentes(parametres: Parametres) {
   const parts = lireTable(parametres, 'part_vente_en_seance');
   const seances = lireValeur(parametres, 'calendrier_seances') as CalendrierDuFichier;
+  const seancesAvantRetrait = lireNombre(parametres, 'seances_avant_retrait');
   const estUneGrandeSeance = (mois: number): boolean => seances.mois_des_grandes.includes(mois);
 
   return {
@@ -27,5 +28,8 @@ export function creerCalendrierDesVentes(parametres: Parametres) {
     estLeJourDeLaSeance: (jourDuMois: number, jourDeLaSemaine: number): boolean =>
       jourDuMois <= JOURS_PAR_SEMAINE && jourDeLaSemaine === seances.jour_de_la_semaine,
     joursDePublication: seances.publication_jours,
+    // D-0289 P5 : un lot que personne ne prend est retiré, puis représenté plus tard.
+    lotRetire: (seancesSansVente: number): boolean => seancesSansVente >= seancesAvantRetrait,
+    moisAvantRepresentation: lireNombre(parametres, 'delai_representation_mois'),
   };
 }

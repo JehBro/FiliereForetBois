@@ -4,23 +4,22 @@
 // §6 un acheteur pressé va voir les vendeurs, et le prix se négocie en peu d'échanges.
 
 import type { Centimes } from '../argent/argent';
-import { a1AccepteLaSollicitation, probabiliteMensuelleDeBase } from '../bots/coupes';
+import { a1AccepteLaSollicitation } from '../bots/coupes';
 import { disponible, peutAcheter } from '../bots/comptes';
 import { destinataires, peutRelancer, prendLInitiative } from '../bots/gre-a-gre';
 import { coutArretEvite, limiteProprietaire, limiteScierie, urgenceStock, urgenceTresorerie } from '../bots/limites';
 import { caractereALaCreation, espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
 import { choisirLots, offreSousPli } from '../bots/seance';
 import { versM3 } from '../foret/grandeurs';
-import type { EtatDeLaForet } from '../foret/module-croissance';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { volumeAnnonce } from '../recolte/estimation';
-import { estPremierJourDuMois } from '../temps/calendrier';
-import { composer, coupePossible, estimer, volumeTotal } from './coupes';
+import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
+import { estimer, volumeTotal } from './coupes';
+import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
-import { coutDuTrajet, type Monde, type Proprietaire, type Scierie } from './monde';
+import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { engagements, tirage, tresorerie, uniformePour } from './ordres';
 import type { EtatDeLExploitation } from './chantiers';
 import type { EtatDesStocks } from './stocks-et-transport';
@@ -28,6 +27,8 @@ import type { EtatDesStocks } from './stocks-et-transport';
 export interface EtatDesBots {
   // Jour du dernier échec, par « acheteur:lot » : on ne relance pas tout de suite.
   echecs: Record<string, number>;
+  // Multiplicateur des chances de coupe de l'année en cours ; null avant le premier calcul.
+  rythmeDesCoupes: number | null;
 }
 
 const JOURS_PAR_MEMOIRE = 7; // constante : jours d'une semaine
@@ -35,54 +36,7 @@ const JOURS_PAR_MEMOIRE = 7; // constante : jours d'une semaine
 export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const nombre = (nom: string) => lireNombre(p, nom);
 
-  // ---------------------------------------------------------------- propriétaires
-
-  // A1 et A2 : le propriétaire décide, puis l'unité est tirée au sort (D-0241 : lois
-  // uniformes). A3, A4 et forêts publiques suivent un plan : chaque unité a son rythme.
-  function unitesACouper(proprietaire: Proprietaire, contexte: ContexteDePas): number[] {
-    const { archetype, unites, id } = proprietaire;
-    if (unites.length === 0) return [];
-    if (archetype === 'A1' || archetype === 'A2') {
-      const taux = valeurDeLaTable(lireTable(p, 'taux_5_ans'), archetype, 'taux_5_ans');
-      if (uniformePour(contexte, `coupe:${id}`) >= probabiliteMensuelleDeBase(taux)) return [];
-      return [unites[contexte.tirerEntierPourObjet(`unite:${id}`, 0, unites.length - 1)]];
-    }
-    const chance = probabiliteMensuelleDeBase(valeurDeLaTable(monde().valeurs.rythmeCoupeUnites, archetype, 'rythme_coupe_unites_5_ans'));
-    return unites.filter((u) => uniformePour(contexte, `coupe:${id}:${u}`) < chance);
-  }
-
-  function mettreEnVente(rang: number, contexte: ContexteDePas): void {
-    const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
-    const { proprietaire, terrain } = monde().unites[rang];
-    const coupe = coupePossible(unite, monde(), p);
-    if (coupe === null) return;
-    const composants = composer(coupe.prelevement, unite, monde());
-    if (composants.length === 0) return;
-    const erreur = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
-    const annonce = Math.max(1, volumeAnnonce(volumeTotal(composants), erreur, tirage(contexte)));
-    const coutM3 = monde().recolte.coutAbattageDebardageM3(terrain, uniformePour(contexte, `chantier:${rang}`));
-    const enSeance = uniformePour(contexte, `canal:${rang}`) < monde().ventes.partVendueEnSeance(proprietaire.archetype);
-    const lot: Omit<LotSurPied, 'id' | 'enVenteDepuis'> = {
-      unite: rang,
-      vendeur: proprietaire.id,
-      ...coupe,
-      composants,
-      volumeAnnonce: annonce,
-      exploitationM3: Math.round(coutM3 * 100), // constante : centimes dans un euro
-      enSeance,
-      enGreAGre: !enSeance,
-    };
-    contexte.ordonner('marche', { type: 'creer_lot', lot });
-  }
-
-  function deciderLesCoupes(contexte: ContexteDePas): void {
-    const dejaEnVente = new Set(contexte.lire<EtatDuMarche>('marche').lots.map((l) => l.unite));
-    for (const proprietaire of monde().proprietaires) {
-      for (const rang of unitesACouper(proprietaire, contexte)) if (!dejaEnVente.has(rang)) mettreEnVente(rang, contexte);
-    }
-  }
-
-  // ---------------------------------------------------------------- acheteurs
+  const proprietaires = creerCoupesDesProprietaires(monde, p);
 
   // Valeur d'un m³ du lot une fois scié ou vendu à l'industrie, frais déduits.
   function valeurDuLotM3(lot: LotSurPied, scierie: Scierie | null): number {
@@ -268,17 +222,19 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     nom: 'bots',
     rythme: 'jour',
     etape: 'bots',
-    etatInitial: (): EtatDesBots => ({ echecs: {} }),
+    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const delai = nombre('delai_relance_jours');
       // Un échec plus vieux que le délai de relance ne sert plus à rien.
       const echecs = Object.fromEntries(Object.entries((etat as EtatDesBots).echecs).filter(([, jour]) => !peutRelancer(jour, jourDeJeu, delai)));
-      if (estPremierJourDuMois(jourDeJeu)) deciderLesCoupes(contexte);
+      let { rythmeDesCoupes } = etat as EtatDesBots;
+      if (rythmeDesCoupes === null || estPremierJourDeLAnnee(jourDeJeu)) rythmeDesCoupes = proprietaires.rythmeDeLAnnee(contexte);
+      if (estPremierJourDuMois(jourDeJeu)) proprietaires.deciderLesCoupes(rythmeDesCoupes, contexte);
       if (estJourDeSeance(jourDeJeu, monde(), p)) offrirEnSeance(contexte);
       for (const scierie of monde().scieries) prospecter(scierie, echecs, contexte);
       vendreALIndustrie(contexte);
-      return { echecs };
+      return { echecs, rythmeDesCoupes };
     },
   };
 }

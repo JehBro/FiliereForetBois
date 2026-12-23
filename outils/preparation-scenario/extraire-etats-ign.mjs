@@ -45,7 +45,11 @@ function essence(espar) {
   return /^5[4-9]/.test(espar) ? 'autres_pins' : 'autres_resineux';
 }
 
-const classeDeDiametre = (cm) => Math.min(CLASSES_CM.length - 1, Math.max(0, Math.floor((cm + 2.5) / 10) - 1));
+// D-0292 P8 : la classe porte le nom de son centre ; la classe 20 va de 15 à 25 cm.
+const classeDeDiametre = (cm) => Math.min(CLASSES_CM.length - 1, Math.max(0, Math.floor((cm + 5) / 10) - 1));
+// EXPO : azimut en grades de la plus grande pente. Secteurs de 45°, nommés par leur milieu ;
+// les limites d'un secteur tombent ainsi sur 225° et 315°, les bornes de l'ouest (D-0291).
+const secteurDExposition = (grades) => Math.floor(((Number(grades) * 0.9) % 360) / 45) * 45 + 22;
 const mediane = (valeurs) => quantile([...valeurs].sort((a, b) => a - b), 0.5);
 function quantile(triees, q) {
   const position = (triees.length - 1) * q;
@@ -84,14 +88,14 @@ if (!dossier || !sortie) {
 // 1. Une ligne par placette.
 const placettes = new Map();
 const pourLaQualite = new Set();
-await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'PORTANCE', 'ASPERITE'], (campagne, idp, visite, dep, pentexp, sver, portance, asperite) => {
+await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, pentexp, sver, portance, asperite, itineraire) => {
   if (visite !== '1') return;
   if (Number(campagne) <= DERNIERE_CAMPAGNE_AVEC_QUALITE) pourLaQualite.add(`${campagne}|${idp}`);
   if (Number(campagne) < PREMIERE_CAMPAGNE || !['2', '3', '4', '5', '6'].includes(sver)) return;
   const region = REGION.get(dep) ?? null; // hors des six régions : sert aux lois « france »
   placettes.set(`${campagne}|${idp}`, {
-    region, sver, portance, asperite, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
-    ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null,
+    region, sver, portance, asperite, itineraire, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
+    ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null, exposition: null,
   });
 });
 const qualite = {};
@@ -125,8 +129,10 @@ await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V'
     p.volumeDuGain += volume;
   }
 });
-await lire(join(dossier, 'ECOLOGIE.csv'), ['CAMPAGNE', 'IDP', 'PROF2', 'PGLEY', 'PPSEUDO'], (campagne, idp, prof2, pgley, ppseudo) => {
+await lire(join(dossier, 'ECOLOGIE.csv'), ['CAMPAGNE', 'IDP', 'PROF2', 'PGLEY', 'PPSEUDO', 'EXPO'], (campagne, idp, prof2, pgley, ppseudo, expo) => {
   const p = placettes.get(`${campagne}|${idp}`);
+  // Sans exposition relevée : terrain sans pente.
+  if (p !== undefined) p.exposition = expo === '' ? 'X' : secteurDExposition(expo);
   if (p !== undefined && prof2 !== '') p.sol = [prof2, pgley === '' ? 'X' : pgley, ppseudo === '' ? 'X' : ppseudo].join('|');
 });
 
@@ -265,19 +271,23 @@ for (const region of regions) {
   const relevesDuSol = {};
   const terrain = {};
   const penteMinPct = {};
+  const expositionDegres = {};
   for (const r of ['plaine', 'colline', 'montagne']) {
     const ps = retenues.filter((p) => p.region === region && p.relief === r);
     const sols = {};
     const terrains = {};
     const pentes = {};
+    const expositions = {};
     for (const p of ps) {
       if (p.sol !== null) ajouter(sols, p.sol);
       ajouter(pentes, p.penteMinPct);
-      if (['0', '1', '2'].includes(p.portance) && ['0', '1', '2'].includes(p.asperite)) ajouter(terrains, `${p.portance}|${p.asperite}`);
+      if (p.exposition !== null) ajouter(expositions, p.exposition);
+      if (['0', '1', '2'].includes(p.portance) && ['0', '1', '2'].includes(p.asperite) && ['0', '1', '2', '3'].includes(p.itineraire)) ajouter(terrains, `${p.portance}|${p.asperite}|${p.itineraire}`);
     }
     relevesDuSol[r] = sols;
     terrain[r] = terrains;
     penteMinPct[r] = pentes;
+    expositionDegres[r] = expositions;
   }
   sortieRegions[region] = {
     partIrreguliereDuType5: Number((irreguliersDuType5 / (irreguliersDuType5 + groupees[region]['5r'].length)).toFixed(3)),
@@ -285,6 +295,7 @@ for (const region of regions) {
     sol: relevesDuSol,
     terrain,
     penteMinPct,
+    expositionDegres,
   };
 }
 

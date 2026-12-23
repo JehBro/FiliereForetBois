@@ -1,6 +1,6 @@
 // Marché des forêts et joueur investisseur (D-0061, D-0163 J1 et J5).
 //
-// Prix de référence = fonds + peuplement ; le prix payé est majoré de
+// Le prix de référence suit la valeur du bois (D-0290) ; le prix payé est majoré de
 // `frais_acquisition_foret` ; la revente suit les mêmes règles, plus une décote.
 // Sous 4 ha, trois acteurs bots ont un droit de priorité, l'État en premier
 // lorsqu'il en a un (S-0205, code forestier).
@@ -19,8 +19,18 @@ const SURFACE_MAX_AVEC_PRIORITE_HA = 4; // constante : seuil légal (D-0163 J1, 
 const DELAI_ETAT_MOIS = 3; // constante : délai légal de l'État (D-0163 J1, S-0205)
 const DELAI_COMMUNE_ET_VOISINS_MOIS = 2; // constante : délai légal (D-0163 J1, S-0205)
 
-export function prixDeReference(valeurDuFonds: Centimes, valeurDuPeuplement: Centimes): Centimes {
-  return valeurDuFonds + valeurDuPeuplement;
+// D-0290 P3 : prix_fonds_ha est déjà le prix moyen de forêts entières. Une forêt vaut plus
+// ou moins selon son bois, comparé au bois moyen du bassin, et jamais moins que le sol nu.
+export function prixDeReference(
+  prixFondsHa: Centimes,
+  surfaceHa: number,
+  valeurDuBoisHa: Centimes,
+  valeurMoyenneDuBoisHaDuBassin: Centimes,
+  plancherHa: Centimes,
+): Centimes {
+  if (!(valeurMoyenneDuBoisHaDuBassin > 0)) throw new RangeError(`valeur moyenne du bois refusée : ${valeurMoyenneDuBoisHaDuBassin}`);
+  const prixHa = Math.max(plancherHa, (prixFondsHa * valeurDuBoisHa) / valeurMoyenneDuBoisHaDuBassin);
+  return Math.round(prixHa * surfaceHa);
 }
 
 export function prixDAchat(prixDeReference: Centimes, fraisAcquisition: number): Centimes {

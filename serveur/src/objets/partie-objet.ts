@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { creerHorloge, dateCible, noterRequete, type CommandeDeVitesse, type Horloge } from '../../../noyau/src/horloge/horloge';
 import { etatInitial, type EtatPartie, type ModuleDuNoyau } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre } from '../../../noyau/src/parametres/lecture';
+import { anneeAffichee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
 import type { Depart } from '../partie/depart';
@@ -84,7 +85,9 @@ export class Partie extends DurableObject<Env> {
     await this.ranger({ ...etat, partie, horloge, journalDesVitesses: [...etat.journalDesVitesses, ...commandes] });
     const termine = partie.jourCalcule === cible;
     if (!termine) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${partie.jourCalcule} sur ${cible}` });
-    return { ...reponseAuNavigateur(partie, acteur, noyau), dateCible: cible, termine };
+    const jour = partie.jourCalcule;
+    const date = { annee: anneeAffichee(jour, parametres), ...positionDansLAnnee(jour) };
+    return { ...reponseAuNavigateur(partie, acteur, noyau), region: etat.depart.region, date, dateCible: cible, termine };
   }
 
   // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).

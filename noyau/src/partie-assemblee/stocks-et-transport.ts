@@ -10,10 +10,10 @@ import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonn
 import { lireNombre, type Parametres } from '../parametres';
 import { parametresDeDegradation } from '../supply/degradation';
 import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDegradation } from '../supply/stocks';
-import { camionsDuJour, choisirLesEnlevements } from '../supply/transport';
+import { camionsDuJour, choisirLesEnlevements, voyagesParJour } from '../supply/transport';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { coutDuTrajet, profilHebdomadaire, type Monde, type Scierie } from './monde';
+import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { EXTERIEUR, payer, tirage } from './ordres';
 
 export interface LotDeBois extends LotEnStock {
@@ -107,13 +107,14 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       .map((l) => ({ id: l.id, jourAbattage: l.jourAbattage, distanceKm: 0 }));
     const factures = new Map<string, Centimes>();
     for (const id of choisirLesEnlevements(attente, 'plus_anciens', attente.length)) {
-      if (camions === 0) break;
+      if (camions <= 0) break;
       const lot = parId.get(id)!;
       const scierie = scieries.get(lot.proprietaire)!;
       const voyages = Math.ceil(versM3(lot.volume) / monde().essences[lot.essence].chargeCamionM3);
+      const joursDeCamion = voyages / voyagesParJour(enKm(scierie.distancesM[lot.unite]), monde().journeeDeCamion);
       // Un lot voyage entier (A-0003) : il attend s'il manque de la place ou des camions.
-      if (voyages > camions || lot.volume > place.get(scierie.id)!) continue;
-      camions -= voyages;
+      if (joursDeCamion > camions || lot.volume > place.get(scierie.id)!) continue;
+      camions -= joursDeCamion;
       place.set(scierie.id, place.get(scierie.id)! - lot.volume);
       parId.set(id, { ...lot, emplacement: { type: 'stock_entree', scierie: scierie.rang } });
       factures.set(scierie.id, (factures.get(scierie.id) ?? 0) + voyages * coutDuTrajet(monde(), scierie.distancesM[lot.unite]));

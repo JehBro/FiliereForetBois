@@ -1,0 +1,355 @@
+// La maquette du bassin : une scène 3D vue par une caméra sans perspective, à angle fixe
+// (D-0126). Elle dessine et dit ce qui est sous le pointeur ; elle ne décide de rien.
+//
+// Repère : x vers l'est, z vers le sud, y vers le haut, en mètres.
+
+import * as THREE from 'three';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import type { Bassin, CalqueDeCouleur } from '../vues/bassin';
+import { calquesVisibles, niveauDeZoom, type Calque, type NiveauDeZoom } from '../vues/carte';
+import { ForetDessinee } from './arbres';
+
+// Choix d'affichage, sans effet sur le jeu : largeurs de terrain, en mètres, où l'on change
+// de niveau de zoom (D-0195).
+const SEUILS = { bassinAuDelaDe: 16_000, massifAuDelaDe: 2_800 };
+const LARGEUR_VUE_MIN_M = 500;
+const EXAGERATION_DU_RELIEF = 1.6;
+const EPAISSEUR_DU_SOCLE_M = 600;
+const DIRECTION_DE_LA_CAMERA = new THREE.Vector3(-1, 1.05, 1).normalize();
+const RECUL_DE_LA_CAMERA_M = 200_000;
+const PAS_DES_ROUTES_M = 150; // une route est découpée pour suivre le relief
+
+const COULEUR_DU_SOCLE = '#c9bba0';
+const ROUTES: { sorte: string; calque: Calque; couleur: string; epaisseur: number }[] = [
+  { sorte: 'piste', calque: 'pistes', couleur: '#a07c4f', epaisseur: 1.2 },
+  { sorte: 'route_forestiere', calque: 'routes_forestieres', couleur: '#fff8e6', epaisseur: 2 },
+  { sorte: 'route_publique', calque: 'grandes_routes', couleur: '#5a5350', epaisseur: 2.2 },
+];
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export class SceneDeLaCarte {
+  private readonly rendu: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.OrthographicCamera();
+  private readonly texture: THREE.DataTexture;
+  private readonly foret: ForetDessinee;
+  private readonly parCalque = new Map<Calque, THREE.Object3D[]>();
+  private readonly traits: LineMaterial[] = [];
+  private contourDeLaSelection: LineSegments2 | null = null;
+  private centre: Point;
+  private largeurVueM: number;
+  private calque: CalqueDeCouleur = 'type';
+  private niveauPeint: NiveauDeZoom | null = null;
+  private imagePrevue = false;
+
+  constructor(
+    private readonly toile: HTMLCanvasElement,
+    private readonly bassin: Bassin,
+    // Appelé après chaque image : les étiquettes HTML suivent la carte.
+    private readonly apresLImage: () => void,
+  ) {
+    this.rendu = new THREE.WebGLRenderer({ canvas: toile, antialias: true, alpha: true });
+    this.rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.centre = { x: bassin.largeurM / 2, y: bassin.hauteurM / 2 };
+    this.largeurVueM = this.largeurVueMaxM();
+
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#cfc6b4', 1.9));
+    const soleil = new THREE.DirectionalLight('#fff4dc', 1.7);
+    soleil.position.set(0.7, 1, 0.5);
+    this.scene.add(soleil);
+
+    const { largeur, hauteur } = bassin.fond;
+    this.texture = new THREE.DataTexture(new Uint8Array(largeur * hauteur * 4), largeur, hauteur);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.magFilter = THREE.NearestFilter;
+    this.texture.minFilter = THREE.LinearMipmapLinearFilter;
+    this.texture.generateMipmaps = true;
+    this.scene.add(this.terrain(), this.socle());
+
+    for (const { sorte, calque, couleur, epaisseur } of ROUTES) this.ajouterDesTraits(calque, this.decouper(bassin.fond.routes[sorte] ?? []), couleur, epaisseur);
+    this.ajouterDesTraits('unites_de_gestion', bassin.limites(), '#34423a', 0.8);
+    // D-0264 point 4 : mes parcelles se reconnaissent à leur contour épais.
+    if (bassin.miennes.size > 0) this.ajouterDesTraits('massifs', bassin.limites(bassin.miennes), '#d55e00', 4);
+    this.ajouterLesPlacesDeDepot();
+
+    this.foret = new ForetDessinee(bassin, (x, y) => this.hauteurDuSol(x, y));
+    this.scene.add(this.foret.groupe);
+    this.redimensionner();
+  }
+
+  // ------------------------------------------------------------ construction
+
+  private hauteurDuSol(x: number, y: number): number {
+    return this.bassin.altitudeEn(x, y) * EXAGERATION_DU_RELIEF;
+  }
+
+  private terrain(): THREE.Mesh {
+    const { relief, pasM } = this.bassin.fond;
+    const pas = relief.pasCellules * pasM;
+    const positions: number[] = [];
+    const uv: number[] = [];
+    const triangles: number[] = [];
+    for (let j = 0; j < relief.hauteur; j++) {
+      for (let i = 0; i < relief.largeur; i++) {
+        positions.push(i * pas, relief.altitudesM[j * relief.largeur + i] * EXAGERATION_DU_RELIEF, j * pas);
+        uv.push((i * pas) / this.bassin.largeurM, (j * pas) / this.bassin.hauteurM);
+        if (i + 1 === relief.largeur || j + 1 === relief.hauteur) continue;
+        const a = j * relief.largeur + i;
+        const b = a + relief.largeur;
+        triangles.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometrie.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometrie.setIndex(triangles);
+    geometrie.computeVertexNormals();
+    // Le sol est poussé un peu en arrière : les traits posés dessus restent visibles.
+    return new THREE.Mesh(geometrie, new THREE.MeshLambertMaterial({ map: this.texture, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 }));
+  }
+
+  // Les flancs de la maquette, sur les deux côtés tournés vers le joueur.
+  private socle(): THREE.Mesh {
+    const { relief, pasM } = this.bassin.fond;
+    const pas = relief.pasCellules * pasM;
+    const { largeur, hauteur } = relief;
+    const bas = Math.min(...relief.altitudesM) * EXAGERATION_DU_RELIEF - EPAISSEUR_DU_SOCLE_M;
+    const sommets: number[] = [];
+    const flanc = (i1: number, j1: number, i2: number, j2: number) => {
+      const haut = (i: number, j: number) => relief.altitudesM[j * largeur + i] * EXAGERATION_DU_RELIEF;
+      const [a, b] = [[i1 * pas, j1 * pas], [i2 * pas, j2 * pas]];
+      sommets.push(a[0], haut(i1, j1), a[1], a[0], bas, a[1], b[0], haut(i2, j2), b[1]);
+      sommets.push(b[0], haut(i2, j2), b[1], a[0], bas, a[1], b[0], bas, b[1]);
+    };
+    for (let i = 0; i + 1 < largeur; i++) flanc(i, hauteur - 1, i + 1, hauteur - 1);
+    for (let j = 0; j + 1 < hauteur; j++) flanc(0, j, 0, j + 1);
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(sommets, 3));
+    geometrie.computeVertexNormals();
+    return new THREE.Mesh(geometrie, new THREE.MeshLambertMaterial({ color: COULEUR_DU_SOCLE, side: THREE.DoubleSide }));
+  }
+
+  private ajouterAuCalque(calque: Calque, objet: THREE.Object3D): void {
+    this.parCalque.set(calque, [...(this.parCalque.get(calque) ?? []), objet]);
+    this.scene.add(objet);
+  }
+
+  private traitsPoses(segments: number[], couleur: string, epaisseur: number): LineSegments2 {
+    const positions: number[] = [];
+    for (let i = 0; i < segments.length; i += 2) positions.push(segments[i], this.hauteurDuSol(segments[i], segments[i + 1]) + 2, segments[i + 1]);
+    const matiere = new LineMaterial({ color: couleur, linewidth: epaisseur });
+    this.traits.push(matiere);
+    return new LineSegments2(new LineSegmentsGeometry().setPositions(positions), matiere);
+  }
+
+  private ajouterDesTraits(calque: Calque, segments: number[], couleur: string, epaisseur: number): void {
+    if (segments.length > 0) this.ajouterAuCalque(calque, this.traitsPoses(segments, couleur, epaisseur));
+  }
+
+  private decouper(segments: number[]): number[] {
+    const morceaux: number[] = [];
+    for (let i = 0; i < segments.length; i += 4) {
+      const [x1, y1, x2, y2] = segments.slice(i, i + 4);
+      const nombre = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / PAS_DES_ROUTES_M));
+      for (let k = 0; k < nombre; k++) {
+        for (const t of [k / nombre, (k + 1) / nombre]) morceaux.push(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+      }
+    }
+    return morceaux;
+  }
+
+  private ajouterLesPlacesDeDepot(): void {
+    const { placesDeDepot } = this.bassin.fond;
+    const positions: number[] = [];
+    for (let i = 0; i < placesDeDepot.length; i += 2) {
+      positions.push(placesDeDepot[i], this.hauteurDuSol(placesDeDepot[i], placesDeDepot[i + 1]) + 4, placesDeDepot[i + 1]);
+    }
+    const geometrie = new THREE.BufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    this.ajouterAuCalque('places_de_depot', new THREE.Points(geometrie, new THREE.PointsMaterial({ color: '#7a4a21', size: 7, sizeAttenuation: false })));
+  }
+
+  // ------------------------------------------------------------ vue
+
+  private largeurVueMaxM(): number {
+    return (this.bassin.largeurM + this.bassin.hauteurM) * 0.95;
+  }
+
+  niveau(): NiveauDeZoom {
+    return niveauDeZoom(this.largeurVueM, SEUILS);
+  }
+
+  redimensionner(): void {
+    const { clientWidth, clientHeight } = this.toile;
+    if (clientWidth === 0 || clientHeight === 0) return;
+    this.rendu.setSize(clientWidth, clientHeight, false);
+    for (const trait of this.traits) trait.resolution.set(clientWidth, clientHeight);
+    this.demanderUneImage();
+  }
+
+  private regler(): void {
+    const proportion = this.toile.clientHeight / this.toile.clientWidth;
+    const demi = this.largeurVueM / 2;
+    Object.assign(this.camera, { left: -demi, right: demi, top: demi * proportion, bottom: -demi * proportion, near: 0, far: RECUL_DE_LA_CAMERA_M * 2 });
+    const cible = new THREE.Vector3(this.centre.x, this.hauteurDuSol(this.centre.x, this.centre.y), this.centre.y);
+    this.camera.position.copy(cible).addScaledVector(DIRECTION_DE_LA_CAMERA, RECUL_DE_LA_CAMERA_M);
+    this.camera.lookAt(cible);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+  }
+
+  // Point du terrain sous un point de l'écran, en pixels depuis le coin de la toile.
+  terrainSous(px: number, py: number): Point {
+    this.regler();
+    const origine = new THREE.Vector3((px / this.toile.clientWidth) * 2 - 1, 1 - (py / this.toile.clientHeight) * 2, -1).unproject(this.camera);
+    // Sans perspective, tous les rayons ont la même direction. Quelques pas suffisent pour
+    // trouver où celui-ci touche le relief.
+    let altitude = this.hauteurDuSol(this.centre.x, this.centre.y);
+    let x = 0;
+    let y = 0;
+    for (let i = 0; i < 12; i++) {
+      const t = (origine.y - altitude) / DIRECTION_DE_LA_CAMERA.y;
+      x = origine.x - DIRECTION_DE_LA_CAMERA.x * t;
+      y = origine.z - DIRECTION_DE_LA_CAMERA.z * t;
+      altitude = (altitude + this.hauteurDuSol(x, y)) / 2;
+    }
+    return { x, y };
+  }
+
+  aLEcran(p: Point): { px: number; py: number } {
+    const v = new THREE.Vector3(p.x, this.hauteurDuSol(p.x, p.y), p.y).project(this.camera);
+    return { px: ((v.x + 1) / 2) * this.toile.clientWidth, py: ((1 - v.y) / 2) * this.toile.clientHeight };
+  }
+
+  glisser(de: { px: number; py: number }, vers: { px: number; py: number }): void {
+    const [a, b] = [this.terrainSous(de.px, de.py), this.terrainSous(vers.px, vers.py)];
+    this.centrer({ x: this.centre.x + a.x - b.x, y: this.centre.y + a.y - b.y });
+  }
+
+  centrer(p: Point, largeurVueM = this.largeurVueM): void {
+    this.centre = { x: borner(p.x, 0, this.bassin.largeurM), y: borner(p.y, 0, this.bassin.hauteurM) };
+    this.largeurVueM = borner(largeurVueM, LARGEUR_VUE_MIN_M, this.largeurVueMaxM());
+    this.demanderUneImage();
+  }
+
+  // Zoome en gardant sous le pointeur le même point du terrain.
+  zoomer(facteur: number, px = this.toile.clientWidth / 2, py = this.toile.clientHeight / 2): void {
+    const avant = this.terrainSous(px, py);
+    this.largeurVueM = borner(this.largeurVueM * facteur, LARGEUR_VUE_MIN_M, this.largeurVueMaxM());
+    const apres = this.terrainSous(px, py);
+    this.centrer({ x: this.centre.x + avant.x - apres.x, y: this.centre.y + avant.y - apres.y });
+  }
+
+  colorier(calque: CalqueDeCouleur): void {
+    this.calque = calque;
+    this.niveauPeint = null;
+    this.demanderUneImage();
+  }
+
+  montrerLaSelection(unites: ReadonlySet<number>): void {
+    if (this.contourDeLaSelection !== null) {
+      this.scene.remove(this.contourDeLaSelection);
+      this.contourDeLaSelection.geometry.dispose();
+      this.traits.splice(this.traits.indexOf(this.contourDeLaSelection.material), 1);
+      this.contourDeLaSelection.material.dispose();
+      this.contourDeLaSelection = null;
+    }
+    if (unites.size > 0) {
+      this.contourDeLaSelection = this.traitsPoses(this.bassin.limites(unites), '#000000', 3.5);
+      this.contourDeLaSelection.material.resolution.set(this.toile.clientWidth, this.toile.clientHeight);
+      this.scene.add(this.contourDeLaSelection);
+    }
+    this.demanderUneImage();
+  }
+
+  // Unités dont une cellule tombe dans un rectangle de l'écran.
+  unitesDansLeRectangle(a: { px: number; py: number }, b: { px: number; py: number }): Set<number> {
+    const trouvees = new Set<number>();
+    const [gauche, droite] = [Math.min(a.px, b.px), Math.max(a.px, b.px)];
+    const [haut, bas] = [Math.min(a.py, b.py), Math.max(a.py, b.py)];
+    for (const cellule of this.cellulesAutourDe([[gauche, haut], [droite, haut], [droite, bas], [gauche, bas]], 0)) {
+      const unite = this.bassin.uniteDeLaCellule(cellule);
+      if (unite === null || trouvees.has(unite)) continue;
+      const { largeur, pasM } = this.bassin.fond;
+      const p = this.aLEcran({ x: ((cellule % largeur) + 0.5) * pasM, y: (Math.floor(cellule / largeur) + 0.5) * pasM });
+      if (p.px >= gauche && p.px <= droite && p.py >= haut && p.py <= bas) trouvees.add(unite);
+    }
+    return trouvees;
+  }
+
+  // Cellules du rectangle de terrain qui entoure des points de l'écran, avec une marge.
+  private cellulesAutourDe(points: number[][], marge: number): number[] {
+    const { largeur, hauteur, pasM } = this.bassin.fond;
+    const terrain = points.map(([px, py]) => this.terrainSous(px, py));
+    const bornes = (valeurs: number[], max: number) => [
+      borner(Math.floor(Math.min(...valeurs) / pasM) - marge, 0, max - 1),
+      borner(Math.ceil(Math.max(...valeurs) / pasM) + marge, 0, max - 1),
+    ];
+    const [x1, x2] = bornes(terrain.map((t) => t.x), largeur);
+    const [y1, y2] = bornes(terrain.map((t) => t.y), hauteur);
+    const cellules: number[] = [];
+    for (let y = y1; y <= y2; y++) for (let x = x1; x <= x2; x++) cellules.push(y * largeur + x);
+    return cellules;
+  }
+
+  // ------------------------------------------------------------ image
+
+  demanderUneImage(): void {
+    if (this.imagePrevue) return;
+    this.imagePrevue = true;
+    requestAnimationFrame(() => {
+      this.imagePrevue = false;
+      this.dessiner();
+    });
+  }
+
+  private dessiner(): void {
+    this.regler();
+    const niveau = this.niveau();
+    if (niveau !== this.niveauPeint) this.peindre(niveau);
+    // Chaque niveau ajoute ses détails à ceux des niveaux plus lointains.
+    const visibles = new Set<Calque>(calquesVisibles('bassin'));
+    if (niveau !== 'bassin') for (const c of calquesVisibles('massif')) visibles.add(c);
+    if (niveau === 'unite_de_gestion') for (const c of calquesVisibles('unite_de_gestion')) visibles.add(c);
+    this.parCalque.forEach((objets, calque) => objets.forEach((o) => (o.visible = visibles.has(calque))));
+
+    this.foret.groupe.visible = visibles.has('arbres');
+    if (this.foret.groupe.visible) {
+      const { clientWidth: l, clientHeight: h } = this.toile;
+      this.foret.planter(this.cellulesAutourDe([[0, 0], [l, 0], [l, h], [0, h]], 1).filter((c) => this.celluleVisible(c)));
+    }
+    this.rendu.render(this.scene, this.camera);
+    this.apresLImage();
+  }
+
+  private celluleVisible(cellule: number): boolean {
+    const { largeur, pasM } = this.bassin.fond;
+    const { px, py } = this.aLEcran({ x: ((cellule % largeur) + 0.5) * pasM, y: (Math.floor(cellule / largeur) + 0.5) * pasM });
+    const marge = 80; // pixels : un arbre dont le pied sort de l'écran y dépasse encore
+    return px > -marge && py > -marge && px < this.toile.clientWidth + marge && py < this.toile.clientHeight + marge;
+  }
+
+  private peindre(niveau: NiveauDeZoom): void {
+    this.niveauPeint = niveau;
+    const octets = this.texture.image.data as Uint8Array;
+    const connues = new Map<string, [number, number, number]>();
+    for (let cellule = 0; cellule * 4 < octets.length; cellule++) {
+      const couleur = this.bassin.couleurDeLaCellule(cellule, this.calque, niveau);
+      let rvb = connues.get(couleur);
+      if (rvb === undefined) connues.set(couleur, (rvb = [1, 3, 5].map((d) => parseInt(couleur.slice(d, d + 2), 16)) as [number, number, number]));
+      octets.set(rvb, cellule * 4);
+      octets[cellule * 4 + 3] = 255;
+    }
+    this.texture.needsUpdate = true;
+  }
+}
+
+function borner(valeur: number, min: number, max: number): number {
+  return Math.min(Math.max(valeur, min), max);
+}

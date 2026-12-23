@@ -87,7 +87,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(await appeler('POST', '/api/depart', session, depart)).toMatchObject({ statut: 409, corps: { erreur: 'depart_deja_choisi' } });
 
     expect((await appeler('GET', '/api/depart', session)).corps).toEqual({ pseudonyme: 'Jeanne', aChoisir: false, proposition: null });
-    expect((await appeler('GET', '/api/partie', session)).statut).toBe(200);
+    expect(await appeler('GET', '/api/partie', session)).toMatchObject({ statut: 200, corps: { region: 'grand_est', date: { annee: 1, mois: expect.any(Number), jourDuMois: expect.any(Number) } } });
     expect((await appeler('GET', '/api/compte/export', session)).corps.partie.depart).toEqual(depart);
   });
 

@@ -103,6 +103,13 @@ describe('tempête [D-0230]', () => {
     expect(Aleas.partSelonLaHauteur(22, 'feuillus')).toBe(0.3);
   });
 
+  it('exposition à l’ouest (225 à 315°) : × 1,3 ; ailleurs ou en plaine sans pente : × 1 (D-0291)', () => {
+    expect(Aleas.facteurExposition(270)).toBe(1.3);
+    expect(Aleas.facteurExposition(250)).toBe(1.3);
+    expect(Aleas.facteurExposition(90)).toBe(1);
+    expect(Aleas.facteurExposition(null)).toBe(1);
+  });
+
   it('part abattue = part selon la hauteur × sensibilité × sol, jamais plus que tout (T3)', () => {
     expect(Aleas.partAbattue(0.3, 0.8, 1.5)).toBeCloseTo(0.36, 12);
     expect(Aleas.partAbattue(0.6, 1, 2)).toBe(1);
@@ -125,17 +132,19 @@ describe('scolytes [D-0231]', () => {
     expect(Aleas.peutEtreAttaquee('pin', { chablis: true, epidemie: false, anneeSeche: false })).toBe(true);
   });
 
-  const base = { printempsDepuisLaTempete: null, chablisEpiceaRestesM3Ha: 0, seuilChablis: 10, zClimatiqueDeLEte: 0, seuilSecheresse: -1.5 };
+  const base = { printempsDepuisLaTempete: null, chablisEpiceaRestesM3Ha: 0, seuilChablis: 5, zClimatiqueDeLEte: 0, seuilSecheresse: -1 }; // D-0291 : 5 m³/ha, z = −1
 
   it('bascule au deuxième printemps après une tempête si les chablis d’épicéa restés dépassent le seuil (S2)', () => {
     expect(Aleas.basculeEnEpidemie({ ...base, printempsDepuisLaTempete: 2, chablisEpiceaRestesM3Ha: 15 })).toBe(true);
     expect(Aleas.basculeEnEpidemie({ ...base, printempsDepuisLaTempete: 1, chablisEpiceaRestesM3Ha: 15 })).toBe(false);
-    expect(Aleas.basculeEnEpidemie({ ...base, printempsDepuisLaTempete: 2, chablisEpiceaRestesM3Ha: 5 })).toBe(false);
+    expect(Aleas.basculeEnEpidemie({ ...base, printempsDepuisLaTempete: 2, chablisEpiceaRestesM3Ha: 5 })).toBe(false); // au seuil : ne dépasse pas
+    expect(Aleas.basculeEnEpidemie({ ...base, printempsDepuisLaTempete: 2, chablisEpiceaRestesM3Ha: 6 })).toBe(true);
   });
 
   it('bascule aussi après un été sec, quand le z de la région passe sous le seuil (S2)', () => {
     expect(Aleas.basculeEnEpidemie({ ...base, zClimatiqueDeLEte: -2 })).toBe(true);
-    expect(Aleas.basculeEnEpidemie({ ...base, zClimatiqueDeLEte: -1 })).toBe(false);
+    expect(Aleas.basculeEnEpidemie({ ...base, zClimatiqueDeLEte: -1 })).toBe(false); // au seuil : ne tombe pas dessous
+    expect(Aleas.basculeEnEpidemie({ ...base, zClimatiqueDeLEte: -1.2 })).toBe(true);
   });
 
   it('part d’épicéa tuée : 2 %, puis 7 %, puis 9 % ; × 1,5 un été chaud (S3)', () => {
