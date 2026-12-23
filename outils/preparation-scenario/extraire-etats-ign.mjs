@@ -20,7 +20,7 @@ const ARBRES_MIN_PAR_REPERE = 40;
 const CLASSES_CM = [10, 20, 30, 40, 50, 60, 70];
 const ANNEES_PAR_TRANCHE = 20;
 const AGE_MAX_DES_TRANCHES = 140;
-const M3_PAR_TRANCHE = 100;
+const M3_PAR_TRANCHE = 50; // assez fin pour que les diamètres suivent le capital
 const CAPITAL_MAX_DES_TRANCHES = 400;
 const VOLUME_MIN_M3_HA = 1; // comme diametres.py du registre
 const COMPAGNES_MAX = 2;
@@ -221,13 +221,21 @@ for (const region of regions) {
       diametres: Object.fromEntries(tranchesDeDiametre.map((t) => {
         const bornes = [1 / 3, 2 / 3].map((q) => quantile(groupees[TOUTES][loi].filter((p) => trancheParmi(tranchesDeDiametre, p) === t).map((p) => p.dg).sort((a, b) => a - b), q));
         const tiers = (p) => (p.dg < bornes[0] ? 0 : p.dg < bornes[1] ? 1 : 2);
-        const dansLaRegion = parRegion(region, loi, (p) => trancheParmi(tranchesDeDiametre, p) === t, (ps) => ({ tiers: [0, 1, 2].map((k) => ps.filter((p) => tiers(p) === k).length / ps.length) }));
+        // Dans une même tranche, les peuplements peu fournis ont aussi les plus petits bois :
+        // la part des tiers de diamètre se mesure donc par tiers de volume.
+        const volumes = groupees[TOUTES][loi].filter((p) => trancheParmi(tranchesDeDiametre, p) === t).map((p) => p.volume).sort((a, b) => a - b);
+        const bornesDeVolume = [1 / 3, 2 / 3].map((q) => Number(quantile(volumes, q).toFixed(1)));
+        const tiersDeVolume = (p) => (p.volume < bornesDeVolume[0] ? 0 : p.volume < bornesDeVolume[1] ? 1 : 2);
         return [t, {
-          partDesTiers: dansLaRegion.tiers.map((x) => Number(x.toFixed(3))),
+          bornesDeVolume,
+          partDesTiers: [0, 1, 2].map((v) => parRegion(region, loi, (p) => trancheParmi(tranchesDeDiametre, p) === t && tiersDeVolume(p) === v, (ps) => ({
+            tiers: [0, 1, 2].map((k) => Number((ps.filter((p) => tiers(p) === k).length / ps.length).toFixed(3))),
+          })).tiers),
           partsParClasse: [0, 1, 2].map((k) => {
-            const ps = groupees[TOUTES][loi].filter((p) => trancheParmi(tranchesDeDiametre, p) === t && tiers(p) === k);
-            const sommes = CLASSES_CM.map((_, c) => ps.reduce((s, p) => s + p.classes[c], 0) / ps.reduce((s, p) => s + p.volume, 0));
-            return sommes.map((x) => Number(x.toFixed(4)));
+            const dansCeTiers = (p) => trancheParmi(tranchesDeDiametre, p) === t && tiers(p) === k;
+            return parRegion(region, loi, dansCeTiers, (ps) => ({
+              parts: CLASSES_CM.map((_, c) => Number((ps.reduce((s, p) => s + p.classes[c], 0) / ps.reduce((s, p) => s + p.volume, 0)).toFixed(4))),
+            })).parts;
           }),
         }];
       })),

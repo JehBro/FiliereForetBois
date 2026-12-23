@@ -1,8 +1,8 @@
 // État de départ d'une unité de gestion (D-0042, D-0188) : tiré dans les distributions
 // IGN de son type et de sa région, jamais copié d'une placette.
 //
-// Ordre du tirage : fertilité, âge, volume (selon les deux), diamètres (selon l'âge ou le
-// capital), essences, relevés du sol et du terrain (selon le relief). Le volume suit donc
+// Ordre du tirage : fertilité, âge, volume (selon les deux), diamètres (selon l'âge et le
+// volume), essences, relevés du sol et du terrain (selon le relief). Le volume suit donc
 // la fertilité et l'âge comme dans l'inventaire ; les autres grandeurs sont tirées à part.
 // Tout sort en entiers, prêt pour le noyau (D-0136).
 
@@ -26,7 +26,7 @@ interface LoiDUnType {
   ageAns?: Points;
   volumeM3Ha: Record<string, Record<ClasseDeFertilite, Points>>;
   volumeSurCourbe?: Points;
-  diametres: Record<string, { partDesTiers: number[]; partsParClasse: number[][] }>;
+  diametres: Record<string, { bornesDeVolume: number[]; partDesTiers: number[][]; partsParClasse: number[][] }>;
   essencePrincipale: { parts: Record<string, number> };
   melange: Record<string, { partPrincipale: number[]; partDeuxieme?: number[]; compagnes: Record<string, number> }>;
 }
@@ -166,8 +166,9 @@ export function tirerEtatDeDepart(
 
   const debuts = Object.keys(loi.diametres).map(Number).sort((a, b) => a - b);
   const tranche = debuts.filter((d) => d <= (ageAns ?? volumeM3Ha)).pop() ?? debuts[0];
-  const { partDesTiers, partsParClasse } = loi.diametres[tranche];
-  const tiers = Number(tireur.selonLesPoids(partDesTiers.map((part, k) => [String(k), part])));
+  const { bornesDeVolume, partDesTiers, partsParClasse } = loi.diametres[tranche];
+  const tiersDeVolume = bornesDeVolume.filter((borne) => volumeM3Ha >= borne).length;
+  const tiers = Number(tireur.selonLesPoids(partDesTiers[tiersDeVolume].map((part, k) => [String(k), part])));
 
   const essences = [...tirerLesEssences(nomDeLaLoi, loi, tireur).entries()];
   const partsEntieres = partagerEnEntiers(DIX_MILLIEMES, essences.map(([, part]) => part));

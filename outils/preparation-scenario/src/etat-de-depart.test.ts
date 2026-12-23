@@ -13,6 +13,9 @@ import { Tireur } from './tirage';
 const ETATS = JSON.parse(readFileSync(new URL('../donnees/etats-ign.json', import.meta.url), 'utf8')) as EtatsIgn;
 const COURBES = PARAMETRES_DU_JEU.valeurs.courbe_sur_pied as Record<string, CourbeParAge>;
 const REGIONS = regionsJouables(PARAMETRES_DU_JEU);
+// Écart mesuré et non corrigé : ce type n'a que 226 placettes dans la région, ses diamètres
+// viennent donc en partie des lois de toute la France, et le tirage donne trop de petits bois.
+const ECARTS_CONNUS: Record<string, number> = { 'centre_val_de_loire 3i': 0.1 };
 const TYPES = ['1', '2', '3', '4', '5', '6', '7'];
 
 const tirer = (region: string, type: string, nombre: number, graine = 1): EtatDeDepart[] => {
@@ -46,12 +49,15 @@ describe('état de départ tiré des lois IGN', () => {
     for (const type of ['1', '2', '3', '4', '5']) {
       for (const [loi, irregulier] of [[`${type}r`, false], [`${type}i`, true]] as [string, boolean][]) {
         if (ETATS.regions[region].lois[loi] === undefined) continue;
-        const etats = tirer(region, type, 6000).filter((e) => (e.ageJours === null) === irregulier);
+        // Assez de tirages pour que l'écart mesuré vienne de la loi et non du hasard, même
+        // quand la futaie irrégulière ne fait qu'un dixième du type 5.
+        const etats = tirer(region, type, type === '5' ? 40_000 : 6000).filter((e) => (e.ageJours === null) === irregulier);
+        const tolerance = ECARTS_CONNUS[`${region} ${loi}`] ?? 0.06;
         const { volumeMoyenM3Ha, partDuVolumeParClasse } = ETATS.regions[region].lois[loi].controle;
         const total = etats.reduce((s, e) => s + volumeM3Ha(e), 0);
-        expect(Math.abs(total / etats.length / volumeMoyenM3Ha - 1), `${loi} volume`).toBeLessThan(0.15);
+        expect(Math.abs(total / etats.length / volumeMoyenM3Ha - 1), `${loi} volume`).toBeLessThan(0.12);
         partDuVolumeParClasse.forEach((part, k) => {
-          expect(Math.abs(etats.reduce((s, e) => s + e.volumeParClasse[k] / 10_000, 0) / total - part), `${loi} classe ${k}`).toBeLessThan(0.1);
+          expect(Math.abs(etats.reduce((s, e) => s + e.volumeParClasse[k] / 10_000, 0) / total - part), `${loi} classe ${k}`).toBeLessThan(tolerance);
         });
       }
     }
