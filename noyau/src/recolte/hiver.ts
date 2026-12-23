@@ -12,12 +12,15 @@ export interface ParametresReductionHiver {
   tauxReduction: number;
 }
 
+export function enRalentissement(jour: number, periode: PeriodeDeRalentissement | null): boolean {
+  return periode !== null && jour >= periode.premierJour && jour <= periode.dernierJour;
+}
+
 export function facteurCapacite(jour: number, periode: PeriodeDeRalentissement, parametres: ParametresReductionHiver): number {
   if (!(parametres.tauxReduction >= 0 && parametres.tauxReduction <= 1)) {
     throw new RangeError(`taux de réduction d'hiver refusé : ${parametres.tauxReduction}`);
   }
-  const pendant = jour >= periode.premierJour && jour <= periode.dernierJour;
-  return pendant ? 1 - parametres.tauxReduction : 1;
+  return enRalentissement(jour, periode) ? 1 - parametres.tauxReduction : 1;
 }
 
 export interface ParametresHiver extends ParametresReductionHiver {

@@ -8,10 +8,12 @@ compatibility_flags = ["nodejs_compat"]
 
 # Le client, assemblé par « npm run construire » dans client/. Seul /api/ passe par le Worker ;
 # toute autre adresse sans fichier (/connexion) rend la page du jeu.
+# /bassins/ passe aussi par le Worker, qui le refuse : ces fichiers disent l'état vrai de la forêt.
 [assets]
 directory = "../client/dist"
+binding = "FICHIERS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/bassins/*"]
 
 [[durable_objects.bindings]]
 name = "COMPTES"

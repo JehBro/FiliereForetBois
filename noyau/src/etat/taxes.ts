@@ -42,3 +42,15 @@ export function taxeFonciereDue(
   const finExoneration = plantation.jour + exonerationAnnees[plantation.groupe] * JOURS_PAR_AN;
   return jour < finExoneration ? 0 : montantAnnuelCentimes;
 }
+
+export interface ComptesDeLAnnee {
+  recettes: number;
+  depenses: number;
+  amortissements: number;
+  variationDesStocks: number;
+}
+
+// D-0293 P9 : un investissement se déduit sur sa durée, un stock qui grossit n'est pas une perte.
+export function beneficeImposable({ recettes, depenses, amortissements, variationDesStocks }: ComptesDeLAnnee): number {
+  return recettes - depenses - amortissements + variationDesStocks;
+}

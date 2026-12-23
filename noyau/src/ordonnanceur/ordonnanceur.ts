@@ -97,7 +97,8 @@ export interface ModuleDuNoyau {
   agir(etatDuModule: unknown, contexte: ContexteDePas): unknown;
   appliquerCommande?(etatDuModule: unknown, commande: CommandeDatee, contexte: ContexteDePas): unknown;
   executerOrdre?(etatDuModule: unknown, ordre: Ordre, contexte: ContexteDePas): unknown;
-  etatInitial(): unknown;
+  // Jour où la partie commence : un plan ou un stock de départ se date par rapport à lui.
+  etatInitial(jourDeDepart: number): unknown;
 }
 
 export interface ResultatAvancer {
@@ -131,7 +132,7 @@ export function etatInitial(modules: ModuleDuNoyau[], graine: number, jourDeDepa
     throw new RangeError(`jour de départ refusé : ${jourDeDepart}`);
   }
   const etatsDesModules: Record<string, unknown> = {};
-  for (const module of modules) etatsDesModules[module.nom] = module.etatInitial();
+  for (const module of modules) etatsDesModules[module.nom] = module.etatInitial(jourDeDepart);
   return { jourCourant: jourDeDepart, graine, hasard: creerHasard(graine), modules: etatsDesModules };
 }
 

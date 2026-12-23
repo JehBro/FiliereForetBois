@@ -12,6 +12,7 @@ import * as grandeurs from '../../../noyau/src/foret/grandeurs';
 import * as jardinage from '../../../noyau/src/foret/jardinage';
 import * as transition from '../../../noyau/src/foret/transition';
 import * as boisMort from '../../../noyau/src/foret/bois-mort';
+import { creerRisqueDeFeu, type TypeCombustible } from '../../../noyau/src/foret/risque-de-feu';
 import { creerAleas, parametresAleasDepuis } from '../../../noyau/src/foret/aleas';
 import { lireNombre } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
@@ -30,10 +31,16 @@ export const BoisMortModule: ModuleBoisMort = boisMort;
 
 // Valeurs du fichier de paramètres public.
 const aleas = creerAleas(parametresAleasDepuis(PARAMETRES_DU_JEU));
+const risqueDeFeu = creerRisqueDeFeu(PARAMETRES_DU_JEU);
 const CENTIMES_PAR_EURO = 100;
 
 export const Aleas: ModuleAleas = {
   ...aleas,
+  poidsMensuelDuFeu: risqueDeFeu.poidsMensuelDuFeu,
+  partDeForetBruleeParAn: risqueDeFeu.partDeForetBruleeParAn,
+  // Le contrat donne le même nom à deux règles : par sous-bois (D-0241) et par peuplement (D-0293).
+  combustibilite: (type: string, etat?: Parameters<typeof aleas.combustibilite>[1]) =>
+    etat === undefined ? risqueDeFeu.combustibiliteDuPeuplement(type as TypeCombustible) : aleas.combustibilite(type, etat),
   parametres: (): ParametresAleas => aleas.parametres(),
   // Le contrat attend des euros ; le jeu compte en centimes (D-0136).
   coutClotureParHa: (surfaceHa: number) => aleas.coutClotureParHaCentimes(surfaceHa) / CENTIMES_PAR_EURO,

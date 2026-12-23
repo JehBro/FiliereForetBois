@@ -44,3 +44,8 @@ export function decalageDuPlan(
 export function a1AccepteLaSollicitation(offre: number, estimation: number, primeSollicitation: number): boolean {
   return offre * DIX_MILLIEMES > estimation * tauxEnDixMilliemes(1 + primeSollicitation);
 }
+
+// D-0293 P11 : les petits propriétaires acceptent le retard de la régénération.
+export function payeLeDegagement(archetype: 'A1' | 'A2' | 'A3' | 'A4' | 'publique'): boolean {
+  return archetype !== 'A1' && archetype !== 'A2';
+}

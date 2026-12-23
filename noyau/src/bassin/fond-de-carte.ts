@@ -32,11 +32,16 @@ export interface ScierieDuFond {
 export interface FondDeCarte {
   region: string;
   pasM: number;
-  largeur: number; // en cellules
+  largeur: number; // en cellules ; la fenêtre carrée qui contient le bassin
   hauteur: number;
-  // Une altitude toutes les `pasCellules` cellules, ligne par ligne.
-  relief: { pasCellules: number; largeur: number; hauteur: number; altitudesM: number[] };
-  // Rang dans `occupations`.
+  // Une altitude toutes les `pasCellules` cellules, ligne par ligne. Le premier point est à
+  // `origineCellules` du coin de la fenêtre, en x comme en y : le relief couvre aussi les
+  // alentours.
+  relief: { pasCellules: number; origineCellules: number; largeur: number; hauteur: number; altitudesM: number[] };
+  // Alentours du bassin, pour remplir l'écran : rien n'y est jouable. Rang dans
+  // `occupations`, et type de peuplement en forêt (0 ailleurs).
+  alentours: { pasCellules: number; origineCellules: number; largeur: number; hauteur: number; occupation: Plages; type: Plages };
+  // Rang dans `occupations` ; la cellule hors du bassin y a son propre rang.
   occupation: Plages;
   occupations: string[];
   // 0 hors forêt, sinon rang de l'unité ou du massif + 1.

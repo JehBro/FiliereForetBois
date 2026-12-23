@@ -161,6 +161,8 @@ export function carteDeRegion(region: RegionProposee): CarteDeRegion {
   };
 }
 
+const JOURS_PAR_MOIS = 30;
+
 const MESSAGES_DE_REFUS: Record<string, string> = {
   pseudonyme_pris: 'Ce pseudonyme est déjà pris. Essayez-en un autre.',
   pseudonyme_invalide: 'Écrivez un pseudonyme court, d’au moins une lettre.',
@@ -171,6 +173,14 @@ const MESSAGES_DE_REFUS: Record<string, string> = {
 
 export function messageDeRefus(code: string): string {
   return MESSAGES_DE_REFUS[code] ?? 'Le serveur n’a pas répondu comme prévu. Réessayez dans un instant.';
+}
+
+// Titre et phrase pendant que le serveur calcule. Avant l'arrivée du joueur, les autres
+// acteurs jouent seuls une année (D-0290 P4).
+export function messageDAttente(joursAvantLArrivee: number, date: string): [string, string] {
+  if (joursAvantLArrivee === 0) return ['La partie vous rattrape', `Calcul des jours passés en votre absence : nous sommes au ${date}.`];
+  const mois = Math.max(1, Math.ceil(joursAvantLArrivee / JOURS_PAR_MOIS));
+  return ['La filière se met en route', `Avant votre arrivée, forestiers et scieurs travaillent seuls pendant un an. Encore ${mois} mois.`];
 }
 
 function euros(centimes: number): string {

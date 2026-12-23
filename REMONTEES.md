@@ -6,55 +6,44 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-23 : ce que D-0289 à D-0292 laissent encore ouvert
-Où : D-0184 (I-0061 §11), D-0289, D-0290, D-0291, D-0292, fichier v2026-12-23.22.
+### Remontée R-24 : des coupes trop grosses pour les petites scieries, et deux règles de combustibilité
+Où : D-0288 (une coupe porte sur toute l'unité), D-0142 (lots indivisibles), D-0293 P1 et P5, D-0241 R1.
 
-Constat : les réponses à R-22 sont construites, sauf les points ci-dessous. Mesures sur 40 000 ha de forêt, deux ans, avec les valeurs du jeu.
+**1. Taille des lots.** Les réponses de D-0293 sont branchées et la récolte remonte, sans atteindre la référence. Mesures sur 40 000 ha de forêt, deuxième année :
 
-| Région | Part sciable de la récolte | Réelle | Récolte de la 2e année | Référence |
-|---|---|---|---|---|
-| Nouvelle-Aquitaine | 43 % | 43 % | 72 000 m³ | 144 400 |
-| Auvergne-Rhône-Alpes | 66 % | 70 % | 38 800 m³ | 100 400 |
+| Région | Avant D-0293 | Après | Référence |
+|---|---|---|---|
+| Nouvelle-Aquitaine | 72 000 m³ (50 %) | 103 300 m³ (72 %) | 144 400 |
+| Auvergne-Rhône-Alpes | 38 800 m³ (39 %) | 53 900 m³ (54 %) | 100 400 |
 
-La part sciable est maintenant juste. La quantité vendue ne l'est pas : c'est le point 1.
+Sur un bassin entier (100 000 ha, Nouvelle-Aquitaine), la récolte tient autour de 72 % de la référence pendant quatre ans, puis tombe à 50 % la cinquième année, pendant que les lots invendus passent de 160 à 580.
 
-Ce qui est bloqué : les points 1 à 4 bloquent le banc B3 ; les autres bloquent chacun leur mécanisme.
+Constat : l'offre ne manque plus. Au bout de 600 jours, 111 000 m³ attendent un acheteur en Nouvelle-Aquitaine et 89 000 m³ en Auvergne-Rhône-Alpes, pendant que des scieries n'ont plus de bois au parc. La raison est la taille des lots : une coupe porte sur l'unité entière et se vend d'un bloc.
 
-**1. Le paiement en quatre fois empêche les scieries d'acheter.** I-0061 §11 leur interdit de dépasser « trésorerie − plancher − engagements ». Depuis D-0290 P9 un achat reste engagé un an au lieu de 45 jours : la caisse est vite réservée en entier, et la récolte tombe à la moitié de la référence. Essai en Nouvelle-Aquitaine, en ne réservant que ce qui est dû bientôt :
+| Coupes possibles au départ (Nouvelle-Aquitaine) | Forêt publique | A3 | A4 | A2 | A1 |
+|---|---|---|---|---|---|
+| Lot médian | 1 900 m³ | 690 | 550 | 250 | 70 |
+| Un lot sur dix dépasse | 5 700 m³ | 3 000 | 2 700 | 1 200 | 340 |
+| Plus gros lot | 15 300 m³ | 11 600 | 22 600 | 11 600 | 1 600 |
 
-| Engagements réservés | Récolte de la 2e année | Part de la référence |
-|---|---|---|
-| tous (règle actuelle) | 72 000 m³ | 50 % |
-| dus dans les 6 mois | 77 000 m³ | 53 % |
-| dus dans les 3 mois | 104 000 m³ | 72 % |
+En forêt publique, 94 % du volume est dans des lots de plus de 1 000 m³. Une petite scierie scie 8 800 m³ par an : un seul gros lot dépasse son besoin annuel et sa trésorerie.
 
-Options : a) réserver seulement ce qui est dû dans les 3 mois : une scierie peut alors se tromper et manquer d'argent ; b) garder la règle et donner aux scieries une trésorerie de départ plus forte ; c) compter aussi les ventes de sciages déjà facturées. Recommandation : a et c ensemble, puis remesurer.
+Ce qui est bloqué : le banc B3 (rejouer le passé).
 
-**2. Coûts des ETF.** D-0289 P3 ajoute gazole, assurance et transferts de chantier, sans valeur dans le fichier. Il manque les trois montants. Options : a) trois valeurs par type d'équipe ; b) un seul pourcentage du prix du chantier. Recommandation : b, plus simple à caler.
+Options vues : a) une coupe porte sur une partie de l'unité, avec une surface ou un volume maximum par lot ; le reste se coupe les années suivantes, et la forêt se renouvelle par morceaux ; b) la coupe reste entière mais se vend en plusieurs lots la même année ; c) plusieurs scieries achètent ensemble, ou un exploitant forestier achète et revend par petits volumes : un métier de plus à modéliser.
+Recommandation du développeur : b, avec un volume maximum par lot à donner (la forêt n'a pas besoin d'être découpée, et les petites scieries trouvent des lots à leur taille), non décidée. Si le nombre d'hectares coupés d'un coup te paraît trop grand sur le terrain, c'est a qu'il faut.
 
-**3. Prix des sciages.** « L'indice suit l'écart offre-demande » ne dit pas de combien, et rien ne range les essences et les choix dans les cinq familles (construction, emballage, menuiserie, extérieur, divers). Options : a) x % de prix pour y % d'écart, avec un maximum par mois ; b) indice tiré seulement des ventes, comme le bois rond. Recommandation : a. Il manque x, y, le maximum et le tableau des familles.
+**2. Combustibilité.** Deux règles portent ce nom : D-0241 R1 la lit par type de sous-bois (lande, débroussaillage, éclaircie récente), D-0293 P5 par type de peuplement. Rien ne dit comment elles se combinent.
 
-**4. Acheteurs d'industrie et d'énergie.** La capacité et la saison sont données, pas le prix maximum qu'ils acceptent. Sans lui, ils ne peuvent pas faire d'offre et le prix ne bouge pas. Il faut aussi dire ce que devient le bois d'industrie d'un chantier quand ils sont pleins. Options pour ce surplus : a) il attend au bord de la route ; b) il part à un prix plus bas. Recommandation : a.
+Ce qui est bloqué : le feu dans la partie complète.
 
-**5. Feu.** Les poids par mois, la combustibilité par type de peuplement et la chance de base sont annoncés « à proposer » par D-0291, mais absents du fichier.
-
-**6. Besoin d'argent personnel (A1, A2).** La chance est de 2 % par an. Il manque l'effet : combien de temps il dure et à quel point le propriétaire est pressé. Options : a) urgence au maximum jusqu'à la prochaine vente ; b) urgence moyenne pendant un an. Recommandation : a.
-
-**7. Coupe non exploitée après 18 mois.** Rien ne dit ce qui se passe. Options : a) le bois revient au propriétaire et l'argent versé est perdu ; b) pénalité et délai prolongé une fois ; c) alerte sans conséquence. Recommandation : b.
-
-**8. Période humide.** Une unité sans desserte ne peut pas être exploitée en « période humide », jamais définie. Options : a) les mêmes jours que le ralentissement d'hiver ; b) des mois fixes. Recommandation : a.
-
-**9. Impôt sur les sociétés.** Les taux sont là, pas le calcul du bénéfice. Options : a) recettes moins dépenses de l'année ; b) la même chose moins l'amortissement des machines, avec la variation des stocks. Recommandation : b, qui évite de taxer un investissement ou un stock.
-
-**10. Classes de diamètre.** D-0292 dit que la classe 10 va de 5 à 15 cm. `repartition_diametres` et `volume_moyen_arbre` ont été calculés avec 7,5 à 17,5 cm (`outils-analyse/diametres.py`). La forêt de départ et sa croissance ne parlent donc pas tout à fait des mêmes classes. À recalculer côté registre.
-
-**11. Dégagement.** Un propriétaire bot paie-t-il le dégagement (600 €/ha) ou accepte-t-il cinq ans de retard ? Options : a) A3, A4 et forêts publiques le paient, A1 et A2 non ; b) tous. Recommandation : a.
-
-**12. Quatre lectures faites en construisant, à confirmer.** La première échéance tombe trois mois après la vente. Un lot de gré à gré compte aussi trois séances mensuelles avant d'être retiré ; un lot public compte les grandes séances seulement. Le taux de garderie de montagne vaut pour les unités en relief de montagne. Une unité est « impraticable » si un seul des trois critères de D-0284 P4 est vrai.
-
-Recommandation du développeur : trancher d'abord 1 à 4, non décidée.
+Options vues : a) les multiplier ; b) garder seulement celle de D-0293 et lui appliquer les facteurs lande, débroussaillé et éclairci de D-0241. Recommandation du développeur : b, une seule échelle à caler, non décidée.
 
 ## Closes
+
+### Remontée R-23 : ce que D-0289 à D-0292 laissent encore ouvert
+Close le 2026-12-23 par D-0293 (douze réponses). Règles construites et testées. Branché dans la partie complète : réserve de trésorerie à 3 mois, charges annexes des ETF, chantiers arrêtés en période humide sans desserte. Reste à brancher : prix des sciages, acheteurs d'industrie, feu, besoin d'argent, coupe non exploitée, impôt, dégagement.
+
 
 ### Remontée R-22 : revue de tout ce qui reste à construire, en un bloc
 Close le 2026-12-23 par D-0289 (économie), D-0290 (prix et argent), D-0291 (aléas) et D-0292 (forêt, joueur, écrans). Construit dans la partie complète : tours de camion par jour, rythme des coupes calé sur la récolte de référence, retrait et retour des invendus, desserte, paiement en quatre fois, CVO et frais de garderie, classes de diamètre. Le reste suit ; ce qui manque encore est dans R-23.

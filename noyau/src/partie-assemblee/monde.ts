@@ -83,6 +83,8 @@ export interface Monde {
   tauxCvo: { scierie: number; etf: number };
   chargesMensuelles: Record<string, Centimes>;
   tresoreriesDeDepart: Record<string, Centimes>;
+  // Place de chaque acteur dans la liste des soldes de l'économie.
+  rangsDesComptes: Map<string, number>;
 }
 
 export type QualiteParEssence = Record<string, Record<ClasseQualite, number>>;
@@ -148,9 +150,11 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
     tresoreriesDeDepart: {},
+    rangsDesComptes: new Map(),
   };
   monde.chargesMensuelles = lesCharges(monde, p);
   monde.tresoreriesDeDepart = lesTresoreries(monde, p);
+  monde.rangsDesComptes = new Map(Object.keys(monde.tresoreriesDeDepart).map((acteur, rang) => [acteur, rang]));
   return monde;
 }
 

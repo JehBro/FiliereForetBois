@@ -67,7 +67,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // D-0285 P5 : trente jours de bois au départ, le parc plein et le reste au bord des
   // routes les plus proches. Un lot par jour de consommation, dans les essences que la
   // scierie peut scier, en proportion de leur volume dans le bassin.
-  function stocksDeDepart(): EtatDesStocks {
+  function stocksDeDepart(jourDeDepart: number): EtatDesStocks {
     const lots: LotDeBois[] = [];
     const joursDeStock = lireNombre(p, 'stock_depart_scierie_jours');
     for (const scierie of monde().scieries) {
@@ -80,7 +80,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       let auParc = 0;
       for (let jour = 0; jour < joursDeStock; jour++) {
         const essence = essences[jour % essences.length];
-        const lot = nouveauLot(lots.length + 1, { proprietaire: scierie.id, unite: proches[jour % proches.length].unite, essence, volume: scierie.consommationJour, qualite: 'Q2' }, -jour);
+        const lot = nouveauLot(lots.length + 1, { proprietaire: scierie.id, unite: proches[jour % proches.length].unite, essence, volume: scierie.consommationJour, qualite: 'Q2' }, jourDeDepart - jour);
         const tientAuParc = auParc + lot.volume <= depuisM3(parcM3);
         if (tientAuParc) auParc += lot.volume;
         lots.push(tientAuParc ? { ...lot, emplacement: { type: 'stock_entree', scierie: scierie.rang } } : lot);

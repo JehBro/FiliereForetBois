@@ -12,6 +12,8 @@ import type { Partie } from './objets/partie-objet';
 export interface Env {
   COMPTES: DurableObjectNamespace<Comptes>;
   PARTIES: DurableObjectNamespace<Partie>;
+  // Fichiers déposés avec le site ; le dossier bassins/ n'est jamais servi au navigateur.
+  FICHIERS: Fetcher;
   // Fichier de paramètres du jeu, au format du noyau, en JSON (parametres/ du dépôt).
   PARAMETRES_DU_JEU: string;
   // Secret : les valeurs tirées de témoignages, gardées hors du dépôt public (même format, même version).

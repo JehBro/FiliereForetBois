@@ -4,13 +4,33 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { gzipSync } from 'node:zlib';
 import { Miniflare, Response as ReponseLocale, type Request as RequeteLocale } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { paquetDePartie } from '../../noyau/src/bassin/paquet-de-partie';
+import type { FichierParametres } from '../../noyau/src/parametres/fichier';
+import { bassinDEssai, parametresComplets } from '../../outils/preparation-scenario/src/bassin-d-essai';
+import { PARAMETRES_DU_JEU } from '../../tests/commun/parametres-du-jeu';
 
 const SITE = 'https://foretbois.test';
 // Le moteur local (miniflare 4) ne va pas jusqu'à la date de wrangler.toml.
 const DATE_DU_MOTEUR_LOCAL = '2026-08-06';
 const chemin = (relatif: string) => fileURLToPath(new URL(relatif, import.meta.url));
+
+// Le fichier public, complété par les valeurs privées (ou leurs remplaçantes d'essai).
+function fichierDuJeu(): string {
+  const fichier = JSON.parse(readFileSync(chemin('../../parametres/parametres-foretbois.json'), 'utf8')) as FichierParametres;
+  const connus = new Set(fichier.entrees.map((e) => e.nom));
+  const ajouts = Object.entries(parametresComplets(PARAMETRES_DU_JEU).valeurs).filter(([nom]) => !connus.has(nom));
+  const entrees = ajouts.map(([nom, valeur]) => ({ nom, valeur, unite: 'essai', source: 'sans source', version: fichier.version }));
+  return JSON.stringify({ ...fichier, entrees: [...fichier.entrees, ...entrees] });
+}
+
+// Un petit bassin de 10 000 ha, le même pour toutes les régions.
+function bassinCompresse(): Uint8Array {
+  const essai = bassinDEssai(PARAMETRES_DU_JEU, 'grand_est', 10_000);
+  return gzipSync(JSON.stringify({ ...essai, paquet: paquetDePartie(essai.paquet) }));
+}
 
 let serveur: Miniflare;
 let dernierCourriel = '';
@@ -24,6 +44,7 @@ beforeAll(async () => {
     platform: 'node',
     external: ['cloudflare:workers'],
   });
+  const bassin = bassinCompresse();
   serveur = new Miniflare({
     modules: [{ type: 'ESModule', path: 'worker.js', contents: outputFiles[0].text }],
     compatibilityDate: DATE_DU_MOTEUR_LOCAL,
@@ -33,7 +54,7 @@ beforeAll(async () => {
       PARTIES: { className: 'Partie', useSQLite: true },
     },
     bindings: {
-      PARAMETRES_DU_JEU: readFileSync(chemin('../../parametres/parametres-foretbois.json'), 'utf8'),
+      PARAMETRES_DU_JEU: fichierDuJeu(),
       VERSION_DES_CONDITIONS: 'v1',
       VERSION_DES_REGLES: 'essai',
       ADMINISTRATEURS: '',
@@ -41,6 +62,7 @@ beforeAll(async () => {
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
     },
+    serviceBindings: { FICHIERS: async () => new ReponseLocale(bassin) },
     outboundService: async (requete: RequeteLocale) => {
       dernierCourriel = ((await requete.json()) as { textContent: string }).textContent;
       return ReponseLocale.json({});
@@ -87,8 +109,32 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(await appeler('POST', '/api/depart', session, depart)).toMatchObject({ statut: 409, corps: { erreur: 'depart_deja_choisi' } });
 
     expect((await appeler('GET', '/api/depart', session)).corps).toEqual({ pseudonyme: 'Jeanne', aChoisir: false, proposition: null });
-    expect(await appeler('GET', '/api/partie', session)).toMatchObject({ statut: 200, corps: { region: 'grand_est', date: { annee: 1, mois: expect.any(Number), jourDuMois: expect.any(Number) } } });
+    // Les bots jouent seuls une année avant l'arrivée du joueur (D-0290 P4), par tranches.
+    const debut = await appeler('GET', '/api/partie', session);
+    expect(debut.corps).toMatchObject({ region: 'grand_est', termine: false });
+    expect(debut.corps.resteAvantLArrivee).toBeGreaterThan(200);
+    let { corps } = debut;
+    for (let i = 0; i < 10 && !corps.termine; i++) corps = (await appeler('GET', '/api/partie', session)).corps;
+    expect(corps).toMatchObject({ termine: true, resteAvantLArrivee: 0, date: { annee: 1, mois: expect.any(Number), jourDuMois: expect.any(Number) } });
+    expect(corps.jour).toBe(corps.dateCible);
     expect((await appeler('GET', '/api/compte/export', session)).corps.partie.depart).toEqual(depart);
+  });
+
+  it('V2 : une parcelle se lit avec une estimation, sans l\'état vrai', async () => {
+    const session = await connecter('lea@exemple.fr', 'Lea');
+    expect((await appeler('GET', '/api/parcelles?unites=0', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const { statut, corps } = await appeler('GET', '/api/parcelles?unites=0,3', session);
+    expect(statut).toBe(200);
+    expect(corps.parcelles.map((p: { unite: number }) => p.unite)).toEqual([0, 3]);
+    expect(Object.keys(corps.parcelles[0])).not.toContain('fertilite');
+    expect(corps.parcelles[0].marge).toBe(0.1);
+    expect((await appeler('GET', '/api/parcelles?unites=toutes', session)).corps).toEqual({ erreur: 'parcelles_illisibles' });
+  });
+
+  it('l\'état vrai d\'un bassin n\'est jamais donné au navigateur', async () => {
+    const reponse = await serveur.dispatchFetch(`${SITE}/bassins/grand_est.json.gz`);
+    expect(reponse.status).toBe(404);
   });
 
   it('le pseudonyme se change ; celui d\'un autre est refusé', async () => {

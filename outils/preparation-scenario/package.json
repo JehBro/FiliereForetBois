@@ -5,7 +5,7 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
-    "fond-de-carte": "vite-node src/ecrire-fond-de-carte.ts",
+    "bassin-du-jeu": "vite-node src/ecrire-bassin.ts",
     "test": "vitest run",
     "verifier-types": "tsc --noEmit"
   },

@@ -1,0 +1,194 @@
+/* V2 : la fiche d'une parcelle, dans le panneau de droite de la carte. */
+.fiche-onglets {
+  display: flex;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  border-bottom: 1px solid var(--lointain);
+}
+
+.fiche-onglets button {
+  padding: 0.375rem 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+
+.fiche-onglets button[aria-selected='true'] {
+  border-bottom-color: var(--foret);
+  font-weight: 700;
+}
+
+.fiche-page {
+  display: grid;
+  gap: 1rem;
+}
+
+
+.carte-panneau .aide {
+  color: var(--encre-douce);
+  font-size: 0.9375rem;
+}
+
+.fiche-page .aide {
+  margin: 0;
+}
+
+.fiche-grand strong {
+  display: block;
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.fiche-lignes {
+  margin: 0;
+}
+
+.fiche-lignes div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--lointain);
+}
+
+[role="tabpanel"] > .fiche-lignes:first-child div:first-child {
+  border-top: 0;
+}
+
+.fiche-lignes dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+.fiche-essences,
+.fiche-historique {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fiche-essences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.fiche-essences button {
+  display: flex;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--contour);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.fiche-essences button[aria-pressed='true'] {
+  border-color: var(--foret);
+  background: var(--foret);
+  color: var(--sur-foret);
+}
+
+.fiche-historique li {
+  padding: 0.375rem 0;
+  border-top: 1px solid var(--lointain);
+}
+
+.graphique {
+  position: relative;
+  margin: 0;
+}
+
+.graphique figcaption {
+  font-weight: 700;
+}
+
+.graphique svg {
+  display: block;
+  width: 100%;
+}
+
+.graphique-axe {
+  stroke: var(--contour);
+}
+
+.graphique-barre {
+  fill: var(--foret);
+}
+
+.graphique-ligne {
+  fill: none;
+  stroke: var(--foret);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.graphique-point {
+  fill: var(--foret);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.graphique-zone {
+  fill: transparent;
+}
+
+.graphique-zone:hover {
+  fill: rgb(32 38 42 / 6%);
+}
+
+.graphique-repere,
+.graphique-valeur {
+  fill: var(--encre-douce);
+  font-size: 12px;
+  text-anchor: middle;
+}
+
+.graphique-valeur {
+  fill: var(--encre);
+  font-weight: 700;
+}
+
+.carte-panneau .graphique-bulle {
+  position: absolute;
+  top: 1.5rem;
+  transform: translateX(-50%);
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--arrondi);
+  background: var(--encre);
+  color: var(--surface);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.parts-barre {
+  display: flex;
+  gap: 2px;
+  height: 1rem;
+  margin: 0.375rem 0;
+}
+
+.parts-barre span {
+  min-width: 3px;
+  border-radius: 2px;
+}
+
+.parts-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+}
+
+.parts-legende li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}

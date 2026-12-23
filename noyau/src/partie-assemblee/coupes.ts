@@ -54,9 +54,25 @@ function estMur(unite: UniteForestiere, peuplement: EtatParcelleReguliere, monde
   return exploitable(diametreMoyen(peuplement.volumeParClasse.map((volume, classe) => ({ volume, diametreCm: monde.diametresCm[classe] }))), seuil);
 }
 
+function volumeDEclaircie(peuplement: EtatParcelleReguliere, p: Parametres): VolumeParHa {
+  return Math.round(volumeSurPied(peuplement) * valeurDeLaTable(lireTable(p, 'taux_prelevement'), 'defaut', 'taux_prelevement'));
+}
+
+// Volume que donnerait la coupe d'aujourd'hui, sans chercher quels arbres enlever : c'est
+// ce calcul qui coûte cher, et il ne change pas le total.
+export function volumeDeLaCoupePossible(unite: UniteForestiere, monde: Monde, p: Parametres): Volume {
+  const { peuplement } = unite;
+  if (volumeSurPied(peuplement) === 0) return 0;
+  const parEclaircie = peuplement.traitement === 'regulier' && !estMur(unite, peuplement, monde);
+  const parHa = parEclaircie
+    ? volumeDEclaircie(peuplement, p)
+    : (coupePossible(unite, monde, p)?.prelevement ?? []).reduce((somme, v) => somme + v, 0);
+  return Math.round(parHa * (unite.surfaceM2 / M2_PAR_HA));
+}
+
 // D-0202 E7 : par le bas par défaut, au taux de prélèvement par défaut.
 function eclaircie(unite: UniteForestiere, peuplement: EtatParcelleReguliere, monde: Monde, p: Parametres): Coupe | null {
-  const volume = Math.round(volumeSurPied(peuplement) * valeurDeLaTable(lireTable(p, 'taux_prelevement'), 'defaut', 'taux_prelevement'));
+  const volume = volumeDEclaircie(peuplement, p);
   if (volume === 0) return null;
   const arbres = (lireValeur(p, 'volume_moyen_arbre') as Record<string, Record<string, number>>)[CLE_DU_GROUPE[monde.essences[essencePrincipale(unite)].groupe]];
   const { preleveParClasse } = eclaircir(peuplement, volume, 'par_le_bas', {

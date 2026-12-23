@@ -3,6 +3,7 @@
 
 import type { FondDeCarte, Plages, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
 import type { NiveauDeZoom } from './carte';
+import { contourAdouci, onduler, poidsDesVoisines, VOISINES_PAR_COTE } from './lissage';
 
 // D-0264 point 3 : un seul calque de couleur à la fois. Les aléas, les stocks et les forêts
 // à vendre viendront avec la vue de la partie.
@@ -48,6 +49,7 @@ const OCCUPATIONS: Record<string, EntreeDeLegende> = {
   activite: { libelle: 'Zone d’activité', couleur: '#b3adbd' },
   eau: { libelle: 'Eau', couleur: '#a8cfe5' },
   lande: { libelle: 'Lande', couleur: '#d6cfa4' },
+  hors_bassin: { libelle: 'Hors du bassin', couleur: '#ffffff' },
 };
 
 const STADES: Record<UniteDuFond['stade'], string> = {
@@ -65,7 +67,7 @@ const LEGENDES: Record<CalqueDeCouleur, Record<string, EntreeDeLegende>> = { typ
 
 // Couleurs qu'un calque peut mettre côte à côte sur la carte.
 export function couleursDesCalques(calque: CalqueDeCouleur): string[] {
-  return [...Object.values(LEGENDES[calque]), ...Object.entries(OCCUPATIONS).filter(([o]) => o !== 'foret').map(([, e]) => e)].map((e) => e.couleur);
+  return [...Object.values(LEGENDES[calque]), ...Object.entries(OCCUPATIONS).filter(([o]) => o !== 'foret' && o !== 'hors_bassin').map(([, e]) => e)].map((e) => e.couleur);
 }
 
 export interface Selection {
@@ -80,6 +82,10 @@ export class Bassin {
   private readonly unites: Int32Array;
   private readonly massifs: Int32Array;
   private readonly occupations: Int32Array;
+  private readonly horsBassin: number;
+  private readonly alentours: { occupations: Int32Array; types: Int32Array };
+  // Un numéro par parcelle, puis un par occupation du sol hors forêt.
+  readonly identites: Int32Array;
 
   constructor(
     readonly fond: FondDeCarte,
@@ -90,27 +96,64 @@ export class Bassin {
     this.unites = deplier(fond.unite, taille);
     this.massifs = deplier(fond.massif, taille);
     this.occupations = deplier(fond.occupation, taille);
+    this.horsBassin = fond.occupations.indexOf('hors_bassin');
+    const { largeur, hauteur, occupation, type } = fond.alentours;
+    this.alentours = { occupations: deplier(occupation, largeur * hauteur), types: deplier(type, largeur * hauteur) };
+    this.identites = this.unites.map((u, c) => (u === 0 ? fond.unites.length + 1 + this.occupations[c] : u));
     this.largeurM = fond.largeur * fond.pasM;
     this.hauteurM = fond.hauteur * fond.pasM;
   }
 
+  // Image réduite du bassin vu de loin, pour la mini-carte : rouge, vert, bleu, opacité.
+  vignette(calque: CalqueDeCouleur, pas: number): { largeur: number; hauteur: number; octets: Uint8ClampedArray<ArrayBuffer> } {
+    const [largeur, hauteur] = [Math.floor(this.fond.largeur / pas), Math.floor(this.fond.hauteur / pas)];
+    const octets = new Uint8ClampedArray(largeur * hauteur * 4);
+    for (let i = 0; i < largeur * hauteur; i++) {
+      const cellule = Math.floor(i / largeur) * pas * this.fond.largeur + (i % largeur) * pas;
+      octets.set([...octetsDe(this.couleurDeLaCellule(cellule, calque, 'bassin')), this.estHorsDuBassin(cellule) ? 0 : 255], i * 4);
+    }
+    return { largeur, hauteur, octets };
+  }
+
   // null hors de la carte ou hors forêt.
   uniteEn(xM: number, yM: number): number | null {
-    const x = Math.floor(xM / this.fond.pasM);
-    const y = Math.floor(yM / this.fond.pasM);
-    if (x < 0 || y < 0 || x >= this.fond.largeur || y >= this.fond.hauteur) return null;
-    return this.uniteDeLaCellule(y * this.fond.largeur + x);
+    const cellule = this.celluleLaPlusPresente(xM, yM);
+    return cellule === null ? null : this.uniteDeLaCellule(cellule);
+  }
+
+  // Cellule qui représente un point, limites adoucies comprises ; null hors de la carte.
+  private celluleLaPlusPresente(xM: number, yM: number): number | null {
+    const { largeur, hauteur, pasM } = this.fond;
+    if (xM < 0 || yM < 0 || xM >= this.largeurM || yM >= this.hauteurM) return null;
+    const [x, y] = onduler(xM / pasM, yM / pasM).map((v) => v - 0.5);
+    const [x0, y0] = [Math.floor(x), Math.floor(y)];
+    const poidsX = poidsDesVoisines(x - x0);
+    const poidsY = poidsDesVoisines(y - y0);
+    const totaux = new Map<number, { poids: number; cellule: number }>();
+    for (let j = 0; j < VOISINES_PAR_COTE; j++) {
+      for (let i = 0; i < VOISINES_PAR_COTE; i++) {
+        const cellule = Math.min(Math.max(y0 + j - 1, 0), hauteur - 1) * largeur + Math.min(Math.max(x0 + i - 1, 0), largeur - 1);
+        const total = totaux.get(this.identites[cellule]);
+        if (total === undefined) totaux.set(this.identites[cellule], { poids: poidsX[i] * poidsY[j], cellule });
+        else total.poids += poidsX[i] * poidsY[j];
+      }
+    }
+    let gagnante = { poids: 0, cellule: 0 };
+    for (const total of totaux.values()) if (total.poids > gagnante.poids) gagnante = total;
+    return gagnante.cellule;
   }
 
   uniteDeLaCellule(cellule: number): number | null {
     return this.unites[cellule] === 0 ? null : this.unites[cellule] - 1;
   }
 
-  occupationEn(xM: number, yM: number): string | null {
-    const x = Math.floor(xM / this.fond.pasM);
-    const y = Math.floor(yM / this.fond.pasM);
-    if (x < 0 || y < 0 || x >= this.fond.largeur || y >= this.fond.hauteur) return null;
-    return OCCUPATIONS[this.fond.occupations[this.occupations[y * this.fond.largeur + x]]].libelle;
+  estHorsDuBassin(cellule: number): boolean {
+    return this.occupations[cellule] === this.horsBassin;
+  }
+
+  occupationEn(xM: number, yM: number): string {
+    const cellule = this.celluleLaPlusPresente(xM, yM);
+    return cellule === null ? OCCUPATIONS.hors_bassin.libelle : OCCUPATIONS[this.fond.occupations[this.occupations[cellule]]].libelle;
   }
 
   // Cellules de chaque unité ; sert à la sélection et aux arbres.
@@ -125,8 +168,22 @@ export class Bassin {
     };
   })();
 
+  // Les alentours du bassin, en grosses cellules : ils continuent le paysage.
+  couleurDesAlentours(cellule: number, calque: CalqueDeCouleur): string {
+    const type = this.alentours.types[cellule];
+    if (calque === 'type' && type !== 0) return TYPES[type].couleur;
+    return OCCUPATIONS[this.fond.occupations[this.alentours.occupations[cellule]]].couleur;
+  }
+
+  private celluleDesAlentours(cellule: number): number {
+    const { pasCellules, origineCellules, largeur } = this.fond.alentours;
+    const enGros = (c: number) => Math.floor((c - origineCellules) / pasCellules);
+    return enGros(Math.floor(cellule / this.fond.largeur)) * largeur + enGros(cellule % this.fond.largeur);
+  }
+
   // De loin, un massif a la couleur de son type le plus étendu (D-0264 point 2).
   couleurDeLaCellule(cellule: number, calque: CalqueDeCouleur, niveau: NiveauDeZoom): string {
+    if (this.estHorsDuBassin(cellule)) return this.couleurDesAlentours(this.celluleDesAlentours(cellule), calque);
     const unite = this.uniteDeLaCellule(cellule);
     if (calque === 'type' && niveau === 'bassin' && this.massifs[cellule] !== 0) {
       return (TYPES[this.fond.typeDuMassif[this.massifs[cellule] - 1]] ?? OCCUPATIONS.foret).couleur;
@@ -146,8 +203,16 @@ export class Bassin {
   // Seulement ce qui est présent sur cette carte.
   legende(calque: CalqueDeCouleur): EntreeDeLegende[] {
     const presentes = new Set(this.fond.unites.map((_, unite) => this.cleDeLUnite(unite, calque)));
-    const occupations = this.fond.occupations.filter((o) => o !== 'foret').map((o) => OCCUPATIONS[o]);
+    const occupations = this.fond.occupations.filter((o) => o !== 'foret' && o !== 'hors_bassin').map((o) => OCCUPATIONS[o]);
     return [...Object.entries(LEGENDES[calque]).filter(([cle]) => presentes.has(cle)).map(([, entree]) => entree), ...occupations];
+  }
+
+  nomDuType(type: string): string {
+    return TYPES[type].libelle;
+  }
+
+  nomDeLaDesserte(desserte: string): string {
+    return DESSERTES[desserte].libelle;
   }
 
   // D-0264 point 5. La valeur et les alertes viendront de la vue de la partie.
@@ -180,32 +245,18 @@ export class Bassin {
     return { nombre, surfaceHa, parType: triees.map(([type, ha]) => ({ libelle: TYPES[type].libelle, surfaceHa: ha })) };
   }
 
-  // Côtés de cellule entre deux unités, en mètres [x1, y1, x2, y2, …]. Avec `parmi`, seul
-  // le contour de ces unités.
-  limites(parmi?: ReadonlySet<number>): number[] {
-    const { largeur, hauteur, pasM } = this.fond;
-    const cle = (cellule: number): number => {
-      const u = this.unites[cellule];
-      if (parmi === undefined) return u;
-      return u !== 0 && parmi.has(u - 1) ? 1 : 0;
-    };
-    const cotes: number[] = [];
-    for (let y = 0; y < hauteur; y++) {
-      for (let x = 0; x < largeur; x++) {
-        const ici = cle(y * largeur + x);
-        if (x + 1 < largeur && cle(y * largeur + x + 1) !== ici) cotes.push((x + 1) * pasM, y * pasM, (x + 1) * pasM, (y + 1) * pasM);
-        if (y + 1 < hauteur && cle((y + 1) * largeur + x) !== ici) cotes.push(x * pasM, (y + 1) * pasM, (x + 1) * pasM, (y + 1) * pasM);
-      }
-    }
-    return cotes;
+  // Contour adouci de quelques parcelles, en mètres : [x1, y1, x2, y2, …].
+  contour(unites: ReadonlySet<number>): number[] {
+    const cellules = new Set([...unites].flatMap((u) => this.cellulesParUnite()[u]));
+    return contourAdouci(cellules, this.fond.largeur).map((v) => v * this.fond.pasM);
   }
 
   // Altitude sur les triangles du relief dessiné : ce qu'on pose dessus colle au sol.
   altitudeEn(xM: number, yM: number): number {
-    const { pasCellules, largeur, hauteur, altitudesM } = this.fond.relief;
+    const { pasCellules, origineCellules, largeur, hauteur, altitudesM } = this.fond.relief;
     const pas = pasCellules * this.fond.pasM;
-    const gx = Math.min(Math.max(xM / pas, 0), largeur - 1.001);
-    const gy = Math.min(Math.max(yM / pas, 0), hauteur - 1.001);
+    const gx = Math.min(Math.max(xM / pas - origineCellules / pasCellules, 0), largeur - 1.001);
+    const gy = Math.min(Math.max(yM / pas - origineCellules / pasCellules, 0), hauteur - 1.001);
     const x = Math.floor(gx);
     const y = Math.floor(gy);
     const [u, v] = [gx - x, gy - y];
@@ -224,6 +275,10 @@ export function deplier(plages: Plages, taille: number): Int32Array {
   }
   if (debut !== taille) throw new RangeError(`fond de carte illisible : ${debut} cellules au lieu de ${taille}`);
   return valeurs;
+}
+
+export function octetsDe(couleur: string): [number, number, number] {
+  return [1, 3, 5].map((d) => parseInt(couleur.slice(d, d + 2), 16)) as [number, number, number];
 }
 
 export function nombreHa(ha: number): string {

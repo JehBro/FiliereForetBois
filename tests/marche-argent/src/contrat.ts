@@ -155,6 +155,16 @@ export interface ModuleMarche {
   lotRetire(seancesSansVente: number): boolean;
   /** ... et représenté `delai_representation_mois` (12) mois plus tard (date ISO du premier jour du mois). */
   moisDeRepresentation(moisDuRetrait: string): string;
+  /** D-0293 P3 : variation mensuelle de l'indice des sciages : 5 % pour 10 % d'écart offre-demande, bornée à ± 3 % par mois. */
+  variationDeLIndiceDesSciages(ecartOffreDemande: number): number;
+  /** D-0293 P3 : famille de sciage d'une vente. [CONTRAT PROPOSÉ pour la forme de l'entrée] */
+  familleDeSciage(v: { essence: string; groupe: 'resineux' | 'feuillus' | 'peuplier'; choix: 1 | 2 | 3 | 4; enExterieur: boolean }): 'construction' | 'emballage' | 'menuiserie' | 'exterieur' | 'divers';
+  /** D-0293 P4 : prix maximum d'un acheteur d'industrie ou d'énergie = indice courant × 1,1. */
+  prixMaxAcheteurIndustrie(indiceCourant: Centimes): Centimes;
+  /** D-0293 P7 : sort d'une coupe vendue et non exploitée, selon les mois écoulés depuis la vente. */
+  sortDUneCoupeNonExploitee(moisDepuisLaVente: number): 'dans_les_delais' | 'prolongee_avec_penalite' | 'rendue_au_proprietaire';
+  /** D-0293 P7 : pénalité de prolongation = 10 % du prix de la coupe. */
+  penaliteDeProlongation(prixDeLaCoupe: Centimes): Centimes;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -232,6 +242,10 @@ export interface ModuleEconomie {
 
   /** Jour où l'argent d'une vente arrive (D-0091). */
   jourDePaiement(jourDeVente: Jour, typeDeVente: string, delaisJours: Record<string, number>): Jour;
+  /** D-0293 P1 : une scierie ne réserve que les échéances dues dans les `horizonMois` prochains mois (3). */
+  echeancesReservees(echeances: { dueDansMois: number; montant: Centimes }[], horizonMois: number): Centimes;
+  /** D-0293 P1 : trésorerie disponible = trésorerie + sciages déjà facturés − échéances réservées. [CONTRAT PROPOSÉ] */
+  tresorerieDisponible(tresorerie: Centimes, sciagesFactures: Centimes, echeancesReservees: Centimes): Centimes;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -255,6 +269,8 @@ export interface ModuleTaxes {
     exonerationAnnees: Record<GroupePlante, number>,
     montantAnnuelCentimes: Centimes,
   ): Centimes;
+  /** D-0293 P9 : bénéfice imposable = recettes − dépenses − amortissements + variation des stocks (négative si le stock baisse). */
+  beneficeImposable(c: { recettes: Centimes; depenses: Centimes; amortissements: Centimes; variationDesStocks: Centimes }): Centimes;
 }
 
 // ---------------------------------------------------------------- règles publiques (D-0161, D-0169, D-0066, D-0189 N3)

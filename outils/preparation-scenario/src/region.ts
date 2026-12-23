@@ -36,8 +36,8 @@ const RELIEFS: Relief[] = ['plaine', 'colline', 'montagne'];
 // de 6 400 à 25 600 m et des persistances de 0,4 à 0,8, à 100 000 ha de forêt.
 const BRUIT_DE_FORET: Record<string, { mailleM: number; persistance: number }> = {
   bourgogne_franche_comte: { mailleM: 12_800, persistance: 0.8 },
-  grand_est: { mailleM: 12_800, persistance: 0.8 },
-  nouvelle_aquitaine: { mailleM: 12_800, persistance: 0.75 },
+  grand_est: { mailleM: 12_800, persistance: 0.85 },
+  nouvelle_aquitaine: { mailleM: 12_800, persistance: 0.8 },
   auvergne_rhone_alpes: { mailleM: 25_600, persistance: 0.8 },
   occitanie: { mailleM: 25_600, persistance: 0.8 },
   centre_val_de_loire: { mailleM: 6400, persistance: 0.8 },

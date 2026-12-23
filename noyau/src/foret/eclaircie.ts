@@ -60,11 +60,17 @@ function rapportVeV(avant: number[], preleve: number[], volumeMoyenArbreM3: numb
 function prelevementPondere(volumes: number[], volume: number, logQ: number): number[] {
   const poids = volumes.map((_, classe) => exponentielle(logQ * classe));
   const preleveAvec = (c: number) => volumes.map((v, classe) => v * Math.min(1, c * poids[classe]));
-  const totalAvec = (c: number) => preleveAvec(c).reduce((a, b) => a + b, 0);
+  // Appelé des milliers de fois par coupe : une boucle simple, sans liste intermédiaire.
+  const totalAvec = (c: number) => {
+    let total = 0;
+    for (let classe = 0; classe < volumes.length; classe++) total += volumes[classe] * Math.min(1, c * poids[classe]);
+    return total;
+  };
   let bas = 0;
   let haut = 1 / Math.min(...poids.filter((_, classe) => volumes[classe] > 0));
   for (let i = 0; i < ETAPES_DE_DICHOTOMIE; i++) {
     const milieu = (bas + haut) / 2; // constante : dichotomie
+    if (milieu === bas || milieu === haut) break; // plus aucun nombre entre les deux
     if (totalAvec(milieu) < volume) bas = milieu;
     else haut = milieu;
   }

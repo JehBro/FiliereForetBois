@@ -22,8 +22,10 @@ await build({
   loader: { '.svg': 'text', '.woff2': 'file', '.woff': 'file' },
   assetNames: 'polices/[name]-[hash]',
 });
-// Fonds de carte des régions, écrits par outils/preparation-scenario (npm run fond-de-carte).
+// Fonds de carte des régions, écrits par outils/preparation-scenario (npm run bassin-du-jeu).
 if (existsSync('cartes')) await cp('cartes', `${SORTIE}/cartes`, { recursive: true });
+// Bassins lus par le serveur seul (npm run bassin-du-jeu) ; le Worker en refuse l'accès.
+if (existsSync('bassins')) await cp('bassins', `${SORTIE}/bassins`, { recursive: true });
 await cp('index.html', `${SORTIE}/index.html`);
 
 const licences = await Promise.all(BIBLIOTHEQUES.map(async (nom) => `${nom}\n\n${await readFile(`node_modules/${nom}/LICENSE`, 'utf8')}`));

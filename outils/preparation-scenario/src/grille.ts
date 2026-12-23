@@ -12,7 +12,18 @@ export interface Grille {
   pasM: number;
   altitudesM: number[]; // par cellule, ligne par ligne
   relief: Relief[];
-  occupation: Occupation[];
+  // La grille est la fenêtre carrée qui contient le bassin : ses coins sont hors du jeu.
+  occupation: (Occupation | 'hors_bassin')[];
+  alentours: Alentours;
+}
+
+// Paysage autour du bassin, seulement pour l'écran. Les positions sont en cellules, depuis le
+// coin de la grille ; elles vont jusqu'à `margeCellules` au-delà de chaque côté.
+export interface Alentours {
+  margeCellules: number;
+  pasCellules: number;
+  occupationEn: (x: number, y: number) => Occupation;
+  altitudeEn: (x: number, y: number) => number;
 }
 
 export const AUCUN = -1;

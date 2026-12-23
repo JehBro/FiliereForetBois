@@ -37,6 +37,8 @@ export interface RegleDeRecolte {
   partMonteeParLElagage(anneesDepuisLElagage: number): number;
   facteurDebardage(niveau: NiveauDeDesserte): number;
   chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
+  estEnPeriodeHumide(enRalentissementDHiver: boolean): boolean;
+  chargesAnnexesETF(prixDuChantier: number): number;
   coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;
   destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): DestinationDuBois;
   prixBoisIndustrieParTonne(): number;
@@ -49,6 +51,7 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
   const plages = lireValeur(parametres, 'cout_abattage_debardage') as Record<TerrainDeRecolte, [number, number]>;
   const organisation = lireNombre(parametres, 'cout_organisation_exploitation');
   const partDuDebardage = lireNombre(parametres, 'part_debardage_prix_exploitation');
+  const partChargesAnnexes = lireNombre(parametres, 'part_charges_annexes_etf');
   const erreur = lireTable(parametres, 'erreur_qualite');
   // D-0289 P2 : en résineux, la qualité joue moins sur le prix.
   const ecarts = { feuillus: lireTable(parametres, 'ecarts_prix_qualite'), resineux: lireTable(parametres, 'ecarts_prix_qualite_resineux') };
@@ -104,6 +107,10 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
 
     facteurDebardage: (n) => niveau(n).multiplicateur_debardage,
     chantierPossible: (n, periodeHumide) => !periodeHumide || niveau(n).humide_possible,
+    // D-0293 P8 : la période humide, ce sont les jours du ralentissement d'hiver.
+    estEnPeriodeHumide: (enRalentissementDHiver) => enRalentissementDHiver,
+    // D-0293 P2 : gazole, assurance et transferts de machines.
+    chargesAnnexesETF: (prixDuChantier) => prixDuChantier * partChargesAnnexes,
     coutDeCreationParM: (n) => niveau(n).cout_m,
 
     // D-0288 P7.

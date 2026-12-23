@@ -19,7 +19,10 @@ import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
+import { creerVueDesParcelles } from './vue-des-parcelles';
 import { creerStocks, type EtatDesStocks } from './stocks-et-transport';
+
+export type { VueDeParcelle } from './vue-des-parcelles';
 
 export interface BassinDeLaPartie {
   paquet: PaquetDeBassin;
@@ -71,7 +74,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   return {
     monde,
     modules: () => modules,
-    nouvellePartie: (graine: number): EtatPartie => etatInitial(modules, graine, 0),
+    vueDeLaParcelle: creerVueDesParcelles(monde, parametres),
+    nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
     // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.
     bilanMatiere(etat: EtatPartie): BilanMatiere {
@@ -90,8 +94,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     },
 
     bilanArgent(etat: EtatPartie): BilanArgent {
-      const { comptes, fluxExterieurs } = etat.modules.economie as EtatDeLEconomie;
-      return { tresoreriesInitiales: { ...monde().tresoreriesDeDepart }, tresoreries: { ...comptes }, fluxExterieurs };
+      const { soldes, fluxExterieurs } = etat.modules.economie as EtatDeLEconomie;
+      return { tresoreriesInitiales: { ...monde().tresoreriesDeDepart }, tresoreries: Object.fromEntries([...monde().rangsDesComptes].map(([acteur, rang]) => [acteur, soldes[rang]])), fluxExterieurs };
     },
 
     transactions(etat: EtatPartie): { jourDeJeu: number; vendeur: string; acheteur: string; prixCentimes: Centimes }[] {

@@ -46,8 +46,8 @@ export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     nom: 'plans',
     rythme: 'semaine',
     // La première semaine a son plan : la scierie tourne quand la partie commence.
-    etatInitial: (): EtatDesPlans => ({
-      plans: monde().scieries.map((s) => ({ scierie: s.id, premierJour: 0, dernierJour: JOURS_OUVRES + 1, volumeParJour: s.capaciteJour })),
+    etatInitial: (jourDeDepart): EtatDesPlans => ({
+      plans: monde().scieries.map((s) => ({ scierie: s.id, premierJour: jourDeDepart, dernierJour: jourDeDepart + JOURS_OUVRES + 1, volumeParJour: s.capaciteJour })),
     }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;

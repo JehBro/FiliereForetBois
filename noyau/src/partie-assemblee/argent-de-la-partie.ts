@@ -7,33 +7,35 @@ import { additionner, centimes, soustraire } from '../argent/argent';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { estPremierJourDuMois } from '../temps/calendrier';
 import type { Monde } from './monde';
-import { EXTERIEUR, payer, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
+import { EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
 
 export function creerEconomie(monde: () => Monde): ModuleDuNoyau {
   // Les acheteurs d'industrie sont la porte du marché national (D-0131 point 28) : leur
   // argent vient de l'extérieur, leur trésorerie ne bouge pas.
   const compteDe = (acteur: string) => (monde().industriels.includes(acteur) ? EXTERIEUR : acteur);
 
+  const rang = (acteur: string) => rangDuCompte(monde(), acteur);
+
   function virer(etat: EtatDeLEconomie, virements: Virement[]): EtatDeLEconomie {
-    const comptes = { ...etat.comptes };
+    const soldes = [...etat.soldes];
     let { fluxExterieurs } = etat;
     for (const virement of virements) {
       const montant = centimes(virement.montant);
       if (montant < 0) throw new RangeError(`virement négatif de ${virement.de} vers ${virement.vers}`);
       const [de, vers] = [compteDe(virement.de), compteDe(virement.vers)];
       if (de === EXTERIEUR) fluxExterieurs = additionner(fluxExterieurs, montant);
-      else comptes[de] = soustraire(comptes[de], montant);
+      else soldes[rang(de)] = soustraire(soldes[rang(de)], montant);
       if (vers === EXTERIEUR) fluxExterieurs = soustraire(fluxExterieurs, montant);
-      else comptes[vers] = additionner(comptes[vers], montant);
+      else soldes[rang(vers)] = additionner(soldes[rang(vers)], montant);
     }
-    return { comptes, fluxExterieurs };
+    return { soldes, fluxExterieurs };
   }
 
   return {
     nom: 'economie',
     rythme: 'jour',
     etape: 'economie',
-    etatInitial: (): EtatDeLEconomie => ({ comptes: { ...monde().tresoreriesDeDepart }, fluxExterieurs: 0 }),
+    etatInitial: (): EtatDeLEconomie => ({ soldes: Object.values(monde().tresoreriesDeDepart), fluxExterieurs: 0 }),
     // Chaque premier du mois, les charges fixes.
     agir(etat, { jourDeJeu }) {
       if (!estPremierJourDuMois(jourDeJeu)) return etat;

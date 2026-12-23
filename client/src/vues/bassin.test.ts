@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { FondDeCarte, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
+import { redresser } from './lissage';
 import { Bassin, CALQUES_DE_COULEUR, couleursDesCalques, dateEnClair, deplier } from './bassin';
 
 const unite = (type: string, publique: boolean, surfaceHa: number): UniteDuFond => ({
@@ -11,8 +12,9 @@ const unite = (type: string, publique: boolean, surfaceHa: number): UniteDuFond 
 // Quatre cellules sur trois lignes : deux parcelles en haut, un champ en bas.
 const FOND: FondDeCarte = {
   region: 'essai', pasM: 10, largeur: 4, hauteur: 3,
-  relief: { pasCellules: 2, largeur: 2, hauteur: 2, altitudesM: [0, 100, 200, 300] },
-  occupations: ['foret', 'agricole'], occupation: [0, 8, 1, 4],
+  relief: { pasCellules: 2, origineCellules: 0, largeur: 2, hauteur: 2, altitudesM: [0, 100, 200, 300] },
+  alentours: { pasCellules: 2, origineCellules: -2, largeur: 4, hauteur: 4, occupation: [1, 10, 0, 1, 1, 5], type: [0, 10, 4, 1, 0, 5] },
+  occupations: ['foret', 'agricole', 'hors_bassin'], occupation: [0, 8, 1, 4],
   unite: [1, 2, 2, 2, 1, 2, 2, 2, 0, 4], massif: [1, 8, 0, 4], typeDuMassif: ['4'],
   unites: [unite('1', true, 3), unite('4', false, 12)],
   routes: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
@@ -49,13 +51,35 @@ describe('le bassin de la carte', () => {
     });
   });
 
-  it('les limites suivent les côtés des cellules entre deux parcelles', () => {
-    expect(bassin.limites()).toHaveLength(4 * (2 + 4));
-    expect(bassin.limites(new Set([0]))).toHaveLength(4 * (2 + 2));
+  it('le contour d\'une parcelle est une boucle fermée', () => {
+    const contour = bassin.contour(new Set([0]));
+    expect(contour).toHaveLength(4 * 8);
+    // De part et d'autre du contour dessiné : la parcelle, puis autre chose.
+    const [cx, cy] = redresser(1, 1);
+    expect(bassin.uniteEn(cx * 10, cy * 10)).toBe(0);
+    const sommets = Array.from({ length: 8 }, (_, i) => contour.slice(4 * i, 4 * i + 4));
+    sommets.forEach((s, i) => expect(s.slice(2)).toEqual(sommets[(i + 1) % 8].slice(0, 2)));
+  });
+
+  it('un angle isolé de parcelle est arrondi, le cœur reste en place', () => {
+    const champ: FondDeCarte = { ...FOND, largeur: 6, hauteur: 6, occupation: [1, 36], massif: [0, 36], unite: [0, 14, 1, 2, 0, 4, 1, 2, 0, 14] };
+    const carre = new Bassin(champ, new Set());
+    const [milieu, coin] = [redresser(3, 3), redresser(2.05, 2.05)]; // le carré va de 2 à 4 cellules
+    expect(carre.uniteEn(milieu[0] * 10, milieu[1] * 10)).toBe(0);
+    expect(carre.uniteEn(coin[0] * 10, coin[1] * 10)).toBeNull();
   });
 
   it('le relief est lu sur les mêmes triangles que le dessin', () => {
     expect([bassin.altitudeEn(0, 0), bassin.altitudeEn(10, 0), bassin.altitudeEn(10, 10)].map(Math.round)).toEqual([0, 50, 150]);
+  });
+
+  it('hors du bassin, le paysage continue mais rien ne se choisit', () => {
+    const borde = new Bassin({ ...FOND, occupation: [0, 8, 1, 3, 2, 1] }, new Set());
+    expect(borde.occupationEn(35, 25)).toBe('Hors du bassin');
+    expect(borde.occupationEn(-50, 5)).toBe('Hors du bassin');
+    expect(borde.uniteEn(35, 25)).toBeNull();
+    expect(borde.couleurDeLaCellule(11, 'type', 'massif')).toBe(borde.couleurDeLaCellule(3, 'type', 'massif'));
+    expect(borde.legende('type').map((l) => l.libelle)).not.toContain('Hors du bassin');
   });
 
   it('un fond de carte incomplet est refusé', () => {

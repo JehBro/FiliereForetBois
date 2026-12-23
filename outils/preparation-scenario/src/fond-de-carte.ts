@@ -9,9 +9,9 @@ import type { Parametres } from '../../../noyau/src/parametres';
 import { lireValeur } from '../../../noyau/src/parametres';
 import type { Monde } from '../../../noyau/src/partie-assemblee/monde';
 import type { BassinGenere } from './generateur';
-import { AUCUN, M2_PAR_HA } from './grille';
+import { AUCUN, M2_PAR_HA, voisines, type Grille } from './grille';
 
-const OCCUPATIONS = ['foret', 'agricole', 'urbain', 'activite', 'eau', 'lande'];
+const OCCUPATIONS = ['foret', 'agricole', 'urbain', 'activite', 'eau', 'lande', 'hors_bassin'];
 const PAS_DU_RELIEF_CELLULES = 8; // technique : un point de relief pour 8 cellules
 const JOURS_PAR_AN = 365;
 const DERNIER_AGE_DE_SEMIS_ANS = 5; // affichage seulement : en dessous, l'arbre est dessiné tout petit
@@ -92,6 +92,58 @@ function arbresDe(depart: EtatDeDepart): UniteDuFond['arbres'] {
   return Object.fromEntries(Object.entries(parts).map(([groupe, part]) => [groupe, Math.round(part)]));
 }
 
+// Le relief du bassin et de ses alentours.
+function relief(g: Grille): FondDeCarte['relief'] {
+  const { margeCellules, altitudeEn } = g.alentours;
+  const nombre = (cellules: number) => (cellules + 2 * margeCellules) / PAS_DU_RELIEF_CELLULES + 1;
+  const [largeur, hauteur] = [nombre(g.largeur), nombre(g.hauteur)];
+  const altitudesM = Array.from({ length: largeur * hauteur }, (_, i) =>
+    altitudeEn((i % largeur) * PAS_DU_RELIEF_CELLULES - margeCellules, Math.floor(i / largeur) * PAS_DU_RELIEF_CELLULES - margeCellules));
+  return { pasCellules: PAS_DU_RELIEF_CELLULES, origineCellules: -margeCellules, largeur, hauteur, altitudesM };
+}
+
+// Les alentours, en plus gros. Une forêt qui sort du bassin garde son type au-delà ; les
+// autres prennent le type de massif le plus courant.
+function alentours(b: BassinGenere, typeDuMassif: string[]): FondDeCarte['alentours'] {
+  const { grille: g, foncier } = b;
+  const { margeCellules, pasCellules, occupationEn } = g.alentours;
+  const [largeur, hauteur] = [g.largeur, g.hauteur].map((c) => (c + 2 * margeCellules) / pasCellules);
+  const occupation = new Array<string>(largeur * hauteur);
+  const type = new Array<number>(largeur * hauteur).fill(0);
+  const surfaceParType = new Map<number, number>();
+  const file: number[] = [];
+  for (let i = 0; i < occupation.length; i++) {
+    const [x, y] = [i % largeur, Math.floor(i / largeur)].map((c) => (c + 0.5) * pasCellules - margeCellules);
+    const cellule = x >= 0 && y >= 0 && x < g.largeur && y < g.hauteur ? Math.floor(y) * g.largeur + Math.floor(x) : AUCUN;
+    if (cellule === AUCUN || g.occupation[cellule] === 'hors_bassin') {
+      occupation[i] = occupationEn(x, y);
+      continue;
+    }
+    occupation[i] = g.occupation[cellule];
+    const t = foncier.massif[cellule] === AUCUN ? 0 : Number(typeDuMassif[foncier.massif[cellule]]);
+    if (t === 0) continue;
+    type[i] = t;
+    surfaceParType.set(t, (surfaceParType.get(t) ?? 0) + 1);
+    file.push(i);
+  }
+  for (let k = 0; k < file.length; k++) {
+    for (const v of voisines({ largeur, hauteur }, file[k])) {
+      if (occupation[v] !== 'foret' || type[v] !== 0) continue;
+      type[v] = type[file[k]];
+      file.push(v);
+    }
+  }
+  const [lePlusCourant] = [...surfaceParType].reduce((a, c) => (c[1] > a[1] ? c : a), [0, 0]);
+  return {
+    pasCellules,
+    origineCellules: -margeCellules,
+    largeur,
+    hauteur,
+    occupation: enPlages(occupation.map((o) => OCCUPATIONS.indexOf(o))),
+    type: enPlages(type.map((t, i) => (t === 0 && occupation[i] === 'foret' ? lePlusCourant : t))),
+  };
+}
+
 export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Monde, p: Parametres): FondDeCarte {
   const { grille: g, foncier, reseau } = b;
   const volumeMoyen = lireValeur(p, 'volume_moyen_arbre') as Record<string, Record<string, number>>;
@@ -114,12 +166,7 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
   });
   const nombreDeMassifs = foncier.massif.reduce((max, m) => Math.max(max, m + 1), 0);
 
-  const altitudesM: number[] = [];
-  const largeur = Math.floor((g.largeur - 1) / PAS_DU_RELIEF_CELLULES) + 1;
-  const hauteur = Math.floor((g.hauteur - 1) / PAS_DU_RELIEF_CELLULES) + 1;
-  for (let y = 0; y < hauteur; y++) {
-    for (let x = 0; x < largeur; x++) altitudesM.push(Math.round(g.altitudesM[y * PAS_DU_RELIEF_CELLULES * g.largeur + x * PAS_DU_RELIEF_CELLULES]));
-  }
+  const typeDuMassif = Array.from({ length: nombreDeMassifs }, (_, m) => [...(surfaceParType[m] ?? [])].reduce((a, c) => (c[1] > a[1] ? c : a), ['', 0])[0]);
 
   const noeuds = new Map(reseau.noeuds.map((n) => [n.id, n]));
   const position = (id: string) => [noeuds.get(id)!.x, noeuds.get(id)!.y];
@@ -131,12 +178,13 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
     pasM: g.pasM,
     largeur: g.largeur,
     hauteur: g.hauteur,
-    relief: { pasCellules: PAS_DU_RELIEF_CELLULES, largeur, hauteur, altitudesM },
+    relief: relief(g),
+    alentours: alentours(b, typeDuMassif),
     occupations: OCCUPATIONS,
     occupation: enPlages(g.occupation.map((o) => OCCUPATIONS.indexOf(o))),
     unite: enPlages(uniteDesCellules),
     massif: enPlages(foncier.massif.map((m) => (m === AUCUN ? 0 : m + 1))),
-    typeDuMassif: Array.from({ length: nombreDeMassifs }, (_, m) => [...(surfaceParType[m] ?? [])].reduce((a, c) => (c[1] > a[1] ? c : a), ['', 0])[0]),
+    typeDuMassif,
     unites: foncier.unites.map((u): UniteDuFond => {
       const vue = monde.unites[u.id];
       return {

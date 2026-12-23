@@ -68,6 +68,7 @@ export function zonesDuBassin(b: BassinGenere): Zone[] {
   const { grille: g, foncier } = b;
   const cumul = new Map<string, Zone>();
   for (let i = 0; i < g.occupation.length; i++) {
+    if (g.occupation[i] === 'hors_bassin') continue;
     const sorte = g.occupation[i] === 'lande' ? 'protege' : g.occupation[i];
     const statut = sorte === 'foret' ? foncier.proprietes[foncier.proprieteDeLaCellule[i]]?.statut : undefined;
     const cle = `${sorte}|${g.relief[i]}|${statut ?? ''}`;
@@ -181,7 +182,7 @@ function zonesDessinees(g: Grille): { type: string; polygone: [number, number][]
         }
       }
     }
-    zones.push({ type: occupation, polygone: contour(g, paquet) });
+    if (occupation !== 'hors_bassin') zones.push({ type: occupation, polygone: contour(g, paquet) });
   }
   return zones;
 }

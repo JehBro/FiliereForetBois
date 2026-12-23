@@ -307,4 +307,10 @@ export interface ModuleAleas {
   coutProtectionsIndividuellesParHa(surfaceHa: number): number;
   /** G5, D-0241 R5 : en irrégulier, le recrutement est × (1 − part abroutie) ; l'accroissement du capital ne change pas. */
   effetSurLIrregulier(partAbroutie: number): { facteurRecrutement: number; facteurAccroissement: number };
+  /** D-0293 P5 : poids mensuel du feu, mois de 1 (janvier) à 12. */
+  poidsMensuelDuFeu(mois: number): number;
+  /** D-0293 P5 : combustibilité par type de peuplement. */
+  combustibilite(type: 'resineux_plantation' | 'resineux_montagne' | 'chenes' | 'autres_feuillus' | 'taillis' | 'peupleraie'): number;
+  /** D-0293 P5 : part de la forêt brûlée par an : 0,1 % en Nouvelle-Aquitaine et Occitanie, 0,02 % ailleurs. */
+  partDeForetBruleeParAn(region: string): number;
 }
