@@ -219,7 +219,8 @@ export function ficheDOuvertureSc2(fichier: FichierScolytes): Record<string, unk
 
 // ---------------------------------------------------------------- SC3 « Feu des Corbières » (D-0217)
 
-export function sc3(surfaceJoueurHa: number): FichierCorbieres {
+// partDetruiteSansPreparation : part_detruite_sans_preparation du fichier de paramètres (D-0250 P4).
+export function sc3(surfaceJoueurHa: number, partDetruiteSansPreparation: number): FichierCorbieres {
   return {
     id: 'corbieres',
     ouverture: { annee: 2024, mois: 9, jour: 1 }, // constante : D-0217 C1
@@ -228,7 +229,7 @@ export function sc3(surfaceJoueurHa: number): FichierCorbieres {
     fin: { annee: 2029, mois: 8, jour: 31 }, // constante : D-0217 C1
     joueur: { surfaceHa: surfaceJoueurHa, essences: ['pin_d_alep', 'pin_parasol', 'garrigue', 'chene_vert'], zoneDfci: true, assure: false },
     feuTraverseToutesLesParcellesDuJoueur: true,
-    partDetruiteSansPreparation: 0.7, // constante : repère réel, D-0217 C3
+    partDetruiteSansPreparation,
     aidesPropres: [],
   };
 }

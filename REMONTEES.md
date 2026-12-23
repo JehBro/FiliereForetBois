@@ -6,17 +6,12 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-14 : quatre réglages du serveur absents du fichier de paramètres
-Où : U-0006 (`duree_session`), U-0017 (`limite_liens_par_heure`, `duree_blocage`), U-0014 (`delai_effacement`) ; MANQUANTS.md dit le recensement complet depuis la version 2026-12-23.4.
-Constat : ces quatre noms sont dans les stories, pas dans le fichier. Le serveur les lit au démarrage d'une connexion : avec le fichier actuel, aucun compte ne peut s'ouvrir (test serveur « les comptes ne démarrent pas »). Le code n'invente pas de valeur.
-Ce qui est bloqué : la mise en ligne des comptes (C5). Rien d'autre.
-Options vues :
-- a) Le registre ajoute ces quatre valeurs au fichier, même « sans source ». Le serveur démarre sans changement de code.
-- b) Le registre les déclare réglages techniques hors du fichier, laissés au développeur. Le code les fixe lui-même et le dit.
-Recommandation du développeur, non décidée : a), parce que la durée de session et le délai d'effacement touchent le joueur (rester connecté, droit à l'effacement) et ne sont pas de purs réglages techniques.
-À noter sans remontée : deux valeurs décidées n'ont pas de nom dans le fichier et sont passées à part, avec leur décision. La part détruite sans préparation, 0,7, vient du scénario des Corbières (D-0217 C3) et D-0241 R3 l'étend à tous les feux. Le facteur 0,5 de la régénération naturelle vient de D-0239 G1. Si le registre veut qu'elles vivent dans le fichier, il suffit de leur donner un nom.
+Aucune.
 
 ## Closes
+
+### Remontée R-14 : quatre réglages du serveur absents du fichier de paramètres
+Close le 2026-12-23 par D-0250 (session 30 jours, 5 liens par heure, blocage 1 h, effacement 7 jours ; part détruite sans préparation et facteur de la régénération naturelle nommés dans le fichier), construite.
 
 ### Remontée R-13 : valeurs et formes absentes pour l'incendie, le gibier, le vol et l'usure des actifs
 Close le 2026-12-23 par D-0241 (R1 à R10, recommandation du développeur reprise ; clôture par paliers du barème S-0304 au lieu d'une baisse linéaire), construite : forêt 136/136, marché 173/173.

@@ -18,6 +18,9 @@ export interface ParametresComptes {
   dureeValiditeLienMs: number; // duree_validite_lien
   dureeSessionMs: number; // duree_session
   limiteLiensParHeure: number; // limite_liens_par_heure, par adresse
+  // duree_blocage (U-0017, D-0250) : refus pendant cette durée une fois la limite atteinte.
+  // Sans valeur, le refus dure tant que la limite est atteinte sur l'heure glissante.
+  dureeBlocageMs?: number;
   delaiEffacementMs: number; // delai_effacement
   versionConditions: string; // version en vigueur des conditions d'utilisation
 }
@@ -178,11 +181,26 @@ export function demanderLien(etat: EtatComptes, email: string, maintenant: numbe
   const rien: Resultat = { etat, reponse: REPONSE_NEUTRE, envois: [] };
   const compte = FORME_D_UNE_ADRESSE.test(email.trim()) ? compteParAdresse(etat, normaliserAdresse(email)) : null;
   if (compte === null || compte.suspendu || compte.email === null) return rien;
-  const recents = compte.liensEnvoyes.filter((instant) => maintenant - instant < MS_PAR_HEURE);
-  if (recents.length >= p.limiteLiensParHeure) return rien;
+  const fenetre = Math.max(MS_PAR_HEURE, p.dureeBlocageMs ?? 0);
+  const recents = compte.liensEnvoyes.filter((instant) => maintenant - instant < fenetre);
+  if (estBloque(recents, maintenant, p)) return rien;
   const avecEnvoi = remplacerCompte(etat, { ...compte, liensEnvoyes: [...recents, maintenant] });
   const { etat: nouvelEtat, jeton } = creerLien(avecEnvoi, { compte: compte.id, motif: 'connexion', expireLe: maintenant + p.dureeValiditeLienMs });
   return { etat: nouvelEtat, reponse: REPONSE_NEUTRE, envois: [{ a: compte.email, jeton, motif: 'connexion' }] };
+}
+
+// U-0017 : la limite se compte sur l'heure glissante ; atteinte, elle bloque les demandes
+// pendant duree_blocage à partir de l'envoi qui l'a atteinte.
+function estBloque(recents: number[], maintenant: number, p: ParametresComptes): boolean {
+  const dansLHeure = recents.filter((instant) => maintenant - instant < MS_PAR_HEURE);
+  if (dansLHeure.length >= p.limiteLiensParHeure) return true;
+  if (p.dureeBlocageMs === undefined) return false;
+  for (let i = p.limiteLiensParHeure - 1; i < recents.length; i++) {
+    const premier = recents[i - (p.limiteLiensParHeure - 1)];
+    const limiteAtteinte = recents[i] - premier < MS_PAR_HEURE;
+    if (limiteAtteinte && maintenant - recents[i] < p.dureeBlocageMs) return true;
+  }
+  return false;
 }
 
 // Un lien sert une fois, avant son expiration. Il confirme l'adresse (activation),

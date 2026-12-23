@@ -42,7 +42,12 @@ describe('paramètres du serveur lus dans le fichier public', () => {
     expect(dureeConservationJournalMs(env, LE_1ER_MARS_2027)).toBe(LE_1ER_MARS_2027 - Date.UTC(2026, 8, 1));
   });
 
-  it('les comptes ne démarrent pas : duree_session manque au fichier (remontée R-14)', () => {
-    expect(() => parametresComptes(env)).toThrow(/duree_session/);
+  it('les comptes : lien 15 min, session 30 jours, 5 liens par heure, blocage 1 h, effacement 7 jours (D-0249, D-0250)', () => {
+    const p = parametresComptes({ ...env, VERSION_DES_CONDITIONS: 'v1' } as Env);
+    expect(p.dureeValiditeLienMs).toBe(15 * 60_000);
+    expect(p.dureeSessionMs).toBe(30 * 86_400_000);
+    expect(p.limiteLiensParHeure).toBe(5);
+    expect(p.dureeBlocageMs).toBe(3_600_000);
+    expect(p.delaiEffacementMs).toBe(7 * 86_400_000);
   });
 });
