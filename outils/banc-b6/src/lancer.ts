@@ -54,12 +54,13 @@ async function diriger(): Promise<void> {
   console.log(`${dossier}rapport.md`);
 }
 
-// Un paramètre que la partie ne lit jamais ne peut rien changer : une partie d'un an le dit.
+// Un paramètre que la partie ne lit jamais ne peut rien changer : une partie de deux ans le
+// dit, car la forêt fait son bilan au bout d'un an.
 function triDesParametres(bassin: BassinDeLaPartie) {
   if (catalogue === 'aucun') return { essayes: [], jamaisLus: [], nonScalaires: [] };
   const lus = new Set<string>();
   const espionnes: Parametres = { ...parametres, valeurs: new Proxy(parametres.valeurs, { get: (valeurs, nom) => (lus.add(String(nom)), Reflect.get(valeurs, nom)) }) };
-  jouer(bassin, { graine: 1, annees: 1, parametres: espionnes, joueur: null });
+  jouer(bassin, { graine: 1, annees: 2, parametres: espionnes, joueur: null });
   return parametresNumeriques(lireLeCatalogue(readFileSync(catalogue, 'utf8')), parametres, lus);
 }
 

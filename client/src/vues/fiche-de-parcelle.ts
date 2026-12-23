@@ -185,7 +185,7 @@ const NOUVELLES: Record<VueDuNoyau['nouvelles'][number]['nom'], (montant: string
   coupe_mise_en_vente: (m) => `coupe mise en vente, ${m} au minimum.`,
   coupe_autorisation_refusee: () => 'autorisation de couper refusée.',
   coupe_vendue: (m) => `coupe vendue pour ${m}.`,
-  coupe_invendue: () => 'coupe invendue, aucune offre au-dessus de votre minimum.',
+  coupe_invendue: () => 'coupe invendue, aucun acheteur ne l’a prise.',
   commande_sans_effet: () => 'votre demande est arrivée trop tard, la situation avait changé.',
 };
 

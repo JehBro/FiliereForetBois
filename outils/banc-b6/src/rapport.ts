@@ -13,7 +13,8 @@ export interface Effet {
   auDessusDuHasard: boolean;
 }
 
-const ecartRelatif = (valeur: number, reference: number) => (reference === 0 ? (valeur === 0 ? 0 : 1) : (valeur - reference) / Math.abs(reference));
+// Un repère nul n'a pas d'écart relatif : il ne compte pas.
+const ecartsRelatifs = (valeur: number, reference: number) => (reference === 0 ? [] : [(valeur - reference) / Math.abs(reference)]);
 const moyenne = (valeurs: number[]) => valeurs.reduce((s, v) => s + v, 0) / valeurs.length;
 
 const reussies = (parties: PartieJouee[]) => parties.filter((p) => p.echec === null);
@@ -21,7 +22,7 @@ const temoinsDe = (parties: PartieJouee[]) => reussies(parties).filter((p) => p.
 
 // Ce que la graine seule fait bouger, repère par repère.
 function bruit(temoins: PartieJouee[], repere: string): number {
-  const ecarts = temoins.flatMap((a, i) => temoins.slice(i + 1).map((b) => Math.abs(ecartRelatif(b.reperes[repere], a.reperes[repere]))));
+  const ecarts = temoins.flatMap((a, i) => temoins.slice(i + 1).flatMap((b) => ecartsRelatifs(b.reperes[repere], a.reperes[repere]).map(Math.abs)));
   return ecarts.length === 0 ? 0 : moyenne(ecarts);
 }
 
@@ -36,12 +37,14 @@ export function effetsDesParametres(parties: PartieJouee[]): Effet[] {
       Object.keys(siennes[0].reperes).map((repere): Effet => {
         const ecarts = siennes.filter((p) => p.variante!.valeur === valeur).flatMap((p) => {
           const temoin = temoins.find((t) => t.graine === p.graine);
-          return temoin === undefined ? [] : [ecartRelatif(p.reperes[repere], temoin.reperes[repere])];
+          return temoin === undefined ? [] : ecartsRelatifs(p.reperes[repere], temoin.reperes[repere]);
         });
         const effet = ecarts.length === 0 ? 0 : moyenne(ecarts);
         return { nom, effet, repere, valeur, auDessusDuHasard: Math.abs(effet) > bruit(temoins, repere) };
       }));
-    return candidats.reduce((a, b) => (Math.abs(b.effet) > Math.abs(a.effet) ? b : a));
+    // Un effet net sur un repère calme compte avant un grand écart sur un repère agité.
+    const nets = candidats.filter((c) => c.auDessusDuHasard);
+    return (nets.length > 0 ? nets : candidats).reduce((a, b) => (Math.abs(b.effet) > Math.abs(a.effet) ? b : a));
   });
   const parNom = new Map(effets.map((e) => [e.nom, e]));
   return classerParEffet(effets).map(({ nom }) => parNom.get(nom)!);

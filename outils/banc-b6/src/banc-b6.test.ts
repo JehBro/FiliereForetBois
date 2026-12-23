@@ -77,6 +77,11 @@ describe('le rapport', () => {
     ]);
   });
 
+  it('un repère nul chez le témoin ne fausse pas le classement', () => {
+    const avec = parties.map((p) => ({ ...p, reperes: { ...p.reperes, perdu: p.variante === null ? 0 : 1 } }));
+    expect(effetsDesParametres(avec)).toEqual(effetsDesParametres(parties));
+  });
+
   it('dit aussi les parties impossibles', () => {
     const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [] }, parties);
     expect(texte).toContain('valeur impossible');
