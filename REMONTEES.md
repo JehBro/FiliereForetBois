@@ -63,6 +63,16 @@ Ce qui est bloqué : rien.
 
 Options vues : a) réécrire ces trois cas avec la combustibilité par type de peuplement, multipliée par les facteurs de sous-bois ; b) les supprimer. Recommandation du développeur : a, non décidée.
 
+### Remontée R-27 : objectifs communs de la carte libre, et moment où un objectif est atteint
+Où : D-0252 (carte libre), D-0260 et D-0266 (panneau d'objectifs, V17), D-0263 (« Apprendre pas à pas »).
+
+Constat : le panneau est dessiné, avec les quatre objectifs de chacun des cinq métiers. Le registre parle aussi d'objectifs communs à la carte libre, où l'on arrive après les quatre, mais ne les nomme pas. Le panneau dit donc que la carte libre n'a pas encore d'objectifs. La partie guidée affiche la même chose. Pour les objectifs des métiers, certains mots n'ont pas de seuil : « remplir une semaine complète de voyages », « écouler un stock avant qu'il se dégrade ».
+
+Ce qui est bloqué : la suite des objectifs après les quatre du métier, et le panneau d'une partie en carte libre ou guidée.
+
+Options vues : a) une liste courte et commune, par exemple finir une année sans dette en retard, posséder deux sortes d'actifs, traverser une tempête ou un été sec sans faillite ; b) pas d'objectif commun, le panneau disparaît après les quatre du métier ou propose un autre métier ; c) enchaîner sur les scores de D-0111.
+Recommandation du développeur : b pour janvier, le changement de métier est déjà dans le panneau, non décidée.
+
 ## Closes
 
 ### Remontée R-24 : des coupes trop grosses pour les petites scieries, et deux règles de combustibilité

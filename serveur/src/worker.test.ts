@@ -118,6 +118,12 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(corps).toMatchObject({ termine: true, resteAvantLArrivee: 0, date: { annee: 1, mois: expect.any(Number), jourDuMois: expect.any(Number) } });
     expect(corps.jour).toBe(corps.dateCible);
     expect((await appeler('GET', '/api/compte/export', session)).corps.partie.depart).toEqual(depart);
+
+    // V17 : les objectifs du métier choisi, dont le joueur peut changer sans toucher au départ (D-0266).
+    expect(corps.piste).toBe('transporteur');
+    expect((await appeler('POST', '/api/objectifs', session, { piste: 'pirate' })).statut).toBe(400);
+    expect((await appeler('POST', '/api/objectifs', session, { piste: 'scieur' })).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', session)).corps.piste).toBe('scieur');
   });
 
   it('V2 : une parcelle se lit avec une estimation, sans l\'état vrai', async () => {

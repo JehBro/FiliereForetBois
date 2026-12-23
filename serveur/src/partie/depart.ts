@@ -13,6 +13,15 @@ const RELIEFS = ['plaine', 'colline', 'montagne'] as const;
 export type Entree = (typeof ENTREES)[number];
 export type Metier = (typeof METIERS)[number];
 
+// Les objectifs suivis (V17, D-0266) : ceux d'un métier, ou ceux de la carte libre.
+export type Piste = Metier | 'commune';
+
+export function lirePiste(recu: unknown): Piste | null {
+  if (typeof recu !== 'object' || recu === null) return null;
+  const { piste } = recu as Record<string, unknown>;
+  return [...METIERS, 'commune' as const].find((p) => p === piste) ?? null;
+}
+
 export interface Depart {
   entree: Entree;
   // Seulement pour l'entrée « metier ».

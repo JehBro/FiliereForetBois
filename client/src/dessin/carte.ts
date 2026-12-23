@@ -12,6 +12,7 @@ import { longueurDeLEchelle } from '../vues/carte';
 import type { VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
+import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -31,7 +32,13 @@ interface Pixel {
   py: number;
 }
 
-export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region: string; date: string }, lireParcelles: (unites: number[]) => Promise<VueDeParcelle[]>): void {
+export function afficherCarte(
+  page: HTMLElement,
+  bassin: Bassin,
+  titre: { region: string; date: string },
+  objectifs: SuiviDesObjectifs,
+  lireParcelles: (unites: number[]) => Promise<VueDeParcelle[]>,
+): void {
   let selection = new Set<number>();
 
   const toile = element('canvas', {
@@ -51,8 +58,10 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
   const miniCarte = element('canvas', { class: 'carte-mini', title: 'Cliquer pour aller à cet endroit', 'aria-hidden': 'true' });
   let fondDeLaMiniCarte: HTMLCanvasElement | null = null;
 
+  const { encart, rouvrir } = encartDesObjectifs(objectifs);
+  const colonne = element('div', { class: 'carte-colonne' }, bandeau(rouvrir), reglages(), encart);
   page.replaceChildren(
-    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, bandeau(), reglages(), panneau, orientation(), boutonsDeZoom()),
+    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, panneau, orientation(), boutonsDeZoom()),
   );
 
   const reperes = bassin.scieries().map((s) => {
@@ -75,8 +84,9 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
 
   // ------------------------------------------------------------ autour de la carte
 
-  function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, titre.region), element('p', {}, titre.date));
+  // Le bouton des objectifs ira dans la barre d'accès (D-0253) quand elle existera.
+  function bandeau(rouvrirLesObjectifs: HTMLElement): HTMLElement {
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, titre.region), element('p', {}, titre.date), rouvrirLesObjectifs);
   }
 
   function reglages(): HTMLElement {

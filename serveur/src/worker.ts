@@ -10,7 +10,7 @@ import { expediteurBrevo } from './courriel/courriel';
 import type { SorteDeDifficulte } from './journal/journal-technique';
 import { Comptes, type Session } from './objets/comptes-objet';
 import { Partie } from './objets/partie-objet';
-import { lireDepart, propositionDeDepart } from './partie/depart';
+import { lireDepart, lirePiste, propositionDeDepart } from './partie/depart';
 import type { CategorieRetour, Cible, Image, Localisation } from './retours/retours';
 
 export { Comptes, Partie };
@@ -106,6 +106,11 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     if (!lisible) return json({ erreur: 'parcelles_illisibles' }, 400);
     const vue = await partieDu(env, compte).parcelles(unites);
     return vue === null ? departAChoisir() : json(vue);
+  }
+  if (methode === 'POST' && chemin === '/api/objectifs') {
+    const piste = lirePiste(await requete.json());
+    if (piste === null) return json({ erreur: 'piste_inconnue' }, 400);
+    return (await partieDu(env, compte).suivre(piste)) ? json({ piste }) : departAChoisir();
   }
   if (methode === 'POST' && chemin === '/api/partie/commandes') {
     const recue = await partieDu(env, compte).commander(compte, await requete.json());

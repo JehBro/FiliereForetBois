@@ -9,7 +9,7 @@ import { assemblerLaPartie, type BassinDeLaPartie, type VueDeParcelle } from '..
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
-import type { Depart } from '../partie/depart';
+import type { Depart, Piste } from '../partie/depart';
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
@@ -32,6 +32,8 @@ const JOURS_AVANT_LE_JOUEUR = joursParAnnee();
 interface Entete {
   // Choisi une fois, au premier lancement (D-0263).
   depart: Depart;
+  // Objectifs suivis ; le joueur en change quand il veut (D-0266 point 3).
+  piste: Piste;
   // Jour où le joueur arrive, après l'année des bots seuls.
   arrivee: number;
   jourCalcule: number;
@@ -126,7 +128,7 @@ export class Partie extends DurableObject<Env> {
       const graine = crypto.getRandomValues(new Uint32Array(1))[0];
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false };
-      const entete: Entete = { depart, arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], etat: { nom: '', morceaux: 0 }, photos: [] };
+      const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], etat: { nom: '', morceaux: 0 }, photos: [] };
       await this.ranger({ entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres), vueDeLaParcelle: assemblee.vueDeLaParcelle, nombreDeParcelles: () => assemblee.monde().unites.length });
       return true;
     });
@@ -164,7 +166,7 @@ export class Partie extends DurableObject<Env> {
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste };
     });
   }
 
@@ -183,6 +185,19 @@ export class Partie extends DurableObject<Env> {
       const absentDepuisMs = maintenant - ouverte.entete.horloge.derniereRequeteMs;
       if (absentDepuisMs > JOURS_REELS_D_ABSENCE_SUIVIS * MS_PAR_JOUR) return;
       await this.ctx.storage.setAlarm(partie.jourCalcule === cible ? maintenant + MS_ENTRE_DEUX_REVEILS : maintenant);
+    });
+  }
+
+  // V17 : ne touche qu'à l'affichage, donc pas au journal des commandes. Rend false si la
+  // partie n'a pas commencé.
+  suivre(piste: Piste): Promise<boolean> {
+    return this.chacunSonTour(async () => {
+      const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
+      if (entete === undefined) return false;
+      const suivant = { ...entete, piste };
+      await this.ctx.storage.put(CLE_ENTETE, suivant);
+      if (this.ouverte !== null) this.ouverte = { ...this.ouverte, entete: { ...this.ouverte.entete, piste } };
+      return true;
     });
   }
 

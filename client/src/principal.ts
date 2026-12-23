@@ -6,6 +6,7 @@ import { element } from './dessin/elements';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
+import type { Piste } from './vues/objectifs';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
 import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
 
@@ -51,6 +52,7 @@ interface ReponseDePartie {
   date: DateDeJeu;
   termine: boolean;
   resteAvantLArrivee: number;
+  piste: Piste;
 }
 
 // Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
@@ -63,13 +65,19 @@ async function rejoindreLaPartie(): Promise<ReponseDePartie> {
 }
 
 async function afficherLeBassin(): Promise<void> {
-  const { region, date } = await rejoindreLaPartie();
+  const { region, date, piste } = await rejoindreLaPartie();
   const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
   // La vue de la partie ne dit pas encore ce que le joueur possède.
   const bassin = new Bassin(fond, new Set());
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
   const { afficherCarte } = await import('./dessin/carte');
-  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) }, async (unites) =>
+  const objectifs = {
+    piste,
+    // Le joueur n'a encore aucune action : rien ne peut être atteint. Le serveur le dira avec elles.
+    atteints: [],
+    suivre: (suivie: Piste) => essayer(() => appeler('POST', '/api/objectifs', { piste: suivie })),
+  };
+  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) }, objectifs, async (unites) =>
     (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles);
 }
 
