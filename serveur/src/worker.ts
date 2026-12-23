@@ -112,9 +112,14 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     if (piste === null) return json({ erreur: 'piste_inconnue' }, 400);
     return (await partieDu(env, compte).suivre(piste)) ? json({ piste }) : departAChoisir();
   }
+  if (methode === 'GET' && chemin === '/api/consignes') {
+    const vue = await partieDu(env, compte).consignes(compte);
+    return vue === null ? departAChoisir() : json(vue);
+  }
   if (methode === 'POST' && chemin === '/api/partie/commandes') {
     const recue = await partieDu(env, compte).commander(compte, await requete.json());
-    return recue ? json({ recue }, 202) : departAChoisir();
+    if (recue === null) return departAChoisir();
+    return recue === 'recue' ? json({ recue: true }, 202) : json({ erreur: 'commande_refusee' }, 400);
   }
   if (methode === 'POST' && chemin === '/api/deconnexion') {
     await objetDesComptes(env).deconnecter(jeton);

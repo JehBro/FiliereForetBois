@@ -2,10 +2,12 @@
 // quel écran montrer.
 
 import type { FondDeCarte } from '../../noyau/src/bassin/fond-de-carte';
+import type { Consigne } from '../../noyau/src/supply/consignes';
 import { element } from './dessin/elements';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
+import type { ConsignesDuJoueur } from './vues/consignes';
 import type { Piste } from './vues/objectifs';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
 import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
@@ -77,7 +79,11 @@ async function afficherLeBassin(): Promise<void> {
     atteints: [],
     suivre: (suivie: Piste) => essayer(() => appeler('POST', '/api/objectifs', { piste: suivie })),
   };
-  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) }, objectifs, async (unites) =>
+  const consignes = {
+    lire: () => appeler<ConsignesDuJoueur>('GET', '/api/consignes'),
+    regler: (consigne: Consigne) => essayer(() => appeler('POST', '/api/partie/commandes', { type: 'regler_consigne', consigne })),
+  };
+  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) }, objectifs, consignes, async (unites) =>
     (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles);
 }
 

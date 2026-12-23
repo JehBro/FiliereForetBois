@@ -6,6 +6,7 @@
 import type { Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
 import type { Volume } from '../foret/grandeurs';
+import type { BoisDuBassin, Consigne } from '../supply/consignes';
 import { creerCroissance, foretDeDepart } from '../foret/module-croissance';
 import { etatInitial, type EtatPartie, type ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import type { Parametres } from '../parametres';
@@ -14,6 +15,7 @@ import { creerContrats, creerEconomie } from './argent-de-la-partie';
 import { creerReglementation } from './autorisations';
 import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
+import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerExploitation, type EtatDeLExploitation } from './chantiers';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
@@ -57,6 +59,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   };
 
   const modules: ModuleDuNoyau[] = [
+    creerConsignes(),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
     creerAleasDeLaPartie(parametres),
@@ -74,6 +77,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   return {
     monde,
     modules: () => modules,
+    boisDuBassin: (): BoisDuBassin => ({ essences: Object.keys(monde().essences), classesDeDiametre: monde().classesDeDiametre }),
+    consignes: (etat: EtatPartie, joueur: string): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, joueur),
     vueDeLaParcelle: creerVueDesParcelles(monde, parametres),
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 

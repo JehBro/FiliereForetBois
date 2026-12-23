@@ -29,6 +29,7 @@
 }
 
 .carte-bandeau,
+.carte-barre,
 .carte-reglages,
 .carte-panneau,
 .carte-bulle,
@@ -72,6 +73,47 @@
 
 .carte-bandeau p {
   color: var(--encre-douce);
+}
+
+/* Barre d'accès aux écrans, à droite de la colonne. */
+.carte-barre {
+  position: absolute;
+  top: 1rem;
+  left: 19rem;
+  display: flex;
+  overflow: hidden;
+}
+
+.carte-barre button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.carte-barre button[hidden] {
+  display: none;
+}
+
+.carte-barre button + button {
+  border-left: 1px solid var(--lointain);
+}
+
+.carte-barre button:hover {
+  background: var(--ciel);
+}
+
+.carte-barre button:focus-visible {
+  outline-offset: -3px;
+}
+
+.carte-barre svg {
+  width: 1.25rem;
+  height: 1.25rem;
 }
 
 .carte-reglages {

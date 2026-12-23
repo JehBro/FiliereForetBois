@@ -4,6 +4,7 @@
 import croix from 'lucide-static/icons/x.svg';
 import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
+import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
 import toutVoir from 'lucide-static/icons/maximize.svg';
@@ -12,6 +13,7 @@ import { longueurDeLEchelle } from '../vues/carte';
 import type { VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
+import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { SceneDeLaCarte } from './scene-carte';
 
@@ -37,6 +39,7 @@ export function afficherCarte(
   bassin: Bassin,
   titre: { region: string; date: string },
   objectifs: SuiviDesObjectifs,
+  consignes: AccesAuxConsignes,
   lireParcelles: (unites: number[]) => Promise<VueDeParcelle[]>,
 ): void {
   let selection = new Set<number>();
@@ -59,9 +62,9 @@ export function afficherCarte(
   let fondDeLaMiniCarte: HTMLCanvasElement | null = null;
 
   const { encart, rouvrir } = encartDesObjectifs(objectifs);
-  const colonne = element('div', { class: 'carte-colonne' }, bandeau(rouvrir), reglages(), encart);
+  const colonne = element('div', { class: 'carte-colonne' }, bandeau(), reglages(), encart);
   page.replaceChildren(
-    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, panneau, orientation(), boutonsDeZoom()),
+    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom()),
   );
 
   const reperes = bassin.scieries().map((s) => {
@@ -84,9 +87,15 @@ export function afficherCarte(
 
   // ------------------------------------------------------------ autour de la carte
 
-  // Le bouton des objectifs ira dans la barre d'accès (D-0253) quand elle existera.
-  function bandeau(rouvrirLesObjectifs: HTMLElement): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, titre.region), element('p', {}, titre.date), rouvrirLesObjectifs);
+  function bandeau(): HTMLElement {
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, titre.region), element('p', {}, titre.date));
+  }
+
+  // D-0253 P2 : la barre ne montre que les écrans déjà construits.
+  function barreDAcces(rouvrirLesObjectifs: HTMLElement): HTMLElement {
+    const versLesConsignes = element('button', { type: 'button' }, dessin(iconeConsignes, 'icone'), 'Consignes');
+    versLesConsignes.addEventListener('click', () => void ouvrirLesConsignes(consignes));
+    return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' }, versLesConsignes, rouvrirLesObjectifs);
   }
 
   function reglages(): HTMLElement {

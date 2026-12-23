@@ -17,6 +17,10 @@ export function ongletsDuPilotage(): Role[] {
   return Object.keys(CONSIGNES_DU_ROLE) as Role[];
 }
 
+export function consignesDuRole(role: Role): CodeConsigne[] {
+  return CONSIGNES_DU_ROLE[role];
+}
+
 export interface ParametreReglable {
   nom: string;
   valeur: number | string;

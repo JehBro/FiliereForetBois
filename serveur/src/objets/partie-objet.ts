@@ -5,7 +5,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { creerHorloge, dateCible, noterRequete, type CommandeDeVitesse, type Horloge } from '../../../noyau/src/horloge/horloge';
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
+import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
 import { assemblerLaPartie, type BassinDeLaPartie, type VueDeParcelle } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import { lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
@@ -53,6 +55,17 @@ interface PartieOuverte {
   noyau: Noyau<EtatPartie, VueDuJoueur>;
   vueDeLaParcelle(etat: EtatPartie, unite: number): VueDeParcelle;
   nombreDeParcelles(): number;
+  boisDuBassin(): BoisDuBassin;
+  consignes(etat: EtatPartie, joueur: string): Consigne[];
+}
+
+// Ce que l'écran V6 montre (D-0267).
+export interface ConsignesDuJoueur {
+  consignes: Consigne[];
+  bois: BoisDuBassin;
+  // Métiers où le joueur a des actifs : un onglet chacun. Il ne peut encore rien posséder.
+  metiers: string[];
+  pertesMaximalesParSemaine: number;
 }
 
 const CLE_ENTETE = 'partie';
@@ -90,7 +103,7 @@ export class Partie extends DurableObject<Env> {
     const [assemblee, etat] = await Promise.all([this.assembler(entete.depart.region, parametres), lireLeCasier<EtatPartie>(this.ctx.storage, entete.etat)]);
     const { jourCalcule, journal } = entete;
     const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule, journal, photos: [], essai: false };
-    this.ouverte = { entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres), vueDeLaParcelle: assemblee.vueDeLaParcelle, nombreDeParcelles: () => assemblee.monde().unites.length };
+    this.ouverte = { entete, partie, ...jeuDeLaPartie(assemblee, parametres) };
     return this.ouverte;
   }
 
@@ -129,7 +142,7 @@ export class Partie extends DurableObject<Env> {
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false };
       const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], etat: { nom: '', morceaux: 0 }, photos: [] };
-      await this.ranger({ entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres), vueDeLaParcelle: assemblee.vueDeLaParcelle, nombreDeParcelles: () => assemblee.monde().unites.length });
+      await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee, parametres) });
       return true;
     });
   }
@@ -213,17 +226,36 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
-  // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).
-  // Un refus entre au journal avec son motif (R6). Rend false si la partie n'a pas commencé.
-  commander(acteur: string, contenu: unknown): Promise<boolean> {
+  // V6 : les consignes telles que le joueur les a laissées, y compris les changements qui
+  // attendent le prochain jour de jeu.
+  consignes(joueur: string): Promise<ConsignesDuJoueur | null> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
-      if (ouverte === null) return false;
+      if (ouverte === null) return null;
+      const { etat, journal, jourCalcule } = ouverte.partie;
+      const enAttente = journal.filter((c) => c.jour > jourCalcule && c.acteur === joueur).map((c) => c.contenu as { type: string; consigne: Consigne });
+      const consignes = enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), ouverte.consignes(etat, joueur));
+      return { consignes, bois: ouverte.boisDuBassin(), metiers: [], pertesMaximalesParSemaine: lireNombre(parametresDuJeu(this.env), 'plafond_perte_absence') };
+    });
+  }
+
+  // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).
+  // Elle est vérifiée ici : une commande impossible bloquerait le calcul de la partie.
+  // Un refus entre au journal avec son motif (R6). Rend null si la partie n'a pas commencé.
+  commander(acteur: string, recu: unknown): Promise<'recue' | 'refusee' | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
       const { partie } = ouverte;
+      const contenu = lireCommande(recu, ouverte.boisDuBassin());
+      if (contenu === null) {
+        await this.consigner({ sorte: 'commande_refusee', motif: 'commande illisible ou réglage impossible' });
+        return 'refusee';
+      }
       const commande = { id: partie.journal.length + 1, acteur, jour: partie.jourCalcule + 1, contenu };
       try {
         await this.ranger({ ...ouverte, partie: recevoirCommande(partie, commande) });
-        return true;
+        return 'recue';
       } catch (erreur) {
         await this.consigner({ sorte: 'commande_refusee', motif: erreur instanceof Error ? erreur.message : String(erreur) });
         throw erreur;
@@ -255,6 +287,25 @@ export class Partie extends DurableObject<Env> {
       await this.ctx.storage.deleteAll();
     });
   }
+}
+
+// Ce que le serveur demande au jeu, une fois la partie assemblée.
+function jeuDeLaPartie(assemblee: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Omit<PartieOuverte, 'entete' | 'partie'> {
+  return {
+    noyau: noyauDuJeu(assemblee.modules(), parametres),
+    vueDeLaParcelle: assemblee.vueDeLaParcelle,
+    nombreDeParcelles: () => assemblee.monde().unites.length,
+    boisDuBassin: assemblee.boisDuBassin,
+    consignes: assemblee.consignes,
+  };
+}
+
+// Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
+function lireCommande(recu: unknown, bois: BoisDuBassin): Record<string, unknown> | null {
+  const { type, consigne } = (recu ?? {}) as { type?: unknown; consigne?: unknown };
+  if (type !== COMMANDE_DE_CONSIGNE.type) return null;
+  const lue = lireConsigne(consigne, bois);
+  return lue === null ? null : { ...COMMANDE_DE_CONSIGNE, consigne: lue };
 }
 
 type DateDuJoueur = ReturnType<typeof dateDuJoueur>;

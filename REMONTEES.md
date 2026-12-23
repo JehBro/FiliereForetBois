@@ -69,6 +69,19 @@ Ce qui est bloqué : la suite des objectifs après les quatre du métier, et le 
 Options vues : a) une liste courte et commune, par exemple finir une année sans dette en retard, posséder deux sortes d'actifs, traverser une tempête ou un été sec sans faillite ; b) pas d'objectif commun, le panneau disparaît après les quatre du métier ou propose un autre métier ; c) enchaîner sur les scores de D-0111.
 Recommandation du développeur : b pour janvier, le changement de métier est déjà dans le panneau, non décidée.
 
+### Remontée R-28 : valeurs par défaut des consignes, et ce que règle la vente des bois
+Où : U-0101, U-0115, U-0024, D-0037, D-0122, D-0267 / écran des consignes (V6), noyau/src/supply/consignes.ts.
+Constat : l'écran et l'enregistrement des consignes sont faits, mais quatre points ne sont pas écrits.
+1. Vendre avant que le bois s'abîme (défaut de C1) : le registre ne dit pas combien de jours avant la dégradation.
+2. Stock d'hiver (défaut de C6) : la consigne est active d'office, sans niveau (en semaines de consommation) ni date de début. À l'écran, ces deux champs sont vides.
+3. Vente des bois : D-0037 règle le moment de la vente (dès la récolte, prix plancher, durée maximale) ; U-0024, marquée dépassée en partie, règle le canal de vente et le prix de retrait. L'écran suit D-0037.
+4. Achats de la scierie : D-0037 fixe un volume et un prix par essence et diamètre ; U-0029 parle d'essence et qualité, et d'un budget par séance. L'écran suit D-0037, par semaine.
+Ce qui est bloqué : l'effet des consignes C1 et C6 par défaut, donc la promesse « pas plus de 2 % de pertes par semaine d'absence », qui ne peut pas encore être vérifiée. Rien n'est bloqué tant que le joueur ne possède rien.
+Options vues :
+- a : fixer une valeur unique pour chacun (marge en jours, niveau en semaines, mois de début). Simple à expliquer au joueur.
+- b : les déduire de ce que le jeu sait déjà (vitesse de dégradation selon l'essence et la saison, durée moyenne du ralentissement d'hiver). Plus juste, mais le joueur voit « automatique » au lieu d'un chiffre.
+Recommandation du développeur : b pour la vente, car le délai change beaucoup entre l'été et l'hiver ; a pour le stock d'hiver, car le joueur doit voir un niveau et un mois à modifier. Pour les points 3 et 4, garder D-0037. Non décidée.
+
 ## Closes
 
 ### Remontée R-24 : des coupes trop grosses pour les petites scieries, et deux règles de combustibilité

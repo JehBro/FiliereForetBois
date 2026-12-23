@@ -2,7 +2,7 @@
 //
 // D-0122 : un joueur qui n'a rien réglé est protégé pendant son absence par
 // C1 (vendre avant dégradation), C4 (les plus anciens d'abord) et C6 (stock d'hiver).
-// Les réglages chiffrés de C1 et C6 ne sont pas décidés : ils restent vides.
+// Les réglages chiffrés de C1 et C6 ne sont pas décidés (R-28) : ils restent vides.
 
 export type CodeConsigne = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6';
 
@@ -14,11 +14,144 @@ export interface Consigne {
 
 export function consignesParDefaut(): Consigne[] {
   return [
-    { code: 'C1', active: true, parametres: {} },
+    { code: 'C1', active: true, parametres: { vente: 'avant_degradation' } },
     { code: 'C2', active: false, parametres: {} },
     { code: 'C3', active: false, parametres: {} },
     { code: 'C4', active: true, parametres: { priorite: 'plus_anciens' } },
     { code: 'C5', active: false, parametres: {} },
     { code: 'C6', active: true, parametres: {} },
   ];
+}
+
+// Ce qui se règle dans chaque consigne. Le serveur s'en sert pour refuser un réglage
+// impossible, l'écran pour dessiner les champs.
+export type Champ =
+  | { nom: string; sorte: 'choix'; valeurs: readonly string[]; si?: Condition }
+  | { nom: string; sorte: 'entier'; min: number; max?: number; si?: Condition };
+
+// Un champ peut n'avoir de sens que pour un choix (le prix plancher, par exemple).
+export interface Condition {
+  nom: string;
+  valeur: string;
+}
+
+// Une consigne à lignes se règle bois par bois : au plus une ligne par combinaison des clés.
+export interface Forme {
+  champs: Champ[];
+  lignes?: { cles: Champ[]; valeurs: Champ[] };
+}
+
+// Ce que le bassin contient : les choix possibles d'essence et de classe de diamètre.
+export interface BoisDuBassin {
+  essences: readonly string[];
+  classesDeDiametre: readonly string[];
+}
+
+const SEMAINES_PAR_AN = 52; // constante : calendrier
+const MOIS_PAR_AN = 12; // constante : calendrier
+const TOUTE_LA_CAPACITE = 100; // constante : pourcentage
+
+export function formeDeLaConsigne(code: CodeConsigne, bois: BoisDuBassin): Forme {
+  const essence: Champ = { nom: 'essence', sorte: 'choix', valeurs: bois.essences };
+  const classe: Champ = { nom: 'classe', sorte: 'choix', valeurs: bois.classesDeDiametre };
+  const formes: Record<CodeConsigne, Forme> = {
+    C1: {
+      champs: [
+        { nom: 'vente', sorte: 'choix', valeurs: ['avant_degradation', 'des_la_recolte', 'prix_plancher', 'duree_maximale'] },
+        { nom: 'prixPlancherCentimesM3', sorte: 'entier', min: 1, si: { nom: 'vente', valeur: 'prix_plancher' } },
+        { nom: 'dureeMaximaleJours', sorte: 'entier', min: 1, si: { nom: 'vente', valeur: 'duree_maximale' } },
+      ],
+    },
+    // Par semaine : les achats se planifient chaque semaine (D-0160, D-0215).
+    C2: {
+      champs: [],
+      lignes: {
+        cles: [essence, classe],
+        valeurs: [
+          { nom: 'volumeM3ParSemaine', sorte: 'entier', min: 1 },
+          { nom: 'prixMaximalCentimesM3', sorte: 'entier', min: 1 },
+        ],
+      },
+    },
+    C3: {
+      champs: [],
+      lignes: {
+        cles: [{ nom: 'lieu', sorte: 'choix', valeurs: ['parc', 'depot'] }, classe],
+        valeurs: [
+          { nom: 'cibleM3', sorte: 'entier', min: 1 },
+          { nom: 'alerteM3', sorte: 'entier', min: 0 },
+        ],
+      },
+    },
+    // D-0245 : les commandes du carnet ont remplacé les commandes primées.
+    C4: { champs: [{ nom: 'priorite', sorte: 'choix', valeurs: ['plus_anciens', 'plus_proches', 'commandes_du_carnet'] }] },
+    C5: {
+      champs: [
+        { nom: 'partOffertePourCent', sorte: 'entier', min: 0, max: TOUTE_LA_CAPACITE },
+        { nom: 'serviceSiManque', sorte: 'choix', valeurs: ['oui', 'non'] },
+      ],
+    },
+    C6: {
+      champs: [
+        { nom: 'niveauSemaines', sorte: 'entier', min: 1, max: SEMAINES_PAR_AN },
+        { nom: 'moisDeDebut', sorte: 'entier', min: 1, max: MOIS_PAR_AN },
+      ],
+    },
+  };
+  return formes[code];
+}
+
+export function champsUtiles(champs: Champ[], valeurs: Record<string, unknown>): Champ[] {
+  return champs.filter((c) => c.si === undefined || valeurs[c.si.nom] === c.si.valeur);
+}
+
+function estUnObjet(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+// Rend les seules valeurs attendues, ou null s'il en manque une ou si une est impossible.
+function lireLesChamps(champs: Champ[], recu: Record<string, unknown>): Record<string, unknown> | null {
+  const lus: Record<string, unknown> = {};
+  for (const champ of champsUtiles(champs, recu)) {
+    const valeur = recu[champ.nom];
+    if (champ.sorte === 'choix') {
+      if (typeof valeur !== 'string' || !champ.valeurs.includes(valeur)) return null;
+    } else if (!Number.isSafeInteger(valeur) || (valeur as number) < champ.min || (valeur as number) > (champ.max ?? Infinity)) return null;
+    lus[champ.nom] = valeur;
+  }
+  return lus;
+}
+
+function lireLesLignes(forme: NonNullable<Forme['lignes']>, recu: unknown): Record<string, unknown>[] | null {
+  if (!Array.isArray(recu) || recu.length === 0) return null;
+  const lignes: Record<string, unknown>[] = [];
+  const vues = new Set<string>();
+  for (const brute of recu) {
+    const ligne = estUnObjet(brute) ? lireLesChamps([...forme.cles, ...forme.valeurs], brute) : null;
+    if (ligne === null) return null;
+    const cle = forme.cles.map((c) => ligne[c.nom]).join('|');
+    if (vues.has(cle)) return null;
+    // C3 : une alerte au-dessus du stock visé sonnerait sans arrêt.
+    if (ligne.alerteM3 !== undefined && (ligne.alerteM3 as number) > (ligne.cibleM3 as number)) return null;
+    vues.add(cle);
+    lignes.push(ligne);
+  }
+  return lignes;
+}
+
+// Ce que le joueur envoie, vérifié ; null si le réglage est incomplet ou impossible.
+// Une consigne éteinte, ou laissée à son défaut, n'a rien à remplir.
+export function lireConsigne(recu: unknown, bois: BoisDuBassin): Consigne | null {
+  if (!estUnObjet(recu) || typeof recu.active !== 'boolean' || !estUnObjet(recu.parametres)) return null;
+  const defaut = consignesParDefaut().find((c) => c.code === recu.code);
+  if (defaut === undefined) return null;
+  const { code } = defaut;
+  if (!recu.active) return { code, active: false, parametres: {} };
+  if (defaut.active && Object.keys(recu.parametres).length === 0) return defaut;
+  const forme = formeDeLaConsigne(code, bois);
+  const parametres = lireLesChamps(forme.champs, recu.parametres);
+  if (parametres === null) return null;
+  if (forme.lignes === undefined) return { code, active: true, parametres };
+  const lignes = lireLesLignes(forme.lignes, recu.parametres.lignes);
+  return lignes === null ? null : { code, active: true, parametres: { ...parametres, lignes } };
 }

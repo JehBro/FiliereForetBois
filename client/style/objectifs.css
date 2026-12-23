@@ -9,8 +9,7 @@
   padding: 0.75rem 1rem;
 }
 
-.carte-objectifs[hidden],
-.objectifs-rouvrir[hidden] {
+.carte-objectifs[hidden] {
   display: none;
 }
 
@@ -68,8 +67,7 @@
   line-height: 1.35;
 }
 
-.objectifs-liste svg,
-.objectifs-rouvrir svg {
+.objectifs-liste svg {
   width: 1.25rem;
   height: 1.25rem;
 }
@@ -87,8 +85,7 @@
   font-weight: 700;
 }
 
-.objectifs-montrer,
-.objectifs-rouvrir {
+.objectifs-montrer {
   padding: 0.25rem 0;
   border: 0;
   background: none;
@@ -96,12 +93,6 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
   cursor: pointer;
-}
-
-.objectifs-rouvrir {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
 }
 
 .objectifs-liste .aide,
