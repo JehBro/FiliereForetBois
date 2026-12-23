@@ -233,6 +233,11 @@ export interface ModuleHiver {
 export interface ModuleEstimation {
   /** Volume annoncé = vrai × (1 + e) ; e = écart-type × (somme de 12 tirages − 6), borné à 6 écarts-types (D-0205 G2). */
   volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tirage): Volume;
+  /**
+   * D-0302 : écart-type d'estimation d'un bot acheteur : celui de D-0205 avec expertise ; plus large sans expertise
+   * (offre sur le niveau succinct). La largeur n'est pas fixée : seul l'ordre est testé.
+   */
+  ecartTypeDEstimation(ecartTypeDeBase: number, avecExpertise: boolean): number;
 }
 
 // ---------------------------------------------------------------- stocks (D-0015, D-0206 ; D-0103 à D-0105 amendées)
@@ -416,6 +421,8 @@ export interface Consigne {
 export interface ModuleConsignes {
   /** Consignes d'un acteur qui n'a rien réglé. */
   consignesParDefaut(): Consigne[];
+  /** D-0299 : C1 par défaut : délai calculé depuis la dégradation de l'essence à la saison, affiché « automatique » avec les jours. */
+  delaiC1ParDefaut(essence: string, saison: 'hiver' | 'printemps' | 'ete' | 'automne'): { automatique: true; jours: number };
 }
 
 // ---------------------------------------------------------------- transformation à la scierie (D-0157, lot FOR-13)
@@ -561,8 +568,11 @@ export interface ModuleRecolte {
   destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): 'sciage' | 'industrie_energie';
   /** P7 : prix du bois d'industrie bord de route, € par tonne (41,7). */
   prixBoisIndustrieParTonne(): number;
-  /** P9 : câble au-delà de 30 % de pente. */
-  cableNecessaire(pentePct: number): boolean;
+  /**
+   * P9 corrigé par D-0301 : au-delà de 30 % de pente, exploitation mécanisée depuis une piste ou une route proche ;
+   * le câble seulement pour une coupe en forte pente sans piste à portée de treuil.
+   */
+  cableNecessaire(pentePct: number, pisteAPorteeDeTreuil: boolean): boolean;
   /** P9 : desserte selon l'exploitabilité : route empierrée (facile), piste (moyenne), aucune au-delà. */
   desserteDeDepart(classe: 'facile' | 'moyenne' | 'difficile' | 'tres_difficile'): 'route_empierree' | 'piste' | 'aucune';
   /** D-0293 P2 : gazole, assurance et transferts d'une ETF = 12 % du prix du chantier. */

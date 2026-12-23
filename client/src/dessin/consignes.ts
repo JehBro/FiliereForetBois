@@ -4,9 +4,9 @@
 import croix from 'lucide-static/icons/x.svg';
 import retirer from 'lucide-static/icons/trash-2.svg';
 import bouclier from 'lucide-static/icons/shield-check.svg';
-import { champsUtiles, formeDeLaConsigne, lireConsigne, type BoisDuBassin, type Champ, type Consigne } from '../../../noyau/src/supply/consignes';
+import { champsUtiles, formeDeLaConsigne, lireConsigne, type Champ, type Consigne } from '../../../noyau/src/supply/consignes';
 import {
-  brouillonDe, champAffiche, consigneSaisie, consignesDuMetier, estModifiee, memeConsigne, NOMS_DES_METIERS, parDefaut, phraseDuPlafond, protectionsEnPlace, TEXTES,
+  brouillonDe, champAffiche, consigneSaisie, consignesDuMetier, estModifiee, memeConsigne, NOMS_DES_METIERS, phraseDuDelai, phraseDuPlafond, protectionsEnPlace, TEXTES,
   type ConsignesDuJoueur, type Saisie,
 } from '../vues/consignes';
 import { dessin, element } from './elements';
@@ -38,12 +38,12 @@ export async function ouvrirLesConsignes(acces: AccesAuxConsignes): Promise<void
 }
 
 // D-0267 point 1 : un métier sans actif n'a pas d'onglet.
-function sansActif({ consignes, pertesMaximalesParSemaine }: ConsignesDuJoueur): HTMLElement[] {
+function sansActif({ consignes, parDefaut, pertesMaximalesParSemaine }: ConsignesDuJoueur): HTMLElement[] {
   return [
     element('section', { class: 'consignes-protections' },
       element('h2', {}, dessin(bouclier, 'icone'), 'Déjà prévu pour vous'),
       element('p', {}, phraseDuPlafond(pertesMaximalesParSemaine)),
-      element('ul', {}, ...protectionsEnPlace(consignes).map((texte) => element('li', {}, texte))),
+      element('ul', {}, ...protectionsEnPlace(consignes, parDefaut).map((texte) => element('li', {}, texte))),
     ),
     element('p', {}, 'Vous ne possédez encore ni forêt, ni camion, ni scierie. Les réglages de chaque métier s’ouvriront ici avec votre premier achat.'),
   ];
@@ -59,11 +59,11 @@ function parMetier(joueur: ConsignesDuJoueur, acces: AccesAuxConsignes): HTMLEle
   };
   return [plafond, ...onglets('Mes métiers', 'consignes', joueur.metiers.map((metier) => ({
     nom: NOMS_DES_METIERS[metier],
-    contenu: () => consignesDuMetier(metier, consignes).map((c) => ficheDeConsigne(c, joueur.bois, enregistrer)),
+    contenu: () => consignesDuMetier(metier, consignes).map((c) => ficheDeConsigne(c, joueur, enregistrer)),
   })))];
 }
 
-function ficheDeConsigne(depart: Consigne, bois: BoisDuBassin, enregistrer: (consigne: Consigne) => Promise<string | null>): HTMLElement {
+function ficheDeConsigne(depart: Consigne, { bois, parDefaut, delaisDeVente }: ConsignesDuJoueur, enregistrer: (consigne: Consigne) => Promise<string | null>): HTMLElement {
   let enVigueur = depart;
   let brouillon = brouillonDe(depart, bois);
   const { code } = depart;
@@ -92,7 +92,7 @@ function ficheDeConsigne(depart: Consigne, bois: BoisDuBassin, enregistrer: (con
     if (brouillon.active && forme.lignes !== undefined && brouillon.lignes.length === 0) brouillon.lignes.push({});
     dessiner();
   });
-  revenir.addEventListener('click', () => void envoyer(parDefaut(code)));
+  revenir.addEventListener('click', () => void envoyer(parDefaut.find((c) => c.code === code)!));
   formulaire.addEventListener('submit', (e) => {
     e.preventDefault();
     const lue = lireConsigne(consigneSaisie(code, brouillon, bois), bois);
@@ -115,14 +115,18 @@ function ficheDeConsigne(depart: Consigne, bois: BoisDuBassin, enregistrer: (con
   }
 
   function dessiner(): void {
-    const modifiee = estModifiee(enVigueur);
+    const modifiee = estModifiee(enVigueur, parDefaut);
     marque.className = modifiee ? 'consigne-marque consigne-modifiee' : 'consigne-marque';
     marque.textContent = modifiee ? 'Modifiée' : 'Réglage par défaut';
     revenir.hidden = !modifiee;
     interrupteur.checked = brouillon.active;
     reglages.hidden = !brouillon.active;
-    reglages.replaceChildren(...champsUtiles(forme.champs, brouillon.champs).map((c) => saisir(c, brouillon.champs)), ...lignes());
+    reglages.replaceChildren(...champsUtiles(forme.champs, brouillon.champs).map((c) => saisir(c, brouillon.champs)), ...lignes(), ...delai());
     noterUnChangement();
+  }
+
+  function delai(): HTMLElement[] {
+    return brouillon.champs.vente === 'avant_degradation' ? [element('p', { class: 'aide consigne-delai' }, phraseDuDelai(delaisDeVente))] : [];
   }
 
   function noterUnChangement(): void {

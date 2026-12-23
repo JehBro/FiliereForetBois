@@ -19,7 +19,8 @@ import {
 } from '../../../noyau/src/preparation/calage';
 import type { CourbeParAge } from '../../../noyau/src/foret/croissance';
 import type { Troncon } from '../../../noyau/src/geographie/reseau';
-import { celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
+import { AUCUN, celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
+import { longueurDansLeBassinKm, reculerLesSources, type CoursDEau } from './cours-d-eau';
 import { genererFoncier, type Foncier, type Unite } from './foncier';
 import { verifierParametres, type ParametresDuGenerateur } from './parametres';
 import { tirerEtatDeDepart, type EtatsIgn } from './etat-de-depart';
@@ -31,6 +32,8 @@ import { Tireur } from './tirage';
 
 const VERSION_DU_FORMAT = '1';
 const METRES_PAR_KM = 1000;
+const HA_PAR_KM2 = 100;
+const COURS_D_EAU = 'cours_d_eau_km_km2';
 const SEUIL_PETIT_PROPRIETAIRE_HA = 4; // D-0229 C3, D-0240 B8 : propriétaires privés sous 4 ha
 
 const TYPES_DE_PEUPLEMENT = ['1', '2', '3', '4', '5', '6', '7']; // D-0003, D-0107, D-0095
@@ -39,6 +42,7 @@ const PASSES_DE_CORRECTION = 3; // technique : la correction converge en deux ou
 export interface BassinGenere {
   graine: number;
   grille: Grille;
+  coursDEau: CoursDEau;
   ilots: Ilots;
   foncier: Foncier;
   reseau: Reseau;
@@ -47,12 +51,13 @@ export interface BassinGenere {
 export function genererBassin(p: ParametresDuGenerateur, graine: number): BassinGenere {
   verifierParametres(p);
   const tireur = new Tireur(graine);
-  const grille = genererTerritoire(p, tireur);
-  const ilots = tracerLesIlots(grille, tireur);
-  rangerLesLisieres(grille, ilots, p.surfaceUniteHa.min, tireur);
-  const foncier = genererFoncier(grille, ilots, p, tireur);
-  const reseau = genererReseau(grille, foncier.massif, ilots, p, tireur);
-  return { graine, grille, ilots, foncier, reseau };
+  const { grille, coursDEau } = genererTerritoire(p, tireur);
+  const ilots = tracerLesIlots(grille, coursDEau.rives, p.surfaceDIlotHa, tireur);
+  reculerLesSources(coursDEau, (i, v) => ilots.ilot[i] !== ilots.ilot[v] || grille.occupation[i] === 'eau');
+  rangerLesLisieres(grille, ilots, coursDEau.rives, p.surfaceUniteHa.min, tireur);
+  const foncier = genererFoncier(grille, ilots, coursDEau.rives, p, tireur);
+  const reseau = genererReseau(grille, foncier.massif, ilots, coursDEau.rives, p, tireur);
+  return { graine, grille, coursDEau, ilots, foncier, reseau };
 }
 
 // État de départ de chaque unité, dans l'ordre des unités (D-0042, D-0188). Le hasard est
@@ -95,6 +100,7 @@ export function statistiquesDuBassin(b: BassinGenere): Statistiques {
   if (privees.length > 0) {
     s.proprietaires_prives_sous_4ha = privees.filter((pr) => haDe(grille, pr.cellules.length) < SEUIL_PETIT_PROPRIETAIRE_HA).length / privees.length;
   }
+  s[COURS_D_EAU] = longueurDansLeBassinKm(b.coursDEau, grille) / (haDe(grille, grille.occupation.filter((o) => o !== 'hors_bassin').length) / HA_PAR_KM2);
   // Un type rare peut manquer dans un bassin : sa part vaut alors 0, elle n'est pas inconnue.
   const surfaceDesUnites = new Map<string, number>(TYPES_DE_PEUPLEMENT.map((type) => [type, 0]));
   let total = 0;
@@ -123,10 +129,17 @@ export function surfacesDuBassin(b: BassinGenere): SurfacesDuBassin {
   };
 }
 
+// Tolérances du registre, plus la densité de cours d'eau en km par km² (D-0296, complément).
+export type TolerancesDuBassin = ParametresB5 & { coursDEauKmParKm2: { min: number; max: number } };
+
+function ciblesB5(reperes: ReperesB5, tolerances: TolerancesDuBassin): ReturnType<typeof fourchettesB5> {
+  return { ...fourchettesB5(reperes, tolerances), [COURS_D_EAU]: tolerances.coursDEauKmParKm2 };
+}
+
 // Le banc B5 complet : statistiques du territoire et contrôles des surfaces.
-export function defautsB5(b: BassinGenere, reperes: ReperesB5, tolerances: ParametresB5, decilesCadastreHa: number[]): string[] {
+export function defautsB5(b: BassinGenere, reperes: ReperesB5, tolerances: TolerancesDuBassin, decilesCadastreHa: number[]): string[] {
   return [
-    ...horsTolerance(statistiquesDuBassin(b), fourchettesB5(reperes, tolerances)),
+    ...horsTolerance(statistiquesDuBassin(b), ciblesB5(reperes, tolerances)),
     ...surfacesHorsTolerance(surfacesDuBassin(b), { decilesHa: decilesCadastreHa }, tolerances),
   ];
 }
@@ -135,11 +148,11 @@ export function defautsB5(b: BassinGenere, reperes: ReperesB5, tolerances: Param
 export function genererBassinCale(
   p: ParametresDuGenerateur,
   reperes: ReperesB5,
-  tolerances: ParametresB5,
+  tolerances: TolerancesDuBassin,
   graineDeDepart: number,
   essaisMax: number,
 ): Essai<BassinGenere> {
-  const cibles = fourchettesB5(reperes, tolerances);
+  const cibles = ciblesB5(reperes, tolerances);
   // Les contrôles de surface entrent dans la mesure comme des statistiques à 0 (passe) ou 1.
   for (const nom of ['parcelles_cadastrales_deciles', 'unites_bornes', 'unites_mediane_sous_moyenne', 'A1_bornes', 'A2_bornes', 'A3_A4_moyenne', 'amenagement_public_mediane']) {
     cibles[`surface_${nom}`] = { min: 0, max: 0 };
@@ -213,10 +226,26 @@ function placeDeDepotDe(b: BassinGenere, unite: Unite): { placeDeDepot: string; 
 
 // Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
 // entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
+// Unités qui se touchent, dans l'ordre des rangs.
+function unitesVoisines({ unites, parcelles, grilleDuCadastre }: Foncier): number[][] {
+  const uniteDe = new Int32Array(grilleDuCadastre.largeur * grilleDuCadastre.hauteur).fill(AUCUN);
+  for (const u of unites) for (const pa of u.parcelles) for (const i of parcelles[pa].cellules) uniteDe[i] = u.id;
+  const autour = unites.map(() => new Set<number>());
+  uniteDe.forEach((unite, i) => {
+    for (const autre of [i % grilleDuCadastre.largeur === grilleDuCadastre.largeur - 1 ? AUCUN : (uniteDe[i + 1] ?? AUCUN), uniteDe[i + grilleDuCadastre.largeur] ?? AUCUN]) {
+      if (unite === AUCUN || autre === AUCUN || autre === unite) continue;
+      autour[unite].add(autre);
+      autour[autre].add(unite);
+    }
+  });
+  return autour.map((voisines) => [...voisines].sort((a, b) => a - b));
+}
+
 export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): PaquetDeBassin {
   const { grille: g, foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
   const altitudesM: number[][] = [];
+  const voisinesDesUnites = unitesVoisines(foncier);
   for (let y = 0; y < g.hauteur; y++) altitudesM.push(g.altitudesM.slice(y * g.largeur, (y + 1) * g.largeur));
   return {
     manifeste: {
@@ -247,8 +276,9 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       propriete: `pr-${u.propriete}`,
       ...placeDeDepotDe(b, u),
       enMontagne: u.relief === 'montagne',
+      voisines: voisinesDesUnites[u.id],
       ...(departs === undefined ? {} : { depart: departs[u.id] }),
     })),
-    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? {} : { archetype: pr.archetype }) })),
+    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? { statut: pr.statut === 'domaniale' ? 'domaniale' : 'communale' } : { archetype: pr.archetype }) })),
   };
 }

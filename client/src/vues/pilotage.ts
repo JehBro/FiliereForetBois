@@ -1,6 +1,6 @@
 // Pilotage de la supply (V6) : D-0169 N5, D-0267.
 
-import { consignesParDefaut, type CodeConsigne } from '../../../noyau/src/supply/consignes';
+import type { CodeConsigne, Consigne } from '../../../noyau/src/supply/consignes';
 
 export type Role = 'forestier' | 'exploitant' | 'negociant' | 'transporteur' | 'scieur';
 
@@ -29,8 +29,7 @@ export interface ParametreReglable {
 
 // Chaque consigne se règle par son état (active ou non) et par ses propres paramètres.
 // D-0169 N5 : la valeur par défaut reste affichée quand le joueur l'a changée.
-export function parametresDuPilotage(role: Role, reglages: Record<string, number | string>): ParametreReglable[] {
-  const parDefaut = consignesParDefaut();
+export function parametresDuPilotage(role: Role, reglages: Record<string, number | string>, parDefaut: Consigne[]): ParametreReglable[] {
   return CONSIGNES_DU_ROLE[role].flatMap((code) => {
     const consigne = parDefaut.find((c) => c.code === code);
     if (consigne === undefined) throw new Error(`consigne sans valeur par défaut : ${code}`);

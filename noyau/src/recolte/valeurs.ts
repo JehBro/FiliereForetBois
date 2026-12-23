@@ -42,7 +42,7 @@ export interface RegleDeRecolte {
   coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;
   destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): DestinationDuBois;
   prixBoisIndustrieParTonne(): number;
-  cableNecessaire(pentePct: number): boolean;
+  cableNecessaire(pentePct: number, pisteAPorteeDeTreuil: boolean): boolean;
   desserteDeDepart(classe: ClasseDExploitabilite): NiveauDuFichierDeDesserte;
   niveauDeDepart(classe: ClasseDExploitabilite): NiveauDeDesserte;
 }
@@ -122,7 +122,8 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
 
     // D-0288 P9. La pente connue est le bas d'une classe de l'IGN : une unité classée
     // « 30 à 45 % » est donc au-delà de 30 %.
-    cableNecessaire: (pentePct) => pentePct >= penteCable,
+    // D-0301 P4 : avec une piste à portée de treuil, les engins travaillent depuis la piste.
+    cableNecessaire: (pentePct, pisteAPorteeDeTreuil) => pentePct >= penteCable && !pisteAPorteeDeTreuil,
     desserteDeDepart,
     niveauDeDepart(classe) {
       const nom = desserteDeDepart(classe);

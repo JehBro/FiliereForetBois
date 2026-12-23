@@ -1,6 +1,7 @@
 // Valeurs d'essai du générateur, pour les tests seulement : ce ne sont PAS celles du jeu,
 // que region.ts lit dans le fichier de paramètres.
-import type { ParametresB5, ReperesB5 } from '../../../noyau/src/preparation/calage';
+import type { ReperesB5 } from '../../../noyau/src/preparation/calage';
+import type { TolerancesDuBassin } from './generateur';
 import type { ParametresDuGenerateur } from './parametres';
 
 export const DECILES_D_ESSAI = [0.1, 0.2, 0.35, 0.5, 0.75, 1.1, 1.6, 2.5, 4.5];
@@ -12,7 +13,10 @@ export const ESSAI: ParametresDuGenerateur = {
   pasCadastreM: 10,
   partsDuRelief: { plaine: 0.5, colline: 0.3, montagne: 0.2 },
   partsDesOccupations: { foret: 0.337, agricole: 0.485, urbain: 0.06, activite: 0.03, eau: 0.02, lande: 0.068 },
-  mailleReliefM: 800,
+  mailleReliefM: 2500,
+  coursDEauKmParKm2: 0.8,
+  surfaceDIlotHa: (tirage) => 4 + 12 * tirage,
+  altitudeLimiteForetM: Infinity,
   bruitDeForet: { mailleM: 800, persistance: 0.5 },
   attraitDeLaForetSelonLeRelief: { plaine: 0, colline: 0.3, montagne: 0.6 },
   partsPubliques: { domaniale: 0.09, communale: 0.16 },
@@ -41,7 +45,8 @@ export const REPERES_D_ESSAI: ReperesB5 = {
   proprietes: { domaniale: 0.09, communale: 0.16, privee_psg: 0.18, privee_sans_psg: 0.57 },
   partsDesTypes: {},
 };
-export const TOLERANCES_D_ESSAI: ParametresB5 = {
+export const TOLERANCES_D_ESSAI: TolerancesDuBassin = {
+  coursDEauKmParKm2: { min: 0.64, max: 0.96 },
   ecartPartsPoints: 0.03,
   ecartTypesPoints: 0.05,
   routesForestieresMHa: { plaine: { min: 9, max: 16.5 }, montagne: { min: 27, max: 44 } },

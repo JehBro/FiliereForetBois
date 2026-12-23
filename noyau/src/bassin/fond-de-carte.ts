@@ -51,6 +51,8 @@ export interface FondDeCarte {
   unites: UniteDuFond[];
   // Segments [x1, y1, x2, y2, …] en mètres, par sorte de route.
   routes: Record<string, number[]>;
+  // Même forme, par ordre du cours d'eau : « 1 » pour un ruisseau de tête, plus pour une rivière.
+  coursDEau: Record<string, number[]>;
   placesDeDepot: number[]; // [x, y, …] en mètres
   scieries: ScierieDuFond[];
 }

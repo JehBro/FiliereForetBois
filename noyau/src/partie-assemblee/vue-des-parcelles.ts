@@ -1,31 +1,42 @@
 // Ce que le joueur peut savoir d'une unité de gestion (V2, D-0265 ; ARCHITECTURE §7).
 //
-// Personne ne connaît le volume vrai d'un bois sur pied avant de le couper : la vue porte
-// une estimation, avec l'erreur de D-0247. L'erreur est tirée une fois par unité et par
-// année : redemander la vue ne permet pas de deviner le vrai volume.
+// D-0302 : sans expertise, même chez soi, on ne connaît que ce qui se voit du chemin. Une
+// expertise donne l'état complet, figé et daté.
 
 import type { Centimes } from '../argent/argent';
-import { creerProjection } from '../foret/projection';
-import { depuisM3, versM3, versM3ParHa } from '../foret/grandeurs';
+import { versM3, versM3ParHa } from '../foret/grandeurs';
+import { lireLoisDePeuplement } from '../foret/lois-du-fichier';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
-import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
-import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
+import { creerProjection } from '../foret/projection';
+import { volumeSurPied } from '../foret/croissance';
+import type { ClasseDExploitabilite } from '../geographie/station';
+import { droitsDePriorite } from '../marche/forets';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
-import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { volumeAnnonce, type Tirage } from '../recolte/estimation';
+import { lireListe, lireNombre, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
-import { anneeDe } from '../temps/calendrier';
+import type { creerReglementation } from './autorisations';
 import type { EtatDeLExploitation } from './chantiers';
-import { composer, estimer, volumeTotal } from './coupes';
+import { creerVerification, type LireModule, type RefusDeForet } from './commandes-de-foret';
+import { composer, coutDeRenouvellement, volumeTotal } from './coupes';
+import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
+import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
+import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
+import { creerValeurDesForets } from './valeur-des-forets';
 
-export interface VueDeParcelle {
-  unite: number;
-  // Peuplement. Les volumes sont estimés, à la marge près.
+export interface ClasseDuPeuplement {
+  // Années pour un âge, m³/ha pour un capital ; max null pour la dernière classe.
+  sorte: 'age' | 'capital';
+  min: number;
+  max: number | null;
+}
+
+// Les vues sont datées en jours de jeu ; le serveur les rend dans le calendrier du joueur.
+export interface VueDExpertise<Date = number> {
+  jour: Date;
+  ageJours: number; // depuis la visite
   marge: number;
-  type: string;
-  traitement: 'regulier' | 'taillis' | 'irregulier';
   ageAns: number | null; // un irrégulier n'en a pas (R03-09)
   volumeM3: number;
   volumeM3Ha: number;
@@ -37,96 +48,258 @@ export interface VueDeParcelle {
   qualites: Record<ClasseQualite, number>;
   projection: { dansAns: number; volumeM3Ha: number }[];
   valeurDuBoisCentimes: Centimes;
-  // Foncier.
-  surfaceHa: number;
-  publique: boolean;
-  desserte: string;
-  debardage: 'tracteur' | 'cable';
-  documentDeGestion: 'amenagement' | 'psg' | 'aucun';
-  // Ce qui se voit ou s'affiche publiquement.
-  enVente: { volumeAnnonceM3: number; enSeance: boolean } | null;
-  chantier: { resteM3: number } | null;
-  ventes: { jour: number }[];
+  valeurDeLaForetCentimes: Centimes;
 }
 
-const HORIZONS_ANS = [0, 10, 20, 30]; // constante : D-0265 point 3
+export interface VueDeVente {
+  prixDemandeCentimes: Centimes;
+  tauxDeFrais: number;
+  delaiMois: [number, number];
+  // Un voisin, la commune ou l'État peut prendre la vente (D-0163 J1).
+  droitDePriorite: boolean;
+}
+
+export interface CoupeProposee {
+  sorte: SorteDeCoupe;
+  // null sans expertise : le joueur vend alors sans connaître son bois.
+  volumeM3: number | null;
+  valeurCentimes: Centimes | null;
+  // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
+  autorisationMois: number;
+  renouvellementCentimes: Centimes;
+}
+
+export interface VueDeParcelle<Date = number> {
+  unite: number;
+  surfaceHa: number;
+  type: string;
+  essencePrincipale: string;
+  classe: ClasseDuPeuplement;
+  exploitabilite: ClasseDExploitabilite;
+  proprietaire: 'moi' | 'public' | 'prive';
+  desserte: string;
+  documentDeGestion: 'amenagement' | 'psg' | 'aucun' | 'a_faire';
+  expertise: VueDExpertise<Date> | null;
+  expertiseRendueLe: Date | null;
+  prixDUneExpertiseCentimes: Centimes;
+  delaiDUneExpertiseJours: number;
+  aVendre: VueDeVente | null;
+  // Dernière réponse du vendeur au joueur.
+  negociation: { offreCentimes: Centimes; contrePropositionCentimes: Centimes | null; relancePossibleLe: Date | null } | null;
+  achat: { prixCentimes: Centimes; fraisCentimes: Centimes; signatureLe: Date } | null;
+  // Seulement chez le joueur.
+  coupes: CoupeProposee[];
+  empechement: RefusDeForet | null;
+  // Ce qui se voit ou s'affiche publiquement.
+  enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean } | null;
+  chantier: boolean;
+  ventes: { jour: Date }[];
+  nouvelles: { jour: Date; nom: NomDeNouvelle; montant?: Centimes }[];
+}
+
+export interface ForetAVendre<Date = number> {
+  unite: number;
+  surfaceHa: number;
+  type: string;
+  essencePrincipale: string;
+  classe: ClasseDuPeuplement;
+  exploitabilite: ClasseDExploitabilite;
+  prixDemandeCentimes: Centimes;
+  depuis: Date;
+}
+
+export interface SituationDuJoueur<Date = number> {
+  tresorerieCentimes: Centimes;
+  disponibleCentimes: Centimes;
+  miennes: number[];
+  achats: { unite: number; signatureLe: Date }[];
+  objectifsAtteints: string[];
+}
+
 const M2_PAR_HA = 10_000; // constante : unité de surface
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
-const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
-const MILIEU_DE_LA_PLAGE = 0.5; // constante : coût d'exploitation moyen, faute de chantier précis
 const CLASSES: ClasseQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
 
-export function creerVueDesParcelles(monde: () => Monde, p: Parametres) {
+export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglementation: ReturnType<typeof creerReglementation>) {
   const projection = creerProjection(p);
+  const valeurs = creerValeurDesForets(monde, p);
+  const expertises = creerExpertises(p);
+  const verification = creerVerification(monde, p, expertises, valeurs);
+  const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
+  const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
 
-  // Le rapport entre l'estimation et le vrai volume, le même pour toute l'année.
-  function rapportDEstimation(etat: EtatPartie, rang: number, marge: number): number {
-    let hasard = creerHasard(deriverGraine(etat.graine, `estimation:${monde().joueur}:${rang}`, anneeDe(etat.jourCourant)));
-    const tirage: Tirage = {
-      uniforme() {
-        const { valeur, etat: suivant } = tirerEntier(hasard, 0, NOMBRE_DE_MOTS_32 - 1);
-        hasard = suivant;
-        return valeur / NOMBRE_DE_MOTS_32;
-      },
-    };
-    return versM3(volumeAnnonce(depuisM3(1), marge, tirage));
-  }
-
-  function projeter(unite: UniteForestiere, volumeM3ParHa: number): VueDeParcelle['projection'] {
-    const { peuplement, type } = unite;
-    const age = peuplement.traitement === 'irregulier' ? undefined : peuplement.ageJours / JOURS_PAR_AN;
-    const annees = projection.projeter({ parcelles: [{ id: unite.id, type, age, volumeM3ParHa }] }, unite.id, Math.max(...HORIZONS_ANS), { eclaircie: 'aucune' });
-    return HORIZONS_ANS.map((dansAns) => ({ dansAns, volumeM3Ha: annees[dansAns] }));
-  }
-
-  function documentDeGestion(rang: number): VueDeParcelle['documentDeGestion'] {
-    const { proprietaire } = monde().unites[rang];
-    if (proprietaire.archetype === 'publique') return 'amenagement';
-    return proprietaire.surfaceHa >= lireNombre(p, 'seuil_psg_ha') ? 'psg' : 'aucun';
-  }
-
-  return function vueDeLaParcelle(etat: EtatPartie, rang: number): VueDeParcelle {
+  function uniteDe(etat: EtatPartie, rang: number): UniteForestiere {
     const unite = (etat.modules.croissance as EtatDeLaForet).unites[rang];
     if (unite === undefined) throw new RangeError(`parcelle inconnue : ${rang}`);
-    const { peuplement, essences } = unite;
-    const { terrain, desserte, proprietaire } = monde().unites[rang];
-    const marge = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
-    const rapport = rapportDEstimation(etat, rang, marge);
-    const surfaceHa = unite.surfaceM2 / M2_PAR_HA;
-    const estimes = peuplement.volumeParClasse.map((v) => Math.round(v * rapport));
-    const volumeM3Ha = versM3ParHa(estimes.reduce((somme, v) => somme + v, 0));
+    return unite;
+  }
 
-    const marche = etat.modules.marche as EtatDuMarche;
-    const exploitationM3 = Math.round(monde().recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte) * CENTIMES_PAR_EURO);
-    // Une grosse coupe se vend en plusieurs lots, tous par le même canal (D-0295 P1).
-    const lots = marche.lots.filter((l) => l.unite === rang && l.enVenteDepuis !== null);
-    const chantiers = (etat.modules.exploitation as EtatDeLExploitation).bois.filter((b) => b.unite === rang);
+  const essencePrincipale = ({ essences }: UniteForestiere) => essences.reduce((plus, e) => (e.dixMilliemes > plus.dixMilliemes ? e : plus)).essence;
+
+  // Les classes sont celles de repartition_diametres : 20 ans, ou 100 m³/ha en irrégulier.
+  function classeDe({ type, peuplement }: UniteForestiere): ClasseDuPeuplement {
+    const parCapital = peuplement.traitement === 'irregulier';
+    const loi = lireLoisDePeuplement(p, type, parCapital);
+    const bornes = (loi.traitement === 'irregulier' ? loi.tranches : loi.lois.repartitionCroissance).map((t) => t.reference);
+    const valeur = parCapital ? versM3ParHa(volumeSurPied(peuplement)) : peuplement.ageJours / JOURS_PAR_AN;
+    const min = Math.max(bornes[0], ...bornes.filter((b) => b <= valeur));
+    return { sorte: parCapital ? 'capital' : 'age', min, max: bornes.find((b) => b > min) ?? null };
+  }
+
+  function projeter({ id, type, peuplement }: UniteForestiere, volumeM3ParHa: number): VueDExpertise['projection'] {
+    const age = peuplement.traitement === 'irregulier' ? undefined : peuplement.ageJours / JOURS_PAR_AN;
+    const horizons = [0, ...expertises.horizonsDeProjection()];
+    const annees = projection.projeter({ parcelles: [{ id, type, age, volumeM3ParHa }] }, id, Math.max(...horizons), { eclaircie: 'aucune' });
+    return horizons.map((dansAns) => ({ dansAns, volumeM3Ha: annees[dansAns] }));
+  }
+
+  function vueDExpertise(etat: EtatPartie, rang: number, connue: UniteForestiere): VueDExpertise {
+    const forets = etat.modules.forets as EtatDesForets;
+    const { jour, ageJours } = forets.expertises[rang];
+    const { peuplement, essences } = connue;
+    const volumeM3Ha = versM3ParHa(volumeSurPied(peuplement));
+    const valeurDuBoisCentimes = valeurs.valeurDuBois(connue, rang, (etat.modules.marche as EtatDuMarche).indices);
     const qualite = (classe: ClasseQualite) =>
       essences.reduce((somme, e) => somme + (monde().essences[e.essence].qualites[classe] * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
-
     return {
-      unite: rang,
-      marge,
-      type: unite.type,
-      traitement: peuplement.traitement,
-      ageAns: peuplement.traitement === 'irregulier' ? null : Math.floor(peuplement.ageJours / JOURS_PAR_AN),
-      volumeM3: volumeM3Ha * surfaceHa,
+      jour,
+      ageJours: etat.jourCourant - jour,
+      marge: margeDUneExpertise(p),
+      ageAns: ageJours === null ? null : Math.floor(ageJours / JOURS_PAR_AN),
+      volumeM3: volumeM3Ha * surfaceHa(rang),
       volumeM3Ha,
       essences: essences.map((e) => ({ essence: e.essence, part: e.dixMilliemes / TOUT_LE_VOLUME })).sort((a, b) => b.part - a.part),
       classesDeDiametre: monde().classesDeDiametre,
-      volumesParClasseM3: estimes.map((v) => versM3ParHa(v) * surfaceHa),
+      volumesParClasseM3: peuplement.volumeParClasse.map((v) => versM3ParHa(v) * surfaceHa(rang)),
       qualites: Object.fromEntries(CLASSES.map((classe) => [classe, qualite(classe)])) as Record<ClasseQualite, number>,
-      projection: projeter(unite, volumeM3Ha),
-      valeurDuBoisCentimes: estimer({ composants: composer(estimes, unite, monde()), exploitationM3 }, marche.indices, monde()),
-      surfaceHa,
-      publique: proprietaire.archetype === 'publique',
-      desserte,
-      debardage: terrain === 'cable' ? 'cable' : 'tracteur',
-      documentDeGestion: documentDeGestion(rang),
-      enVente: lots.length === 0 ? null : { volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)), enSeance: lots[0].enSeance },
-      chantier: chantiers.length === 0 ? null : { resteM3: versM3(volumeTotal(chantiers.flatMap((c) => c.composants))) },
-      ventes: [...new Set(marche.ventes.filter((v) => v.unite === rang).map((v) => v.jour))].map((jour) => ({ jour })),
+      projection: projeter(connue, volumeM3Ha),
+      valeurDuBoisCentimes,
+      valeurDeLaForetCentimes: valeurs.valeurDeLaForet(valeurDuBoisCentimes, connue.surfaceM2, forets.valeurMoyenneDuBoisHa),
     };
-  };
+  }
+
+  // Les volumes et les montants viennent de l'expertise, jamais du peuplement vrai.
+  function coupesProposees(etat: EtatPartie, rang: number, connue: UniteForestiere | null): CoupeProposee[] {
+    const vraie = uniteDe(etat, rang);
+    const { indices } = etat.modules.marche as EtatDuMarche;
+    return SORTES_DE_COUPE.flatMap((sorte): CoupeProposee[] => {
+      const possible = coupeDuJoueur(sorte, vraie, monde(), p);
+      if (possible === null) return [];
+      const estimee = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
+      const { repartDeZero } = possible;
+      return [{
+        sorte,
+        volumeM3: estimee === null || connue === null ? null : versM3(volumeTotal(composer(estimee.prelevement, connue, monde()))),
+        valeurCentimes: estimee === null || connue === null ? null : valeurs.valeurDuBois(connue, rang, indices, estimee.prelevement),
+        autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
+        renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) : 0,
+      }];
+    });
+  }
+
+  function vueDeVente(forets: EtatDesForets, rang: number): VueDeVente | null {
+    const annonce = forets.annonces.find((a) => a.unite === rang);
+    if (annonce === undefined) return null;
+    const prixDemandeCentimes = valeurs.prixDemande(annonce);
+    const [min, max] = lireListe(p, 'delai_vente_foret_mois');
+    return {
+      prixDemandeCentimes,
+      tauxDeFrais: valeurs.fraisDeLAcheteur(TOUT_LE_VOLUME) / TOUT_LE_VOLUME,
+      delaiMois: [min, max],
+      droitDePriorite: droitsDePriorite(surfaceHa(rang), false).length > 0,
+    };
+  }
+
+  function documentDeGestion(etat: EtatPartie, rang: number): VueDeParcelle['documentDeGestion'] {
+    const { archetype, surfaceHa: totale } = proprietesActuelles(monde(), etat.modules.forets as EtatDesForets).de(rang);
+    if (archetype === 'publique') return 'amenagement';
+    if (totale < lireNombre(p, 'seuil_psg_ha')) return 'aucun';
+    return archetype === 'joueur' ? 'a_faire' : 'psg';
+  }
+
+  function vueDeLaParcelle(etat: EtatPartie, rang: number): VueDeParcelle {
+    const unite = uniteDe(etat, rang);
+    const forets = etat.modules.forets as EtatDesForets;
+    const { classe: exploitabilite, desserte } = monde().unites[rang];
+    const { archetype } = proprietesActuelles(monde(), forets).de(rang);
+    const aMoi = archetype === 'joueur';
+    const connue = uniteExpertisee(unite, forets, rang);
+    const marche = etat.modules.marche as EtatDuMarche;
+    // Une grosse coupe se vend en plusieurs lots, tous par le même canal (D-0295 P1).
+    const lots = marche.lots.filter((l) => l.unite === rang && (aMoi || l.enVenteDepuis !== null));
+    const negociation = forets.negociations.find((n) => n.unite === rang);
+    const achat = forets.promesses.find((v) => v.unite === rang);
+    const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 } as const;
+    const coupes = aMoi ? coupesProposees(etat, rang, connue) : [];
+
+    return {
+      unite: rang,
+      surfaceHa: surfaceHa(rang),
+      type: unite.type,
+      essencePrincipale: essencePrincipale(unite),
+      classe: classeDe(unite),
+      exploitabilite,
+      proprietaire: aMoi ? 'moi' : archetype === 'publique' ? 'public' : 'prive',
+      desserte,
+      documentDeGestion: documentDeGestion(etat, rang),
+      expertise: connue === null ? null : vueDExpertise(etat, rang, connue),
+      expertiseRendueLe: forets.expertisesCommandees.find((e) => e.unite === rang)?.rendueLe ?? null,
+      prixDUneExpertiseCentimes: expertises.prix(monde().unites[rang], connue !== null),
+      delaiDUneExpertiseJours: lireNombre(p, 'delai_expertise_jours'),
+      aVendre: vueDeVente(forets, rang),
+      negociation: negociation === undefined ? null : {
+        offreCentimes: negociation.offre,
+        contrePropositionCentimes: negociation.contreProposition,
+        relancePossibleLe: negociation.echanges === null ? negociation.jour + lireNombre(p, 'delai_relance_jours') : null,
+      },
+      achat: achat === undefined ? null : { prixCentimes: achat.prix, fraisCentimes: achat.frais, signatureLe: achat.signatureLe },
+      coupes,
+      empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
+      enVente: lots.length === 0 ? null : {
+        volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
+        enSeance: lots[0].enSeance,
+        autorisee: lots[0].enVenteDepuis !== null,
+      },
+      chantier: (etat.modules.exploitation as EtatDeLExploitation).bois.some((b) => b.unite === rang),
+      ventes: [...new Set(marche.ventes.filter((v) => v.unite === rang).map((v) => v.jour))].map((jour) => ({ jour })),
+      nouvelles: forets.nouvelles.filter((n) => n.unite === rang).map(({ jour, nom, montant }) => ({ jour, nom, montant })),
+    };
+  }
+
+  // D-0273 point 1 : la liste des forêts à vendre.
+  function foretsAVendre(etat: EtatPartie): ForetAVendre[] {
+    return (etat.modules.forets as EtatDesForets).annonces.map((annonce) => {
+      const unite = uniteDe(etat, annonce.unite);
+      return {
+        unite: annonce.unite,
+        surfaceHa: surfaceHa(annonce.unite),
+        type: unite.type,
+        essencePrincipale: essencePrincipale(unite),
+        classe: classeDe(unite),
+        exploitabilite: monde().unites[annonce.unite].classe,
+        prixDemandeCentimes: valeurs.prixDemande(annonce),
+        depuis: annonce.depuis,
+      };
+    });
+  }
+
+  function situationDuJoueur(etat: EtatPartie): SituationDuJoueur {
+    const forets = etat.modules.forets as EtatDesForets;
+    const { joueur } = monde();
+    const miennes = Object.keys(forets.acquises).filter((unite) => forets.acquises[unite] === joueur).map(Number);
+    const promises = forets.promesses.reduce((s, v) => s + v.prix + v.frais, 0);
+    const disponibleCentimes = verification.disponible(lecteur(etat));
+    return {
+      tresorerieCentimes: disponibleCentimes + promises,
+      disponibleCentimes,
+      miennes,
+      achats: forets.promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
+      objectifsAtteints: forets.reussites.map((nom) => (nom === 'foret_achetee' ? 'acheter_foret' : 'vendre_premiere_coupe')),
+    };
+  }
+
+  const refus = (etat: EtatPartie, commande: Parameters<typeof verification.refus>[0]) => verification.refus(commande, etat.jourCourant, lecteur(etat));
+
+  return { vueDeLaParcelle, foretsAVendre, situationDuJoueur, refus };
 }

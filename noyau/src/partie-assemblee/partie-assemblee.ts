@@ -17,14 +17,17 @@ import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
 import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerExploitation, type EtatDeLExploitation } from './chantiers';
+import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
 import { creerVueDesParcelles } from './vue-des-parcelles';
-import { creerStocks, type EtatDesStocks } from './stocks-et-transport';
+import { positionDansLAnnee } from '../temps/calendrier';
+import { delaiAvantPerte } from '../supply/delai-avant-perte';
+import { creerStocks, degradationDuMonde, type EtatDesStocks } from './stocks-et-transport';
 
-export type { VueDeParcelle } from './vue-des-parcelles';
+export type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from './vue-des-parcelles';
 
 export interface BassinDeLaPartie {
   paquet: PaquetDeBassin;
@@ -58,19 +61,21 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     return construit;
   };
 
+  const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
-    creerConsignes(),
+    creerConsignes(parametres),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
     creerAleasDeLaPartie(parametres),
+    creerForets(monde, parametres),
     creerBots(monde, parametres),
-    creerReglementation(monde, parametres),
+    reglementation,
     creerMarche(monde, parametres),
     creerContrats(),
     creerExploitation(monde, parametres),
     creerStocks(monde, parametres),
     creerScieries(monde, parametres),
-    creerEconomie(monde),
+    creerEconomie(monde, parametres),
     creerJournalDuMois(),
   ];
 
@@ -78,8 +83,13 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     monde,
     modules: () => modules,
     boisDuBassin: (): BoisDuBassin => ({ essences: Object.keys(monde().essences), classesDeDiametre: monde().classesDeDiametre }),
-    consignes: (etat: EtatPartie, joueur: string): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, joueur),
-    vueDeLaParcelle: creerVueDesParcelles(monde, parametres),
+    consignes: (etat: EtatPartie, joueur: string): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, joueur, parametres),
+    // D-0299 P5 : ce que vaut aujourd'hui le délai « automatique » de C1, essence par essence.
+    delaisDeVente: (etat: EtatPartie): Record<string, number> => {
+      const lois = degradationDuMonde(monde(), parametres);
+      return Object.fromEntries(Object.keys(monde().essences).map((essence) => [essence, delaiAvantPerte(essence, positionDansLAnnee(etat.jourCourant).mois, lois)]));
+    },
+    ...creerVueDesParcelles(monde, parametres, reglementation),
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
     // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.

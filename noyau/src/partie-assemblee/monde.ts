@@ -5,7 +5,7 @@
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
 import { creerDepartDuBassin, type TailleDeScierie } from '../bots/depart-du-bassin';
-import { equipesDeDepart } from '../bots/chantiers-etf';
+import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
 import { depuisM3, type Volume } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
@@ -112,8 +112,7 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
   const partDeBoisDOeuvre = valeurDeLaTable(lireTable(p, 'part_bois_oeuvre_recolte'), region, 'part_bois_oeuvre_recolte');
   const scieries = lesScieries(bassin, recolteAnnuelleM3 * partDeBoisDOeuvre, valeurs, p);
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
-  const partAuCable = unites.filter((u) => u.terrain === 'cable').reduce((s, u) => s + u.surfaceM2, 0) / M2_PAR_HA / surfaceHa;
-  const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, partAuCable, p);
+  const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, creerCable(p).equipesAuCable(region), p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
   const essences = lesEssences(valeurs, recolte.prixBoisIndustrieParTonne(), qualites, p);
   const journeeDeCamion = journeeDeCamionDepuis(p);
@@ -215,17 +214,15 @@ function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs:
   });
 }
 
-// D-0288 P8 : le nombre d'équipes couvre la récolte de référence et sa marge ; P9 : elles
-// sont au câble selon la part de la surface en forte pente.
-function lesEquipes(etfs: string[], recolteM3: number, marge: number, partAuCable: number, p: Parametres): EquipeDEtf[] {
-  const capacites = lireTable(p, 'capacite_chantiers_mois');
-  const parAn = (chaine: NomDeChaine) => valeurDeLaTable(capacites, chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN;
-  // Volume moyen d'une équipe quand les deux chaînes se partagent la récolte.
-  const capaciteMoyenne = 1 / (partAuCable / parAn('cable') + (1 - partAuCable) / parAn('mecanisee'));
-  const parEtf = equipesDeDepart(etfs.length, capaciteMoyenne, recolteM3, marge);
-  const total = parEtf.reduce((s, n) => s + n, 0);
-  const auCable = Math.min(total, Math.ceil((recolteM3 * (1 + marge) * partAuCable) / parAn('cable')));
-  return Array.from({ length: total }, (_, i) => ({ id: i + 1, etf: etfs[i % etfs.length], chaine: i < total - auCable ? 'mecanisee' : 'cable' }));
+// D-0288 P8 : le nombre d'équipes mécanisées couvre la récolte de référence et sa marge.
+// D-0300 P2 : le câble est à part, une équipe au plus.
+function lesEquipes(etfs: string[], recolteM3: number, marge: number, auCable: number, p: Parametres): EquipeDEtf[] {
+  const mecanisees = equipesDeDepart(etfs.length, capaciteAnnuelleM3('mecanisee', p), recolteM3, marge).reduce((s, n) => s + n, 0);
+  return Array.from({ length: mecanisees + auCable }, (_, i) => ({ id: i + 1, etf: etfs[i % etfs.length], chaine: i < mecanisees ? 'mecanisee' : 'cable' }));
+}
+
+export function capaciteAnnuelleM3(chaine: NomDeChaine, p: Parametres): number {
+  return valeurDeLaTable(lireTable(p, 'capacite_chantiers_mois'), chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN;
 }
 
 function lesEssences(valeurs: ValeursDeLaPartie, prixIndustrieT: number, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
@@ -302,9 +299,7 @@ function lesClasses(p: Parametres): string[] {
 // Charges fixes d'un mois : ce que l'acteur paie même s'il n'a pas d'activité.
 function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const charges: Record<string, Centimes> = { [monde.joueur]: 0 };
-  const impot = depuisEuros(lireNombre(p, 'impot_forfaitaire_ha'));
-  const garderieParHa = depuisEuros(lireTable(p, 'frais_garderie').par_ha);
-  for (const pr of monde.proprietaires) charges[pr.id] = Math.round((pr.surfaceHa * (impot + (pr.archetype === 'publique' ? garderieParHa : 0))) / MOIS_PAR_AN);
+  for (const pr of monde.proprietaires) charges[pr.id] = chargesDUneForet(pr, p);
   for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel;
   for (const id of monde.industriels) charges[id] = 0;
   for (const etf of monde.etfs) charges[etf] = 0;
@@ -313,6 +308,11 @@ function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const entretienDuCamion = valeurDeLaTable(lireTable(p, 'entretien_par_actif'), 'camion', 'entretien_par_actif');
   charges[monde.transporteur] = Math.round((appliquerTaux(camion, tauxEnDixMilliemes(entretienDuCamion)) * monde.camionsParJour) / MOIS_PAR_AN);
   return charges;
+}
+
+export function chargesDUneForet({ surfaceHa, archetype }: Proprietaire, p: Parametres): Centimes {
+  const garderie = archetype === 'publique' ? depuisEuros(lireTable(p, 'frais_garderie').par_ha) : 0;
+  return Math.round((surfaceHa * (depuisEuros(lireNombre(p, 'impot_forfaitaire_ha')) + garderie)) / MOIS_PAR_AN);
 }
 
 // D-0258 : salaires de l'équipe et entretien de ses machines.

@@ -16,6 +16,12 @@ const SCIERIE = 'le panneau de la scierie';
 const EXPLOITATION = 'le panneau d’exploitation';
 const FLOTTE = 'le panneau de la flotte';
 
+// Où aller quand l'écran existe.
+const CHEMINS: Record<string, string> = {
+  acheter_foret: 'Ouvrez « Forêts à vendre », en haut de l’écran. Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
+  vendre_premiere_coupe: 'Cliquez sur une de vos parcelles, sur la carte ou dans « Mes actifs ». L’onglet Actions de sa fiche permet d’y vendre une coupe.',
+};
+
 // Le dernier texte est l'écran où cela se passera (inventaire des écrans, D-0262).
 const OBJECTIFS: Record<RoleDEntree, [id: string, texte: string, ecran: string | null][]> = {
   proprietaire: [
@@ -81,8 +87,8 @@ export interface ObjectifSuivi {
   ou: string;
 }
 
-const ou = (ecran: string | null) =>
-  ecran === null ? 'L’écran prévu pour cela n’existe pas encore.' : `Cela se fera dans ${ecran}, qui n’existe pas encore.`;
+const ou = (id: string, ecran: string | null) =>
+  CHEMINS[id] ?? (ecran === null ? 'L’écran prévu pour cela n’existe pas encore.' : `Cela se fera dans ${ecran}, qui n’existe pas encore.`);
 
 // Dans l'ordre : le premier qui n'est pas atteint est en cours, les suivants attendent.
 export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi[] {
@@ -90,14 +96,36 @@ export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi
   const rangEnCours = OBJECTIFS[piste].findIndex(([id]) => !atteints.includes(id));
   return OBJECTIFS[piste].map(([id, texte, ecran], rang) => {
     const attente: EtatDObjectif = rang === rangEnCours ? 'en_cours' : 'a_venir';
-    return { id, texte, etat: atteints.includes(id) ? 'atteint' : attente, ou: ou(ecran) };
+    return { id, texte, etat: atteints.includes(id) ? 'atteint' : attente, ou: ou(id, ecran) };
   });
 }
 
 // La ligne de l'encart replié.
 export function resumeDesObjectifs(suivis: ObjectifSuivi[]): { rang: string; texte: string } {
-  if (suivis.length === 0) return { rang: 'Objectifs', texte: 'Aucun pour la carte libre' };
+  if (suivis.length === 0) return { rang: 'Objectifs', texte: 'Choisir un métier à suivre' };
   const enCours = suivis.findIndex((o) => o.etat === 'en_cours');
-  if (enCours === -1) return { rang: 'Objectifs', texte: 'Les quatre objectifs sont atteints' };
+  if (enCours === -1) return { rang: 'Objectifs', texte: 'Atteints : essayez un autre métier' };
   return { rang: `Objectif ${enCours + 1} sur ${suivis.length}`, texte: suivis[enCours].texte };
+}
+
+// ---------------------------------------------------------------- D-0298
+
+const OBJECTIFS_PAR_METIER = 4;
+
+// Les objectifs communs de la carte libre sont remis après janvier.
+export function objectifsCommuns(): Objectif[] {
+  return [];
+}
+
+export function proposeUnAutreMetier(atteints: number): boolean {
+  return atteints >= OBJECTIFS_PAR_METIER;
+}
+
+// Une ligne par camion, ses voyages vendus du lundi au vendredi.
+export function semaineCompleteDeVoyages(voyagesVendusParCamion: number[][]): boolean {
+  return voyagesVendusParCamion.length > 0 && voyagesVendusParCamion.every((jours) => jours.every((voyages) => voyages >= 1));
+}
+
+export function stockEcouleAvantDegradation(lot: { partVendue: number; classePerdueAvantLaFinDeLaVente: boolean }): boolean {
+  return lot.partVendue >= 1 && !lot.classePerdueAvantLaFinDeLaVente;
 }

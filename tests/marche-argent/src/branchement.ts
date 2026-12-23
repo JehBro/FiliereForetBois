@@ -101,7 +101,7 @@ export const Reglementation: ModuleReglementation = {
 
 export const Forets: ModuleForets = forets;
 export const Assurance: ModuleAssurance = { ...assurance, ...assurance.creerPrimes(PARAMETRES_DU_JEU) };
-export const Gestion: ModuleGestion = gestion;
+export const Gestion: ModuleGestion = { ...gestion, ...gestion.creerExpertise(PARAMETRES_DU_JEU) };
 
 const CENTIMES_PAR_EURO = 100;
 const PRIX_DES_CARTES = Object.fromEntries(

@@ -88,7 +88,7 @@ describe('Carte et panneaux contextuels [D-0123]', () => {
 });
 
 describe('Panneau de parcelle [D-0169 N1, U-0097]', () => {
-  it('présente les caractéristiques forestières', () => {
+  it('présente les caractéristiques forestières de la dernière expertise (D-0302)', () => {
     const p = Interface.panneauParcelle(parcelle('p1'));
     expect(p.forestier).toEqual({
       type: 'futaie_reguliere_resineuse',

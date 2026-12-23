@@ -16,7 +16,7 @@ describe('panneau d’objectifs, V17 [D-0260, D-0266]', () => {
 
   it('quand les quatre sont atteints, il le dit', () => {
     const tous = objectifsSuivis('exploitant', []).map((o) => o.id);
-    expect(resumeDesObjectifs(objectifsSuivis('exploitant', tous)).texte).toBe('Les quatre objectifs sont atteints');
+    expect(resumeDesObjectifs(objectifsSuivis('exploitant', tous)).texte).toBe('Atteints : essayez un autre métier');
   });
 
   it('la carte libre n’a pas encore d’objectifs : le registre ne les nomme pas (R-27)', () => {

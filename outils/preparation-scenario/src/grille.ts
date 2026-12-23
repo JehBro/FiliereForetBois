@@ -28,6 +28,10 @@ export interface Alentours {
 
 export const AUCUN = -1;
 
+// Dit si deux cellules voisines sont séparées par un cours d'eau.
+export type Separees = (cellule1: number, cellule2: number) => boolean;
+const JAMAIS: Separees = () => false;
+
 export function indice(g: { largeur: number }, x: number, y: number): number {
   return y * g.largeur + x;
 }
@@ -66,7 +70,7 @@ export function carre(g: { largeur: number; pasM: number }, i: number): [number,
 
 // Composantes connexes (4-voisinage) des cellules retenues, numérotées dans l'ordre
 // de lecture de la grille.
-export function composantes(g: { largeur: number; hauteur: number }, retenue: (i: number) => boolean): { numero: number[]; tailles: number[] } {
+export function composantes(g: { largeur: number; hauteur: number }, retenue: (i: number) => boolean, separees = JAMAIS): { numero: number[]; tailles: number[] } {
   const n = g.largeur * g.hauteur;
   const numero = new Array<number>(n).fill(AUCUN);
   const tailles: number[] = [];
@@ -80,7 +84,7 @@ export function composantes(g: { largeur: number; hauteur: number }, retenue: (i
       const i = file.pop()!;
       taille++;
       for (const v of voisines(g, i)) {
-        if (retenue(v) && numero[v] === AUCUN) {
+        if (retenue(v) && numero[v] === AUCUN && !separees(i, v)) {
           numero[v] = id;
           file.push(v);
         }
@@ -92,14 +96,14 @@ export function composantes(g: { largeur: number; hauteur: number }, retenue: (i
 }
 
 // Morceaux connexes d'une liste de cellules, sans parcourir toute la grille.
-export function morceauxConnexes(g: { largeur: number; hauteur: number }, cellules: number[]): number[][] {
+export function morceauxConnexes(g: { largeur: number; hauteur: number }, cellules: number[], separees = JAMAIS): number[][] {
   const restantes = new Set(cellules);
   const morceaux: number[][] = [];
   for (const depart of cellules) {
     if (!restantes.delete(depart)) continue;
     const morceau = [depart];
     for (let t = 0; t < morceau.length; t++) {
-      for (const v of voisines(g, morceau[t])) if (restantes.delete(v)) morceau.push(v);
+      for (const v of voisines(g, morceau[t])) if (!separees(morceau[t], v) && restantes.delete(v)) morceau.push(v);
     }
     morceaux.push(morceau);
   }

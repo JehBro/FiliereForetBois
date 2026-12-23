@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { consignesParDefaut, lireConsigne } from './consignes';
 
+const PAR_DEFAUT = consignesParDefaut({ version: 'essai', valeurs: { stock_hiver_defaut_semaines: 4, mois_debut_stock_hiver: 11 } });
 const BOIS = { essences: ['chene_rouvre', 'epicea'], classesDeDiametre: ['30', '40'] };
 const lire = (code: string, parametres: unknown, active = true) => lireConsigne({ code, active, parametres }, BOIS);
 
 describe('lire une consigne envoyée par le joueur (D-0037)', () => {
   it('accepte toutes les consignes par défaut', () => {
-    for (const c of consignesParDefaut()) expect(lireConsigne(c, BOIS)).toEqual(c);
+    for (const c of PAR_DEFAUT) expect(lireConsigne(c, BOIS)).toEqual(c);
   });
 
   it('demande un prix quand la vente suit un prix plancher, et oublie le reste', () => {
@@ -17,7 +18,7 @@ describe('lire une consigne envoyée par le joueur (D-0037)', () => {
 
   it('refuse les valeurs hors bornes et les commandes informes', () => {
     expect(lire('C5', { partOffertePourCent: 101, serviceSiManque: 'oui' })).toBeNull();
-    expect(lire('C6', { niveauSemaines: 4, moisDeDebut: 13 })).toBeNull();
+    expect(lire('C6', { semaines: 4, moisDeDebut: 13 })).toBeNull();
     expect(lire('C9', {})).toBeNull();
     for (const recu of [null, 'C1', [], { code: 'C1', active: 'oui', parametres: {} }]) expect(lireConsigne(recu, BOIS)).toBeNull();
   });
@@ -35,6 +36,6 @@ describe('lire une consigne envoyée par le joueur (D-0037)', () => {
   });
 
   it('une consigne éteinte n’a rien à remplir', () => {
-    expect(lire('C6', { niveauSemaines: 'n’importe quoi' }, false)).toEqual({ code: 'C6', active: false, parametres: {} });
+    expect(lire('C6', { semaines: 'n’importe quoi' }, false)).toEqual({ code: 'C6', active: false, parametres: {} });
   });
 });

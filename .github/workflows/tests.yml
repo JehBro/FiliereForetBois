@@ -250,3 +250,19 @@ jobs:
         working-directory: outils/preparation-scenario
       - run: npm test
         working-directory: outils/preparation-scenario
+
+  outil-banc-b6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: outils/banc-b6
+      - run: npm run verifier-types
+        working-directory: outils/banc-b6
+      - run: npm test
+        working-directory: outils/banc-b6

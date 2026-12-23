@@ -108,6 +108,11 @@
   display: none;
 }
 
+.consigne-reglages .consigne-delai {
+  align-self: end;
+  margin: 0 0 0.5rem;
+}
+
 .consigne-ligne {
   display: flex;
   flex-wrap: wrap;

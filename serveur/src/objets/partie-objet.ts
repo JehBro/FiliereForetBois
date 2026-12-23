@@ -6,8 +6,10 @@ import { creerHorloge, dateCible, noterRequete, type CommandeDeVitesse, type Hor
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
-import { assemblerLaPartie, type BassinDeLaPartie, type VueDeParcelle } from '../../../noyau/src/partie-assemblee/partie-assemblee';
-import { lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
+import { lireCommandeDeForet, type CommandeDeForet, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import type { ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
@@ -15,6 +17,7 @@ import type { Depart, Piste } from '../partie/depart';
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
+import { daterLaForetAVendre, daterLaParcelle, daterLaSituation, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -53,17 +56,22 @@ interface PartieOuverte {
   entete: Entete;
   partie: PartieDeJeu<EtatPartie>;
   noyau: Noyau<EtatPartie, VueDuJoueur>;
-  vueDeLaParcelle(etat: EtatPartie, unite: number): VueDeParcelle;
-  nombreDeParcelles(): number;
-  boisDuBassin(): BoisDuBassin;
-  consignes(etat: EtatPartie, joueur: string): Consigne[];
+  jeu: ReturnType<typeof assemblerLaPartie>;
 }
+
+// Une parcelle vue par le joueur, et ce qu'il y a demandé depuis le dernier jour calculé.
+export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
+
+// Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet;
 
 // Ce que l'écran V6 montre (D-0267).
 export interface ConsignesDuJoueur {
   consignes: Consigne[];
+  parDefaut: Consigne[];
+  delaisDeVente: Record<string, number>;
   bois: BoisDuBassin;
-  // Métiers où le joueur a des actifs : un onglet chacun. Il ne peut encore rien posséder.
+  // Métiers où le joueur a des actifs : un onglet chacun.
   metiers: string[];
   pertesMaximalesParSemaine: number;
 }
@@ -179,7 +187,7 @@ export class Partie extends DurableObject<Env> {
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, situation: daterLaSituation(ouverte.jeu.situationDuJoueur(partie.etat), (j) => dateDuJoueur(j, parametres)) };
     });
   }
 
@@ -215,14 +223,29 @@ export class Partie extends DurableObject<Env> {
   }
 
   // V2 : ce que le joueur peut savoir de ces parcelles, à la date déjà calculée.
-  parcelles(unites: number[]): Promise<{ parcelles: (Omit<VueDeParcelle, 'ventes'> & { ventes: DateDuJoueur[] })[] } | null> {
+  parcelles(joueur: string, unites: number[]): Promise<{ parcelles: ParcelleDuJoueur[] } | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const { jeu, partie } = ouverte;
+      const parametres = parametresDuJeu(this.env);
+      if (unites.some((unite) => unite >= jeu.monde().unites.length)) return { parcelles: [] };
+      const enAttente = commandesDeForetEnAttente(partie, joueur);
+      const parcelles = unites.map((unite) => ({
+        ...daterLaParcelle(jeu.vueDeLaParcelle(partie.etat, unite), (jour) => dateDuJoueur(jour, parametres)),
+        demandeEnAttente: enAttente.find((c) => c.unite === unite)?.type ?? null,
+      }));
+      return { parcelles };
+    });
+  }
+
+  // D-0273 point 1 : la liste des forêts à vendre.
+  foretsAVendre(): Promise<{ forets: ForetAVendre<DateDuJoueur>[] } | null> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const parametres = parametresDuJeu(this.env);
-      if (unites.some((unite) => unite >= ouverte.nombreDeParcelles())) return { parcelles: [] };
-      const vues = unites.map((unite) => ouverte.vueDeLaParcelle(ouverte.partie.etat, unite));
-      return { parcelles: vues.map((v) => ({ ...v, ventes: v.ventes.map(({ jour }) => dateDuJoueur(jour, parametres)) })) };
+      return { forets: ouverte.jeu.foretsAVendre(ouverte.partie.etat).map((f) => daterLaForetAVendre(f, (jour) => dateDuJoueur(jour, parametres))) };
     });
   }
 
@@ -232,30 +255,34 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
-      const { etat, journal, jourCalcule } = ouverte.partie;
-      const enAttente = journal.filter((c) => c.jour > jourCalcule && c.acteur === joueur).map((c) => c.contenu as { type: string; consigne: Consigne });
-      const consignes = enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), ouverte.consignes(etat, joueur));
-      return { consignes, bois: ouverte.boisDuBassin(), metiers: [], pertesMaximalesParSemaine: lireNombre(parametresDuJeu(this.env), 'plafond_perte_absence') };
+      const { jeu, partie } = ouverte;
+      const { etat } = partie;
+      const enAttente = contenusEnAttente(partie, joueur) as { type: string; consigne: Consigne }[];
+      const consignes = enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), jeu.consignes(etat, joueur));
+      const metiers = jeu.situationDuJoueur(etat).miennes.length > 0 ? ['forestier'] : [];
+      const parametres = parametresDuJeu(this.env);
+      return { consignes, parDefaut: consignesParDefaut(parametres), delaisDeVente: jeu.delaisDeVente(etat), bois: jeu.boisDuBassin(), metiers, pertesMaximalesParSemaine: lireNombre(parametres, 'plafond_perte_absence') };
     });
   }
 
   // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).
   // Elle est vérifiée ici : une commande impossible bloquerait le calcul de la partie.
   // Un refus entre au journal avec son motif (R6). Rend null si la partie n'a pas commencé.
-  commander(acteur: string, recu: unknown): Promise<'recue' | 'refusee' | null> {
+  commander(acteur: string, recu: unknown): Promise<{ refus: RefusDeCommande | null } | null> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
-      const { partie } = ouverte;
-      const contenu = lireCommande(recu, ouverte.boisDuBassin());
-      if (contenu === null) {
-        await this.consigner({ sorte: 'commande_refusee', motif: 'commande illisible ou réglage impossible' });
-        return 'refusee';
+      const { partie, jeu } = ouverte;
+      const contenu = lireCommande(recu, jeu.boisDuBassin());
+      const refus = contenu === null ? 'commande_refusee' : 'consigne' in contenu ? null : refusDeForet(ouverte, acteur, contenu);
+      if (refus !== null) {
+        await this.consigner({ sorte: 'commande_refusee', motif: refus });
+        return { refus };
       }
       const commande = { id: partie.journal.length + 1, acteur, jour: partie.jourCalcule + 1, contenu };
       try {
         await this.ranger({ ...ouverte, partie: recevoirCommande(partie, commande) });
-        return 'recue';
+        return { refus: null };
       } catch (erreur) {
         await this.consigner({ sorte: 'commande_refusee', motif: erreur instanceof Error ? erreur.message : String(erreur) });
         throw erreur;
@@ -289,28 +316,39 @@ export class Partie extends DurableObject<Env> {
   }
 }
 
-// Ce que le serveur demande au jeu, une fois la partie assemblée.
-function jeuDeLaPartie(assemblee: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Omit<PartieOuverte, 'entete' | 'partie'> {
-  return {
-    noyau: noyauDuJeu(assemblee.modules(), parametres),
-    vueDeLaParcelle: assemblee.vueDeLaParcelle,
-    nombreDeParcelles: () => assemblee.monde().unites.length,
-    boisDuBassin: assemblee.boisDuBassin,
-    consignes: assemblee.consignes,
-  };
+function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Pick<PartieOuverte, 'noyau' | 'jeu'> {
+  return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu };
 }
+
+type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
-function lireCommande(recu: unknown, bois: BoisDuBassin): Record<string, unknown> | null {
+function lireCommande(recu: unknown, bois: BoisDuBassin): CommandeLue | null {
   const { type, consigne } = (recu ?? {}) as { type?: unknown; consigne?: unknown };
-  if (type !== COMMANDE_DE_CONSIGNE.type) return null;
-  const lue = lireConsigne(consigne, bois);
-  return lue === null ? null : { ...COMMANDE_DE_CONSIGNE, consigne: lue };
+  if (type === COMMANDE_DE_CONSIGNE.type) {
+    const lue = lireConsigne(consigne, bois);
+    return lue === null ? null : { ...COMMANDE_DE_CONSIGNE, consigne: lue };
+  }
+  const commande = lireCommandeDeForet(recu);
+  return commande === null ? null : { ...commande, module: 'forets' };
 }
 
-type DateDuJoueur = ReturnType<typeof dateDuJoueur>;
+// Une seule demande par forêt et par jour de jeu : la suivante dépend de la réponse.
+function refusDeForet({ partie, jeu }: PartieOuverte, acteur: string, commande: CommandeDeForet): RefusDeCommande | null {
+  if (commandesDeForetEnAttente(partie, acteur).some((c) => c.unite === commande.unite)) return 'demande_en_attente';
+  return jeu.refus(partie.etat, commande);
+}
+
+// Reçues, mais le jour où elles s'appliquent n'est pas encore calculé.
+function contenusEnAttente({ journal, jourCalcule }: PartieDeJeu<EtatPartie>, acteur: string): unknown[] {
+  return journal.filter((c) => c.jour > jourCalcule && c.acteur === acteur).map((c) => c.contenu);
+}
+
+function commandesDeForetEnAttente(partie: PartieDeJeu<EtatPartie>, acteur: string): CommandeDeForet[] {
+  return (contenusEnAttente(partie, acteur) as CommandeLue[]).filter((c) => c.module === 'forets');
+}
 
 // L'année des bots seuls est « l'année 0 » : le joueur arrive pendant l'année 1.
-function dateDuJoueur(jour: number, parametres: Parametres) {
+function dateDuJoueur(jour: number, parametres: Parametres): DateDuJoueur {
   return { annee: anneeAffichee(jour, parametres) - 1, ...positionDansLAnnee(jour) };
 }

@@ -16,7 +16,7 @@ const FOND: FondDeCarte = {
   occupations: ['foret', 'agricole', 'hors_bassin'], occupation: [0, 8, 1, 4],
   unite: [1, 2, 2, 2, 1, 2, 2, 2, 0, 4], massif: [1, 8, 0, 4], typeDuMassif: ['4'],
   unites: [unite('1', true, 3), unite('4', false, 12)],
-  routes: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
+  routes: {}, coursDEau: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
 };
 const bassin = new Bassin(FOND, new Set([1]));
 
@@ -34,6 +34,13 @@ describe('le bassin de la carte', () => {
   it('la légende ne montre que ce qui est sur la carte, et mes parcelles à part', () => {
     expect(bassin.legende('type').map((l) => l.libelle)).toEqual(['Chênes', 'Résineux de plantation', 'Champs et prés']);
     expect(bassin.legende('propriete').map((l) => l.libelle)).toEqual(['Mes parcelles', 'Forêt publique', 'Champs et prés']);
+  });
+
+  it('les forêts à vendre ont leur calque, et mes parcelles y restent reconnaissables (D-0273)', () => {
+    const marche = new Bassin(FOND, new Set([1]), new Set([0]));
+    expect(marche.legende('vente').map((l) => l.libelle)).toEqual(['À vendre', 'Mes parcelles', 'Champs et prés']);
+    expect(marche.infoBulle(0)[2]).toContain('à vendre');
+    expect([marche.distanceDeMesParcellesKm(0), new Bassin(FOND, new Set()).distanceDeMesParcellesKm(0)]).toEqual([expect.any(Number), null]);
   });
 
   it('deux couleurs d\'un même calque ne sont jamais identiques', () => {

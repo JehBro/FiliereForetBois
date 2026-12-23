@@ -29,6 +29,8 @@ import * as estimation from '../../../noyau/src/recolte/estimation';
 import * as reception from '../../../noyau/src/scierie/reception';
 import * as stocks from '../../../noyau/src/supply/stocks';
 import * as transport from '../../../noyau/src/supply/transport';
+import { delaiAvantPerte } from '../../../noyau/src/supply/delai-avant-perte';
+import { parametresDeDegradation } from '../../../noyau/src/supply/degradation';
 import * as consignes from '../../../noyau/src/supply/consignes';
 import * as transformation from '../../../noyau/src/scierie/transformation';
 import * as pilotage from '../../../noyau/src/supply/pilotage';
@@ -62,7 +64,13 @@ export const Stocks: ModuleStocks = {
 };
 const JOURNEE_DE_CAMION = transport.journeeDeCamionDepuis(PARAMETRES_DU_JEU);
 export const Transport: ModuleTransport = { ...transport, voyagesParJour: (distanceAllerKm) => transport.voyagesParJour(distanceAllerKm, JOURNEE_DE_CAMION) };
-export const Consignes: ModuleConsignes = consignes;
+const EPICEA = parametresDeDegradation(PARAMETRES_DU_JEU, { epicea: 'epicea_sapin' });
+// Le contrat parle de saisons, le jeu compte à partir du mois : chaque saison part de son premier mois.
+const PREMIER_MOIS = { hiver: 12, printemps: 3, ete: 6, automne: 9 };
+export const Consignes: ModuleConsignes = {
+  consignesParDefaut: () => consignes.consignesParDefaut(PARAMETRES_DU_JEU),
+  delaiC1ParDefaut: (essence, saison) => ({ automatique: true, jours: delaiAvantPerte(essence, PREMIER_MOIS[saison], EPICEA) }),
+};
 // delai_mise_en_service_icpe_mois vient du fichier : le contrat ne le passe pas.
 const DELAIS_ICPE = lireTable(PARAMETRES_DU_JEU, 'delai_mise_en_service_icpe_mois');
 export const Transformation: ModuleTransformation = {

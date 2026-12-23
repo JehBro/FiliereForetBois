@@ -934,6 +934,24 @@ export interface ModuleChantiersETF {
    * la récolte de référence × (1 + `marge_equipes_etf`). Rend le nombre d'équipes par ETF.
    */
   equipesDeDepart(nombreDETF: number, capaciteParEquipeM3: number, recolteDeReferenceM3: number, marge: number): number[];
+  /**
+   * D-0297 et sa précision : quand la file dépasse strictement 2 mois, il vient juste assez de renforts pour qu'elle ne dépasse plus 2 mois
+   * (2 mois pile suffisent). La file se compte en mois de travail des équipes présentes, renforts compris :
+   * file × équipes du bassin / (équipes + renforts) ≤ 2.
+   */
+  equipesDeRenfort(fileEnMois: number, equipesDuBassin: number, seuilMois: number): number;
+  /** D-0297 : les renforts repartent quand la file passe sous `seuil_depart_renfort_mois` (1). */
+  renfortsRepartent(fileEnMois: number, seuilDepartMois: number): boolean;
+  /** D-0297 : prix d'un chantier fait par un renfort : × (1 + `surcout_renfort_etf`), soit + 20 %. */
+  prixAvecRenfort(prixDuChantier: Centimes, surcout: number): Centimes;
+  /** D-0300 : équipes au câble du bassin tiré : au plus `nb_max_equipes_cable_bassin` (1), et seulement dans `regions_avec_cable` ; les autres équipes sont mécanisées. */
+  equipesAuCable(region: string): number;
+  /**
+   * D-0300 corrigé par D-0301 : volume des coupes au câble (forte pente sans piste à portée de treuil) mis en vente dans l'année :
+   * au plus ce que l'équipe au câble peut sortir ; aucun dans un bassin sans équipe au câble.
+   * Les coupes en pente desservies par une piste proche ne sont pas limitées (mécanisées).
+   */
+  volumeAuCableMisEnVente(volumeAuCableProposeM3: number, capaciteAnnuelleDuCableM3: number, equipesAuCableDuBassin: number): number;
 }
 
 /** État de départ des bots d'un bassin (D-0285 P5, P6). [CONTRAT PROPOSÉ] forme. */

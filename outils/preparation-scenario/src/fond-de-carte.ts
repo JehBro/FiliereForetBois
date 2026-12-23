@@ -8,11 +8,14 @@ import { groupeDeLEssence } from '../../../noyau/src/foret/lois-du-fichier';
 import type { Parametres } from '../../../noyau/src/parametres';
 import { lireValeur } from '../../../noyau/src/parametres';
 import type { Monde } from '../../../noyau/src/partie-assemblee/monde';
+import { champDeBruit, enCourbe } from './bruit';
 import type { BassinGenere } from './generateur';
 import { AUCUN, M2_PAR_HA, voisines, type Grille } from './grille';
+import { Tas } from './tas';
+import { Tireur } from './tirage';
 
 const OCCUPATIONS = ['foret', 'agricole', 'urbain', 'activite', 'eau', 'lande', 'hors_bassin'];
-const PAS_DU_RELIEF_CELLULES = 8; // technique : un point de relief pour 8 cellules
+const PAS_DU_RELIEF_CELLULES = 4; // technique : un point de relief pour 4 cellules, assez pour voir chaque vallée
 const JOURS_PAR_AN = 365;
 const DERNIER_AGE_DE_SEMIS_ANS = 5; // affichage seulement : en dessous, l'arbre est dessiné tout petit
 
@@ -92,6 +95,9 @@ function arbresDe(depart: EtatDeDepart): UniteDuFond['arbres'] {
   return Object.fromEntries(Object.entries(parts).map(([groupe, part]) => [groupe, Math.round(part)]));
 }
 
+// Le décor hors du bassin ; choix de dessin, sans effet sur le jeu.
+const LENTEUR_DU_DECOR = { mailleMax: 32, echelles: 5, persistance: 0.6, adoucir: enCourbe, mailleMinAutour: 0 };
+
 // Le relief du bassin et de ses alentours.
 function relief(g: Grille): FondDeCarte['relief'] {
   const { margeCellules, altitudeEn } = g.alentours;
@@ -126,11 +132,19 @@ function alentours(b: BassinGenere, typeDuMassif: string[]): FondDeCarte['alento
     surfaceParType.set(t, (surfaceParType.get(t) ?? 0) + 1);
     file.push(i);
   }
-  for (let k = 0; k < file.length; k++) {
-    for (const v of voisines({ largeur, hauteur }, file[k])) {
+  // Chaque type avance plus ou moins vite selon l'endroit : à vitesse égale, deux types se
+  // rencontreraient sur de longues lignes droites.
+  const etendue = { largeur, hauteur, marge: 0 };
+  const lenteur = champDeBruit(etendue, LENTEUR_DU_DECOR, new Tireur(b.graine));
+  const cout = new Float64Array(largeur * hauteur);
+  const tas = new Tas();
+  for (const i of file) tas.ajouter(0, i);
+  for (let k = tas.retirer(); k !== null; k = tas.retirer()) {
+    for (const v of voisines({ largeur, hauteur }, k)) {
       if (occupation[v] !== 'foret' || type[v] !== 0) continue;
-      type[v] = type[file[k]];
-      file.push(v);
+      type[v] = type[k];
+      cout[v] = cout[k] + lenteur(v % largeur, Math.floor(v / largeur)) ** 4;
+      tas.ajouter(cout[v], v);
     }
   }
   const [lePlusCourant] = [...surfaceParType].reduce((a, c) => (c[1] > a[1] ? c : a), [0, 0]);
@@ -171,13 +185,16 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
   const noeuds = new Map(reseau.noeuds.map((n) => [n.id, n]));
   const position = (id: string) => [noeuds.get(id)!.x, noeuds.get(id)!.y];
   const routes: Record<string, number[]> = {};
-  const tracer = (sorte: string, points: [number, number][]) => {
-    const liste = (routes[sorte] ??= []);
+  const tracer = (sorte: string, points: [number, number][], ou = routes) => {
+    const liste = (ou[sorte] ??= []);
     for (let k = 1; k < points.length; k++) liste.push(...points[k - 1], ...points[k]);
   };
   for (const t of reseau.troncons) tracer(t.entreVilles ? 'grande_route' : t.sorte, t.points);
   for (const suite of reseau.horsDuBassin) tracer('grande_route', suite);
   for (const chemin of reseau.chemins) tracer('chemin', chemin);
+
+  const coursDEau: Record<string, number[]> = {};
+  for (const bief of b.coursDEau.biefs) tracer(String(bief.ordre), bief.points.map(([x, y]) => [Math.round(x * g.pasM), Math.round(y * g.pasM)]), coursDEau);
 
   return {
     region: monde.region,
@@ -205,6 +222,7 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
       };
     }),
     routes,
+    coursDEau,
     placesDeDepot: reseau.placesDeDepot.flatMap(position),
     // La scierie de rang n s'installe à l'emplacement de rang n, comme dans la partie.
     scieries: monde.scieries.map((s) => {

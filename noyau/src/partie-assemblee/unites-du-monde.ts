@@ -10,7 +10,9 @@ import type { Archetype } from './valeurs';
 
 export interface Proprietaire {
   id: string;
-  archetype: Archetype;
+  archetype: Archetype | 'joueur';
+  // Seulement en forêt publique.
+  statut?: 'domaniale' | 'communale';
   unites: number[];
   surfaceHa: number;
 }
@@ -20,6 +22,11 @@ export interface UniteDuMonde {
   surfaceM2: number;
   terrain: 'mecanisable' | 'cable';
   desserte: NiveauDeDesserte;
+  // Faux là où le relief interdit toute exploitation (D-0301 P5).
+  exploitable: boolean;
+  classe: ClasseDExploitabilite;
+  // Rangs des unités qui la touchent.
+  voisines: number[];
   // CVO et frais de garderie : part du prix de vente sur pied, en dix-millièmes.
   prelevementsSurLaVente: number;
 }
@@ -36,7 +43,7 @@ function surfaceDe(unite: UniteDuPaquet): number {
 }
 
 export function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
-  const proprietaires = bassin.acteurs.map((a): Proprietaire => ({ id: a.id, archetype: (a.archetype ?? 'publique') as Archetype, unites: [], surfaceHa: 0 }));
+  const proprietaires = bassin.acteurs.map((a): Proprietaire => ({ id: a.id, archetype: (a.archetype ?? 'publique') as Archetype, statut: a.statut, unites: [], surfaceHa: 0 }));
   const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
   bassin.unites.forEach((u, rang) => {
     const proprietaire = parId.get(u.propriete ?? '');
@@ -45,6 +52,10 @@ export function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
     proprietaire.surfaceHa += surfaceDe(u) / M2_PAR_HA;
   });
   return proprietaires;
+}
+
+export function proprietaireDuJoueur(id: string): Proprietaire {
+  return { id, archetype: 'joueur', unites: [], surfaceHa: 0 };
 }
 
 export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[], recolte: RegleDeRecolte, p: Parametres): UniteDuMonde[] {
@@ -59,14 +70,25 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
     if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
     // D-0290 P6 : la forêt publique verse ses frais de garderie en plus de la CVO.
     const partGarderie = u.enMontagne === true ? garderie.montagne : garderie.plaine;
+    const classe = exploitabilite(u, pente, station);
     return {
       proprietaire,
       surfaceM2: surfaceDe(u),
-      terrain: recolte.cableNecessaire(pente) ? 'cable' : 'mecanisable',
-      desserte: recolte.niveauDeDepart(exploitabilite(u, pente, station)),
+      terrain: recolte.cableNecessaire(pente, pisteAPortee(u)) ? 'cable' : 'mecanisable',
+      desserte: recolte.niveauDeDepart(classe),
+      classe,
+      voisines: u.voisines ?? [],
+      exploitable: station.peutEtreMiseEnVente(classe),
       prelevementsSurLaVente: cvo + (proprietaire.archetype === 'publique' ? tauxEnDixMilliemes(partGarderie) : 0),
     };
   });
+}
+
+// R-29 : faute de distance de treuil dans le registre, une piste est à portée quand l'IGN
+// relève un itinéraire de débardage qui existe déjà.
+function pisteAPortee({ depart }: UniteDuPaquet): boolean {
+  const itineraire = depart?.terrain.itineraire;
+  return itineraire !== ITINERAIRE_A_CREER && itineraire !== ITINERAIRE_IMPOSSIBLE;
 }
 
 // D-0284 P4 : distance, pente, et terrain accidenté, sans piste ou non portant une partie

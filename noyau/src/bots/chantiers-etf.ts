@@ -1,6 +1,8 @@
 // Chantiers qu'un ETF bot prend (D-0235). Il n'y a pas de file commune arbitrée par
 // le jeu : chaque ETF ordonne ses demandes avec son moule (D-0184).
 
+import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { selonLaMemoireDeRelation } from './limites';
 
 export interface ChantierDemande {
@@ -46,4 +48,29 @@ export function equipesDeDepart(nombreDETF: number, capaciteParEquipeM3: number,
   if (!(nombreDETF > 0) || !(capaciteParEquipeM3 > 0)) throw new RangeError('il faut au moins un ETF et une capacité positive');
   const voulues = Math.max(nombreDETF, Math.ceil((recolteDeReferenceM3 * (1 + marge)) / capaciteParEquipeM3));
   return Array.from({ length: nombreDETF }, (_, rang) => Math.floor(voulues / nombreDETF) + (rang < voulues % nombreDETF ? 1 : 0));
+}
+
+// D-0297 P1 : juste assez d'équipes pour que la file ne dépasse plus le seuil. La file se
+// compte en mois de travail des équipes présentes.
+export function equipesDeRenfort(fileEnMois: number, equipesDuBassin: number, seuilMois: number): number {
+  return Math.max(0, Math.ceil((fileEnMois * equipesDuBassin) / seuilMois) - equipesDuBassin);
+}
+
+export function renfortsRepartent(fileEnMois: number, seuilDepartMois: number): boolean {
+  return fileEnMois < seuilDepartMois;
+}
+
+export function prixAvecRenfort(prixDuChantier: Centimes, surcout: number): Centimes {
+  return prixDuChantier + appliquerTaux(prixDuChantier, tauxEnDixMilliemes(surcout));
+}
+
+// D-0300 P2 et P3 : une équipe au câble au plus par bassin, dans quelques régions seulement.
+export function creerCable(p: Parametres) {
+  const regions = lireValeur(p, 'regions_avec_cable') as string[];
+  const maximum = lireNombre(p, 'nb_max_equipes_cable_bassin');
+  return { equipesAuCable: (region: string): number => (regions.includes(region) ? maximum : 0) };
+}
+
+export function volumeAuCableMisEnVente(volumeProposeM3: number, capaciteAnnuelleM3: number, equipesAuCable: number): number {
+  return Math.min(volumeProposeM3, capaciteAnnuelleM3 * equipesAuCable);
 }

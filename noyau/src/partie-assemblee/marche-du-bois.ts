@@ -13,7 +13,7 @@ import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { composer, coutDeRenouvellement, estimer, partEgale, type Composant } from './coupes';
 import type { Monde } from './monde';
-import { EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
+import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
 export interface LotSurPied {
   id: number;
@@ -32,6 +32,8 @@ export interface LotSurPied {
   enVenteDepuis: number | null;
   enSeance: boolean;
   enGreAGre: boolean;
+  // Fixé par le joueur ; un bot s'en tient à son estimation.
+  prixMinimum?: Centimes;
   // Séances du mois tenues depuis la mise en vente, sans acheteur (D-0289 P5).
   seancesPassees: number;
 }
@@ -118,6 +120,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const fin = payerEnEcheances(lot, acheteur, prix, contexte);
     // Le propriétaire paie sa plantation quand il a touché le prix de la coupe.
     if (coupeTerminee) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()) });
+    if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
     return {
       ...etat,
@@ -166,21 +169,27 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     });
   }
 
+  // Une offre doit dépasser le prix de retrait (D-0207 M6) : le minimum du joueur, lui, suffit.
+  function prixDeRetrait(lot: LotSurPied, etat: EtatDuMarche): Centimes {
+    return lot.prixMinimum === undefined ? estimer(lot, etat.indices, monde()) : lot.prixMinimum - 1;
+  }
+
   function tenirLaSeance(etat: EtatDuMarche, contexte: ContexteDePas): EtatDuMarche {
     const catalogue = lotsDeLaSeance(etat, contexte.jourDeJeu, monde());
     // D-0184 : le prix de retrait caché est la limite du vendeur, son estimation.
-    const lots = catalogue.map((lot) => ({ id: lot.id, vendeur: lot.unite, prixRetraitCentimes: estimer(lot, etat.indices, monde()) }));
+    const lots = catalogue.map((lot) => ({ id: lot.id, vendeur: lot.unite, prixRetraitCentimes: prixDeRetrait(lot, etat) }));
     const { attributions, invendus } = depouiller(lots, etat.offres, [], tirage(contexte));
     const rangs = acheteurs(monde());
     let suivant: EtatDuMarche = { ...etat, offres: [] };
     for (const a of attributions) suivant = conclure(suivant, a.lot, rangs[a.acheteur], a.prixCentimes, contexte);
     const lotsRestants = suivant.lots.map((l) => (invendus.includes(l.id) ? { ...l, enGreAGre: true } : l));
-    return retirerLesInvendus({ ...suivant, lots: lotsRestants }, contexte.jourDeJeu);
+    return retirerLesInvendus({ ...suivant, lots: lotsRestants }, contexte);
   }
 
   // D-0289 P5 : après plusieurs séances sans acheteur, le lot est retiré et revient plus tard.
   // Un lot de gré à gré compte les séances du mois ; un lot public, les seules grandes.
-  function retirerLesInvendus(etat: EtatDuMarche, jour: number): EtatDuMarche {
+  function retirerLesInvendus(etat: EtatDuMarche, contexte: ContexteDePas): EtatDuMarche {
+    const jour = contexte.jourDeJeu;
     const { ventes } = monde();
     const publicAdmis = ventes.lotPublicAdmis(positionDansLAnnee(jour).mois);
     const presentes = new Set(lotsDeLaSeance(etat, jour, monde()).map((l) => l.id));
@@ -191,7 +200,13 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const retourLe = jour + enJours(ventes.moisAvantRepresentation);
     // Les lots d'une même coupe ont été présentés ensemble : ils se retirent ensemble.
     const parUnite = new Map<number, number>();
-    for (const l of lots) if (ventes.lotRetire(l.seancesPassees)) parUnite.set(l.unite, (parUnite.get(l.unite) ?? 0) + l.partDeLaCoupe);
+    const auJoueur = new Set<number>();
+    for (const l of lots.filter((lot) => ventes.lotRetire(lot.seancesPassees))) {
+      if (l.vendeur === monde().joueur) auJoueur.add(l.unite);
+      else parUnite.set(l.unite, (parUnite.get(l.unite) ?? 0) + l.partDeLaCoupe);
+    }
+    // Le joueur décide lui-même de ce qu'il fait d'une coupe invendue.
+    for (const unite of auJoueur) annoncer(contexte, { unite, nom: 'coupe_invendue' });
     const retires = [...parUnite].map(([unite, partDeLaCoupe]): UniteRetiree => ({ unite, partDeLaCoupe, retourLe }));
     return { ...etat, lots: lots.filter((l) => !ventes.lotRetire(l.seancesPassees)), retires: [...etat.retires, ...retires] };
   }

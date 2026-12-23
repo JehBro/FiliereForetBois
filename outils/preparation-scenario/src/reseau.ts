@@ -12,11 +12,13 @@
 //   d'une route.
 // Toutes les longueurs sont des mètres entiers.
 
-import { coordonnees, M2_PAR_HA, surfaceCelluleM2, type Grille, type Relief } from './grille';
+import { cellulesPourHa, coordonnees, M2_PAR_HA, surfaceCelluleM2, type Grille, type Relief } from './grille';
 import type { Ilots } from './ilots';
 import { graphe, type GrapheDesLignes, type Ligne } from './lignes';
 import type { ParametresDuGenerateur } from './parametres';
 import { prolonger } from './prolongements';
+import type { Rives } from './cours-d-eau';
+import { Tas } from './tas';
 import type { Tireur } from './tirage';
 
 const RELIEFS: Relief[] = ['plaine', 'colline', 'montagne'];
@@ -28,8 +30,10 @@ const PASSES_MAX = 12; // technique : retirer des impasses laisse un manque, à 
 // Coût d'un trajet : un mètre de dénivelé compte pour dix mètres de route.
 const COUT_DU_DENIVELE = 10;
 const COUT_AU_BORD_DE_L_EAU = 3;
+const RECUL_AU_BORD_DE_L_EAU = 0.25;
 const COUT_SUR_UNE_ROUTE = 0.4; // une route existante attire les nouvelles liaisons
 const COUT_D_UN_DEMI_TOUR = 1500; // en mètres de route
+const HAMEAU_HA = 15; // plus petit, un groupe de maisons est au bord d'une route existante
 const SORTIES_DU_BASSIN = 4; // grandes routes qui continuent au-delà du bassin
 const LONGUEUR_COUPEE_M = 250; // une route plus longue peut porter une place de dépôt en son milieu
 
@@ -64,7 +68,7 @@ export interface Reseau {
 
 // Centre de chaque paquet de cellules d'une occupation donnée : la cellule du paquet la
 // plus proche de son barycentre. Les plus grands paquets d'abord.
-function centresDesPaquets(g: Grille, occupation: 'urbain' | 'activite'): number[] {
+function centresDesPaquets(g: Grille, occupation: 'urbain' | 'activite', tailleMin: number): number[] {
   const vues = new Set<number>();
   const centres: { cellule: number; taille: number }[] = [];
   for (let depart = 0; depart < g.occupation.length; depart++) {
@@ -93,7 +97,8 @@ function centresDesPaquets(g: Grille, occupation: 'urbain' | 'activite'): number
     });
     centres.push({ cellule: centre, taille: paquet.length });
   }
-  return centres.sort((a, b) => b.taille - a.taille || a.cellule - b.cellule).map((c) => c.cellule);
+  centres.sort((a, b) => b.taille - a.taille || a.cellule - b.cellule);
+  return centres.filter((c, rang) => rang === 0 || c.taille >= tailleMin).map((c) => c.cellule);
 }
 
 // Lignes retenues, et ce qu'il faut savoir pour qu'elles forment un tout.
@@ -117,7 +122,7 @@ class Trace {
 
   private cout(ligne: number): number {
     const l = this.plan.lignes[ligne];
-    const base = (l.longueurM + COUT_DU_DENIVELE * l.denivelesM) * (l.bordeLEau ? COUT_AU_BORD_DE_L_EAU : 1);
+    const base = (l.longueurM + COUT_DU_DENIVELE * l.denivelesM) * (l.bordeLEau || l.coursDEau ? COUT_AU_BORD_DE_L_EAU : 1);
     return this.sorte[ligne] === null || this.sorte[ligne] === 'piste' ? base : base * COUT_SUR_UNE_ROUTE;
   }
 
@@ -245,42 +250,6 @@ class Trace {
   }
 }
 
-// File de priorité ; à coût égal, le plus petit nœud d'abord (D-0136).
-class Tas {
-  private readonly elements: [number, number][] = [];
-
-  ajouter(cout: number, noeud: number): void {
-    const e = this.elements;
-    let k = e.push([cout, noeud]) - 1;
-    while (k > 0 && avant(e[k], e[(k - 1) >> 1])) {
-      const parent = (k - 1) >> 1;
-      [e[k], e[parent]] = [e[parent], e[k]];
-      k = parent;
-    }
-  }
-
-  retirer(): number | null {
-    const e = this.elements;
-    if (e.length === 0) return null;
-    const [, noeud] = e[0];
-    const dernier = e.pop()!;
-    if (e.length > 0) {
-      e[0] = dernier;
-      for (let k = 0; ; ) {
-        const fils = [2 * k + 1, 2 * k + 2].filter((f) => f < e.length);
-        if (fils.length === 0) break;
-        const petit = fils.length === 2 && avant(e[fils[1]], e[fils[0]]) ? fils[1] : fils[0];
-        if (!avant(e[petit], e[k])) break;
-        [e[k], e[petit]] = [e[petit], e[k]];
-        k = petit;
-      }
-    }
-    return noeud;
-  }
-}
-
-const avant = (a: [number, number], b: [number, number]) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]);
-
 // Deux villes sont reliées si aucune troisième ne se trouve entre elles : un réseau avec des
 // boucles, sans liaison inutile.
 function paires(points: { x: number; y: number }[]): [number, number][] {
@@ -294,13 +263,13 @@ function paires(points: { x: number; y: number }[]): [number, number][] {
   return liees;
 }
 
-export function genererReseau(g: Grille, massif: number[], ilots: Ilots, p: ParametresDuGenerateur, tireur: Tireur): Reseau {
-  const plan = graphe(g, ilots);
-  const noeudLePlusProche = (x: number, y: number, retenu: (noeud: number) => boolean = () => true): number => {
+export function genererReseau(g: Grille, massif: number[], ilots: Ilots, rives: Rives, p: ParametresDuGenerateur, tireur: Tireur): Reseau {
+  const plan = graphe(g, ilots, rives);
+  const noeudLePlusProche = (x: number, y: number): number => {
     let [meilleur, distance] = [-1, Infinity];
     plan.noeuds.forEach((n, k) => {
       const d = (n.x - x) ** 2 + (n.y - y) ** 2;
-      if (d < distance && retenu(k)) [meilleur, distance] = [k, d];
+      if (d < distance) [meilleur, distance] = [k, d];
     });
     return meilleur;
   };
@@ -311,8 +280,8 @@ export function genererReseau(g: Grille, massif: number[], ilots: Ilots, p: Para
   };
 
   // Pôles : villes, puis usines en zone d'activité (D-0197 C8), au bord du nœud le plus proche.
-  const villes = centresDesPaquets(g, 'urbain').map(centre);
-  const sites = centresDesPaquets(g, 'activite').map(centre);
+  const villes = centresDesPaquets(g, 'urbain', cellulesPourHa(g, HAMEAU_HA)).map(centre);
+  const sites = centresDesPaquets(g, 'activite', 1).map(centre);
   const usines = Array.from({ length: p.nombreDUsines }, (_, k) => sites[k % Math.max(1, sites.length)] ?? villes[0]);
   const noeudsDesVilles = villes.map(({ x, y }) => noeudLePlusProche(x, y));
   const noeudsDesUsines = usines.map(({ x, y }) => noeudLePlusProche(x, y));
@@ -320,7 +289,7 @@ export function genererReseau(g: Grille, massif: number[], ilots: Ilots, p: Para
 
   const maille = (MAILLE_DES_ROUTES_PUBLIQUES_HA * M2_PAR_HA) / surfaceCelluleM2(g);
   plan.lignes.forEach((l, rang) => {
-    if (l.anciennete >= maille) trace.sorte[rang] = 'route_publique';
+    if (l.anciennete >= maille && !l.coursDEau) trace.sorte[rang] = 'route_publique';
   });
   trace.relierLesRoutes('route_publique');
   const grandeRoute = (chemin: number[] | null) => {
@@ -357,7 +326,15 @@ export function genererReseau(g: Grille, massif: number[], ilots: Ilots, p: Para
     if (o === 'foret') foretHa[g.relief[i]] += haParCellule;
   });
   const parAnciennete = plan.lignes.map((_, rang) => rang).filter((rang) => plan.lignes[rang].anciennete > 0);
-  parAnciennete.sort((a, b) => plan.lignes[b].anciennete - plan.lignes[a].anciennete || a - b);
+  // Une route qui longe l'eau passe après celles qui la franchissent.
+  const priorite = (rang: number) => plan.lignes[rang].anciennete * (plan.lignes[rang].coursDEau ? RECUL_AU_BORD_DE_L_EAU : 1);
+  parAnciennete.sort((a, b) => priorite(b) - priorite(a) || a - b);
+  // Une ligne qui relie deux points déjà desservis ne fait pas d'impasse : elle passe avant.
+  const dessert = (noeud: number) => plan.lignesDuNoeud[noeud].some((l) => trace.sorte[l] !== null);
+  function* enReliantDAbord(oui: boolean): Generator<number> {
+    if (oui) for (const rang of parAnciennete) if (dessert(plan.lignes[rang].de) && dessert(plan.lignes[rang].a)) yield rang;
+    yield* parAnciennete;
+  }
   const completer = (sorte: SorteDeTroncon, densite: Record<Relief, number>, apres: () => void) => {
     for (let passe = 0; passe < PASSES_MAX; passe++) {
       let complet = true;
@@ -366,13 +343,13 @@ export function genererReseau(g: Grille, massif: number[], ilots: Ilots, p: Para
         if (manque <= 0) continue;
         complet = false;
         // Les prolongements hors forêt suivent le même rang : une ligne reste entière.
-        for (const rang of parAnciennete) {
+        for (const rang of enReliantDAbord(sorte === 'piste' || passe > 0)) {
           const l = plan.lignes[rang];
+          if (manque <= 0) break;
           if (trace.sorte[rang] !== null || l.relief !== r || l.bordeLEau) continue;
           if (l.partEnForet >= 0.5) {
             trace.sorte[rang] = sorte;
             manque -= l.longueurM;
-            if (manque <= 0) break;
           } else if (sorte !== 'piste') trace.sorte[rang] = 'route_publique';
         }
       }
@@ -497,7 +474,7 @@ function assembler(g: Grille, massif: number[], p: ParametresDuGenerateur, trace
     }
   }
 
-  const chemins = plan.lignes.filter((l, rang) => trace.sorte[rang] === null && l.partEnForet >= 0.5 && l.anciennete > 0).map((l) => l.points);
+  const chemins = plan.lignes.filter((l, rang) => trace.sorte[rang] === null && l.partEnForet >= 0.5 && l.anciennete > 0 && !l.coursDEau).map((l) => l.points);
   return { noeuds, troncons, chemins, placesDeDepot, usines, villes };
 }
 

@@ -1,6 +1,7 @@
 // Lisières : dans un îlot partagé entre forêt et champs, le bois se range d'un côté, avec
 // une limite droite. Chaque îlot garde sa surface boisée : celle du bassin ne change pas.
 
+import type { Rives } from './cours-d-eau';
 import { Decoupe } from './decoupe';
 import { AUCUN, cellulesPourHa, composantes, voisines, type Grille } from './grille';
 import type { Ilots } from './ilots';
@@ -8,7 +9,7 @@ import type { Tireur } from './tirage';
 
 const PART_DES_LISIERES_DROITES = 0.8; // les autres gardent leur dessin naturel
 
-export function rangerLesLisieres(g: Grille, ilots: Ilots, tailleMinHa: number, tireur: Tireur): void {
+export function rangerLesLisieres(g: Grille, ilots: Ilots, rives: Rives, tailleMinHa: number, tireur: Tireur): void {
   const parIlot = new Map<number, number[]>();
   ilots.ilot.forEach((ilot, i) => {
     if (g.occupation[i] !== 'foret' && g.occupation[i] !== 'agricole') return;
@@ -31,7 +32,7 @@ export function rangerLesLisieres(g: Grille, ilots: Ilots, tailleMinHa: number, 
   // Un rangement peut isoler un bout de bois trop petit pour être géré : les îlots qu'il
   // touche reprennent alors leur dessin d'origine, qui n'en avait pas.
   for (;;) {
-    const { numero, tailles } = composantes(g, (i) => g.occupation[i] === 'foret');
+    const { numero, tailles } = composantes(g, (i) => g.occupation[i] === 'foret', (i, v) => rives.separent(i, v));
     const fautifs = new Set<number>();
     numero.forEach((massif, i) => {
       if (massif === AUCUN || tailles[massif] >= cellulesPourHa(g, tailleMinHa)) return;

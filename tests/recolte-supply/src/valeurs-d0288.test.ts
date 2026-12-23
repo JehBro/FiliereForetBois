@@ -21,10 +21,14 @@ describe('Bois d’industrie et d’énergie [D-0288 P7]', () => {
 });
 
 describe('Câble et desserte de départ [D-0288 P9]', () => {
-  it('câble au-delà de 30 % de pente', () => {
-    expect(Recolte.cableNecessaire(35)).toBe(true);
-    expect(Recolte.cableNecessaire(25)).toBe(false);
-    expect(Recolte.cableNecessaire(30)).toBe(true); // la classe qui commence à 30 % compte comme « au-delà » (D-0292 P9)
+  it('câble au-delà de 30 % de pente, seulement sans piste à portée de treuil (D-0301)', () => {
+    expect(Recolte.cableNecessaire(35, false)).toBe(true);
+    expect(Recolte.cableNecessaire(30, false)).toBe(true); // la classe qui commence à 30 % compte comme « au-delà » (D-0292 P9)
+    expect(Recolte.cableNecessaire(25, false)).toBe(false);
+  });
+
+  it('au-delà de 30 % avec une piste ou une route proche : mécanisé, pas de câble (D-0301)', () => {
+    expect(Recolte.cableNecessaire(35, true)).toBe(false);
   });
 
   it('route empierrée si facile, piste si moyenne, aucune au-delà', () => {

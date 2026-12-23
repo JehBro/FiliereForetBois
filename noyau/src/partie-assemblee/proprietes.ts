@@ -1,0 +1,106 @@
+// À qui sont les forêts aujourd'hui, et ce que le marché des forêts retient d'un jour à
+// l'autre. Le bassin donne les propriétaires du départ ; la partie ne garde que les
+// unités qui ont changé de main.
+
+import type { Centimes } from '../argent/argent';
+import type { VolumeParHa } from '../foret/grandeurs';
+import { proprietaireDuJoueur, type Proprietaire } from './unites-du-monde';
+import type { Monde } from './monde';
+
+export interface Annonce {
+  unite: number;
+  vendeur: string;
+  depuis: number;
+  // Ce que la forêt vaut aux yeux de son vendeur, le jour de la mise en vente.
+  estimation: Centimes;
+}
+
+export interface Promesse {
+  unite: number;
+  vendeur: string;
+  prix: Centimes;
+  frais: Centimes;
+  signatureLe: number;
+  // Un titulaire d'un droit de priorité prendra la vente ce jour-là (D-0163 J1). Le joueur
+  // ne le sait pas d'avance.
+  priorite: { acheteur: string; jour: number } | null;
+}
+
+export interface Negociation {
+  unite: number;
+  jour: number;
+  offre: Centimes;
+  // Contre-propositions déjà reçues ; null : le vendeur a refusé, il faut attendre.
+  echanges: number | null;
+  contreProposition: Centimes | null;
+}
+
+// Photo d'un peuplement, faite par l'expert le jour de sa visite (D-0302 point 3).
+export interface Expertise {
+  jour: number;
+  ageJours: number | null;
+  // Avec l'erreur d'estimation de D-0205.
+  volumeParClasse: VolumeParHa[];
+}
+
+export type NomDeNouvelle =
+  | 'expertise_rendue' | 'offre_acceptee' | 'offre_refusee' | 'contre_proposition' | 'foret_achetee'
+  | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
+  | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet';
+
+// Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.
+export interface Nouvelle {
+  jour: number;
+  unite: number;
+  nom: NomDeNouvelle;
+  montant?: Centimes;
+}
+
+export interface EtatDesForets {
+  // Nouveau propriétaire des unités vendues, par rang d'unité.
+  acquises: Record<string, string>;
+  annonces: Annonce[];
+  promesses: Promesse[];
+  negociations: Negociation[];
+  expertises: Record<string, Expertise>;
+  expertisesCommandees: { unite: number; rendueLe: number }[];
+  nouvelles: Nouvelle[];
+  // Ce que le joueur a déjà réussi au moins une fois (objectifs de D-0261).
+  reussites: NomDeNouvelle[];
+  // Valeur moyenne du bois sur pied du bassin, par hectare, relevée chaque mois (D-0290 P3).
+  valeurMoyenneDuBoisHa: Centimes;
+}
+
+export interface Proprietes {
+  proprietaires: Proprietaire[];
+  de(unite: number): Proprietaire;
+}
+
+const M2_PAR_HA = 10_000; // constante : unité de surface
+
+// Refaire la liste coûte un parcours du bassin : elle ne change que le jour d'une signature.
+const dejaCalculees = new WeakMap<EtatDesForets['acquises'], Proprietes>();
+
+export function proprietesActuelles(monde: Monde, { acquises }: Pick<EtatDesForets, 'acquises'>): Proprietes {
+  const connues = dejaCalculees.get(acquises);
+  if (connues !== undefined) return connues;
+  const changements = Object.entries(acquises).map(([unite, id]) => ({ unite: Number(unite), id }));
+  const parId = new Map(monde.proprietaires.map((pr) => [pr.id, pr]));
+  parId.set(monde.joueur, proprietaireDuJoueur(monde.joueur));
+  const touches = new Set(changements.flatMap(({ unite, id }) => [monde.unites[unite].proprietaire.id, id]));
+  for (const id of touches) parId.set(id, { ...parId.get(id)!, unites: [...parId.get(id)!.unites] });
+  for (const { unite, id } of changements) {
+    const { proprietaire, surfaceM2 } = monde.unites[unite];
+    const [ancien, nouveau] = [parId.get(proprietaire.id)!, parId.get(id)!];
+    ancien.unites = ancien.unites.filter((u) => u !== unite);
+    ancien.surfaceHa -= surfaceM2 / M2_PAR_HA;
+    nouveau.unites.push(unite);
+    nouveau.surfaceHa += surfaceM2 / M2_PAR_HA;
+  }
+  const proprietes: Proprietes = {
+    proprietaires: [...parId.values()],
+    de: (unite) => parId.get(acquises[unite] ?? monde.unites[unite].proprietaire.id)!,
+  };
+  dejaCalculees.set(acquises, proprietes);
+  return proprietes;
+}

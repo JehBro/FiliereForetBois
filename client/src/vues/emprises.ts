@@ -1,7 +1,7 @@
 // Emprise des routes et chemins : aucun arbre n'y est dessiné, on voit donc le passage.
 
 // Largeur sans arbres de part et d'autre du tracé, en mètres. Affichage seulement.
-const DEMI_LARGEUR_M: Record<string, number> = { grande_route: 16, route_publique: 11, route_forestiere: 10, piste: 7, chemin: 5 };
+const DEMI_LARGEUR_M: Record<string, number> = { grande_route: 16, route_publique: 11, route_forestiere: 10, piste: 7, chemin: 5, riviere: 14, ruisseau: 5 };
 const CARREAU_M = 100;
 
 export class Emprises {

@@ -1,0 +1,88 @@
+// Ce que le joueur peut demander sur une forêt, et pourquoi une demande serait refusée.
+//
+// Vérifié deux fois avec les mêmes règles : quand le serveur reçoit la commande, puis le jour
+// où elle s'applique, car la partie a pu bouger entre-temps.
+
+import type { Centimes } from '../argent/argent';
+import { peutRelancer } from '../bots/gre-a-gre';
+import type { EtatDeLaForet } from '../foret/module-croissance';
+import { lireNombre, type Parametres } from '../parametres';
+import type { EtatDeLExploitation } from './chantiers';
+import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
+import type { creerExpertises } from './expertises';
+import type { EtatDuMarche } from './marche-du-bois';
+import type { Monde } from './monde';
+import { rangDuCompte, type EtatDeLEconomie } from './ordres';
+import { proprietesActuelles, type EtatDesForets } from './proprietes';
+import type { creerValeurDesForets } from './valeur-des-forets';
+
+export type CommandeDeForet =
+  | { type: 'commander_une_expertise'; unite: number }
+  | { type: 'faire_une_offre'; unite: number; prix: Centimes }
+  | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes }
+  | { type: 'retirer_la_coupe'; unite: number };
+
+export type RefusDeForet =
+  | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
+  | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente';
+
+export type LireModule = <T>(module: string) => T;
+
+const montantPermis = (v: unknown): v is Centimes => Number.isSafeInteger(v) && (v as number) > 0;
+
+// Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
+export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
+  const { type, unite, prix, coupe, enSeance, prixMinimum } = (recu ?? {}) as Record<string, unknown>;
+  if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
+  const rang = unite as number;
+  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe') return { type, unite: rang };
+  if (type === 'faire_une_offre' && montantPermis(prix)) return { type, unite: rang, prix };
+  if (type === 'vendre_une_coupe' && SORTES_DE_COUPE.includes(coupe as SorteDeCoupe) && typeof enSeance === 'boolean' && montantPermis(prixMinimum)) {
+    return { type, unite: rang, coupe: coupe as SorteDeCoupe, enSeance, prixMinimum };
+  }
+  return null;
+}
+
+export function creerVerification(monde: () => Monde, p: Parametres, expertises: ReturnType<typeof creerExpertises>, valeurs: ReturnType<typeof creerValeurDesForets>) {
+  // U-0036 : on ne dépense pas plus que sa trésorerie, achats déjà promis compris.
+  function disponible(lire: LireModule): Centimes {
+    const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), monde().joueur)];
+    return solde - lire<EtatDesForets>('forets').promesses.reduce((s, v) => s + v.prix + v.frais, 0);
+  }
+
+  function refus(commande: CommandeDeForet, jour: number, lire: LireModule): RefusDeForet | null {
+    const { unite } = commande;
+    const forets = lire<EtatDesForets>('forets');
+    const uniteDuMonde = monde().unites[unite];
+    if (uniteDuMonde === undefined) return 'parcelle_inconnue';
+    const estAMoi = proprietesActuelles(monde(), forets).de(unite).id === monde().joueur;
+    const { lots } = lire<EtatDuMarche>('marche');
+    switch (commande.type) {
+      case 'commander_une_expertise':
+        if (forets.expertisesCommandees.some((e) => e.unite === unite)) return 'expertise_en_cours';
+        return expertises.prix(uniteDuMonde, unite in forets.expertises) > disponible(lire) ? 'tresorerie_insuffisante' : null;
+      case 'faire_une_offre': {
+        if (forets.promesses.some((v) => v.unite === unite)) return 'achat_en_cours';
+        if (!forets.annonces.some((a) => a.unite === unite)) return 'pas_a_vendre';
+        const derniere = forets.negociations.find((n) => n.unite === unite);
+        if (derniere?.echanges === null && !peutRelancer(derniere.jour, jour, lireNombre(p, 'delai_relance_jours'))) return 'vendeur_a_relancer';
+        // Le prix seul d'abord : les frais d'un montant absurde ne se calculent pas.
+        if (commande.prix > disponible(lire)) return 'tresorerie_insuffisante';
+        return commande.prix + valeurs.fraisDeLAcheteur(commande.prix) > disponible(lire) ? 'tresorerie_insuffisante' : null;
+      }
+      case 'vendre_une_coupe': {
+        if (!estAMoi) return 'pas_a_vous';
+        if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
+        if (lire<EtatDeLExploitation>('exploitation').bois.some((b) => b.unite === unite)) return 'chantier_en_cours';
+        const auCable = uniteDuMonde.terrain === 'cable' && !monde().equipes.some((e) => e.chaine === 'cable');
+        if (!uniteDuMonde.exploitable || auCable) return 'inexploitable';
+        return coupeDuJoueur(commande.coupe, lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null ? 'rien_a_couper' : null;
+      }
+      case 'retirer_la_coupe':
+        if (!estAMoi) return 'pas_a_vous';
+        return lots.some((l) => l.unite === unite) ? null : 'pas_en_vente';
+    }
+  }
+
+  return { disponible, refus };
+}

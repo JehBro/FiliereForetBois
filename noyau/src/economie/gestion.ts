@@ -1,6 +1,7 @@
 // Gestion déléguée (D-0065) et frais de garderie des forêts communales (D-0101).
 
-import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { lireListe, lireNombre, type Parametres } from '../parametres';
 
 export interface ParametresGarderie {
   taux: number;
@@ -73,4 +74,16 @@ export function depassementDuJoueur(
 // D-0226 G4 : à la fin du contrat, les lots invendus et les obligations restent au propriétaire.
 export function reprisALaFin(proprietaire: number, _gestionnaire: number): { lotsInvendus: number; obligations: number } {
   return { lotsInvendus: proprietaire, obligations: proprietaire };
+}
+
+// D-0302 : l'expertise d'une parcelle, payée à un prestataire et rendue après un délai.
+export function creerExpertise(p: Parametres) {
+  const fixe = depuisEuros(lireNombre(p, 'cout_expertise_fixe'));
+  const cout = (parHa: string) => (surfaceHa: number): Centimes => fixe + Math.round(depuisEuros(lireNombre(p, parHa)) * surfaceHa);
+  return {
+    coutDExpertise: cout('cout_expertise_ha'),
+    coutDeMiseAJourDExpertise: cout('cout_mise_a_jour_expertise_ha'),
+    jourDeRemiseDeLExpertise: (jourDeCommande: number): number => jourDeCommande + lireNombre(p, 'delai_expertise_jours'),
+    horizonsDeProjection: (): number[] => [...lireListe(p, 'horizons_projection_expertise_ans')],
+  };
 }

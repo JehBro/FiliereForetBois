@@ -134,9 +134,35 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(statut).toBe(200);
     expect(corps.parcelles.map((p: { unite: number }) => p.unite)).toEqual([0, 3]);
     expect(Object.keys(corps.parcelles[0])).not.toContain('fertilite');
-    expect(corps.parcelles[0].marge).toBe(0.1);
+    // D-0302 : sans expertise, ni volume ni diamètres.
+    expect(corps.parcelles[0].expertise).toBeNull();
+    expect(JSON.stringify(corps.parcelles[0])).not.toMatch(/volume/i);
     expect((await appeler('GET', '/api/parcelles?unites=toutes', session)).corps).toEqual({ erreur: 'parcelles_illisibles' });
   });
+
+  it('V3 : une forêt à vendre s\'expertise et s\'achète ; ce qui est impossible est refusé avec sa raison', async () => {
+    const session = await connecter('ines@exemple.fr', 'Ines');
+    expect((await appeler('GET', '/api/forets', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'metier', metier: 'proprietaire', region: 'grand_est' });
+    let partie = (await appeler('GET', '/api/partie', session)).corps;
+    for (let i = 0; i < 10 && !partie.termine; i++) partie = (await appeler('GET', '/api/partie', session)).corps;
+    expect(partie.situation).toMatchObject({ miennes: [], achats: [], objectifsAtteints: [] });
+
+    const { forets } = (await appeler('GET', '/api/forets', session)).corps;
+    const abordable = forets.find((f: { prixDemandeCentimes: number }) => f.prixDemandeCentimes < partie.situation.disponibleCentimes / 2);
+    expect(abordable.depuis).toMatchObject({ mois: expect.any(Number) });
+    const { unite, prixDemandeCentimes: prix } = abordable;
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    const lire = async () => (await appeler('GET', `/api/parcelles?unites=${unite}`, session)).corps.parcelles[0];
+
+    expect(await commander({ type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 1 })).toMatchObject({ statut: 400, corps: { erreur: 'pas_a_vous' } });
+    expect((await commander({ type: 'faire_une_offre', unite, prix: partie.situation.disponibleCentimes })).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await commander({ type: 'faire_une_offre', unite, prix: 'cher' })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect(await lire()).toMatchObject({ proprietaire: 'prive', demandeEnAttente: null, aVendre: { prixDemandeCentimes: prix } });
+    expect((await commander({ type: 'faire_une_offre', unite, prix })).statut).toBe(202);
+    expect((await commander({ type: 'commander_une_expertise', unite })).corps).toEqual({ erreur: 'demande_en_attente' });
+    expect((await lire()).demandeEnAttente).toBe('faire_une_offre');
+  }, 30_000);
 
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');

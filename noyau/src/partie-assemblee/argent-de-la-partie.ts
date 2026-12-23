@@ -3,13 +3,15 @@
 // L'économie est la seule à écrire dans les trésoreries ; les contrats gardent les
 // paiements promis (delai_paiement_jours).
 
-import { additionner, centimes, soustraire } from '../argent/argent';
+import { additionner, centimes, soustraire, type Centimes } from '../argent/argent';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { estPremierJourDuMois } from '../temps/calendrier';
-import type { Monde } from './monde';
+import type { Parametres } from '../parametres';
+import { chargesDUneForet, type Monde } from './monde';
 import { EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
+import { proprietesActuelles, type EtatDesForets } from './proprietes';
 
-export function creerEconomie(monde: () => Monde): ModuleDuNoyau {
+export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // Les acheteurs d'industrie sont la porte du marché national (D-0131 point 28) : leur
   // argent vient de l'extérieur, leur trésorerie ne bouge pas.
   const compteDe = (acteur: string) => (monde().industriels.includes(acteur) ? EXTERIEUR : acteur);
@@ -31,15 +33,24 @@ export function creerEconomie(monde: () => Monde): ModuleDuNoyau {
     return { soldes, fluxExterieurs };
   }
 
+  // Une forêt vendue change aussi l'impôt de celui qui vend et de celui qui achète.
+  function chargesDuMois(contexte: ContexteDePas): Record<string, Centimes> {
+    const forets = contexte.lire<EtatDesForets>('forets');
+    const charges = { ...monde().chargesMensuelles };
+    if (Object.keys(forets.acquises).length === 0) return charges;
+    for (const proprietaire of proprietesActuelles(monde(), forets).proprietaires) charges[proprietaire.id] = chargesDUneForet(proprietaire, p);
+    return charges;
+  }
+
   return {
     nom: 'economie',
     rythme: 'jour',
     etape: 'economie',
     etatInitial: (): EtatDeLEconomie => ({ soldes: Object.values(monde().tresoreriesDeDepart), fluxExterieurs: 0 }),
     // Chaque premier du mois, les charges fixes.
-    agir(etat, { jourDeJeu }) {
-      if (!estPremierJourDuMois(jourDeJeu)) return etat;
-      const charges = Object.entries(monde().chargesMensuelles).map(([de, montant]) => ({ de, vers: EXTERIEUR, montant }));
+    agir(etat, contexte) {
+      if (!estPremierJourDuMois(contexte.jourDeJeu)) return etat;
+      const charges = Object.entries(chargesDuMois(contexte)).map(([de, montant]) => ({ de, vers: EXTERIEUR, montant }));
       return virer(etat as EtatDeLEconomie, charges);
     },
     executerOrdre: (etat, ordre: Ordre) => virer(etat as EtatDeLEconomie, [ordre as unknown as Virement]),

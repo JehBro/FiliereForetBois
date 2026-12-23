@@ -404,6 +404,14 @@ export interface ModuleGestion {
   depassementDuJoueur(volumeMaxAnnuelM3: number, dejaCoupeCetteAnneeM3: number, volumeM3: number): ConsequencesDuDepassement | null;
   /** À la fin du contrat, les lots invendus et les obligations restent au propriétaire (D-0226 G4). */
   reprisALaFin(proprietaire: number, gestionnaire: number): { lotsInvendus: number; obligations: number };
+  /** D-0302 : coût d'une expertise = `cout_expertise_fixe` (400 €) + `cout_expertise_ha` (40 €) × surface. */
+  coutDExpertise(surfaceHa: number): Centimes;
+  /** D-0302 : mise à jour d'une expertise = `cout_expertise_fixe` (400 €) + `cout_mise_a_jour_expertise_ha` (15 €) × surface. */
+  coutDeMiseAJourDExpertise(surfaceHa: number): Centimes;
+  /** D-0302 : l'expertise est rendue `delai_expertise_jours` (15) jours après la commande. */
+  jourDeRemiseDeLExpertise(jourDeCommande: Jour): Jour;
+  /** D-0302 : horizons de la projection sans intervention, en années (`horizons_projection_expertise_ans`). */
+  horizonsDeProjection(): number[];
 }
 
 export interface VenteGeree {

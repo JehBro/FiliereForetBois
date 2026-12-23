@@ -49,9 +49,13 @@ export function lotsDuParc(etat: EtatDesStocks, scierie: Scierie): LotDeBois[] {
     .sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
 }
 
+export function degradationDuMonde(monde: Monde, p: Parametres): ParametresDegradation {
+  return parametresDeDegradation(p, Object.fromEntries(Object.entries(monde.essences).map(([e, v]) => [e, v.correspondance.degradation])));
+}
+
 export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   let lois: ParametresDegradation | undefined;
-  const degradation = () => (lois ??= parametresDeDegradation(p, Object.fromEntries(Object.entries(monde().essences).map(([e, v]) => [e, v.correspondance.degradation]))));
+  const degradation = () => (lois ??= degradationDuMonde(monde(), p));
 
   function nouveauLot(id: number, arrivage: Arrivage, jourAbattage: number): LotDeBois {
     const { proprietaire, unite, essence, volume, qualite } = arrivage;

@@ -278,4 +278,33 @@ export interface ModuleStation {
   pointsDExploitabilite(distanceDebardageM: number, pentePct: number, impraticable: boolean): number;
   /** P4 : 0-1 facile, 2 moyenne, 3 difficile, 4 et plus très difficile ; itinéraire impossible à créer = très difficile. */
   classeDExploitabilite(points: number, itineraireImpossible: boolean): ClasseDExploitabilite;
+  /** D-0301 P2 : une unité « très difficile » n'est jamais mise en vente. */
+  peutEtreMiseEnVente(classe: ClasseDExploitabilite): boolean;
+}
+
+// ---------------------------------------------------------------- formes du bassin et eau (D-0296)
+
+export type SorteDeVoie = 'route' | 'piste' | 'chemin';
+
+/** Règles de forme du bassin tiré (D-0296). Formes des entrées : [CONTRAT PROPOSÉ]. */
+export interface ModuleFormesDuBassin {
+  /** P1 : surface d'un îlot de forêt, de 7 à 60 ha, médiane autour de 23 ha ; croît avec `tirage` dans [0, 1[. */
+  tirerSurfaceDIlot(tirage: number): number;
+  /** P3 : un chemin reste visible mais ne compte ni dans la desserte ni dans le débardage. */
+  compteDansLaDesserte(voie: SorteDeVoie): boolean;
+  compteDansLeDebardage(voie: SorteDeVoie): boolean;
+  /** P4 : densité du réseau de cours d'eau, en km par km² (cible 0,76). */
+  densiteDeCoursDEau(longueurKm: number, surfaceKm2: number): number;
+  /** D-0296 (complément) : la densité mesurée est acceptée à ± `tolerance_densite_cours_d_eau` (20 %) de la cible. */
+  densiteAcceptee(densiteMesuree: number, cible: number, tolerance: number): boolean;
+  /** P4 : un cours d'eau limite les parcelles : une parcelle ne le traverse jamais. */
+  parcelleValide(p: { traverseUnCoursDEau: boolean }): boolean;
+  /** P4 : un cours d'eau se franchit seulement au pont d'une route ou d'une piste. */
+  franchissable(voie: SorteDeVoie | null, pont: boolean): boolean;
+  /** P4 : tout plan d'eau est raccordé au réseau de cours d'eau. */
+  planDEauValide(p: { coursDEauRaccordes: number }): boolean;
+  /** P5 : aucune unité de forêt entièrement entourée d'eau ; un plan d'eau entouré de forêt reste permis. */
+  uniteDeForetValide(sortesDesVoisins: SorteDeZone[]): boolean;
+  /** D-0301 P3 : pas de forêt au-dessus de `altitude_limite_foret_m` de la région (ARA 2 100, Occitanie 2 200, Grand Est 1 300) ; pas de limite ailleurs. */
+  foretPossible(region: string, altitudeM: number): boolean;
 }

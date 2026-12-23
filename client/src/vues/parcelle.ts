@@ -52,6 +52,24 @@ export function panneauParcelle(p: ParcelleVue) {
   };
 }
 
+export interface FicheSuccincte {
+  surfaceHa: number;
+  type: string;
+  essencePrincipale: string;
+  classeDAgeOuDeCapital: string;
+  classeDExploitabilite: string;
+}
+
+// D-0302 : sans expertise, ni volume ni diamètres, même pour ses propres parcelles.
+export function ficheSansExpertise(etat: FicheSuccincte): FicheSuccincte {
+  const { surfaceHa, type, essencePrincipale, classeDAgeOuDeCapital, classeDExploitabilite } = etat;
+  return { surfaceHa, type, essencePrincipale, classeDAgeOuDeCapital, classeDExploitabilite };
+}
+
+export function ageDeLExpertise(jourDeLExpertise: number, aujourdhui: number): number {
+  return aujourdhui - jourDeLExpertise;
+}
+
 function somme(valeurs: number[]): number {
   return valeurs.reduce((total, v) => total + v, 0);
 }

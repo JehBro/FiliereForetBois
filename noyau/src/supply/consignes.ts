@@ -2,9 +2,13 @@
 //
 // D-0122 : un joueur qui n'a rien réglé est protégé pendant son absence par
 // C1 (vendre avant dégradation), C4 (les plus anciens d'abord) et C6 (stock d'hiver).
-// Les réglages chiffrés de C1 et C6 ne sont pas décidés (R-28) : ils restent vides.
+// D-0299 : le délai de C1 se calcule (delai-avant-perte.ts), les valeurs de C6 viennent du
+// fichier de paramètres.
 
-export type CodeConsigne = 'C1' | 'C2' | 'C3' | 'C4' | 'C5' | 'C6';
+import { lireNombre, type Parametres } from '../parametres';
+
+const CODES = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6'] as const;
+export type CodeConsigne = (typeof CODES)[number];
 
 export interface Consigne {
   code: CodeConsigne;
@@ -12,14 +16,14 @@ export interface Consigne {
   parametres: Record<string, unknown>;
 }
 
-export function consignesParDefaut(): Consigne[] {
+export function consignesParDefaut(p: Parametres): Consigne[] {
   return [
     { code: 'C1', active: true, parametres: { vente: 'avant_degradation' } },
     { code: 'C2', active: false, parametres: {} },
     { code: 'C3', active: false, parametres: {} },
     { code: 'C4', active: true, parametres: { priorite: 'plus_anciens' } },
     { code: 'C5', active: false, parametres: {} },
-    { code: 'C6', active: true, parametres: {} },
+    { code: 'C6', active: true, parametres: { semaines: lireNombre(p, 'stock_hiver_defaut_semaines'), moisDeDebut: lireNombre(p, 'mois_debut_stock_hiver') } },
   ];
 }
 
@@ -93,7 +97,7 @@ export function formeDeLaConsigne(code: CodeConsigne, bois: BoisDuBassin): Forme
     },
     C6: {
       champs: [
-        { nom: 'niveauSemaines', sorte: 'entier', min: 1, max: SEMAINES_PAR_AN },
+        { nom: 'semaines', sorte: 'entier', min: 1, max: SEMAINES_PAR_AN },
         { nom: 'moisDeDebut', sorte: 'entier', min: 1, max: MOIS_PAR_AN },
       ],
     },
@@ -140,14 +144,12 @@ function lireLesLignes(forme: NonNullable<Forme['lignes']>, recu: unknown): Reco
 }
 
 // Ce que le joueur envoie, vérifié ; null si le réglage est incomplet ou impossible.
-// Une consigne éteinte, ou laissée à son défaut, n'a rien à remplir.
+// Une consigne éteinte n'a rien à remplir.
 export function lireConsigne(recu: unknown, bois: BoisDuBassin): Consigne | null {
   if (!estUnObjet(recu) || typeof recu.active !== 'boolean' || !estUnObjet(recu.parametres)) return null;
-  const defaut = consignesParDefaut().find((c) => c.code === recu.code);
-  if (defaut === undefined) return null;
-  const { code } = defaut;
+  const code = CODES.find((c) => c === recu.code);
+  if (code === undefined) return null;
   if (!recu.active) return { code, active: false, parametres: {} };
-  if (defaut.active && Object.keys(recu.parametres).length === 0) return defaut;
   const forme = formeDeLaConsigne(code, bois);
   const parametres = lireLesChamps(forme.champs, recu.parametres);
   if (parametres === null) return null;
