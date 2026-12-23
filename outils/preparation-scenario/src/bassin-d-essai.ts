@@ -16,7 +16,7 @@ export function bassinDEssai(p: Parametres, region: string, surfaceHa: number): 
 
 // Le même, avec ce qu'il faut pour en dessiner la carte.
 export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: number) {
-  const techniques = { pasM: 36, pasCadastreM: 9, mailleReliefM: 3000 };
+  const techniques = { pasM: 36, pasCadastreM: 9, mailleReliefM: 9000 };
   const { generateur } = reglagesDeLaRegion(p, lire('types-ign.json'), lire('cadastre-massifs-ign.json'), region, techniques, surfaceHa);
   const bassin = genererBassin(generateur, 1);
   const etats = lire('etats-ign.json');

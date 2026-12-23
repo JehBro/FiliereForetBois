@@ -9,12 +9,13 @@
 // coupe sur deux suit les courbes de niveau et l'autre descend droit.
 
 import { AUCUN, cellulesPourHa, composantes, voisines, type Grille } from './grille';
+import type { Rives } from './cours-d-eau';
 import type { Tireur } from './tirage';
 
 // Dessin seulement : aucune règle du jeu ne lit ces valeurs.
-const ILOT_HA = { min: 7, max: 14 }; // forêt d'un îlot
 const ILOT_HORS_FORET = 4; // les champs portent des îlots plus grands
-const ILOT_MIN_HA = 1; // un reste plus petit rejoint son voisin
+const ILOT_MIN_HA = 5; // un reste plus petit rejoint son voisin de la même rive
+const PARTAGE_PAR_L_EAU_HA = 1200; // plus grand, un cours d'eau ne coupe presque jamais une région en deux
 const CANTON_HA = 600; // sous cette surface, les coupes gardent la même équerre
 const PENTE_QUI_COMMANDE = 0.12;
 const ECART_DE_COUPE = 0.08; // la coupe tombe à peu près au milieu
@@ -23,6 +24,7 @@ const JEU_DE_L_EQUERRE = 0.05;
 const SOUPLESSE_DES_GRANDES_LIGNES = 0.45;
 const PART_DE_LA_COURBE_DE_NIVEAU = 0.75;
 const LAC_MIN_HA = 3;
+const SURPLUS_AVANT_COUPE = 1.6; // une coupe en deux donne des moitiés plus petites que la surface tirée
 const CASES = 2048; // technique : précision du partage d'une région
 
 export interface Ilots {
@@ -39,17 +41,19 @@ interface Region {
   taille: number;
 }
 
-export function tracerLesIlots(g: Grille, tireur: Tireur): Ilots {
+export function tracerLesIlots(g: Grille, rives: Rives, surfaceDIlotHa: (tirage: number) => number, tireur: Tireur): Ilots {
   const n = g.largeur * g.hauteur;
   const pente = pentes(g);
   const ordre = Int32Array.from([...Array(n).keys()].filter((i) => g.occupation[i] !== 'hors_bassin'));
   const copie = new Int32Array(ordre.length);
   const scores = new Float64Array(ordre.length);
   const ilot = new Int32Array(n).fill(AUCUN);
+  const marque = new Int32Array(n);
   const angle: number[] = [];
   const regions: Region[] = [];
   const regionDeLIlot: number[] = [];
   const cellulesParHa = cellulesPourHa(g, 1);
+  const surfaceMaxHa = surfaceDIlotHa(1);
 
   const nouvelIlot = (region: number, equerre: number): number => {
     regionDeLIlot.push(region);
@@ -62,9 +66,17 @@ export function tracerLesIlots(g: Grille, tireur: Tireur): Ilots {
     const [debut, fin, parent, equerreMere] = aCouper.pop()!;
     const taille = fin - debut;
     const region = regions.push({ parent, profondeur: parent === AUCUN ? 0 : regions[parent].profondeur + 1, taille }) - 1;
+    // Un cours d'eau est une limite (D-0296 point 4) : chaque rive devient une région.
+    if (taille <= PARTAGE_PAR_L_EAU_HA * cellulesParHa) {
+      const bornes = separerLesRives(g, rives, ordre, debut, fin, copie, marque, region + 1);
+      if (bornes.length > 2) {
+        for (let k = bornes.length - 1; k > 0; k--) aCouper.push([bornes[k - 1], bornes[k], region, equerreMere]);
+        continue;
+      }
+    }
     let foret = 0;
     for (let r = debut; r < fin; r++) if (g.occupation[ordre[r]] === 'foret') foret++;
-    const cible = (ILOT_HA.min + (ILOT_HA.max - ILOT_HA.min) * tireur.uniforme()) * cellulesParHa;
+    const cible = Math.min(surfaceMaxHa, surfaceDIlotHa(tireur.uniforme()) * SURPLUS_AVANT_COUPE) * cellulesParHa;
     if (foret <= cible && taille <= cible * ILOT_HORS_FORET) {
       const numero = nouvelIlot(region, equerreMere);
       for (let r = debut; r < fin; r++) ilot[ordre[r]] = numero;
@@ -114,7 +126,7 @@ export function tracerLesIlots(g: Grille, tireur: Tireur): Ilots {
   eau.numero.forEach((lac, i) => {
     if (lac !== AUCUN && ilotDuLac[lac] !== AUCUN) ilot[i] = ilotDuLac[lac];
   });
-  separerLesMorceaux(g, ilot, ILOT_MIN_HA * cellulesParHa, (modele) => nouvelIlot(regionDeLIlot[modele], angle[modele]), lacs);
+  separerLesMorceaux(g, rives, ilot, ILOT_MIN_HA * cellulesParHa, surfaceMaxHa * cellulesParHa, (modele) => nouvelIlot(regionDeLIlot[modele], angle[modele]), lacs);
 
   return {
     ilot,
@@ -193,7 +205,30 @@ function seuilDuPartage(scores: Float64Array, debut: number, fin: number, bas: n
   return bas + (k + 1) / parCase;
 }
 
-function separerLesMorceaux(g: Grille, ilot: Int32Array, tailleMin: number, nouvelIlot: (modele: number) => number, lacs: ReadonlySet<number>): void {
+// Range les cellules d'une région par morceaux d'un seul tenant, sans franchir de cours d'eau.
+// Rend les bornes des morceaux dans `ordre`.
+function separerLesRives(g: Grille, rives: Rives, ordre: Int32Array, debut: number, fin: number, copie: Int32Array, marque: Int32Array, numero: number): number[] {
+  for (let r = debut; r < fin; r++) marque[ordre[r]] = numero;
+  const bornes = [debut];
+  let place = debut;
+  for (let r = debut; r < fin; r++) {
+    if (marque[ordre[r]] !== numero) continue;
+    marque[ordre[r]] = 0;
+    copie[place++] = ordre[r];
+    for (let t = place - 1; t < place; t++) {
+      for (const v of voisines(g, copie[t])) {
+        if (marque[v] !== numero || rives.separent(copie[t], v)) continue;
+        marque[v] = 0;
+        copie[place++] = v;
+      }
+    }
+    bornes.push(place);
+  }
+  ordre.set(copie.subarray(debut, fin), debut);
+  return bornes;
+}
+
+function separerLesMorceaux(g: Grille, rives: Rives, ilot: Int32Array, tailleMin: number, tailleMax: number, nouvelIlot: (modele: number) => number, lacs: ReadonlySet<number>): void {
   const vue = new Uint8Array(ilot.length);
   const morceaux: number[][] = [];
   for (let depart = 0; depart < ilot.length; depart++) {
@@ -202,34 +237,36 @@ function separerLesMorceaux(g: Grille, ilot: Int32Array, tailleMin: number, nouv
     vue[depart] = 1;
     for (let t = 0; t < morceau.length; t++) {
       for (const v of voisines(g, morceau[t])) {
-        if (vue[v] === 1 || ilot[v] !== ilot[depart]) continue;
+        if (vue[v] === 1 || ilot[v] !== ilot[depart] || rives.separent(morceau[t], v)) continue;
         vue[v] = 1;
         morceau.push(v);
       }
     }
     morceaux.push(morceau);
   }
-  const dejaPris = new Set<number>();
+  const tailles = new Map<number, number>(); // îlots déjà en place
+  // Du plus grand au plus petit : une miette rejoint un îlot déjà en place.
   morceaux.sort((a, b) => b.length - a.length || a[0] - b[0]);
   for (const morceau of morceaux) {
     const numero = ilot[morceau[0]];
     if (lacs.has(numero)) continue;
     if (morceau.length >= tailleMin) {
-      if (dejaPris.has(numero)) {
-        const separe = nouvelIlot(numero);
-        for (const i of morceau) ilot[i] = separe;
-      }
-      dejaPris.add(numero);
+      const final = tailles.has(numero) ? nouvelIlot(numero) : numero;
+      for (const i of morceau) ilot[i] = final;
+      tailles.set(final, morceau.length);
       continue;
     }
     const limites = new Map<number, number>();
     for (const i of morceau) {
       for (const v of voisines(g, i)) {
-        if (ilot[v] !== AUCUN && ilot[v] !== numero && !lacs.has(ilot[v])) limites.set(ilot[v], (limites.get(ilot[v]) ?? 0) + 1);
+        if (ilot[v] !== AUCUN && ilot[v] !== numero && !lacs.has(ilot[v]) && !rives.separent(i, v)) limites.set(ilot[v], (limites.get(ilot[v]) ?? 0) + 1);
       }
     }
     if (limites.size === 0) continue;
-    const [voisin] = [...limites].reduce((m, c) => (c[1] > m[1] ? c : m));
+    // Le voisin qui partage la plus longue limite, sauf s'il devenait trop grand.
+    const tropGrand = (v: number) => (tailles.get(v) ?? 0) + morceau.length > tailleMax;
+    const [voisin] = [...limites].reduce((m, c) => (tropGrand(m[0]) !== tropGrand(c[0]) ? (tropGrand(m[0]) ? c : m) : c[1] > m[1] ? c : m));
     for (const i of morceau) ilot[i] = voisin;
+    tailles.set(voisin, (tailles.get(voisin) ?? 0) + morceau.length);
   }
 }

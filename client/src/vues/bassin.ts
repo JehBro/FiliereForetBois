@@ -266,6 +266,18 @@ export class Bassin {
   }
 }
 
+// Un cours d'eau est une rivière à partir de cet ordre ; affichage seulement.
+const ORDRE_D_UNE_RIVIERE = 3;
+
+export function coursDEauParSorte(coursDEau: FondDeCarte['coursDEau']): { riviere: number[]; ruisseau: number[] } {
+  const parSorte = { riviere: [] as number[], ruisseau: [] as number[] };
+  for (const [ordre, segments] of Object.entries(coursDEau)) {
+    const liste = parSorte[Number(ordre) >= ORDRE_D_UNE_RIVIERE ? 'riviere' : 'ruisseau'];
+    for (const v of segments) liste.push(v);
+  }
+  return parSorte;
+}
+
 export function deplier(plages: Plages, taille: number): Int32Array {
   const valeurs = new Int32Array(taille);
   let debut = 0;

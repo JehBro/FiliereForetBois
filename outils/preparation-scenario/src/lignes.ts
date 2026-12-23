@@ -2,8 +2,12 @@
 // nœud est un coin où trois îlots se touchent, une ligne va d'un nœud au suivant.
 
 import type { Ilots } from './ilots';
+import type { Rives } from './cours-d-eau';
 import { AUCUN, type Grille, type Relief } from './grille';
 
+// Sur moins de trois cellules le long de l'eau, c'est un pont en biais, pas une rive.
+const PONT_MAX_CELLULES = 3;
+const ECART_A_LA_RIVE_M = 25;
 const ECART_DU_TRACE_CELLULES = 0.8; // un tracé peut s'écarter d'autant des coins de cellules
 
 export interface Ligne {
@@ -15,6 +19,7 @@ export interface Ligne {
   anciennete: number;
   partEnForet: number;
   bordeLEau: boolean;
+  coursDEau: boolean; // un cours d'eau y passe : une route y longe la rive
   relief: Relief;
 }
 
@@ -24,7 +29,7 @@ export interface GrapheDesLignes {
   lignesDuNoeud: number[][];
 }
 
-export function graphe(g: Grille, ilots: Ilots): GrapheDesLignes {
+export function graphe(g: Grille, ilots: Ilots, rives: Rives): GrapheDesLignes {
   const { largeur, hauteur, pasM } = g;
   const { ilot } = ilots;
   const cote = largeur + 1;
@@ -71,7 +76,9 @@ export function graphe(g: Grille, ilots: Ilots): GrapheDesLignes {
       const a = rangDuCoin.get(coin)!;
       // Chaque ligne se parcourt dans les deux sens : on n'en garde qu'un.
       if (a < de || (a === de && coins[1] > coins[coins.length - 2]) || (a === de && coins.length <= 5)) continue;
-      const points = tracer(coins.map((c) => [c % cote, Math.floor(c / cote)])).map(([x, y]): [number, number] => [Math.round(x * pasM), Math.round(y * pasM)]);
+      const auBordDuneRive = coins.length - 1 > PONT_MAX_CELLULES && coins.slice(1).some((_, k) => rives.separent(bordees[2 * k], bordees[2 * k + 1]));
+      const axe = tracer(coins.map((c) => [c % cote, Math.floor(c / cote)])).map(([x, y]): [number, number] => [x * pasM, y * pasM]);
+      const points = (auBordDuneRive ? surLaRive(axe) : axe).map(([x, y]): [number, number] => [Math.round(x), Math.round(y)]);
       const enForet = bordees.filter((i) => g.occupation[i] === 'foret');
       lignesDuNoeud[de].push(lignes.length);
       if (a !== de) lignesDuNoeud[a].push(lignes.length);
@@ -84,11 +91,22 @@ export function graphe(g: Grille, ilots: Ilots): GrapheDesLignes {
         anciennete: ilots.anciennete(ilot[bordees[0]], ilot[bordees[1]]),
         partEnForet: enForet.length / bordees.length,
         bordeLEau: bordees.some((i) => g.occupation[i] === 'eau'),
+        coursDEau: auBordDuneRive,
         relief: reliefCourant(g, enForet.length > 0 ? enForet : bordees),
       });
     }
   }
   return { noeuds, lignes, lignesDuNoeud };
+}
+
+// Décale le tracé à côté de l'eau, sauf ses deux bouts.
+function surLaRive(axe: [number, number][]): [number, number][] {
+  return axe.map(([x, y], k): [number, number] => {
+    if (k === 0 || k === axe.length - 1) return [x, y];
+    const [dx, dy] = [axe[k + 1][0] - axe[k - 1][0], axe[k + 1][1] - axe[k - 1][1]];
+    const longueur = Math.hypot(dx, dy) || 1;
+    return [x - (dy / longueur) * ECART_A_LA_RIVE_M, y + (dx / longueur) * ECART_A_LA_RIVE_M];
+  });
 }
 
 function deniveles(g: Grille, bordees: number[]): number {

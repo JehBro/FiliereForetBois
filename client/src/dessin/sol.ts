@@ -136,8 +136,8 @@ float altitudeLissee() {
 // 1 sur une courbe, 0 ailleurs ; s'efface quand les courbes se toucheraient à l'écran.
 float courbe(float altitude, float pas, float demiEpaisseur) {
   float rang = altitude / pas;
-  if (rang < 0.5) return 0.0; // pas de courbe sur l'eau, à l'altitude zéro
-  float parPixel = max(fwidth(rang), 0.00001);
+  float parPixel = fwidth(rang);
+  if (parPixel < 0.00001) return 0.0; // pas de courbe sur un plan d'eau
   float pixels = abs(fract(rang + 0.5) - 0.5) / parPixel;
   return (1.0 - smoothstep(demiEpaisseur, demiEpaisseur + 0.8, pixels)) * smoothstep(3.0, 7.0, 1.0 / parPixel);
 }

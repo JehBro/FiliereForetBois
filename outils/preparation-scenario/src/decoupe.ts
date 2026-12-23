@@ -12,6 +12,8 @@ export class Decoupe {
     private readonly g: { largeur: number; hauteur: number },
     private readonly ilotDe: (cellule: number) => number,
     private readonly angleDe: (ilot: number) => number,
+    // Deux cellules que rien ne doit réunir dans un même morceau.
+    private readonly separees: (i: number, v: number) => boolean = () => false,
   ) {
     this.libre = new Uint8Array(g.largeur * g.hauteur);
   }
@@ -43,7 +45,7 @@ export class Decoupe {
       if (ajout.length < libres.length) break;
       for (const i of ajout) {
         for (const v of voisines(this.g, i)) {
-          if (this.libre[v] === 0) continue;
+          if (this.libre[v] === 0 || this.separees(i, v)) continue;
           const autre = this.ilotDe(v);
           const liste = contacts.get(autre);
           if (liste === undefined) contacts.set(autre, [v]);
@@ -74,7 +76,7 @@ export class Decoupe {
     const vues = new Set(morceau);
     for (let t = 0; t < morceau.length; t++) {
       for (const v of voisines(this.g, morceau[t])) {
-        if (vues.has(v) || !dedans(v)) continue;
+        if (vues.has(v) || !dedans(v) || this.separees(morceau[t], v)) continue;
         vues.add(v);
         morceau.push(v);
       }

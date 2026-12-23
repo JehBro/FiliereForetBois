@@ -27,7 +27,7 @@ function parHa(etat: EtatPartie, grandeur: (u: UniteForestiere) => number): numb
 }
 
 beforeAll(() => {
-  const techniques = { pasM: 36, pasCadastreM: 9, mailleReliefM: 3000 };
+  const techniques = { pasM: 36, pasCadastreM: 9, mailleReliefM: 9000 };
   const { generateur } = reglagesDeLaRegion(P, lire('types-ign.json'), lire('cadastre-massifs-ign.json'), REGION, techniques, 10_000);
   const bassin = genererBassin(generateur, 1);
   const etats = etatsDeDepart(bassin, lire('etats-ign.json'), P.valeurs.courbe_sur_pied as Record<string, CourbeParAge>, REGION);

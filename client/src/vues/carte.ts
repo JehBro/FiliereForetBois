@@ -11,6 +11,8 @@ export interface SeuilsZoom {
 export type Calque =
   | 'massifs'
   | 'grandes_routes'
+  | 'rivieres'
+  | 'ruisseaux'
   | 'villes'
   | 'zones_activite'
   | 'usines'
@@ -31,8 +33,8 @@ export type Calque =
 
 // D-0036 : aucun camion animé, à aucune échelle ; le calque n'existe donc pas.
 const CALQUES: Record<NiveauDeZoom, Calque[]> = {
-  bassin: ['massifs', 'grandes_routes', 'villes', 'zones_activite', 'usines', 'depots'],
-  massif: ['proprietes', 'unites_de_gestion', 'series', 'routes_de_campagne', 'routes_forestieres', 'pistes', 'places_de_depot', 'zonage'],
+  bassin: ['massifs', 'rivieres', 'grandes_routes', 'villes', 'zones_activite', 'usines', 'depots'],
+  massif: ['ruisseaux', 'proprietes', 'unites_de_gestion', 'series', 'routes_de_campagne', 'routes_forestieres', 'pistes', 'places_de_depot', 'zonage'],
   unite_de_gestion: ['chemins', 'arbres', 'chantiers', 'ornieres'],
 };
 

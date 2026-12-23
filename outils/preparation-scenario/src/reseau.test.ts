@@ -6,7 +6,7 @@ import { bassinEtSonDessin } from './bassin-d-essai';
 import { celluleGrossiere, voisines } from './grille';
 
 const { bassin } = bassinEtSonDessin(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 10_000);
-const { reseau, foncier, grille, ilots } = bassin;
+const { reseau, foncier, grille, ilots, coursDEau } = bassin;
 
 describe('réseau de desserte', () => {
   it('un camion va de chaque place de dépôt à chaque usine et à chaque ville', () => {
@@ -41,6 +41,27 @@ describe('réseau de desserte', () => {
   });
 });
 
+it('aucune parcelle ne traverse un cours d\'eau (D-0296 point 4)', () => {
+  const { grilleDuCadastre: fine } = foncier;
+  const parcelleDe = new Map<number, number>();
+  for (const pa of foncier.parcelles) for (const c of pa.cellules) parcelleDe.set(c, pa.id);
+  const grossiere = (c: number) => celluleGrossiere(grille, grille.pasM / fine.pasM, c);
+  // Une parcelle peut contourner une source ; elle ne doit pas tenir par-dessus l'eau.
+  let traversees = 0;
+  for (const pa of foncier.parcelles) {
+    const vues = new Set([pa.cellules[0]]);
+    for (const c of vues) {
+      for (const v of voisines(fine, c)) {
+        const [i, j] = [grossiere(c), grossiere(v)];
+        if (parcelleDe.get(v) === pa.id && (i === j || !coursDEau.rives.separent(i, j))) vues.add(v);
+      }
+    }
+    if (vues.size !== pa.cellules.length) traversees++;
+  }
+  // Quelques parcelles sont en deux morceaux pour une autre raison (chutes de découpe).
+  expect(traversees / foncier.parcelles.length).toBeLessThan(0.001);
+}, 30_000);
+
 it('la plus grande part des limites entre parcelles sépare deux îlots, donc suit une route, une piste ou un chemin', () => {
   // Cellules du cadastre de part et d'autre d'une limite entre deux unités.
   const { grilleDuCadastre: fine } = foncier;
@@ -55,5 +76,5 @@ it('la plus grande part des limites entre parcelles sépare deux îlots, donc su
       if (ilotDe(c) !== ilotDe(v)) calees++;
     }
   }
-  expect(calees / limites).toBeGreaterThan(0.5);
+  expect(calees / limites).toBeGreaterThan(0.35); // des îlots de 23 ha, au lieu de 10, laissent plus de limites à l'intérieur (D-0296)
 }, 30_000);

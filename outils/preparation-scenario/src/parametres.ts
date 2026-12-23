@@ -23,7 +23,12 @@ export interface ParametresDuGenerateur {
   partsDuRelief: Record<Relief, number>;
   // D-0280, D-0281 point 2 : part de chaque occupation dans le territoire.
   partsDesOccupations: Record<Occupation, number>;
-  // Taille des reliefs : plus grande maille du bruit, en m.
+  // D-0296 : longueur de cours d'eau, et surface de forêt d'un îlot selon un tirage de [0, 1[.
+  coursDEauKmParKm2: number;
+  surfaceDIlotHa: (tirage: number) => number;
+  // D-0301 point 6 ; infinie dans les régions sans haute montagne.
+  altitudeLimiteForetM: number;
+  // Taille des pays de plaine, de colline et de montagne : plus grande maille du bruit, en m.
   mailleReliefM: number;
   // Taille des massifs (D-0197 C6, D-0281 point 3, calée sur le masque forestier réel) :
   // plus grande maille du bruit en m, et poids de chaque échelle par rapport à la

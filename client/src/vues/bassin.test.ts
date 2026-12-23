@@ -16,7 +16,7 @@ const FOND: FondDeCarte = {
   occupations: ['foret', 'agricole', 'hors_bassin'], occupation: [0, 8, 1, 4],
   unite: [1, 2, 2, 2, 1, 2, 2, 2, 0, 4], massif: [1, 8, 0, 4], typeDuMassif: ['4'],
   unites: [unite('1', true, 3), unite('4', false, 12)],
-  routes: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
+  routes: {}, coursDEau: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
 };
 const bassin = new Bassin(FOND, new Set([1]));
 

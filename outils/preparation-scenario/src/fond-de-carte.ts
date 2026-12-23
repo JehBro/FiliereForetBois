@@ -12,7 +12,7 @@ import type { BassinGenere } from './generateur';
 import { AUCUN, M2_PAR_HA, voisines, type Grille } from './grille';
 
 const OCCUPATIONS = ['foret', 'agricole', 'urbain', 'activite', 'eau', 'lande', 'hors_bassin'];
-const PAS_DU_RELIEF_CELLULES = 8; // technique : un point de relief pour 8 cellules
+const PAS_DU_RELIEF_CELLULES = 4; // technique : un point de relief pour 4 cellules, assez pour voir chaque vallée
 const JOURS_PAR_AN = 365;
 const DERNIER_AGE_DE_SEMIS_ANS = 5; // affichage seulement : en dessous, l'arbre est dessiné tout petit
 
@@ -171,13 +171,16 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
   const noeuds = new Map(reseau.noeuds.map((n) => [n.id, n]));
   const position = (id: string) => [noeuds.get(id)!.x, noeuds.get(id)!.y];
   const routes: Record<string, number[]> = {};
-  const tracer = (sorte: string, points: [number, number][]) => {
-    const liste = (routes[sorte] ??= []);
+  const tracer = (sorte: string, points: [number, number][], ou = routes) => {
+    const liste = (ou[sorte] ??= []);
     for (let k = 1; k < points.length; k++) liste.push(...points[k - 1], ...points[k]);
   };
   for (const t of reseau.troncons) tracer(t.entreVilles ? 'grande_route' : t.sorte, t.points);
   for (const suite of reseau.horsDuBassin) tracer('grande_route', suite);
   for (const chemin of reseau.chemins) tracer('chemin', chemin);
+
+  const coursDEau: Record<string, number[]> = {};
+  for (const bief of b.coursDEau.biefs) tracer(String(bief.ordre), bief.points.map(([x, y]) => [Math.round(x * g.pasM), Math.round(y * g.pasM)]), coursDEau);
 
   return {
     region: monde.region,
@@ -205,6 +208,7 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
       };
     }),
     routes,
+    coursDEau,
     placesDeDepot: reseau.placesDeDepot.flatMap(position),
     // La scierie de rang n s'installe à l'emplacement de rang n, comme dans la partie.
     scieries: monde.scieries.map((s) => {

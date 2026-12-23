@@ -1,9 +1,11 @@
 // Réglages du générateur pour une région (D-0278 à D-0281) : ce que dit le fichier de
 // paramètres du jeu, plus les types de peuplement comptés sur les placettes de l'IGN.
 
-import { tolerancesDepuis, type ParametresB5, type ReperesB5 } from '../../../noyau/src/preparation/calage';
+import { tolerancesDepuis, type ReperesB5 } from '../../../noyau/src/preparation/calage';
+import { creerFormesDuBassin } from '../../../noyau/src/preparation/formes';
 import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../../../noyau/src/parametres';
 import { M2_PAR_HA, type Relief } from './grille';
+import type { TolerancesDuBassin } from './generateur';
 import type { Fourchette, ParametresDuGenerateur } from './parametres';
 
 // Choix techniques, sans effet sur les règles : grilles et taille des reliefs.
@@ -25,7 +27,7 @@ export interface TypesIgn {
 export interface ReglagesDeLaRegion {
   generateur: ParametresDuGenerateur;
   reperes: ReperesB5;
-  tolerances: ParametresB5;
+  tolerances: TolerancesDuBassin;
 }
 
 const RELIEFS: Relief[] = ['plaine', 'colline', 'montagne'];
@@ -113,7 +115,12 @@ export function reglagesDeLaRegion(
   if (bruit === undefined) throw new Error(`massifs non calés pour la région « ${region} »`);
   const publique = lireTable(parametres, 'part_propriete_foret');
   const desserte = lireValeur(parametres, 'densite_desserte_m_ha') as Record<Relief, { routes: number[]; pistes: number[] }>;
-  const tolerances = tolerancesDepuis(parametres, { A1: SURFACE_A1_HA, A2: SURFACE_A2_HA });
+  const formes = creerFormesDuBassin(parametres);
+  const { cible, tolerance } = formes.densiteVisee;
+  const tolerances = {
+    ...tolerancesDepuis(parametres, { A1: SURFACE_A1_HA, A2: SURFACE_A2_HA }),
+    coursDEauKmParKm2: { min: cible * (1 - tolerance), max: cible * (1 + tolerance) },
+  };
   const grandes = { min: SURFACE_MIN_A3_A4_HA, max: maximumPourLaMoyenne(SURFACE_MIN_A3_A4_HA, tolerances.moyenneA3A4Ha) };
   const acheteurs = Object.values(lireTable(parametres, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0);
   const mediane = tolerances.medianeAmenagementPublicHa;
@@ -126,6 +133,9 @@ export function reglagesDeLaRegion(
       pasM: techniques.pasM,
       pasCadastreM: techniques.pasCadastreM,
       mailleReliefM: techniques.mailleReliefM,
+      coursDEauKmParKm2: cible,
+      surfaceDIlotHa: formes.tirerSurfaceDIlot,
+      altitudeLimiteForetM: lireTable(parametres, 'altitude_limite_foret_m')[region] ?? Infinity,
       bruitDeForet: bruit,
       partsDuRelief: valeurDeLaRegion<Record<Relief, number>>(parametres, 'relief_region', region),
       partsDesOccupations: {
