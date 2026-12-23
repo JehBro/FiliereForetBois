@@ -25,8 +25,9 @@ export type Calque =
   | 'massifs' | 'grandes_routes' | 'villes' | 'zones_activite' | 'usines' | 'depots' | 'flux_de_bois'
   // au milieu, le massif
   | 'proprietes' | 'unites_de_gestion' | 'series' | 'routes_forestieres' | 'pistes' | 'places_de_depot' | 'zonage'
+  | 'routes_de_campagne'
   // de près, l'unité de gestion
-  | 'arbres' | 'chantiers' | 'ornieres'
+  | 'chemins' | 'arbres' | 'chantiers' | 'ornieres'
   // jamais (D-0036)
   | 'camions_animes';
 

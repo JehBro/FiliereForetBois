@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { GroupeDArbres, StadeDeCroissance, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
+import type { Emprises } from '../vues/emprises';
 import type { Bassin } from '../vues/bassin';
 import { arbresAffiches } from '../vues/carte';
 
@@ -94,6 +95,7 @@ export class ForetDessinee {
 
   constructor(
     private readonly bassin: Bassin,
+    private readonly emprises: Emprises,
     private readonly hauteurDuSol: (x: number, y: number) => number,
   ) {
     const matiere = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
@@ -125,7 +127,7 @@ export class ForetDessinee {
         const [tirageDuGroupe, tirageDeLaTaille, tirageDuTour] = [alea(), alea(), alea()];
         // Près d'une limite adoucie, l'arbre suit la parcelle où tombe son pied.
         const unite = this.bassin.uniteEn(x, y);
-        if (unite === null) continue;
+        if (unite === null || this.emprises.couvre(x, y)) continue;
         const u = fond.unites[unite];
         const groupe = tirerLeGroupe(u.arbres, tirageDuGroupe);
         if (comptes[groupe] === ARBRES_MAX_A_L_ECRAN) continue;

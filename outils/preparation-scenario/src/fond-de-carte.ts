@@ -171,7 +171,13 @@ export function fondDeCarte(b: BassinGenere, departs: EtatDeDepart[], monde: Mon
   const noeuds = new Map(reseau.noeuds.map((n) => [n.id, n]));
   const position = (id: string) => [noeuds.get(id)!.x, noeuds.get(id)!.y];
   const routes: Record<string, number[]> = {};
-  for (const t of reseau.troncons) (routes[t.sorte] ??= []).push(...position(t.de), ...position(t.a));
+  const tracer = (sorte: string, points: [number, number][]) => {
+    const liste = (routes[sorte] ??= []);
+    for (let k = 1; k < points.length; k++) liste.push(...points[k - 1], ...points[k]);
+  };
+  for (const t of reseau.troncons) tracer(t.entreVilles ? 'grande_route' : t.sorte, t.points);
+  for (const suite of reseau.horsDuBassin) tracer('grande_route', suite);
+  for (const chemin of reseau.chemins) tracer('chemin', chemin);
 
   return {
     region: monde.region,

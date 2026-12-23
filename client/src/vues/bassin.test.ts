@@ -2,7 +2,6 @@
 
 import { describe, expect, it } from 'vitest';
 import type { FondDeCarte, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
-import { redresser } from './lissage';
 import { Bassin, CALQUES_DE_COULEUR, couleursDesCalques, dateEnClair, deplier } from './bassin';
 
 const unite = (type: string, publique: boolean, surfaceHa: number): UniteDuFond => ({
@@ -55,8 +54,7 @@ describe('le bassin de la carte', () => {
     const contour = bassin.contour(new Set([0]));
     expect(contour).toHaveLength(4 * 8);
     // De part et d'autre du contour dessiné : la parcelle, puis autre chose.
-    const [cx, cy] = redresser(1, 1);
-    expect(bassin.uniteEn(cx * 10, cy * 10)).toBe(0);
+    expect(bassin.uniteEn(10, 10)).toBe(0);
     const sommets = Array.from({ length: 8 }, (_, i) => contour.slice(4 * i, 4 * i + 4));
     sommets.forEach((s, i) => expect(s.slice(2)).toEqual(sommets[(i + 1) % 8].slice(0, 2)));
   });
@@ -64,9 +62,9 @@ describe('le bassin de la carte', () => {
   it('un angle isolé de parcelle est arrondi, le cœur reste en place', () => {
     const champ: FondDeCarte = { ...FOND, largeur: 6, hauteur: 6, occupation: [1, 36], massif: [0, 36], unite: [0, 14, 1, 2, 0, 4, 1, 2, 0, 14] };
     const carre = new Bassin(champ, new Set());
-    const [milieu, coin] = [redresser(3, 3), redresser(2.05, 2.05)]; // le carré va de 2 à 4 cellules
-    expect(carre.uniteEn(milieu[0] * 10, milieu[1] * 10)).toBe(0);
-    expect(carre.uniteEn(coin[0] * 10, coin[1] * 10)).toBeNull();
+    // Le carré va de 20 à 40 m.
+    expect(carre.uniteEn(30, 30)).toBe(0);
+    expect(carre.uniteEn(20.5, 20.5)).toBeNull();
   });
 
   it('le relief est lu sur les mêmes triangles que le dessin', () => {

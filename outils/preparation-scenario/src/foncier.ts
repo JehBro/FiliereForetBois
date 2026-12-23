@@ -8,6 +8,8 @@
 
 import { tirerSurfaceDePropriete } from '../../../noyau/src/preparation/calage';
 import { AUCUN, celluleGrossiere, cellulesFines, cellulesPourHa, composantes, morceauxConnexes, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille, type Relief } from './grille';
+import { Decoupe } from './decoupe';
+import type { Ilots } from './ilots';
 import type { Archetype, Fourchette, ParametresDuGenerateur, StatutForet } from './parametres';
 import type { Tireur } from './tirage';
 
@@ -94,7 +96,7 @@ export function surfaceSelonLesDeciles(deciles: number[], maximumHa: number, tir
   return points[bas] + (position - bas) * (points[haut] - points[bas]);
 }
 
-export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tireur): Foncier {
+export function genererFoncier(g: Grille, ilots: Ilots, p: ParametresDuGenerateur, tireur: Tireur): Foncier {
   const n = g.largeur * g.hauteur;
   const estForet = (i: number) => g.occupation[i] === 'foret';
   const { numero: massif } = composantes(g, estForet);
@@ -108,6 +110,9 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
     proprietes.push(pr);
     return pr;
   };
+  // Une propriété se pose îlot par îlot : ses limites sont surtout des chemins.
+  const decoupe = new Decoupe(g, (i) => ilots.ilot[i], (ilot) => ilots.angle[ilot]);
+  decoupe.liberer(foret);
   // Réserve des cellules libres : une cellule tirée qui n'est plus libre est retirée,
   // et on tire à nouveau. Le résultat ne dépend que de la graine.
   const reserve = [...foret];
@@ -124,7 +129,8 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
   const poserUnMorceau = (pr: Propriete, taille: number): number => {
     const depart = tirerUneCelluleLibre();
     if (depart === null) return 0;
-    const region = croitre(g, depart, taille, libre, (i) => (proprieteDeLaCellule[i] = pr.id));
+    const region = decoupe.prendre(depart, taille);
+    for (const i of region) proprieteDeLaCellule[i] = pr.id;
     pr.cellules = pr.cellules.concat(region);
     return region.length;
   };
@@ -166,6 +172,7 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
         if (pose === 0) break;
         if (archetype === 'A1' && pr.cellules.length < taille && essai < ESSAIS_SUPPLEMENTAIRES) {
           for (const i of pr.cellules) proprieteDeLaCellule[i] = AUCUN;
+          decoupe.liberer(pr.cellules);
           for (const i of pr.cellules) reserve.push(i);
           pr.cellules = [];
         }
@@ -198,10 +205,12 @@ export function genererFoncier(g: Grille, p: ParametresDuGenerateur, tireur: Tir
   const grilleDuCadastre = { largeur: g.largeur * finesse, hauteur: g.hauteur * finesse, pasM: p.pasCadastreM };
   const parcelles: Parcelle[] = [];
   const unites: Unite[] = [];
-  // Propriété par propriété : la grille fine n'est jamais tenue en entier en mémoire.
+  const ilotDeLaCellule = (fine: number) => ilots.ilot[celluleGrossiere(g, finesse, fine)];
+  const decoupeDuCadastre = new Decoupe(grilleDuCadastre, ilotDeLaCellule, (ilot) => ilots.angle[ilot]);
+  // Propriété par propriété : seules les cellules de la propriété en cours sont libres.
   for (const pr of proprietes) {
-    const siennes = decouperLeCadastre(grilleDuCadastre, p, pr, cellulesFines(g, finesse, pr.cellules), tireur);
-    formerLesUnites(grilleDuCadastre, p, pr, siennes, tireur, parcelles, unites);
+    const siennes = decouperLeCadastre(grilleDuCadastre, p, pr, cellulesFines(g, finesse, pr.cellules), decoupeDuCadastre, tireur);
+    formerLesUnites(grilleDuCadastre, p, pr, siennes, ilotDeLaCellule, tireur, parcelles, unites);
   }
   for (const u of unites) {
     u.relief = reliefMajoritaire(g, finesse, u.parcelles.map((pa) => parcelles[pa]));
@@ -312,19 +321,26 @@ interface CadastreDUnePropriete {
 // D-0229 C2 : en forêt privée, surfaces tirées dans la distribution du cadastre réel.
 // D-0198 K1 : en forêt publique, de grandes parcelles, à la taille des parcelles
 // d'aménagement (D-0188 S4).
-function decouperLeCadastre(g: GrilleDuCadastre, p: ParametresDuGenerateur, pr: Propriete, cellules: number[], tireur: Tireur): CadastreDUnePropriete {
+function decouperLeCadastre(g: GrilleDuCadastre, p: ParametresDuGenerateur, pr: Propriete, cellules: number[], decoupe: Decoupe, tireur: Tireur): CadastreDUnePropriete {
   const parcelleDeLaCellule = new Map<number, number>(cellules.map((i) => [i, AUCUN]));
-  const libre = (i: number) => parcelleDeLaCellule.get(i) === AUCUN;
+  decoupe.liberer(cellules);
   const maximumHa = maximumDuCadastre(p.decilesCadastreHa, p.moyenneCadastreHa);
   const parcelles: number[][] = [];
   const prevues: number[] = [];
-  for (const depart of cellules) {
-    if (!libre(depart)) continue;
+  // Une parcelle ne contient pas toujours la cellule d'où elle part : on y revient alors.
+  for (let rang = 0; rang < cellules.length; ) {
+    const depart = cellules[rang];
+    if (!decoupe.estLibre(depart)) {
+      rang++;
+      continue;
+    }
     const surfaceHa =
       pr.archetype === null ? tirerDans(p.surfaceAmenagementPublicHa, tireur) : surfaceSelonLesDeciles(p.decilesCadastreHa, maximumHa, tireur.uniforme());
     const id = parcelles.length;
     prevues.push(cellulesPourHa(g, surfaceHa));
-    parcelles.push(croitre(g, depart, prevues[id], libre, (i) => parcelleDeLaCellule.set(i, id)));
+    const parcelle = decoupe.prendre(depart, prevues[id]);
+    for (const i of parcelle) parcelleDeLaCellule.set(i, id);
+    parcelles.push(parcelle);
   }
   fondreLesChutes(g, parcelles, prevues, parcelleDeLaCellule);
 
@@ -375,20 +391,24 @@ function formerLesUnites(
   p: ParametresDuGenerateur,
   pr: Propriete,
   cadastre: CadastreDUnePropriete,
+  ilotDe: (cellule: number) => number,
   tireur: Tireur,
   parcelles: Parcelle[],
   unites: Unite[],
 ): void {
   const haDe = (cellules: number) => (cellules * surfaceCelluleM2(g)) / M2_PAR_HA;
   const uniteDeLaParcelle = cadastre.cellules.map(() => AUCUN);
+  const ilotDeLaParcelle = cadastre.cellules.map((cellules) => ilotDe(cellules[cellules.length >> 1]));
   const groupes: { parcelles: number[]; cellules: number }[] = [];
   cadastre.cellules.forEach((_, premiere) => {
     if (uniteDeLaParcelle[premiere] !== AUCUN) return;
     const cibleHa = tirerDans(pr.archetype === null ? p.surfaceAmenagementPublicHa : p.surfaceUniteHa, tireur);
     const groupe = { parcelles: [] as number[], cellules: 0 };
+    // Les parcelles du même îlot d'abord : l'unité s'arrête de préférence à un chemin.
     const file = [premiere];
-    for (let tete = 0; tete < file.length; tete++) {
-      const pa = file[tete];
+    while (file.length > 0) {
+      const dansLIlot = file.findIndex((pa) => ilotDeLaParcelle[pa] === ilotDeLaParcelle[premiere]);
+      const [pa] = file.splice(Math.max(0, dansLIlot), 1);
       if (uniteDeLaParcelle[pa] !== AUCUN) continue;
       const cellules = cadastre.cellules[pa].length;
       if (groupe.parcelles.length > 0 && haDe(groupe.cellules + cellules) > cibleHa) continue;

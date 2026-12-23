@@ -23,6 +23,8 @@ import { celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type 
 import { genererFoncier, type Foncier, type Unite } from './foncier';
 import { verifierParametres, type ParametresDuGenerateur } from './parametres';
 import { tirerEtatDeDepart, type EtatsIgn } from './etat-de-depart';
+import { tracerLesIlots, type Ilots } from './ilots';
+import { rangerLesLisieres } from './lisieres';
 import { genererReseau, type Reseau } from './reseau';
 import { genererTerritoire } from './territoire';
 import { Tireur } from './tirage';
@@ -37,6 +39,7 @@ const PASSES_DE_CORRECTION = 3; // technique : la correction converge en deux ou
 export interface BassinGenere {
   graine: number;
   grille: Grille;
+  ilots: Ilots;
   foncier: Foncier;
   reseau: Reseau;
 }
@@ -45,9 +48,11 @@ export function genererBassin(p: ParametresDuGenerateur, graine: number): Bassin
   verifierParametres(p);
   const tireur = new Tireur(graine);
   const grille = genererTerritoire(p, tireur);
-  const foncier = genererFoncier(grille, p, tireur);
-  const reseau = genererReseau(grille, foncier, p, tireur);
-  return { graine, grille, foncier, reseau };
+  const ilots = tracerLesIlots(grille, tireur);
+  rangerLesLisieres(grille, ilots, p.surfaceUniteHa.min, tireur);
+  const foncier = genererFoncier(grille, ilots, p, tireur);
+  const reseau = genererReseau(grille, foncier.massif, ilots, p, tireur);
+  return { graine, grille, ilots, foncier, reseau };
 }
 
 // État de départ de chaque unité, dans l'ordre des unités (D-0042, D-0188). Le hasard est
