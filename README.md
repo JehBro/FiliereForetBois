@@ -7,6 +7,7 @@ Jeu de gestion de la filière forêt-bois. Code sous licence GNU AGPL v3 (voir `
 | Dossier | Contenu |
 |---|---|
 | `noyau/` | Noyau de simulation, pur et déterministe : il ne lit ni l'heure, ni le réseau, ni l'aléa de la plateforme. Il tourne à l'identique sur le serveur et dans les navigateurs. |
+| `client/` | Client du navigateur. Pour l'instant : le contenu des vues, sans dessin. |
 | `tests/socle/`, `tests/foret/` | Tests écrits avant le code, repris du registre de spécification. On ne les modifie pas ; seul `src/branchement.ts` relie les tests au noyau. |
 | `REMONTEES.md` | Points de spécification à trancher, trouvés en construisant. |
 

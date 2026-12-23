@@ -34,6 +34,21 @@ export function emprunter(detteCentimes: number, montantCentimes: number, valeur
   return nouvelleDette;
 }
 
+// D-0256 : l'emprunt qui sert à acheter un actif est gagé sur lui : le plafond compte
+// l'actif acheté en plus de ceux déjà détenus.
+export function emprunterPourAcheter(
+  detteCentimes: Centimes,
+  montantCentimes: Centimes,
+  valeurActifsCentimes: Centimes,
+  prixDeLActifCentimes: Centimes,
+  plafondEmprunt: number,
+): Centimes {
+  if (!Number.isSafeInteger(prixDeLActifCentimes) || prixDeLActifCentimes <= 0) {
+    throw new RangeError(`prix de l'actif refusé : ${prixDeLActifCentimes}`);
+  }
+  return emprunter(detteCentimes, montantCentimes, valeurActifsCentimes + prixDeLActifCentimes, plafondEmprunt);
+}
+
 // L'ordre et la décote de saisie sont des PARAMÈTRES « à proposer » (D-0064).
 export function saisir(
   actifs: ActifSaisissable[],

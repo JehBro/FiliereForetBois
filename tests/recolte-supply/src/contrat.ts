@@ -385,6 +385,11 @@ export interface ModuleTransport {
   /** m³ par camion = (PTRA − tracteur − remorque) / masse volumique verte (R05-09). */
   chargeParCamionM3(camion: ParametresCamion, masseVolumiqueVerteKgParM3: number): number;
   coutDuVoyage(origine: number, destination: number, geographie: VueGeographie, parametres: ParametresCoutVoyage): Centimes;
+  /**
+   * D-0259 : voyage avec le camion du joueur : `part_variable_camion_propre` × le tarif transporteur (D-0242),
+   * conducteur compris ; achat, amortissement et entretien du camion comptés à part.
+   */
+  coutDuVoyageCamionPropre(origine: number, destination: number, geographie: VueGeographie, parametres: ParametresCoutVoyage, partVariable: number): Centimes;
   /** Nombre de camions disponibles ce jour de la semaine. */
   camionsDuJour(jourDeSemaine: number, flotte: ParametresFlotte): number;
   /** Place de dépôt où l'unité de gestion débarde (D-0192). */
@@ -537,4 +542,13 @@ export interface ModuleRecolte {
   chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
   /** P6 : coût de création par mètre linéaire, en euros : piste 15, route empierrée 50. */
   coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;
+
+  // D-0258 : une équipe = machines + salariés ; une équipe incomplète ne travaille pas.
+  /** Ce qui manque pour former l'équipe (vide si elle est complète). */
+  manquesDeLEquipe(type: TypeDEquipe, disponible: Partial<Record<MembreDEquipe, number>>): Partial<Record<MembreDEquipe, number>>;
+  /** Volume abattu par mois : `capacite_chantiers_mois` si l'équipe est complète, 0 sinon. */
+  capaciteMensuelle(type: TypeDEquipe, disponible: Partial<Record<MembreDEquipe, number>>): number;
 }
+
+export type TypeDEquipe = 'mecanisee' | 'manuelle' | 'cable' | 'cheval';
+export type MembreDEquipe = 'abatteuse' | 'porteur' | 'debusqueur' | 'cable_mat' | 'equipement_bucheron' | 'cheval' | 'salaries';

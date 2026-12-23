@@ -5,6 +5,8 @@
 // débardage jusqu'à la place de dépôt la plus proche. D-0155, R05-09 : charge
 // d'un camion selon son poids total autorisé. D-0037 C4 : priorité des enlèvements.
 
+import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+
 export interface ParametresCamion {
   ptraKg: number;
   masseTracteurKg: number;
@@ -70,6 +72,19 @@ export function coutDuVoyage(
   }
   const partDuKm = parametres.partParKmCentimes * palierKm + partParKmAuDelaCentimes * (distanceKm - palierKm);
   return parametres.partFixeCentimes + Math.round(partDuKm);
+}
+
+// D-0259 : avec son propre camion, le joueur ne paie que la part variable du tarif
+// (carburant, conducteur, route, péages). L'achat, l'amortissement et l'entretien du
+// camion sont comptés à part.
+export function coutDuVoyageCamionPropre(
+  origine: number,
+  destination: number,
+  geographie: VueGeographie,
+  parametres: ParametresCoutVoyage,
+  partVariable: number,
+): Centimes {
+  return appliquerTaux(coutDuVoyage(origine, destination, geographie, parametres), tauxEnDixMilliemes(partVariable));
 }
 
 // Le nombre de camions est entier et ne dépasse jamais la flotte.

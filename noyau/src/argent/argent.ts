@@ -8,6 +8,8 @@
 /** Un montant en centimes d'euro. Toujours un entier représentable exactement. */
 export type Centimes = number;
 
+const CENTIMES_PAR_EURO = 100; // constante : unité monétaire
+
 // Construit un montant.
 // On refuse au lieu d'arrondir : une fraction de centime signale une erreur
 // de calcul en amont, qu'un arrondi silencieux cacherait.
@@ -53,4 +55,9 @@ export function appliquerTaux(montant: Centimes, tauxEnDixMilliemesEntier: numbe
   const moitie = DIX_MILLIEMES / 2; // constante : la moitié d'un centime, en dix-millièmes
   if (produit < 0) return -appliquerTaux(-montant, tauxEnDixMilliemesEntier);
   return centimes(reste >= moitie ? partieEntiere + 1 : partieEntiere);
+}
+
+// Le fichier de paramètres donne les prix en euros ; le jeu compte en centimes entiers.
+export function depuisEuros(euros: number): Centimes {
+  return centimes(Math.round(euros * CENTIMES_PAR_EURO));
 }

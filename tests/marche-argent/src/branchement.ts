@@ -30,6 +30,7 @@ import * as forets from '../../../noyau/src/marche/forets';
 import * as assurance from '../../../noyau/src/economie/assurance';
 import * as gestion from '../../../noyau/src/economie/gestion';
 import * as actifs from '../../../noyau/src/economie/actifs';
+import { creerCatalogue } from '../../../noyau/src/economie/catalogue';
 import * as aides from '../../../noyau/src/etat/aides-et-cotisations';
 import * as debroussaillement from '../../../noyau/src/etat/debroussaillement';
 import * as protection from '../../../noyau/src/etat/forets-de-protection';
@@ -55,6 +56,7 @@ export const Economie: ModuleEconomie = {
   valeurDUnActif: valeur.valeurDUnActif,
   valeurNette: valeur.valeurNette,
   emprunter: dette.emprunter,
+  emprunterPourAcheter: dette.emprunterPourAcheter,
   saisir: dette.saisir,
   relancePossible: dette.relancePossible,
   jourDePaiement: dette.jourDePaiement,
@@ -85,6 +87,7 @@ export const Actifs: ModuleActifs = {
   entretienDeLaPeriode: actifs.entretienDeLaPeriode,
   ...actifs.creerAmortissement(actifs.dureesDepuis(PARAMETRES_DU_JEU)),
   ...actifs.creerEntretien(PARAMETRES_DU_JEU),
+  ...creerCatalogue(PARAMETRES_DU_JEU),
   valeurComptable: actifs.valeurComptable,
   entretienAvecLAge: actifs.entretienAvecLAge,
   prixDOccasion: actifs.prixDOccasion,

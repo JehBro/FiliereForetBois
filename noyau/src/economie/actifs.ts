@@ -3,7 +3,18 @@
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 
-export type CategorieDActif = 'camion' | 'ligne_scierie' | 'batiment' | 'desserte' | 'foret' | 'foncier';
+export type CategorieDActif =
+  | 'camion'
+  | 'ligne_scierie'
+  | 'batiment'
+  | 'desserte'
+  | 'machine_chantier'
+  | 'equipement_bucheron'
+  | 'cheval'
+  | 'sechoir'
+  | 'atelier'
+  | 'foret'
+  | 'foncier';
 
 // D-0234 A1 : durées d'amortissement par catégorie, en années (PARAMÈTRES) ;
 // les forêts et le foncier ne s'amortissent pas.
@@ -53,7 +64,8 @@ export function entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number
   return entretienDeBase + hausse;
 }
 
-export type CategorieEntretenue = Exclude<CategorieDActif, 'foret' | 'foncier'>;
+// D-0258 : le cheval n'est pas ici, son entretien est un montant fixe par an.
+export type CategorieEntretenue = Exclude<CategorieDActif, 'foret' | 'foncier' | 'cheval'>;
 
 // D-0246 P7 : entretien annuel en part du prix d'achat, lu dans entretien_par_actif.
 export function creerEntretien(parametres: Parametres) {
@@ -65,9 +77,24 @@ export function creerEntretien(parametres: Parametres) {
   };
 }
 
-// D-0234 A1 : durées lues dans duree_amortissement.
+// D-0234 A1, D-0258 : durées lues dans duree_amortissement et, pour les machines de
+// chantier et les équipements, dans duree_amortissement_equipements.
 export function dureesDepuis(parametres: Parametres): DureesDAmortissement {
-  const t = lireTable(parametres, 'duree_amortissement');
-  const lire = (c: CategorieEntretenue) => valeurDeLaTable(t, c, 'duree_amortissement');
-  return { camion: lire('camion'), ligne_scierie: lire('ligne_scierie'), batiment: lire('batiment'), desserte: lire('desserte') };
+  const lireDans = (nom: string) => {
+    const table = lireTable(parametres, nom);
+    return (categorie: string) => valeurDeLaTable(table, categorie, nom);
+  };
+  const base = lireDans('duree_amortissement');
+  const equipement = lireDans('duree_amortissement_equipements');
+  return {
+    camion: base('camion'),
+    ligne_scierie: base('ligne_scierie'),
+    batiment: base('batiment'),
+    desserte: base('desserte'),
+    machine_chantier: equipement('machine_chantier'),
+    equipement_bucheron: equipement('equipement_bucheron'),
+    cheval: equipement('cheval'),
+    sechoir: equipement('sechoir'),
+    atelier: equipement('atelier'),
+  };
 }

@@ -1,0 +1,16 @@
+{
+  "name": "foretbois-tests-interface",
+  "private": true,
+  "description": "Tests TDD de l’interface, indicatifs (lot T7, D-0185)",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "verifier-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

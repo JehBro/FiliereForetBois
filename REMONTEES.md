@@ -26,6 +26,15 @@ Options vues :
 - b) Le registre choisit une région de référence pour les statistiques (pas pour la carte : D-0039 tient, le bassin n'imite aucun lieu) et en tire 2 à 5 et 7, sourcés d'un coup (relief, occupation du sol, cadastre, scieries Agreste). Il fixe à part la taille (1), les placettes (6) et nomme les cibles (8). Pour 9 : soit les 18 % de PSG comptent ce qui est réellement géré (et non les obligations), soit les parts des archétypes ou le seuil changent ; soit la cible de 91 % porte sur les propriétaires de tout le pays et B5 la remplace par celle que donnent les archétypes.
 Recommandation du développeur, non décidée : b), parce qu'elle donne des valeurs sourcées et cohérentes entre elles en une seule décision. Pour 1, je propose de partir d'environ 20 000 ha de forêt (60 000 ha de territoire à 33,7 %), puis de mesurer le coût d'un jour de calcul au banc B2 avant de figer. Pour 6, je propose la même fenêtre que les analyses du registre (campagnes 2014 et suivantes, toute la France), déjà utilisée pour les lois de croissance. Pour 9, je recommande de garder les archétypes (ils pilotent le comportement des bots) et d'ajuster les deux cibles de B5 à ce qu'ils donnent, avec une loi de tirage des surfaces décroissante dans chaque fourchette, comme la réalité (beaucoup de très petites).
 
+### Remontée R-16 : pas de courbe de production totale pour la peupleraie
+Où : R03-05, D-0110, D-0095 (septième type), paramètre `courbe_production_totale` ; modules `croissance` et projection du volume (D-0265).
+Constat : la croissance par âge fait avancer la production totale P(t) (R03-06). Le fichier de paramètres 2026-12-23.9 donne cette courbe pour cinq types ; pour la peupleraie, le CADRAGE dit « non calée (trop peu de placettes revisitées) ». Sans elle, une peupleraie ne peut ni pousser ni être projetée : le code refuse, avec un message, au lieu d'inventer une courbe.
+Ce qui est bloqué : la croissance des peupleraies dans une partie, et la courbe de volume de leur panneau.
+Options vues :
+- a) Production totale égale à la courbe sur pied, comme pour le taillis (R03-05). Une peupleraie non éclaircie suit alors la courbe IGN jusqu'à la récolte ; une éclaircie serait une perte sèche.
+- b) Une courbe de production propre au peuplier, tirée d'une source à trouver. Plus juste si on éclaircit, mais il faut la source.
+Recommandation du développeur, non décidée : a), parce que l'itinéraire décidé est unique et sans éclaircie (plantation à grand écartement, entretien, récolte vers 20 à 25 ans, D-0095).
+
 ## Closes
 
 ### Remontée R-14 : quatre réglages du serveur absents du fichier de paramètres

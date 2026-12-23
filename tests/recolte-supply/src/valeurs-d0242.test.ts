@@ -73,3 +73,13 @@ describe('facteur de chaleur par groupe [D-0242 P4]', () => {
     expect(Stocks.facteurChaleurDuMois('chene_chataignier', 'pourriture', 4, P())).toBeCloseTo(0.4, 12);
   });
 });
+
+describe('voyage avec son propre camion [D-0259]', () => {
+  it('0,67 du tarif transporteur : 100 km → 0,67 × 630 € = 422,10 €', () => {
+    expect(Transport.coutDuVoyageCamionPropre(1, 2, A_100_KM, TARIF_D0242, 0.67)).toBe(42_210);
+  });
+
+  it('au-delà du palier aussi : 200 km → 0,67 × 1 035 € = 693,45 €', () => {
+    expect(Transport.coutDuVoyageCamionPropre(1, 2, A_200_KM, TARIF_D0242, 0.67)).toBe(69_345);
+  });
+});
