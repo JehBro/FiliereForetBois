@@ -44,14 +44,14 @@ export function msDepuisMoisAvant(maintenant: number, mois: number): number {
 }
 
 // Unités du fichier : le nom porte l'unité quand elle n'est pas le jour (D-0249).
-// duree_session, limite_liens_par_heure et delai_effacement manquent au fichier
-// (remontée R-14) : le serveur refuse de démarrer tant qu'ils n'y sont pas.
+// Réglages des comptes : D-0250 (remontée R-14).
 export function parametresComptes(env: Env): ParametresComptes {
   const p = parametresDuJeu(env);
   return {
     dureeValiditeLienMs: lireNombre(p, 'duree_validite_lien_min') * MS_PAR_MINUTE,
     dureeSessionMs: lireNombre(p, 'duree_session') * MS_PAR_JOUR,
     limiteLiensParHeure: lireNombre(p, 'limite_liens_par_heure'),
+    dureeBlocageMs: lireNombre(p, 'duree_blocage') * MS_PAR_MINUTE,
     delaiEffacementMs: lireNombre(p, 'delai_effacement') * MS_PAR_JOUR,
     versionConditions: env.VERSION_DES_CONDITIONS,
   };

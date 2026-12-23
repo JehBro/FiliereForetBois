@@ -12,7 +12,6 @@ import * as jardinage from '../../../noyau/src/foret/jardinage';
 import * as transition from '../../../noyau/src/foret/transition';
 import * as boisMort from '../../../noyau/src/foret/bois-mort';
 import { creerAleas, parametresAleasDepuis } from '../../../noyau/src/foret/aleas';
-import { sc3 } from '../../../noyau/src/scenarios/scenarios';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
@@ -22,14 +21,8 @@ export const Croissance: ModuleCroissance = { ...croissance, ...eclaircie, ...ja
 
 export const BoisMortModule: ModuleBoisMort = boisMort;
 
-// Valeurs du fichier de paramètres public ; deux valeurs décidées sans nom de paramètre
-// arrivent à part (voir parametresAleasDepuis).
-const aleas = creerAleas(
-  parametresAleasDepuis(PARAMETRES_DU_JEU, {
-    partDetruiteSansPreparation: sc3(0).partDetruiteSansPreparation, // D-0217 C3, reprise par D-0241 R3
-    facteurRegenerationNaturelle: 0.5, // D-0239 G1
-  }),
-);
+// Valeurs du fichier de paramètres public.
+const aleas = creerAleas(parametresAleasDepuis(PARAMETRES_DU_JEU));
 const CENTIMES_PAR_EURO = 100;
 
 export const Aleas: ModuleAleas = {

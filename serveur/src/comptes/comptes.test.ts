@@ -17,6 +17,16 @@ function inscrit(email = 'jeanne@exemple.fr', pseudonyme = 'Jeanne') {
 }
 
 describe('comptes : cas limites', () => {
+  it('la limite de liens atteinte bloque les demandes pendant duree_blocage, puis elles reprennent (U-0017, D-0250)', () => {
+    const avecBlocage = { ...P, dureeBlocageMs: 90 * MINUTE };
+    let { etat } = inscrit();
+    for (const t of [10, 11, 12]) etat = comptes.demanderLien(etat, 'jeanne@exemple.fr', t * MINUTE, avecBlocage).etat;
+    // À 80 min, l'heure glissante n'a plus que 0 lien, mais le blocage court jusqu'à 12 + 90 = 102 min.
+    expect(comptes.demanderLien(etat, 'jeanne@exemple.fr', 80 * MINUTE, avecBlocage).envois).toEqual([]);
+    expect(comptes.demanderLien(etat, 'jeanne@exemple.fr', 80 * MINUTE, P).envois).toHaveLength(1);
+    expect(comptes.demanderLien(etat, 'jeanne@exemple.fr', 103 * MINUTE, avecBlocage).envois).toHaveLength(1);
+  });
+
   it('l\'adresse est rangée sans espaces ni majuscules, et une adresse mal formée est refusée', () => {
     const r = comptes.inscrire(comptes.etatVide(), ' Jeanne@Exemple.FR ', 'Jeanne', true, 0, P);
     expect(r.envois[0].a).toBe('jeanne@exemple.fr');

@@ -37,6 +37,8 @@ import * as rejouerLePasse from '../../../noyau/src/bancs/rejouer-le-passe';
 import * as joueursScriptes from '../../../noyau/src/bancs/joueurs-scriptes';
 import * as bancB4 from '../../../noyau/src/bancs/banc-b4';
 import * as scenarios from '../../../noyau/src/scenarios/scenarios';
+import { lireNombre } from '../../../noyau/src/parametres';
+import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 import * as boisBrule from '../../../noyau/src/supply/bois-brule';
 import * as departs from '../../../noyau/src/bots/departs';
 import * as marcheDesForets from '../../../noyau/src/bots/marche-des-forets';
@@ -56,7 +58,10 @@ export const RejouerLePasse: ModuleRejouerLePasse = rejouerLePasse;
 export const JoueursScriptes: ModuleJoueursScriptes = joueursScriptes;
 export const BancB4: ModuleBancB4 = bancB4;
 export const Decider: ModuleDecider = decider;
-export const Scenarios: ModuleScenarios = scenarios;
+export const Scenarios: ModuleScenarios = {
+  ...scenarios,
+  sc3: (surfaceJoueurHa) => scenarios.sc3(surfaceJoueurHa, lireNombre(PARAMETRES_DU_JEU, 'part_detruite_sans_preparation')),
+};
 export const BoisBrule: ModuleBoisBrule = boisBrule;
 export const Departs: ModuleDeparts = departs;
 export const MarcheDesForetsBot: ModuleMarcheDesForetsBot = marcheDesForets;

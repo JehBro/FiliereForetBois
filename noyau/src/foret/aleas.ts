@@ -50,10 +50,10 @@ export interface ParametresAleas {
   facteurs: { lande: number; debroussaille: number; eclairciRecemment: number }; // facteurs_inflammabilite
   chanceDArret: Record<Coupure, number>; // chance_arret_feu
   facteurMassifEquipe: number; // facteur_massif_equipe_dfci
-  partDetruiteSansPreparation: number; // D-0241 R3 : repère des Corbières (D-0217 C3)
+  partDetruiteSansPreparation: number; // part_detruite_sans_preparation (D-0217 C3, D-0241 R3, D-0250 P4)
   tauxAbroutissement: Record<Pression, number>; // taux_abroutissement
   appetence: Record<string, number>; // appetence
-  facteurRegenerationNaturelle: number; // D-0239 G1
+  facteurRegenerationNaturelle: number; // facteur_abroutissement_regeneration_naturelle (D-0239 G1, D-0250 P4)
   amendeDebroussaillementParM2Centimes: number; // amende_old_m2
   cloture: PaliersDeSurface; // cout_cloture_gibier
   protectionsIndividuelles: PaliersDeSurface; // cout_protection_individuelle
@@ -331,13 +331,8 @@ function tableAuxClesDuJeu(table: Record<string, number>): Record<string, number
   return Object.fromEntries(Object.entries(table).map(([cle, valeur]) => [cleDuJeu(cle), valeur]));
 }
 
-// Valeurs lues dans le fichier de paramètres. Deux valeurs décidées n'y ont pas de
-// nom et arrivent à part : la part détruite sans préparation (D-0217 C3, reprise par
-// D-0241 R3) et le facteur de la régénération naturelle (D-0239 G1).
-export function parametresAleasDepuis(
-  parametres: Parametres,
-  horsFichier: { partDetruiteSansPreparation: number; facteurRegenerationNaturelle: number },
-): ParametresAleas {
+// Valeurs lues dans le fichier de paramètres.
+export function parametresAleasDepuis(parametres: Parametres): ParametresAleas {
   const sol = lireTable(parametres, 'facteur_sol');
   const hauteur = lireTable(parametres, 'part_abattue');
   const seuils = lireTable(parametres, 'seuil_hauteur_tempete_m');
@@ -371,10 +366,10 @@ export function parametresAleasDepuis(
     },
     chanceDArret: tableAuxClesDuJeu(lireTable(parametres, 'chance_arret_feu')) as Record<Coupure, number>,
     facteurMassifEquipe: lireNombre(parametres, 'facteur_massif_equipe_dfci'),
-    partDetruiteSansPreparation: horsFichier.partDetruiteSansPreparation,
+    partDetruiteSansPreparation: lireNombre(parametres, 'part_detruite_sans_preparation'),
     tauxAbroutissement: lireTable(parametres, 'taux_abroutissement') as Record<Pression, number>,
     appetence: lireTableParEssence(parametres, 'appetence'),
-    facteurRegenerationNaturelle: horsFichier.facteurRegenerationNaturelle,
+    facteurRegenerationNaturelle: lireNombre(parametres, 'facteur_abroutissement_regeneration_naturelle'),
     amendeDebroussaillementParM2Centimes: lireNombre(parametres, 'amende_old_m2') * CENTIMES_PAR_EURO,
     cloture: paliersEnCentimes(parametres, 'cout_cloture_gibier'),
     protectionsIndividuelles: paliersEnCentimes(parametres, 'cout_protection_individuelle'),
