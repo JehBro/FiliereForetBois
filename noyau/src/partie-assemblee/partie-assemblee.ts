@@ -19,7 +19,10 @@ import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
+import { creerVueDesParcelles } from './vue-des-parcelles';
 import { creerStocks, type EtatDesStocks } from './stocks-et-transport';
+
+export type { VueDeParcelle } from './vue-des-parcelles';
 
 export interface BassinDeLaPartie {
   paquet: PaquetDeBassin;
@@ -71,6 +74,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   return {
     monde,
     modules: () => modules,
+    vueDeLaParcelle: creerVueDesParcelles(monde, parametres),
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
     // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.

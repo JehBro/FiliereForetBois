@@ -207,6 +207,14 @@ export class Bassin {
     return [...Object.entries(LEGENDES[calque]).filter(([cle]) => presentes.has(cle)).map(([, entree]) => entree), ...occupations];
   }
 
+  nomDuType(type: string): string {
+    return TYPES[type].libelle;
+  }
+
+  nomDeLaDesserte(desserte: string): string {
+    return DESSERTES[desserte].libelle;
+  }
+
   // D-0264 point 5. La valeur et les alertes viendront de la vue de la partie.
   infoBulle(unite: number): string[] {
     const u = this.fond.unites[unite];

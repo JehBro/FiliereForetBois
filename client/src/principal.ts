@@ -6,6 +6,7 @@ import { element } from './dessin/elements';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
+import type { VueDeParcelle } from './vues/fiche-de-parcelle';
 import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
 
 const page = document.getElementById('jeu')!;
@@ -68,7 +69,8 @@ async function afficherLeBassin(): Promise<void> {
   const bassin = new Bassin(fond, new Set());
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
   const { afficherCarte } = await import('./dessin/carte');
-  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) });
+  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) }, async (unites) =>
+    (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles);
 }
 
 function avis(titre: string, texte: string): void {

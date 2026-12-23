@@ -41,6 +41,7 @@ export interface UniteRetiree {
 export interface Vente {
   jour: number;
   lot: number;
+  unite: number;
   vendeur: string;
   acheteur: string;
   prix: Centimes;
@@ -114,7 +115,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return {
       ...etat,
       lots: etat.lots.filter((l) => l.id !== id),
-      ventes: [...etat.ventes, { jour: contexte.jourDeJeu, lot: id, vendeur: lot.vendeur, acheteur, prix }],
+      ventes: [...etat.ventes, { jour: contexte.jourDeJeu, lot: id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix }],
       cotations: [...etat.cotations, ...cotations],
       prochaineCotation: etat.prochaineCotation + cotations.length,
     };

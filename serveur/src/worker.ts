@@ -16,6 +16,7 @@ import type { CategorieRetour, Cible, Image, Localisation } from './retours/reto
 export { Comptes, Partie };
 
 const MS_PAR_SECONDE = 1_000; // constante : unité de temps
+const PARCELLES_PAR_DEMANDE = 200; // constante : borne technique d'une sélection sur la carte
 const COOKIE_DE_SESSION = 'session';
 const SORTES_DE_DIFFICULTE: SorteDeDifficulte[] = ['ecran_abandonne', 'action_annulee', 'aide_ouverte', 'refus_repete'];
 
@@ -96,6 +97,14 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
   }
   if (methode === 'GET' && chemin === '/api/partie') {
     const vue = await partieDu(env, compte).avancer(compte);
+    return vue === null ? departAChoisir() : json(vue);
+  }
+  // V2 : /api/parcelles?unites=12,57
+  if (methode === 'GET' && chemin === '/api/parcelles') {
+    const unites = new URL(requete.url).searchParams.get('unites')?.split(',').map(Number) ?? [];
+    const lisible = unites.length > 0 && unites.length <= PARCELLES_PAR_DEMANDE && unites.every((u) => Number.isSafeInteger(u) && u >= 0);
+    if (!lisible) return json({ erreur: 'parcelles_illisibles' }, 400);
+    const vue = await partieDu(env, compte).parcelles(unites);
     return vue === null ? departAChoisir() : json(vue);
   }
   if (methode === 'POST' && chemin === '/api/partie/commandes') {

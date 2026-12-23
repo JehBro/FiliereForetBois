@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { creerHorloge, dateCible, noterRequete, type CommandeDeVitesse, type Horloge } from '../../../noyau/src/horloge/horloge';
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
-import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import { assemblerLaPartie, type BassinDeLaPartie, type VueDeParcelle } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
@@ -49,6 +49,8 @@ interface PartieOuverte {
   entete: Entete;
   partie: PartieDeJeu<EtatPartie>;
   noyau: Noyau<EtatPartie, VueDuJoueur>;
+  vueDeLaParcelle(etat: EtatPartie, unite: number): VueDeParcelle;
+  nombreDeParcelles(): number;
 }
 
 const CLE_ENTETE = 'partie';
@@ -86,7 +88,7 @@ export class Partie extends DurableObject<Env> {
     const [assemblee, etat] = await Promise.all([this.assembler(entete.depart.region, parametres), lireLeCasier<EtatPartie>(this.ctx.storage, entete.etat)]);
     const { jourCalcule, journal } = entete;
     const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule, journal, photos: [], essai: false };
-    this.ouverte = { entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres) };
+    this.ouverte = { entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres), vueDeLaParcelle: assemblee.vueDeLaParcelle, nombreDeParcelles: () => assemblee.monde().unites.length };
     return this.ouverte;
   }
 
@@ -125,7 +127,7 @@ export class Partie extends DurableObject<Env> {
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false };
       const entete: Entete = { depart, arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], etat: { nom: '', morceaux: 0 }, photos: [] };
-      await this.ranger({ entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres) });
+      await this.ranger({ entete, partie, noyau: noyauDuJeu(assemblee.modules(), parametres), vueDeLaParcelle: assemblee.vueDeLaParcelle, nombreDeParcelles: () => assemblee.monde().unites.length });
       return true;
     });
   }
@@ -184,6 +186,18 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
+  // V2 : ce que le joueur peut savoir de ces parcelles, à la date déjà calculée.
+  parcelles(unites: number[]): Promise<{ parcelles: (Omit<VueDeParcelle, 'ventes'> & { ventes: DateDuJoueur[] })[] } | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const parametres = parametresDuJeu(this.env);
+      if (unites.some((unite) => unite >= ouverte.nombreDeParcelles())) return { parcelles: [] };
+      const vues = unites.map((unite) => ouverte.vueDeLaParcelle(ouverte.partie.etat, unite));
+      return { parcelles: vues.map((v) => ({ ...v, ventes: v.ventes.map(({ jour }) => dateDuJoueur(jour, parametres)) })) };
+    });
+  }
+
   // La commande s'applique au prochain jour calculé : le passé ne se réécrit pas (D-0140).
   // Un refus entre au journal avec son motif (R6). Rend false si la partie n'a pas commencé.
   commander(acteur: string, contenu: unknown): Promise<boolean> {
@@ -228,8 +242,9 @@ export class Partie extends DurableObject<Env> {
   }
 }
 
-// L'année des bots ne compte pas dans le calendrier montré au joueur.
+type DateDuJoueur = ReturnType<typeof dateDuJoueur>;
+
+// L'année des bots seuls est « l'année 0 » : le joueur arrive pendant l'année 1.
 function dateDuJoueur(jour: number, parametres: Parametres) {
-  const depuisSonArrivee = Math.max(0, jour - JOURS_AVANT_LE_JOUEUR);
-  return { annee: anneeAffichee(depuisSonArrivee, parametres), ...positionDansLAnnee(jour) };
+  return { annee: anneeAffichee(jour, parametres) - 1, ...positionDansLAnnee(jour) };
 }

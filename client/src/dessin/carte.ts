@@ -9,7 +9,9 @@ import fleche from 'lucide-static/icons/navigation.svg';
 import toutVoir from 'lucide-static/icons/maximize.svg';
 import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
 import { longueurDeLEchelle } from '../vues/carte';
+import type { VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { dessin, element } from './elements';
+import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -21,6 +23,7 @@ const ECHELLE_MAX_PX = 110;
 // Le bassin n'atteint pas les coins de sa fenêtre : la mini-carte la montre recadrée.
 const CADRAGE_DE_LA_MINI_CARTE = 0.76;
 const MINI_CARTE = { largeurPx: 208, pasCellules: 4 };
+const PARCELLES_DETAILLEES_MAX = 200; // au-delà, seules les surfaces s'additionnent
 const ETIQUETTE_PX = { largeur: 110, hauteur: 34 }; // en dessous, deux étiquettes se recouvrent
 
 interface Pixel {
@@ -28,7 +31,7 @@ interface Pixel {
   py: number;
 }
 
-export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region: string; date: string }): void {
+export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region: string; date: string }, lireParcelles: (unites: number[]) => Promise<VueDeParcelle[]>): void {
   let selection = new Set<number>();
 
   const toile = element('canvas', {
@@ -225,7 +228,20 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
       choisir(new Set());
       toile.focus();
     });
+    const attendue = selection;
     panneau.replaceChildren(fermer, ...contenuDuPanneau());
+    if (selection.size > PARCELLES_DETAILLEES_MAX) return;
+    // Le détail vient du serveur ; une autre parcelle a pu être choisie entre-temps.
+    void lireParcelles([...selection]).then(
+      (parcelles) => {
+        if (selection !== attendue) return;
+        const [parcelle] = parcelles;
+        panneau.replaceChildren(fermer, ...(parcelles.length === 1 ? ficheDeParcelle(parcelle, bassin) : [...contenuDuPanneau(), ...ficheDeSelection(parcelles)]));
+      },
+      () => {
+        if (selection === attendue) panneau.append(element('p', { class: 'message' }, 'Le détail n’a pas pu être chargé. Cliquez de nouveau sur la parcelle.'));
+      },
+    );
   }
 
   function contenuDuPanneau(): HTMLElement[] {

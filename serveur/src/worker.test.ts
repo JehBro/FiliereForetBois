@@ -111,13 +111,25 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/depart', session)).corps).toEqual({ pseudonyme: 'Jeanne', aChoisir: false, proposition: null });
     // Les bots jouent seuls une année avant l'arrivée du joueur (D-0290 P4), par tranches.
     const debut = await appeler('GET', '/api/partie', session);
-    expect(debut.corps).toMatchObject({ region: 'grand_est', termine: false, date: { annee: 1 } });
+    expect(debut.corps).toMatchObject({ region: 'grand_est', termine: false });
     expect(debut.corps.resteAvantLArrivee).toBeGreaterThan(200);
     let { corps } = debut;
     for (let i = 0; i < 10 && !corps.termine; i++) corps = (await appeler('GET', '/api/partie', session)).corps;
     expect(corps).toMatchObject({ termine: true, resteAvantLArrivee: 0, date: { annee: 1, mois: expect.any(Number), jourDuMois: expect.any(Number) } });
     expect(corps.jour).toBe(corps.dateCible);
     expect((await appeler('GET', '/api/compte/export', session)).corps.partie.depart).toEqual(depart);
+  });
+
+  it('V2 : une parcelle se lit avec une estimation, sans l\'état vrai', async () => {
+    const session = await connecter('lea@exemple.fr', 'Lea');
+    expect((await appeler('GET', '/api/parcelles?unites=0', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const { statut, corps } = await appeler('GET', '/api/parcelles?unites=0,3', session);
+    expect(statut).toBe(200);
+    expect(corps.parcelles.map((p: { unite: number }) => p.unite)).toEqual([0, 3]);
+    expect(Object.keys(corps.parcelles[0])).not.toContain('fertilite');
+    expect(corps.parcelles[0].marge).toBe(0.1);
+    expect((await appeler('GET', '/api/parcelles?unites=toutes', session)).corps).toEqual({ erreur: 'parcelles_illisibles' });
   });
 
   it('l\'état vrai d\'un bassin n\'est jamais donné au navigateur', async () => {

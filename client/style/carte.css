@@ -197,7 +197,7 @@
   position: absolute;
   top: 1rem;
   right: 1rem;
-  width: 20rem;
+  width: 24rem;
   max-height: calc(100% - 2rem);
   overflow: auto;
   padding: 1rem;
@@ -256,6 +256,15 @@
 
 .carte-zoom button:focus-visible {
   outline-offset: -3px;
+}
+
+/* Le panneau descend jusqu'en bas : ce qui est à sa place se range à sa gauche. */
+.carte-panneau:not([hidden]) ~ .carte-zoom {
+  right: 26rem;
+}
+
+.carte-panneau:not([hidden]) ~ .carte-orientation {
+  right: 30rem;
 }
 
 /* Nord, échelle et mini-carte, à côté des boutons de zoom. */
