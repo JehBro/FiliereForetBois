@@ -18,6 +18,21 @@ Options vues :
 - b) Chercher une source : communes et surfaces bâties de l'INSEE ou de l'IGN pour 1, l'inventaire forestier pour 2 et 3 (distance de débardage par placette). Plus juste, mais plus long.
 Recommandation du développeur, non décidée : a) pour démarrer T9, puis b) si les bassins paraissent peu crédibles à la carte.
 
+### Remontée R-18 : ce qui manque pour lancer une partie sur l'état de départ réel
+Où : D-0042, D-0124, D-0176 (I-0036 §3), D-0188, D-0230 T3, D-0079 (I-0015) ; `outils/preparation-scenario/src/etat-de-depart.ts` ; lot T9.
+Constat : l'état de départ de chaque unité se tire maintenant dans les lois IGN de son type et de sa région (âge, volume, diamètres, essences, hauteur, sol, terrain). Quatre points bloquent son usage dans une partie :
+1. **Le plafond du volume sur pied tue une partie de la forêt le premier mois.** Le plafond (courbe × `facteur_densite_max`, D-0124) est calé sur le quartile supérieur des placettes : environ un quart des peuplements réels est donc au-dessus par construction. Mesuré sur 4 000 tirages par type et par région : 22 à 32 % des unités régulières dépassent, et 10 à 14 % du bois du bassin mourrait au premier pas mensuel. Pour un bassin de 100 000 ha, c'est de l'ordre de 1,5 à 3,3 millions de m³, contre une récolte d'environ 100 000 à 360 000 m³ par an.
+2. **La fertilité n'a pas de formule.** I-0036 décide l'indice (hauteur dominante à âge donné, 1 = médiane du type), pas sa conversion en multiplicateur de croissance. Mesuré sur 33 700 placettes : l'accroissement en volume varie comme l'indice à la puissance 1,1 à 2,4 selon le type (1,6 à 1,9 pour les futaies régulières), avec une forte dispersion (l'indice explique 21 à 47 % des écarts).
+3. **Le facteur sol de la tempête n'a pas de seuil.** D-0230 cite les relevés IGN PROF2, PGLEY et PPSEUDO, sans dire à partir de quelle profondeur un sol est « superficiel » ou « engorgé ».
+4. **La classe d'exploitabilité n'a pas de seuils** (I-0015 : facile, moyenne, difficile, très difficile, depuis la distance de débardage, la pente, la portance, l'aspérité et l'itinéraire).
+Ce qui est bloqué : la partie assemblée (T9) pour 1 et 2 ; la tempête sur un vrai bassin pour 3 ; le coût et le mode d'exploitation par unité pour 4.
+Options vues :
+- Point 1. a) Plafond propre à l'unité, multiplié par sa fertilité, et au moins égal à son volume de départ : une belle forêt reste belle et meurt peu à peu par la mortalité de fond. b) L'excédent meurt sur plusieurs années au lieu d'un mois : le plafond reste commun, mais les plus beaux peuplements fondent lentement. c) Rogner le volume au tirage : simple, mais on perd les forêts denses que l'inventaire observe.
+- Point 2. a) Multiplicateur = indice à la puissance mesurée pour le type. b) Multiplicateur = indice : plus simple, écarts de croissance plus faibles que dans l’inventaire.
+- Point 3. a) Superficiel sous 35 cm, engorgé si une trace apparaît avant 50 cm (sans source). b) Chercher une source pédologique.
+- Point 4. a) Seuils sans source, à régler ensuite. b) Reprendre la définition de l'IGN, si elle est lisible.
+Recommandation du développeur, non décidée : 1a, parce que c'est la seule option qui garde l'état réel voulu par D-0042 ; 2a, parce que la valeur vient de l'inventaire ; 3b et 4b, avec a) en attendant.
+
 ## Closes
 
 ### Remontée R-16 : pas de courbe de production totale pour la peupleraie
