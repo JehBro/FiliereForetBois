@@ -19,6 +19,18 @@ function territoire(region: string) {
 describe('le territoire', () => {
   const { p, g } = territoire('nouvelle_aquitaine');
 
+  it('le bassin est d\'un seul tenant, à la surface demandée, et ne touche pas les bords de sa fenêtre', () => {
+    const { tailles } = composantes(g, (i) => g.occupation[i] !== 'hors_bassin');
+    expect(tailles).toEqual([p.largeurCellules * p.hauteurCellules]);
+    const auBord = g.occupation.filter((o, i) => o !== 'hors_bassin' && [0, g.largeur - 1].some((b) => i % g.largeur === b || Math.floor(i / g.largeur) === b));
+    expect(auBord).toEqual([]);
+  });
+
+  it('le paysage continue sans couture autour du bassin', () => {
+    for (const i of [0, g.largeur - 1, 5000]) expect(g.alentours.altitudeEn(i % g.largeur, Math.floor(i / g.largeur))).toBe(g.altitudesM[i]);
+    expect(g.alentours.altitudeEn(-g.alentours.margeCellules, 10)).toBeGreaterThanOrEqual(0);
+  });
+
   it('la pente médiane d\'une région de plaine reste sous 15 % (D-0281)', () => {
     const pentes: number[] = [];
     for (let i = 0; i + g.largeur < g.altitudesM.length; i++) {
@@ -35,7 +47,7 @@ describe('le territoire', () => {
 
   it('la surface boisée est exacte et les clairières minuscules sont rares', () => {
     const foret = g.occupation.filter((o) => o === 'foret').length;
-    expect(Math.abs(foret - p.partsDesOccupations.foret * g.occupation.length)).toBeLessThan(5);
+    expect(Math.abs(foret - p.partsDesOccupations.foret * p.largeurCellules * p.hauteurCellules)).toBeLessThan(5);
     const { tailles } = composantes(g, (i) => g.occupation[i] !== 'foret');
     expect(tailles.filter((t) => t < cellulesPourHa(g, 1)).length).toBeLessThan(10);
   });

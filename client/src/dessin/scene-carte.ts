@@ -18,14 +18,16 @@ const SEUILS = { bassinAuDelaDe: 20_000, massifAuDelaDe: 1_800 };
 const LARGEUR_VUE_MIN_M = 500;
 // Le relief est à sa vraie hauteur ; seul l'ombrage est renforcé, comme sur une carte.
 const RENFORT_DE_L_OMBRAGE = 2;
-const EPAISSEUR_DU_SOCLE_M = 600;
+// Le bord du monde dessiné reste toujours plus loin que l'écran, hauteurs comprises.
+const RESERVE_AU_BORD_M = 2_500;
+const GLISSEMENT_MIN_M = 4_000; // de quoi décaler le bassin entier à côté du panneau
+const VOILE_DES_ALENTOURS = 0.45;
 const DIRECTION_DE_LA_CAMERA = new THREE.Vector3(-1, 1.05, 1).normalize();
 const RECUL_DE_LA_CAMERA_M = 200_000;
 const PAS_DES_ROUTES_M = 150; // une route est découpée pour suivre le relief
 
 const MARGE_DES_ARBRES_PX = 160;
 
-const COULEUR_DU_SOCLE = '#c9bba0';
 const ROUTES: { sorte: string; calque: Calque; couleur: string; epaisseur: number }[] = [
   { sorte: 'piste', calque: 'pistes', couleur: '#a07c4f', epaisseur: 1.2 },
   { sorte: 'route_forestiere', calque: 'routes_forestieres', couleur: '#fff8e6', epaisseur: 2 },
@@ -42,6 +44,7 @@ export class SceneDeLaCarte {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera();
   private readonly texture: THREE.DataTexture;
+  private readonly alentours: THREE.DataTexture;
   private readonly sol: ReglagesDuSol;
   private readonly foret: ForetDessinee;
   private readonly parCalque = new Map<Calque, THREE.Object3D[]>();
@@ -71,20 +74,28 @@ export class SceneDeLaCarte {
     soleil.position.set(0.7, 1, 0.5);
     this.scene.add(soleil);
 
-    const { largeur, hauteur } = bassin.fond;
+    const { largeur, hauteur, relief, alentours } = bassin.fond;
     this.texture = new THREE.DataTexture(new Uint8Array(largeur * hauteur * 4), largeur, hauteur);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.magFilter = THREE.NearestFilter;
     this.texture.minFilter = THREE.LinearMipmapLinearFilter;
     this.texture.generateMipmaps = true;
+    this.alentours = new THREE.DataTexture(new Uint8Array(alentours.largeur * alentours.hauteur * 4), alentours.largeur, alentours.hauteur);
+    this.alentours.colorSpace = THREE.SRGBColorSpace;
     this.sol = {
-      identites: { value: textureDesIdentites(bassin.identites, largeur, hauteur) },
+      identites: { value: textureDesIdentites(bassin.identites, (c) => !bassin.estHorsDuBassin(c), largeur, hauteur) },
       altitudes: { value: textureDesAltitudes(bassin.fond.relief.altitudesM, bassin.fond.relief.largeur, bassin.fond.relief.hauteur) },
       taille: { value: new THREE.Vector2(largeur, hauteur) },
+      alentours: { value: this.alentours },
+      origineDesAlentours: { value: alentours.origineCellules },
+      pasDesAlentours: { value: alentours.pasCellules },
+      origineDuRelief: { value: relief.origineCellules },
+      pasDuRelief: { value: relief.pasCellules },
+      voile: { value: 0 },
       limites: { value: 0 },
       equidistance: { value: 1 },
     };
-    this.scene.add(this.terrain(), this.socle());
+    this.scene.add(this.terrain());
 
     for (const { sorte, calque, couleur, epaisseur } of ROUTES) this.ajouterDesTraits(calque, this.decouper(bassin.fond.routes[sorte] ?? []), couleur, epaisseur);
     // D-0264 point 4 : mes parcelles se reconnaissent à leur contour épais.
@@ -109,13 +120,15 @@ export class SceneDeLaCarte {
   private terrain(): THREE.Mesh {
     const { relief, pasM } = this.bassin.fond;
     const pas = relief.pasCellules * pasM;
+    const origine = relief.origineCellules * pasM;
     const positions: number[] = [];
     const uv: number[] = [];
     const triangles: number[] = [];
     for (let j = 0; j < relief.hauteur; j++) {
       for (let i = 0; i < relief.largeur; i++) {
-        positions.push(i * pas, relief.altitudesM[j * relief.largeur + i], j * pas);
-        uv.push((i * pas) / this.bassin.largeurM, (j * pas) / this.bassin.hauteurM);
+        const [x, z] = [origine + i * pas, origine + j * pas];
+        positions.push(x, relief.altitudesM[j * relief.largeur + i], z);
+        uv.push(x / this.bassin.largeurM, z / this.bassin.hauteurM); // 0 à 1 dans la fenêtre du bassin
         if (i + 1 === relief.largeur || j + 1 === relief.hauteur) continue;
         const a = j * relief.largeur + i;
         const b = a + relief.largeur;
@@ -136,27 +149,6 @@ export class SceneDeLaCarte {
       normales.setXYZ(k, normale.x, normale.y, normale.z);
     }
     return new THREE.Mesh(geometrie, matiereDuSol(this.texture, this.sol));
-  }
-
-  // Les flancs de la maquette, sur les deux côtés tournés vers le joueur.
-  private socle(): THREE.Mesh {
-    const { relief, pasM } = this.bassin.fond;
-    const pas = relief.pasCellules * pasM;
-    const { largeur, hauteur } = relief;
-    const bas = Math.min(...relief.altitudesM) - EPAISSEUR_DU_SOCLE_M;
-    const sommets: number[] = [];
-    const flanc = (i1: number, j1: number, i2: number, j2: number) => {
-      const haut = (i: number, j: number) => relief.altitudesM[j * largeur + i];
-      const [a, b] = [[i1 * pas, j1 * pas], [i2 * pas, j2 * pas]];
-      sommets.push(a[0], haut(i1, j1), a[1], a[0], bas, a[1], b[0], haut(i2, j2), b[1]);
-      sommets.push(b[0], haut(i2, j2), b[1], a[0], bas, a[1], b[0], bas, b[1]);
-    };
-    for (let i = 0; i + 1 < largeur; i++) flanc(i, hauteur - 1, i + 1, hauteur - 1);
-    for (let j = 0; j + 1 < hauteur; j++) flanc(0, j, 0, j + 1);
-    const geometrie = new THREE.BufferGeometry();
-    geometrie.setAttribute('position', new THREE.Float32BufferAttribute(sommets, 3));
-    geometrie.computeVertexNormals();
-    return new THREE.Mesh(geometrie, new THREE.MeshLambertMaterial({ color: COULEUR_DU_SOCLE, side: THREE.DoubleSide }));
   }
 
   private ajouterAuCalque(calque: Calque, objet: THREE.Object3D): void {
@@ -208,8 +200,21 @@ export class SceneDeLaCarte {
 
   // ------------------------------------------------------------ vue
 
+  private demiCoteDuMondeM(): number {
+    const { fond, largeurM, hauteurM } = this.bassin;
+    return Math.min(largeurM, hauteurM) / 2 - fond.relief.origineCellules * fond.pasM;
+  }
+
+  // Profondeur de terrain couverte par l'écran, pour un mètre en largeur.
+  private profondeurParLargeur(): number {
+    const { clientWidth, clientHeight } = this.toile;
+    return (clientWidth === 0 ? 1 : clientHeight / clientWidth) / DIRECTION_DE_LA_CAMERA.y;
+  }
+
+  // L'écran est un rectangle tourné de 45 degrés sur le terrain : le plus large qui tienne
+  // dans le monde dessiné, pour n'en montrer jamais le bord.
   private largeurVueMaxM(): number {
-    return (this.bassin.largeurM + this.bassin.hauteurM) * 0.95;
+    return (2 * Math.SQRT2 * (this.demiCoteDuMondeM() - RESERVE_AU_BORD_M - GLISSEMENT_MIN_M)) / (1 + this.profondeurParLargeur());
   }
 
   equidistance(): number {
@@ -229,6 +234,7 @@ export class SceneDeLaCarte {
     if (clientWidth === 0 || clientHeight === 0) return;
     this.rendu.setSize(clientWidth, clientHeight, false);
     this.plantee = null;
+    this.centrer(this.centre); // la forme de l'écran change ce qu'on peut montrer
     for (const trait of this.traits) trait.resolution.set(clientWidth, clientHeight);
     this.demanderUneImage();
   }
@@ -298,8 +304,12 @@ export class SceneDeLaCarte {
   }
 
   centrer(p: Point, largeurVueM = this.largeurVueM): void {
-    this.centre = { x: borner(p.x, 0, this.bassin.largeurM), y: borner(p.y, 0, this.bassin.hauteurM) };
     this.largeurVueM = borner(largeurVueM, LARGEUR_VUE_MIN_M, this.largeurVueMaxM());
+    const { largeurM, hauteurM } = this.bassin;
+    const demiEcranM = (this.largeurVueM * (1 + this.profondeurParLargeur())) / (2 * Math.SQRT2);
+    const libreM = this.demiCoteDuMondeM() - RESERVE_AU_BORD_M - demiEcranM;
+    const [ecartX, ecartY] = [Math.min(libreM, largeurM / 2), Math.min(libreM, hauteurM / 2)];
+    this.centre = { x: borner(p.x, largeurM / 2 - ecartX, largeurM / 2 + ecartX), y: borner(p.y, hauteurM / 2 - ecartY, hauteurM / 2 + ecartY) };
     this.demanderUneImage();
   }
 
@@ -386,6 +396,7 @@ export class SceneDeLaCarte {
     this.parCalque.forEach((objets, calque) => objets.forEach((o) => (o.visible = visibles.has(calque))));
 
     this.sol.limites.value = visibles.has('unites_de_gestion') ? 0.75 : 0;
+    this.sol.voile.value = niveau === 'bassin' ? 0 : VOILE_DES_ALENTOURS;
     this.sol.equidistance.value = this.equidistance();
 
     this.foret.groupe.visible = visibles.has('arbres');
@@ -421,16 +432,20 @@ export class SceneDeLaCarte {
 
   private peindre(niveau: NiveauDeZoom): void {
     this.niveauPeint = niveau;
-    const octets = this.texture.image.data as Uint8Array;
-    const connues = new Map<string, [number, number, number]>();
-    for (let cellule = 0; cellule * 4 < octets.length; cellule++) {
-      const couleur = this.bassin.couleurDeLaCellule(cellule, this.calque, niveau);
-      let rvb = connues.get(couleur);
-      if (rvb === undefined) connues.set(couleur, (rvb = octetsDe(couleur)));
-      octets.set(rvb, cellule * 4);
-      octets[cellule * 4 + 3] = 255;
+    this.remplir(this.texture, (cellule) => this.bassin.couleurDeLaCellule(cellule, this.calque, niveau));
+    this.remplir(this.alentours, (cellule) => this.bassin.couleurDesAlentours(cellule, this.calque));
+  }
+
+  private remplir(texture: THREE.DataTexture, couleurDe: (cellule: number) => string): void {
+    const pixels = new Uint32Array((texture.image.data as Uint8Array).buffer);
+    const connus = new Map<string, number>();
+    for (let cellule = 0; cellule < pixels.length; cellule++) {
+      const couleur = couleurDe(cellule);
+      let pixel = connus.get(couleur);
+      if (pixel === undefined) connus.set(couleur, (pixel = new Uint32Array(Uint8Array.of(...octetsDe(couleur), 255).buffer)[0]));
+      pixels[cellule] = pixel;
     }
-    this.texture.needsUpdate = true;
+    texture.needsUpdate = true;
   }
 }
 

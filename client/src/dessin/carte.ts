@@ -18,6 +18,8 @@ const PAS_DU_CLAVIER_PX = 120;
 const DECALAGE_POUR_LE_PANNEAU_PX = 130;
 const LARGEUR_VUE_SUR_UN_ACTIF_M = 2000;
 const ECHELLE_MAX_PX = 110;
+// Le bassin n'atteint pas les coins de sa fenêtre : la mini-carte la montre recadrée.
+const CADRAGE_DE_LA_MINI_CARTE = 0.76;
 const MINI_CARTE = { largeurPx: 208, pasCellules: 4 };
 const ETIQUETTE_PX = { largeur: 110, hauteur: 34 }; // en dessous, deux étiquettes se recouvrent
 
@@ -149,8 +151,8 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
     const { largeurM, hauteurM } = bassin;
     const largeur = scene.aPlat({ x: largeurM, y: hauteurM }).x - scene.aPlat({ x: 0, y: 0 }).x;
     const hauteur = scene.aPlat({ x: 0, y: hauteurM }).y - scene.aPlat({ x: largeurM, y: 0 }).y;
-    const metresParPixel = largeur / MINI_CARTE.largeurPx;
-    return { metresParPixel, hauteur: Math.ceil(hauteur / metresParPixel) };
+    const metresParPixel = (largeur * CADRAGE_DE_LA_MINI_CARTE) / MINI_CARTE.largeurPx;
+    return { metresParPixel, hauteur: Math.ceil((hauteur * CADRAGE_DE_LA_MINI_CARTE) / metresParPixel) };
   }
 
   function preparerLaMiniCarte(calque: CalqueDeCouleur): void {
@@ -311,8 +313,7 @@ export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region
     const { x, y } = scene.terrainSous(ici.px, ici.py);
     const unite = bassin.uniteEn(x, y);
     const occupation = bassin.occupationEn(x, y);
-    bulle.hidden = occupation === null;
-    if (occupation === null) return;
+    bulle.hidden = false;
     const lignes = unite === null ? [occupation] : bassin.infoBulle(unite);
     lignes.push(`Altitude ${Math.round(bassin.altitudeEn(x, y))} m`);
     bulle.replaceChildren(...lignes.map((l) => element('p', {}, l)));

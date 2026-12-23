@@ -12,8 +12,9 @@ const unite = (type: string, publique: boolean, surfaceHa: number): UniteDuFond 
 // Quatre cellules sur trois lignes : deux parcelles en haut, un champ en bas.
 const FOND: FondDeCarte = {
   region: 'essai', pasM: 10, largeur: 4, hauteur: 3,
-  relief: { pasCellules: 2, largeur: 2, hauteur: 2, altitudesM: [0, 100, 200, 300] },
-  occupations: ['foret', 'agricole'], occupation: [0, 8, 1, 4],
+  relief: { pasCellules: 2, origineCellules: 0, largeur: 2, hauteur: 2, altitudesM: [0, 100, 200, 300] },
+  alentours: { pasCellules: 2, origineCellules: -2, largeur: 4, hauteur: 4, occupation: [1, 10, 0, 1, 1, 5], type: [0, 10, 4, 1, 0, 5] },
+  occupations: ['foret', 'agricole', 'hors_bassin'], occupation: [0, 8, 1, 4],
   unite: [1, 2, 2, 2, 1, 2, 2, 2, 0, 4], massif: [1, 8, 0, 4], typeDuMassif: ['4'],
   unites: [unite('1', true, 3), unite('4', false, 12)],
   routes: {}, placesDeDepot: [], scieries: [{ id: 'scierie-1', taille: 'moyenne', x: 5, y: 5 }],
@@ -70,6 +71,15 @@ describe('le bassin de la carte', () => {
 
   it('le relief est lu sur les mêmes triangles que le dessin', () => {
     expect([bassin.altitudeEn(0, 0), bassin.altitudeEn(10, 0), bassin.altitudeEn(10, 10)].map(Math.round)).toEqual([0, 50, 150]);
+  });
+
+  it('hors du bassin, le paysage continue mais rien ne se choisit', () => {
+    const borde = new Bassin({ ...FOND, occupation: [0, 8, 1, 3, 2, 1] }, new Set());
+    expect(borde.occupationEn(35, 25)).toBe('Hors du bassin');
+    expect(borde.occupationEn(-50, 5)).toBe('Hors du bassin');
+    expect(borde.uniteEn(35, 25)).toBeNull();
+    expect(borde.couleurDeLaCellule(11, 'type', 'massif')).toBe(borde.couleurDeLaCellule(3, 'type', 'massif'));
+    expect(borde.legende('type').map((l) => l.libelle)).not.toContain('Hors du bassin');
   });
 
   it('un fond de carte incomplet est refusé', () => {

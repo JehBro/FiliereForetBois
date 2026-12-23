@@ -49,6 +49,7 @@ const OCCUPATIONS: Record<string, EntreeDeLegende> = {
   activite: { libelle: 'Zone d’activité', couleur: '#b3adbd' },
   eau: { libelle: 'Eau', couleur: '#a8cfe5' },
   lande: { libelle: 'Lande', couleur: '#d6cfa4' },
+  hors_bassin: { libelle: 'Hors du bassin', couleur: '#ffffff' },
 };
 
 const STADES: Record<UniteDuFond['stade'], string> = {
@@ -66,7 +67,7 @@ const LEGENDES: Record<CalqueDeCouleur, Record<string, EntreeDeLegende>> = { typ
 
 // Couleurs qu'un calque peut mettre côte à côte sur la carte.
 export function couleursDesCalques(calque: CalqueDeCouleur): string[] {
-  return [...Object.values(LEGENDES[calque]), ...Object.entries(OCCUPATIONS).filter(([o]) => o !== 'foret').map(([, e]) => e)].map((e) => e.couleur);
+  return [...Object.values(LEGENDES[calque]), ...Object.entries(OCCUPATIONS).filter(([o]) => o !== 'foret' && o !== 'hors_bassin').map(([, e]) => e)].map((e) => e.couleur);
 }
 
 export interface Selection {
@@ -81,6 +82,8 @@ export class Bassin {
   private readonly unites: Int32Array;
   private readonly massifs: Int32Array;
   private readonly occupations: Int32Array;
+  private readonly horsBassin: number;
+  private readonly alentours: { occupations: Int32Array; types: Int32Array };
   // Un numéro par parcelle, puis un par occupation du sol hors forêt.
   readonly identites: Int32Array;
 
@@ -93,6 +96,9 @@ export class Bassin {
     this.unites = deplier(fond.unite, taille);
     this.massifs = deplier(fond.massif, taille);
     this.occupations = deplier(fond.occupation, taille);
+    this.horsBassin = fond.occupations.indexOf('hors_bassin');
+    const { largeur, hauteur, occupation, type } = fond.alentours;
+    this.alentours = { occupations: deplier(occupation, largeur * hauteur), types: deplier(type, largeur * hauteur) };
     this.identites = this.unites.map((u, c) => (u === 0 ? fond.unites.length + 1 + this.occupations[c] : u));
     this.largeurM = fond.largeur * fond.pasM;
     this.hauteurM = fond.hauteur * fond.pasM;
@@ -104,7 +110,7 @@ export class Bassin {
     const octets = new Uint8ClampedArray(largeur * hauteur * 4);
     for (let i = 0; i < largeur * hauteur; i++) {
       const cellule = Math.floor(i / largeur) * pas * this.fond.largeur + (i % largeur) * pas;
-      octets.set([...octetsDe(this.couleurDeLaCellule(cellule, calque, 'bassin')), 255], i * 4);
+      octets.set([...octetsDe(this.couleurDeLaCellule(cellule, calque, 'bassin')), this.estHorsDuBassin(cellule) ? 0 : 255], i * 4);
     }
     return { largeur, hauteur, octets };
   }
@@ -141,9 +147,13 @@ export class Bassin {
     return this.unites[cellule] === 0 ? null : this.unites[cellule] - 1;
   }
 
-  occupationEn(xM: number, yM: number): string | null {
+  estHorsDuBassin(cellule: number): boolean {
+    return this.occupations[cellule] === this.horsBassin;
+  }
+
+  occupationEn(xM: number, yM: number): string {
     const cellule = this.celluleLaPlusPresente(xM, yM);
-    return cellule === null ? null : OCCUPATIONS[this.fond.occupations[this.occupations[cellule]]].libelle;
+    return cellule === null ? OCCUPATIONS.hors_bassin.libelle : OCCUPATIONS[this.fond.occupations[this.occupations[cellule]]].libelle;
   }
 
   // Cellules de chaque unité ; sert à la sélection et aux arbres.
@@ -158,8 +168,22 @@ export class Bassin {
     };
   })();
 
+  // Les alentours du bassin, en grosses cellules : ils continuent le paysage.
+  couleurDesAlentours(cellule: number, calque: CalqueDeCouleur): string {
+    const type = this.alentours.types[cellule];
+    if (calque === 'type' && type !== 0) return TYPES[type].couleur;
+    return OCCUPATIONS[this.fond.occupations[this.alentours.occupations[cellule]]].couleur;
+  }
+
+  private celluleDesAlentours(cellule: number): number {
+    const { pasCellules, origineCellules, largeur } = this.fond.alentours;
+    const enGros = (c: number) => Math.floor((c - origineCellules) / pasCellules);
+    return enGros(Math.floor(cellule / this.fond.largeur)) * largeur + enGros(cellule % this.fond.largeur);
+  }
+
   // De loin, un massif a la couleur de son type le plus étendu (D-0264 point 2).
   couleurDeLaCellule(cellule: number, calque: CalqueDeCouleur, niveau: NiveauDeZoom): string {
+    if (this.estHorsDuBassin(cellule)) return this.couleurDesAlentours(this.celluleDesAlentours(cellule), calque);
     const unite = this.uniteDeLaCellule(cellule);
     if (calque === 'type' && niveau === 'bassin' && this.massifs[cellule] !== 0) {
       return (TYPES[this.fond.typeDuMassif[this.massifs[cellule] - 1]] ?? OCCUPATIONS.foret).couleur;
@@ -179,7 +203,7 @@ export class Bassin {
   // Seulement ce qui est présent sur cette carte.
   legende(calque: CalqueDeCouleur): EntreeDeLegende[] {
     const presentes = new Set(this.fond.unites.map((_, unite) => this.cleDeLUnite(unite, calque)));
-    const occupations = this.fond.occupations.filter((o) => o !== 'foret').map((o) => OCCUPATIONS[o]);
+    const occupations = this.fond.occupations.filter((o) => o !== 'foret' && o !== 'hors_bassin').map((o) => OCCUPATIONS[o]);
     return [...Object.entries(LEGENDES[calque]).filter(([cle]) => presentes.has(cle)).map(([, entree]) => entree), ...occupations];
   }
 
@@ -221,10 +245,10 @@ export class Bassin {
 
   // Altitude sur les triangles du relief dessiné : ce qu'on pose dessus colle au sol.
   altitudeEn(xM: number, yM: number): number {
-    const { pasCellules, largeur, hauteur, altitudesM } = this.fond.relief;
+    const { pasCellules, origineCellules, largeur, hauteur, altitudesM } = this.fond.relief;
     const pas = pasCellules * this.fond.pasM;
-    const gx = Math.min(Math.max(xM / pas, 0), largeur - 1.001);
-    const gy = Math.min(Math.max(yM / pas, 0), hauteur - 1.001);
+    const gx = Math.min(Math.max(xM / pas - origineCellules / pasCellules, 0), largeur - 1.001);
+    const gy = Math.min(Math.max(yM / pas - origineCellules / pasCellules, 0), hauteur - 1.001);
     const x = Math.floor(gx);
     const y = Math.floor(gy);
     const [u, v] = [gx - x, gy - y];
