@@ -101,6 +101,8 @@ export interface ModuleLimites {
   urgenceETF(fileDAttente: number, fileCible: number): number;
   /** B15 : (seuil d'alerte − trésorerie) / seuil d'alerte, entre 0 et 1. */
   urgenceTresorerie(tresorerie: Centimes, seuilAlerte: Centimes): number;
+  /** D-0293 P6 : un besoin d'argent personnel met l'urgence au maximum (1) jusqu'à la prochaine vente. */
+  urgenceBesoinDArgent(jour: Jour, debutDuBesoin: Jour, prochaineVente: Jour): number;
 }
 
 // ---------------------------------------------------------------- séances sous pli (I-0061 §5, B9)
@@ -191,6 +193,8 @@ export interface ModuleCoupes {
   decalageDuPlan(decalageActuel: number, indice: Centimes, moyenneLongue: Centimes, tolerance: number, decalageMaxAns: number): number;
   /** A1 ne vend à un professionnel que si l'offre dépasse estimation × (1 + prime de sollicitation). */
   a1AccepteLaSollicitation(offre: Centimes, estimation: Centimes, primeSollicitation: number): boolean;
+  /** D-0293 P11 : A3, A4 et forêts publiques paient le dégagement ; A1 et A2 acceptent le retard. */
+  payeLeDegagement(archetype: 'A1' | 'A2' | 'A3' | 'A4' | 'publique'): boolean;
 }
 
 export interface ModuleProduction {

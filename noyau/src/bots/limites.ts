@@ -91,3 +91,8 @@ export function urgenceTresorerie(tresorerie: number, seuilAlerte: number): numb
   if (!(seuilAlerte > 0)) throw new RangeError(`seuil d'alerte refusé : ${seuilAlerte}`);
   return borner((seuilAlerte - tresorerie) / seuilAlerte);
 }
+
+// D-0293 P6 : un besoin d'argent personnel presse au maximum, jusqu'à la prochaine vente.
+export function urgenceBesoinDArgent(jour: number, debutDuBesoin: number, prochaineVente: number): number {
+  return jour >= debutDuBesoin && jour < prochaineVente ? 1 : 0;
+}

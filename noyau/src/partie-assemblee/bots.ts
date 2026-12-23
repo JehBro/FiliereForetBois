@@ -20,7 +20,7 @@ import { estimer, volumeTotal } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
-import { engagements, tirage, tresorerie, uniformePour } from './ordres';
+import { tresorerie, tresorerieLibre } from './ordres';
 import type { EtatDeLExploitation } from './chantiers';
 import type { EtatDesStocks } from './stocks-et-transport';
 
@@ -126,7 +126,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         montants.set(lot.id, auLot(offre, lot));
         return [{ lot: lot.id, limite: auLot(limite, lot), offre: auLot(offre, lot) }];
       });
-      const budget = disponible(solde, plancher, engagements(contexte, scierie.id));
+      const budget = disponible(tresorerieLibre(contexte, scierie.id, nombre('horizon_engagements_mois')), plancher, 0);
       for (const id of choisirLots(candidats, budget)) offrir(scierie.id, id, montants.get(id)!);
     }
     // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
@@ -172,7 +172,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const plancher = plancherDeTresorerie(scierie);
     if (!peutAcheter(solde, plancher, urgence)) return;
 
-    let budget = disponible(solde, plancher, engagements(contexte, scierie.id));
+    let budget = disponible(tresorerieLibre(contexte, scierie.id, nombre('horizon_engagements_mois')), plancher, 0);
     const { lots, indices } = contexte.lire<EtatDuMarche>('marche');
     const positionDAchat = (limite: number, estimation: number): Position => ({
       espoir: Math.min(limite, espoir('acheteur', estimation, estimation, nombre('ecart_espoir'))),

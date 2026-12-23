@@ -565,6 +565,10 @@ export interface ModuleRecolte {
   cableNecessaire(pentePct: number): boolean;
   /** P9 : desserte selon l'exploitabilité : route empierrée (facile), piste (moyenne), aucune au-delà. */
   desserteDeDepart(classe: 'facile' | 'moyenne' | 'difficile' | 'tres_difficile'): 'route_empierree' | 'piste' | 'aucune';
+  /** D-0293 P2 : gazole, assurance et transferts d'une ETF = 12 % du prix du chantier. */
+  chargesAnnexesETF(prixDuChantier: number): number;
+  /** D-0293 P8 : la période humide est faite des jours du ralentissement d'hiver. */
+  estEnPeriodeHumide(enRalentissementDHiver: boolean): boolean;
 }
 
 export type TypeDEquipe = 'mecanisee' | 'manuelle' | 'cable' | 'cheval';

@@ -2,6 +2,7 @@
 // et lectures communes. Chaque fonction cache le nom du module et la forme de l'ordre.
 
 import type { Centimes } from '../argent/argent';
+import { echeancesReservees, tresorerieDisponible } from '../economie/tresorerie';
 import type { OrdreDePrelever } from '../foret/module-croissance';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
@@ -45,9 +46,18 @@ export function tresorerie(contexte: ContexteDePas, acteur: string): Centimes {
   return contexte.lire<EtatDeLEconomie>('economie').comptes[acteur];
 }
 
-// Paiements déjà promis par un acteur (I-0061 §11 : engagements réservés).
-export function engagements(contexte: ContexteDePas, acteur: string): Centimes {
-  return contexte.lire<EtatDesContrats>('contrats').echeances.reduce((total, e) => (e.de === acteur ? total + e.montant : total), 0);
+const MOIS_PAR_AN = 12; // constante : calendrier
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+
+// D-0293 P1 : ce qu'une scierie peut engager, sciages déjà facturés compris et paiements
+// des prochains mois réservés.
+export function tresorerieLibre(contexte: ContexteDePas, scierie: string, horizonMois: number): Centimes {
+  const { echeances } = contexte.lire<EtatDesContrats>('contrats');
+  const enMois = (jour: number) => Math.floor(((jour - contexte.jourDeJeu) * MOIS_PAR_AN) / JOURS_PAR_AN);
+  const dues = echeances.filter((e) => e.de === scierie).map((e) => ({ dueDansMois: enMois(e.jour), montant: e.montant }));
+  // Les sciages partent sur le marché national ; les connexes, chez un acheteur du bassin.
+  const sciagesFactures = echeances.reduce((total, e) => (e.vers === scierie && e.de === EXTERIEUR ? total + e.montant : total), 0);
+  return tresorerieDisponible(tresorerie(contexte, scierie), sciagesFactures, echeancesReservees(dues, horizonMois));
 }
 
 // Hasard séquentiel de la partie, dans [0, 1[.
