@@ -1,0 +1,184 @@
+// Module « croissance » de l'ordonnanceur : fait pousser toutes les unités du bassin.
+//
+// Chaque premier du mois : croissance du mois (D-0183), avec l'effet année de chaque
+// essence (D-0227 F1). Chaque 1er janvier, avant cela : le bilan de l'année finie,
+// mortalité de fond (D-0227 F4) puis bois mort (D-0227 F2).
+
+import type { EtatDeDepart, PaquetDeBassin } from '../bassin/format';
+import { ecartEnCloche } from '../calcul/cloche';
+import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
+import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
+import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
+import { lireNombre, lireValeur, type Parametres } from '../parametres';
+import { anneeDe, estPremierJourDeLAnnee, joursDuMois } from '../temps/calendrier';
+import { uneAnnee, type BoisMort } from './bois-mort';
+import { effetAnnee, effetAnneeDeLEssence } from './climat';
+import {
+  mortaliteDeFond,
+  multiplicateurDeCroissance,
+  pasMensuelIrregulier,
+  pasMensuelRegulier,
+  tauxDeMortaliteDeLAnnee,
+  volumeSurPied,
+  type EtatParcelleIrreguliere,
+  type EtatParcelleReguliere,
+} from './croissance';
+import { depuisM3ParHa, type VolumeParHa } from './grandeurs';
+import {
+  groupeDeLEssence,
+  lireDecomposition,
+  lireEcartsDeLEffetAnnee,
+  lireLoisDePeuplement,
+  lireSensibilites,
+  type LoisDePeuplement,
+  type TypeDePeuplement,
+} from './lois-du-fichier';
+
+export interface UniteForestiere {
+  id: string;
+  type: TypeDePeuplement;
+  surfaceM2: number;
+  peuplement: EtatParcelleReguliere | EtatParcelleIrreguliere;
+  essences: EtatDeDepart['essences'];
+  boisMort: BoisMort;
+  // Morts depuis le 1er janvier, versés au bois mort à la fin de l'année.
+  mortaliteDeLAnnee: VolumeParHa;
+}
+
+export interface EtatDeLaForet {
+  region: string;
+  unites: UniteForestiere[];
+}
+
+const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
+const MILLIEMES = 1000; // constante : indice de hauteur en millièmes (format de bassin)
+
+// ---------------------------------------------------------------- état de départ
+
+export function foretDeDepart(bassin: Pick<PaquetDeBassin, 'unites'>, region: string, parametres: Parametres): EtatDeLaForet {
+  const initial = lireValeur(parametres, 'bois_mort_initial') as { sur_pied: number; au_sol: number };
+  const boisMort: BoisMort = { surPied: depuisM3ParHa(initial.sur_pied), auSol: depuisM3ParHa(initial.au_sol) };
+  const lois = lectureEnMemoire(parametres);
+  const unites = bassin.unites.map((unite): UniteForestiere => {
+    if (unite.depart === undefined) throw new Error(`unité ${unite.id} : pas d'état de départ dans le bassin`);
+    const type = unite.type as TypeDePeuplement;
+    const loi = lois(type, unite.depart.traitement === 'irregulier');
+    return {
+      id: unite.id,
+      type,
+      surfaceM2: unite.parcelles.reduce((total, p) => total + p.surfaceM2, 0),
+      peuplement: peuplementDeDepart(unite.depart, loi),
+      essences: unite.depart.essences,
+      boisMort,
+      mortaliteDeLAnnee: 0,
+    };
+  });
+  return { region, unites };
+}
+
+function peuplementDeDepart(depart: EtatDeDepart, loi: LoisDePeuplement): UniteForestiere['peuplement'] {
+  const { volumeParClasse } = depart;
+  const fertilite = multiplicateurDeCroissance(depart.indiceDeHauteurMilliemes / MILLIEMES, loi.exposantDeFertilite);
+  if (loi.traitement === 'irregulier') return { traitement: 'irregulier', groupe: loi.groupe, volumeParClasse, fertilite };
+  return {
+    traitement: depart.traitement === 'taillis' ? 'taillis' : 'regulier',
+    ageJours: depart.ageJours!,
+    // Comptée depuis le début de la partie.
+    productionTotale: 0,
+    volumeParClasse,
+    fertilite,
+    volumeDeDepart: volumeSurPied({ volumeParClasse }),
+  };
+}
+
+// ---------------------------------------------------------------- module
+
+export function creerCroissance(depart: EtatDeLaForet): ModuleDuNoyau {
+  return { nom: 'croissance', rythme: 'mois', etatInitial: () => depart, agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte) };
+}
+
+function pasDuMois(foret: EtatDeLaForet, contexte: ContexteDePas): EtatDeLaForet {
+  const { jourDeJeu, parametres } = contexte;
+  const lois = lectureEnMemoire(parametres);
+  // Au premier jour de la partie, aucune année n'est encore finie.
+  const anneeFinie = estPremierJourDeLAnnee(jourDeJeu) && jourDeJeu > 0 ? bilanDeLAnnee(foret, contexte, lois) : foret.unites;
+  const effets = effetsDeLAnnee(foret.region, contexte);
+  const jours = joursDuMois(jourDeJeu);
+  const unites = anneeFinie.map((unite) => {
+    const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
+    const { etat, mortalite } = pousser(unite.peuplement, loi, { joursDuMois: jours, effetAnnee: effets(unite.essences) });
+    return { ...unite, peuplement: etat, mortaliteDeLAnnee: unite.mortaliteDeLAnnee + mortalite };
+  });
+  return { ...foret, unites };
+}
+
+function pousser(peuplement: UniteForestiere['peuplement'], loi: LoisDePeuplement, mois: { joursDuMois: number; effetAnnee: number }) {
+  if (peuplement.traitement === 'irregulier' && loi.traitement === 'irregulier') return pasMensuelIrregulier(peuplement, loi.taux, loi.tranches, mois);
+  if (peuplement.traitement !== 'irregulier' && loi.traitement === 'par_age') return pasMensuelRegulier(peuplement, loi.lois, mois);
+  throw new Error('les lois lues ne sont pas celles du traitement de l\'unité');
+}
+
+// L'année finie : mortalité de fond, puis tout ce qui est mort rejoint le bois mort.
+function bilanDeLAnnee(foret: EtatDeLaForet, contexte: ContexteDePas, lois: Lecture): UniteForestiere[] {
+  const { graine, parametres } = contexte;
+  const annee = anneeDe(contexte.jourDeJeu) - 1;
+  const reglages = { cvMortalite: lireNombre(parametres, 'cv_mortalite'), sensibMortaliteSecheresse: lireNombre(parametres, 'sensib_mortalite_secheresse') };
+  // Le z de la région est celui de l'effet année (D-0227 F4), quel que soit l'écart-type.
+  const zRegion = effetAnnee(graine, foret.region, annee, 1) - 1;
+  const tauxChute = lireNombre(parametres, 'taux_chute_bois_mort');
+  const decomposition = enMemoire((essence: string) => lireDecomposition(parametres, essence));
+  return foret.unites.map((unite) => {
+    const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
+    const taux = tauxDeMortaliteDeLAnnee(loi.tauxDeMortalite, zDeLUnite(graine, unite.id, annee), zRegion, reglages);
+    const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux));
+    const apports = { mortalite: unite.mortaliteDeLAnnee + mortalite, chablisNonExploites: 0, remanents: 0 };
+    const k = moyenneParEssence(unite.essences, decomposition);
+    return { ...unite, peuplement: etat, mortaliteDeLAnnee: 0, boisMort: uneAnnee(unite.boisMort, apports, { tauxChute, k }) };
+  });
+}
+
+function zDeLUnite(graine: number, unite: string, annee: number): number {
+  let hasard = creerHasard(deriverGraine(graine, `mortalite:${unite}`, annee));
+  return ecartEnCloche(() => {
+    const tirage = tirerEntier(hasard, 0, NOMBRE_DE_MOTS_32 - 1);
+    hasard = tirage.etat;
+    return tirage.valeur / NOMBRE_DE_MOTS_32;
+  });
+}
+
+// Effet de l'année sur une unité : moyenne de celui de ses essences, selon leur volume.
+function effetsDeLAnnee(region: string, contexte: ContexteDePas): (essences: UniteForestiere['essences']) => number {
+  const { graine, jourDeJeu, parametres } = contexte;
+  const sensibilites = lireSensibilites(parametres);
+  const ecarts = lireEcartsDeLEffetAnnee(parametres, region);
+  const effet = enMemoire((essence: string) => {
+    if (sensibilites[essence] === undefined) throw new Error(`sensibilité au climat absente pour « ${essence} »`);
+    return effetAnneeDeLEssence(graine, region, anneeDe(jourDeJeu), ecarts[groupeDeLEssence(essence)], sensibilites[essence]);
+  });
+  return (essences) => Math.max(0, moyenneParEssence(essences, effet));
+}
+
+function moyenneParEssence(essences: UniteForestiere['essences'], valeur: (essence: string) => number): number {
+  return essences.reduce((somme, e) => somme + valeur(e.essence) * e.dixMilliemes, 0) / TOUT_LE_VOLUME;
+}
+
+// ---------------------------------------------------------------- lecture
+
+type Lecture = (type: TypeDePeuplement, irregulier: boolean) => LoisDePeuplement;
+
+// Des milliers d'unités partagent huit lois : chacune n'est lue qu'une fois par pas.
+function lectureEnMemoire(parametres: Parametres): Lecture {
+  const lue = enMemoire((cle: string) => lireLoisDePeuplement(parametres, cle.charAt(0) as TypeDePeuplement, cle.endsWith('i')));
+  return (type, irregulier) => lue(`${type}${irregulier ? 'i' : 'r'}`);
+}
+
+function enMemoire<V>(calculer: (cle: string) => V): (cle: string) => V {
+  const connues = new Map<string, V>();
+  return (cle) => {
+    const connue = connues.get(cle);
+    if (connue !== undefined) return connue;
+    const valeur = calculer(cle);
+    connues.set(cle, valeur);
+    return valeur;
+  };
+}

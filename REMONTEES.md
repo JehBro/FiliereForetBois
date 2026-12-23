@@ -6,39 +6,34 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-19 : valeurs qui manquent pour faire tourner une année complète (T9)
-Où : D-0284 P1 et P2, D-0227 F1, D-0184 (I-0061 §16), D-0042, U-0059 ; fichier v2026-12-23.15 ; lot T9 (`tests/partie-assemblee`).
-Constat : le bassin et l'état de départ sont décidés et construits. En préparant l'assemblage, six manques apparaissent :
-1. **Exposants de fertilité.** D-0284 P2 attend la mesure. La voici (`extraire-etats-ign.mjs`, pente de ln accroissement sur ln indice) :
+### Remontée R-20 : trop d'arbres meurent par rapport au repère national
+Où : D-0227 F4, D-0284 P1, `taux_mortalite_fond` ; repères M03-3 et M03-4 de D-0240 ; `noyau/src/foret/module-croissance.ts`.
+Constat : la forêt d'un bassin entier tourne maintenant dans l'ordonnanceur. Mesure sur la première année, sans aucune coupe, bassins de 20 000 ha de forêt, moyenne de 8 graines, en m³/ha/an :
 
-| Type | Exposant | Placettes | Part des écarts expliquée |
-|---|---|---|---|
-| 1 Chênes réguliers | 1,86 | 5 981 | 43 % |
-| 2 Autres feuillus réguliers | 1,59 | 15 937 | 31 % |
-| 3 Feuillus irréguliers | 1,28 | 4 116 | 20 % |
-| 4 Résineux plantation | 1,62 | 935 | 29 % |
-| 5 Résineux montagne réguliers | 1,86 | 4 291 | 47 % |
-| 5 Résineux montagne irréguliers | 0,91 | 1 899 | 17 % |
-| 6 Taillis | 2,36 | 475 | 29 % |
-| 7 Peupleraie | non mesurable | trop peu | |
+| Région | Volume sur pied | Production | Mortalité de fond | Morts au plafond | Mortalité / production |
+|---|---|---|---|---|---|
+| Bourgogne-Franche-Comté | 232 | 4,53 | 1,87 | 0,69 | 56 % |
+| Grand Est | 216 | 4,71 | 1,69 | 0,61 | 49 % |
+| Nouvelle-Aquitaine | 176 | 5,48 | 1,13 | 1,21 | 43 % |
+| Auvergne-Rhône-Alpes | 240 | 4,51 | 1,84 | 1,03 | 64 % |
+| Occitanie | 158 | 2,75 | 1,26 | 0,78 | 74 % |
+| Centre-Val de Loire | 192 | 4,05 | 1,33 | 0,69 | 50 % |
 
-   Les deux types irréguliers diffèrent des valeurs données dans R-18 (1,56 et 1,06) : la mesure compare maintenant les placettes par tranche de 50 m³/ha, comme `taux_accroissement_annuel`, et non plus de 100. La fourchette « 1,1 à 2,4 » de D-0284 devient 0,9 à 2,4. La peupleraie n'a pas de valeur.
-2. **Densité et fertilité.** D-0284 P1 donne à chaque unité son plafond, mais ne dit pas si le facteur de densité (D-0199) se lit sur ce plafond ou sur celui du type. Avec le plafond de l'unité, le test du registre « une fertilité de 1,2 donne un accroissement 1,2 fois plus grand » échoue (1,14). Le code garde donc le plafond du type pour la densité, et le plafond de l'unité pour la mortalité seule.
-3. **Effet année par région.** `ecart_effet_annee` est donné par grande région écologique de l'IGN (A à J), le jeu a six régions administratives. Moyenne pondérée par les placettes en forêt (feuillus / résineux) : Bourgogne-Franche-Comté 0,097 / 0,091 ; Grand Est 0,097 / 0,095 ; Nouvelle-Aquitaine 0,080 / 0,092 ; Auvergne-Rhône-Alpes 0,075 / 0,072 ; Occitanie 0,066 / 0,073 ; Centre-Val de Loire 0,094 / 0,080. `sensibilite_climat` n'a pas de valeur pour le pin maritime (SP-03 dit 0,10), le peuplier, le frêne, le charme, le pin laricio, le mélèze et les « autres ».
-4. **Règles des bots.** Le tableau d'I-0061 §16 est retenu par D-0184, mais ses valeurs ne sont pas dans le fichier : `ecart_espoir`, `marge_cible`, `remise_max_*`, `jours_stock_cible`, `file_cible`, `seuil_initiative`, `taux_5_ans`, `taux_actualisation`, etc., une quarantaine de noms. De même pour quatre valeurs de D-0224 (`urgence_mutation`, `delai_vente_mutation`, `taux_rendement_cible_A4`, `taux_actualisation`). Les coefficients `k_mur`, `k_jeune`, `k_besoin`, `k_psg` et `sensibilite_prix_coupe`, qui font couper les propriétaires, n'ont aucun chiffre : le tableau dit « calés ».
-5. **Stocks et argent de départ.** D-0042 et U-0059 font des stocks initiaux un paramètre, sans valeur : bord de route, parcs des scieries, dépôts. La trésorerie de départ des bots n'est donnée nulle part (seul le plancher l'est, 3 mois de charges).
-6. **Taille des scieries bots.** Le fichier donne leur nombre et la production de sciages de la région, pas la répartition entre petite, moyenne et grande ligne.
-Ce qui est bloqué : T9, donc le banc B2 complet, les parties réelles de B3 et B4, et la suite du chemin critique. Le plafond et la conversion de fertilité sont construits, avec l'exposant donné par l'appelant.
+   La production moyenne des six (4,3) tient dans la borne de M03-3 (5,26 ±25 %) ; l'Occitanie seule en sort. La mortalité dépasse partout la borne de M03-4 (14 à 24 % de la production, repère national 19 %, soit 1,0 m³/ha/an). Trois causes, mesurées :
+   1. la mortalité de fond et celle du plafond s'ajoutent. Les morts au plafond tombent à 0,05 à 0,20 après dix ans ;
+   2. l'effet de sécheresse ne joue que dans un sens (D-0227 F4 : une bonne année ne baisse pas la mortalité), ce qui relève la moyenne de 15 à 25 % au-dessus des taux du fichier ;
+   3. même sans ces deux effets, les taux du fichier appliqués à ces forêts donnent 0,98 à 1,59 m³/ha/an, soit 18 à 37 % de la production.
+Ce qui est bloqué : rien dans la construction. Le repère M03-4 du banc B2 échouerait, donc la version (D-0240 B5), sauf inscription au journal des écarts.
 Options vues :
-- Point 1. a) Entrer ces exposants, et pour la peupleraie celui des résineux de plantation (1,62, l'autre plantation). b) Peupleraie à 1 : l'effet de la station y est plus faible.
-- Point 2. a) Garder la lecture du code : une station fertile pousse exactement selon son multiplicateur. b) Densité lue sur le plafond de l'unité : une forêt dense sur bonne station gagne aussi le bonus de densité optimale, et le test du registre est à revoir.
-- Point 3. a) Les moyennes ci-dessus. b) La région écologique dominante de chaque région.
-- Point 4. a) Entrer le tableau d'I-0061 tel quel, et des coefficients de coupe neutres (sans effet) avant le calage au banc B3 : les bots coupent au taux moyen de leur archétype. b) Caler d'abord : impossible sans partie qui tourne.
-- Point 5. a) Stock des scieries égal à `jours_stock_cible` (30 jours de consommation), réparti entre le parc, plein, et le bord de route ; dépôts vides ; trésorerie de 6 mois de charges, le double du plancher (sans source). b) Tout à zéro : les scieries s'arrêtent les premières semaines et les prix s'envolent.
-- Point 6. a) Une grande ligne au plus par bassin, puis des moyennes et des petites jusqu'à retrouver la consommation du bassin. b) Une répartition sourcée (Agreste, par taille d'entreprise).
-Recommandation du développeur, non décidée : a) partout ; 6b dès qu'une source est lisible.
+- a) Compter la mort au plafond dans la mortalité de fond de l'année (la plus forte des deux, pas la somme), et recentrer l'effet de sécheresse pour que sa moyenne vaille 1. Le jeu perd moins de bois, les années sèches restent visibles.
+- b) Garder les règles et baisser `taux_mortalite_fond` jusqu'à retrouver 19 %. Simple, mais les taux ne sont plus ceux mesurés par l'IGN.
+- c) Garder tout et juger M03-4 seulement quand les coupes tournent : une forêt exploitée a moins de peuplements au plafond. L'écart de la cause 3 restera sans doute.
+Recommandation du développeur, non décidée : a), puis mesurer de nouveau quand les coupes tournent avant de toucher aux taux.
 
 ## Closes
+
+### Remontée R-19 : valeurs qui manquent pour faire tourner une année complète (T9)
+Close par D-0285 (2026-12-23, fichier v2026-12-23.16) : exposants mesurés, densité lue sur le plafond du type, effet année par région administrative, tableau des bots dans le fichier, stocks et trésoreries de départ, scieries par taille.
 
 ### Remontée R-18 : ce qui manque pour lancer une partie sur l'état de départ réel
 Close le 2026-12-23 par D-0284 (plafond propre à l'unité, exposant de fertilité, seuils de sol, exploitabilité par points), construite dans `foret/croissance.ts` et `geographie/station.ts`. Les exposants mesurés sont transmis dans R-19.

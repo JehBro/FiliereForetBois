@@ -920,3 +920,14 @@ export interface ModuleChantiersETF {
   /** E5 : des ETF d'autres régions arrivent `delai_renfort_etf` jours après que la file a dépassé `seuil_file_renfort_mois`. */
   renfortsPresents(fileEnMois: number, seuilMois: number, joursDepuisLeDepassement: number, delaiJours: number): boolean;
 }
+
+/** État de départ des bots d'un bassin (D-0285 P5, P6). [CONTRAT PROPOSÉ] forme. */
+export type TailleDeScierie = 'grande' | 'moyenne' | 'petite';
+export interface ModuleDepartDuBassin {
+  /** P5 : trésorerie de départ d'un bot = `tresorerie_depart_bot_mois` (6) × charges mensuelles. */
+  tresorerieDeDepartDuBot(chargesMensuelles: Centimes): Centimes;
+  /** P5 : stock de départ d'une scierie = 30 jours de consommation ; le parc d'abord, le reste en bord de route. */
+  stockDeDepartDeLaScierie(consommationJournaliereM3: number, capaciteDuParcM3: number): { parcM3: number; bordDeRouteM3: number };
+  /** P6 : une grande ligne au plus, puis moyennes et petites jusqu'à la consommation du bassin. */
+  scieriesBotsDeDepart(consommationDuBassinM3: number, capaciteParTaille: Record<TailleDeScierie, number>): TailleDeScierie[];
+}

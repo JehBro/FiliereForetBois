@@ -68,6 +68,8 @@ export interface EtatPartie {
 // Ce qu'un module reçoit pour agir pendant un pas.
 export interface ContexteDePas {
   jourDeJeu: number;
+  // Graine de la partie, pour les tirages liés à autre chose qu'un jour (effet année).
+  graine: number;
   parametres: Parametres;
   // Tirage dans le flux séquentiel de la partie (ordre fixe de l'ordonnanceur).
   tirerEntier(min: number, max: number): number;
@@ -134,6 +136,7 @@ interface CalculEnCours {
 function contexteDuJour(calcul: CalculEnCours, jour: number, parametres: Parametres): ContexteDePas {
   return {
     jourDeJeu: jour,
+    graine: calcul.graine,
     parametres,
     tirerEntier(min, max) {
       const tirage = tirerEntier(calcul.hasard, min, max);

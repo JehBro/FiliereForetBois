@@ -222,7 +222,7 @@
 .vignette {
   align-self: stretch;
   margin: 0 -1.25rem 0.5rem;
-  background: var(--fond);
+  background: var(--ciel);
 }
 
 .vignette svg {

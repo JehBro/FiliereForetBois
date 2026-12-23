@@ -262,7 +262,7 @@ export function pasMensuelRegulier(
   const ageApres = (etat.ageJours + mois.joursDuMois) / JOURS_PAR_AN;
 
   // La densité se mesure au plafond du type, sans la fertilité : celle-ci agit une seule
-  // fois, comme multiplicateur (D-0176). Lecture à confirmer, remontée R-19.
+  // fois, comme multiplicateur (D-0176, D-0285 P2).
   const plafondAvant = Math.round(volumeCourbe(lois.courbeSurPied, ageAvant) * lois.facteurDensiteMax);
   const surPiedAvant = volumeSurPied(etat);
   const facteur = facteurDensite(densiteRelative(surPiedAvant, plafondAvant), lois);

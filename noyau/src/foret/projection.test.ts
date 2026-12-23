@@ -13,6 +13,9 @@ const PARAMETRES: Parametres = {
     densite_optimale: 0.7,
     gain_densite_optimale: 1.16,
     taux_mortalite_fond: { '1 Chênes réguliers': 0, '3 Feuillus irréguliers': 0, '7 Peupleraie': 0 },
+    exposant_fertilite: { '1 Chênes réguliers': 1, '3 Feuillus irréguliers': 1 },
+    exposant_fertilite_peupleraie: 1,
+    repartition_diametres: { '1 Chênes réguliers': { 'âge 0+': { '10': 1 } }, '3 Feuillus irréguliers': { 'capital 0+': { '10': 1 } } },
     taux_accroissement_annuel: { feuillus: { '0-49': 0.07, '50-99': 0.04, '100-plus': 0.03 } },
   },
 };
