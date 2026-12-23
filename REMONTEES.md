@@ -6,31 +6,12 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-20 : trop d'arbres meurent par rapport au repère national
-Où : D-0227 F4, D-0284 P1, `taux_mortalite_fond` ; repères M03-3 et M03-4 de D-0240 ; `noyau/src/foret/module-croissance.ts`.
-Constat : la forêt d'un bassin entier tourne maintenant dans l'ordonnanceur. Mesure sur la première année, sans aucune coupe, bassins de 20 000 ha de forêt, moyenne de 8 graines, en m³/ha/an :
-
-| Région | Volume sur pied | Production | Mortalité de fond | Morts au plafond | Mortalité / production |
-|---|---|---|---|---|---|
-| Bourgogne-Franche-Comté | 232 | 4,53 | 1,87 | 0,69 | 56 % |
-| Grand Est | 216 | 4,71 | 1,69 | 0,61 | 49 % |
-| Nouvelle-Aquitaine | 176 | 5,48 | 1,13 | 1,21 | 43 % |
-| Auvergne-Rhône-Alpes | 240 | 4,51 | 1,84 | 1,03 | 64 % |
-| Occitanie | 158 | 2,75 | 1,26 | 0,78 | 74 % |
-| Centre-Val de Loire | 192 | 4,05 | 1,33 | 0,69 | 50 % |
-
-   La production moyenne des six (4,3) tient dans la borne de M03-3 (5,26 ±25 %) ; l'Occitanie seule en sort. La mortalité dépasse partout la borne de M03-4 (14 à 24 % de la production, repère national 19 %, soit 1,0 m³/ha/an). Trois causes, mesurées :
-   1. la mortalité de fond et celle du plafond s'ajoutent. Les morts au plafond tombent à 0,05 à 0,20 après dix ans ;
-   2. l'effet de sécheresse ne joue que dans un sens (D-0227 F4 : une bonne année ne baisse pas la mortalité), ce qui relève la moyenne de 15 à 25 % au-dessus des taux du fichier ;
-   3. même sans ces deux effets, les taux du fichier appliqués à ces forêts donnent 0,98 à 1,59 m³/ha/an, soit 18 à 37 % de la production.
-Ce qui est bloqué : rien dans la construction. Le repère M03-4 du banc B2 échouerait, donc la version (D-0240 B5), sauf inscription au journal des écarts.
-Options vues :
-- a) Compter la mort au plafond dans la mortalité de fond de l'année (la plus forte des deux, pas la somme), et recentrer l'effet de sécheresse pour que sa moyenne vaille 1. Le jeu perd moins de bois, les années sèches restent visibles.
-- b) Garder les règles et baisser `taux_mortalite_fond` jusqu'à retrouver 19 %. Simple, mais les taux ne sont plus ceux mesurés par l'IGN.
-- c) Garder tout et juger M03-4 seulement quand les coupes tournent : une forêt exploitée a moins de peuplements au plafond. L'écart de la cause 3 restera sans doute.
-Recommandation du développeur, non décidée : a), puis mesurer de nouveau quand les coupes tournent avant de toucher aux taux.
+Aucune.
 
 ## Closes
+
+### Remontée R-20 : trop d'arbres meurent par rapport au repère national
+Close le 2026-12-23 par D-0287 (la plus forte des deux mortalités, pas leur somme ; effet de sécheresse de moyenne 1 ; taux de l'IGN gardés ; M03-4 jugé sur le bassin avec bots et coupes), construite dans `foret/croissance.ts`.
 
 ### Remontée R-19 : valeurs qui manquent pour faire tourner une année complète (T9)
 Close par D-0285 (2026-12-23, fichier v2026-12-23.16) : exposants mesurés, densité lue sur le plafond du type, effet année par région administrative, tableau des bots dans le fichier, stocks et trésoreries de départ, scieries par taille.

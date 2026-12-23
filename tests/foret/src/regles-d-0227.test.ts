@@ -89,27 +89,38 @@ describe('coupe jardinée [D-0227 F3]', () => {
   });
 });
 
-describe('mortalité de fond de l’année [D-0227 F4]', () => {
+describe('mortalité de fond de l’année [D-0227 F4, amendée par D-0287]', () => {
   const P = { cvMortalite: 0.5, sensibMortaliteSecheresse: 0.5 };
+  // facteur sécheresse = (1 + 0,5 × max(0, −z)) / 1,20 ; tolérance de 1e-4 sur un taux de 0,01
 
-  it('z nuls : le taux du type', () => {
-    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 0, 0, P)).toBeCloseTo(0.01, 12);
+  it('z nuls (année humide ou moyenne) : le taux du type × 0,83', () => {
+    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 0, 0, P)).toBeCloseTo(0.01 / 1.2, 4);
+    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 0, 1, P)).toBeCloseTo(0.01 / 1.2, 4);
   });
 
   it('une parcelle à z = 1 meurt 1,5 fois plus', () => {
-    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 1, 0, P)).toBeCloseTo(0.015, 12);
+    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 1, 0, P)).toBeCloseTo(0.015 / 1.2, 4);
   });
 
-  it('une année sèche (z région = −1) augmente la mortalité ; une année favorable ne la baisse pas', () => {
-    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 0, -1, P)).toBeCloseTo(0.015, 12);
-    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 0, 1, P)).toBeCloseTo(0.01, 12);
+  it('une année sèche (z région = −1) : × 1,5 / 1,20 = × 1,25', () => {
+    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 0, -1, P)).toBeCloseTo(0.0125, 4);
   });
 
-  it('les deux effets se multiplient : 0,01 × 1,5 × 2 = 0,03', () => {
-    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 1, -2, P)).toBeCloseTo(0.03, 12);
+  it('les deux effets se multiplient : 0,01 × 1,5 × 2 / 1,20 = 0,025', () => {
+    expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, 1, -2, P)).toBeCloseTo(0.025, 4);
   });
 
   it('jamais négatif', () => {
     expect(Croissance.tauxDeMortaliteDeLAnnee(0.01, -3, 0, P)).toBe(0);
+  });
+});
+
+describe('mortalité de fond ou au plafond : la plus forte, pas la somme [D-0287 P1]', () => {
+  it('une parcelle au plafond perd la mortalité au plafond si elle est plus forte', () => {
+    expect(Croissance.mortaliteRetenueDeLAnnee(2, 5)).toBe(5);
+  });
+
+  it('loin du plafond, la mortalité de fond seule', () => {
+    expect(Croissance.mortaliteRetenueDeLAnnee(2, 0)).toBe(2);
   });
 });

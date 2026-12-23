@@ -2,7 +2,7 @@
 //
 // Chaque premier du mois : croissance du mois (D-0183), avec l'effet année de chaque
 // essence (D-0227 F1). Chaque 1er janvier, avant cela : le bilan de l'année finie,
-// mortalité de fond (D-0227 F4) puis bois mort (D-0227 F2).
+// mortalité de fond (D-0227 F4, D-0287) puis bois mort (D-0227 F2).
 
 import type { EtatDeDepart, PaquetDeBassin } from '../bassin/format';
 import { ecartEnCloche } from '../calcul/cloche';
@@ -130,7 +130,7 @@ function bilanDeLAnnee(foret: EtatDeLaForet, contexte: ContexteDePas, lois: Lect
   return foret.unites.map((unite) => {
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
     const taux = tauxDeMortaliteDeLAnnee(loi.tauxDeMortalite, zDeLUnite(graine, unite.id, annee), zRegion, reglages);
-    const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux));
+    const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux), unite.mortaliteDeLAnnee);
     const apports = { mortalite: unite.mortaliteDeLAnnee + mortalite, chablisNonExploites: 0, remanents: 0 };
     const k = moyenneParEssence(unite.essences, decomposition);
     return { ...unite, peuplement: etat, mortaliteDeLAnnee: 0, boisMort: uneAnnee(unite.boisMort, apports, { tauxChute, k }) };

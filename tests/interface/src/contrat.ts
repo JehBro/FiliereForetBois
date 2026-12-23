@@ -168,6 +168,8 @@ export interface ModuleInterface {
   rolesDEntree(): ('proprietaire' | 'scieur' | 'negociant' | 'exploitant' | 'transporteur')[];
   objectifsDuRole(role: 'proprietaire' | 'scieur' | 'negociant' | 'exploitant' | 'transporteur'): { id: string; recompenseCentimes: number }[];
   ecrans(): string[];
+  /** D-0286 : étapes de V16 selon l'entrée choisie ; la région vient après le métier ; le tutoriel a une région imposée. */
+  etapesDuPremierLancement(entree: 'role' | 'tutoriel' | 'bac_a_sable'): string[];
 
   // D-0275 charte : contraste WCAG 2.2 AA
   rapportDeContraste(couleurTexte: string, couleurFond: string): number;

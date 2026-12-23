@@ -8,11 +8,15 @@ import * as charte from '../../../client/src/vues/charte';
 import * as objectifs from '../../../client/src/vues/objectifs';
 import * as parcelle from '../../../client/src/vues/parcelle';
 import * as pilotage from '../../../client/src/vues/pilotage';
+import * as premierLancement from '../../../client/src/vues/premier-lancement';
 import * as visite from '../../../client/src/vues/visite';
 
 // Adaptation de forme : le contrat nomme les classes A à D, le jeu les nomme Q1, Q2, Q3
 // et rebut (D-0247).
 const CLASSE_DU_JEU: Record<string, charte.ClasseDeQualite> = { A: 'Q1', B: 'Q2', C: 'Q3', D: 'rebut' };
+
+// Le contrat nomme les entrées autrement que l'écran.
+const ENTREE_DU_JEU: Record<string, premierLancement.Entree> = { role: 'metier', tutoriel: 'tutoriel', bac_a_sable: 'carte_libre' };
 
 export const Interface: ModuleInterface = {
   ...avertissements,
@@ -22,6 +26,7 @@ export const Interface: ModuleInterface = {
   ...parcelle,
   ...pilotage,
   ...visite,
+  etapesDuPremierLancement: (entree) => premierLancement.etapesDuParcours(ENTREE_DU_JEU[entree]),
   indicationDeClasseDeQualite: (classe) => charte.indicationDeClasseDeQualite(CLASSE_DU_JEU[classe]),
   indicationDAlerte: (niveau) => charte.indicationDAlerte(niveau as charte.NiveauDAlerte),
 };

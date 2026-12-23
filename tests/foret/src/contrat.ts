@@ -165,10 +165,13 @@ export interface ModuleCroissance {
   /** La coupe jardinée repasse tous les `rotation_jardinage` ans (D-0227 F3). */
   estAnneeDeJardinage(anneeDuDernierPassage: number, annee: number, rotationJardinage: number): boolean;
   /**
-   * Taux de mortalité de fond de l'année (D-0227 F4) :
-   * taux_type × (1 + cv_mortalite × z_parcelle) × (1 + sensib_mortalite_secheresse × max(0, −z_région)), jamais négatif.
+   * Taux de mortalité de fond de l'année (D-0227 F4, amendée par D-0287 P2) :
+   * taux_type × (1 + cv_mortalite × z_parcelle) × facteur sécheresse, jamais négatif ;
+   * facteur sécheresse = (1 + sensib_mortalite_secheresse × max(0, −z_région)) / 1,20, de moyenne 1.
    */
   tauxDeMortaliteDeLAnnee(tauxDuType: number, zParcelle: number, zRegion: number, p: { cvMortalite: number; sensibMortaliteSecheresse: number }): number;
+  /** D-0287 P1 : dans une année, la parcelle perd la plus forte des deux mortalités (de fond, au plafond), pas leur somme. [CONTRAT PROPOSÉ] forme. */
+  mortaliteRetenueDeLAnnee(mortaliteDeFondM3Ha: number, mortaliteAuPlafondM3Ha: number): number;
 }
 
 /** Bois mort d'une parcelle, en deux stocks (R03-12, D-0227 F2). */

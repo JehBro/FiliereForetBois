@@ -18,6 +18,7 @@ import {
   type EtatParcelleIrreguliere,
   type EtatParcelleReguliere,
   type MoisDeCroissance,
+  type ResultatDePas,
   type TrancheDeRepartition,
 } from './croissance';
 import { depuisM3ParHa, versM3ParHa } from './grandeurs';
@@ -53,13 +54,18 @@ export function creerProjection(parametres: Parametres) {
     depart: E,
     tauxDeMortalite: number,
     horizonAnnees: number,
-    unMois: (etat: E, mois: MoisDeCroissance) => E,
+    unMois: (etat: E, mois: MoisDeCroissance) => ResultatDePas<E>,
   ): number[] {
     const serie = [versM3ParHa(volumeSurPied(depart))];
     let etat = depart;
     for (let annee = 0; annee < horizonAnnees; annee++) {
-      for (const mois of LES_MOIS) etat = unMois(etat, mois);
-      etat = mortaliteDeFond(etat, tauxDeMortalite).etat;
+      let mortsAuPlafond = 0;
+      for (const mois of LES_MOIS) {
+        const pas = unMois(etat, mois);
+        etat = pas.etat;
+        mortsAuPlafond += pas.mortalite;
+      }
+      etat = mortaliteDeFond(etat, tauxDeMortalite, mortsAuPlafond).etat;
       serie.push(versM3ParHa(volumeSurPied(etat)));
     }
     return serie;
@@ -78,7 +84,7 @@ export function creerProjection(parametres: Parametres) {
       const loi = lireLoisDePeuplement(parametres, parcelle.type, parcelle.age === undefined);
       if (loi.traitement === 'irregulier') {
         const depart: EtatParcelleIrreguliere = { traitement: 'irregulier', groupe: loi.groupe, volumeParClasse, fertilite: 1 };
-        return derouler(depart, loi.tauxDeMortalite, horizonAnnees, (etat, mois) => pasMensuelIrregulier(etat, loi.taux, UNE_SEULE_CLASSE, mois).etat);
+        return derouler(depart, loi.tauxDeMortalite, horizonAnnees, (etat, mois) => pasMensuelIrregulier(etat, loi.taux, UNE_SEULE_CLASSE, mois));
       }
 
       const lois = { ...loi.lois, repartitionCroissance: UNE_SEULE_CLASSE };
@@ -89,7 +95,7 @@ export function creerProjection(parametres: Parametres) {
         volumeParClasse,
         fertilite: 1,
       };
-      return derouler(depart, loi.tauxDeMortalite, horizonAnnees, (etat, mois) => pasMensuelRegulier(etat, lois, mois).etat);
+      return derouler(depart, loi.tauxDeMortalite, horizonAnnees, (etat, mois) => pasMensuelRegulier(etat, lois, mois));
     },
   };
 }

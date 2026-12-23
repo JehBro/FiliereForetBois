@@ -67,6 +67,7 @@ export interface ResultatDePas<E> {
   mortalite: VolumeParHa;
 }
 
+const SECHERESSE_MOYENNE = 0.3989; // constante : moyenne de max(0, −z) pour z en cloche, 1/√(2π) (D-0287)
 const JOURS_PAR_AN = 365; // constante : année de jeu de 365 jours, D-0183
 
 // Valeur de la courbe en m³/ha, sans arrondi : sert aux différences d'un mois à l'autre.
@@ -159,17 +160,27 @@ function repartirEntier(volume: VolumeParHa, poids: number[]): VolumeParHa[] {
 
 // R03-15 : chaque année, la part tirée du sur-pied meurt ; D-0180 (I-0060 D4) :
 // d'abord dans les petites classes. Le volume mort va au bois mort (D-0152).
+// `dejaMorts` : morts au plafond de la même année ; seule la plus forte des deux
+// mortalités compte (D-0287 P1), donc on ne retire ici que ce qui la complète.
 export function mortaliteDeFond<E extends EtatParcelleReguliere | EtatParcelleIrreguliere>(
   etat: E,
   tauxTire: number,
+  dejaMorts: VolumeParHa = 0,
 ): ResultatDePas<E> {
   if (!Number.isFinite(tauxTire) || tauxTire < 0 || tauxTire > 1) {
     throw new RangeError(`taux de mortalité refusé : ${tauxTire}`);
   }
-  const mortalite = Math.round(volumeSurPied(etat) * tauxTire);
+  const mortaliteDuFond = Math.round(volumeSurPied(etat) * tauxTire);
+  const mortalite = mortaliteRetenueDeLAnnee(mortaliteDuFond, dejaMorts) - dejaMorts;
   const retire = retirerParLeBas(etat.volumeParClasse, mortalite);
   const volumeParClasse = etat.volumeParClasse.map((v, classe) => v - retire[classe]);
   return { etat: { ...etat, volumeParClasse }, mortalite };
+}
+
+// D-0287 P1 : le taux mesuré par l'IGN compte déjà les arbres dominés des peuplements
+// denses ; les additionner aux morts au plafond les compterait deux fois.
+export function mortaliteRetenueDeLAnnee(mortaliteDeFond: VolumeParHa, mortaliteAuPlafond: VolumeParHa): VolumeParHa {
+  return Math.max(mortaliteDeFond, mortaliteAuPlafond);
 }
 
 // U-0061, R03-08 : le taillis est coupé à blanc et repousse de souche, sans
@@ -334,7 +345,8 @@ export function pasMensuelIrregulier(
 
 // D-0227 F4 : taux de mortalité de fond de l'année. Une parcelle tirée au-dessus
 // de la moyenne meurt plus (z de la parcelle) ; une année sèche augmente la
-// mortalité, une année favorable ne la baisse pas (z de la région). Jamais négatif.
+// mortalité (z de la région). Jamais négatif. D-0287 P2 : l'effet de la sécheresse est
+// divisé par sa moyenne, pour qu'en moyenne les parcelles meurent au taux de l'IGN.
 export function tauxDeMortaliteDeLAnnee(
   tauxDuType: number,
   zParcelle: number,
@@ -342,6 +354,7 @@ export function tauxDeMortaliteDeLAnnee(
   p: { cvMortalite: number; sensibMortaliteSecheresse: number },
 ): number {
   const effetParcelle = 1 + p.cvMortalite * zParcelle;
-  const effetSecheresse = 1 + p.sensibMortaliteSecheresse * Math.max(0, -zRegion);
+  const effetMoyen = 1 + p.sensibMortaliteSecheresse * SECHERESSE_MOYENNE;
+  const effetSecheresse = (1 + p.sensibMortaliteSecheresse * Math.max(0, -zRegion)) / effetMoyen;
   return Math.max(0, tauxDuType * effetParcelle * effetSecheresse);
 }

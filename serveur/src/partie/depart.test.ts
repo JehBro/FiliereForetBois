@@ -32,14 +32,18 @@ describe('départ d\'une partie (V16)', () => {
     expect(lireDepart({ entree: 'carte_libre', metier: 'scieur', region: 'occitanie' }, P)).toEqual({ entree: 'carte_libre', metier: null, region: 'occitanie' });
   });
 
+  it('le tutoriel ne laisse pas choisir la région (D-0286)', () => {
+    expect(lireDepart({ entree: 'tutoriel', region: 'occitanie' }, P)).toEqual({ entree: 'tutoriel', metier: null, region: null });
+  });
+
   it('un choix incomplet ou inconnu est refusé', () => {
     for (const recu of [
       null,
       'scieur',
       { entree: 'metier', region: 'grand_est' },
       { entree: 'metier', metier: 'papetier', region: 'grand_est' },
-      { entree: 'tutoriel' },
-      { entree: 'tutoriel', region: 'bretagne' },
+      { entree: 'carte_libre' },
+      { entree: 'carte_libre', region: 'bretagne' },
       { entree: 'autre', region: 'grand_est' },
     ]) {
       expect(lireDepart(recu, P)).toBeNull();

@@ -1,4 +1,4 @@
-// Le départ d'une partie, choisi au premier lancement (V16 : D-0252, D-0263, D-0278).
+// Le départ d'une partie, choisi au premier lancement (V16 : D-0252, D-0263, D-0278, D-0286).
 //
 // Le métier ne règle que les objectifs affichés : le joueur reste investisseur libre
 // (D-0024). La région désigne le bassin de la partie.
@@ -17,7 +17,8 @@ export interface Depart {
   entree: Entree;
   // Seulement pour l'entrée « metier ».
   metier: Metier | null;
-  region: string;
+  // null pour le tutoriel : sa région est imposée, le registre ne la nomme pas encore (D-0286).
+  region: string | null;
 }
 
 // Un achat par emprunt au plafond autorisé (D-0256, D-0261).
@@ -59,8 +60,10 @@ export function lireDepart(recu: unknown, p: Parametres): Depart | null {
   const { entree, metier, region } = recu as Record<string, unknown>;
   const entreeChoisie = ENTREES.find((e) => e === entree);
   const metierChoisi = METIERS.find((m) => m === metier) ?? null;
+  if (entreeChoisie === undefined) return null;
+  if (entreeChoisie === 'tutoriel') return { entree: entreeChoisie, metier: null, region: null };
   const regionChoisie = regionsJouables(p).find((r) => r === region);
-  if (entreeChoisie === undefined || regionChoisie === undefined) return null;
+  if (regionChoisie === undefined) return null;
   if (entreeChoisie !== 'metier') return { entree: entreeChoisie, metier: null, region: regionChoisie };
   return metierChoisi === null ? null : { entree: entreeChoisie, metier: metierChoisi, region: regionChoisie };
 }
