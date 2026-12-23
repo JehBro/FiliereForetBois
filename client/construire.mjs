@@ -2,16 +2,19 @@
 // style, les polices, et les licences des bibliothèques embarquées.
 
 import { cp, readFile, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { build } from 'esbuild';
 
 const SORTIE = 'dist';
-const BIBLIOTHEQUES = ['@fontsource/atkinson-hyperlegible', 'lucide-static'];
+const BIBLIOTHEQUES = ['@fontsource/atkinson-hyperlegible', 'lucide-static', 'three'];
 
 await rm(SORTIE, { recursive: true, force: true });
 await build({
   entryPoints: { jeu: 'src/principal.ts', style: 'style/index.css' },
   outdir: SORTIE,
   bundle: true,
+  splitting: true,
+  chunkNames: 'parties/[name]-[hash]',
   format: 'esm',
   minify: true,
   sourcemap: true,
@@ -19,6 +22,8 @@ await build({
   loader: { '.svg': 'text', '.woff2': 'file', '.woff': 'file' },
   assetNames: 'polices/[name]-[hash]',
 });
+// Fonds de carte des régions, écrits par outils/preparation-scenario (npm run fond-de-carte).
+if (existsSync('cartes')) await cp('cartes', `${SORTIE}/cartes`, { recursive: true });
 await cp('index.html', `${SORTIE}/index.html`);
 
 const licences = await Promise.all(BIBLIOTHEQUES.map(async (nom) => `${nom}\n\n${await readFile(`node_modules/${nom}/LICENSE`, 'utf8')}`));

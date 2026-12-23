@@ -1,0 +1,283 @@
+// Dessin de V1 : la carte du bassin en plein écran, et autour d'elle le bandeau, les calques,
+// mes actifs et ce qui est sélectionné (D-0195, D-0253, D-0264).
+
+import croix from 'lucide-static/icons/x.svg';
+import iconeScierie from 'lucide-static/icons/factory.svg';
+import moins from 'lucide-static/icons/minus.svg';
+import plus from 'lucide-static/icons/plus.svg';
+import toutVoir from 'lucide-static/icons/maximize.svg';
+import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
+import { dessin, element } from './elements';
+import { SceneDeLaCarte } from './scene-carte';
+
+const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
+const PAS_DU_ZOOM = 1.5;
+const PAS_DU_CLAVIER_PX = 120;
+const DECALAGE_POUR_LE_PANNEAU_PX = 130;
+const LARGEUR_VUE_SUR_UN_ACTIF_M = 2000;
+const ETIQUETTE_PX = { largeur: 110, hauteur: 34 }; // en dessous, deux étiquettes se recouvrent
+
+interface Pixel {
+  px: number;
+  py: number;
+}
+
+export function afficherCarte(page: HTMLElement, bassin: Bassin, titre: { region: string; date: string }): void {
+  let selection = new Set<number>();
+
+  const toile = element('canvas', {
+    class: 'carte-toile',
+    tabindex: '0',
+    role: 'application',
+    'aria-label': 'Carte du bassin. Flèches pour se déplacer, plus et moins pour zoomer.',
+  });
+  const etiquettes = element('div', { class: 'carte-etiquettes' });
+  const bulle = element('div', { class: 'carte-bulle', role: 'status', hidden: '' });
+  const cadre = element('div', { class: 'carte-cadre', hidden: '' });
+  const panneau = element('aside', { class: 'carte-panneau', 'aria-label': 'Sélection', hidden: '' });
+
+  page.replaceChildren(
+    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, bandeau(), reglages(), panneau, boutonsDeZoom()),
+  );
+
+  const reperes = bassin.scieries().map((s) => {
+    const nom = element('span', {}, s.nom);
+    const bouton = element('button', { class: 'carte-repere', type: 'button' }, dessin(iconeScierie, 'icone'), nom);
+    bouton.addEventListener('click', () => scene.centrer(s, LARGEUR_VUE_SUR_UN_ACTIF_M));
+    etiquettes.append(bouton);
+    return { bouton, nom, scierie: s };
+  });
+
+  const scene = new SceneDeLaCarte(toile, bassin, placerLesReperes);
+  voirToutLeBassin();
+  brancherLaSouris();
+  brancherLeClavier();
+  new ResizeObserver(() => scene.redimensionner()).observe(toile);
+
+  // ------------------------------------------------------------ autour de la carte
+
+  function bandeau(): HTMLElement {
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, titre.region), element('p', {}, titre.date));
+  }
+
+  function reglages(): HTMLElement {
+    const legende = element('ul', { class: 'carte-legende' });
+    const montrer = (calque: CalqueDeCouleur) =>
+      legende.replaceChildren(...bassin.legende(calque).map((l) => {
+        const pastille = element('span', { class: 'carte-pastille', 'aria-hidden': 'true' });
+        pastille.style.background = l.couleur;
+        return element('li', {}, pastille, l.libelle);
+      }));
+    const choix = element('fieldset', { class: 'carte-calques' }, element('legend', {}, 'Couleur des parcelles'));
+    CALQUES_DE_COULEUR.forEach(({ id, libelle }, rang) => {
+      const bouton = element('input', { type: 'radio', name: 'calque', value: id, ...(rang === 0 ? { checked: '' } : {}) });
+      bouton.addEventListener('change', () => {
+        montrer(id);
+        scene.colorier(id);
+      });
+      choix.append(element('label', {}, bouton, libelle));
+    });
+    montrer(CALQUES_DE_COULEUR[0].id);
+    const repliable = (nom: string, ...contenu: HTMLElement[]) => element('details', { open: '' }, element('summary', {}, nom), ...contenu);
+    return element('nav', { class: 'carte-reglages', 'aria-label': 'Réglages de la carte' }, choix, repliable('Légende', legende), repliable('Mes actifs', mesActifs()));
+  }
+
+  // D-0264 point 6 : un clic dans la liste centre la carte.
+  function mesActifs(): HTMLElement {
+    if (bassin.miennes.size === 0) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
+    return element('ul', { class: 'carte-actifs' }, ...[...bassin.miennes].map((unite) => {
+      const bouton = element('button', { type: 'button' }, bassin.infoBulle(unite)[0]);
+      bouton.addEventListener('click', () => {
+        choisir(new Set([unite]));
+        const cellules = bassin.cellulesParUnite()[unite];
+        const { largeur, pasM } = bassin.fond;
+        const milieu = cellules[Math.floor(cellules.length / 2)];
+        scene.centrer({ x: ((milieu % largeur) + 0.5) * pasM, y: (Math.floor(milieu / largeur) + 0.5) * pasM }, LARGEUR_VUE_SUR_UN_ACTIF_M);
+      });
+      return element('li', {}, bouton);
+    }));
+  }
+
+  // Un peu à droite du centre : le panneau des calques couvre la gauche.
+  function voirToutLeBassin(): void {
+    scene.centrer({ x: bassin.largeurM / 2, y: bassin.hauteurM / 2 }, Infinity);
+    if (toile.clientWidth > 0) scene.glisser({ px: 0, py: 0 }, { px: DECALAGE_POUR_LE_PANNEAU_PX, py: 0 });
+  }
+
+  function boutonsDeZoom(): HTMLElement {
+    const bouton = (nom: string, icone: string, action: () => void) => {
+      const b = element('button', { type: 'button', 'aria-label': nom, title: nom }, dessin(icone, 'icone'));
+      b.addEventListener('click', action);
+      return b;
+    };
+    return element(
+      'div',
+      { class: 'carte-zoom' },
+      bouton('Zoomer', plus, () => scene.zoomer(1 / PAS_DU_ZOOM)),
+      bouton('Dézoomer', moins, () => scene.zoomer(PAS_DU_ZOOM)),
+      bouton('Voir tout le bassin', toutVoir, voirToutLeBassin),
+    );
+  }
+
+  // Les repères suivent la carte ; celui qui en sort est caché. Des usines voisines à
+  // l'écran partagent un seul repère, qui dit combien elles sont.
+  function placerLesReperes(): void {
+    const places: (Pixel & { nombre: number; repere: (typeof reperes)[number] })[] = [];
+    for (const repere of reperes) {
+      const { px, py } = scene.aLEcran(repere.scierie);
+      const dehors = px < 0 || py < 0 || px > toile.clientWidth || py > toile.clientHeight;
+      const voisin = places.find((q) => Math.abs(q.px - px) < ETIQUETTE_PX.largeur && Math.abs(q.py - py) < ETIQUETTE_PX.hauteur);
+      repere.bouton.hidden = dehors || voisin !== undefined;
+      if (dehors) continue;
+      if (voisin === undefined) places.push({ px, py, nombre: 1, repere });
+      else voisin.nombre++;
+    }
+    for (const { px, py, nombre, repere } of places) {
+      const { bouton, nom, scierie } = repere;
+      nom.textContent = nombre === 1 ? scierie.nom : `${nombre} scieries`;
+      bouton.title = nombre === 1 ? `${scierie.nom}, taille ${scierie.detail}` : 'Zoomer pour les séparer';
+      bouton.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
+    }
+  }
+
+  // ------------------------------------------------------------ sélection
+
+  function choisir(unites: Set<number>): void {
+    selection = unites;
+    scene.montrerLaSelection(selection);
+    panneau.hidden = selection.size === 0;
+    if (selection.size === 0) return;
+    const fermer = element('button', { class: 'carte-fermer', type: 'button', 'aria-label': 'Fermer' }, dessin(croix, 'icone'));
+    fermer.addEventListener('click', () => {
+      choisir(new Set());
+      toile.focus();
+    });
+    panneau.replaceChildren(fermer, ...contenuDuPanneau());
+  }
+
+  function contenuDuPanneau(): HTMLElement[] {
+    if (selection.size === 1) {
+      const [titreDeLUnite, ...lignes] = bassin.infoBulle([...selection][0]);
+      return [element('h2', {}, titreDeLUnite), ...lignes.map((l) => element('p', {}, l)), aide('Maj + clic, ou Maj + glisser, pour en choisir plusieurs.')];
+    }
+    const s = bassin.selection(selection);
+    return [
+      element('h2', {}, `${s.nombre} parcelles`),
+      element('p', {}, `${nombreHa(s.surfaceHa)} au total`),
+      element('ul', { class: 'carte-repartition' }, ...s.parType.map((t) => element('li', {}, element('span', {}, t.libelle), element('span', {}, nombreHa(t.surfaceHa))))),
+    ];
+  }
+
+  function aide(texte: string): HTMLElement {
+    return element('p', { class: 'aide' }, texte);
+  }
+
+  // ------------------------------------------------------------ souris et clavier
+
+  function brancherLaSouris(): void {
+    let depart: (Pixel & { avecMaj: boolean }) | null = null;
+    let dernier: Pixel = { px: 0, py: 0 };
+    let aBouge = false;
+    const ou = (e: MouseEvent): Pixel => {
+      const { left, top } = toile.getBoundingClientRect();
+      return { px: e.clientX - left, py: e.clientY - top };
+    };
+
+    toile.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      depart = { ...ou(e), avecMaj: e.shiftKey };
+      dernier = depart;
+      aBouge = false;
+      toile.setPointerCapture(e.pointerId);
+    });
+    toile.addEventListener('pointermove', (e) => {
+      const ici = ou(e);
+      if (depart === null) return montrerLaBulle(ici);
+      bulle.hidden = true;
+      aBouge ||= Math.hypot(ici.px - depart.px, ici.py - depart.py) > CLIC_JUSQU_A_PX;
+      if (!aBouge) return;
+      if (depart.avecMaj) tracerLeCadre(depart, ici);
+      else {
+        scene.glisser(dernier, ici);
+        dernier = ici;
+      }
+    });
+    toile.addEventListener('pointerup', (e) => {
+      if (depart === null) return;
+      const [debut, fin] = [depart, ou(e)];
+      depart = null;
+      cadre.hidden = true;
+      if (aBouge && debut.avecMaj) choisir(new Set([...selection, ...scene.unitesDansLeRectangle(debut, fin)]));
+      if (!aBouge) cliquer(fin, debut.avecMaj);
+    });
+    toile.addEventListener('pointercancel', () => {
+      depart = null;
+      cadre.hidden = true;
+    });
+    toile.addEventListener('pointerleave', () => (bulle.hidden = true));
+    toile.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const { px, py } = ou(e);
+        scene.zoomer(Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 100) * 0.0025), px, py);
+      },
+      { passive: false },
+    );
+  }
+
+  function cliquer(ici: Pixel, ajouter: boolean): void {
+    const { x, y } = scene.terrainSous(ici.px, ici.py);
+    const unite = bassin.uniteEn(x, y);
+    if (unite === null) return ajouter ? undefined : choisir(new Set());
+    if (!ajouter) return choisir(new Set([unite]));
+    const suivante = new Set(selection);
+    if (!suivante.delete(unite)) suivante.add(unite);
+    choisir(suivante);
+  }
+
+  function montrerLaBulle(ici: Pixel): void {
+    const { x, y } = scene.terrainSous(ici.px, ici.py);
+    const unite = bassin.uniteEn(x, y);
+    const occupation = bassin.occupationEn(x, y);
+    bulle.hidden = occupation === null;
+    if (occupation === null) return;
+    const lignes = unite === null ? [occupation] : bassin.infoBulle(unite);
+    bulle.replaceChildren(...lignes.map((l) => element('p', {}, l)));
+    const aGauche = ici.px > toile.clientWidth / 2;
+    bulle.style.transform = `translate(${ici.px + (aGauche ? -14 : 14)}px, ${ici.py + 14}px)${aGauche ? ' translateX(-100%)' : ''}`;
+  }
+
+  function tracerLeCadre(a: Pixel, b: Pixel): void {
+    cadre.hidden = false;
+    Object.assign(cadre.style, {
+      left: `${Math.min(a.px, b.px)}px`,
+      top: `${Math.min(a.py, b.py)}px`,
+      width: `${Math.abs(a.px - b.px)}px`,
+      height: `${Math.abs(a.py - b.py)}px`,
+    });
+  }
+
+  function brancherLeClavier(): void {
+    const glisserDe = (dx: number, dy: number) => () => {
+      const milieu = { px: toile.clientWidth / 2, py: toile.clientHeight / 2 };
+      scene.glisser(milieu, { px: milieu.px - dx * PAS_DU_CLAVIER_PX, py: milieu.py - dy * PAS_DU_CLAVIER_PX });
+    };
+    const actions: Record<string, () => void> = {
+      ArrowLeft: glisserDe(-1, 0),
+      ArrowRight: glisserDe(1, 0),
+      ArrowUp: glisserDe(0, -1),
+      ArrowDown: glisserDe(0, 1),
+      '+': () => scene.zoomer(1 / PAS_DU_ZOOM),
+      '-': () => scene.zoomer(PAS_DU_ZOOM),
+      Enter: () => cliquer({ px: toile.clientWidth / 2, py: toile.clientHeight / 2 }, false),
+      Escape: () => choisir(new Set()),
+    };
+    toile.addEventListener('keydown', (e) => {
+      const action = actions[e.key];
+      if (action === undefined) return;
+      e.preventDefault();
+      action();
+    });
+  }
+}

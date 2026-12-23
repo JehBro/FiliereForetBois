@@ -129,6 +129,10 @@ function achat(bien: string, a: AchatDeDepart): string {
   return `${bien} coûte ${euros(a.prix)} : si vous empruntez ${euros(a.emprunt)}, il vous reste ${euros(a.reste)}.`;
 }
 
+export function nomDeRegion(id: string): string {
+  return NOMS_DES_REGIONS[id] ?? id;
+}
+
 const NOMS_DES_REGIONS: Record<string, string> = {
   bourgogne_franche_comte: 'Bourgogne-Franche-Comté',
   grand_est: 'Grand Est',
@@ -150,7 +154,7 @@ export function carteDeRegion(region: RegionProposee): CarteDeRegion {
   const { plaine, colline, montagne } = region.relief;
   return {
     id: region.id,
-    nom: NOMS_DES_REGIONS[region.id] ?? region.id,
+    nom: nomDeRegion(region.id),
     foret: `${pourCent(region.partBoisee)} de forêt`,
     relief: `${pourCent(plaine)} plaine, ${pourCent(colline)} colline, ${pourCent(montagne)} montagne`,
     scieries: `${region.scieries} scieries`,
