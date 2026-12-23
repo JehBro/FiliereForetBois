@@ -16,6 +16,22 @@ export interface ManifesteDeBassin {
   emprise: { xMin: number; yMin: number; xMax: number; yMax: number };
 }
 
+// État d'une unité au premier jour (D-0042, D-0188), en entiers : volumes en
+// dix-millièmes de m³/ha par classe de diamètre, parts d'essence en dix-millièmes du volume.
+export interface EtatDeDepart {
+  traitement: 'regulier' | 'taillis' | 'irregulier';
+  ageJours: number | null; // âge total ; un irrégulier n'en a pas (R03-09)
+  volumeParClasse: number[];
+  essences: { essence: string; dixMilliemes: number }[];
+  // Hauteur rapportée à la hauteur médiane du type au même âge, en millièmes (D-0176).
+  // Sa conversion en multiplicateur de croissance est la remontée R-18.
+  indiceDeHauteurMilliemes: number;
+  // Relevés IGN bruts (D-0230, D-0079) ; null = pas de trace d'engorgement. Les seuils
+  // « superficiel » et « engorgé » et les classes d'exploitabilité sont la remontée R-18.
+  sol: { profondeurDm: number; gleyDm: number | null; pseudogleyDm: number | null };
+  terrain: { portance: number; asperite: number };
+}
+
 export interface PaquetDeBassin {
   manifeste: ManifesteDeBassin;
   relief: { pasM: number; altitudesM: number[][] };
@@ -26,7 +42,7 @@ export interface PaquetDeBassin {
     placesDeDepot: string[];
   };
   cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
-  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string }[];
+  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string; depart?: EtatDeDepart }[];
   acteurs: { id: string; nom: string }[];
 }
 
@@ -105,7 +121,19 @@ function defautsDesUnites(u: unknown): string[] {
     const parcelles = liste(unite.parcelles);
     return parcelles !== null && parcelles.every((p) => Number.isSafeInteger(p.surfaceM2));
   });
-  return couverturesEntieres ? [] : ['unites : couverture de parcelle à virgule'];
+  const defauts = couverturesEntieres ? [] : ['unites : couverture de parcelle à virgule'];
+  if (unites.some((unite) => unite.depart !== undefined && !departEnEntiers(unite.depart))) defauts.push('unites : état de départ illisible ou à virgule');
+  return defauts;
+}
+
+const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
+
+function departEnEntiers(depart: unknown): boolean {
+  if (!estObjet(depart) || !Array.isArray(depart.volumeParClasse) || !sontEntiers(depart.volumeParClasse)) return false;
+  if (depart.ageJours !== null && !Number.isSafeInteger(depart.ageJours)) return false;
+  if ((depart.traitement === 'irregulier') !== (depart.ageJours === null)) return false;
+  const parts = liste(depart.essences)?.map((e) => e.dixMilliemes);
+  return parts !== undefined && sontEntiers(parts) && (parts as number[]).reduce((total, part) => total + part, 0) === TOUT_LE_VOLUME;
 }
 
 function defautsDesActeurs(a: unknown): string[] {

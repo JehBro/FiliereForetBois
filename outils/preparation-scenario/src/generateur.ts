@@ -2,7 +2,7 @@
 // puis paquet au format commun (ARCHITECTURE §8.8). Le banc B5 mesure le bassin et le
 // rejette s'il sort des tolérances ; on essaie alors la graine suivante (D-0197 C9).
 
-import type { PaquetDeBassin } from '../../../noyau/src/bassin/format';
+import type { EtatDeDepart, PaquetDeBassin } from '../../../noyau/src/bassin/format';
 import {
   deciles,
   fourchettesB5,
@@ -17,10 +17,12 @@ import {
   type SurfacesDuBassin,
   type Zone,
 } from '../../../noyau/src/preparation/calage';
+import type { CourbeParAge } from '../../../noyau/src/foret/croissance';
 import type { Troncon } from '../../../noyau/src/geographie/reseau';
 import { celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
 import { genererFoncier, type Foncier, type Unite } from './foncier';
 import { verifierParametres, type ParametresDuGenerateur } from './parametres';
+import { tirerEtatDeDepart, type EtatsIgn } from './etat-de-depart';
 import { genererReseau, type Reseau } from './reseau';
 import { genererTerritoire } from './territoire';
 import { Tireur } from './tirage';
@@ -46,6 +48,15 @@ export function genererBassin(p: ParametresDuGenerateur, graine: number): Bassin
   const foncier = genererFoncier(grille, p, tireur);
   const reseau = genererReseau(grille, foncier, p, tireur);
   return { graine, grille, foncier, reseau };
+}
+
+// État de départ de chaque unité, dans l'ordre des unités (D-0042, D-0188). Le hasard est
+// à part de celui du bassin : changer les lois d'état ne déplace pas une parcelle.
+const DECALAGE_DE_GRAINE = 1_000_000;
+
+export function etatsDeDepart(b: BassinGenere, donnees: EtatsIgn, courbeSurPied: Record<string, CourbeParAge>, region: string): EtatDeDepart[] {
+  const tireur = new Tireur(b.graine + DECALAGE_DE_GRAINE);
+  return b.foncier.unites.map((u) => tirerEtatDeDepart(donnees, courbeSurPied, region, u.type, u.relief, tireur));
 }
 
 function haDe(g: { pasM: number }, cellules: number): number {
@@ -177,7 +188,7 @@ function zonesDessinees(g: Grille): { type: string; polygone: [number, number][]
 
 // Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
 // entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
-export function paquetDuBassin(b: BassinGenere): PaquetDeBassin {
+export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): PaquetDeBassin {
   const { grille: g, foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
   const altitudesM: number[][] = [];
@@ -207,6 +218,7 @@ export function paquetDuBassin(b: BassinGenere): PaquetDeBassin {
       id: `u-${u.id}`,
       parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(gc) })),
       type: u.type,
+      ...(departs === undefined ? {} : { depart: departs[u.id] }),
     })),
     acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}` })),
   };
