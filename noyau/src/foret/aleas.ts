@@ -19,7 +19,6 @@ import {
 
 export type Pression = 'faible' | 'moyenne' | 'forte';
 export type CauseDeDepart = 'travaux' | 'infrastructures' | 'interface_habitat_foret' | 'malveillance' | 'foudre';
-export type ClasseDInflammabilite = 'tres_elevee' | 'elevee' | 'moyenne' | 'faible';
 export type Degats = 'lourds' | 'legers' | 'aucun';
 export type GroupeDeHauteur = 'resineux' | 'feuillus';
 export type Coupure = 'route' | 'piste_dfci' | 'pare_feu' | 'autre_piste';
@@ -29,12 +28,6 @@ export interface PaliersDeSurface {
   moinsDe4Ha: number;
   de4A10Ha: number;
   plusDe10Ha: number;
-}
-
-export interface EtatDuCombustible {
-  sousBoisDeLande: boolean;
-  debroussaillee: boolean;
-  anneesDepuisEclaircie: number | null;
 }
 
 export interface ParametresAleas {
@@ -47,7 +40,6 @@ export interface ParametresAleas {
   partEpiceaTueeParAnnee: number[]; // mortalite_epidemie_scolytes
   facteurEteChaud: number; // facteur_ete_chaud_scolytes
   partSortiePourProteger: number; // part_sortie_lutte_scolytes
-  facteurs: { lande: number; debroussaille: number; eclairciRecemment: number }; // facteurs_inflammabilite
   chanceDArret: Record<Coupure, number>; // chance_arret_feu
   facteurMassifEquipe: number; // facteur_massif_equipe_dfci
   partDetruiteSansPreparation: number; // part_detruite_sans_preparation (D-0217 C3, D-0241 R3, D-0250 P4)
@@ -69,25 +61,9 @@ const OUEST_DE_DEGRES = 225; // constante : D-0291, du sud-ouest…
 const OUEST_A_DEGRES = 315; // constante : …au nord-ouest
 const MOIS_PAR_AN = 12; // constante : calendrier
 const HAUTEUR_DU_DERNIER_PALIER_M = 25; // constante : D-0248 P3, palier nommé dans part_abattue (jusqu_a_25_m)
-const ANNEES_D_EFFET_DE_L_ECLAIRCIE = 5; // constante : D-0241 R1, nommé dans facteurs_inflammabilite (éclairci_5_ans)
 const SURFACE_DU_PREMIER_PALIER_HA = 4; // constante : D-0241 R4, paliers du barème S-0304 nommés dans le fichier
 const SURFACE_DU_DERNIER_PALIER_HA = 10; // constante : idem
 const CENTIMES_PAR_EURO = 100; // constante : D-0136, l'argent compte en centimes
-
-// D-0232 I1 ter : ordre des types de végétation tiré de S-0301.
-const CLASSE_DES_TYPES: Record<string, ClasseDInflammabilite> = {
-  garrigue: 'tres_elevee',
-  lande: 'tres_elevee',
-  jeune_peuplement: 'tres_elevee',
-  pin_d_alep: 'tres_elevee',
-  pin_maritime: 'elevee',
-  autres_pins: 'elevee',
-  melange_feuillus_resineux: 'elevee',
-  taillis_chene_vert: 'moyenne',
-  chene_pubescent: 'faible',
-  feuillus_caducifolies: 'faible',
-  foret_riveraine: 'faible',
-};
 
 const CAUSES_DE_DEPART: CauseDeDepart[] = ['travaux', 'infrastructures', 'interface_habitat_foret', 'malveillance', 'foudre'];
 
@@ -235,23 +211,6 @@ export function creerAleas(p: ParametresAleas) {
       return chanceDeBase * dangerDuJour;
     },
 
-    // D-0232 I1 ter : classe d'inflammabilité et de combustibilité du type de végétation.
-    classeDuType(type: string): ClasseDInflammabilite {
-      const classe = CLASSE_DES_TYPES[type];
-      if (classe === undefined) throw new RangeError(`type de végétation inconnu : « ${type} »`);
-      return classe;
-    },
-
-    // D-0241 R1, D-0295 P4 : ce que l'état du sous-bois ajoute ou retire à la combustibilité.
-    facteurDuSousBois(etat: EtatDuCombustible): number {
-      const eclairciRecemment = etat.anneesDepuisEclaircie !== null && etat.anneesDepuisEclaircie < ANNEES_D_EFFET_DE_L_ECLAIRCIE;
-      return (
-        (etat.sousBoisDeLande ? p.facteurs.lande : 1) *
-        (etat.debroussaillee ? p.facteurs.debroussaille : 1) *
-        (eclairciRecemment ? p.facteurs.eclairciRecemment : 1)
-      );
-    },
-
     // D-0241 R2 : chance par type de coupure, × facteur en massif équipé, au plus 1.
     chanceDArret(coupure: Coupure, massifEquipeDFCI: boolean): number {
       const chance = valeurDe(p.chanceDArret, coupure, 'chance d\'arrêt');
@@ -333,7 +292,6 @@ export function parametresAleasDepuis(parametres: Parametres): ParametresAleas {
   const sol = lireTable(parametres, 'facteur_sol');
   const hauteur = lireTable(parametres, 'part_abattue');
   const seuils = lireTable(parametres, 'seuil_hauteur_tempete_m');
-  const facteurs = lireTable(parametres, 'facteurs_inflammabilite');
   return {
     probabiliteTempeteMajeure: lireNombre(parametres, 'probabilite_tempete_majeure'),
     sensibiliteVent: lireTableParEssence(parametres, 'sensibilite_vent'),
@@ -356,11 +314,6 @@ export function parametresAleasDepuis(parametres: Parametres): ParametresAleas {
     partEpiceaTueeParAnnee: lireListe(parametres, 'mortalite_epidemie_scolytes'),
     facteurEteChaud: lireNombre(parametres, 'facteur_ete_chaud_scolytes'),
     partSortiePourProteger: lireNombre(parametres, 'part_sortie_lutte_scolytes'),
-    facteurs: {
-      lande: valeurDeLaTable(facteurs, 'lande', 'facteurs_inflammabilite'),
-      debroussaille: valeurDeLaTable(facteurs, 'débroussaillé', 'facteurs_inflammabilite'),
-      eclairciRecemment: valeurDeLaTable(facteurs, 'éclairci_5_ans', 'facteurs_inflammabilite'),
-    },
     chanceDArret: tableAuxClesDuJeu(lireTable(parametres, 'chance_arret_feu')) as Record<Coupure, number>,
     facteurMassifEquipe: lireNombre(parametres, 'facteur_massif_equipe_dfci'),
     partDetruiteSansPreparation: lireNombre(parametres, 'part_detruite_sans_preparation'),

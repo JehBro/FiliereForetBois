@@ -9,6 +9,7 @@ import {
 } from '../vues/fiche-de-parcelle';
 import { element } from './elements';
 import { barreDeParts, courbe, histogramme } from './graphiques';
+import { onglets } from './onglets';
 
 const CLASSES: ClasseDeQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
 
@@ -22,7 +23,7 @@ export function ficheDeParcelle(p: VueDeParcelle, bassin: Bassin): HTMLElement[]
   return [
     element('h2', {}, titre),
     element('p', {}, `${bassin.nomDuType(p.type)} · ${propriete}`),
-    ...onglets([
+    ...onglets('Fiche de la parcelle', 'fiche', [
       { nom: 'Peuplement', contenu: () => peuplement(p) },
       { nom: 'Foncier', contenu: () => [lignes(foncier(p, bassin.nomDeLaDesserte(p.desserte)))] },
       { nom: 'Actions', contenu: () => [aide('Cette forêt n’est pas à vous : vous pouvez la regarder, pas y travailler.')] },
@@ -92,34 +93,4 @@ function evenements(p: VueDeParcelle): HTMLElement[] {
   const liste = historique(p);
   if (liste.length === 0) return [aide('Aucune coupe vendue ici depuis un an.')];
   return [element('ul', { class: 'fiche-historique' }, ...liste.map((texte) => element('li', {}, texte)))];
-}
-
-// ---------------------------------------------------------------- onglets
-
-function onglets(liste: { nom: string; contenu: () => HTMLElement[] }[]): HTMLElement[] {
-  const page = element('div', { class: 'fiche-page', role: 'tabpanel', id: 'fiche-page' });
-  const barre = element('div', { class: 'fiche-onglets', role: 'tablist', 'aria-label': 'Fiche de la parcelle' });
-  const boutons = liste.map(({ nom }, rang) => {
-    const bouton = element('button', { type: 'button', role: 'tab', id: `fiche-onglet-${rang}`, 'aria-controls': 'fiche-page' }, nom);
-    bouton.addEventListener('click', () => ouvrir(rang));
-    return bouton;
-  });
-  const ouvrir = (rang: number) => {
-    boutons.forEach((b, i) => {
-      b.setAttribute('aria-selected', String(i === rang));
-      b.tabIndex = i === rang ? 0 : -1;
-    });
-    page.setAttribute('aria-labelledby', `fiche-onglet-${rang}`);
-    page.replaceChildren(...liste[rang].contenu());
-  };
-  barre.addEventListener('keydown', (e) => {
-    const pas = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (pas === undefined) return;
-    const suivant = (boutons.findIndex((b) => b === document.activeElement) + pas + boutons.length) % boutons.length;
-    ouvrir(suivant);
-    boutons[suivant].focus();
-  });
-  barre.append(...boutons);
-  ouvrir(0);
-  return [barre, page];
 }

@@ -28,7 +28,7 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
   const detail = element('div', { id: 'objectifs-detail', class: 'objectifs-detail', hidden: '' });
   const masquer = element('button', { class: 'carte-fermer', type: 'button', 'aria-label': 'Masquer les objectifs', title: 'Masquer les objectifs' }, dessin(croix, 'icone'));
   const encart = element('section', { class: 'carte-objectifs', 'aria-label': 'Objectifs' }, entete, masquer, detail);
-  const rouvrir = element('button', { class: 'objectifs-rouvrir', type: 'button', hidden: '' }, dessin(drapeau, 'icone'), 'Objectifs');
+  const rouvrir = element('button', { type: 'button', hidden: '' }, dessin(drapeau, 'icone'), 'Objectifs');
 
   entete.addEventListener('click', () => {
     detail.hidden = !detail.hidden;

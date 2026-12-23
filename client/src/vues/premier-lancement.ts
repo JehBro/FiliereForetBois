@@ -168,6 +168,7 @@ const MESSAGES_DE_REFUS: Record<string, string> = {
   pseudonyme_invalide: 'Écrivez un pseudonyme court, d’au moins une lettre.',
   lien_invalide_ou_expire: 'Ce lien a déjà servi ou n’est plus valable. Demandez-en un nouveau.',
   depart_deja_choisi: 'Votre partie a déjà commencé. Rechargez la page.',
+  commande_refusee: 'Ce réglage est impossible. Vérifiez les valeurs.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

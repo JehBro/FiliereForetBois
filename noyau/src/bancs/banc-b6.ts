@@ -9,6 +9,7 @@ import { mediane } from './rejouer-le-passe';
 export interface LigneDuCatalogue {
   nom: string;
   fiabilite: 'sourcée et calée sur données' | 'sourcée' | "à dire d'expert" | 'sans source' | 'provisoire';
+  verification: 'calée sur des données' | "reprise d'une source, non recalée sur le jeu" | 'à régler au banc B6';
   min: number | null;
   max: number | null;
 }
@@ -43,8 +44,9 @@ export interface AlerteDeDerive {
 
 const ECART_D_ESSAI = 0.5; // constante : D-0294 P1, −50 % et +50 %
 
+// D-0295 : le catalogue du registre dit lesquels, dans sa colonne « vérification ».
 export function parametresAVarier(catalogue: LigneDuCatalogue[]): string[] {
-  return catalogue.filter((p) => p.fiabilite === 'sans source' || p.fiabilite === 'provisoire').map((p) => p.nom);
+  return catalogue.filter((p) => p.verification === 'à régler au banc B6').map((p) => p.nom);
 }
 
 export function valeursEssayees(valeur: number, bornes: { min: number; max: number } | null): [number, number] {

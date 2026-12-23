@@ -229,7 +229,6 @@ export interface ParametresAleas {
 }
 
 export type CauseDeDepart = 'travaux' | 'infrastructures' | 'interface_habitat_foret' | 'malveillance' | 'foudre';
-export type ClasseDInflammabilite = 'tres_elevee' | 'elevee' | 'moyenne' | 'faible';
 
 export interface ModuleAleas {
   /** Valeurs de départ du fichier de paramètres pour ces règles. */
@@ -278,15 +277,7 @@ export interface ModuleAleas {
   causesDeDepart(): CauseDeDepart[];
   /** I1 bis : chaque chance de départ est multipliée par le danger du jour. */
   chanceDeDepart(chanceDeBase: number, dangerDuJour: number): number;
-  /** I1 ter : classe d'inflammabilité et de combustibilité du type de végétation. */
-  classeDuType(type: string): ClasseDInflammabilite;
-  /**
-   * I1 ter, D-0241 R1 : valeur de la classe (très élevée 1, élevée 0,7, moyenne 0,4, faible 0,15)
-   * × 1,5 sous-bois de lande × 0,6 débroussaillé × 0,8 éclairci depuis moins de 5 ans.
-   */
-  inflammabilite(type: string, etat: { sousBoisDeLande: boolean; debroussaillee: boolean; anneesDepuisEclaircie: number | null }): number;
-  /** I1 ter, D-0241 R1 : même forme et mêmes valeurs pour la combustibilité. */
-  combustibilite(type: string, etat: { sousBoisDeLande: boolean; debroussaillee: boolean; anneesDepuisEclaircie: number | null }): number;
+  // L'échelle par classe d'inflammabilité (I1 ter, D-0241 R1) est remplacée par celle du type de peuplement (D-0295 P4) : voir `combustibilite`.
   /** I3, D-0241 R2 : route 0,5, piste DFCI 0,6, pare-feu 0,8, autre piste 0,3 ; × 1,5 en massif équipé DFCI, au plus 1. */
   chanceDArret(coupure: 'route' | 'piste_dfci' | 'pare_feu' | 'autre_piste', massifEquipeDFCI: boolean): number;
   /** I4, D-0241 R3 : part en faible intensité = 1 − 0,7 × (1 − `effet_equipements_dfci` × préparation), préparation de 0 à 1. */
@@ -309,8 +300,14 @@ export interface ModuleAleas {
   effetSurLIrregulier(partAbroutie: number): { facteurRecrutement: number; facteurAccroissement: number };
   /** D-0293 P5 : poids mensuel du feu, mois de 1 (janvier) à 12. */
   poidsMensuelDuFeu(mois: number): number;
-  /** D-0293 P5 : combustibilité par type de peuplement. */
-  combustibilite(type: 'resineux_plantation' | 'resineux_montagne' | 'chenes' | 'autres_feuillus' | 'taillis' | 'peupleraie'): number;
+  /**
+   * D-0293 P5 et D-0295 P4 : une seule échelle de combustibilité, celle du type de peuplement,
+   * × 1,5 sous-bois de lande × 0,6 débroussaillé × 0,8 éclairci depuis moins de 5 ans (facteurs de D-0241 R1).
+   */
+  combustibilite(
+    type: 'resineux_plantation' | 'resineux_montagne' | 'chenes' | 'autres_feuillus' | 'taillis' | 'peupleraie',
+    etat: { sousBoisDeLande: boolean; debroussaillee: boolean; anneesDepuisEclaircie: number | null },
+  ): number;
   /** D-0293 P5 : part de la forêt brûlée par an : 0,1 % en Nouvelle-Aquitaine et Occitanie, 0,02 % ailleurs. */
   partDeForetBruleeParAn(region: string): number;
 }

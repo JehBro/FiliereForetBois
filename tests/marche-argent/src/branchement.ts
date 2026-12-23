@@ -21,6 +21,7 @@ import * as seances from '../../../noyau/src/marche/seances';
 import * as indice from '../../../noyau/src/marche/indice';
 import * as greAGre from '../../../noyau/src/marche/gre-a-gre';
 import { creerCalendrierDesVentes } from '../../../noyau/src/marche/calendrier-des-ventes';
+import { lotsDUneCoupe } from '../../../noyau/src/marche/lots-d-une-coupe';
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import { creerCoupeNonExploitee } from '../../../noyau/src/marche/coupe-non-exploitee';
@@ -53,6 +54,7 @@ const ventes = creerCalendrierDesVentes(PARAMETRES_DU_JEU);
 
 export const Marche: ModuleMarche = {
   depouiller: seances.depouiller,
+  lotsDUneCoupe,
   ouvrirGreAGre: greAGre.ouvrirGreAGre,
   repondre: greAGre.repondre,
   indice: indice.indice,

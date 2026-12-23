@@ -1,0 +1,177 @@
+// Ce que dit l'écran des consignes (V6, U-0101, D-0267) : textes, champs et comparaisons,
+// sans dessin. Les règles de saisie viennent du noyau, et le serveur les vérifie de nouveau.
+
+import { champsUtiles, consignesParDefaut, formeDeLaConsigne, type BoisDuBassin, type Champ, type CodeConsigne, type Consigne } from '../../../noyau/src/supply/consignes';
+import { nomDeLEssence } from './fiche-de-parcelle';
+import { consignesDuRole, type Role } from './pilotage';
+
+export interface ConsignesDuJoueur {
+  consignes: Consigne[];
+  bois: BoisDuBassin;
+  metiers: Role[];
+  pertesMaximalesParSemaine: number;
+}
+
+export const NOMS_DES_METIERS: Record<Role, string> = {
+  forestier: 'Forestier',
+  exploitant: 'Exploitant',
+  negociant: 'Négociant',
+  transporteur: 'Transporteur',
+  scieur: 'Scieur',
+};
+
+export const TEXTES: Record<CodeConsigne, { titre: string; explication: string }> = {
+  C1: { titre: 'Vente de mes bois', explication: 'Quand mettre en vente les bois récoltés. Un bois qui attend au bord de la route s’abîme et perd de sa valeur.' },
+  C2: { titre: 'Achats de ma scierie', explication: 'Les bois que la scierie cherche à acheter chaque semaine, et le prix qu’elle ne dépasse pas.' },
+  C3: { titre: 'Stocks à garder', explication: 'Le stock visé pour chaque diamètre, et le niveau sous lequel vous êtes prévenu.' },
+  C4: { titre: 'Ordre des enlèvements', explication: 'Les lots que les camions vont chercher en premier.' },
+  C5: { titre: 'Mise à disposition de mes camions', explication: 'La part de vos camions que les autres peuvent louer, et ce qui se passe quand il vous en manque.' },
+  C6: { titre: 'Stock d’hiver', explication: 'Un stock constitué avant l’hiver, quand les chantiers ralentissent et que le bois se fait rare.' },
+};
+
+// Ce que chaque consigne par défaut fait pour un joueur absent (D-0122).
+const PROTECTIONS: Partial<Record<CodeConsigne, string>> = {
+  C1: 'Vos bois récoltés sont vendus avant de s’abîmer.',
+  C4: 'Les camions enlèvent d’abord les bois les plus anciens.',
+  C6: 'La scierie se constitue un stock avant l’hiver.',
+};
+
+const INTITULES: Record<string, string> = {
+  vente: 'Mettre en vente',
+  prixPlancherCentimesM3: 'Prix plancher',
+  dureeMaximaleJours: 'Attente maximale',
+  essence: 'Essence',
+  classe: 'Diamètre',
+  volumeM3ParSemaine: 'Volume visé',
+  prixMaximalCentimesM3: 'Prix maximal',
+  lieu: 'Lieu',
+  cibleM3: 'Stock visé',
+  alerteM3: 'M’alerter sous',
+  priorite: 'Enlever d’abord',
+  partOffertePourCent: 'Part de mes camions proposée aux autres',
+  serviceSiManque: 'S’il me manque des camions',
+  niveauSemaines: 'Niveau visé',
+  moisDeDebut: 'Commencer en',
+};
+
+const UNITES: Record<string, string> = {
+  prixPlancherCentimesM3: '€/m³',
+  dureeMaximaleJours: 'jours',
+  volumeM3ParSemaine: 'm³/semaine',
+  prixMaximalCentimesM3: '€/m³',
+  cibleM3: 'm³',
+  alerteM3: 'm³',
+  partOffertePourCent: '%',
+  niveauSemaines: 'semaines de consommation',
+};
+
+const CHOIX: Record<string, string> = {
+  avant_degradation: 'avant que le bois s’abîme',
+  des_la_recolte: 'dès la récolte',
+  prix_plancher: 'au-dessus d’un prix plancher',
+  duree_maximale: 'après une attente maximale',
+  parc: 'Parc à grumes',
+  depot: 'Dépôt',
+  plus_anciens: 'les bois les plus anciens',
+  plus_proches: 'les bois les plus proches',
+  commandes_du_carnet: 'les bois de mes commandes',
+  oui: 'louer des camions',
+  non: 'attendre les miens',
+};
+
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const CENTIMES_PAR_EURO = 100;
+
+export interface ChampAffiche {
+  nom: string;
+  intitule: string;
+  unite: string;
+  // Présents pour une liste à choisir, absents pour un nombre.
+  choix?: { valeur: string; libelle: string }[];
+}
+
+export function champAffiche(champ: Champ, bois: BoisDuBassin): ChampAffiche {
+  const { nom } = champ;
+  const base = { nom, intitule: INTITULES[nom], unite: UNITES[nom] ?? '' };
+  if (nom === 'moisDeDebut') return { ...base, choix: MOIS.map((mois, rang) => ({ valeur: String(rang + 1), libelle: mois })) };
+  if (champ.sorte === 'entier') return base;
+  return { ...base, choix: champ.valeurs.map((valeur) => ({ valeur, libelle: libelleDuChoix(nom, valeur, bois) })) };
+}
+
+function libelleDuChoix(nom: string, valeur: string, bois: BoisDuBassin): string {
+  if (nom === 'essence') return nomDeLEssence(valeur);
+  if (nom === 'classe') return `${valeur} cm${valeur === bois.classesDeDiametre.at(-1) ? ' et plus' : ''}`;
+  return CHOIX[valeur];
+}
+
+const estUnPrix = (nom: string) => nom.endsWith('CentimesM3');
+
+// Du réglage vers le champ de saisie, et retour : les prix se saisissent en euros.
+export function versLaSaisie(nom: string, valeur: unknown): string {
+  if (valeur === undefined) return '';
+  return estUnPrix(nom) ? String((valeur as number) / CENTIMES_PAR_EURO).replace('.', ',') : String(valeur);
+}
+
+function depuisLaSaisie(champ: Champ, saisie: string): unknown {
+  if (champ.sorte === 'choix') return saisie;
+  const nombre = Number(saisie.replace(',', '.'));
+  return estUnPrix(champ.nom) ? Math.round(nombre * CENTIMES_PAR_EURO) : nombre;
+}
+
+export type Saisie = Record<string, string>;
+
+export interface Brouillon {
+  active: boolean;
+  champs: Saisie;
+  lignes: Saisie[];
+}
+
+export function brouillonDe({ code, active, parametres }: Consigne, bois: BoisDuBassin): Brouillon {
+  const forme = formeDeLaConsigne(code, bois);
+  const lire = (champs: Champ[], valeurs: Record<string, unknown>) => Object.fromEntries(champs.map(({ nom }) => [nom, versLaSaisie(nom, valeurs[nom])]));
+  const lignes = (parametres.lignes ?? []) as Record<string, unknown>[];
+  return {
+    active,
+    champs: lire(forme.champs, parametres),
+    lignes: lignes.map((ligne) => lire([...forme.lignes!.cles, ...forme.lignes!.valeurs], ligne)),
+  };
+}
+
+// La consigne à envoyer. Un champ laissé vide n'est pas envoyé : le serveur dira s'il manque.
+export function consigneSaisie(code: CodeConsigne, { active, champs, lignes }: Brouillon, bois: BoisDuBassin): Consigne {
+  if (!active) return { code, active, parametres: {} };
+  const forme = formeDeLaConsigne(code, bois);
+  const lire = (attendus: Champ[], saisie: Saisie) =>
+    Object.fromEntries(attendus.filter(({ nom }) => (saisie[nom] ?? '').trim() !== '').map((champ) => [champ.nom, depuisLaSaisie(champ, saisie[champ.nom])]));
+  const parametres = lire(champsUtiles(forme.champs, champs), champs);
+  if (forme.lignes === undefined) return { code, active, parametres };
+  const { cles, valeurs } = forme.lignes;
+  return { code, active, parametres: { ...parametres, lignes: lignes.map((ligne) => lire([...cles, ...valeurs], ligne)) } };
+}
+
+export function parDefaut(code: CodeConsigne): Consigne {
+  return consignesParDefaut().find((c) => c.code === code)!;
+}
+
+export function memeConsigne(a: Consigne, b: Consigne): boolean {
+  return JSON.stringify([a.active, a.parametres]) === JSON.stringify([b.active, b.parametres]);
+}
+
+export function estModifiee(consigne: Consigne): boolean {
+  return !memeConsigne(consigne, parDefaut(consigne.code));
+}
+
+export function consignesDuMetier(metier: Role, consignes: Consigne[]): Consigne[] {
+  const codes = consignesDuRole(metier);
+  return consignes.filter((c) => codes.includes(c.code));
+}
+
+// Les protections encore en place, avec le plafond de pertes qu'elles assurent (D-0122, D-0240).
+export function protectionsEnPlace(consignes: Consigne[]): string[] {
+  return consignes.filter((c) => !estModifiee(c)).flatMap(({ code }) => PROTECTIONS[code] ?? []);
+}
+
+export function phraseDuPlafond(pertesMaximalesParSemaine: number): string {
+  const part = (pertesMaximalesParSemaine * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+  return `Les réglages par défaut vous protègent pendant une absence : vous ne perdez pas plus de ${part} % de votre valeur par semaine.`;
+}

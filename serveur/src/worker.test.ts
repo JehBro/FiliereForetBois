@@ -138,6 +138,26 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/parcelles?unites=toutes', session)).corps).toEqual({ erreur: 'parcelles_illisibles' });
   });
 
+  it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
+    const session = await connecter('max@exemple.fr', 'Max');
+    expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const avant = (await appeler('GET', '/api/consignes', session)).corps;
+    expect(avant.consignes.filter((c: { active: boolean }) => c.active).map((c: { code: string }) => c.code)).toEqual(['C1', 'C4', 'C6']);
+    expect(avant).toMatchObject({ metiers: [], pertesMaximalesParSemaine: 0.02 });
+
+    const regler = (consigne: unknown) => appeler('POST', '/api/partie/commandes', session, { type: 'regler_consigne', consigne });
+    expect(await regler({ code: 'C4', active: true, parametres: { priorite: 'au_hasard' } })).toMatchObject({ statut: 400, corps: { erreur: 'commande_refusee' } });
+    expect((await appeler('POST', '/api/partie/commandes', session, { type: 'devenir_riche' })).statut).toBe(400);
+    const reglee = { code: 'C4', active: true, parametres: { priorite: 'plus_proches' } };
+    expect((await regler(reglee)).statut).toBe(202);
+
+    // Visible tout de suite, puis toujours là une fois les jours calculés.
+    expect((await appeler('GET', '/api/consignes', session)).corps.consignes).toContainEqual(reglee);
+    expect((await appeler('GET', '/api/partie', session)).statut).toBe(200);
+    expect((await appeler('GET', '/api/consignes', session)).corps.consignes).toContainEqual(reglee);
+  });
+
   it('l\'état vrai d\'un bassin n\'est jamais donné au navigateur', async () => {
     const reponse = await serveur.dispatchFetch(`${SITE}/bassins/grand_est.json.gz`);
     expect(reponse.status).toBe(404);

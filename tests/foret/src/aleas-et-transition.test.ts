@@ -184,35 +184,6 @@ describe('incendie [D-0232]', () => {
     expect(Aleas.chanceDeDepart(0.001, 3)).toBeCloseTo(3 * Aleas.chanceDeDepart(0.001, 1), 12);
   });
 
-  it('classes de végétation : garrigue très élevée, pin maritime élevée, taillis de chêne vert moyenne, chêne pubescent faible (I1 ter)', () => {
-    expect(Aleas.classeDuType('garrigue')).toBe('tres_elevee');
-    expect(Aleas.classeDuType('lande')).toBe('tres_elevee');
-    expect(Aleas.classeDuType('pin_maritime')).toBe('elevee');
-    expect(Aleas.classeDuType('taillis_chene_vert')).toBe('moyenne');
-    expect(Aleas.classeDuType('chene_pubescent')).toBe('faible');
-  });
-
-  const nu = { sousBoisDeLande: false, debroussaillee: false, anneesDepuisEclaircie: null };
-
-  it('valeur par classe : très élevée 1, élevée 0,7, moyenne 0,4, faible 0,15 (D-0241 R1)', () => {
-    expect(Aleas.inflammabilite('garrigue', nu)).toBeCloseTo(1, 12);
-    expect(Aleas.inflammabilite('pin_maritime', nu)).toBeCloseTo(0.7, 12);
-    expect(Aleas.inflammabilite('taillis_chene_vert', nu)).toBeCloseTo(0.4, 12);
-    expect(Aleas.inflammabilite('chene_pubescent', nu)).toBeCloseTo(0.15, 12);
-    expect(Aleas.combustibilite('pin_maritime', nu)).toBeCloseTo(0.7, 12);
-  });
-
-  it('lande × 1,5, débroussaillé × 0,6, éclairci depuis moins de 5 ans × 0,8 (I1 ter, D-0241 R1)', () => {
-    expect(Aleas.inflammabilite('pin_maritime', { ...nu, sousBoisDeLande: true })).toBeCloseTo(1.05, 12);
-    expect(Aleas.inflammabilite('pin_maritime', { ...nu, debroussaillee: true })).toBeCloseTo(0.42, 12);
-    expect(Aleas.inflammabilite('pin_maritime', { ...nu, anneesDepuisEclaircie: 3 })).toBeCloseTo(0.56, 12);
-    expect(Aleas.combustibilite('pin_maritime', { ...nu, sousBoisDeLande: true, debroussaillee: true })).toBeCloseTo(0.63, 12);
-  });
-
-  it('une éclaircie de 5 ans ou plus ne réduit plus rien (D-0241 R1)', () => {
-    expect(Aleas.inflammabilite('pin_maritime', { ...nu, anneesDepuisEclaircie: 5 })).toBeCloseTo(0.7, 12);
-  });
-
   it('chance d’arrêt : route 0,5, piste DFCI 0,6, pare-feu 0,8, autre piste 0,3 (I3, D-0241 R2)', () => {
     expect(Aleas.chanceDArret('route', false)).toBeCloseTo(0.5, 12);
     expect(Aleas.chanceDArret('piste_dfci', false)).toBeCloseTo(0.6, 12);

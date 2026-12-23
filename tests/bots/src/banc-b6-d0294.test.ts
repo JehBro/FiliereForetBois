@@ -4,15 +4,15 @@ import { BancB6 } from './branchement';
 
 describe('Paramètres que le banc fait varier [D-0294 P1]', () => {
   const catalogue = [
-    { nom: 'taux_mortalite_fond', fiabilite: 'sourcée et calée sur données' as const, min: null, max: null },
-    { nom: 'cout_degagement_ha', fiabilite: 'sans source' as const, min: null, max: null },
-    { nom: 'prix_max_acheteurs_industrie', fiabilite: 'provisoire' as const, min: null, max: null },
-    { nom: 'prix_achat_neuf', fiabilite: 'sourcée' as const, min: null, max: null },
-    { nom: 'melange_billons', fiabilite: "à dire d'expert" as const, min: null, max: null },
+    { nom: 'taux_mortalite_fond', fiabilite: 'sourcée et calée sur données' as const, verification: 'calée sur des données' as const, min: null, max: null },
+    { nom: 'cout_degagement_ha', fiabilite: 'sans source' as const, verification: 'à régler au banc B6' as const, min: null, max: null },
+    { nom: 'prix_max_acheteurs_industrie', fiabilite: 'provisoire' as const, verification: 'à régler au banc B6' as const, min: null, max: null },
+    { nom: 'prix_achat_neuf', fiabilite: 'sourcée' as const, verification: "reprise d'une source, non recalée sur le jeu" as const, min: null, max: null },
+    { nom: 'melange_billons', fiabilite: "à dire d'expert" as const, verification: 'à régler au banc B6' as const, min: null, max: null },
   ];
 
-  it('seuls les paramètres sans source ou provisoires varient', () => {
-    expect([...BancB6.parametresAVarier(catalogue)].sort()).toEqual(['cout_degagement_ha', 'prix_max_acheteurs_industrie']);
+  it('seuls varient les paramètres que le catalogue marque « à régler au banc B6 » (D-0295)', () => {
+    expect([...BancB6.parametresAVarier(catalogue)].sort()).toEqual(['cout_degagement_ha', 'melange_billons', 'prix_max_acheteurs_industrie']);
   });
 
   it('chacun est essayé à −50 % puis à +50 %', () => {
