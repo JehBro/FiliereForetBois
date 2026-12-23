@@ -7,7 +7,7 @@ import { consignesParDefaut, type Consigne } from '../supply/consignes';
 
 export type EtatDesConsignes = Record<string, Consigne[]>;
 
-export const COMMANDE_DE_CONSIGNE = { type: 'regler_consigne', module: 'consignes' };
+export const COMMANDE_DE_CONSIGNE = { type: 'regler_consigne', module: 'consignes' } as const;
 
 export function consignesDuJoueur(etat: EtatDesConsignes, joueur: string, p: Parametres): Consigne[] {
   return etat[joueur] ?? consignesParDefaut(p);

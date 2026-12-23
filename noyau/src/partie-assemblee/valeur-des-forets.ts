@@ -28,7 +28,7 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
   const ecartEspoir = lireNombre(p, 'ecart_espoir');
   const remiseMax = lireNombre(p, 'remise_max_proprietaire');
 
-  // R-30 : le bois sur pied compte pour ce qu'il vaut aujourd'hui. Sa valeur d'avenir
+  // R-31 : le bois sur pied compte pour ce qu'il vaut aujourd'hui. Sa valeur d'avenir
   // (D-0224 V1) demande le calendrier des coupes futures, que le jeu n'a pas encore.
   function valeurDuBois(unite: UniteForestiere, rang: number, indices: Record<string, Centimes>, volumes: VolumeParHa[] = unite.peuplement.volumeParClasse): Centimes {
     const { terrain, desserte } = monde().unites[rang];

@@ -163,12 +163,24 @@ export function carteDeRegion(region: RegionProposee): CarteDeRegion {
 
 const JOURS_PAR_MOIS = 30;
 
-const MESSAGES_DE_REFUS: Record<string, string> = {
+export const MESSAGES_DE_REFUS: Record<string, string> = {
   pseudonyme_pris: 'Ce pseudonyme est déjà pris. Essayez-en un autre.',
   pseudonyme_invalide: 'Écrivez un pseudonyme court, d’au moins une lettre.',
   lien_invalide_ou_expire: 'Ce lien a déjà servi ou n’est plus valable. Demandez-en un nouveau.',
   depart_deja_choisi: 'Votre partie a déjà commencé. Rechargez la page.',
-  commande_refusee: 'Ce réglage est impossible. Vérifiez les valeurs.',
+  commande_refusee: 'Cette demande est impossible. Vérifiez les valeurs.',
+  demande_en_attente: 'Vous avez déjà fait une demande sur cette parcelle. Attendez le prochain jour de jeu.',
+  tresorerie_insuffisante: 'Votre trésorerie ne suffit pas, une fois comptés les achats déjà promis.',
+  expertise_en_cours: 'Une expertise est déjà commandée ici.',
+  pas_a_vendre: 'Cette forêt n’est plus à vendre.',
+  achat_en_cours: 'Vous avez déjà un accord pour cette forêt.',
+  vendeur_a_relancer: 'Le vendeur vient de refuser. Laissez passer quelques jours avant une nouvelle offre.',
+  pas_a_vous: 'Cette parcelle n’est pas à vous.',
+  chantier_en_cours: 'Une coupe est déjà en cours sur cette parcelle.',
+  deja_en_vente: 'Une coupe est déjà en vente sur cette parcelle.',
+  inexploitable: 'Aucune équipe du bassin ne peut sortir le bois d’ici.',
+  rien_a_couper: 'Il n’y a rien à couper ainsi pour l’instant.',
+  pas_en_vente: 'Aucune coupe n’est en vente ici.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

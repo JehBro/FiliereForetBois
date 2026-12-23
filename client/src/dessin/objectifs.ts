@@ -21,9 +21,9 @@ export interface SuiviDesObjectifs {
   suivre(piste: Piste): Promise<string | null>;
 }
 
-// Rend l'encart, et le bouton qui le rouvre quand le joueur l'a masqué.
-export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElement; rouvrir: HTMLElement } {
-  let { piste } = suivi;
+// Rend l'encart, le bouton qui le rouvre quand le joueur l'a masqué, et de quoi le tenir à jour.
+export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElement; rouvrir: HTMLElement; atteindre: (ids: string[]) => void } {
+  let { piste, atteints } = suivi;
   const entete = element('button', { class: 'objectifs-entete', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'objectifs-detail' });
   const detail = element('div', { id: 'objectifs-detail', class: 'objectifs-detail', hidden: '' });
   const masquer = element('button', { class: 'carte-fermer', type: 'button', 'aria-label': 'Masquer les objectifs', title: 'Masquer les objectifs' }, dessin(croix, 'icone'));
@@ -46,10 +46,18 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
   const contenu = element('div', {});
   detail.append(contenu, choixDeLaPiste(), message);
   remplir();
-  return { encart, rouvrir };
+  return {
+    encart,
+    rouvrir,
+    atteindre: (ids) => {
+      if (ids.length === atteints.length) return;
+      atteints = ids;
+      remplir();
+    },
+  };
 
   function remplir(): void {
-    const suivis = objectifsSuivis(piste, suivi.atteints);
+    const suivis = objectifsSuivis(piste, atteints);
     const { rang, texte } = resumeDesObjectifs(suivis);
     entete.replaceChildren(element('span', { class: 'objectifs-rang' }, rang, dessin(deplier, 'icone')), element('strong', {}, texte));
     contenu.replaceChildren(

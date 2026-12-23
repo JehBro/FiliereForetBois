@@ -54,6 +54,7 @@ export class SceneDeLaCarte {
   private readonly parCalque = new Map<Calque, THREE.Object3D[]>();
   private readonly traits: LineMaterial[] = [];
   private contourDeLaSelection: LineSegments2 | null = null;
+  private contourDeMesParcelles: LineSegments2 | null = null;
   private centre: Point;
   private largeurVueM: number;
   private calque: CalqueDeCouleur = 'type';
@@ -106,12 +107,7 @@ export class SceneDeLaCarte {
     this.ajouterDesTraits('ruisseaux', this.decouper(eaux.ruisseau), COULEUR_DE_L_EAU, 1.4);
     this.ajouterDesTraits('rivieres', this.decouper(eaux.riviere), COULEUR_DE_L_EAU, 2.6);
     for (const { sorte, calque, couleur, epaisseur } of ROUTES) this.ajouterDesTraits(calque, this.decouper(bassin.fond.routes[sorte] ?? []), couleur, epaisseur);
-    // D-0264 point 4 : mes parcelles se reconnaissent à leur contour épais.
-    if (bassin.miennes.size > 0) {
-      const contour = this.traitsPoses(bassin.contour(bassin.miennes), '#d55e00', 4);
-      this.passerDevantLesArbres(contour);
-      this.ajouterAuCalque('massifs', contour);
-    }
+    this.montrerMesParcelles();
     this.ajouterLesPlacesDeDepot();
 
     this.foret = new ForetDessinee(bassin, new Emprises({ ...bassin.fond.routes, ...eaux }), (x, y) => this.hauteurDuSol(x, y));
@@ -336,20 +332,28 @@ export class SceneDeLaCarte {
   }
 
   montrerLaSelection(unites: ReadonlySet<number>): void {
-    if (this.contourDeLaSelection !== null) {
-      this.scene.remove(this.contourDeLaSelection);
-      this.contourDeLaSelection.geometry.dispose();
-      this.traits.splice(this.traits.indexOf(this.contourDeLaSelection.material), 1);
-      this.contourDeLaSelection.material.dispose();
-      this.contourDeLaSelection = null;
-    }
-    if (unites.size > 0) {
-      this.contourDeLaSelection = this.traitsPoses(this.bassin.contour(unites), '#000000', 3.5);
-      this.contourDeLaSelection.material.resolution.set(this.toile.clientWidth, this.toile.clientHeight);
-      this.passerDevantLesArbres(this.contourDeLaSelection);
-      this.scene.add(this.contourDeLaSelection);
+    this.contourDeLaSelection = this.remplacerLeContour(this.contourDeLaSelection, unites, '#000000', 3.5);
+  }
+
+  // D-0264 point 4 : mes parcelles se reconnaissent à leur contour épais.
+  montrerMesParcelles(): void {
+    this.contourDeMesParcelles = this.remplacerLeContour(this.contourDeMesParcelles, this.bassin.miennes, '#d55e00', 4);
+  }
+
+  private remplacerLeContour(ancien: LineSegments2 | null, unites: ReadonlySet<number>, couleur: string, epaisseur: number): LineSegments2 | null {
+    if (ancien !== null) {
+      this.scene.remove(ancien);
+      ancien.geometry.dispose();
+      this.traits.splice(this.traits.indexOf(ancien.material), 1);
+      ancien.material.dispose();
     }
     this.demanderUneImage();
+    if (unites.size === 0) return null;
+    const contour = this.traitsPoses(this.bassin.contour(unites), couleur, epaisseur);
+    contour.material.resolution.set(this.toile.clientWidth, this.toile.clientHeight);
+    this.passerDevantLesArbres(contour);
+    this.scene.add(contour);
+    return contour;
   }
 
   // Unités dont une cellule tombe dans un rectangle de l'écran.

@@ -92,7 +92,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     };
     const droits = droitsDePriorite(surfaceHa(annonce.unite), domaniale !== undefined).filter((d) => candidat[d.titulaire] !== undefined);
     if (droits.length === 0 || uniformePour(contexte, `priorite:${annonce.unite}`) >= lireNombre(p, 'probabilite_priorite_petite_foret')) return null;
-    // Le registre ne dit pas lequel des titulaires se manifeste : tirage à parts égales (R-30).
+    // Le registre ne dit pas lequel des titulaires se manifeste : tirage à parts égales (R-31).
     const droit = droits[contexte.tirerEntierPourObjet(`titulaire:${annonce.unite}`, 0, droits.length - 1)];
     return { acheteur: candidat[droit.titulaire]!, jour: contexte.jourDeJeu + enJours(droit.delaiMois) };
   }

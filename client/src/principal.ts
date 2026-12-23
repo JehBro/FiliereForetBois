@@ -9,8 +9,14 @@ import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
 import type { ConsignesDuJoueur } from './vues/consignes';
 import type { Piste } from './vues/objectifs';
+import type { CommandeDeForet } from '../../noyau/src/partie-assemblee/commandes-de-foret';
+import type { SituationDuJoueur } from '../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
+import type { ForetAVendre } from './vues/forets-a-vendre';
 import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
+
+// Un jour de jeu dure environ quatre minutes : la carte suit sans qu'on recharge la page.
+const MS_ENTRE_DEUX_LECTURES = 60_000;
 
 const page = document.getElementById('jeu')!;
 
@@ -50,11 +56,13 @@ async function afficher(): Promise<void> {
 }
 
 interface ReponseDePartie {
+  jour: number;
   region: string;
   date: DateDeJeu;
   termine: boolean;
   resteAvantLArrivee: number;
   piste: Piste;
+  situation: SituationDuJoueur<DateDeJeu>;
 }
 
 // Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
@@ -66,25 +74,44 @@ async function rejoindreLaPartie(): Promise<ReponseDePartie> {
   }
 }
 
+const situationAffichee = ({ date, situation }: ReponseDePartie) => ({ ...situation, date: dateEnClair(date) });
+
 async function afficherLeBassin(): Promise<void> {
-  const { region, date, piste } = await rejoindreLaPartie();
+  const partie = await rejoindreLaPartie();
+  const { region, piste, situation } = partie;
   const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
-  // La vue de la partie ne dit pas encore ce que le joueur possède.
-  const bassin = new Bassin(fond, new Set());
+  const bassin = new Bassin(fond, new Set(situation.miennes));
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
   const { afficherCarte } = await import('./dessin/carte');
   const objectifs = {
     piste,
-    // Le joueur n'a encore aucune action : rien ne peut être atteint. Le serveur le dira avec elles.
-    atteints: [],
+    atteints: situation.objectifsAtteints,
     suivre: (suivie: Piste) => essayer(() => appeler('POST', '/api/objectifs', { piste: suivie })),
   };
   const consignes = {
     lire: () => appeler<ConsignesDuJoueur>('GET', '/api/consignes'),
     regler: (consigne: Consigne) => essayer(() => appeler('POST', '/api/partie/commandes', { type: 'regler_consigne', consigne })),
   };
-  afficherCarte(page, bassin, { region: nomDeRegion(region), date: dateEnClair(date) }, objectifs, consignes, async (unites) =>
-    (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles);
+  const forets = {
+    parcelles: async (unites: number[]) => (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles,
+    aVendre: async () => (await appeler<{ forets: ForetAVendre[] }>('GET', '/api/forets')).forets,
+    commander: (commande: CommandeDeForet) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
+  const actualiser = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets);
+  suivreLaPartie(partie, actualiser);
+}
+
+// Onglet caché, rien n'est demandé : le joueur compte comme absent (U-0125).
+function suivreLaPartie(depart: ReponseDePartie, actualiser: (situation: ReturnType<typeof situationAffichee>) => void): void {
+  let { jour } = depart;
+  setInterval(() => {
+    if (document.hidden) return;
+    void appeler<ReponseDePartie>('GET', '/api/partie').then((partie) => {
+      if (partie.jour === jour) return;
+      jour = partie.jour;
+      actualiser(situationAffichee(partie));
+    }, () => undefined); // une coupure de réseau : on réessaie au tour suivant
+  }, MS_ENTRE_DEUX_LECTURES);
 }
 
 function avis(titre: string, texte: string): void {

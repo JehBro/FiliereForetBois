@@ -104,7 +104,12 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     const unites = new URL(requete.url).searchParams.get('unites')?.split(',').map(Number) ?? [];
     const lisible = unites.length > 0 && unites.length <= PARCELLES_PAR_DEMANDE && unites.every((u) => Number.isSafeInteger(u) && u >= 0);
     if (!lisible) return json({ erreur: 'parcelles_illisibles' }, 400);
-    const vue = await partieDu(env, compte).parcelles(unites);
+    const vue = await partieDu(env, compte).parcelles(compte, unites);
+    return vue === null ? departAChoisir() : json(vue);
+  }
+  // D-0273 : la liste des forêts à vendre.
+  if (methode === 'GET' && chemin === '/api/forets') {
+    const vue = await partieDu(env, compte).foretsAVendre();
     return vue === null ? departAChoisir() : json(vue);
   }
   if (methode === 'POST' && chemin === '/api/objectifs') {
@@ -119,7 +124,7 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
   if (methode === 'POST' && chemin === '/api/partie/commandes') {
     const recue = await partieDu(env, compte).commander(compte, await requete.json());
     if (recue === null) return departAChoisir();
-    return recue === 'recue' ? json({ recue: true }, 202) : json({ erreur: 'commande_refusee' }, 400);
+    return recue.refus === null ? json({ recue: true }, 202) : json({ erreur: recue.refus }, 400);
   }
   if (methode === 'POST' && chemin === '/api/deconnexion') {
     await objetDesComptes(env).deconnecter(jeton);

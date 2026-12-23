@@ -4,16 +4,20 @@
 import croix from 'lucide-static/icons/x.svg';
 import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
+import iconeAVendre from 'lucide-static/icons/trees.svg';
 import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
 import toutVoir from 'lucide-static/icons/maximize.svg';
 import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
 import { longueurDeLEchelle } from '../vues/carte';
-import type { VueDeParcelle } from '../vues/fiche-de-parcelle';
+import { montantExact, type VueDeParcelle } from '../vues/fiche-de-parcelle';
+import type { ForetAVendre } from '../vues/forets-a-vendre';
+import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
+import { ouvrirLesForetsAVendre } from './forets-a-vendre';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { SceneDeLaCarte } from './scene-carte';
 
@@ -34,15 +38,34 @@ interface Pixel {
   py: number;
 }
 
+// Ce qui change d'un jour de jeu à l'autre autour de la carte.
+export interface Situation {
+  date: string;
+  tresorerieCentimes: number;
+  disponibleCentimes: number;
+  miennes: number[];
+  objectifsAtteints: string[];
+}
+
+export interface AccesAuxForets {
+  parcelles(unites: number[]): Promise<VueDeParcelle[]>;
+  aVendre(): Promise<ForetAVendre[]>;
+  commander: Commander;
+}
+
+// Rend de quoi remettre la carte à jour quand la partie avance.
 export function afficherCarte(
   page: HTMLElement,
   bassin: Bassin,
-  titre: { region: string; date: string },
+  region: string,
+  situation: Situation,
   objectifs: SuiviDesObjectifs,
   consignes: AccesAuxConsignes,
-  lireParcelles: (unites: number[]) => Promise<VueDeParcelle[]>,
-): void {
+  forets: AccesAuxForets,
+): (suivante: Situation) => void {
   let selection = new Set<number>();
+  let calqueChoisi = CALQUES_DE_COULEUR[0].id;
+  const ongletOuvert = { rang: 0 };
 
   const toile = element('canvas', {
     class: 'carte-toile',
@@ -61,7 +84,11 @@ export function afficherCarte(
   const miniCarte = element('canvas', { class: 'carte-mini', title: 'Cliquer pour aller à cet endroit', 'aria-hidden': 'true' });
   let fondDeLaMiniCarte: HTMLCanvasElement | null = null;
 
-  const { encart, rouvrir } = encartDesObjectifs(objectifs);
+  const date = element('p', {});
+  const tresorerie = element('p', { class: 'carte-tresorerie' });
+  const mesActifs = element('div', {});
+  const legende = element('ul', { class: 'carte-legende' });
+  const { encart, rouvrir, atteindre } = encartDesObjectifs(objectifs);
   const colonne = element('div', { class: 'carte-colonne' }, bandeau(), reglages(), encart);
   page.replaceChildren(
     element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom()),
@@ -79,62 +106,89 @@ export function afficherCarte(
     placerLesReperes();
     mettreAJourLOrientation();
   });
-  preparerLaMiniCarte(CALQUES_DE_COULEUR[0].id);
+  montrerLaSituation(situation);
+  colorier(calqueChoisi);
+  void chargerLesForetsAVendre();
   voirToutLeBassin();
   brancherLaSouris();
   brancherLeClavier();
   new ResizeObserver(() => scene.redimensionner()).observe(toile);
+  return (suivante) => {
+    const { miennes } = bassin;
+    montrerLaSituation(suivante);
+    if (suivante.miennes.length !== miennes.size) scene.montrerMesParcelles();
+    void chargerLesForetsAVendre();
+    // Le joueur est peut-être en train d'écrire une offre : sa fiche ne bouge pas sous ses doigts.
+    if (selection.size === 1 && !panneau.contains(document.activeElement)) lireLeDetail();
+  };
+
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, miennes, objectifsAtteints }: Situation): void {
+    bassin.miennes = new Set(miennes);
+    date.textContent = jour;
+    const reserve = tresorerieCentimes - disponibleCentimes;
+    tresorerie.replaceChildren(element('strong', {}, montantExact(tresorerieCentimes)), reserve > 0 ? ` dont ${montantExact(reserve)} réservés` : ' en caisse');
+    mesActifs.replaceChildren(listeDeMesActifs());
+    atteindre(objectifsAtteints);
+  }
+
+  // Le calque et l'info-bulle ; un échec laisse simplement l'ancienne liste.
+  async function chargerLesForetsAVendre(): Promise<ForetAVendre[]> {
+    const liste = await forets.aVendre();
+    bassin.aVendre = new Set(liste.map((f) => f.unite));
+    if (calqueChoisi === 'vente' || calqueChoisi === 'propriete') colorier(calqueChoisi);
+    return liste;
+  }
+
+  function colorier(calque: CalqueDeCouleur): void {
+    calqueChoisi = calque;
+    legende.replaceChildren(...bassin.legende(calque).map((l) => {
+      const pastille = element('span', { class: 'carte-pastille', 'aria-hidden': 'true' });
+      pastille.style.background = l.couleur;
+      return element('li', {}, pastille, l.libelle);
+    }));
+    scene.colorier(calque);
+    preparerLaMiniCarte(calque);
+  }
 
   // ------------------------------------------------------------ autour de la carte
 
   function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, titre.region), element('p', {}, titre.date));
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, tresorerie);
   }
 
   // D-0253 P2 : la barre ne montre que les écrans déjà construits.
   function barreDAcces(rouvrirLesObjectifs: HTMLElement): HTMLElement {
     const versLesConsignes = element('button', { type: 'button' }, dessin(iconeConsignes, 'icone'), 'Consignes');
     versLesConsignes.addEventListener('click', () => void ouvrirLesConsignes(consignes));
-    return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' }, versLesConsignes, rouvrirLesObjectifs);
+    const versLesForets = element('button', { type: 'button' }, dessin(iconeAVendre, 'icone'), 'Forêts à vendre');
+    versLesForets.addEventListener('click', () => void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA));
+    return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' }, versLesForets, versLesConsignes, rouvrirLesObjectifs);
   }
 
   function reglages(): HTMLElement {
-    const legende = element('ul', { class: 'carte-legende' });
-    const montrer = (calque: CalqueDeCouleur) =>
-      legende.replaceChildren(...bassin.legende(calque).map((l) => {
-        const pastille = element('span', { class: 'carte-pastille', 'aria-hidden': 'true' });
-        pastille.style.background = l.couleur;
-        return element('li', {}, pastille, l.libelle);
-      }));
     const choix = element('fieldset', { class: 'carte-calques' }, element('legend', {}, 'Couleur des parcelles'));
     CALQUES_DE_COULEUR.forEach(({ id, libelle }, rang) => {
       const bouton = element('input', { type: 'radio', name: 'calque', value: id, ...(rang === 0 ? { checked: '' } : {}) });
-      bouton.addEventListener('change', () => {
-        montrer(id);
-        scene.colorier(id);
-        preparerLaMiniCarte(id);
-      });
+      bouton.addEventListener('change', () => colorier(id));
       choix.append(element('label', {}, bouton, libelle));
     });
-    montrer(CALQUES_DE_COULEUR[0].id);
     const repliable = (nom: string, ...contenu: HTMLElement[]) => element('details', { open: '' }, element('summary', {}, nom), ...contenu);
-    return element('nav', { class: 'carte-reglages', 'aria-label': 'Réglages de la carte' }, choix, repliable('Légende', legende), repliable('Mes actifs', mesActifs()));
+    return element('nav', { class: 'carte-reglages', 'aria-label': 'Réglages de la carte' }, choix, repliable('Légende', legende), repliable('Mes actifs', mesActifs));
   }
 
   // D-0264 point 6 : un clic dans la liste centre la carte.
-  function mesActifs(): HTMLElement {
+  function listeDeMesActifs(): HTMLElement {
     if (bassin.miennes.size === 0) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
     return element('ul', { class: 'carte-actifs' }, ...[...bassin.miennes].map((unite) => {
       const bouton = element('button', { type: 'button' }, bassin.infoBulle(unite)[0]);
-      bouton.addEventListener('click', () => {
-        choisir(new Set([unite]));
-        const cellules = bassin.cellulesParUnite()[unite];
-        const { largeur, pasM } = bassin.fond;
-        const milieu = cellules[Math.floor(cellules.length / 2)];
-        scene.centrer({ x: ((milieu % largeur) + 0.5) * pasM, y: (Math.floor(milieu / largeur) + 0.5) * pasM }, LARGEUR_VUE_SUR_UN_ACTIF_M);
-      });
+      bouton.addEventListener('click', () => allerA(unite));
       return element('li', {}, bouton);
     }));
+  }
+
+  function allerA(unite: number): void {
+    choisir(new Set([unite]));
+    scene.centrer(bassin.milieuDe(unite), LARGEUR_VUE_SUR_UN_ACTIF_M);
   }
 
   // Un peu à droite du centre : le panneau des calques couvre la gauche.
@@ -242,25 +296,39 @@ export function afficherCarte(
     scene.montrerLaSelection(selection);
     panneau.hidden = selection.size === 0;
     if (selection.size === 0) return;
+    ongletOuvert.rang = 0;
+    panneau.replaceChildren(boutonFermer(), ...contenuDuPanneau());
+    if (selection.size <= PARCELLES_DETAILLEES_MAX) lireLeDetail();
+  }
+
+  function boutonFermer(): HTMLElement {
     const fermer = element('button', { class: 'carte-fermer', type: 'button', 'aria-label': 'Fermer' }, dessin(croix, 'icone'));
     fermer.addEventListener('click', () => {
       choisir(new Set());
       toile.focus();
     });
+    return fermer;
+  }
+
+  // Le détail vient du serveur ; une autre parcelle a pu être choisie entre-temps.
+  function lireLeDetail(): void {
     const attendue = selection;
-    panneau.replaceChildren(fermer, ...contenuDuPanneau());
-    if (selection.size > PARCELLES_DETAILLEES_MAX) return;
-    // Le détail vient du serveur ; une autre parcelle a pu être choisie entre-temps.
-    void lireParcelles([...selection]).then(
+    void forets.parcelles([...selection]).then(
       (parcelles) => {
         if (selection !== attendue) return;
         const [parcelle] = parcelles;
-        panneau.replaceChildren(fermer, ...(parcelles.length === 1 ? ficheDeParcelle(parcelle, bassin) : [...contenuDuPanneau(), ...ficheDeSelection(parcelles)]));
+        panneau.replaceChildren(boutonFermer(), ...(parcelles.length === 1 ? ficheDeParcelle(parcelle, bassin, commander, ongletOuvert) : [...contenuDuPanneau(), ...ficheDeSelection(parcelles)]));
       },
       () => {
         if (selection === attendue) panneau.append(element('p', { class: 'message' }, 'Le détail n’a pas pu être chargé. Cliquez de nouveau sur la parcelle.'));
       },
     );
+  }
+
+  async function commander(commande: Parameters<Commander>[0]): Promise<string | null> {
+    const refus = await forets.commander(commande);
+    if (refus === null) lireLeDetail();
+    return refus;
   }
 
   function contenuDuPanneau(): HTMLElement[] {

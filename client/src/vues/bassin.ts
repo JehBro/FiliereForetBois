@@ -5,9 +5,9 @@ import type { FondDeCarte, Plages, UniteDuFond } from '../../../noyau/src/bassin
 import type { NiveauDeZoom } from './carte';
 import { contourAdouci, poidsDesVoisines, VOISINES_PAR_COTE } from './lissage';
 
-// D-0264 point 3 : un seul calque de couleur à la fois. Les aléas, les stocks et les forêts
-// à vendre viendront avec la vue de la partie.
-export type CalqueDeCouleur = 'type' | 'propriete' | 'desserte';
+// D-0264 point 3 : un seul calque de couleur à la fois. Les aléas et les stocks viendront
+// avec la vue de la partie.
+export type CalqueDeCouleur = 'type' | 'propriete' | 'desserte' | 'vente';
 
 export interface EntreeDeLegende {
   libelle: string;
@@ -18,6 +18,7 @@ export const CALQUES_DE_COULEUR: { id: CalqueDeCouleur; libelle: string }[] = [
   { id: 'type', libelle: 'Type de peuplement' },
   { id: 'propriete', libelle: 'Propriété' },
   { id: 'desserte', libelle: 'Desserte' },
+  { id: 'vente', libelle: 'Forêts à vendre' },
 ];
 
 const TYPES: Record<string, EntreeDeLegende> = {
@@ -42,6 +43,12 @@ const DESSERTES: Record<string, EntreeDeLegende> = {
   sans_desserte: { libelle: 'Sans desserte', couleur: '#b05a34' },
 };
 
+const VENTES: Record<string, EntreeDeLegende> = {
+  a_vendre: { libelle: 'À vendre', couleur: '#7a4fa3' },
+  miennes: { libelle: 'Mes parcelles', couleur: '#d55e00' },
+  pas_a_vendre: { libelle: 'Autres forêts', couleur: '#a9cba0' },
+};
+
 const OCCUPATIONS: Record<string, EntreeDeLegende> = {
   foret: { libelle: 'Forêt', couleur: '#a9cba0' },
   agricole: { libelle: 'Champs et prés', couleur: '#ece7cf' },
@@ -63,7 +70,7 @@ const STADES: Record<UniteDuFond['stade'], string> = {
 
 const TAILLES_DE_SCIERIE: Record<string, string> = { grande_canter: 'grande', moyenne: 'moyenne', petite_ruban: 'petite' };
 
-const LEGENDES: Record<CalqueDeCouleur, Record<string, EntreeDeLegende>> = { type: TYPES, propriete: PROPRIETES, desserte: DESSERTES };
+const LEGENDES: Record<CalqueDeCouleur, Record<string, EntreeDeLegende>> = { type: TYPES, propriete: PROPRIETES, desserte: DESSERTES, vente: VENTES };
 
 // Couleurs qu'un calque peut mettre côte à côte sur la carte.
 export function couleursDesCalques(calque: CalqueDeCouleur): string[] {
@@ -89,8 +96,9 @@ export class Bassin {
 
   constructor(
     readonly fond: FondDeCarte,
-    // Rangs des unités du joueur.
-    readonly miennes: ReadonlySet<number>,
+    // Rangs des unités du joueur, puis de celles qui sont à vendre ; ils changent en cours de partie.
+    public miennes: ReadonlySet<number>,
+    public aVendre: ReadonlySet<number> = new Set(),
   ) {
     const taille = fond.largeur * fond.hauteur;
     this.unites = deplier(fond.unite, taille);
@@ -197,6 +205,7 @@ export class Bassin {
     if (calque === 'type') return u.type;
     if (calque === 'desserte') return u.desserte;
     if (this.miennes.has(unite)) return 'miennes';
+    if (calque === 'vente') return this.aVendre.has(unite) ? 'a_vendre' : 'pas_a_vendre';
     return u.publique ? 'publique' : 'privee';
   }
 
@@ -222,7 +231,7 @@ export class Bassin {
     return [
       `Parcelle ${unite + 1} · ${nombreHa(u.surfaceHa)}`,
       `${TYPES[u.type].libelle}, ${u.taillis ? 'cépées' : STADES[u.stade]}`,
-      `${majuscule(proprietaire)} · ${DESSERTES[u.desserte].libelle.toLowerCase()}`,
+      `${majuscule(proprietaire)}${this.aVendre.has(unite) ? ', à vendre' : ''} · ${DESSERTES[u.desserte].libelle.toLowerCase()}`,
     ];
   }
 
@@ -243,6 +252,21 @@ export class Bassin {
     }
     const triees = [...parType].sort((a, b) => b[1] - a[1]);
     return { nombre, surfaceHa, parType: triees.map(([type, ha]) => ({ libelle: TYPES[type].libelle, surfaceHa: ha })) };
+  }
+
+  // Un point au milieu de la parcelle, pour y centrer la carte.
+  milieuDe(unite: number): { x: number; y: number } {
+    const cellules = this.cellulesParUnite()[unite];
+    const milieu = cellules[Math.floor(cellules.length / 2)];
+    const { largeur, pasM } = this.fond;
+    return { x: ((milieu % largeur) + 0.5) * pasM, y: (Math.floor(milieu / largeur) + 0.5) * pasM };
+  }
+
+  // null tant que le joueur ne possède rien.
+  distanceDeMesParcellesKm(unite: number): number | null {
+    if (this.miennes.size === 0) return null;
+    const ici = this.milieuDe(unite);
+    return Math.min(...[...this.miennes].map((m) => this.milieuDe(m)).map(({ x, y }) => Math.hypot(x - ici.x, y - ici.y))) / 1000;
   }
 
   // Contour adouci de quelques parcelles, en mètres : [x1, y1, x2, y2, …].

@@ -16,6 +16,33 @@ Ce qui est bloqué : rien. En attendant, le code considère qu'une piste est à 
 Options vues : a) garder cette lecture, qui ne demande aucun chiffre ; b) fixer une distance, et la mesurer sur la carte entre la parcelle et la piste la plus proche : une parcelle sans piste passe alors au câble, et le joueur le voit sur la carte.
 Recommandation du développeur : a pour janvier, b si les joueurs ne comprennent pas pourquoi deux parcelles voisines n'ont pas le même débardage, non décidée.
 
+### Remontée R-30 : une forêt se vend deux à trois fois moins cher que le bois qui est dessus
+Où : D-0290 point 3 (prix d'une forêt), D-0224 V1, D-0163, D-0302, U-0036, `noyau/src/partie-assemblee/valeur-des-forets.ts`.
+
+Constat : une forêt vaut le prix moyen national (4 850 €/ha) multiplié par la richesse relative de son bois. Or, dans les bassins du jeu, le bois sur pied vaut en moyenne bien plus que 4 850 €/ha. Mesuré après un an sur 40 000 ha, une seule graine, forêts à vendre de 3 ha et plus : le bois sur pied vaut, en médiane, 2,4 fois le prix demandé en Nouvelle-Aquitaine (27 forêts) et 3,1 fois en Auvergne-Rhône-Alpes (17 forêts). Pour 18 forêts sur 27 et 14 sur 17, la valeur estimée d'une coupe finale, replantation payée, dépasse le prix de la forêt et ses frais. Exemple : 3,9 ha de douglas demandés 24 300 €, une simple éclaircie vendue 57 200 €.
+
+Ce qui est bloqué : rien dans la construction. Mais la meilleure stratégie du joueur devient « acheter, couper, recommencer », et l'argent n'est plus une contrainte.
+
+Options vues :
+a) une forêt ne se vend jamais moins cher que ce que rapporterait son bois, net de frais : l'argent se gagne en faisant pousser et en vendant bien, mais les prix à l'hectare du jeu dépassent alors les prix publiés ;
+b) garder les prix publiés et revoir les prix du bois sur pied ou les volumes du bassin, pour que la forêt moyenne vaille à peu près son prix : plus juste, plus long à caler, et cela touche tout le marché ;
+c) garder la règle : acheter une forêt mûre est une bonne affaire, limitée par le délai de 2 à 6 mois, l'autorisation de coupe et la capacité des scieries à acheter.
+Recommandation du développeur : a pour janvier, avec un contrôle au banc B6, non décidée.
+
+### Remontée R-31 : achat de forêt et expertise, lectures faites pour avancer
+Où : D-0302 point 6, D-0163 J1, D-0224 V1 et V5, U-0036, U-0018.
+
+Constat : quatre points ne sont pas chiffrés ou pas complets dans le registre. Ce que fait le code en attendant :
+1. sans expertise, un acheteur se trompe « plus largement », sans chiffre : le code prend une fois et demie l'erreur d'une expertise, environ (racine de deux) ;
+2. sous 4 ha, D-0163 donne la chance qu'un titulaire du droit de priorité prenne la vente, mais pas lequel : le code le tire au sort à parts égales entre voisin, commune et État ;
+3. le bois sur pied compte pour sa valeur du jour. Sa valeur d'avenir demande le calendrier des coupes futures : une jeune plantation se vend donc au prix du sol nu, 1 000 €/ha ;
+4. aucun bot n'achète de forêt : les annonces s'accumulent (96 après un an, 302 après trois ans sur 40 000 ha).
+
+Ce qui est bloqué : la vente par les investisseurs quand le rendement est trop faible, la revente par le joueur (U-0045), les acheteurs concurrents.
+
+Options vues : pour le point 4, a) des bots achètent, le joueur a de la concurrence et doit se décider vite ; b) une annonce disparaît après un délai, sans acheteur visible : plus simple, moins vivant.
+Recommandation du développeur : garder 1 et 2 ; pour 3, compter la valeur d'avenir ; pour 4, a après janvier et b d'ici là, non décidée.
+
 ## Closes
 
 ### Remontée R-28 : valeurs par défaut des consignes, et ce que règle la vente des bois

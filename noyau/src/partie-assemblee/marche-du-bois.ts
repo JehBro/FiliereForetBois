@@ -200,11 +200,13 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const retourLe = jour + enJours(ventes.moisAvantRepresentation);
     // Les lots d'une même coupe ont été présentés ensemble : ils se retirent ensemble.
     const parUnite = new Map<number, number>();
+    const auJoueur = new Set<number>();
     for (const l of lots.filter((lot) => ventes.lotRetire(lot.seancesPassees))) {
-      // Le joueur décide lui-même de ce qu'il fait d'une coupe invendue.
-      if (l.vendeur === monde().joueur) annoncer(contexte, { unite: l.unite, nom: 'coupe_invendue' });
+      if (l.vendeur === monde().joueur) auJoueur.add(l.unite);
       else parUnite.set(l.unite, (parUnite.get(l.unite) ?? 0) + l.partDeLaCoupe);
     }
+    // Le joueur décide lui-même de ce qu'il fait d'une coupe invendue.
+    for (const unite of auJoueur) annoncer(contexte, { unite, nom: 'coupe_invendue' });
     const retires = [...parUnite].map(([unite, partDeLaCoupe]): UniteRetiree => ({ unite, partDeLaCoupe, retourLe }));
     return { ...etat, lots: lots.filter((l) => !ventes.lotRetire(l.seancesPassees)), retires: [...etat.retires, ...retires] };
   }

@@ -17,7 +17,7 @@ export function volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tir
 }
 
 // D-0302 : sans expertise, un acheteur part du niveau succinct et se trompe davantage. Le
-// registre ne fixe que l'ordre (R-30). Faute de chiffre : deux erreurs indépendantes de même
+// registre ne fixe que l'ordre (R-31). Faute de chiffre : deux erreurs indépendantes de même
 // taille, celle de l'expert et celle de qui déduit le bois de ce qui se voit du chemin.
 export function ecartTypeDEstimation(ecartTypeDeBase: number, avecExpertise: boolean): number {
   return avecExpertise ? ecartTypeDeBase : ecartTypeDeBase * Math.sqrt(1 + 1);

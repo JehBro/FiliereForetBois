@@ -1,8 +1,9 @@
 // Une barre d'onglets et la page de l'onglet ouvert ; les flèches passent de l'un à l'autre.
+// `ouvert` garde le rang de l'onglet choisi, pour redessiner la fiche sans en changer.
 
 import { element } from './elements';
 
-export function onglets(nomDeLaBarre: string, prefixe: string, liste: { nom: string; contenu: () => HTMLElement[] }[]): HTMLElement[] {
+export function onglets(nomDeLaBarre: string, prefixe: string, liste: { nom: string; contenu: () => HTMLElement[] }[], ouvert = { rang: 0 }): HTMLElement[] {
   const page = element('div', { class: 'fiche-page', role: 'tabpanel', id: `${prefixe}-page` });
   const barre = element('div', { class: 'fiche-onglets', role: 'tablist', 'aria-label': nomDeLaBarre });
   const boutons = liste.map(({ nom }, rang) => {
@@ -11,6 +12,7 @@ export function onglets(nomDeLaBarre: string, prefixe: string, liste: { nom: str
     return bouton;
   });
   const ouvrir = (rang: number) => {
+    ouvert.rang = rang;
     boutons.forEach((b, i) => {
       b.setAttribute('aria-selected', String(i === rang));
       b.tabIndex = i === rang ? 0 : -1;
@@ -26,6 +28,6 @@ export function onglets(nomDeLaBarre: string, prefixe: string, liste: { nom: str
     boutons[suivant].focus();
   });
   barre.append(...boutons);
-  ouvrir(0);
+  ouvrir(ouvert.rang);
   return [barre, page];
 }

@@ -32,8 +32,9 @@ export interface ClasseDuPeuplement {
   max: number | null;
 }
 
-export interface VueDExpertise {
-  jour: number;
+// Les vues sont datées en jours de jeu ; le serveur les rend dans le calendrier du joueur.
+export interface VueDExpertise<Date = number> {
+  jour: Date;
   ageJours: number; // depuis la visite
   marge: number;
   ageAns: number | null; // un irrégulier n'en a pas (R03-09)
@@ -68,7 +69,7 @@ export interface CoupeProposee {
   renouvellementCentimes: Centimes;
 }
 
-export interface VueDeParcelle {
+export interface VueDeParcelle<Date = number> {
   unite: number;
   surfaceHa: number;
   type: string;
@@ -78,24 +79,25 @@ export interface VueDeParcelle {
   proprietaire: 'moi' | 'public' | 'prive';
   desserte: string;
   documentDeGestion: 'amenagement' | 'psg' | 'aucun' | 'a_faire';
-  expertise: VueDExpertise | null;
-  expertiseRendueLe: number | null;
+  expertise: VueDExpertise<Date> | null;
+  expertiseRendueLe: Date | null;
   prixDUneExpertiseCentimes: Centimes;
+  delaiDUneExpertiseJours: number;
   aVendre: VueDeVente | null;
   // Dernière réponse du vendeur au joueur.
-  negociation: { offreCentimes: Centimes; contrePropositionCentimes: Centimes | null; relancePossibleLe: number | null } | null;
-  achat: { prixCentimes: Centimes; fraisCentimes: Centimes; signatureLe: number } | null;
+  negociation: { offreCentimes: Centimes; contrePropositionCentimes: Centimes | null; relancePossibleLe: Date | null } | null;
+  achat: { prixCentimes: Centimes; fraisCentimes: Centimes; signatureLe: Date } | null;
   // Seulement chez le joueur.
   coupes: CoupeProposee[];
   empechement: RefusDeForet | null;
   // Ce qui se voit ou s'affiche publiquement.
   enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean } | null;
   chantier: boolean;
-  ventes: { jour: number }[];
-  nouvelles: { jour: number; nom: NomDeNouvelle; montant?: Centimes }[];
+  ventes: { jour: Date }[];
+  nouvelles: { jour: Date; nom: NomDeNouvelle; montant?: Centimes }[];
 }
 
-export interface ForetAVendre {
+export interface ForetAVendre<Date = number> {
   unite: number;
   surfaceHa: number;
   type: string;
@@ -103,14 +105,14 @@ export interface ForetAVendre {
   classe: ClasseDuPeuplement;
   exploitabilite: ClasseDExploitabilite;
   prixDemandeCentimes: Centimes;
-  depuis: number;
+  depuis: Date;
 }
 
-export interface SituationDuJoueur {
+export interface SituationDuJoueur<Date = number> {
   tresorerieCentimes: Centimes;
   disponibleCentimes: Centimes;
   miennes: number[];
-  achats: { unite: number; signatureLe: number }[];
+  achats: { unite: number; signatureLe: Date }[];
   objectifsAtteints: string[];
 }
 
@@ -244,6 +246,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       expertise: connue === null ? null : vueDExpertise(etat, rang, connue),
       expertiseRendueLe: forets.expertisesCommandees.find((e) => e.unite === rang)?.rendueLe ?? null,
       prixDUneExpertiseCentimes: expertises.prix(monde().unites[rang], connue !== null),
+      delaiDUneExpertiseJours: lireNombre(p, 'delai_expertise_jours'),
       aVendre: vueDeVente(forets, rang),
       negociation: negociation === undefined ? null : {
         offreCentimes: negociation.offre,

@@ -36,6 +36,13 @@ describe('le bassin de la carte', () => {
     expect(bassin.legende('propriete').map((l) => l.libelle)).toEqual(['Mes parcelles', 'Forêt publique', 'Champs et prés']);
   });
 
+  it('les forêts à vendre ont leur calque, et mes parcelles y restent reconnaissables (D-0273)', () => {
+    const marche = new Bassin(FOND, new Set([1]), new Set([0]));
+    expect(marche.legende('vente').map((l) => l.libelle)).toEqual(['À vendre', 'Mes parcelles', 'Champs et prés']);
+    expect(marche.infoBulle(0)[2]).toContain('à vendre');
+    expect([marche.distanceDeMesParcellesKm(0), new Bassin(FOND, new Set()).distanceDeMesParcellesKm(0)]).toEqual([expect.any(Number), null]);
+  });
+
   it('deux couleurs d\'un même calque ne sont jamais identiques', () => {
     for (const { id } of CALQUES_DE_COULEUR) {
       const couleurs = couleursDesCalques(id);

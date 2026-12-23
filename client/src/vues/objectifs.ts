@@ -16,6 +16,12 @@ const SCIERIE = 'le panneau de la scierie';
 const EXPLOITATION = 'le panneau d’exploitation';
 const FLOTTE = 'le panneau de la flotte';
 
+// Où aller quand l'écran existe.
+const CHEMINS: Record<string, string> = {
+  acheter_foret: 'Ouvrez « Forêts à vendre », en haut de l’écran. Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
+  vendre_premiere_coupe: 'Cliquez sur une de vos parcelles, sur la carte ou dans « Mes actifs ». L’onglet Actions de sa fiche permet d’y vendre une coupe.',
+};
+
 // Le dernier texte est l'écran où cela se passera (inventaire des écrans, D-0262).
 const OBJECTIFS: Record<RoleDEntree, [id: string, texte: string, ecran: string | null][]> = {
   proprietaire: [
@@ -81,8 +87,8 @@ export interface ObjectifSuivi {
   ou: string;
 }
 
-const ou = (ecran: string | null) =>
-  ecran === null ? 'L’écran prévu pour cela n’existe pas encore.' : `Cela se fera dans ${ecran}, qui n’existe pas encore.`;
+const ou = (id: string, ecran: string | null) =>
+  CHEMINS[id] ?? (ecran === null ? 'L’écran prévu pour cela n’existe pas encore.' : `Cela se fera dans ${ecran}, qui n’existe pas encore.`);
 
 // Dans l'ordre : le premier qui n'est pas atteint est en cours, les suivants attendent.
 export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi[] {
@@ -90,7 +96,7 @@ export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi
   const rangEnCours = OBJECTIFS[piste].findIndex(([id]) => !atteints.includes(id));
   return OBJECTIFS[piste].map(([id, texte, ecran], rang) => {
     const attente: EtatDObjectif = rang === rangEnCours ? 'en_cours' : 'a_venir';
-    return { id, texte, etat: atteints.includes(id) ? 'atteint' : attente, ou: ou(ecran) };
+    return { id, texte, etat: atteints.includes(id) ? 'atteint' : attente, ou: ou(id, ecran) };
   });
 }
 
