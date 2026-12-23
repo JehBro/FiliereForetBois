@@ -1,0 +1,101 @@
+// La partie complète : tous les modules du noyau branchés ensemble (ARCHITECTURE §5.2,
+// §5.3, D-0215), et les bilans qui prouvent que rien ne se perd.
+//
+// Le monde ne se construit qu'au premier besoin : la liste des modules se lit sans bassin.
+
+import type { Centimes } from '../argent/argent';
+import type { PaquetDeBassin } from '../bassin/format';
+import type { Volume } from '../foret/grandeurs';
+import { creerCroissance, foretDeDepart } from '../foret/module-croissance';
+import { etatInitial, type EtatPartie, type ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
+import type { Parametres } from '../parametres';
+import { creerAleasDeLaPartie } from './aleas-de-la-partie';
+import { creerContrats, creerEconomie } from './argent-de-la-partie';
+import { creerReglementation } from './autorisations';
+import { creerJournalDuMois } from './bilan-du-mois';
+import { creerBots } from './bots';
+import { creerExploitation, type EtatDeLExploitation } from './chantiers';
+import { creerMarche, type EtatDuMarche } from './marche-du-bois';
+import { creerMonde, type Monde, type QualiteParEssence } from './monde';
+import type { EtatDeLEconomie } from './ordres';
+import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
+import { creerStocks, type EtatDesStocks } from './stocks-et-transport';
+
+export interface BassinDeLaPartie {
+  paquet: PaquetDeBassin;
+  region: string;
+  qualites: QualiteParEssence;
+}
+
+export interface BilanMatiere {
+  stockInitial: Volume;
+  abattu: Volume;
+  entre: Volume;
+  enStock: Volume;
+  consomme: Volume;
+  sorti: Volume;
+  perdu: Volume;
+}
+
+export interface BilanArgent {
+  tresoreriesInitiales: Record<string, Centimes>;
+  tresoreries: Record<string, Centimes>;
+  fluxExterieurs: Centimes;
+}
+
+export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Parametres) {
+  let construit: Monde | undefined;
+  const monde = (): Monde => {
+    if (construit === undefined) {
+      const { paquet, region, qualites } = bassin();
+      construit = creerMonde(paquet, region, qualites, parametres);
+    }
+    return construit;
+  };
+
+  const modules: ModuleDuNoyau[] = [
+    creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
+    creerPlans(monde, parametres),
+    creerAleasDeLaPartie(parametres),
+    creerBots(monde, parametres),
+    creerReglementation(monde, parametres),
+    creerMarche(monde, parametres),
+    creerContrats(),
+    creerExploitation(monde, parametres),
+    creerStocks(monde, parametres),
+    creerScieries(monde, parametres),
+    creerEconomie(monde),
+    creerJournalDuMois(),
+  ];
+
+  return {
+    monde,
+    modules: () => modules,
+    nouvellePartie: (graine: number): EtatPartie => etatInitial(modules, graine, 0),
+
+    // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.
+    bilanMatiere(etat: EtatPartie): BilanMatiere {
+      const stocks = etat.modules.stocks as EtatDesStocks;
+      const exploitation = etat.modules.exploitation as EtatDeLExploitation;
+      const { consomme } = etat.modules.scierie as EtatDesScieries;
+      return {
+        stockInitial: stocks.stockInitial,
+        abattu: exploitation.abattu,
+        entre: 0,
+        enStock: stocks.lots.reduce((s, l) => s + l.volume, 0),
+        consomme: consomme + exploitation.consommeParLIndustrie,
+        sorti: 0,
+        perdu: stocks.perdu,
+      };
+    },
+
+    bilanArgent(etat: EtatPartie): BilanArgent {
+      const { comptes, fluxExterieurs } = etat.modules.economie as EtatDeLEconomie;
+      return { tresoreriesInitiales: { ...monde().tresoreriesDeDepart }, tresoreries: { ...comptes }, fluxExterieurs };
+    },
+
+    transactions(etat: EtatPartie): { jourDeJeu: number; vendeur: string; acheteur: string; prixCentimes: Centimes }[] {
+      return (etat.modules.marche as EtatDuMarche).ventes.map((v) => ({ jourDeJeu: v.jour, vendeur: v.vendeur, acheteur: v.acheteur, prixCentimes: v.prix }));
+    },
+  };
+}

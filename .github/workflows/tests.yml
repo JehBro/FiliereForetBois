@@ -68,6 +68,21 @@ jobs:
         working-directory: tests/bancs-physiques
       - run: node ci/verifier-rouges-attendus.mjs tests/bancs-physiques tests/bancs-physiques/rouges-attendus.txt
 
+  tests-du-registre-partie-assemblee:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: noyau
+      - run: npm ci
+        working-directory: tests/partie-assemblee
+      - run: npm run verifier-types
+        working-directory: tests/partie-assemblee
+      - run: node ci/verifier-rouges-attendus.mjs tests/partie-assemblee tests/partie-assemblee/rouges-attendus.txt
+
   tests-du-registre-carte-bassin:
     runs-on: ubuntu-latest
     steps:

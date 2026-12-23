@@ -1,0 +1,335 @@
+// Ce qui ne change pas pendant la partie : qui est où, avec quels moyens, à quelle
+// distance. Construit une fois à partir du paquet de bassin et des paramètres, hors de
+// l'état sauvegardé.
+
+import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import type { PaquetDeBassin } from '../bassin/format';
+import { creerDepartDuBassin, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { depuisM3, type Volume } from '../foret/grandeurs';
+import { groupeDeLEssence } from '../foret/lois-du-fichier';
+import { distancesDepuis } from '../geographie/reseau';
+import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import type { NomDeChaine } from '../recolte/operations';
+import type { ClasseQualite } from '../supply/stocks';
+import { chargeParCamionM3, coutDuVoyage, type ParametresCoutVoyage } from '../supply/transport';
+import { lireValeursAttendues, type Archetype, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursAttendues } from './valeurs';
+
+export interface Proprietaire {
+  id: string;
+  archetype: Archetype;
+  unites: number[];
+  surfaceHa: number;
+}
+
+export interface UniteDuMonde {
+  proprietaire: Proprietaire;
+  surfaceM2: number;
+  terrain: 'mecanisable' | 'cable';
+}
+
+export interface Scierie {
+  id: string;
+  rang: number;
+  ligne: TailleDeLigne;
+  capaciteJour: Volume; // un jour de sciage à plein régime
+  capaciteParc: Volume;
+  consommationJour: Volume; // moyenne sur l'année, tous jours comptés
+  coutTransformationM3: Centimes; // par m³ scié
+  entretienMensuel: Centimes;
+  distancesM: number[]; // par unité, en mètres par la route
+}
+
+export interface EquipeDEtf {
+  id: number;
+  etf: string;
+  chaine: NomDeChaine;
+}
+
+export interface BoisScie {
+  prixSurPied: string;
+  partSciee: number; // sciages étiquetés par m³ rond (D-0243 P2)
+  partTransformee: number; // sciages sortis de la ligne par m³ rond, avant tri
+  prixSciagesM3: Record<QualiteSciable, Centimes>;
+}
+
+export interface EssenceDuMonde {
+  correspondance: CorrespondanceDEssence;
+  groupe: 'feuillus' | 'resineux';
+  chargeCamionM3: number;
+  // Prix du bois d'industrie bord de route, en centimes par m³.
+  prixIndustrieM3: Centimes;
+  qualites: Record<ClasseQualite, number>;
+  // Absent pour une essence qui n'est pas sciée.
+  scie?: BoisScie;
+}
+
+export interface Monde {
+  region: string;
+  valeurs: ValeursAttendues;
+  surfaceHa: number;
+  proprietaires: Proprietaire[];
+  unites: UniteDuMonde[];
+  scieries: Scierie[];
+  industriels: string[];
+  etfs: string[];
+  equipes: EquipeDEtf[];
+  transporteur: string;
+  joueur: string;
+  camionsParJour: number;
+  coutVoyage: ParametresCoutVoyage;
+  essences: Record<string, EssenceDuMonde>;
+  // Centre de chaque classe de diamètre, en cm.
+  diametresCm: number[];
+  chargesMensuelles: Record<string, Centimes>;
+  tresoreriesDeDepart: Record<string, Centimes>;
+}
+
+export type QualiteParEssence = Record<string, Record<ClasseQualite, number>>;
+
+const M2_PAR_HA = 10_000; // constante : unité de surface
+const MOIS_PAR_AN = 12; // constante : calendrier
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+const JOURS_OUVRES = 5; // constante : du lundi au vendredi
+const JOURS_PAR_SEMAINE = 7; // constante : calendrier
+const KG_PAR_TONNE = 1000; // constante : unité de masse
+const LIGNE_DE_LA_TAILLE: Record<TailleDeScierie, TailleDeLigne> = { grande: 'grande_canter', moyenne: 'moyenne', petite: 'petite_ruban' };
+
+export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: QualiteParEssence, p: Parametres): Monde {
+  const valeurs = lireValeursAttendues(p);
+  const proprietaires = lesProprietaires(bassin);
+  const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
+  const unites = bassin.unites.map((u): UniteDuMonde => {
+    const proprietaire = parId.get(u.propriete ?? '');
+    if (proprietaire === undefined) throw new Error(`unité ${u.id} : propriétaire absent du bassin`);
+    const pente = u.depart?.terrain.penteMinPct;
+    if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
+    return { proprietaire, surfaceM2: surfaceDe(u), terrain: pente >= valeurs.penteCablePct ? 'cable' : 'mecanisable' };
+  });
+  const surfaceHa = unites.reduce((s, u) => s + u.surfaceM2, 0) / M2_PAR_HA;
+  // Un petit bassin a une filière à sa taille.
+  const echelle = surfaceHa / lireNombre(p, 'surface_forestiere_bassin_ha');
+  const recolteAnnuelleM3 = valeurDeLaTable(lireTable(p, 'recolte_reference_bassin_m3'), region, 'recolte_reference_bassin_m3') * echelle;
+
+  const scieries = lesScieries(bassin, recolteAnnuelleM3, valeurs, p);
+  const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
+  const partAuCable = unites.filter((u) => u.terrain === 'cable').reduce((s, u) => s + u.surfaceM2, 0) / M2_PAR_HA / surfaceHa;
+  const equipes = lesEquipes(etfs, recolteAnnuelleM3 * (1 + valeurs.margeEquipes), partAuCable, p);
+  const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
+  const essences = lesEssences(valeurs, qualites, p);
+  const camionsParJour = laFlotte(scieries, essences, p);
+
+  const monde: Monde = {
+    region,
+    valeurs,
+    surfaceHa,
+    proprietaires,
+    unites,
+    scieries,
+    industriels,
+    etfs,
+    equipes,
+    transporteur: 'transporteur-1',
+    joueur: 'joueur',
+    camionsParJour,
+    coutVoyage: {
+      partFixeCentimes: depuisEuros(lireNombre(p, 'cout_fixe_voyage')),
+      partParKmCentimes: depuisEuros(lireNombre(p, 'cout_km')),
+      palierKm: lireNombre(p, 'palier_km'),
+      partParKmAuDelaCentimes: depuisEuros(lireNombre(p, 'cout_km_au_dela')),
+    },
+    essences,
+    diametresCm: lesDiametres(p),
+    chargesMensuelles: {},
+    tresoreriesDeDepart: {},
+  };
+  monde.chargesMensuelles = lesCharges(monde, p);
+  monde.tresoreriesDeDepart = lesTresoreries(monde, p);
+  return monde;
+}
+
+export function coutDuTrajet(monde: Monde, distanceM: number): Centimes {
+  const km = distanceM / 1000; // constante : mètres dans un kilomètre
+  return coutDuVoyage(0, 0, { distanceReseauKm: () => km, distanceVolDOiseauKm: () => km }, monde.coutVoyage);
+}
+
+function surfaceDe(unite: PaquetDeBassin['unites'][number]): number {
+  return unite.parcelles.reduce((s, pa) => s + pa.surfaceM2, 0);
+}
+
+function nomsNumerotes(nom: string, nombre: number): string[] {
+  return Array.from({ length: nombre }, (_, i) => `${nom}-${i + 1}`);
+}
+
+function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
+  const proprietaires = bassin.acteurs.map((a): Proprietaire => ({ id: a.id, archetype: (a.archetype ?? 'publique') as Archetype, unites: [], surfaceHa: 0 }));
+  const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
+  bassin.unites.forEach((u, rang) => {
+    const proprietaire = parId.get(u.propriete ?? '');
+    if (proprietaire === undefined) return;
+    proprietaire.unites.push(rang);
+    proprietaire.surfaceHa += surfaceDe(u) / M2_PAR_HA;
+  });
+  return proprietaires;
+}
+
+// D-0285 P6 : des scieries de tailles choisies pour couvrir la récolte du bassin.
+function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs: ValeursAttendues, p: Parametres): Scierie[] {
+  const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { debit_ligne_m3_jour: number }>;
+  const joursParAn = lireNombre(p, 'jours_travailles_an');
+  const joursDeParc = lireNombre(p, 'capacite_stock_entree_jours') + lireNombre(p, 'capacite_boxes_jours');
+  const prix = lireTable(p, 'prix_achat_neuf');
+  const entretien = valeurDeLaTable(lireTable(p, 'entretien_par_actif'), 'ligne_scierie', 'entretien_par_actif');
+  const capaciteAnnuelle = (taille: TailleDeScierie) => catalogue[LIGNE_DE_LA_TAILLE[taille]].debit_ligne_m3_jour * joursParAn;
+  const tailles = creerDepartDuBassin(p).scieriesBotsDeDepart(recolteAnnuelleM3, {
+    grande: capaciteAnnuelle('grande'),
+    moyenne: capaciteAnnuelle('moyenne'),
+    petite: capaciteAnnuelle('petite'),
+  });
+  const { noeuds, troncons, usines } = bassin.reseau;
+  if (usines === undefined || usines.length === 0) throw new Error('bassin sans emplacement d\'usine');
+  const connus = new Set(noeuds.map((n) => n.id));
+  const routes = troncons.filter((t) => t.type !== 'piste');
+  const longueurs = routes.map((t) => t.longueurM);
+
+  return tailles.map((taille, rang): Scierie => {
+    const ligne = LIGNE_DE_LA_TAILLE[taille];
+    const debit = catalogue[ligne].debit_ligne_m3_jour;
+    const usine = usines[rang % usines.length];
+    if (!connus.has(usine)) throw new Error(`usine ${usine} absente du réseau`);
+    const distances = distancesDepuis(usine, routes, longueurs);
+    return {
+      id: `scierie-${rang + 1}`,
+      rang,
+      ligne,
+      // Les jours travaillés de l'année se répartissent sur tous les jours ouvrés.
+      capaciteJour: depuisM3((debit * joursParAn * JOURS_PAR_SEMAINE) / (JOURS_PAR_AN * JOURS_OUVRES)),
+      capaciteParc: depuisM3(debit * joursDeParc),
+      consommationJour: depuisM3((debit * joursParAn) / JOURS_PAR_AN),
+      coutTransformationM3: valeurs.coutTransformationM3[ligne],
+      entretienMensuel: Math.round((depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf')) * entretien) / MOIS_PAR_AN),
+      distancesM: bassin.unites.map((u) => {
+        const metres = distances.get(u.placeDeDepot ?? '');
+        if (metres === undefined) throw new Error(`unité ${u.id} : place de dépôt non reliée à ${usine}`);
+        return metres;
+      }),
+    };
+  });
+}
+
+// R-21, point 8 : une équipe par entreprise, puis une de plus à tour de rôle jusqu'à
+// couvrir la récolte du bassin et sa marge ; le câble selon la surface en forte pente.
+function lesEquipes(etfs: string[], aCouvrirM3: number, partAuCable: number, p: Parametres): EquipeDEtf[] {
+  const capacites = lireTable(p, 'capacite_chantiers_mois');
+  const nombre = (chaine: NomDeChaine, volumeM3: number) => Math.ceil(volumeM3 / (valeurDeLaTable(capacites, chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN));
+  const cable = nombre('cable', aCouvrirM3 * partAuCable);
+  const mecanisee = Math.max(etfs.length - cable, nombre('mecanisee', aCouvrirM3 * (1 - partAuCable)));
+  return Array.from({ length: mecanisee + cable }, (_, i) => ({ id: i + 1, etf: etfs[i % etfs.length], chaine: i < mecanisee ? 'mecanisee' : 'cable' }));
+}
+
+function lesEssences(valeurs: ValeursAttendues, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
+  const densites = lireTable(p, 'densite_verte');
+  const camion = {
+    ptraKg: lireNombre(p, 'ptra') * KG_PAR_TONNE,
+    masseTracteurKg: lireNombre(p, 'masse_tracteur') * KG_PAR_TONNE,
+    masseRemorqueKg: lireNombre(p, 'masse_remorque') * KG_PAR_TONNE,
+  };
+  const essences: Record<string, EssenceDuMonde> = {};
+  for (const [essence, parts] of Object.entries(qualites)) {
+    const correspondance = valeurs.correspondance[essence];
+    if (correspondance === undefined) throw new Error(`paramètre « correspondance_essences » : pas de valeur pour « ${essence} »`);
+    const densite = valeurDeLaTable(densites, correspondance.densite_verte, 'densite_verte');
+    essences[essence] = {
+      correspondance,
+      groupe: groupeDeLEssence(essence),
+      chargeCamionM3: chargeParCamionM3(camion, densite),
+      prixIndustrieM3: Math.round((valeurs.prixBoisIndustrieT * densite) / KG_PAR_TONNE),
+      qualites: parts,
+      scie: leSciage(correspondance, p),
+    };
+  }
+  return essences;
+}
+
+function leSciage(c: CorrespondanceDEssence, p: Parametres): BoisScie | undefined {
+  if (c.prix_sur_pied === null || c.sciages === null || c.rendement === null) return undefined;
+  const prix = lireTable(p, 'prix_reference_sciages');
+  const prixDe = (qualite: QualiteSciable) => depuisEuros(valeurDeLaTable(prix, c.sciages![qualite], 'prix_reference_sciages'));
+  const partTransformee = lireNombre(p, 'rendement_parc') * valeurDeLaTable(lireTable(p, 'rendement_sciage'), c.rendement, 'rendement_sciage');
+  return {
+    prixSurPied: c.prix_sur_pied,
+    partTransformee,
+    partSciee: partTransformee * lireNombre(p, 'rendement_tri'),
+    prixSciagesM3: { Q1: prixDe('Q1'), Q2: prixDe('Q2'), Q3: prixDe('Q3') },
+  };
+}
+
+// D-0242 P3 : la flotte couvre la consommation des scieries, plus une marge. Le profil de
+// la semaine réduit les voyages de certains jours, la flotte le compense.
+function laFlotte(scieries: Scierie[], essences: Record<string, EssenceDuMonde>, p: Parametres): number {
+  const charges = Object.values(essences).map((e) => e.chargeCamionM3);
+  const chargeMoyenne = charges.reduce((s, c) => s + c, 0) / charges.length;
+  const consommation = scieries.reduce((s, sc) => s + sc.consommationJour, 0);
+  const joursPleins = profilHebdomadaire(p).reduce((s, part) => s + part, 0);
+  return Math.ceil((consommation * JOURS_PAR_SEMAINE * (1 + lireNombre(p, 'marge_flotte'))) / (depuisM3(chargeMoyenne) * joursPleins));
+}
+
+export function profilHebdomadaire(p: Parametres): number[] {
+  const profil = lireTable(p, 'profil_hebdomadaire');
+  return Array.from({ length: JOURS_PAR_SEMAINE }, (_, jour) => valeurDeLaTable(profil, String(jour), 'profil_hebdomadaire'));
+}
+
+function lesDiametres(p: Parametres): number[] {
+  const arbres = lireValeur(p, 'volume_moyen_arbre') as { feuillus: Record<string, number> };
+  return Object.keys(arbres.feuillus).map(Number).sort((a, b) => a - b);
+}
+
+// Charges fixes d'un mois : ce que l'acteur paie même s'il n'a pas d'activité.
+function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
+  const charges: Record<string, Centimes> = { [monde.joueur]: 0 };
+  const impot = depuisEuros(lireNombre(p, 'impot_forfaitaire_ha'));
+  for (const pr of monde.proprietaires) charges[pr.id] = Math.round((pr.surfaceHa * impot) / MOIS_PAR_AN);
+  for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel;
+  for (const id of monde.industriels) charges[id] = 0;
+  for (const etf of monde.etfs) charges[etf] = 0;
+  for (const equipe of monde.equipes) charges[equipe.etf] += chargesDUneEquipe(equipe.chaine, p);
+  const camion = depuisEuros(valeurDeLaTable(lireTable(p, 'prix_achat_neuf'), 'camion', 'prix_achat_neuf'));
+  const entretienDuCamion = valeurDeLaTable(lireTable(p, 'entretien_par_actif'), 'camion', 'entretien_par_actif');
+  charges[monde.transporteur] = Math.round((appliquerTaux(camion, tauxEnDixMilliemes(entretienDuCamion)) * monde.camionsParJour) / MOIS_PAR_AN);
+  return charges;
+}
+
+// D-0258 : salaires de l'équipe et entretien de ses machines.
+function chargesDUneEquipe(chaine: NomDeChaine, p: Parametres): Centimes {
+  const composition = (lireValeur(p, 'composition_equipe') as Record<string, Record<string, number>>)[chaine];
+  const prix = lireTable(p, 'prix_achat_neuf');
+  const entretien = lireTable(p, 'entretien_par_actif');
+  let charges = composition.salaries * depuisEuros(lireNombre(p, 'cout_salarial'));
+  for (const [membre, nombre] of Object.entries(composition)) {
+    if (membre === 'salaries') continue;
+    const taux = membre === 'equipement_bucheron' ? entretien.equipement_bucheron : entretien.machine_chantier;
+    charges += (depuisEuros(valeurDeLaTable(prix, membre, 'prix_achat_neuf')) * nombre * taux) / MOIS_PAR_AN;
+  }
+  return Math.round(charges);
+}
+
+// D-0285 P5 : six mois de charges. Pour une scierie, elles comprennent la transformation.
+function lesTresoreries(monde: Monde, p: Parametres): Record<string, Centimes> {
+  const depart = creerDepartDuBassin(p);
+  const tresoreries: Record<string, Centimes> = {};
+  for (const [id, charges] of Object.entries(monde.chargesMensuelles)) tresoreries[id] = depart.tresorerieDeDepartDuBot(charges);
+  for (const sc of monde.scieries) tresoreries[sc.id] = depart.tresorerieDeDepartDuBot(chargesMensuellesDeLaScierie(monde, sc));
+  tresoreries[monde.joueur] = depuisEuros(lireNombre(p, 'credit_initial'));
+  return tresoreries;
+}
+
+export function chargesMensuellesDeLaScierie(monde: Monde, scierie: Scierie): Centimes {
+  const parts = Object.values(monde.essences).flatMap((e) => (e.scie === undefined ? [] : [e.scie.partTransformee]));
+  const partMoyenne = parts.reduce((s, x) => s + x, 0) / parts.length;
+  const m3ParMois = (scierie.consommationJour / depuisM3(1)) * (JOURS_PAR_AN / MOIS_PAR_AN);
+  return scierie.entretienMensuel + Math.round(m3ParMois * partMoyenne * scierie.coutTransformationM3);
+}
+
+export function periodeDHiver(p: Parametres): { moisDeDebut: number; dureeMin: number; dureeMax: number } {
+  const [dureeMin, dureeMax] = lireListe(p, 'duree_hiver_jours');
+  return { moisDeDebut: Math.min(...lireListe(p, 'mois_ralentissement')), dureeMin, dureeMax };
+}

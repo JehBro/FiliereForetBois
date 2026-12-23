@@ -9,7 +9,8 @@ import { paysage } from './paysage';
 export interface Depart {
   entree: vue.Entree;
   metier: RoleDEntree | null;
-  region: string;
+  // null pour le tutoriel : sa région est imposée (D-0286).
+  region: string | null;
 }
 
 export interface ActionsDuPremierLancement {
@@ -72,6 +73,7 @@ export function afficherPremierLancement(
   }
 
   function etapeEntree(): HTMLElement[] {
+    const message = zoneDeMessage();
     const cartes = vue.cartesDEntree().map((c) => {
       const carte = element(
         'button',
@@ -80,13 +82,21 @@ export function afficherPremierLancement(
         element('span', { class: 'carte-titre' }, c.titre),
         element('span', { class: 'carte-phrase' }, c.phrase),
       );
-      carte.addEventListener('click', () => aller(vue.choisirEntree(parcours, c.entree)));
+      carte.addEventListener('click', async () => {
+        const suivant = vue.choisirEntree(parcours, c.entree);
+        if (suivant.etape !== 'entree') return aller(suivant);
+        // D-0286 : rien d'autre à choisir, la partie commence.
+        carte.disabled = true;
+        message.textContent = (await actions.commencer({ entree: c.entree, metier: null, region: null })) ?? '';
+        carte.disabled = false;
+      });
       return carte;
     });
     return [
       titre(`${pseudonyme}, comment voulez-vous commencer ?`),
       chapeau('Dans les trois cas, vous êtes libre d’acheter ce que vous voulez.'),
       element('div', { class: 'cartes-entree' }, ...cartes),
+      message,
       boutonRetour(),
     ];
   }

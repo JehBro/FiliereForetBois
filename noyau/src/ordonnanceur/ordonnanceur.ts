@@ -77,6 +77,16 @@ export interface ContexteDePas {
   // autres modules ont tiré avant (ARCHITECTURE §3, règle 3).
   tirerEntierPourObjet(identiteObjet: string, min: number, max: number): number;
   emettre(evenement: EvenementSansDate): void;
+  // État d'un autre module, en lecture seule (ARCHITECTURE §3, règle 1).
+  lire<T>(module: string): T;
+  // Demande au module propriétaire de modifier son état ; l'effet est immédiat.
+  ordonner(module: string, ordre: Ordre): void;
+}
+
+// Ce qu'un module demande à un autre : seul le propriétaire d'une entité la modifie.
+export interface Ordre {
+  type: string;
+  [champ: string]: unknown;
 }
 
 export interface ModuleDuNoyau {
@@ -86,6 +96,7 @@ export interface ModuleDuNoyau {
   etape?: string;
   agir(etatDuModule: unknown, contexte: ContexteDePas): unknown;
   appliquerCommande?(etatDuModule: unknown, commande: CommandeDatee, contexte: ContexteDePas): unknown;
+  executerOrdre?(etatDuModule: unknown, ordre: Ordre, contexte: ContexteDePas): unknown;
   etatInitial(): unknown;
 }
 
@@ -131,10 +142,22 @@ interface CalculEnCours {
   hasard: EtatHasard;
   modules: Record<string, unknown>;
   evenements: Evenement[];
+  // Modules en train d'agir : leur état change, on ne peut pas leur donner d'ordre.
+  enTrainDAgir: Set<string>;
 }
 
-function contexteDuJour(calcul: CalculEnCours, jour: number, parametres: Parametres): ContexteDePas {
-  return {
+// Fait calculer son nouvel état à un module, en le protégeant des ordres croisés.
+function changerLEtat(calcul: CalculEnCours, module: ModuleDuNoyau, calculer: (etat: unknown) => unknown): void {
+  if (calcul.enTrainDAgir.has(module.nom)) {
+    throw new Error(`module « ${module.nom} » : ordre reçu pendant qu'il agit, son effet serait perdu`);
+  }
+  calcul.enTrainDAgir.add(module.nom);
+  calcul.modules[module.nom] = calculer(calcul.modules[module.nom]);
+  calcul.enTrainDAgir.delete(module.nom);
+}
+
+function contexteDuJour(modules: ModuleDuNoyau[], calcul: CalculEnCours, jour: number, parametres: Parametres): ContexteDePas {
+  const contexte: ContexteDePas = {
     jourDeJeu: jour,
     graine: calcul.graine,
     parametres,
@@ -150,13 +173,23 @@ function contexteDuJour(calcul: CalculEnCours, jour: number, parametres: Paramet
     emettre(evenement) {
       calcul.evenements.push({ ...evenement, jourDeJeu: jour });
     },
+    lire<T>(nom: string): T {
+      if (!(nom in calcul.modules)) throw new Error(`module « ${nom} » absent de la partie`);
+      return calcul.modules[nom] as T;
+    },
+    ordonner(nom, ordre) {
+      const module = modules.find((candidat) => candidat.nom === nom);
+      if (module?.executerOrdre === undefined) throw new Error(`ordre « ${ordre.type} » : le module « ${nom} » n'en reçoit pas`);
+      changerLEtat(calcul, module, (etat) => module.executerOrdre!(etat, ordre, contexte));
+    },
   };
+  return contexte;
 }
 
 function faireAgir(modules: ModuleDuNoyau[], rythme: Rythme, calcul: CalculEnCours, contexte: ContexteDePas): void {
   for (const module of modules) {
     if (module.rythme !== rythme) continue;
-    calcul.modules[module.nom] = module.agir(calcul.modules[module.nom], contexte);
+    changerLEtat(calcul, module, (etat) => module.agir(etat, contexte));
   }
 }
 
@@ -169,7 +202,7 @@ function rangDeLEtape(module: ModuleDuNoyau): number {
 function faireAgirLesJournaliers(modules: ModuleDuNoyau[], calcul: CalculEnCours, contexte: ContexteDePas): void {
   const journaliers = modules.filter((m) => m.rythme === 'jour').sort((a, b) => rangDeLEtape(a) - rangDeLEtape(b));
   for (const module of journaliers) {
-    calcul.modules[module.nom] = module.agir(calcul.modules[module.nom], contexte);
+    changerLEtat(calcul, module, (etat) => module.agir(etat, contexte));
   }
 }
 
@@ -184,7 +217,7 @@ function appliquerCommandesDuJour(
     if (module === undefined || module.appliquerCommande === undefined) {
       throw new Error(`commande ${commande.id} : aucun module « ${String(commande.module)} » ne sait l'appliquer`);
     }
-    calcul.modules[module.nom] = module.appliquerCommande(calcul.modules[module.nom], commande, contexte);
+    changerLEtat(calcul, module, (etat) => module.appliquerCommande!(etat, commande, contexte));
   }
 }
 
@@ -195,7 +228,7 @@ function calculerUnJour(
   jour: number,
   parametres: Parametres,
 ): void {
-  const contexte = contexteDuJour(calcul, jour, parametres);
+  const contexte = contexteDuJour(modules, calcul, jour, parametres);
   if (estPremierJourDeLAnnee(jour)) faireAgir(modules, 'annee', calcul, contexte);
   if (estPremierJourDuMois(jour)) faireAgir(modules, 'mois', calcul, contexte);
   faireAgir(modules, 'semaine', calcul, contexte);
@@ -236,6 +269,7 @@ export function avancer(
     hasard: etat.hasard,
     modules: { ...etat.modules },
     evenements: [],
+    enTrainDAgir: new Set(),
   };
   const commandesParJour = commandesDeLaPeriode(commandes, etat.jourCourant, dateCible);
   for (let jour = etat.jourCourant; jour < dateCible; jour++) {

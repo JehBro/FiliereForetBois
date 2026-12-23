@@ -41,6 +41,38 @@ describe('ordonnanceur : refus', () => {
   });
 });
 
+describe('ordonnanceur : un module lit les autres et leur donne des ordres', () => {
+  const caisse: ModuleDuNoyau = {
+    nom: 'caisse',
+    rythme: 'jour',
+    etape: 'economie',
+    etatInitial: () => ({ total: 0 }),
+    agir: (etat) => etat,
+    executerOrdre: (etat, ordre) => ({ total: (etat as { total: number }).total + (ordre.montant as number) }),
+  };
+  const client = (agir: ModuleDuNoyau['agir']): ModuleDuNoyau => ({ nom: 'client', rythme: 'jour', etape: 'bots', etatInitial: () => ({ vu: [] }), agir });
+  const jouer = (agir: ModuleDuNoyau['agir'], jours: number) => {
+    const modules = [caisse, client(agir)];
+    return avancer(modules, etatInitial(modules, 1, 0), [], jours, parametres).etat.modules;
+  };
+
+  it('un ordre a un effet immédiat, visible à la lecture suivante', () => {
+    const { caisse: fin, client: lecteur } = jouer((etat, contexte) => {
+      contexte.ordonner('caisse', { type: 'verser', montant: 5 });
+      return { vu: [...(etat as { vu: number[] }).vu, contexte.lire<{ total: number }>('caisse').total] };
+    }, 2);
+    expect(fin).toEqual({ total: 10 });
+    expect(lecteur).toEqual({ vu: [5, 10] });
+  });
+
+  it('refuse un module absent, et un ordre à un module qui n\'en reçoit pas ou qui agit', () => {
+    expect(() => jouer((_, contexte) => contexte.lire('forge'), 1)).toThrow(/absent/);
+    expect(() => jouer((_, contexte) => contexte.ordonner('forge', { type: 'forger' }), 1)).toThrow(/n'en reçoit pas/);
+    const modules = [{ ...caisse, agir: (_: unknown, contexte: Parameters<ModuleDuNoyau['agir']>[1]) => contexte.ordonner('caisse', { type: 'verser', montant: 1 }) }];
+    expect(() => avancer(modules, etatInitial(modules, 1, 0), [], 1, parametres)).toThrow(/pendant qu'il agit/);
+  });
+});
+
 describe('ordonnanceur : empreinte de référence', () => {
   // D-0136 : chaque moteur JavaScript doit retrouver cette empreinte. Si elle
   // change, les parties existantes changent : c'est une nouvelle version des règles (D-0140).

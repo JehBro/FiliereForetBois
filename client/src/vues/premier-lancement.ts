@@ -40,6 +40,18 @@ export interface PropositionDeDepart {
 
 // ---------------------------------------------------------------- étapes
 
+// D-0286 : la région se choisit en dernier ; le tutoriel se joue dans une région imposée.
+export function etapesDuParcours(entree: Entree): Etape[] {
+  if (entree === 'tutoriel') return ['pseudonyme', 'entree'];
+  if (entree === 'metier') return ['pseudonyme', 'entree', 'metier', 'region'];
+  return ['pseudonyme', 'entree', 'region'];
+}
+
+function voisine(parcours: Parcours, entree: Entree, ecart: 1 | -1): Etape {
+  const etapes = etapesDuParcours(entree);
+  return etapes[etapes.indexOf(parcours.etape) + ecart] ?? parcours.etape;
+}
+
 export function debutDuParcours(): Parcours {
   return { etape: 'pseudonyme', entree: null, metier: null };
 }
@@ -49,7 +61,7 @@ export function pseudonymeValide(parcours: Parcours): Parcours {
 }
 
 export function choisirEntree(parcours: Parcours, entree: Entree): Parcours {
-  return { ...parcours, etape: entree === 'metier' ? 'metier' : 'region', entree, metier: null };
+  return { etape: voisine({ ...parcours, etape: 'entree' }, entree, 1), entree, metier: null };
 }
 
 export function choisirMetier(parcours: Parcours, metier: RoleDEntree): Parcours {
@@ -57,9 +69,7 @@ export function choisirMetier(parcours: Parcours, metier: RoleDEntree): Parcours
 }
 
 export function revenir(parcours: Parcours): Parcours {
-  if (parcours.etape === 'region') return { ...parcours, etape: parcours.entree === 'metier' ? 'metier' : 'entree' };
-  if (parcours.etape === 'metier') return { ...parcours, etape: 'entree' };
-  return { ...parcours, etape: 'pseudonyme' };
+  return { ...parcours, etape: voisine(parcours, parcours.entree ?? 'metier', -1) };
 }
 
 // Repères en haut de l'écran. Le métier fait partie du choix du départ : ainsi le nombre

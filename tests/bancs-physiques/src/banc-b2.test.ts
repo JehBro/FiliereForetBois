@@ -62,6 +62,10 @@ describe('Liste des repères (CADRAGE §7.1 : M03-x, M04-1 à 4, M05-1 à 6, M06
     expect(passe('M03-4', 0.25)).toBe(false);
   });
 
+  it('la mortalité M03-4 se juge sur la partie du bassin avec bots et coupes, pas sur une forêt sans coupe [D-0287 P4]', () => {
+    expect(repere('M03-4').banc).toBe('bassin');
+  });
+
   it('écart-type de l’effet année : 0,06 à 0,10 [M03-5, D-0240 B1]', () => {
     expect(repere('M03-5').borne?.min).toBeCloseTo(0.06, 9);
     expect(repere('M03-5').borne?.max).toBeCloseTo(0.1, 9);

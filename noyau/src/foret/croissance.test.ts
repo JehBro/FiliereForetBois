@@ -36,6 +36,13 @@ describe('mortalité de fond', () => {
   it('un taux nul ne tue rien', () => {
     expect(mortaliteDeFond(parcelle([10, 5, 0, 0, 0, 0, 0]), 0).mortalite).toBe(0);
   });
+
+  it('complète les morts au plafond sans s\'y ajouter (D-0287)', () => {
+    const avant = parcelle([10, 90, 0, 0, 0, 0, 0]);
+    const fond = mortaliteDeFond(avant, 0.1).mortalite;
+    expect(mortaliteDeFond(avant, 0.1, fond / 2).mortalite).toBe(fond / 2);
+    expect(mortaliteDeFond(avant, 0.1, 2 * fond).mortalite).toBe(0);
+  });
 });
 
 describe('taillis', () => {

@@ -2,7 +2,7 @@
 //
 // Chaque premier du mois : croissance du mois (D-0183), avec l'effet année de chaque
 // essence (D-0227 F1). Chaque 1er janvier, avant cela : le bilan de l'année finie,
-// mortalité de fond (D-0227 F4) puis bois mort (D-0227 F2).
+// mortalité de fond (D-0227 F4, D-0287) puis bois mort (D-0227 F2).
 
 import type { EtatDeDepart, PaquetDeBassin } from '../bassin/format';
 import { ecartEnCloche } from '../calcul/cloche';
@@ -93,8 +93,39 @@ function peuplementDeDepart(depart: EtatDeDepart, loi: LoisDePeuplement): UniteF
 
 // ---------------------------------------------------------------- module
 
-export function creerCroissance(depart: EtatDeLaForet): ModuleDuNoyau {
-  return { nom: 'croissance', rythme: 'mois', etatInitial: () => depart, agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte) };
+export function creerCroissance(depart: () => EtatDeLaForet): ModuleDuNoyau {
+  return {
+    nom: 'croissance',
+    rythme: 'mois',
+    etatInitial: depart,
+    agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte),
+    executerOrdre: (etat, ordre) => prelever(etat as EtatDeLaForet, ordre as unknown as OrdreDePrelever),
+  };
+}
+
+// U-0054 : une coupe prélève sur l'état du dernier pas mensuel. Seul ce module touche à la forêt.
+export interface OrdreDePrelever {
+  type: 'prelever';
+  unite: number; // rang de l'unité dans la forêt
+  prelevement: VolumeParHa[];
+  // Coupe finale ou coupe de taillis : le peuplement repart de l'âge zéro.
+  repartDeZero: boolean;
+}
+
+function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever): EtatDeLaForet {
+  const unites = [...foret.unites];
+  const unite = unites[ordre.unite];
+  unites[ordre.unite] = { ...unite, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  return { ...foret, unites };
+}
+
+function apresLaCoupe(peuplement: UniteForestiere['peuplement'], ordre: OrdreDePrelever): UniteForestiere['peuplement'] {
+  const volumeParClasse = peuplement.volumeParClasse.map((volume, classe) => volume - ordre.prelevement[classe]);
+  if (volumeParClasse.some((v) => v < 0)) throw new RangeError(`unité ${ordre.unite} : prélèvement supérieur au volume sur pied`);
+  if (peuplement.traitement === 'irregulier' || !ordre.repartDeZero) return { ...peuplement, volumeParClasse };
+  // Le volume de départ était celui du peuplement coupé : le suivant n'en hérite pas.
+  const { volumeDeDepart: _coupe, ...reste } = peuplement;
+  return { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse };
 }
 
 function pasDuMois(foret: EtatDeLaForet, contexte: ContexteDePas): EtatDeLaForet {
@@ -130,7 +161,7 @@ function bilanDeLAnnee(foret: EtatDeLaForet, contexte: ContexteDePas, lois: Lect
   return foret.unites.map((unite) => {
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
     const taux = tauxDeMortaliteDeLAnnee(loi.tauxDeMortalite, zDeLUnite(graine, unite.id, annee), zRegion, reglages);
-    const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux));
+    const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux), unite.mortaliteDeLAnnee);
     const apports = { mortalite: unite.mortaliteDeLAnnee + mortalite, chablisNonExploites: 0, remanents: 0 };
     const k = moyenneParEssence(unite.essences, decomposition);
     return { ...unite, peuplement: etat, mortaliteDeLAnnee: 0, boisMort: uneAnnee(unite.boisMort, apports, { tauxChute, k }) };

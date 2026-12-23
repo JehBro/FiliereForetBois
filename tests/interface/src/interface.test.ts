@@ -373,3 +373,16 @@ describe('États visuels de la carte [D-0276]', () => {
     expect(Interface.arbresAffiches(100_000, 50, 100)).toBe(100);
   });
 });
+
+describe('Premier lancement : métier puis région [D-0286]', () => {
+  it('par rôle : la région se choisit après le métier', () => {
+    const e = Interface.etapesDuPremierLancement('role');
+    expect(e).toContain('metier');
+    expect(e).toContain('region');
+    expect(e.indexOf('region')).toBeGreaterThan(e.indexOf('metier'));
+  });
+
+  it('le tutoriel se joue dans une région imposée : pas de choix de région', () => {
+    expect(Interface.etapesDuPremierLancement('tutoriel')).not.toContain('region');
+  });
+});

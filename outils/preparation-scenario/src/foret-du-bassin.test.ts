@@ -31,7 +31,8 @@ beforeAll(() => {
   const { generateur } = reglagesDeLaRegion(P, lire('types-ign.json'), lire('cadastre-massifs-ign.json'), REGION, techniques, 10_000);
   const bassin = genererBassin(generateur, 1);
   const etats = etatsDeDepart(bassin, lire('etats-ign.json'), P.valeurs.courbe_sur_pied as Record<string, CourbeParAge>, REGION);
-  module = creerCroissance(foretDeDepart(paquetDuBassin(bassin, etats), REGION, P));
+  const depart = foretDeDepart(paquetDuBassin(bassin, etats), REGION, P);
+  module = creerCroissance(() => depart);
 }, 60_000);
 
 describe('la forêt d\'un bassin pousse', () => {

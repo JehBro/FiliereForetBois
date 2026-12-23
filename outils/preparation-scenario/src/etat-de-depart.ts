@@ -40,6 +40,7 @@ export interface EtatsIgn {
       lois: Record<string, LoiDUnType>;
       sol: Record<Relief, Record<string, number>>;
       terrain: Record<Relief, Record<string, number>>;
+      penteMinPct: Record<Relief, Record<string, number>>;
     }
   >;
 }
@@ -174,6 +175,7 @@ export function tirerEtatDeDepart(
   const partsEntieres = partagerEnEntiers(DIX_MILLIEMES, essences.map(([, part]) => part));
   const [profondeur, gley, pseudogley] = tireur.selonLesPoids(Object.entries(deLaRegion.sol[relief])).split('|');
   const [portance, asperite] = tireur.selonLesPoids(Object.entries(deLaRegion.terrain[relief])).split('|');
+  const penteMinPct = Number(tireur.selonLesPoids(Object.entries(deLaRegion.penteMinPct[relief])));
 
   return {
     traitement: irregulier ? 'irregulier' : type === '6' ? 'taillis' : 'regulier',
@@ -182,6 +184,6 @@ export function tirerEtatDeDepart(
     essences: essences.map(([essence], k) => ({ essence, dixMilliemes: partsEntieres[k] })).filter((e) => e.dixMilliemes > 0),
     indiceDeHauteurMilliemes: Math.round(indice * MILLIEMES),
     sol: { profondeurDm: Number(profondeur), gleyDm: enDecimetres(gley), pseudogleyDm: enDecimetres(pseudogley) },
-    terrain: { portance: Number(portance), asperite: Number(asperite) },
+    terrain: { portance: Number(portance), asperite: Number(asperite), penteMinPct },
   };
 }

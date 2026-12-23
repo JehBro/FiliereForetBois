@@ -186,6 +186,25 @@ function zonesDessinees(g: Grille): { type: string; polygone: [number, number][]
   return zones;
 }
 
+// D-0192 : le bois d'une unité se débarde à la place de dépôt la plus proche. Distance de
+// Manhattan, comme les liaisons du réseau ; à égalité, la première place créée.
+function placeDeDepotDe(b: BassinGenere, unite: Unite): string {
+  const { foncier, reseau } = b;
+  const gc = foncier.grilleDuCadastre;
+  const cellules = foncier.parcelles[unite.parcelles[0]].cellules;
+  const cellule = cellules[Math.floor(cellules.length / 2)];
+  const x = (cellule % gc.largeur) * gc.pasM;
+  const y = Math.floor(cellule / gc.largeur) * gc.pasM;
+  const places = new Set(reseau.placesDeDepot);
+  let meilleure = { id: '', distance: Infinity };
+  for (const n of reseau.noeuds) {
+    if (!places.has(n.id)) continue;
+    const distance = Math.abs(n.x - x) + Math.abs(n.y - y);
+    if (distance < meilleure.distance) meilleure = { id: n.id, distance };
+  }
+  return meilleure.id;
+}
+
 // Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
 // entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
 export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): PaquetDeBassin {
@@ -206,6 +225,7 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       noeuds: reseau.noeuds.map((n) => ({ id: n.id, x: n.x, y: n.y })),
       troncons: reseau.troncons.map((t) => ({ de: t.de, a: t.a, type: t.sorte, longueurM: t.longueurM, tonnageMax: null, barriereDeDegel: false })),
       placesDeDepot: reseau.placesDeDepot,
+      usines: reseau.usines,
     },
     cadastre: foncier.parcelles.map((pa) => ({
       id: `p-${pa.id}`,
@@ -218,8 +238,10 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       id: `u-${u.id}`,
       parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(gc) })),
       type: u.type,
+      propriete: `pr-${u.propriete}`,
+      placeDeDepot: placeDeDepotDe(b, u),
       ...(departs === undefined ? {} : { depart: departs[u.id] }),
     })),
-    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}` })),
+    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? {} : { archetype: pr.archetype }) })),
   };
 }

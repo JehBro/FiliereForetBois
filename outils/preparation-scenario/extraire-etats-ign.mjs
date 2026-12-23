@@ -24,6 +24,8 @@ const M3_PAR_TRANCHE = 50; // assez fin pour que les diamètres suivent le capit
 const CAPITAL_MAX_DES_TRANCHES = 400;
 const VOLUME_MIN_M3_HA = 1; // comme diametres.py du registre
 const COMPAGNES_MAX = 2;
+// Classes de PENTEXP (pente de débusquage) : pente la plus faible de chacune, en %.
+const PENTE_MIN_PCT = { 0: 0, 1: 15, 2: 30, 3: 45, 4: 60, 5: 100 };
 
 // Âge total = âge à 1,30 m + décalage : celui qui a servi à caler les courbes du jeu
 // (D-0109, calage_croissance.py). Un autre décalage ne serait plus cohérent avec elles.
@@ -88,7 +90,7 @@ await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', '
   if (Number(campagne) < PREMIERE_CAMPAGNE || !['2', '3', '4', '5', '6'].includes(sver)) return;
   const region = REGION.get(dep) ?? null; // hors des six régions : sert aux lois « france »
   placettes.set(`${campagne}|${idp}`, {
-    region, sver, portance, asperite, relief: relief(pentexp), groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
+    region, sver, portance, asperite, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
     ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null,
   });
 });
@@ -262,22 +264,27 @@ for (const region of regions) {
   const irreguliersDuType5 = groupees[region]['5i']?.length ?? 0;
   const relevesDuSol = {};
   const terrain = {};
+  const penteMinPct = {};
   for (const r of ['plaine', 'colline', 'montagne']) {
     const ps = retenues.filter((p) => p.region === region && p.relief === r);
     const sols = {};
     const terrains = {};
+    const pentes = {};
     for (const p of ps) {
       if (p.sol !== null) ajouter(sols, p.sol);
+      ajouter(pentes, p.penteMinPct);
       if (['0', '1', '2'].includes(p.portance) && ['0', '1', '2'].includes(p.asperite)) ajouter(terrains, `${p.portance}|${p.asperite}`);
     }
     relevesDuSol[r] = sols;
     terrain[r] = terrains;
+    penteMinPct[r] = pentes;
   }
   sortieRegions[region] = {
     partIrreguliereDuType5: Number((irreguliersDuType5 / (irreguliersDuType5 + groupees[region]['5r'].length)).toFixed(3)),
     lois,
     sol: relevesDuSol,
     terrain,
+    penteMinPct,
   };
 }
 

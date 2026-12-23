@@ -12,15 +12,19 @@ describe('V16 : étapes', () => {
     expect(v.debutDuParcours().etape).toBe('pseudonyme');
     expect(v.choisirEntree(p, 'metier').etape).toBe('metier');
     expect(v.choisirMetier(v.choisirEntree(p, 'metier'), 'scieur')).toEqual({ etape: 'region', entree: 'metier', metier: 'scieur' });
-    expect(v.choisirEntree(p, 'tutoriel').etape).toBe('region');
     expect(v.choisirEntree(p, 'carte_libre').etape).toBe('region');
   });
 
   it('« Retour » passe par le métier seulement s\'il a été choisi', () => {
     const p = v.pseudonymeValide(v.debutDuParcours());
     expect(v.revenir(v.choisirMetier(v.choisirEntree(p, 'metier'), 'scieur')).etape).toBe('metier');
-    expect(v.revenir(v.choisirEntree(p, 'tutoriel')).etape).toBe('entree');
+    expect(v.revenir(v.choisirEntree(p, 'carte_libre')).etape).toBe('entree');
     expect(v.revenir(p).etape).toBe('pseudonyme');
+  });
+
+  it('le tutoriel ne mène ni au métier ni à la région (D-0286)', () => {
+    const p = v.pseudonymeValide(v.debutDuParcours());
+    expect(v.choisirEntree(p, 'tutoriel')).toEqual({ etape: 'entree', entree: 'tutoriel', metier: null });
   });
 
   it('changer d\'entrée oublie le métier', () => {
