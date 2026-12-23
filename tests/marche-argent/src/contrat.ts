@@ -193,6 +193,12 @@ export interface ModuleEconomie {
 
   /** Nouvelle dette ; refuse un emprunt qui porterait la dette au-delà du plafond. */
   emprunter(detteCentimes: Centimes, montantCentimes: Centimes, valeurActifsCentimes: Centimes, plafondEmprunt: number): Centimes;
+  /**
+   * D-0256 : emprunt pour acheter un actif, gagé sur lui : le plafond compte l'actif acheté.
+   * Dette après emprunt ≤ `plafond_emprunt` × (actifs déjà détenus + prix de l'actif acheté). Refuse au-delà.
+   * [CONTRAT PROPOSÉ] pour la forme.
+   */
+  emprunterPourAcheter(detteCentimes: Centimes, montantCentimes: Centimes, valeurActifsCentimes: Centimes, prixDeLActifCentimes: Centimes, plafondEmprunt: number): Centimes;
   /** Saisit, dans l'ordre donné, jusqu'à couvrir l'impayé. */
   saisir(
     actifs: ActifSaisissable[],
@@ -478,9 +484,9 @@ export interface ModuleActifs {
   /** Entretien de la période : la somme des entretiens fixes de ses actifs (R08-04). */
   entretienDeLaPeriode(actifs: { entretienParPeriode: Centimes }[]): Centimes;
   /** D-0246 P7 : entretien annuel en part du prix d'achat : camion 10 %, ligne de scierie 5 %, bâtiment 1 %, desserte 2 %. */
-  entretienAnnuel(prixDAchat: Centimes, categorie: 'camion' | 'ligne_scierie' | 'batiment' | 'desserte'): Centimes;
+  entretienAnnuel(prixDAchat: Centimes, categorie: CategorieDActif): Centimes;
   /** D-0234 A1 : durée d'amortissement par catégorie, en années ; null pour ce qui ne s'amortit pas (forêts, foncier). */
-  dureeDAmortissement(categorie: 'camion' | 'ligne_scierie' | 'batiment' | 'desserte' | 'foret' | 'foncier'): number | null;
+  dureeDAmortissement(categorie: CategorieDActif | 'cheval' | 'foret' | 'foncier'): number | null;
   /** D-0234 A1 : valeur comptable restante, amortissement linéaire. */
   valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null, ageAnnees: number): Centimes;
   /** D-0234 A2, D-0241 R7 : entretien × (1 + `hausse_entretien_vieillesse` × années au-delà de la durée d'amortissement). */
@@ -489,4 +495,20 @@ export interface ModuleActifs {
   prixDOccasion(valeurComptable: Centimes, decoteOccasion: number): Centimes;
   /** D-0234 A3 : plus-value (positive) ou moins-value (négative) de la revente, qui entre dans le résultat. */
   plusValue(prixObtenu: Centimes, valeurComptable: Centimes): Centimes;
+
+  // D-0257, D-0258
+  /** Prix neuf du catalogue (`prix_achat_neuf`). */
+  prixNeuf(actif: ActifDuCatalogue): Centimes;
+  /** Dépôt de bassin : `prix_depot_par_m3` × capacité. */
+  prixDuDepot(capaciteM3: number): Centimes;
+  /** D-0258 : le cheval a un entretien fixe par an (`entretien_cheval_an`), pas une part de son prix. */
+  entretienAnnuelDuCheval(): Centimes;
+  /** D-0258 : aide à l'investissement : 20 % du prix, 40 % pour le câble-mât et le cheval. */
+  aideALInvestissement(actif: ActifDuCatalogue, prix: Centimes): Centimes;
 }
+
+/** D-0246, D-0258 : catégories d'entretien en part du prix. */
+export type CategorieDActif = 'camion' | 'ligne_scierie' | 'batiment' | 'desserte' | 'machine_chantier' | 'equipement_bucheron' | 'sechoir' | 'atelier';
+export type ActifDuCatalogue =
+  | 'camion' | 'grande_canter' | 'moyenne' | 'petite_ruban' | 'sechoir' | 'atelier_granulation' | 'atelier_plaquettes'
+  | 'abatteuse' | 'porteur' | 'debusqueur' | 'cable_mat' | 'equipement_bucheron' | 'cheval';

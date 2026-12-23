@@ -1,0 +1,13 @@
+{
+  "name": "foretbois-client",
+  "private": true,
+  "description": "Client de ForetBois : affiche la vue reçue du serveur et envoie des commandes (D-0051). Aucune règle de jeu.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "verifier-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

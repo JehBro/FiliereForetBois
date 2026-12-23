@@ -1,0 +1,184 @@
+/**
+ * Forme attendue de la couche de vue de l'interface (C6, module `interface_iso`).
+ *
+ * Ces tests sont INDICATIFS (D-0185) : ils ne sont pas une condition de fin.
+ * Ils ne testent pas le dessin (scène 3D, D-0126) mais ce que l'écran doit montrer :
+ * fonctions pures qui, à partir de l'état du jeu, donnent le contenu d'une vue.
+ *
+ * [CONTRAT PROPOSÉ] toute la forme de ce fichier (noms, découpage en fonctions) :
+ * les décisions fixent ce qui est montré, pas la forme du code.
+ */
+
+export type NiveauDeZoom = 'bassin' | 'massif' | 'unite_de_gestion';
+
+/** `seuils_zoom` (PARAMÈTRE, D-0195) : distances de caméra où l'on change de niveau. */
+export interface SeuilsZoom {
+  /** Au-dessus de cette distance, on voit le bassin. */
+  bassinAuDelaDe: number;
+  /** Au-dessus de cette distance (et sous la précédente), on voit le massif ; en dessous, l'unité de gestion. */
+  massifAuDelaDe: number;
+}
+
+/** Calques de la carte (D-0195, U-0096). */
+export type Calque =
+  // de loin, le bassin
+  | 'massifs' | 'grandes_routes' | 'villes' | 'zones_activite' | 'usines' | 'depots' | 'flux_de_bois'
+  // au milieu, le massif
+  | 'proprietes' | 'unites_de_gestion' | 'series' | 'routes_forestieres' | 'pistes' | 'places_de_depot' | 'zonage'
+  // de près, l'unité de gestion
+  | 'arbres' | 'chantiers' | 'ornieres'
+  // jamais (D-0036)
+  | 'camions_animes';
+
+export type ObjetCliquable = 'parcelle' | 'serie' | 'scierie' | 'depot';
+export type Panneau = 'panneau_parcelle_ou_serie' | 'panneau_scierie' | 'panneau_depot';
+
+export interface ParcelleVue {
+  id: string;
+  // forestier
+  type: string;
+  essences: Record<string, number>; // essence -> volume m³
+  volumeM3: number;
+  volumesParClasseDeDiametre: Record<string, number>; // classe -> m³
+  qualite: string;
+  ageOuCapital: number;
+  station: string;
+  // foncier
+  surfaceHa: number;
+  sectionCadastrale: string;
+  proprietaire: string;
+  fonds: string;
+  desserte: string;
+  servitudesEtProtections: string[];
+  documentDeGestion: string;
+  // compléments N1
+  certification: string;
+  assurance: string;
+  obligations: string[];
+  activitePrincipale: string;
+  valeurCentimes: number;
+  horsMarche?: boolean;
+}
+
+export interface PanneauParcelle {
+  forestier: { type: string; essences: string[]; volumeM3: number; diametres: Record<string, number>; qualite: string; ageOuCapital: number; station: string };
+  foncier: { surfaceHa: number; sectionCadastrale: string; proprietaire: string; fonds: string; desserte: string; servitudesEtProtections: string[]; documentDeGestion: string };
+  certification: string;
+  assurance: string;
+  obligations: string[];
+  activitePrincipale: string;
+  horsMarche: boolean;
+}
+
+export interface Agregat {
+  nombre: number;
+  surfaceHa: number;
+  volumeM3: number;
+  valeurCentimes: number;
+  /** Part du volume par essence, somme 1. */
+  partsParEssence: Record<string, number>;
+  volumesParClasseDeDiametre: Record<string, number>;
+  /** Obligations de toutes les parcelles, sans doublon. */
+  obligations: string[];
+}
+
+export type MotifDAvertissement = 'reglementation' | 'certification';
+
+export interface ActionContestee {
+  motif: MotifDAvertissement;
+  regle: string;
+  sanction: string;
+  fiche: string;
+}
+
+export interface FenetreDAvertissement {
+  motif: string;
+  sanction: string;
+  fiche: string;
+  choix: ('confirmer' | 'renoncer' | 'refuser')[];
+}
+
+export interface DecisionProposee { nom: string; coutCentimes?: number; effetAttendu?: string }
+export interface DecisionAffichee { nom: string; coutCentimes: number; effetAttendu: string }
+
+/** Copie adaptée : négociant ajouté par D-0267. */
+export type Role = 'scieur' | 'transporteur' | 'exploitant' | 'forestier' | 'negociant';
+export interface ParametreReglable { nom: string; valeur: number | string; valeurParDefaut: number | string }
+
+export type ModeDePartie = 'solo' | 'scenario' | 'multijoueur';
+
+export interface IndicationVisuelle { couleur: string; libelle: string; icone?: string }
+
+export interface EvenementJournal { date: string; type: string; texte: string }
+
+export type EcranDeRetour =
+  | { ecran: 'rattrapage'; joursFaits: number; joursTotal: number }
+  | { ecran: 'resume_de_l_absence'; evenements: EvenementJournal[] };
+
+export interface ModuleInterface {
+  // D-0195 zoom continu
+  niveauDeZoom(distanceCamera: number, seuils: SeuilsZoom): NiveauDeZoom;
+  calquesVisibles(niveau: NiveauDeZoom, options?: { fluxDeBois?: boolean }): Calque[];
+
+  // D-0123 carte + panneaux
+  panneauOuvertPar(objet: ObjetCliquable): Panneau;
+
+  // D-0169 N1, U-0097
+  panneauParcelle(parcelle: ParcelleVue): PanneauParcelle;
+  agregerParcelles(parcelles: ParcelleVue[]): Agregat;
+  /** U-0097 : chaque décision affiche son coût et son effet attendu avant validation ; sinon elle n'est pas proposée. */
+  decisionsAffichables(decisions: DecisionProposee[]): DecisionAffichee[];
+
+  // D-0161, D-0169 N2
+  fenetreDAvertissement(action: ActionContestee): FenetreDAvertissement;
+
+  // D-0169 N5
+  ongletsDuPilotage(): Role[];
+  parametresDuPilotage(role: Role, reglages: Record<string, number | string>): ParametreReglable[];
+
+  // N6 vitesse et pause (D-0148, D-0149)
+  controleDuTempsVisible(mode: ModeDePartie): boolean;
+
+  // N7 accessibilité
+  indicationDeClasseDeQualite(classe: string): IndicationVisuelle;
+  indicationDAlerte(niveau: string): IndicationVisuelle;
+  taillesDeTexte(): number[];
+
+  // V9 journal, V10 retour
+  filtrerJournal(evenements: EvenementJournal[], filtre: { types?: string[]; depuis?: string }): EvenementJournal[];
+  // D-0253 cadre permanent
+  elementsDuBandeau(): ('date_et_saison' | 'tresorerie' | 'valeur_nette' | 'alertes')[];
+  ecransDeLaBarre(): string[];
+  /** P3 : où s'affiche une alerte selon son niveau. */
+  affichageDUneAlerte(niveau: 'urgent' | 'a_surveiller' | 'information'): ('bandeau' | 'pastille' | 'journal')[];
+  /** P4 : résumé de l'absence, 5 lignes au plus. */
+  resumeDeLAbsence(journalDeLAbsence: EvenementJournal[]): string[];
+  /** P4, P5 : ordre des écrans à l'arrivée. */
+  ordreALArrivee(): ('retour' | 'resume' | 'gain_de_carte' | 'carte')[];
+
+  // D-0254 visite type
+  /** P3 : liste « À décider », triée par date limite. */
+  listeADecider(choix: { objet: string; dateLimite: string }[]): { objet: string; dateLimite: string }[];
+  /** P3 bis : repère qui pulse ; au plus 3 pulsations par seconde, fixe si l'animation est coupée. */
+  pulsationsParSecondeDuRepere(animationCoupeeDansLeCompte: boolean): number;
+  /** P6 : seuls e-mails envoyés en janvier. */
+  emailsEnvoyes(): string[];
+
+  // D-0260 à D-0262
+  rolesDEntree(): ('proprietaire' | 'scieur' | 'negociant' | 'exploitant' | 'transporteur')[];
+  objectifsDuRole(role: 'proprietaire' | 'scieur' | 'negociant' | 'exploitant' | 'transporteur'): { id: string; recompenseCentimes: number }[];
+  ecrans(): string[];
+
+  // D-0275 charte : contraste WCAG 2.2 AA
+  rapportDeContraste(couleurTexte: string, couleurFond: string): number;
+  contrasteSuffisant(couleurTexte: string, couleurFond: string, grandTexteOuComposant: boolean): boolean;
+
+  // D-0269 journal du joueur : détail sur `duree_detail_journal_joueur_annees`, puis un bilan par an
+  journalConserve(evenements: EvenementJournal[], anneeCourante: number, dureeDetailAnnees: number): { details: EvenementJournal[]; bilansParAnnee: number[] };
+
+  // D-0276 états visuels
+  stadesVisibles(): string[];
+  arbresAffiches(tiges: number, tigesParArbreAffiche: number, plafondParParcelle: number): number;
+
+  ecranDeRetour(rattrapage: { joursFaits: number; joursTotal: number }, journalDeLAbsence: EvenementJournal[]): EcranDeRetour;
+}

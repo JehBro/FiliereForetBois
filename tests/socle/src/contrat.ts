@@ -390,3 +390,12 @@ export interface ModuleJournal {
   /** Événements de la période [debut, fin] : base du résumé d'absence. */
   periode(evenements: Evenement[], debut: JourDeJeu, fin: JourDeJeu): Evenement[];
 }
+
+/**
+ * [PROPOSITION ARCHITECTURE] (ARCHITECTURE §5.5, PR #32) pour les projections de D-0265 et D-0267 :
+ * fonction pure du noyau, qui ne lit que la vue, ne tire aucun aléa (effet année neutre, ni aléa ni bot)
+ * et n'écrit rien dans l'état. Elle tourne dans le navigateur.
+ */
+export interface ModuleProjection {
+  projeter(vue: unknown, objet: string, horizonAnnees: number, hypotheses: Record<string, unknown>): number[];
+}

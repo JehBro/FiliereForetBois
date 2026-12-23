@@ -33,6 +33,7 @@ import * as consignes from '../../../noyau/src/supply/consignes';
 import * as transformation from '../../../noyau/src/scierie/transformation';
 import * as pilotage from '../../../noyau/src/supply/pilotage';
 import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
+import { creerEquipes } from '../../../noyau/src/recolte/equipes';
 import { lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
@@ -72,5 +73,5 @@ export const Transformation: ModuleTransformation = {
       enregistrementCoderst: DELAIS_ICPE.enregistrement_coderst,
     }),
 };
-export const Recolte: ModuleRecolte = creerRecolte(PARAMETRES_DU_JEU);
+export const Recolte: ModuleRecolte = { ...creerRecolte(PARAMETRES_DU_JEU), ...creerEquipes(PARAMETRES_DU_JEU) };
 export const Pilotage: ModulePilotage = pilotage;
