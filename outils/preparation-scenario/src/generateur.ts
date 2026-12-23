@@ -1,0 +1,208 @@
+// Générateur du bassin commun (D-0137, D-0190, D-0197) : territoire, foncier, réseau,
+// puis paquet au format commun (ARCHITECTURE §8.8). Le banc B5 mesure le bassin et le
+// rejette s'il sort des tolérances ; on essaie alors la graine suivante (D-0197 C9).
+
+import type { PaquetDeBassin } from '../../../noyau/src/bassin/format';
+import {
+  deciles,
+  fourchettesB5,
+  genererCale,
+  horsTolerance,
+  mesurer,
+  surfacesHorsTolerance,
+  type Essai,
+  type ParametresB5,
+  type ReperesB5,
+  type Statistiques,
+  type SurfacesDuBassin,
+  type Zone,
+} from '../../../noyau/src/preparation/calage';
+import type { Troncon } from '../../../noyau/src/geographie/reseau';
+import { contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
+import { genererFoncier, type Foncier } from './foncier';
+import { verifierParametres, type ParametresDuGenerateur } from './parametres';
+import { genererReseau, type Reseau } from './reseau';
+import { genererTerritoire } from './territoire';
+import { Tireur } from './tirage';
+
+const VERSION_DU_FORMAT = '1';
+const METRES_PAR_KM = 1000;
+const SEUIL_PETIT_PROPRIETAIRE_HA = 4; // D-0229 C3, D-0240 B8 : propriétaires privés sous 4 ha
+
+const PASSES_DE_CORRECTION = 3; // technique : la correction converge en deux ou trois passes
+
+export interface BassinGenere {
+  graine: number;
+  grille: Grille;
+  foncier: Foncier;
+  reseau: Reseau;
+}
+
+export function genererBassin(p: ParametresDuGenerateur, graine: number): BassinGenere {
+  verifierParametres(p);
+  const tireur = new Tireur(graine);
+  const grille = genererTerritoire(p, tireur);
+  const foncier = genererFoncier(grille, p, tireur);
+  const reseau = genererReseau(grille, foncier, p, tireur);
+  return { graine, grille, foncier, reseau };
+}
+
+function haDe(g: Grille, cellules: number): number {
+  return (cellules * surfaceCelluleM2(g)) / M2_PAR_HA;
+}
+
+// Ce que mesure le banc B5 : zones agrégées par occupation, relief et statut.
+export function zonesDuBassin(b: BassinGenere): Zone[] {
+  const { grille: g, foncier } = b;
+  const cumul = new Map<string, Zone>();
+  for (let i = 0; i < g.occupation.length; i++) {
+    const sorte = g.occupation[i] === 'lande' ? 'protege' : g.occupation[i];
+    const statut = sorte === 'foret' ? foncier.proprietes[foncier.proprieteDeLaCellule[i]]?.statut : undefined;
+    const cle = `${sorte}|${g.relief[i]}|${statut ?? ''}`;
+    const zone = cumul.get(cle) ?? { sorte: sorte as Zone['sorte'], surfaceHa: 0, relief: g.relief[i], ...(statut ? { statut } : {}) };
+    zone.surfaceHa += haDe(g, 1);
+    cumul.set(cle, zone);
+  }
+  return [...cumul.values()];
+}
+
+export function tronconsDuBassin(b: BassinGenere): Troncon[] {
+  return b.reseau.troncons.map((t) => ({ id: t.id, de: t.de, a: t.a, sorte: t.sorte, relief: t.relief, longueurKm: t.longueurM / METRES_PAR_KM }));
+}
+
+export function statistiquesDuBassin(b: BassinGenere): Statistiques {
+  const s = mesurer(zonesDuBassin(b), tronconsDuBassin(b), b.reseau.placesDeDepot.length);
+  const { foncier, grille } = b;
+  const privees = foncier.proprietes.filter((pr) => pr.archetype !== null);
+  if (privees.length > 0) {
+    s.proprietaires_prives_sous_4ha = privees.filter((pr) => haDe(grille, pr.cellules.length) < SEUIL_PETIT_PROPRIETAIRE_HA).length / privees.length;
+  }
+  const surfaceDesUnites = new Map<string, number>();
+  let total = 0;
+  for (const u of foncier.unites) {
+    const cellules = u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0);
+    surfaceDesUnites.set(u.type, (surfaceDesUnites.get(u.type) ?? 0) + cellules);
+    total += cellules;
+  }
+  for (const [type, cellules] of surfaceDesUnites) s[`type_${type}`] = cellules / total;
+  return s;
+}
+
+export function surfacesDuBassin(b: BassinGenere): SurfacesDuBassin {
+  const { foncier, grille: g } = b;
+  const ha = (cellules: number[]) => haDe(g, cellules.length);
+  const publique = (pr: number) => foncier.proprietes[pr].archetype === null;
+  const parArchetype: SurfacesDuBassin['proprietesParArchetype'] = { A1: [], A2: [], A3: [], A4: [] };
+  for (const pr of foncier.proprietes) if (pr.archetype !== null) parArchetype[pr.archetype].push(ha(pr.cellules));
+  return {
+    parcellesCadastralesHa: foncier.parcelles.filter((pa) => !publique(pa.propriete)).map((pa) => ha(pa.cellules)),
+    unitesHa: foncier.unites.map((u) => haDe(g, u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0))),
+    proprietesParArchetype: parArchetype,
+    parcellesAmenagementPubliquesHa: foncier.unites.filter((u) => publique(u.propriete)).map((u) => haDe(g, u.parcelles.reduce((n, pa) => n + foncier.parcelles[pa].cellules.length, 0))),
+  };
+}
+
+// Le banc B5 complet : statistiques du territoire et contrôles des surfaces.
+export function defautsB5(b: BassinGenere, reperes: ReperesB5, tolerances: ParametresB5, decilesCadastreHa: number[]): string[] {
+  return [
+    ...horsTolerance(statistiquesDuBassin(b), fourchettesB5(reperes, tolerances)),
+    ...surfacesHorsTolerance(surfacesDuBassin(b), { decilesHa: decilesCadastreHa }, tolerances),
+  ];
+}
+
+// D-0197 C9 : un bassin hors tolérance est rejeté et régénéré avec la graine suivante.
+export function genererBassinCale(
+  p: ParametresDuGenerateur,
+  reperes: ReperesB5,
+  tolerances: ParametresB5,
+  graineDeDepart: number,
+  essaisMax: number,
+): Essai<BassinGenere> {
+  const cibles = fourchettesB5(reperes, tolerances);
+  // Les contrôles de surface entrent dans la mesure comme des statistiques à 0 (passe) ou 1.
+  for (const nom of ['parcelles_cadastrales_deciles', 'unites_bornes', 'unites_mediane_sous_moyenne', 'A1_bornes', 'A2_bornes', 'A3_A4_moyenne', 'amenagement_public_mediane']) {
+    cibles[`surface_${nom}`] = { min: 0, max: 0 };
+  }
+  const mesurerUnBassin = (b: BassinGenere): Statistiques => {
+    const s = statistiquesDuBassin(b);
+    const echecs = new Set(surfacesHorsTolerance(surfacesDuBassin(b), { decilesHa: p.decilesCadastreHa }, tolerances));
+    for (const nom of Object.keys(cibles)) if (nom.startsWith('surface_')) s[nom] = echecs.has(nom.slice('surface_'.length)) ? 1 : 0;
+    return s;
+  };
+  const pourTirer = { ...p, decilesCadastreHa: decilesDeTirage(p, graineDeDepart) };
+  return genererCale((graine) => genererBassin(pourTirer, graine), mesurerUnBassin, cibles, graineDeDepart, essaisMax);
+}
+
+// Une parcelle tirée grande est souvent coupée par la limite de sa propriété : les
+// surfaces obtenues sortent plus petites que les surfaces tirées. On corrige donc les
+// déciles du tirage, décile par décile, du rapport entre la cible et ce qui a été
+// obtenu, jusqu'à retomber sur les déciles du cadastre réel (D-0229 C2). La cible ne
+// change pas : seul le tirage est corrigé.
+export function decilesDeTirage(p: ParametresDuGenerateur, graine: number): number[] {
+  let tirage = [...p.decilesCadastreHa];
+  for (let passe = 0; passe < PASSES_DE_CORRECTION; passe++) {
+    const obtenus = deciles(surfacesDuBassin(genererBassin({ ...p, decilesCadastreHa: tirage }, graine)).parcellesCadastralesHa);
+    tirage = tirage.map((d, k) => d * (p.decilesCadastreHa[k] / obtenus[k]));
+    // Les déciles du tirage doivent rester croissants pour l'interpolation.
+    for (let k = 1; k < tirage.length; k++) tirage[k] = Math.max(tirage[k], tirage[k - 1]);
+  }
+  return tirage;
+}
+
+// Zonage : un polygone par paquet connexe d'une même occupation.
+function zonesDessinees(g: Grille): { type: string; polygone: [number, number][] }[] {
+  const zones: { type: string; polygone: [number, number][] }[] = [];
+  const vue = new Array<boolean>(g.occupation.length).fill(false);
+  for (let depart = 0; depart < g.occupation.length; depart++) {
+    if (vue[depart]) continue;
+    const occupation = g.occupation[depart];
+    const paquet = [depart];
+    vue[depart] = true;
+    for (let t = 0; t < paquet.length; t++) {
+      for (const v of voisines(g, paquet[t])) {
+        if (!vue[v] && g.occupation[v] === occupation) {
+          vue[v] = true;
+          paquet.push(v);
+        }
+      }
+    }
+    zones.push({ type: occupation, polygone: contour(g, paquet) });
+  }
+  return zones;
+}
+
+// Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
+// entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
+export function paquetDuBassin(b: BassinGenere): PaquetDeBassin {
+  const { grille: g, foncier, reseau } = b;
+  const altitudesM: number[][] = [];
+  for (let y = 0; y < g.hauteur; y++) altitudesM.push(g.altitudesM.slice(y * g.largeur, (y + 1) * g.largeur));
+  return {
+    manifeste: {
+      versionDuFormat: VERSION_DU_FORMAT,
+      origine: 'generee',
+      graine: b.graine,
+      emprise: { xMin: 0, yMin: 0, xMax: g.largeur * g.pasM, yMax: g.hauteur * g.pasM },
+    },
+    relief: { pasM: g.pasM, altitudesM },
+    zonage: zonesDessinees(g),
+    reseau: {
+      noeuds: reseau.noeuds.map((n) => ({ id: n.id, x: n.x, y: n.y })),
+      troncons: reseau.troncons.map((t) => ({ de: t.de, a: t.a, type: t.sorte, longueurM: t.longueurM, tonnageMax: null, barriereDeDegel: false })),
+      placesDeDepot: reseau.placesDeDepot,
+    },
+    cadastre: foncier.parcelles.map((pa) => ({
+      id: `p-${pa.id}`,
+      section: `m-${foncier.massif[pa.cellules[0]]}`,
+      surfaceM2: pa.cellules.length * surfaceCelluleM2(g),
+      polygone: contour(g, pa.cellules),
+      propriete: `pr-${pa.propriete}`,
+    })),
+    unites: foncier.unites.map((u) => ({
+      id: `u-${u.id}`,
+      parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(g) })),
+      type: u.type,
+    })),
+    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}` })),
+  };
+}
