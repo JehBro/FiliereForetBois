@@ -30,14 +30,34 @@ Constat : sept points ne sont pas complets dans le registre. Ce que fait le code
 2. « bois sciable » suit D-0288 P7 (diamètre minimal de sciage), pas le diamètre d'exploitabilité ; la qualité du bois ne joue pas sur le prix ;
 3. le calendrier des éclaircies futures vient du rythme de coupe des forêts privées de plus de 4 ha (une tous les 6 ans environ) ;
 4. le joueur et les propriétaires publics n'ont pas de taux d'actualisation : le code prend celui des investisseurs forestiers ;
-5. la valeur nette du joueur compte ses forêts au prix moyen à l'hectare des ventes des sept dernières années (D-0063) : une belle forêt et une coupe rase y valent autant à l'hectare ;
+5. dans la valeur nette, une forêt vaut le prix moyen à l'hectare des forêts de sa catégorie vendues ces sept dernières années (D-0131 point 5 : type, classe d'âge, exploitabilité). Une forêt irrégulière n'a pas d'âge : sa classe est celle de son bois sur pied. Sans vente comparable, le code prend le prix publié, 4 850 €/ha ;
 6. le réinvestissement des bots intégrés n'est pas construit : il manque leur résultat annuel et leur taux ;
 7. le prix minimum proposé par défaut laisse souvent la coupe du joueur invendue. Sur 500 jours et une graine en Nouvelle-Aquitaine, avant la correction de R-33 : 7 coupes vendues sur 29 à 100 % de l'estimation, 18 sur 29 à 70 % comme sans minimum.
 
 Ce qui est bloqué : le point 6 seulement.
 
-Options vues : pour le point 5, a) garder la moyenne : simple, mais raser une forêt ne fait pas baisser la valeur nette, tandis que le bois vendu la fait monter ; b) compter chaque forêt à sa propre valeur : raser se voit aussitôt. Pour le point 7, a) proposer 70 % de l'estimation par défaut ; b) garder 100 % et afficher la chance de vente.
-Recommandation du développeur : garder 1 à 4 ; b pour le point 5 ; a pour le point 7, non décidée.
+Options vues : pour le point 7, a) proposer 70 % de l'estimation par défaut ; b) garder 100 % et afficher la chance de vente.
+Recommandation du développeur : garder 1 à 5 ; a pour le point 7, non décidée.
+
+### Remontée R-35 : retour, journal et finances, ce qui manque au registre
+Où : D-0268, D-0269, D-0270, D-0253 P3, D-0292 point 6, U-0049, U-0103, U-0105, `noyau/src/partie-assemblee/vue-des-finances.ts`, `client/src/vues/evenements.ts`.
+
+Constat : les écrans V10, V9 et V8 fonctionnent, mais quatre morceaux ne sont pas construits, et quatre lectures ont été faites.
+Pas construits :
+1. signer un prêt. En cas d'impayé, la banque saisit une forêt (D-0064), mais le registre ne dit pas à qui elle va ensuite, ni ce qui se passe si la saisie ne couvre pas la dette. L'écran calcule la mensualité et le plafond, sans signature ;
+2. le score S1, carbone en forêt (D-0128) : aucun coefficient ne figure dans le fichier de paramètres ;
+3. le tableau de sécurisation (D-0165) ;
+4. les pertes évitées par les consignes dans le résumé (U-0105) : le joueur n'a encore aucun stock à perdre. « Vendre » une forêt attend la revente (U-0045).
+Lectures faites :
+5. une vente de bois pas encore payée n'entre pas dans la valeur nette ; elle s'affiche à part (D-0026 dit « trésorerie et actifs »). Après une coupe finale, la valeur nette baisse donc d'un coup, puis remonte à chacun des quatre versements ;
+6. une forêt ne s'amortit pas : sa valeur comptable est son prix d'achat ;
+7. est « à surveiller » ce qui attend une décision du joueur : contre-proposition, coupe invendue, autorisation refusée, achat annulé faute d'argent. Le reste est une information ;
+8. « valeur nette lissée » : la moyenne sur sept ans des prix de vente la lisse déjà, le code n'ajoute rien.
+
+Ce qui est bloqué : la signature d'un prêt, donc l'entrée « scieur » (D-0256), et S1.
+
+Options vues : pour le point 1, a) la forêt saisie est mise en vente par la banque et le reste de la dette court toujours ; b) elle revient à un propriétaire du bassin tiré au sort et la dette restante est effacée. Pour le point 5, a) garder ; b) compter les ventes signées dès la signature : la valeur nette ne plonge plus après une coupe.
+Recommandation du développeur : a pour le point 1, car le joueur voit sa forêt sur le marché et la faute coûte vraiment ; b pour le point 5, car une créance est un bien ; garder 6 à 8, non décidée.
 
 ## Closes
 

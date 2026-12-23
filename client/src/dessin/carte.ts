@@ -6,19 +6,27 @@ import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
 import iconeAVendre from 'lucide-static/icons/trees.svg';
 import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
+import iconeFinances from 'lucide-static/icons/wallet.svg';
+import iconeJournal from 'lucide-static/icons/scroll-text.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
 import toutVoir from 'lucide-static/icons/maximize.svg';
 import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
 import { longueurDeLEchelle } from '../vues/carte';
-import { montantExact, type VueDeParcelle } from '../vues/fiche-de-parcelle';
+import { type VueDeParcelle } from '../vues/fiche-de-parcelle';
+import { montantExact } from '../vues/montants';
 import type { ForetAVendre } from '../vues/forets-a-vendre';
+import type { Journal } from '../vues/journal';
+import type { Retour } from '../vues/retour';
 import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
+import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
 import { ouvrirLesForetsAVendre } from './forets-a-vendre';
+import { ouvrirLeJournal } from './journal';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
+import { ouvrirLeRetour } from './retour';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -43,6 +51,7 @@ export interface Situation {
   date: string;
   tresorerieCentimes: number;
   disponibleCentimes: number;
+  valeurNetteCentimes: number;
   miennes: number[];
   objectifsAtteints: string[];
 }
@@ -53,7 +62,19 @@ export interface AccesAuxForets {
   commander: Commander;
 }
 
-// Rend de quoi remettre la carte à jour quand la partie avance.
+export interface AccesAuRetour {
+  journal(): Promise<Journal>;
+  // Le joueur a lu le résumé de son absence.
+  resumeLu(): void;
+}
+
+export interface CarteOuverte {
+  // Quand la partie avance.
+  actualiser(situation: Situation): void;
+  // V10 : à chaque tranche du rattrapage, puis pour le résumé.
+  montrerLeRetour(retour: Retour, termine: boolean): void;
+}
+
 export function afficherCarte(
   page: HTMLElement,
   bassin: Bassin,
@@ -62,7 +83,9 @@ export function afficherCarte(
   objectifs: SuiviDesObjectifs,
   consignes: AccesAuxConsignes,
   forets: AccesAuxForets,
-): (suivante: Situation) => void {
+  finances: AccesAuxFinances,
+  retour: AccesAuRetour,
+): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
   const ongletOuvert = { rang: 0 };
@@ -85,7 +108,9 @@ export function afficherCarte(
   let fondDeLaMiniCarte: HTMLCanvasElement | null = null;
 
   const date = element('p', {});
-  const tresorerie = element('p', { class: 'carte-tresorerie' });
+  const argent = element('button', { class: 'carte-argent', type: 'button', title: 'Ouvrir mes finances' });
+  argent.addEventListener('click', versLesFinances);
+  let redessinerLeRetour: ReturnType<typeof ouvrirLeRetour> | null = null;
   const mesActifs = element('div', {});
   const legende = element('ul', { class: 'carte-legende' });
   const { encart, rouvrir, atteindre } = encartDesObjectifs(objectifs);
@@ -113,20 +138,53 @@ export function afficherCarte(
   brancherLaSouris();
   brancherLeClavier();
   new ResizeObserver(() => scene.redimensionner()).observe(toile);
-  return (suivante) => {
+  return { actualiser, montrerLeRetour };
+
+  function actualiser(suivante: Situation): void {
     const { miennes } = bassin;
     montrerLaSituation(suivante);
     if (suivante.miennes.length !== miennes.size) scene.montrerMesParcelles();
     void chargerLesForetsAVendre();
     // Le joueur est peut-être en train d'écrire une offre : sa fiche ne bouge pas sous ses doigts.
     if (selection.size === 1 && !panneau.contains(document.activeElement)) lireLeDetail();
-  };
+  }
 
-  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, miennes, objectifsAtteints }: Situation): void {
+  // Tant que le joueur n'a pas refermé son résumé, c'est le même qui se met à jour.
+  function montrerLeRetour(suivant: Retour, termine: boolean): void {
+    redessinerLeRetour ??= ouvrirLeRetour({ lu: finDuRetour, reprendre: reprendreA, ouvrirLeJournal: () => versLeJournal(true) });
+    redessinerLeRetour(suivant, termine);
+  }
+
+  function finDuRetour(): void {
+    redessinerLeRetour = null;
+    retour.resumeLu();
+  }
+
+  // D-0253 P4 : l'alerte la plus urgente, sinon mes actifs.
+  function reprendreA(unite: number | null): void {
+    const [premiere] = bassin.miennes;
+    if (unite !== null) allerA(unite);
+    else if (premiere !== undefined) scene.centrer(bassin.milieuDe(premiere), LARGEUR_VUE_SUR_UN_ACTIF_M);
+  }
+
+  function versLeJournal(depuisLAbsence = false): void {
+    void ouvrirLeJournal(retour.journal, allerA, depuisLAbsence);
+  }
+
+  function versLesFinances(): void {
+    void ouvrirLesFinances(finances, { voirLaParcelle: allerA, voirLesForetsAVendre });
+  }
+
+  function voirLesForetsAVendre(): void {
+    void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA);
+  }
+
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, objectifsAtteints }: Situation): void {
     bassin.miennes = new Set(miennes);
     date.textContent = jour;
     const reserve = tresorerieCentimes - disponibleCentimes;
-    tresorerie.replaceChildren(element('strong', {}, montantExact(tresorerieCentimes)), reserve > 0 ? ` dont ${montantExact(reserve)} réservés` : ' en caisse');
+    const montant = (centimes: number, precision: string) => element('span', { class: 'carte-montant' }, element('strong', {}, montantExact(centimes)), ` ${precision}`);
+    argent.replaceChildren(montant(tresorerieCentimes, reserve > 0 ? `en caisse, dont ${montantExact(reserve)} réservés` : 'en caisse'), montant(valeurNetteCentimes, 'de valeur nette'));
     mesActifs.replaceChildren(listeDeMesActifs());
     atteindre(objectifsAtteints);
   }
@@ -153,16 +211,22 @@ export function afficherCarte(
   // ------------------------------------------------------------ autour de la carte
 
   function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, tresorerie);
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, argent);
   }
 
   // D-0253 P2 : la barre ne montre que les écrans déjà construits.
   function barreDAcces(rouvrirLesObjectifs: HTMLElement): HTMLElement {
-    const versLesConsignes = element('button', { type: 'button' }, dessin(iconeConsignes, 'icone'), 'Consignes');
-    versLesConsignes.addEventListener('click', () => void ouvrirLesConsignes(consignes));
-    const versLesForets = element('button', { type: 'button' }, dessin(iconeAVendre, 'icone'), 'Forêts à vendre');
-    versLesForets.addEventListener('click', () => void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA));
-    return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' }, versLesForets, versLesConsignes, rouvrirLesObjectifs);
+    const acces = (icone: string, nom: string, ouvrir: () => void) => {
+      const bouton = element('button', { type: 'button' }, dessin(icone, 'icone'), nom);
+      bouton.addEventListener('click', ouvrir);
+      return bouton;
+    };
+    return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
+      acces(iconeAVendre, 'Forêts à vendre', voirLesForetsAVendre),
+      acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
+      acces(iconeFinances, 'Finances', versLesFinances),
+      acces(iconeJournal, 'Journal', () => versLeJournal()),
+      rouvrirLesObjectifs);
   }
 
   function reglages(): HTMLElement {

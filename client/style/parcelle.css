@@ -152,9 +152,10 @@
   font-weight: 700;
 }
 
-.carte-panneau .graphique-bulle {
+.graphique-bulle {
   position: absolute;
   top: 1.5rem;
+  margin: 0;
   transform: translateX(-50%);
   padding: 0.125rem 0.5rem;
   border-radius: var(--arrondi);
@@ -223,7 +224,7 @@
   cursor: default;
 }
 
-.carte-tresorerie strong {
+.carte-argent strong {
   color: var(--encre);
 }
 

@@ -1,6 +1,8 @@
 // Ce que dit la fiche d'une parcelle (V2, D-0265, D-0302) : textes et nombres, sans dessin.
 
 import type { VueDeParcelle as VueDuNoyau, VueDExpertise as ExpertiseDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import { phraseDeLEvenement } from './evenements';
+import { montantExact } from './montants';
 import { dateEnClair, nombreHa, type DateDeJeu } from './bassin';
 
 // Le serveur date tout dans le calendrier du joueur.
@@ -50,11 +52,6 @@ export function montantEstime(centimes: number): string {
   const euros = centimes / 100;
   const pas = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, euros))) - 1);
   return `${nombre(Math.round(euros / pas) * pas)} €`;
-}
-
-// Un prix ou une somme due : à l'euro près.
-export function montantExact(centimes: number): string {
-  return `${nombre(Math.round(centimes / 100))} €`;
 }
 
 export const enPourCent = (part: number, decimales = 0): string => {
@@ -174,30 +171,13 @@ export function phraseDeLaVente({ enVente, proprietaire }: VueDeParcelle): strin
 
 // ---------------------------------------------------------------- l'historique
 
-const NOUVELLES: Record<VueDuNoyau['nouvelles'][number]['nom'], (montant: string) => string> = {
-  expertise_rendue: () => 'expertise rendue.',
-  offre_acceptee: (m) => `offre de ${m} acceptée.`,
-  offre_refusee: (m) => `offre de ${m} refusée.`,
-  contre_proposition: (m) => `le vendeur demande ${m}.`,
-  foret_achetee: (m) => `forêt achetée pour ${m}.`,
-  priorite_exercee: () => 'un voisin ou une collectivité prioritaire a pris votre place. Vous n’avez rien payé.',
-  signature_impossible: () => 'achat annulé, votre trésorerie ne suffisait plus.',
-  coupe_mise_en_vente: (m) => `coupe mise en vente, ${m} au minimum.`,
-  coupe_autorisation_refusee: () => 'autorisation de couper refusée.',
-  coupe_vendue: (m) => `coupe vendue pour ${m}.`,
-  coupe_invendue: () => 'coupe invendue, aucun acheteur ne l’a prise.',
-  foret_vendue_a_un_autre: () => 'forêt vendue à un autre acheteur.',
-  annonce_retiree: () => 'forêt retirée de la vente par son propriétaire.',
-  commande_sans_effet: () => 'votre demande est arrivée trop tard, la situation avait changé.',
-};
-
 // Ce qui se passe aujourd'hui, puis le passé, du plus récent au plus ancien.
 export function historique(p: VueDeParcelle): string[] {
   const vente = phraseDeLaVente(p);
   const enCours = [...(p.chantier ? ['Coupe vendue : le bois n’est pas encore entièrement sorti.'] : []), ...(vente === null ? [] : [vente])];
   // Les ventes du joueur sont déjà dans ses nouvelles, avec leur prix.
   const ventes = p.proprietaire === 'moi' ? [] : p.ventes.map(({ jour }) => `${dateEnClair(jour)} : coupe vendue sur pied.`);
-  const nouvelles = p.nouvelles.map(({ jour, nom, montant }) => `${dateEnClair(jour)} : ${NOUVELLES[nom](montantExact(montant ?? 0))}`);
+  const nouvelles = p.nouvelles.map(({ jour, nom, montant }) => `${dateEnClair(jour)} : ${phraseDeLEvenement(nom, montant)}`);
   return [...enCours, ...nouvelles.reverse(), ...ventes.reverse()];
 }
 

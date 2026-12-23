@@ -1,7 +1,6 @@
 // Dessin de V6 : l'écran des consignes, un onglet par métier (U-0101, D-0267).
 // La semaine en cours et la prévision à 4 semaines viendront avec les actifs du joueur.
 
-import croix from 'lucide-static/icons/x.svg';
 import retirer from 'lucide-static/icons/trash-2.svg';
 import bouclier from 'lucide-static/icons/shield-check.svg';
 import { champsUtiles, formeDeLaConsigne, lireConsigne, type Champ, type Consigne } from '../../../noyau/src/supply/consignes';
@@ -9,6 +8,7 @@ import {
   brouillonDe, champAffiche, consigneSaisie, consignesDuMetier, estModifiee, memeConsigne, NOMS_DES_METIERS, phraseDuDelai, phraseDuPlafond, protectionsEnPlace, TEXTES,
   type ConsignesDuJoueur, type Saisie,
 } from '../vues/consignes';
+import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
 import { onglets } from './onglets';
 
@@ -18,23 +18,11 @@ export interface AccesAuxConsignes {
   regler(consigne: Consigne): Promise<string | null>;
 }
 
-export async function ouvrirLesConsignes(acces: AccesAuxConsignes): Promise<void> {
-  const fermer = element('button', { class: 'carte-fermer', type: 'button', 'aria-label': 'Fermer' }, dessin(croix, 'icone'));
-  const contenu = element('div', { class: 'ecran-contenu' }, element('p', { role: 'status' }, 'Chargement de vos consignes…'));
-  const ecran = element('dialog', { class: 'ecran', 'aria-labelledby': 'ecran-titre' }, element('h1', { id: 'ecran-titre' }, 'Mes consignes'), fermer, contenu);
-  fermer.addEventListener('click', () => ecran.close());
-  ecran.addEventListener('close', () => ecran.remove());
-  document.body.append(ecran);
-  ecran.showModal();
-  try {
-    const joueur = await acces.lire();
-    contenu.replaceChildren(
-      element('p', { class: 'chapeau' }, 'Vos consignes décident pour vous chaque jour de jeu, même en votre absence.'),
-      ...(joueur.metiers.length === 0 ? sansActif(joueur) : parMetier(joueur, acces)),
-    );
-  } catch {
-    contenu.replaceChildren(element('p', { class: 'message' }, 'Vos consignes n’ont pas pu être chargées. Fermez cet écran et réessayez.'));
-  }
+export function ouvrirLesConsignes(acces: AccesAuxConsignes): Promise<void> {
+  return ouvrirEcran('Mes consignes', 'Chargement de vos consignes…', 'Vos consignes n’ont pas pu être chargées.', acces.lire, (joueur) => [
+    element('p', { class: 'chapeau' }, 'Vos consignes décident pour vous chaque jour de jeu, même en votre absence.'),
+    ...(joueur.metiers.length === 0 ? sansActif(joueur) : parMetier(joueur, acces)),
+  ]);
 }
 
 // D-0267 point 1 : un métier sans actif n'a pas d'onglet.

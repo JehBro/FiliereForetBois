@@ -7,17 +7,20 @@ import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
 import { lireCommandeDeForet, type CommandeDeForet, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { rangDuMois } from '../../../noyau/src/partie-assemblee/mouvements-du-joueur';
 import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import type { ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
-import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
+import { joursParAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
 import type { Depart, Piste } from '../partie/depart';
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
-import { daterLaForetAVendre, daterLaParcelle, daterLaSituation, type DateDuJoueur } from '../partie/vues-datees';
+import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
+import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaSituation, daterLeJournal, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -47,6 +50,7 @@ interface Entete {
   journal: Commande[];
   // Changements de vitesse (U-0125) : ils règlent l'horloge, aucun module du noyau ne les applique.
   journalDesVitesses: CommandeDeVitesse[];
+  visites: Visites;
   etat: Casier;
   photos: { jour: number; casier: Casier }[];
 }
@@ -64,6 +68,19 @@ export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente:
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
 export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet;
+
+// V10 : ce qui s'est passé pendant l'absence du joueur, et où en est le rattrapage.
+export interface Retour {
+  depuis: DateDuJoueur;
+  moisRattrapes: number;
+  moisTotal: number;
+  avant: Omit<Visite, 'jour'>;
+  maintenant: Omit<Visite, 'jour'>;
+  evenements: VueDuJournal<DateDuJoueur>['evenements'];
+}
+
+// V9 ; le filtre « depuis ma dernière visite » part du nombre d'événements plus récents.
+export type JournalDuJoueur = VueDuJournal<DateDuJoueur> & { absence: { depuis: DateDuJoueur; nombreDEvenements: number } | null };
 
 // Ce que l'écran V6 montre (D-0267).
 export interface ConsignesDuJoueur {
@@ -149,7 +166,7 @@ export class Partie extends DurableObject<Env> {
       const graine = crypto.getRandomValues(new Uint32Array(1))[0];
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false };
-      const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], etat: { nom: '', morceaux: 0 }, photos: [] };
+      const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, etat: { nom: '', morceaux: 0 }, photos: [] };
       await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee, parametres) });
       return true;
     });
@@ -180,14 +197,19 @@ export class Partie extends DurableObject<Env> {
       const { horloge, commandes } = noterRequete(entete.horloge, Date.now(), parametres);
       const cible = dateCible(horloge, Date.now());
       const partie = this.calculer(ouverte, cible, parametres);
-      await this.ranger({ ...ouverte, partie, entete: { ...entete, horloge, journalDesVitesses: [...entete.journalDesVitesses, ...commandes] } });
-      await this.ctx.storage.setAlarm(Date.now() + MS_ENTRE_DEUX_REVEILS);
       const jour = partie.jourCalcule;
       const termine = jour === cible;
+      const { jeu } = ouverte;
+      const situation = jeu.situationDuJoueur(partie.etat);
+      const vue: Visite = { jour, tresorerieCentimes: situation.tresorerieCentimes, valeurNetteCentimes: jeu.valeurNette(partie.etat) };
+      const absence = commandes.length > 0 ? noterAbsence(entete.visites) : entete.visites;
+      const visites = termine ? noterLecture(absence, vue) : absence;
+      await this.ranger({ ...ouverte, partie, entete: { ...entete, horloge, visites, journalDesVitesses: [...entete.journalDesVitesses, ...commandes] } });
+      await this.ctx.storage.setAlarm(Date.now() + MS_ENTRE_DEUX_REVEILS);
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, situation: daterLaSituation(ouverte.jeu.situationDuJoueur(partie.etat), (j) => dateDuJoueur(j, parametres)) };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
     });
   }
 
@@ -219,6 +241,49 @@ export class Partie extends DurableObject<Env> {
       await this.ctx.storage.put(CLE_ENTETE, suivant);
       if (this.ouverte !== null) this.ouverte = { ...this.ouverte, entete: { ...this.ouverte.entete, piste } };
       return true;
+    });
+  }
+
+  // V10 : le joueur a lu son résumé. Rend false si la partie n'a pas commencé.
+  resumeLu(): Promise<boolean> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return false;
+      const entete = { ...ouverte.entete, visites: noterResumeLu(ouverte.entete.visites) };
+      await this.ctx.storage.put(CLE_ENTETE, entete);
+      this.ouverte = { ...ouverte, entete };
+      return true;
+    });
+  }
+
+  // V9 (D-0268, D-0269).
+  journal(): Promise<JournalDuJoueur | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const parametres = parametresDuJeu(this.env);
+      const dater = (jour: number) => dateDuJoueur(jour, parametres);
+      const vue = ouverte.jeu.journalDuJoueur(ouverte.partie.etat);
+      const depuis = ouverte.entete.visites.absentDepuis;
+      const absence = depuis === null ? null : { depuis: dater(depuis), nombreDEvenements: vue.evenements.filter((e) => e.jour >= depuis).length };
+      return { ...daterLeJournal(vue, dater), absence };
+    });
+  }
+
+  // V8 (D-0270).
+  finances(): Promise<VueDesFinances<DateDuJoueur> | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const parametres = parametresDuJeu(this.env);
+      return daterLesFinances(ouverte.jeu.finances(ouverte.partie.etat), (jour) => dateDuJoueur(jour, parametres));
+    });
+  }
+
+  simulerUnPret(montantCentimes: number, dureeAnnees: number): Promise<{ pret: SimulationDePret | null } | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      return ouverte === null ? null : { pret: ouverte.jeu.simulerUnPret(montantCentimes, dureeAnnees) };
     });
   }
 
@@ -316,6 +381,22 @@ export class Partie extends DurableObject<Env> {
   }
 }
 
+// Un événement du jour de la dernière lecture a pu arriver après elle : mieux vaut le redire.
+function retourDuJoueur({ retourDepuis }: Visites, vue: Visite, cible: number, journal: VueDuJournal, parametres: Parametres): Retour | null {
+  if (retourDepuis === null) return null;
+  const sansJour = ({ tresorerieCentimes, valeurNetteCentimes }: Visite) => ({ tresorerieCentimes, valeurNetteCentimes });
+  const evenements = journal.evenements.filter((e) => e.jour >= retourDepuis.jour);
+  const dater = (jour: number) => dateDuJoueur(jour, parametres);
+  return {
+    depuis: dater(retourDepuis.jour),
+    moisRattrapes: rangDuMois(vue.jour) - rangDuMois(retourDepuis.jour),
+    moisTotal: rangDuMois(cible) - rangDuMois(retourDepuis.jour),
+    avant: sansJour(retourDepuis),
+    maintenant: sansJour(vue),
+    evenements: daterLeJournal({ evenements, bilans: [] }, dater).evenements,
+  };
+}
+
 function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Pick<PartieOuverte, 'noyau' | 'jeu'> {
   return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu };
 }
@@ -346,9 +427,4 @@ function contenusEnAttente({ journal, jourCalcule }: PartieDeJeu<EtatPartie>, ac
 
 function commandesDeForetEnAttente(partie: PartieDeJeu<EtatPartie>, acteur: string): CommandeDeForet[] {
   return (contenusEnAttente(partie, acteur) as CommandeLue[]).filter((c) => c.module === 'forets');
-}
-
-// L'année des bots seuls est « l'année 0 » : le joueur arrive pendant l'année 1.
-function dateDuJoueur(jour: number, parametres: Parametres): DateDuJoueur {
-  return { annee: anneeAffichee(jour, parametres) - 1, ...positionDansLAnnee(jour) };
 }

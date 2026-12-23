@@ -8,7 +8,8 @@ import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonn
 import { estPremierJourDuMois } from '../temps/calendrier';
 import type { Parametres } from '../parametres';
 import { chargesDUneForet, type Monde } from './monde';
-import { EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
+import { AUCUN_MOUVEMENT, inscrire } from './mouvements-du-joueur';
+import { annoncer, EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 
 export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau {
@@ -18,9 +19,10 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   const rang = (acteur: string) => rangDuCompte(monde(), acteur);
 
-  function virer(etat: EtatDeLEconomie, virements: Virement[]): EtatDeLEconomie {
+  function virer(etat: EtatDeLEconomie, virements: Virement[], jour: number): EtatDeLEconomie {
     const soldes = [...etat.soldes];
-    let { fluxExterieurs } = etat;
+    let { fluxExterieurs, mouvements } = etat;
+    const { joueur } = monde();
     for (const virement of virements) {
       const montant = centimes(virement.montant);
       if (montant < 0) throw new RangeError(`virement négatif de ${virement.de} vers ${virement.vers}`);
@@ -29,8 +31,19 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       else soldes[rang(de)] = soustraire(soldes[rang(de)], montant);
       if (vers === EXTERIEUR) fluxExterieurs = soustraire(fluxExterieurs, montant);
       else soldes[rang(vers)] = additionner(soldes[rang(vers)], montant);
+      if (de !== joueur && vers !== joueur) continue;
+      if (virement.motif === undefined) throw new Error(`virement du joueur sans motif, de ${de} vers ${vers}`);
+      if (de === joueur) mouvements = inscrire(mouvements, jour, virement.motif.poste, -montant);
+      if (vers === joueur) mouvements = inscrire(mouvements, jour, virement.motif.poste, montant);
     }
-    return { soldes, fluxExterieurs };
+    return { soldes, fluxExterieurs, mouvements };
+  }
+
+  // Ce que le joueur encaisse ou paie longtemps après l'avoir décidé entre dans son journal.
+  function prevenirLeJoueur({ de, vers, montant, motif }: Virement, contexte: ContexteDePas): void {
+    if (motif?.unite === undefined) return;
+    if (vers === monde().joueur && motif.poste === 'vente_de_bois') annoncer(contexte, { unite: motif.unite, nom: 'versement_recu', montant });
+    if (de === monde().joueur && motif.poste === 'replantation') annoncer(contexte, { unite: motif.unite, nom: 'replantation_payee', montant });
   }
 
   // Une forêt vendue change aussi l'impôt de celui qui vend et de celui qui achète.
@@ -46,14 +59,18 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     nom: 'economie',
     rythme: 'jour',
     etape: 'economie',
-    etatInitial: (): EtatDeLEconomie => ({ soldes: Object.values(monde().tresoreriesDeDepart), fluxExterieurs: 0 }),
+    etatInitial: (): EtatDeLEconomie => ({ soldes: Object.values(monde().tresoreriesDeDepart), fluxExterieurs: 0, mouvements: AUCUN_MOUVEMENT }),
     // Chaque premier du mois, les charges fixes.
     agir(etat, contexte) {
       if (!estPremierJourDuMois(contexte.jourDeJeu)) return etat;
-      const charges = Object.entries(chargesDuMois(contexte)).map(([de, montant]) => ({ de, vers: EXTERIEUR, montant }));
-      return virer(etat as EtatDeLEconomie, charges);
+      const charges = Object.entries(chargesDuMois(contexte)).filter(([, montant]) => montant !== 0).map(([de, montant]): Virement => ({ de, vers: EXTERIEUR, montant, motif: { poste: 'impots' } }));
+      return virer(etat as EtatDeLEconomie, charges, contexte.jourDeJeu);
     },
-    executerOrdre: (etat, ordre: Ordre) => virer(etat as EtatDeLEconomie, [ordre as unknown as Virement]),
+    executerOrdre(etat, ordre: Ordre, contexte) {
+      const virement = ordre as unknown as Virement;
+      prevenirLeJoueur(virement, contexte);
+      return virer(etat as EtatDeLEconomie, [virement], contexte.jourDeJeu);
+    },
   };
 }
 
@@ -65,12 +82,12 @@ export function creerContrats(): ModuleDuNoyau {
     etatInitial: (): EtatDesContrats => ({ echeances: [] }),
     agir(etat, contexte: ContexteDePas) {
       const { echeances } = etat as EtatDesContrats;
-      for (const { jour, de, vers, montant } of echeances) if (jour <= contexte.jourDeJeu) payer(contexte, { de, vers, montant });
+      for (const { jour, ...virement } of echeances) if (jour <= contexte.jourDeJeu) payer(contexte, virement);
       return { echeances: echeances.filter((e) => e.jour > contexte.jourDeJeu) };
     },
     executerOrdre(etat, ordre: Ordre) {
-      const { jour, de, vers, montant } = ordre as unknown as Echeance;
-      return { echeances: [...(etat as EtatDesContrats).echeances, { jour, de, vers, montant }] };
+      const { jour, de, vers, montant, motif } = ordre as unknown as Echeance;
+      return { echeances: [...(etat as EtatDesContrats).echeances, { jour, de, vers, montant, ...(motif === undefined ? {} : { motif }) }] };
     },
   };
 }

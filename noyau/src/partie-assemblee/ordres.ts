@@ -5,6 +5,7 @@ import type { Centimes } from '../argent/argent';
 import { echeancesReservees, tresorerieDisponible } from '../economie/tresorerie';
 import type { OrdreDePrelever } from '../foret/module-croissance';
 import type { Monde } from './monde';
+import type { MouvementsDuJoueur } from './mouvements-du-joueur';
 import type { Nouvelle } from './proprietes';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
@@ -17,10 +18,20 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 // Compte de l'extérieur du bassin : État, marché national, fournisseurs.
 export const EXTERIEUR = 'exterieur';
 
+// Pourquoi le joueur paie ou encaisse (V8, D-0270 point 2).
+export type Poste = 'vente_de_bois' | 'contributions' | 'replantation' | 'achat_de_foret' | 'frais_d_achat' | 'expertise' | 'impots';
+
+export interface Motif {
+  poste: Poste;
+  unite?: number;
+}
+
 export interface Virement {
   de: string;
   vers: string;
   montant: Centimes;
+  // Obligatoire dès que le joueur paie ou encaisse ; inutile entre bots.
+  motif?: Motif;
 }
 
 export interface Echeance extends Virement {
@@ -33,6 +44,7 @@ export interface EtatDeLEconomie {
   soldes: Centimes[];
   // Entrées moins sorties depuis le début de la partie.
   fluxExterieurs: Centimes;
+  mouvements: MouvementsDuJoueur;
 }
 
 export interface EtatDesContrats {

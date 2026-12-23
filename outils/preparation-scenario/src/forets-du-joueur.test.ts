@@ -211,6 +211,43 @@ it('une forêt se paie au moins son bois et son sol, à l\'erreur du vendeur pr�
   expect(valeurs.valeurDeLaForet(nue, jeune, indices, 'A4')).toBeGreaterThan((nue.surfaceM2 / 10_000) * 100_000 * 1.2);
 });
 
+describe('le journal et les finances du joueur (D-0268 à D-0270)', () => {
+  const total = (m: { mouvements: { montantCentimes: number }[] }[]) => m.flatMap((x) => x.mouvements).reduce((s, x) => s + x.montantCentimes, 0);
+
+  it('un achat se lit dans les paiements à venir, puis dans le mois, le patrimoine et le journal', () => {
+    const { unite, prix, promis, signe, signatureLe } = acheter(arrivee);
+    const promise = partie.finances(promis);
+    if (signatureLe <= promis.jourCourant + 60) expect(promise.aVenir.map((a) => a.poste)).toEqual(['achat_de_foret', 'frais_d_achat']);
+    expect(promise.patrimoine).toEqual([]);
+
+    const apres = partie.finances(signe);
+    expect(total(apres.mois)).toBe(apres.tresorerieCentimes - partie.situationDuJoueur(arrivee).tresorerieCentimes);
+    expect(apres.patrimoine).toMatchObject([{ unite, prixDAchatCentimes: prix, valeurComptableCentimes: prix }]);
+    expect(apres.valeurNetteCentimes).toBe(apres.tresorerieCentimes + apres.patrimoine[0].valeurDeMarcheCentimes);
+    // D-0131 point 5 : la moyenne ne compte que les forêts de la même catégorie, dont celle-ci.
+    const pareilles = forets(signe).ventes.filter((v) => v.categorie === forets(signe).ventes.find((x) => x.unite === unite)!.categorie);
+    const surface = (u: number) => partie.monde().unites[u].surfaceM2;
+    const moyenneParM2 = pareilles.reduce((s, v) => s + v.prix / surface(v.unite), 0) / pareilles.length;
+    expect(apres.patrimoine[0].valeurDeMarcheCentimes / (moyenneParM2 * surface(unite))).toBeCloseTo(1, 4);
+    expect(apres.emprunts.plafondCentimes).toBe(Math.round(apres.patrimoine[0].valeurDeMarcheCentimes * 0.6));
+    expect(partie.journalDuJoueur(signe).evenements.map((e) => e.nom)).toEqual(['foret_achetee', 'offre_acceptee']);
+  });
+
+  it('la courbe garde douze premiers du mois et finit aujourd\'hui', () => {
+    const { courbe } = partie.finances(arrivee);
+    expect(courbe).toHaveLength(13);
+    expect(courbe.at(-1)!.jour).toBe(arrivee.jourCourant);
+    expect(courbe.every((point) => point.tresorerieCentimes === courbe[0].tresorerieCentimes)).toBe(true);
+  });
+
+  it('un prêt se simule dans les durées permises seulement', () => {
+    const pret = partie.simulerUnPret(5_000_000, 10)!;
+    expect(pret.coutCentimes).toBe(pret.mensualiteCentimes * 120 - 5_000_000);
+    expect(partie.simulerUnPret(5_000_000, 1)).toBeNull();
+    expect(partie.simulerUnPret(-1, 10)).toBeNull();
+  });
+});
+
 it('une demande illisible n\'atteint jamais la partie', () => {
   for (const recu of [null, {}, { type: 'faire_une_offre', unite: 1 }, { type: 'faire_une_offre', unite: 1, prix: 1.5 }, { type: 'faire_une_offre', unite: -1, prix: 10 }, { type: 'vendre_une_coupe', unite: 1, coupe: 'tout', enSeance: true, prixMinimum: 1 }]) {
     expect(lireCommandeDeForet(recu)).toBeNull();

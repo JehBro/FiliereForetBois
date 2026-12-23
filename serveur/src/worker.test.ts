@@ -164,6 +164,22 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await lire()).demandeEnAttente).toBe('faire_une_offre');
   }, 30_000);
 
+  it('V8 et V9 : finances et journal se lisent, un prêt se simule dans ses bornes', async () => {
+    const session = await connecter('noe@exemple.fr', 'Noe');
+    for (const route of ['/api/finances', '/api/journal', '/api/finances/pret?montant=100&annees=5']) expect((await appeler('GET', route, session)).statut).toBe(409);
+    expect((await appeler('POST', '/api/partie/resume-lu', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    // Pas d'absence, donc rien à raconter.
+    expect((await appeler('GET', '/api/partie', session)).corps.retour).toBeNull();
+    expect((await appeler('GET', '/api/journal', session)).corps).toEqual({ evenements: [], bilans: [], absence: null });
+    const finances = (await appeler('GET', '/api/finances', session)).corps;
+    expect(finances).toMatchObject({ aVenir: [], patrimoine: [], creancesCentimes: 0, emprunts: { plafondCentimes: 0 } });
+    expect(finances.valeurNetteCentimes).toBe(finances.tresorerieCentimes);
+    expect((await appeler('GET', '/api/finances/pret?montant=5000000&annees=10', session)).corps).toMatchObject({ dureeAnnees: 10, mensualiteCentimes: expect.any(Number) });
+    expect(await appeler('GET', '/api/finances/pret?montant=5000000&annees=80', session)).toMatchObject({ statut: 400, corps: { erreur: 'pret_hors_bornes' } });
+    expect((await appeler('POST', '/api/partie/resume-lu', session)).statut).toBe(200);
+  }, 30_000);
+
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');
     expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);

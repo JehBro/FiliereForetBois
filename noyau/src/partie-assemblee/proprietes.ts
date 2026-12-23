@@ -48,7 +48,8 @@ export interface Expertise {
 export type NomDeNouvelle =
   | 'expertise_rendue' | 'offre_acceptee' | 'offre_refusee' | 'contre_proposition' | 'foret_achetee'
   | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
-  | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree';
+  | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
+  | 'versement_recu' | 'replantation_payee';
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.
 export interface Nouvelle {
@@ -64,6 +65,8 @@ export interface VenteDeForet {
   vendeur: string;
   acheteur: string;
   prix: Centimes;
+  // Celle de la forêt le jour de la vente (D-0131 point 5).
+  categorie: string;
 }
 
 export interface EtatDesForets {
@@ -75,6 +78,10 @@ export interface EtatDesForets {
   expertises: Record<string, Expertise>;
   expertisesCommandees: { unite: number; rendueLe: number }[];
   nouvelles: Nouvelle[];
+  // Années trop anciennes pour garder le détail : combien de fois chaque chose est arrivée (D-0269).
+  bilans: Record<string, Partial<Record<NomDeNouvelle, number>>>;
+  // Ce que le joueur a payé ses forêts, frais non compris.
+  achetees: Record<string, { jour: number; prix: Centimes }>;
   // Ce que le joueur a déjà réussi au moins une fois (objectifs de D-0261).
   reussites: NomDeNouvelle[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).

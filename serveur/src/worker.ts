@@ -112,6 +112,23 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     const vue = await partieDu(env, compte).foretsAVendre();
     return vue === null ? departAChoisir() : json(vue);
   }
+  // V9, V8 et V10 (D-0268 à D-0270).
+  if (methode === 'GET' && chemin === '/api/journal') {
+    const vue = await partieDu(env, compte).journal();
+    return vue === null ? departAChoisir() : json(vue);
+  }
+  if (methode === 'GET' && chemin === '/api/finances') {
+    const vue = await partieDu(env, compte).finances();
+    return vue === null ? departAChoisir() : json(vue);
+  }
+  if (methode === 'GET' && chemin === '/api/finances/pret') {
+    const simulation = await partieDu(env, compte).simulerUnPret(Number(url.searchParams.get('montant')), Number(url.searchParams.get('annees')));
+    if (simulation === null) return departAChoisir();
+    return simulation.pret === null ? json({ erreur: 'pret_hors_bornes' }, 400) : json(simulation.pret);
+  }
+  if (methode === 'POST' && chemin === '/api/partie/resume-lu') {
+    return (await partieDu(env, compte).resumeLu()) ? json({ lu: true }) : departAChoisir();
+  }
   if (methode === 'POST' && chemin === '/api/objectifs') {
     const piste = lirePiste(await requete.json());
     if (piste === null) return json({ erreur: 'piste_inconnue' }, 400);

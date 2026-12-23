@@ -59,6 +59,10 @@ export function estPremierJourDuMois(jour: JourDeJeu): boolean {
   return positionDansLAnnee(jour).jourDuMois === 1;
 }
 
+export function premierJourDuMois(jour: JourDeJeu): JourDeJeu {
+  return jour - positionDansLAnnee(jour).jourDuMois + 1;
+}
+
 export function estPremierJourDeLAnnee(jour: JourDeJeu): boolean {
   verifierJour(jour);
   return jour % JOURS_PAR_ANNEE === 0;

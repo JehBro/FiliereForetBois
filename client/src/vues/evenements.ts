@@ -1,0 +1,72 @@
+// Ce qui arrive au joueur, en une phrase, avec sa catégorie et son niveau d'alerte
+// (D-0268 point 3, D-0253 P3). Sert à la fiche d'une parcelle, au journal et au retour en jeu.
+
+import type { VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
+import type { DateDeJeu } from './bassin';
+import type { NiveauDAlerte } from './charte';
+import { montantExact } from './montants';
+
+export type Evenement = VueDuJournal<DateDeJeu>['evenements'][number];
+export type NomDEvenement = Evenement['nom'];
+export type Categorie = 'argent' | 'foret' | 'supply' | 'marche' | 'etat_et_aleas' | 'compte';
+
+export const NOMS_DES_CATEGORIES: Record<Categorie, string> = {
+  argent: 'Argent', foret: 'Forêt', supply: 'Supply', marche: 'Marché', etat_et_aleas: 'État et aléas', compte: 'Compte',
+};
+
+const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
+  expertise_rendue: () => 'expertise rendue.',
+  offre_acceptee: (m) => `offre de ${m} acceptée.`,
+  offre_refusee: (m) => `offre de ${m} refusée.`,
+  contre_proposition: (m) => `le vendeur demande ${m}.`,
+  foret_achetee: (m) => `forêt achetée pour ${m}.`,
+  priorite_exercee: () => 'un voisin ou une collectivité prioritaire a pris votre place. Vous n’avez rien payé.',
+  signature_impossible: () => 'achat annulé, votre trésorerie ne suffisait plus.',
+  coupe_mise_en_vente: (m) => `coupe mise en vente, ${m} au minimum.`,
+  coupe_autorisation_refusee: () => 'autorisation de couper refusée.',
+  coupe_vendue: (m) => `coupe vendue pour ${m}.`,
+  coupe_invendue: () => 'coupe invendue, aucun acheteur ne l’a prise.',
+  foret_vendue_a_un_autre: () => 'forêt vendue à un autre acheteur.',
+  annonce_retiree: () => 'forêt retirée de la vente par son propriétaire.',
+  commande_sans_effet: () => 'votre demande est arrivée trop tard, la situation avait changé.',
+  versement_recu: (m) => `versement de ${m} reçu pour la coupe.`,
+  replantation_payee: (m) => `replantation payée, ${m}.`,
+};
+
+export function phraseDeLEvenement(nom: NomDEvenement, montant?: number): string {
+  return PHRASES[nom](montantExact(montant ?? 0));
+}
+
+const CATEGORIES: Record<NomDEvenement, Categorie> = {
+  expertise_rendue: 'foret',
+  foret_achetee: 'foret',
+  offre_acceptee: 'marche',
+  offre_refusee: 'marche',
+  contre_proposition: 'marche',
+  priorite_exercee: 'marche',
+  coupe_mise_en_vente: 'marche',
+  coupe_vendue: 'marche',
+  coupe_invendue: 'marche',
+  foret_vendue_a_un_autre: 'marche',
+  annonce_retiree: 'marche',
+  signature_impossible: 'argent',
+  versement_recu: 'argent',
+  replantation_payee: 'argent',
+  coupe_autorisation_refusee: 'etat_et_aleas',
+  commande_sans_effet: 'compte',
+};
+
+export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
+
+// À surveiller : ce qui attend une décision du joueur (D-0254 P3). Aucun événement urgent
+// n'existe encore dans la partie : ni emprunt, ni contrôle, ni aléa (D-0253 P3).
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible']);
+
+export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
+
+// Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...A_SURVEILLER, 'foret_achetee', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+
+export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
+
+export const nomDeLaParcelle = (unite: number) => `Parcelle ${unite + 1}`;

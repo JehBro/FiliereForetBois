@@ -7,6 +7,7 @@ import type { Position } from '../bots/moule';
 import type { VolumeParHa } from '../foret/grandeurs';
 import type { UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { categorieDeForet } from './classe-de-foret';
 import { composer, estimer } from './coupes';
 import type { Monde } from './monde';
 import { valeurDUnActif } from '../economie/valeur';
@@ -52,18 +53,22 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
     valeurDuBois,
     dureeMoyenneJours,
 
-    // D-0063 : dans la valeur nette, un hectare vaut le prix moyen des forêts vendues ces
-    // dernières années ; sans vente, le prix publié (D-0131 point 13). Le bois de la parcelle
-    // n'y entre pas : le joueur n'apprend rien ici qu'une expertise lui vendrait.
-    valeurDeMarche(surfaceM2: number, ventes: VenteDeForet[], jour: number): Centimes {
-      const parHa = ventes.filter((v) => v.acheteur !== v.vendeur).map((v) => ({
-        categorie: 'foret',
+    categorie: (unite: UniteForestiere, rang: number): string => categorieDeForet(unite, monde().unites[rang].classe, p),
+
+    // D-0063 et D-0131 point 5 : dans la valeur nette, un hectare vaut le prix moyen des forêts
+    // de sa catégorie vendues ces dernières années ; sans vente, le prix publié. Le bois de la
+    // parcelle n'y entre pas : le joueur n'apprend rien ici qu'une expertise lui vendrait.
+    valeurDeMarche(unite: UniteForestiere, rang: number, ventes: VenteDeForet[], jour: number): Centimes {
+      const { classe, surfaceM2 } = monde().unites[rang];
+      const categorie = categorieDeForet(unite, classe, p);
+      const parHa = ventes.filter((v) => v.categorie === categorie).map((v) => ({
+        categorie,
         jour: v.jour,
         prixCentimes: (v.prix * M2_PAR_HA) / monde().unites[v.unite].surfaceM2,
         vendeur: 0,
         acheteur: 1,
       }));
-      const valeurHa = valeurDUnActif({ id: 0, categorie: 'foret' }, parHa, jour, dureeMoyenneJours, { foret: prixMoyenHa });
+      const valeurHa = valeurDUnActif({ id: rang, categorie }, parHa, jour, dureeMoyenneJours, { [categorie]: prixMoyenHa });
       return Math.round((valeurHa * surfaceM2) / M2_PAR_HA);
     },
 
