@@ -27,6 +27,12 @@ export function lireEntier(parametres: Parametres, nom: string): number {
   return valeur;
 }
 
+export function lireTexte(parametres: Parametres, nom: string): string {
+  const valeur = lireValeur(parametres, nom);
+  if (typeof valeur !== 'string') throw new TypeError(`paramètre « ${nom} » : un texte est attendu`);
+  return valeur;
+}
+
 export function lireBooleen(parametres: Parametres, nom: string): boolean {
   const valeur = parametres.valeurs[nom];
   if (typeof valeur !== 'boolean') {

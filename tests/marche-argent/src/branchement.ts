@@ -20,6 +20,7 @@ import type {
 import * as seances from '../../../noyau/src/marche/seances';
 import * as indice from '../../../noyau/src/marche/indice';
 import * as greAGre from '../../../noyau/src/marche/gre-a-gre';
+import { creerCalendrierDesVentes } from '../../../noyau/src/marche/calendrier-des-ventes';
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import * as valeur from '../../../noyau/src/economie/valeur';
@@ -42,6 +43,11 @@ import * as valeursDeLEtat from '../../../noyau/src/etat/valeurs';
 import { cleDuJeu, lireNombre, lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
+const MS_PAR_JOUR = 86_400_000;
+const enIso = (date: Date) => date.toISOString().slice(0, 10);
+const joursDuMois = (annee: number, mois: number) => Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(annee, mois - 1, i + 1)));
+const ventes = creerCalendrierDesVentes(PARAMETRES_DU_JEU);
+
 export const Marche: ModuleMarche = {
   depouiller: seances.depouiller,
   ouvrirGreAGre: greAGre.ouvrirGreAGre,
@@ -50,6 +56,13 @@ export const Marche: ModuleMarche = {
   signerContrat: contrats.signerContrat,
   prixDuContrat: contrats.prixDuContrat,
   deposerPropositions: reservation.deposerPropositions,
+  partVendueEnSeance: ventes.partVendueEnSeance,
+  canalDUnInvendu: ventes.canalDUnInvendu,
+  estUneGrandeSeance: ventes.estUneGrandeSeance,
+  lotPublicAdmis: ventes.lotPublicAdmis,
+  // Le jeu compte en jours depuis le début de la partie ; le contrat attend des dates réelles.
+  dateDeLaSeance: (annee, mois) => enIso(joursDuMois(annee, mois).find((d) => ventes.estLeJourDeLaSeance(d.getUTCDate(), (d.getUTCDay() + 6) % 7))!),
+  dateDePublicationDuCatalogue: (seance) => enIso(new Date(Date.parse(seance) - ventes.joursDePublication * MS_PAR_JOUR)),
 };
 
 export const Economie: ModuleEconomie = {

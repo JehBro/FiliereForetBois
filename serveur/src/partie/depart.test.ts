@@ -33,7 +33,7 @@ describe('départ d\'une partie (V16)', () => {
   });
 
   it('le tutoriel ne laisse pas choisir la région (D-0286)', () => {
-    expect(lireDepart({ entree: 'tutoriel', region: 'occitanie' }, P)).toEqual({ entree: 'tutoriel', metier: null, region: null });
+    expect(lireDepart({ entree: 'tutoriel', region: 'occitanie' }, P)).toEqual({ entree: 'tutoriel', metier: null, region: 'bourgogne_franche_comte' });
   });
 
   it('un choix incomplet ou inconnu est refusé', () => {

@@ -5,14 +5,18 @@
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
 import { creerDepartDuBassin, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { equipesDeDepart } from '../bots/chantiers-etf';
+import { centreDeLaClasseNommee, creerPlantation } from '../foret/coupe-finale';
 import { depuisM3, type Volume } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
 import { distancesDepuis } from '../geographie/reseau';
 import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import { creerCalendrierDesVentes } from '../marche/calendrier-des-ventes';
 import type { NomDeChaine } from '../recolte/operations';
+import { creerRecolte, type RegleDeRecolte } from '../recolte/valeurs';
 import type { ClasseQualite } from '../supply/stocks';
 import { chargeParCamionM3, coutDuVoyage, type ParametresCoutVoyage } from '../supply/transport';
-import { lireValeursAttendues, type Archetype, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursAttendues } from './valeurs';
+import { lireValeursDeLaPartie, type Archetype, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
 
 export interface Proprietaire {
   id: string;
@@ -50,6 +54,7 @@ export interface BoisScie {
   partSciee: number; // sciages étiquetés par m³ rond (D-0243 P2)
   partTransformee: number; // sciages sortis de la ligne par m³ rond, avant tri
   prixSciagesM3: Record<QualiteSciable, Centimes>;
+  connexesM3: Centimes; // valeur des connexes par m³ rond scié
 }
 
 export interface EssenceDuMonde {
@@ -65,7 +70,10 @@ export interface EssenceDuMonde {
 
 export interface Monde {
   region: string;
-  valeurs: ValeursAttendues;
+  valeurs: ValeursDeLaPartie;
+  recolte: RegleDeRecolte;
+  ventes: ReturnType<typeof creerCalendrierDesVentes>;
+  plantation: ReturnType<typeof creerPlantation>;
   surfaceHa: number;
   proprietaires: Proprietaire[];
   unites: UniteDuMonde[];
@@ -78,7 +86,8 @@ export interface Monde {
   camionsParJour: number;
   coutVoyage: ParametresCoutVoyage;
   essences: Record<string, EssenceDuMonde>;
-  // Centre de chaque classe de diamètre, en cm.
+  // Nom de chaque classe de diamètre (10 à 70), et diamètre à son centre, en cm.
+  classesDeDiametre: string[];
   diametresCm: number[];
   chargesMensuelles: Record<string, Centimes>;
   tresoreriesDeDepart: Record<string, Centimes>;
@@ -95,7 +104,9 @@ const KG_PAR_TONNE = 1000; // constante : unité de masse
 const LIGNE_DE_LA_TAILLE: Record<TailleDeScierie, TailleDeLigne> = { grande: 'grande_canter', moyenne: 'moyenne', petite: 'petite_ruban' };
 
 export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: QualiteParEssence, p: Parametres): Monde {
-  const valeurs = lireValeursAttendues(p);
+  const valeurs = lireValeursDeLaPartie(p);
+  const recolte = creerRecolte(p);
+  const classesDeDiametre = lesClasses(p);
   const proprietaires = lesProprietaires(bassin);
   const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
   const unites = bassin.unites.map((u): UniteDuMonde => {
@@ -103,24 +114,29 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     if (proprietaire === undefined) throw new Error(`unité ${u.id} : propriétaire absent du bassin`);
     const pente = u.depart?.terrain.penteMinPct;
     if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
-    return { proprietaire, surfaceM2: surfaceDe(u), terrain: pente >= valeurs.penteCablePct ? 'cable' : 'mecanisable' };
+    return { proprietaire, surfaceM2: surfaceDe(u), terrain: recolte.cableNecessaire(pente) ? 'cable' : 'mecanisable' };
   });
   const surfaceHa = unites.reduce((s, u) => s + u.surfaceM2, 0) / M2_PAR_HA;
   // Un petit bassin a une filière à sa taille.
   const echelle = surfaceHa / lireNombre(p, 'surface_forestiere_bassin_ha');
   const recolteAnnuelleM3 = valeurDeLaTable(lireTable(p, 'recolte_reference_bassin_m3'), region, 'recolte_reference_bassin_m3') * echelle;
 
-  const scieries = lesScieries(bassin, recolteAnnuelleM3, valeurs, p);
+  // D-0288 P11 : les scieries sont à la taille du bois d'œuvre, pas de toute la récolte.
+  const partDeBoisDOeuvre = valeurDeLaTable(lireTable(p, 'part_bois_oeuvre_recolte'), region, 'part_bois_oeuvre_recolte');
+  const scieries = lesScieries(bassin, recolteAnnuelleM3 * partDeBoisDOeuvre, valeurs, p);
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
   const partAuCable = unites.filter((u) => u.terrain === 'cable').reduce((s, u) => s + u.surfaceM2, 0) / M2_PAR_HA / surfaceHa;
-  const equipes = lesEquipes(etfs, recolteAnnuelleM3 * (1 + valeurs.margeEquipes), partAuCable, p);
+  const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, partAuCable, p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
-  const essences = lesEssences(valeurs, qualites, p);
+  const essences = lesEssences(valeurs, recolte.prixBoisIndustrieParTonne(), qualites, p);
   const camionsParJour = laFlotte(scieries, essences, p);
 
   const monde: Monde = {
     region,
     valeurs,
+    recolte,
+    ventes: creerCalendrierDesVentes(p),
+    plantation: creerPlantation(p),
     surfaceHa,
     proprietaires,
     unites,
@@ -138,7 +154,8 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
       partParKmAuDelaCentimes: depuisEuros(lireNombre(p, 'cout_km_au_dela')),
     },
     essences,
-    diametresCm: lesDiametres(p),
+    classesDeDiametre,
+    diametresCm: classesDeDiametre.map((nom) => centreDeLaClasseNommee(Number(nom))),
     chargesMensuelles: {},
     tresoreriesDeDepart: {},
   };
@@ -173,7 +190,7 @@ function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
 }
 
 // D-0285 P6 : des scieries de tailles choisies pour couvrir la récolte du bassin.
-function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs: ValeursAttendues, p: Parametres): Scierie[] {
+function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
   const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { debit_ligne_m3_jour: number }>;
   const joursParAn = lireNombre(p, 'jours_travailles_an');
   const joursDeParc = lireNombre(p, 'capacite_stock_entree_jours') + lireNombre(p, 'capacite_boxes_jours');
@@ -216,17 +233,20 @@ function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs:
   });
 }
 
-// R-21, point 8 : une équipe par entreprise, puis une de plus à tour de rôle jusqu'à
-// couvrir la récolte du bassin et sa marge ; le câble selon la surface en forte pente.
-function lesEquipes(etfs: string[], aCouvrirM3: number, partAuCable: number, p: Parametres): EquipeDEtf[] {
+// D-0288 P8 : le nombre d'équipes couvre la récolte de référence et sa marge ; P9 : elles
+// sont au câble selon la part de la surface en forte pente.
+function lesEquipes(etfs: string[], recolteM3: number, marge: number, partAuCable: number, p: Parametres): EquipeDEtf[] {
   const capacites = lireTable(p, 'capacite_chantiers_mois');
-  const nombre = (chaine: NomDeChaine, volumeM3: number) => Math.ceil(volumeM3 / (valeurDeLaTable(capacites, chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN));
-  const cable = nombre('cable', aCouvrirM3 * partAuCable);
-  const mecanisee = Math.max(etfs.length - cable, nombre('mecanisee', aCouvrirM3 * (1 - partAuCable)));
-  return Array.from({ length: mecanisee + cable }, (_, i) => ({ id: i + 1, etf: etfs[i % etfs.length], chaine: i < mecanisee ? 'mecanisee' : 'cable' }));
+  const parAn = (chaine: NomDeChaine) => valeurDeLaTable(capacites, chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN;
+  // Volume moyen d'une équipe quand les deux chaînes se partagent la récolte.
+  const capaciteMoyenne = 1 / (partAuCable / parAn('cable') + (1 - partAuCable) / parAn('mecanisee'));
+  const parEtf = equipesDeDepart(etfs.length, capaciteMoyenne, recolteM3, marge);
+  const total = parEtf.reduce((s, n) => s + n, 0);
+  const auCable = Math.min(total, Math.ceil((recolteM3 * (1 + marge) * partAuCable) / parAn('cable')));
+  return Array.from({ length: total }, (_, i) => ({ id: i + 1, etf: etfs[i % etfs.length], chaine: i < total - auCable ? 'mecanisee' : 'cable' }));
 }
 
-function lesEssences(valeurs: ValeursAttendues, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
+function lesEssences(valeurs: ValeursDeLaPartie, prixIndustrieT: number, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
   const densites = lireTable(p, 'densite_verte');
   const camion = {
     ptraKg: lireNombre(p, 'ptra') * KG_PAR_TONNE,
@@ -242,15 +262,15 @@ function lesEssences(valeurs: ValeursAttendues, qualites: QualiteParEssence, p: 
       correspondance,
       groupe: groupeDeLEssence(essence),
       chargeCamionM3: chargeParCamionM3(camion, densite),
-      prixIndustrieM3: Math.round((valeurs.prixBoisIndustrieT * densite) / KG_PAR_TONNE),
+      prixIndustrieM3: Math.round(depuisEuros(prixIndustrieT * densite) / KG_PAR_TONNE),
       qualites: parts,
-      scie: leSciage(correspondance, p),
+      scie: leSciage(correspondance, groupeDeLEssence(essence), densite, p),
     };
   }
   return essences;
 }
 
-function leSciage(c: CorrespondanceDEssence, p: Parametres): BoisScie | undefined {
+function leSciage(c: CorrespondanceDEssence, groupe: 'feuillus' | 'resineux', densiteKgM3: number, p: Parametres): BoisScie | undefined {
   if (c.prix_sur_pied === null || c.sciages === null || c.rendement === null) return undefined;
   const prix = lireTable(p, 'prix_reference_sciages');
   const prixDe = (qualite: QualiteSciable) => depuisEuros(valeurDeLaTable(prix, c.sciages![qualite], 'prix_reference_sciages'));
@@ -259,8 +279,18 @@ function leSciage(c: CorrespondanceDEssence, p: Parametres): BoisScie | undefine
     prixSurPied: c.prix_sur_pied,
     partTransformee,
     partSciee: partTransformee * lireNombre(p, 'rendement_tri'),
+    connexesM3: Math.round((1 - partTransformee) * (densiteKgM3 / KG_PAR_TONNE) * prixDesConnexesT(groupe, p)),
     prixSciagesM3: { Q1: prixDe('Q1'), Q2: prixDe('Q2'), Q3: prixDe('Q3') },
   };
+}
+
+// D-0243 P5, D-0288 P7 : prix moyen d'une tonne de connexes. L'écorce est comptée avec les
+// plaquettes et les sciures : son épaisseur manque pour plusieurs essences (R-22).
+function prixDesConnexesT(groupe: 'feuillus' | 'resineux', p: Parametres): Centimes {
+  const parts = lireTable(p, 'repartition_connexes');
+  const prix = lireTable(p, 'prix_reference_connexes');
+  const prixDe = (nom: string) => depuisEuros(valeurDeLaTable(prix, nom, 'prix_reference_connexes'));
+  return parts.plaquettes * prixDe('plaquettes') + parts.sciures * prixDe(`sciures_${groupe}`);
 }
 
 // D-0242 P3 : la flotte couvre la consommation des scieries, plus une marge. Le profil de
@@ -278,9 +308,9 @@ export function profilHebdomadaire(p: Parametres): number[] {
   return Array.from({ length: JOURS_PAR_SEMAINE }, (_, jour) => valeurDeLaTable(profil, String(jour), 'profil_hebdomadaire'));
 }
 
-function lesDiametres(p: Parametres): number[] {
+function lesClasses(p: Parametres): string[] {
   const arbres = lireValeur(p, 'volume_moyen_arbre') as { feuillus: Record<string, number> };
-  return Object.keys(arbres.feuillus).map(Number).sort((a, b) => a - b);
+  return Object.keys(arbres.feuillus).sort((a, b) => Number(a) - Number(b));
 }
 
 // Charges fixes d'un mois : ce que l'acteur paie même s'il n'a pas d'activité.

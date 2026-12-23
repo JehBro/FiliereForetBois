@@ -139,6 +139,18 @@ export interface ModuleMarche {
 
   /** Dépôt des propositions d'achat d'un tour : chacune réserve sa trésorerie. */
   deposerPropositions(tresorerieDisponible: Centimes, propositions: PropositionDAchat[]): { retenues: number[]; reserve: Centimes };
+  // D-0288 P4, P5
+  /** P4 : part des ventes en séance : A1 et A2 0, A3 et A4 1, forêts publiques 0,46 ; le reste de gré à gré. */
+  partVendueEnSeance(vendeur: 'A1' | 'A2' | 'A3' | 'A4' | 'publique'): number;
+  /** P4 : un invendu de séance passe de gré à gré. */
+  canalDUnInvendu(): 'gre_a_gre';
+  /** P5 : séance du mois le premier mardi (date ISO). */
+  dateDeLaSeance(annee: number, mois: number): string;
+  /** P5 : grandes séances en avril et octobre ; les lots publics n'y passent que là. */
+  estUneGrandeSeance(mois: number): boolean;
+  lotPublicAdmis(mois: number): boolean;
+  /** P5 : catalogue publié 30 jours avant la séance (date ISO). */
+  dateDePublicationDuCatalogue(dateDeSeance: string): string;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)

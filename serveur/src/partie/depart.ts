@@ -4,7 +4,7 @@
 // (D-0024). La région désigne le bassin de la partie.
 
 import { depuisEuros, type Centimes } from '../../../noyau/src/argent/argent';
-import { valeurDeLaTable, lireNombre, lireTable, lireValeur, type Parametres } from '../../../noyau/src/parametres/lecture';
+import { valeurDeLaTable, lireNombre, lireTable, lireTexte, lireValeur, type Parametres } from '../../../noyau/src/parametres/lecture';
 
 const ENTREES = ['metier', 'tutoriel', 'carte_libre'] as const;
 const METIERS = ['proprietaire', 'exploitant', 'transporteur', 'scieur', 'negociant'] as const;
@@ -17,8 +17,7 @@ export interface Depart {
   entree: Entree;
   // Seulement pour l'entrée « metier ».
   metier: Metier | null;
-  // null pour le tutoriel : sa région est imposée, le registre ne la nomme pas encore (D-0286).
-  region: string | null;
+  region: string;
 }
 
 // Un achat par emprunt au plafond autorisé (D-0256, D-0261).
@@ -61,7 +60,8 @@ export function lireDepart(recu: unknown, p: Parametres): Depart | null {
   const entreeChoisie = ENTREES.find((e) => e === entree);
   const metierChoisi = METIERS.find((m) => m === metier) ?? null;
   if (entreeChoisie === undefined) return null;
-  if (entreeChoisie === 'tutoriel') return { entree: entreeChoisie, metier: null, region: null };
+  // La même pour tous (D-0286, D-0288 P10).
+  if (entreeChoisie === 'tutoriel') return { entree: entreeChoisie, metier: null, region: lireTexte(p, 'region_tutoriel') };
   const regionChoisie = regionsJouables(p).find((r) => r === region);
   if (regionChoisie === undefined) return null;
   if (entreeChoisie !== 'metier') return { entree: entreeChoisie, metier: null, region: regionChoisie };

@@ -63,6 +63,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const prises: { lot: number; volume: Volume }[] = [];
     let reste = voulu;
     let recette = 0;
+    let connexes = 0;
     let transforme = 0;
     for (const lot of lotsDuParc(contexte.lire<EtatDesStocks>('stocks'), scierie)) {
       if (reste === 0) break;
@@ -71,6 +72,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       prises.push({ lot: lot.id, volume });
       const scie = monde().essences[lot.essence].scie!;
       recette += versM3(volume) * scie.partSciee * scie.prixSciagesM3[lot.qualite as QualiteSciable];
+      connexes += versM3(volume) * scie.connexesM3;
       transforme += versM3(volume) * scie.partTransformee;
     }
     if (prises.length === 0) return 0;
@@ -78,6 +80,8 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     payer(contexte, { de: scierie.id, vers: EXTERIEUR, montant: Math.round(transforme * scierie.coutTransformationM3) });
     const delai = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'sciages_et_transformes', 'delai_paiement_jours');
     payerPlusTard(contexte, delai, { de: EXTERIEUR, vers: scierie.id, montant: Math.round(recette) });
+    // D-0288 P7 : les acheteurs d'industrie prennent aussi les connexes.
+    payerPlusTard(contexte, delai, { de: monde().industriels[scierie.rang % monde().industriels.length], vers: scierie.id, montant: Math.round(connexes) });
     return voulu - reste;
   }
 

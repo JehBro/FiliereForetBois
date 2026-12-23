@@ -919,6 +919,11 @@ export interface ModuleChantiersETF {
   passeParLaFile(possedeSesMachines: boolean): boolean;
   /** E5 : des ETF d'autres régions arrivent `delai_renfort_etf` jours après que la file a dépassé `seuil_file_renfort_mois`. */
   renfortsPresents(fileEnMois: number, seuilMois: number, joursDepuisLeDepassement: number, delaiJours: number): boolean;
+  /**
+   * D-0288 P8 : équipes de départ : une par ETF, puis une de plus à tour de rôle jusqu'à couvrir
+   * la récolte de référence × (1 + `marge_equipes_etf`). Rend le nombre d'équipes par ETF.
+   */
+  equipesDeDepart(nombreDETF: number, capaciteParEquipeM3: number, recolteDeReferenceM3: number, marge: number): number[];
 }
 
 /** État de départ des bots d'un bassin (D-0285 P5, P6). [CONTRAT PROPOSÉ] forme. */

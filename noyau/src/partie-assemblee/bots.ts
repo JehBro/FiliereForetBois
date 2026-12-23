@@ -17,7 +17,6 @@ import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { volumeAnnonce } from '../recolte/estimation';
-import { creerRecolte } from '../recolte/valeurs';
 import { estPremierJourDuMois } from '../temps/calendrier';
 import { composer, coupePossible, estimer, volumeTotal } from './coupes';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
@@ -54,15 +53,15 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   function mettreEnVente(rang: number, contexte: ContexteDePas): void {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
-    const { proprietaire, surfaceM2, terrain } = monde().unites[rang];
+    const { proprietaire, terrain } = monde().unites[rang];
     const coupe = coupePossible(unite, monde(), p);
     if (coupe === null) return;
-    const composants = composer(coupe.prelevement, unite.essences, surfaceM2, monde());
+    const composants = composer(coupe.prelevement, unite, monde());
     if (composants.length === 0) return;
     const erreur = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
     const annonce = Math.max(1, volumeAnnonce(volumeTotal(composants), erreur, tirage(contexte)));
-    const coutM3 = creerRecolte(p).coutAbattageDebardageM3(terrain, uniformePour(contexte, `chantier:${rang}`));
-    const enSeance = uniformePour(contexte, `canal:${rang}`) < valeurDeLaTable(monde().valeurs.partEnSeance, proprietaire.archetype, 'part_vente_en_seance');
+    const coutM3 = monde().recolte.coutAbattageDebardageM3(terrain, uniformePour(contexte, `chantier:${rang}`));
+    const enSeance = uniformePour(contexte, `canal:${rang}`) < monde().ventes.partVendueEnSeance(proprietaire.archetype);
     const lot: Omit<LotSurPied, 'id' | 'enVenteDepuis'> = {
       unite: rang,
       vendeur: proprietaire.id,
@@ -94,7 +93,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const { scie, qualites, chargeCamionM3 } = essence;
       const sciables = qualites.Q1 + qualites.Q2 + qualites.Q3;
       const prixMoyen = (qualites.Q1 * scie.prixSciagesM3.Q1 + qualites.Q2 * scie.prixSciagesM3.Q2 + qualites.Q3 * scie.prixSciagesM3.Q3) / sciables;
-      const net = scie.partSciee * prixMoyen - scie.partTransformee * scierie.coutTransformationM3 - trajet / chargeCamionM3;
+      const net = scie.partSciee * prixMoyen + scie.connexesM3 - scie.partTransformee * scierie.coutTransformationM3 - trajet / chargeCamionM3;
       return total + versM3(c.volume) * net;
     }, 0);
     return Math.round(valeur / versM3(volumeTotal(lot.composants))) - lot.exploitationM3;
@@ -126,7 +125,9 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const valeur = valeurDuLotM3(lot, scierie);
     const chargesFixesDuJour = (scierie.entretienMensuel * 12) / 365; // constante : mois et jours d'une année
     const arret = coutArretEvite(chargesFixesDuJour, versM3(scierie.consommationJour));
-    return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret, urgence);
+    // Seul le bois qu'elle sciera évite un arrêt : le bois d'industrie du lot n'y change rien.
+    const partSciable = volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')) / volumeTotal(lot.composants);
+    return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret * partSciable, urgence);
   }
 
   function plancherDeTresorerie(scierie: Scierie): Centimes {
@@ -174,7 +175,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const budget = disponible(solde, plancher, engagements(contexte, scierie.id));
       for (const id of choisirLots(candidats, budget)) offrir(scierie.id, id, montants.get(id)!);
     }
-    // R-21, point 7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
+    // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
     for (const lot of catalogue.filter(sansSciage)) {
       const montant = auLot(valeurDuLotM3(lot, null), lot);
       if (montant > 0) offrir(industrielDuLot(lot), lot.id, montant);
@@ -217,22 +218,29 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const plancher = plancherDeTresorerie(scierie);
     if (!peutAcheter(solde, plancher, urgence)) return;
 
+    let budget = disponible(solde, plancher, engagements(contexte, scierie.id));
     const { lots, indices } = contexte.lire<EtatDuMarche>('marche');
+    const positionDAchat = (limite: number, estimation: number): Position => ({
+      espoir: Math.min(limite, espoir('acheteur', estimation, estimation, nombre('ecart_espoir'))),
+      limite,
+      urgence,
+      caractere: caractere(scierie.id, contexte),
+    });
     const cle = (lot: LotSurPied) => `${scierie.id}:${lot.id}`;
     const candidats = lots
       .filter((lot) => lot.enGreAGre && lot.enVenteDepuis !== null && interesse(lot, scierie))
       .filter((lot) => echecs[cle(lot)] === undefined || peutRelancer(echecs[cle(lot)], contexte.jourDeJeu, nombre('delai_relance_jours')))
       .map((lot) => ({ lot, limite: limiteM3(lot, scierie, urgence), estimation: Math.round(estimationM3(lot, indices)) }))
       .filter((c) => c.limite > 0)
+      .map((c) => ({ ...c, acheteur: positionDAchat(c.limite, c.estimation) }))
+      // I-0061 §2 : elle ne propose jamais plus que sa trésorerie disponible.
+      .filter(({ lot, acheteur }) => auLot(prixDuMoment('acheteur', acheteur), lot) <= budget)
       .sort((a, b) => b.limite - b.estimation - (a.limite - a.estimation) || a.lot.id - b.lot.id);
 
-    let budget = disponible(solde, plancher, engagements(contexte, scierie.id));
-    for (const { lot, limite, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
-      const ecart = nombre('ecart_espoir');
-      const acheteur = { espoir: Math.min(limite, espoir('acheteur', estimation, estimation, ecart)), limite, urgence, caractere: caractere(scierie.id, contexte) };
+    for (const { lot, acheteur, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
       const presse = urgenceDuVendeur(lot, contexte);
       const vendeur = {
-        espoir: espoir('vendeur', estimation, estimation, ecart),
+        espoir: espoir('vendeur', estimation, estimation, nombre('ecart_espoir')),
         limite: limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse),
         urgence: presse,
         caractere: caractere(lot.vendeur, contexte),

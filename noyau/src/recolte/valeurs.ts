@@ -5,10 +5,14 @@
 // prix de départ par classe, effet de l'élagage. P6 : niveaux de desserte.
 
 import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import type { ClasseDExploitabilite } from '../geographie/station';
 import type { ClasseQualite } from '../supply/stocks';
 
 export type TerrainDeRecolte = 'mecanisable' | 'cable';
 export type NiveauDeDesserte = 'sans_desserte' | 'piste' | 'route_empierree';
+
+export type DestinationDuBois = 'sciage' | 'industrie_energie';
+export type NiveauDuFichierDeDesserte = 'aucune' | 'piste' | 'route_empierree';
 
 interface NiveauDuFichier {
   multiplicateur_debardage: number;
@@ -34,6 +38,10 @@ export interface RegleDeRecolte {
   facteurDebardage(niveau: NiveauDeDesserte): number;
   chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
   coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;
+  destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): DestinationDuBois;
+  prixBoisIndustrieParTonne(): number;
+  cableNecessaire(pentePct: number): boolean;
+  desserteDeDepart(classe: ClasseDExploitabilite): NiveauDuFichierDeDesserte;
 }
 
 export function creerRecolte(parametres: Parametres): RegleDeRecolte {
@@ -43,6 +51,11 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
   const ecarts = lireTable(parametres, 'ecarts_prix_qualite');
   const elagage = lireTable(parametres, 'effet_intervention_qualite');
   const niveaux = lireValeur(parametres, 'niveaux_desserte') as Record<string, NiveauDuFichier>;
+
+  const diametresMin = lireTable(parametres, 'diametre_min_sciage_cm');
+  const prixIndustrie = lireNombre(parametres, 'prix_bois_industrie_t');
+  const penteCable = lireNombre(parametres, 'pente_cable_pct');
+  const dessertes = lireValeur(parametres, 'desserte_par_exploitabilite') as Record<ClasseDExploitabilite, NiveauDuFichierDeDesserte>;
 
   const niveau = (n: NiveauDeDesserte): NiveauDuFichier => {
     const trouve = niveaux[CLE_DU_NIVEAU[n]];
@@ -81,5 +94,21 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
     facteurDebardage: (n) => niveau(n).multiplicateur_debardage,
     chantierPossible: (n, periodeHumide) => !periodeHumide || niveau(n).humide_possible,
     coutDeCreationParM: (n) => niveau(n).cout_m,
+
+    // D-0288 P7.
+    destinationDuBois(diametreCm, groupe, taillis, essenceSciee) {
+      const assezGros = diametreCm >= valeurDeLaTable(diametresMin, groupe, 'diametre_min_sciage_cm');
+      return assezGros && !taillis && essenceSciee ? 'sciage' : 'industrie_energie';
+    },
+    prixBoisIndustrieParTonne: () => prixIndustrie,
+
+    // D-0288 P9. La pente connue est le bas d'une classe de l'IGN : une unité classée
+    // « 30 à 45 % » est donc au-delà de 30 %.
+    cableNecessaire: (pentePct) => pentePct >= penteCable,
+    desserteDeDepart(classe) {
+      const trouve = dessertes[classe];
+      if (trouve === undefined) throw new Error(`paramètre « desserte_par_exploitabilite » : pas de classe « ${classe} »`);
+      return trouve;
+    },
   };
 }
