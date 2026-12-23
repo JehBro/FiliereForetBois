@@ -19,7 +19,7 @@ import {
 } from '../../../noyau/src/preparation/calage';
 import type { CourbeParAge } from '../../../noyau/src/foret/croissance';
 import type { Troncon } from '../../../noyau/src/geographie/reseau';
-import { celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
+import { AUCUN, celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
 import { longueurDansLeBassinKm, reculerLesSources, type CoursDEau } from './cours-d-eau';
 import { genererFoncier, type Foncier, type Unite } from './foncier';
 import { verifierParametres, type ParametresDuGenerateur } from './parametres';
@@ -226,10 +226,26 @@ function placeDeDepotDe(b: BassinGenere, unite: Unite): { placeDeDepot: string; 
 
 // Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
 // entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
+// Unités qui se touchent, dans l'ordre des rangs.
+function unitesVoisines({ unites, parcelles, grilleDuCadastre }: Foncier): number[][] {
+  const uniteDe = new Int32Array(grilleDuCadastre.largeur * grilleDuCadastre.hauteur).fill(AUCUN);
+  for (const u of unites) for (const pa of u.parcelles) for (const i of parcelles[pa].cellules) uniteDe[i] = u.id;
+  const autour = unites.map(() => new Set<number>());
+  uniteDe.forEach((unite, i) => {
+    for (const autre of [i % grilleDuCadastre.largeur === grilleDuCadastre.largeur - 1 ? AUCUN : (uniteDe[i + 1] ?? AUCUN), uniteDe[i + grilleDuCadastre.largeur] ?? AUCUN]) {
+      if (unite === AUCUN || autre === AUCUN || autre === unite) continue;
+      autour[unite].add(autre);
+      autour[autre].add(unite);
+    }
+  });
+  return autour.map((voisines) => [...voisines].sort((a, b) => a - b));
+}
+
 export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): PaquetDeBassin {
   const { grille: g, foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
   const altitudesM: number[][] = [];
+  const voisinesDesUnites = unitesVoisines(foncier);
   for (let y = 0; y < g.hauteur; y++) altitudesM.push(g.altitudesM.slice(y * g.largeur, (y + 1) * g.largeur));
   return {
     manifeste: {
@@ -260,8 +276,9 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       propriete: `pr-${u.propriete}`,
       ...placeDeDepotDe(b, u),
       enMontagne: u.relief === 'montagne',
+      voisines: voisinesDesUnites[u.id],
       ...(departs === undefined ? {} : { depart: departs[u.id] }),
     })),
-    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? {} : { archetype: pr.archetype }) })),
+    acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? { statut: pr.statut === 'domaniale' ? 'domaniale' : 'communale' } : { archetype: pr.archetype }) })),
   };
 }

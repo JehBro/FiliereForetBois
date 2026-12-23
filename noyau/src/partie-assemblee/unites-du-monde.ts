@@ -10,7 +10,9 @@ import type { Archetype } from './valeurs';
 
 export interface Proprietaire {
   id: string;
-  archetype: Archetype;
+  archetype: Archetype | 'joueur';
+  // Seulement en forêt publique.
+  statut?: 'domaniale' | 'communale';
   unites: number[];
   surfaceHa: number;
 }
@@ -22,6 +24,9 @@ export interface UniteDuMonde {
   desserte: NiveauDeDesserte;
   // Faux là où le relief interdit toute exploitation (D-0301 P5).
   exploitable: boolean;
+  classe: ClasseDExploitabilite;
+  // Rangs des unités qui la touchent.
+  voisines: number[];
   // CVO et frais de garderie : part du prix de vente sur pied, en dix-millièmes.
   prelevementsSurLaVente: number;
 }
@@ -38,7 +43,7 @@ function surfaceDe(unite: UniteDuPaquet): number {
 }
 
 export function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
-  const proprietaires = bassin.acteurs.map((a): Proprietaire => ({ id: a.id, archetype: (a.archetype ?? 'publique') as Archetype, unites: [], surfaceHa: 0 }));
+  const proprietaires = bassin.acteurs.map((a): Proprietaire => ({ id: a.id, archetype: (a.archetype ?? 'publique') as Archetype, statut: a.statut, unites: [], surfaceHa: 0 }));
   const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
   bassin.unites.forEach((u, rang) => {
     const proprietaire = parId.get(u.propriete ?? '');
@@ -47,6 +52,10 @@ export function lesProprietaires(bassin: PaquetDeBassin): Proprietaire[] {
     proprietaire.surfaceHa += surfaceDe(u) / M2_PAR_HA;
   });
   return proprietaires;
+}
+
+export function proprietaireDuJoueur(id: string): Proprietaire {
+  return { id, archetype: 'joueur', unites: [], surfaceHa: 0 };
 }
 
 export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[], recolte: RegleDeRecolte, p: Parametres): UniteDuMonde[] {
@@ -67,6 +76,8 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
       surfaceM2: surfaceDe(u),
       terrain: recolte.cableNecessaire(pente, pisteAPortee(u)) ? 'cable' : 'mecanisable',
       desserte: recolte.niveauDeDepart(classe),
+      classe,
+      voisines: u.voisines ?? [],
       exploitable: station.peutEtreMiseEnVente(classe),
       prelevementsSurLaVente: cvo + (proprietaire.archetype === 'publique' ? tauxEnDixMilliemes(partGarderie) : 0),
     };

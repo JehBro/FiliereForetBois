@@ -17,6 +17,7 @@ import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
 import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerExploitation, type EtatDeLExploitation } from './chantiers';
+import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
@@ -26,7 +27,7 @@ import { positionDansLAnnee } from '../temps/calendrier';
 import { delaiAvantPerte } from '../supply/delai-avant-perte';
 import { creerStocks, degradationDuMonde, type EtatDesStocks } from './stocks-et-transport';
 
-export type { VueDeParcelle } from './vue-des-parcelles';
+export type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from './vue-des-parcelles';
 
 export interface BassinDeLaPartie {
   paquet: PaquetDeBassin;
@@ -60,19 +61,21 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     return construit;
   };
 
+  const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
     creerAleasDeLaPartie(parametres),
+    creerForets(monde, parametres),
     creerBots(monde, parametres),
-    creerReglementation(monde, parametres),
+    reglementation,
     creerMarche(monde, parametres),
     creerContrats(),
     creerExploitation(monde, parametres),
     creerStocks(monde, parametres),
     creerScieries(monde, parametres),
-    creerEconomie(monde),
+    creerEconomie(monde, parametres),
     creerJournalDuMois(),
   ];
 
@@ -86,7 +89,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
       const lois = degradationDuMonde(monde(), parametres);
       return Object.fromEntries(Object.keys(monde().essences).map((essence) => [essence, delaiAvantPerte(essence, positionDansLAnnee(etat.jourCourant).mois, lois)]));
     },
-    vueDeLaParcelle: creerVueDesParcelles(monde, parametres),
+    ...creerVueDesParcelles(monde, parametres, reglementation),
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
     // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.

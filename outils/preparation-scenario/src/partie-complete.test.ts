@@ -6,8 +6,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { avancer, avancerUneTranche, empreinte } from '../../../noyau/src/ordonnanceur/ordonnanceur';
-import { versM3, versM3ParHa } from '../../../noyau/src/foret/grandeurs';
-import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
+import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import type { EtatDesContrats } from '../../../noyau/src/partie-assemblee/ordres';
@@ -76,24 +75,12 @@ describe('une année complète', () => {
     expect(Math.min(...taux(true))).toBeGreaterThan(Math.max(...taux(false)));
   });
 
-  it('V2 : une parcelle se lit avec une erreur d\'estimation, la même toute l\'année', () => {
-    const { unites } = annee.modules.croissance as EtatDeLaForet;
-    const rangs = [...unites.keys()].filter((rang) => unites[rang].peuplement.volumeParClasse.some((v) => v > 0));
-    const vrai = (rang: number) => versM3ParHa(unites[rang].peuplement.volumeParClasse.reduce((s, v) => s + v, 0));
-    const rapports = rangs.map((rang) => partie.vueDeLaParcelle(annee, rang).volumeM3Ha / vrai(rang));
-    expect(new Set(rapports.map((r) => r.toFixed(3))).size).toBeGreaterThan(50);
-    expect(rapports.reduce((s, r) => s + r, 0) / rapports.length).toBeCloseTo(1, 1);
-    // Demander deux fois ne donne pas un second tirage, qui trahirait le vrai volume.
-    const plusTard = { ...annee, jourCourant: annee.jourCourant + 30 };
-    expect(partie.vueDeLaParcelle(plusTard, rangs[0]).volumeM3).toBe(partie.vueDeLaParcelle(annee, rangs[0]).volumeM3);
-  });
-
   it('V2 : la fiche montre les ventes de la parcelle, sans leur prix ni leur acheteur', () => {
     const { ventes } = annee.modules.marche as EtatDuMarche;
     const vente = ventes[ventes.length - 1];
     const vue = partie.vueDeLaParcelle(annee, vente.unite);
     expect(vue.ventes).toContainEqual({ jour: vente.jour });
-    expect(vue.qualites.Q1 + vue.qualites.Q2 + vue.qualites.Q3 + vue.qualites.rebut).toBeCloseTo(1, 3);
+    expect(vue.expertise).toBeNull();
     expect(() => partie.vueDeLaParcelle(annee, 1e6)).toThrow(/parcelle inconnue/);
   });
 

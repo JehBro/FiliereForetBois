@@ -299,9 +299,7 @@ function lesClasses(p: Parametres): string[] {
 // Charges fixes d'un mois : ce que l'acteur paie même s'il n'a pas d'activité.
 function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const charges: Record<string, Centimes> = { [monde.joueur]: 0 };
-  const impot = depuisEuros(lireNombre(p, 'impot_forfaitaire_ha'));
-  const garderieParHa = depuisEuros(lireTable(p, 'frais_garderie').par_ha);
-  for (const pr of monde.proprietaires) charges[pr.id] = Math.round((pr.surfaceHa * (impot + (pr.archetype === 'publique' ? garderieParHa : 0))) / MOIS_PAR_AN);
+  for (const pr of monde.proprietaires) charges[pr.id] = chargesDUneForet(pr, p);
   for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel;
   for (const id of monde.industriels) charges[id] = 0;
   for (const etf of monde.etfs) charges[etf] = 0;
@@ -310,6 +308,11 @@ function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const entretienDuCamion = valeurDeLaTable(lireTable(p, 'entretien_par_actif'), 'camion', 'entretien_par_actif');
   charges[monde.transporteur] = Math.round((appliquerTaux(camion, tauxEnDixMilliemes(entretienDuCamion)) * monde.camionsParJour) / MOIS_PAR_AN);
   return charges;
+}
+
+export function chargesDUneForet({ surfaceHa, archetype }: Proprietaire, p: Parametres): Centimes {
+  const garderie = archetype === 'publique' ? depuisEuros(lireTable(p, 'frais_garderie').par_ha) : 0;
+  return Math.round((surfaceHa * (depuisEuros(lireNombre(p, 'impot_forfaitaire_ha')) + garderie)) / MOIS_PAR_AN);
 }
 
 // D-0258 : salaires de l'équipe et entretien de ses machines.

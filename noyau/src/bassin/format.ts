@@ -56,10 +56,11 @@ export interface PaquetDeBassin {
     placeDeDepot?: string;
     distanceDebardageM?: number; // de l'unité à sa place de dépôt
     enMontagne?: boolean;
+    voisines?: number[]; // rangs des unités qui la touchent (droits de priorité, D-0163 J1)
     depart?: EtatDeDepart;
   }[];
-  // archetype : A1 à A4 en forêt privée (D-0080), absent en forêt publique.
-  acteurs: { id: string; nom: string; archetype?: string }[];
+  // archetype : A1 à A4 en forêt privée (D-0080) ; statut : seulement en forêt publique.
+  acteurs: { id: string; nom: string; archetype?: string; statut?: 'domaniale' | 'communale' }[];
 }
 
 const NOM_DU_MANIFESTE = 'bassin.json (manifeste)';

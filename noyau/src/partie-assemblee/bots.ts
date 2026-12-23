@@ -150,11 +150,17 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return seuil > 0 ? urgenceTresorerie(tresorerie(contexte, monde(), lot.vendeur), seuil) : 0;
   }
 
+  // Le joueur a fixé son prix d'avance : il n'en bouge pas.
+  function positionDuJoueur(lot: LotSurPied): Position {
+    const prixM3 = Math.ceil(lot.prixMinimum! / versM3(lot.volumeAnnonce)) + 1;
+    return { espoir: prixM3, limite: prixM3, urgence: 0, caractere: 1 };
+  }
+
   // null : pas d'accord. Le nombre de contre-propositions est borné (D-0142).
   function negocier(lot: LotSurPied, acheteur: Position, vendeur: Position): number | null {
     let offre = prixDuMoment('acheteur', acheteur);
     if (offre <= 0) return null;
-    if (monde().unites[lot.unite].proprietaire.archetype === 'A1') {
+    if (lot.prixMinimum === undefined && monde().unites[lot.unite].proprietaire.archetype === 'A1') {
       return a1AccepteLaSollicitation(offre, vendeur.limite, nombre('prime_sollicitation_A1')) ? offre : null;
     }
     for (let echange = 0; echange <= nombre('echanges_max'); echange++) {
@@ -195,7 +201,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
     for (const { lot, acheteur, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
       const presse = urgenceDuVendeur(lot, contexte);
-      const vendeur = {
+      const vendeur = lot.prixMinimum !== undefined ? positionDuJoueur(lot) : {
         espoir: espoir('vendeur', estimation, estimation, nombre('ecart_espoir')),
         limite: limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse),
         urgence: presse,
@@ -203,7 +209,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       };
       const prixM3 = negocier(lot, acheteur, vendeur);
       const prix = prixM3 === null ? 0 : auLot(prixM3, lot);
-      if (prix <= 0 || prix > budget) {
+      if (prix <= 0 || prix > budget || prix < (lot.prixMinimum ?? 0)) {
         echecs[cle(lot)] = contexte.jourDeJeu;
         continue;
       }
@@ -216,7 +222,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const lots = contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.enGreAGre && l.enVenteDepuis !== null && sansSciage(l));
     for (const lot of lots) {
       const prix = auLot(valeurDuLotM3(lot, null), lot);
-      if (prix > 0) contexte.ordonner('marche', { type: 'conclure', lot: lot.id, acheteur: industrielDuLot(lot), prix });
+      if (prix > 0 && prix >= (lot.prixMinimum ?? 0)) contexte.ordonner('marche', { type: 'conclure', lot: lot.id, acheteur: industrielDuLot(lot), prix });
     }
   }
 

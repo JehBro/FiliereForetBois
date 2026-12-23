@@ -5,6 +5,7 @@ import type { Centimes } from '../argent/argent';
 import { echeancesReservees, tresorerieDisponible } from '../economie/tresorerie';
 import type { OrdreDePrelever } from '../foret/module-croissance';
 import type { Monde } from './monde';
+import type { Nouvelle } from './proprietes';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 
@@ -43,6 +44,11 @@ export function payerPlusTard(contexte: ContexteDePas, delaiJours: number, virem
 
 export function prelever(contexte: ContexteDePas, coupe: Omit<OrdreDePrelever, 'type'>): void {
   contexte.ordonner('croissance', { type: 'prelever', ...coupe });
+}
+
+// Une nouvelle pour le joueur, datée du jour.
+export function annoncer(contexte: ContexteDePas, nouvelle: Omit<Nouvelle, 'jour'>): void {
+  contexte.ordonner('forets', { type: 'annoncer', nouvelle: { ...nouvelle, jour: contexte.jourDeJeu } });
 }
 
 export function rangDuCompte(monde: Monde, acteur: string): number {

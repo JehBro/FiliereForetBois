@@ -25,7 +25,8 @@ export type Calque =
   | 'massifs' | 'grandes_routes' | 'villes' | 'zones_activite' | 'usines' | 'depots' | 'flux_de_bois'
   // au milieu, le massif
   | 'proprietes' | 'unites_de_gestion' | 'series' | 'routes_forestieres' | 'pistes' | 'places_de_depot' | 'zonage'
-  | 'routes_de_campagne'
+  // Copie adaptée (lot indicatif) : routes de campagne, chemins et cours d'eau dessinés en plus.
+  | 'routes_de_campagne' | 'rivieres' | 'ruisseaux'
   // de près, l'unité de gestion
   | 'chemins' | 'arbres' | 'chantiers' | 'ornieres'
   // jamais (D-0036)
@@ -59,6 +60,25 @@ export interface ParcelleVue {
   activitePrincipale: string;
   valeurCentimes: number;
   horsMarche?: boolean;
+}
+
+/** État d'une parcelle tel que le jeu le connaît (D-0302). [CONTRAT PROPOSÉ] */
+export interface EtatConnuDeLaParcelle {
+  surfaceHa: number;
+  type: string;
+  essencePrincipale: string;
+  classeDAgeOuDeCapital: string;
+  classeDExploitabilite: string;
+  volumeM3: number;
+  volumesParClasseDeDiametre: Record<string, number>;
+}
+
+export interface FicheSuccincte {
+  surfaceHa: number;
+  type: string;
+  essencePrincipale: string;
+  classeDAgeOuDeCapital: string;
+  classeDExploitabilite: string;
 }
 
 export interface PanneauParcelle {
@@ -125,7 +145,15 @@ export interface ModuleInterface {
   panneauOuvertPar(objet: ObjetCliquable): Panneau;
 
   // D-0169 N1, U-0097
+  /** Panneau d'une parcelle expertisée : l'état forestier est celui de la dernière expertise, figé à sa date (D-0302). */
   panneauParcelle(parcelle: ParcelleVue): PanneauParcelle;
+  /**
+   * D-0302 : sans expertise, même pour ses propres parcelles, la fiche ne montre que surface, type, essence principale,
+   * classe d'âge ou de capital et classe d'exploitabilité ; ni volume ni diamètres.
+   */
+  ficheSansExpertise(etat: EtatConnuDeLaParcelle): FicheSuccincte;
+  /** D-0302 : âge affiché d'une expertise, en jours. */
+  ageDeLExpertise(jourDeLExpertise: number, aujourdhui: number): number;
   agregerParcelles(parcelles: ParcelleVue[]): Agregat;
   /** U-0097 : chaque décision affiche son coût et son effet attendu avant validation ; sinon elle n'est pas proposée. */
   decisionsAffichables(decisions: DecisionProposee[]): DecisionAffichee[];

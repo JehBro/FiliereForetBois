@@ -233,6 +233,11 @@ export interface ModuleHiver {
 export interface ModuleEstimation {
   /** Volume annoncé = vrai × (1 + e) ; e = écart-type × (somme de 12 tirages − 6), borné à 6 écarts-types (D-0205 G2). */
   volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tirage): Volume;
+  /**
+   * D-0302 : écart-type d'estimation d'un bot acheteur : celui de D-0205 avec expertise ; plus large sans expertise
+   * (offre sur le niveau succinct). La largeur n'est pas fixée : seul l'ordre est testé.
+   */
+  ecartTypeDEstimation(ecartTypeDeBase: number, avecExpertise: boolean): number;
 }
 
 // ---------------------------------------------------------------- stocks (D-0015, D-0206 ; D-0103 à D-0105 amendées)
