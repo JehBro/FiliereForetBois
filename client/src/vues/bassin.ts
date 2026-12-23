@@ -3,7 +3,7 @@
 
 import type { FondDeCarte, Plages, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
 import type { NiveauDeZoom } from './carte';
-import { contourAdouci, onduler, poidsDesVoisines, VOISINES_PAR_COTE } from './lissage';
+import { contourAdouci, poidsDesVoisines, VOISINES_PAR_COTE } from './lissage';
 
 // D-0264 point 3 : un seul calque de couleur à la fois. Les aléas, les stocks et les forêts
 // à vendre viendront avec la vue de la partie.
@@ -125,7 +125,7 @@ export class Bassin {
   private celluleLaPlusPresente(xM: number, yM: number): number | null {
     const { largeur, hauteur, pasM } = this.fond;
     if (xM < 0 || yM < 0 || xM >= this.largeurM || yM >= this.hauteurM) return null;
-    const [x, y] = onduler(xM / pasM, yM / pasM).map((v) => v - 0.5);
+    const [x, y] = [xM / pasM - 0.5, yM / pasM - 0.5];
     const [x0, y0] = [Math.floor(x), Math.floor(y)];
     const poidsX = poidsDesVoisines(x - x0);
     const poidsY = poidsDesVoisines(y - y0);

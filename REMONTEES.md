@@ -39,6 +39,38 @@ Ce qui est bloqué : le feu dans la partie complète.
 
 Options vues : a) les multiplier ; b) garder seulement celle de D-0293 et lui appliquer les facteurs lande, débroussaillé et éclairci de D-0241. Recommandation du développeur : b, une seule échelle à caler, non décidée.
 
+### Remontée R-25 : formes des parcelles et du réseau de desserte, choix faits sans spécification
+Où : D-0190 (géographie générée), D-0191 et D-0198 (cadastre et unités), D-0197 C5 et D-0283 (desserte), D-0264 (carte). Code : `outils/preparation-scenario/src/ilots.ts`, `reseau.ts`, `decoupe.ts`, `lisieres.ts`, `prolongements.ts`.
+
+Constat : le registre fixe les surfaces des parcelles et la densité de la desserte, mais ne dit rien de leur forme. Les premières cartes avaient des parcelles au hasard et des pistes en cul-de-sac. Le fondateur a demandé le 2026-12-23, sur les cartes :
+- des parcelles au cordeau ou calées sur le relief, la fantaisie restant minoritaire ;
+- un réseau de chemins, pistes et routes forestières raisonné, qui respecte le relief, avec beaucoup moins d'impasses, raccordé aux routes de circulation normale ;
+- des parcelles délimitées en majorité par les chemins, pistes et routes.
+
+C'est construit, pour ne pas bloquer les écrans. **Les choix ci-dessous sont ceux du développeur, sans source : ils sont à vérifier par le projet de cadrage.**
+
+| Choix fait | Valeur | Effet sur les règles |
+|---|---|---|
+| Forêt découpée en îlots bordés de chemins | 7 à 14 ha de forêt par îlot | forme des parcelles |
+| Terrain où les limites suivent les courbes de niveau et la pente | pente moyenne de 12 % ou plus ; ailleurs, lignes droites | forme des parcelles |
+| Surface où les lignes gardent la même orientation | environ 600 ha | aucun |
+| Propriétés, parcelles et unités posées îlot par îlot | 63 % des limites entre unités suivent un chemin, une piste ou une route (Nouvelle-Aquitaine, bassin de 10 000 ha) | taille des coupes |
+| Lisières entre bois et champs mises au droit | 8 îlots sur 10, même surface boisée | aucun |
+| Routes publiques | une maille d'environ 4 km, plus les routes de campagne qui prolongent les routes forestières | distances de transport |
+| Grandes routes | entre villes, et 4 sorties du bassin | distances de transport |
+| Impasses gardées | 15 % de celles qui apparaissent ; environ 1 nœud du réseau sur 20 à la fin | aucun |
+| Places de dépôt | au bord d'une route, à un carrefour ou au milieu d'un tronçon | distance de débardage |
+| **Chemins**, une catégorie nouvelle | toutes les limites d'îlots en forêt qui ne sont ni route ni piste | aucun : ils se voient, et ne comptent ni dans la densité de D-0197 ni pour le débardage |
+
+Ce qui ne change pas : densités de routes et de pistes, forêt par place de dépôt, surfaces des propriétés, des unités et des parcelles cadastrales. Le banc B5 passe dans les six régions, déciles du cadastre à part ; avec les déciles, il est vérifié en Occitanie.
+
+Effet mesuré sur l'économie (40 000 ha, deuxième année, une seule graine) : la récolte passe de 72 à 83 % de la référence en Nouvelle-Aquitaine, de 54 à 57 % en Auvergne-Rhône-Alpes. Les chiffres de R-24 datent d'avant ce changement ; le constat reste le même.
+
+Ce qui est bloqué : rien.
+
+Options vues : a) valider ces choix tels quels, à l'œil, sur les cartes des six régions ; b) les caler sur des mesures réelles : longueur de chemins et densité de routes dans la BD TOPO de l'IGN, forme des parcelles dans le Parcellaire Express ; c) faire compter les chemins dans la desserte, avec un effet sur le débardage.
+Recommandation du développeur : a pour janvier, puis b si une région paraît fausse ; pas c, qui changerait les coûts d'exploitation déjà calés. Non décidée.
+
 ## Closes
 
 ### Remontée R-23 : ce que D-0289 à D-0292 laissent encore ouvert

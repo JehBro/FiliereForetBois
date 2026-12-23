@@ -20,7 +20,9 @@ export type Calque =
   | 'unites_de_gestion'
   | 'series'
   | 'routes_forestieres'
+  | 'routes_de_campagne'
   | 'pistes'
+  | 'chemins'
   | 'places_de_depot'
   | 'zonage'
   | 'arbres'
@@ -30,8 +32,8 @@ export type Calque =
 // D-0036 : aucun camion animé, à aucune échelle ; le calque n'existe donc pas.
 const CALQUES: Record<NiveauDeZoom, Calque[]> = {
   bassin: ['massifs', 'grandes_routes', 'villes', 'zones_activite', 'usines', 'depots'],
-  massif: ['proprietes', 'unites_de_gestion', 'series', 'routes_forestieres', 'pistes', 'places_de_depot', 'zonage'],
-  unite_de_gestion: ['arbres', 'chantiers', 'ornieres'],
+  massif: ['proprietes', 'unites_de_gestion', 'series', 'routes_de_campagne', 'routes_forestieres', 'pistes', 'places_de_depot', 'zonage'],
+  unite_de_gestion: ['chemins', 'arbres', 'chantiers', 'ornieres'],
 };
 
 export function niveauDeZoom(distanceCamera: number, seuils: SeuilsZoom): NiveauDeZoom {

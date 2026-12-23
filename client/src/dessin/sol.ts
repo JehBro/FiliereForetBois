@@ -39,6 +39,7 @@ vec4 pentes(float t) {
   return vec4(-r * r, 3.0 * t * t - 4.0 * t, -3.0 * r * r + 4.0 * r, t * t) / 2.0;
 }
 
+// Les alentours sont en grosses cellules : on fait onduler leurs limites.
 vec2 onduler(vec2 p) {
   return p + 0.62 * vec2(sin(0.37 * p.y + 0.11 * p.x), sin(0.35 * p.x - 0.13 * p.y + 2.1))
     + 0.33 * vec2(sin(0.71 * p.y - 0.23 * p.x + 1.3), sin(0.67 * p.x + 0.29 * p.y + 4.0));
@@ -77,7 +78,7 @@ vec3 couleurDuSol() {
   if (any(lessThan(enCellules, vec2(0.0))) || any(greaterThanEqual(enCellules, taille))) return couleurDesAlentours(enCellules);
   if (cellulesParPixel > 1.2) return deLoin;
 
-  vec2 p = onduler(enCellules) - 0.5;
+  vec2 p = enCellules - 0.5;
   ivec2 base = ivec2(floor(p));
   vec2 t = fract(p);
   vec4 px = poids(t.x), py = poids(t.y), dx = pentes(t.x), dy = pentes(t.y);

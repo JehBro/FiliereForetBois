@@ -5,26 +5,6 @@
 
 export const VOISINES_PAR_COTE = 4;
 
-// Le bassin est généré sur un quadrillage : ses longues limites sont toutes nord-sud ou
-// est-ouest. On les fait onduler d'une cellule au plus, à l'affichage seulement. `x` et `y`
-// sont en cellules.
-export function onduler(x: number, y: number): [number, number] {
-  return [
-    x + 0.62 * Math.sin(0.37 * y + 0.11 * x) + 0.33 * Math.sin(0.71 * y - 0.23 * x + 1.3),
-    y + 0.62 * Math.sin(0.35 * x - 0.13 * y + 2.1) + 0.33 * Math.sin(0.67 * x + 0.29 * y + 4),
-  ];
-}
-
-// Point que `onduler` envoie sur (x, y), à quelques centimètres près.
-export function redresser(x: number, y: number): [number, number] {
-  let [px, py] = [x, y];
-  for (let i = 0; i < 6; i++) {
-    const [ox, oy] = onduler(px, py);
-    [px, py] = [px + x - ox, py + y - oy];
-  }
-  return [px, py];
-}
-
 // Poids des quatre cellules d'une rangée ; `t` est la place du point entre les deux du milieu.
 export function poidsDesVoisines(t: number): [number, number, number, number] {
   const r = 1 - t;
@@ -62,7 +42,7 @@ export function contourAdouci(cellules: ReadonlySet<number>, largeur: number): n
       milieux.push([(x1 + x2) / 2, (y1 + y2) / 2]);
       cote = departs.get(`${x2},${y2}`)?.find((c) => !suivis.has(c));
     }
-    const boucle = moyenner(milieux).map(([x, y]) => redresser(x, y));
+    const boucle = moyenner(milieux);
     boucle.forEach((p, i) => segments.push(...p, ...boucle[(i + 1) % boucle.length]));
   }
   return segments;

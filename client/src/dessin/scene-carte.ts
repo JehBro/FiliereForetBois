@@ -4,6 +4,7 @@
 // Repère : x vers l'est, z vers le sud, y vers le haut, en mètres.
 
 import * as THREE from 'three';
+import { Emprises } from '../vues/emprises';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -29,9 +30,11 @@ const PAS_DES_ROUTES_M = 150; // une route est découpée pour suivre le relief
 const MARGE_DES_ARBRES_PX = 160;
 
 const ROUTES: { sorte: string; calque: Calque; couleur: string; epaisseur: number }[] = [
-  { sorte: 'piste', calque: 'pistes', couleur: '#a07c4f', epaisseur: 1.2 },
-  { sorte: 'route_forestiere', calque: 'routes_forestieres', couleur: '#fff8e6', epaisseur: 2 },
-  { sorte: 'route_publique', calque: 'grandes_routes', couleur: '#5a5350', epaisseur: 2.2 },
+  { sorte: 'chemin', calque: 'chemins', couleur: '#d9c9a3', epaisseur: 1.4 },
+  { sorte: 'piste', calque: 'pistes', couleur: '#8a5f33', epaisseur: 1.5 },
+  { sorte: 'route_forestiere', calque: 'routes_forestieres', couleur: '#fff8e6', epaisseur: 2.2 },
+  { sorte: 'route_publique', calque: 'routes_de_campagne', couleur: '#6b625d', epaisseur: 2 },
+  { sorte: 'grande_route', calque: 'grandes_routes', couleur: '#4a4340', epaisseur: 3.5 },
 ];
 
 export interface Point {
@@ -106,7 +109,7 @@ export class SceneDeLaCarte {
     }
     this.ajouterLesPlacesDeDepot();
 
-    this.foret = new ForetDessinee(bassin, (x, y) => this.hauteurDuSol(x, y));
+    this.foret = new ForetDessinee(bassin, new Emprises(bassin.fond.routes), (x, y) => this.hauteurDuSol(x, y));
     this.scene.add(this.foret.groupe);
     this.redimensionner();
   }

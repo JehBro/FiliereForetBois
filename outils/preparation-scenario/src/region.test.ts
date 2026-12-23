@@ -54,13 +54,13 @@ describe('réglages par région', () => {
     const r = reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, region, TECHNIQUES, SURFACE_D_ESSAI_HA);
     const defauts = defautsB5(genererBassin(r.generateur, 1), r.reperes, r.tolerances, r.generateur.decilesCadastreHa);
     expect(defauts.filter((d) => d !== 'parcelles_cadastrales_deciles')).toEqual([]);
-  }, 30_000);
+  }, 90_000);
 
   it('avec la correction du tirage, le banc B5 passe en entier, déciles du vrai cadastre compris (D-0229 C2)', () => {
     const r = reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, 'occitanie', TECHNIQUES, SURFACE_D_ESSAI_HA);
     const essai = genererBassinCale(r.generateur, r.reperes, r.tolerances, 1, 3);
     expect(defautsB5(essai.bassin, r.reperes, r.tolerances, r.generateur.decilesCadastreHa)).toEqual([]);
-  }, 120_000);
+  }, 240_000);
 
   it('des massifs de toutes les tailles, comme le masque réel : des grands et beaucoup de petits (D-0197 C6)', () => {
     const { generateur } = reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, 'nouvelle_aquitaine', TECHNIQUES);
