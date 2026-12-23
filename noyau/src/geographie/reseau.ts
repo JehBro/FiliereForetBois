@@ -107,3 +107,31 @@ function estAvant(x: Chemin, y: Chemin): boolean {
   }
   return x.troncons.length < y.troncons.length;
 }
+
+// Distances en mètres depuis un nœud vers tous les autres, sans garder les chemins : de
+// quoi équiper un grand bassin, où une usine dessert des milliers de places de dépôt.
+export function distancesDepuis(depart: string, troncons: Pick<Troncon, 'de' | 'a'>[], metres: number[]): Map<string, number> {
+  const voisins = new Map<string, { noeud: string; metres: number }[]>();
+  const ajouter = (de: string, a: string, longueur: number) => {
+    const liste = voisins.get(de);
+    if (liste === undefined) voisins.set(de, [{ noeud: a, metres: longueur }]);
+    else liste.push({ noeud: a, metres: longueur });
+  };
+  troncons.forEach((t, i) => {
+    ajouter(t.de, t.a, metres[i]);
+    ajouter(t.a, t.de, metres[i]);
+  });
+  const distances = new Map([[depart, 0]]);
+  // Correction de proche en proche : un nœud repasse dans la file quand sa distance baisse.
+  const file = [depart];
+  for (let tete = 0; tete < file.length; tete++) {
+    const base = distances.get(file[tete])!;
+    for (const v of voisins.get(file[tete]) ?? []) {
+      const distance = base + v.metres;
+      if (distance >= (distances.get(v.noeud) ?? Infinity)) continue;
+      distances.set(v.noeud, distance);
+      file.push(v.noeud);
+    }
+  }
+  return distances;
+}

@@ -31,6 +31,8 @@ export interface SeuilsDuScenario {
   surfaceMassifMinReconstitutionHa: number;
 }
 
+export type SeuilsDeCoupe = Pick<SeuilsDuScenario, 'seuilPsgHa' | 'seuilCoupeForteHa'>;
+
 // R09-13 : amende encourue pour une coupe sans autorisation (L362-1), maximum
 // légal par hectare parcouru, plus élevé au-delà des premiers hectares.
 export interface AmendeCoupeIllicite {
@@ -61,7 +63,7 @@ export interface Tirage {
   uniforme(): number;
 }
 
-export function verifierCoupe(coupe: CoupeEnvisagee, seuils: SeuilsDuScenario, amende: AmendeCoupeIllicite): Verdict {
+export function verifierCoupe(coupe: CoupeEnvisagee, seuils: SeuilsDeCoupe, amende: AmendeCoupeIllicite): Verdict {
   if (coupeSansAutorisationRequise(coupe, seuils)) {
     return { statut: 'avec_risque', regle: 'coupe sans autorisation (L362-1)', amendeEncourueCentimes: amendeCoupeIllicite(coupe.surfaceCoupeHa, amende) };
   }
@@ -73,7 +75,7 @@ export function verifierCoupe(coupe: CoupeEnvisagee, seuils: SeuilsDuScenario, a
   return { statut: 'permise' };
 }
 
-function coupeSansAutorisationRequise(coupe: CoupeEnvisagee, seuils: SeuilsDuScenario): boolean {
+function coupeSansAutorisationRequise(coupe: CoupeEnvisagee, seuils: SeuilsDeCoupe): boolean {
   if (coupe.autorisee || (coupe.aUnPSG && coupe.prevueAuPSG)) return false;
   if (coupe.surfaceForetHa >= seuils.seuilPsgHa) return true;
   // Sous le seuil de PSG, seule une coupe forte doit être autorisée. Le contrat ne

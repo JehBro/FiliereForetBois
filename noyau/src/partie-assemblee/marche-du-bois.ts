@@ -1,0 +1,183 @@
+// Module « marche » : les lots de bois sur pied en vente, les séances sous pli, les prix.
+//
+// D-0144 : une séance par mois, deux grandes par an ; un invendu part au gré à gré et
+// revient à la séance suivante. D-0182 : aucun prix fixé, seulement un indice tiré des ventes.
+
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { depuisEuros, type Centimes } from '../argent/argent';
+import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
+import type { EtatDeLaForet } from '../foret/module-croissance';
+import type { Volume, VolumeParHa } from '../foret/grandeurs';
+import { indice, type Transaction as Cotation } from '../marche/indice';
+import { depouiller, type OffreSousPli } from '../marche/seances';
+import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
+import { composer, estimer, type Composant } from './coupes';
+import type { Monde } from './monde';
+import { payerPlusTard, prelever, tirage } from './ordres';
+
+export interface LotSurPied {
+  id: number;
+  unite: number;
+  vendeur: string;
+  prelevement: VolumeParHa[];
+  repartDeZero: boolean;
+  composants: Composant[];
+  // Volume annoncé aux acheteurs, avec son erreur d'estimation (D-0176).
+  volumeAnnonce: Volume;
+  exploitationM3: Centimes;
+  // Vide tant que la coupe n'est pas permise.
+  enVenteDepuis: number | null;
+  enSeance: boolean;
+  enGreAGre: boolean;
+}
+
+export interface Vente {
+  jour: number;
+  lot: number;
+  vendeur: string;
+  acheteur: string;
+  prix: Centimes;
+}
+
+export interface EtatDuMarche {
+  prochainLot: number;
+  prochaineCotation: number;
+  lots: LotSurPied[];
+  offres: OffreSousPli[];
+  indices: Record<string, Centimes>;
+  cotations: Cotation[];
+  ventes: Vente[];
+}
+
+export type OrdreDuMarche =
+  | { type: 'creer_lot'; lot: Omit<LotSurPied, 'id' | 'enVenteDepuis'> }
+  | { type: 'ouvrir_a_la_vente'; lot: number }
+  | { type: 'retirer'; lot: number }
+  | { type: 'offrir'; offre: OffreSousPli }
+  | { type: 'conclure'; lot: number; acheteur: string; prix: Centimes };
+
+// Les acheteurs ont un rang pour les séances : les scieries, puis les industriels.
+export function acheteurs(monde: Monde): string[] {
+  return [...monde.scieries.map((s) => s.id), ...monde.industriels];
+}
+
+export function estJourDeSeance(jour: number, monde: Monde, p: Parametres): boolean {
+  const { jourDuMois } = positionDansLAnnee(jour);
+  const premiereSemaine = jourDuMois <= 7; // constante : jours d'une semaine
+  return premiereSemaine && jourDeLaSemaine(jour, p) === monde.valeurs.seances.jour_de_la_semaine;
+}
+
+// Les lots publics ne passent qu'aux grandes séances ; le catalogue paraît à l'avance.
+export function lotsDeLaSeance(marche: EtatDuMarche, jour: number, monde: Monde): LotSurPied[] {
+  const { mois_des_grandes, publication_jours } = monde.valeurs.seances;
+  const grande = mois_des_grandes.includes(positionDansLAnnee(jour).mois);
+  return marche.lots.filter((lot) => {
+    const publie = lot.enVenteDepuis !== null && jour - lot.enVenteDepuis >= publication_jours;
+    return lot.enSeance && publie && (grande || monde.unites[lot.unite].proprietaire.archetype !== 'publique');
+  });
+}
+
+export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
+  const fenetre = () => lireNombre(p, 'fenetre_indice');
+
+  // Le bois est prélevé en forêt et le chantier s'ouvre dès la vente conclue. L'offre
+  // porte sur le lot entier : le prix ne change pas si le volume vrai diffère de l'annonce.
+  function conclure(etat: EtatDuMarche, id: number, acheteur: string, prix: Centimes, contexte: ContexteDePas): EtatDuMarche {
+    const lot = etat.lots.find((l) => l.id === id);
+    if (lot === undefined) throw new RangeError(`lot ${id} absent du marché`);
+    const { unites } = contexte.lire<EtatDeLaForet>('croissance');
+    const presents = unites[lot.unite].peuplement.volumeParClasse;
+    // Entre la mise en vente et la vente, la forêt a poussé ou perdu des arbres.
+    const prelevement = lot.prelevement.map((v, classe) => (lot.repartDeZero ? presents[classe] : Math.min(v, presents[classe])));
+    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero });
+    const composants = composer(prelevement, unites[lot.unite].essences, monde().unites[lot.unite].surfaceM2, monde());
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3 } });
+    payerPlusTard(contexte, valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'bois_rond', 'delai_paiement_jours'), { de: acheteur, vers: lot.vendeur, montant: prix });
+    const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
+    return {
+      ...etat,
+      lots: etat.lots.filter((l) => l.id !== id),
+      ventes: [...etat.ventes, { jour: contexte.jourDeJeu, lot: id, vendeur: lot.vendeur, acheteur, prix }],
+      cotations: [...etat.cotations, ...cotations],
+      prochaineCotation: etat.prochaineCotation + cotations.length,
+    };
+  }
+
+  // Un lot mêle souvent plusieurs essences : son prix se partage entre elles selon leur
+  // valeur estimée, pour que chacune garde son indice (D-0207 M1, par produit fin).
+  function coter(etat: EtatDuMarche, lot: LotSurPied, acheteur: string, prix: Centimes, jour: number): Cotation[] {
+    const estimation = estimer(lot, etat.indices, monde());
+    if (estimation === 0) return [];
+    const rangs = acheteurs(monde());
+    return lot.composants.flatMap((c, i): Cotation[] => {
+      const scie = monde().essences[c.essence].scie;
+      if (c.usage !== 'sciage' || scie === undefined) return [];
+      return [{
+        id: etat.prochaineCotation + i,
+        produit: scie.prixSurPied,
+        region: monde().region,
+        jour,
+        prixUnitaireCentimes: Math.round((etat.indices[scie.prixSurPied] * prix) / estimation),
+        volumeM3: c.volume,
+        vendeur: rangs.length + lot.unite,
+        acheteur: rangs.indexOf(acheteur),
+      }];
+    });
+  }
+
+  function tenirLaSeance(etat: EtatDuMarche, contexte: ContexteDePas): EtatDuMarche {
+    const catalogue = lotsDeLaSeance(etat, contexte.jourDeJeu, monde());
+    // D-0184 : le prix de retrait caché est la limite du vendeur, son estimation.
+    const lots = catalogue.map((lot) => ({ id: lot.id, vendeur: lot.unite, prixRetraitCentimes: estimer(lot, etat.indices, monde()) }));
+    const { attributions, invendus } = depouiller(lots, etat.offres, [], tirage(contexte));
+    const rangs = acheteurs(monde());
+    let suivant: EtatDuMarche = { ...etat, offres: [] };
+    for (const a of attributions) suivant = conclure(suivant, a.lot, rangs[a.acheteur], a.prixCentimes, contexte);
+    return { ...suivant, lots: suivant.lots.map((l) => (invendus.includes(l.id) ? { ...l, enGreAGre: true } : l)) };
+  }
+
+  function mettreAJourLesIndices(etat: EtatDuMarche, jour: number): EtatDuMarche {
+    const cotations = etat.cotations.filter((c) => c.jour > jour - fenetre());
+    const ecart = lireNombre(p, 'ecart_aberrant');
+    const indices = Object.fromEntries(
+      Object.entries(etat.indices).map(([produit, precedent]) => [produit, indice(cotations, produit, monde().region, jour, fenetre(), precedent, ecart)]),
+    );
+    return { ...etat, cotations, indices, ventes: etat.ventes.filter((v) => v.jour > jour - fenetre()) };
+  }
+
+  function executer(etat: EtatDuMarche, ordre: OrdreDuMarche, contexte: ContexteDePas): EtatDuMarche {
+    switch (ordre.type) {
+      case 'creer_lot':
+        return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, { ...ordre.lot, id: etat.prochainLot, enVenteDepuis: null }] };
+      case 'ouvrir_a_la_vente':
+        return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, enVenteDepuis: contexte.jourDeJeu } : l)) };
+      case 'retirer':
+        return { ...etat, lots: etat.lots.filter((l) => l.id !== ordre.lot) };
+      case 'offrir':
+        return { ...etat, offres: [...etat.offres, ordre.offre] };
+      case 'conclure':
+        return conclure(etat, ordre.lot, ordre.acheteur, ordre.prix, contexte);
+    }
+  }
+
+  return {
+    nom: 'marche',
+    rythme: 'jour',
+    etape: 'marche',
+    etatInitial: (): EtatDuMarche => ({
+      prochainLot: 1,
+      prochaineCotation: 1,
+      lots: [],
+      offres: [],
+      indices: Object.fromEntries(Object.entries(lireTable(p, 'prix_reference_sur_pied')).map(([produit, euros]) => [produit, depuisEuros(euros)])),
+      cotations: [],
+      ventes: [],
+    }),
+    agir(etat, contexte) {
+      const { jourDeJeu } = contexte;
+      const apresLaSeance = estJourDeSeance(jourDeJeu, monde(), p) ? tenirLaSeance(etat as EtatDuMarche, contexte) : (etat as EtatDuMarche);
+      return estPremierJourDuMois(jourDeJeu) ? mettreAJourLesIndices(apresLaSeance, jourDeJeu) : apresLaSeance;
+    },
+    executerOrdre: (etat, ordre: Ordre, contexte) => executer(etat as EtatDuMarche, ordre as unknown as OrdreDuMarche, contexte),
+  };
+}

@@ -29,7 +29,8 @@ export interface EtatDeDepart {
   // Relevés IGN bruts (D-0230, D-0079) ; null = pas de trace d'engorgement. Les seuils
   // sont dans geographie/station.ts (D-0284 P3 et P4).
   sol: { profondeurDm: number; gleyDm: number | null; pseudogleyDm: number | null };
-  terrain: { portance: number; asperite: number };
+  // penteMinPct : bas de la classe de pente de débusquage (0, 15, 30, 45, 60 ou 100 %).
+  terrain: { portance: number; asperite: number; penteMinPct?: number };
 }
 
 export interface PaquetDeBassin {
@@ -40,10 +41,13 @@ export interface PaquetDeBassin {
     noeuds: { id: string; x: number; y: number }[];
     troncons: { de: string; a: string; type: string; longueurM: number; tonnageMax: number | null; barriereDeDegel: boolean }[];
     placesDeDepot: string[];
+    // Nœuds où s'installent les usines du bassin (scieries d'abord, D-0281 points 6 et 7).
+    usines?: string[];
   };
   cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
-  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string; depart?: EtatDeDepart }[];
-  acteurs: { id: string; nom: string }[];
+  unites: { id: string; parcelles: { parcelle: string; surfaceM2: number }[]; type: string; propriete?: string; placeDeDepot?: string; depart?: EtatDeDepart }[];
+  // archetype : A1 à A4 en forêt privée (D-0080), absent en forêt publique.
+  acteurs: { id: string; nom: string; archetype?: string }[];
 }
 
 const NOM_DU_MANIFESTE = 'bassin.json (manifeste)';

@@ -93,8 +93,39 @@ function peuplementDeDepart(depart: EtatDeDepart, loi: LoisDePeuplement): UniteF
 
 // ---------------------------------------------------------------- module
 
-export function creerCroissance(depart: EtatDeLaForet): ModuleDuNoyau {
-  return { nom: 'croissance', rythme: 'mois', etatInitial: () => depart, agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte) };
+export function creerCroissance(depart: () => EtatDeLaForet): ModuleDuNoyau {
+  return {
+    nom: 'croissance',
+    rythme: 'mois',
+    etatInitial: depart,
+    agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte),
+    executerOrdre: (etat, ordre) => prelever(etat as EtatDeLaForet, ordre as unknown as OrdreDePrelever),
+  };
+}
+
+// U-0054 : une coupe prélève sur l'état du dernier pas mensuel. Seul ce module touche à la forêt.
+export interface OrdreDePrelever {
+  type: 'prelever';
+  unite: number; // rang de l'unité dans la forêt
+  prelevement: VolumeParHa[];
+  // Coupe finale ou coupe de taillis : le peuplement repart de l'âge zéro.
+  repartDeZero: boolean;
+}
+
+function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever): EtatDeLaForet {
+  const unites = [...foret.unites];
+  const unite = unites[ordre.unite];
+  unites[ordre.unite] = { ...unite, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  return { ...foret, unites };
+}
+
+function apresLaCoupe(peuplement: UniteForestiere['peuplement'], ordre: OrdreDePrelever): UniteForestiere['peuplement'] {
+  const volumeParClasse = peuplement.volumeParClasse.map((volume, classe) => volume - ordre.prelevement[classe]);
+  if (volumeParClasse.some((v) => v < 0)) throw new RangeError(`unité ${ordre.unite} : prélèvement supérieur au volume sur pied`);
+  if (peuplement.traitement === 'irregulier' || !ordre.repartDeZero) return { ...peuplement, volumeParClasse };
+  // Le volume de départ était celui du peuplement coupé : le suivant n'en hérite pas.
+  const { volumeDeDepart: _coupe, ...reste } = peuplement;
+  return { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse };
 }
 
 function pasDuMois(foret: EtatDeLaForet, contexte: ContexteDePas): EtatDeLaForet {
