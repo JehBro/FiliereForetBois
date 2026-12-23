@@ -548,6 +548,15 @@ export interface ModuleRecolte {
   manquesDeLEquipe(type: TypeDEquipe, disponible: Partial<Record<MembreDEquipe, number>>): Partial<Record<MembreDEquipe, number>>;
   /** Volume abattu par mois : `capacite_chantiers_mois` si l'équipe est complète, 0 sinon. */
   capaciteMensuelle(type: TypeDEquipe, disponible: Partial<Record<MembreDEquipe, number>>): number;
+  // D-0288 P7, P9
+  /** P7 : bois d'industrie et d'énergie sous 20 cm (résineux) ou 30 cm (feuillus), taillis et essences non sciées ; sinon sciage. */
+  destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): 'sciage' | 'industrie_energie';
+  /** P7 : prix du bois d'industrie bord de route, € par tonne (41,7). */
+  prixBoisIndustrieParTonne(): number;
+  /** P9 : câble au-delà de 30 % de pente. */
+  cableNecessaire(pentePct: number): boolean;
+  /** P9 : desserte selon l'exploitabilité : route empierrée (facile), piste (moyenne), aucune au-delà. */
+  desserteDeDepart(classe: 'facile' | 'moyenne' | 'difficile' | 'tres_difficile'): 'route_empierree' | 'piste' | 'aucune';
 }
 
 export type TypeDEquipe = 'mecanisee' | 'manuelle' | 'cable' | 'cheval';

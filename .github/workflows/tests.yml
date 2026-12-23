@@ -81,7 +81,8 @@ jobs:
         working-directory: tests/partie-assemblee
       - run: npm run verifier-types
         working-directory: tests/partie-assemblee
-      - run: node ci/verifier-rouges-attendus.mjs tests/partie-assemblee tests/partie-assemblee/rouges-attendus.txt
+      - run: npm test
+        working-directory: tests/partie-assemblee
 
   tests-du-registre-carte-bassin:
     runs-on: ubuntu-latest

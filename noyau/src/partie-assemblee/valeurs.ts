@@ -1,8 +1,7 @@
 // Valeurs que seule la partie complète lit.
 //
-// Celles de `ValeursAttendues` sont demandées par la remontée R-21 : le registre ne les
-// donne pas encore. Elles sont lues par leur nom ; tant qu'elles manquent au fichier de
-// paramètres, une partie complète refuse de démarrer. Aucune n'a de valeur par défaut.
+// Décidées par D-0288 et lues par leur nom dans le fichier de paramètres. Aucune n'a de
+// valeur par défaut : s'il en manque une, la partie refuse de démarrer.
 
 import { depuisEuros, type Centimes } from '../argent/argent';
 import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
@@ -12,7 +11,7 @@ export type TailleDeLigne = 'grande_canter' | 'moyenne' | 'petite_ruban';
 export type Archetype = 'A1' | 'A2' | 'A3' | 'A4' | 'publique';
 export type QualiteSciable = Exclude<ClasseQualite, 'rebut'>;
 
-// À quoi sert une essence de l'inventaire (R-21, point 6).
+// À quoi sert une essence de l'inventaire (D-0288 P6).
 export interface CorrespondanceDEssence {
   // Clé de prix_reference_sur_pied ; null : pas de cote, le bois part en industrie.
   prix_sur_pied: string | null;
@@ -25,31 +24,17 @@ export interface CorrespondanceDEssence {
   densite_verte: string;
 }
 
-export interface CalendrierDesSeances {
-  mois_des_grandes: number[];
-  // 0 = lundi ; la séance du mois tombe le premier de ces jours.
-  jour_de_la_semaine: number;
-  // D-0144 : le catalogue paraît avant la séance.
-  publication_jours: number;
-}
-
-export interface ValeursAttendues {
+export interface ValeursDeLaPartie {
   coutTransformationM3: Record<TailleDeLigne, Centimes>;
   correspondance: Record<string, CorrespondanceDEssence>;
   diametreExploitabiliteCm: Record<string, number>;
   ageCoupeTaillisAnnees: number;
   // A3, A4 et forêts publiques : part des unités coupées en 5 ans.
   rythmeCoupeUnites: Record<string, number>;
-  // Part des lots mis en séance, par archétype.
-  partEnSeance: Record<string, number>;
-  seances: CalendrierDesSeances;
-  diametreMinSciageCm: Record<'feuillus' | 'resineux', number>;
-  prixBoisIndustrieT: Centimes;
   margeEquipes: number;
-  penteCablePct: number;
 }
 
-export function lireValeursAttendues(p: Parametres): ValeursAttendues {
+export function lireValeursDeLaPartie(p: Parametres): ValeursDeLaPartie {
   const couts = lireTable(p, 'cout_transformation_m3');
   const cout = (ligne: TailleDeLigne) => depuisEuros(valeurDeLaTable(couts, ligne, 'cout_transformation_m3'));
   return {
@@ -58,11 +43,6 @@ export function lireValeursAttendues(p: Parametres): ValeursAttendues {
     diametreExploitabiliteCm: lireTable(p, 'diametre_exploitabilite_cm'),
     ageCoupeTaillisAnnees: lireNombre(p, 'age_coupe_taillis_ans'),
     rythmeCoupeUnites: lireTable(p, 'rythme_coupe_unites_5_ans'),
-    partEnSeance: lireTable(p, 'part_vente_en_seance'),
-    seances: lireValeur(p, 'calendrier_seances') as CalendrierDesSeances,
-    diametreMinSciageCm: lireValeur(p, 'diametre_min_sciage_cm') as ValeursAttendues['diametreMinSciageCm'],
-    prixBoisIndustrieT: depuisEuros(lireNombre(p, 'prix_bois_industrie_t')),
     margeEquipes: lireNombre(p, 'marge_equipes_etf'),
-    penteCablePct: lireNombre(p, 'pente_cable_pct'),
   };
 }

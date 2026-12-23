@@ -172,6 +172,15 @@ export interface ModuleCroissance {
   tauxDeMortaliteDeLAnnee(tauxDuType: number, zParcelle: number, zRegion: number, p: { cvMortalite: number; sensibMortaliteSecheresse: number }): number;
   /** D-0287 P1 : dans une année, la parcelle perd la plus forte des deux mortalités (de fond, au plafond), pas leur somme. [CONTRAT PROPOSÉ] forme. */
   mortaliteRetenueDeLAnnee(mortaliteDeFondM3Ha: number, mortaliteAuPlafondM3Ha: number): number;
+  // D-0288 P2, P3
+  /** Diamètre moyen pondéré par le volume : Σ(centre de classe × volume) / Σ volume. Classes de 10 cm, centre = borne basse + 5. [CONTRAT PROPOSÉ] */
+  diametreMoyenPondere(volumesParClasse: { borneBasseCm: number; volumeM3: number }[]): number;
+  /** P2 : une unité régulière est exploitable quand ce diamètre atteint `diametre_exploitabilite_cm` de son essence ; le propriétaire décide ensuite. */
+  exploitable(diametreMoyenCm: number, diametreDExploitabiliteCm: number): boolean;
+  /** P2 : un taillis se coupe à `age_coupe_taillis_ans` (30). */
+  taillisACouper(ageAnnees: number, ageDeCoupe: number): boolean;
+  /** P3 : coût de plantation après coupe finale (€/ha) : pin maritime 2 200, autres résineux 5 000, peuplier 5 200, feuillus 0 (régénération naturelle). */
+  coutDePlantationHa(groupe: 'pin_maritime' | 'autres_resineux' | 'peuplier' | 'feuillus'): number;
 }
 
 /** Bois mort d'une parcelle, en deux stocks (R03-12, D-0227 F2). */

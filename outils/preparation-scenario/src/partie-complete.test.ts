@@ -1,19 +1,19 @@
 // Une année complète sur un petit bassin : forêt, coupes, ventes, chantiers, camions,
 // scieries et argent ensemble.
 //
-// Tests du développeur. Les valeurs non décidées (R-21) et privées viennent de
-// bassin-d-essai.ts : ils prouvent que les modules s'enchaînent sans rien perdre, pas que
+// Tests du développeur : les modules s'enchaînent sans rien perdre. Ils ne disent pas que
 // les chiffres du jeu sont justes. Le lot officiel est tests/partie-assemblee.
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { avancer, avancerUneTranche, empreinte } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
-import { bassinDEssai, parametresDEssai } from './bassin-d-essai';
+import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
 const UN_AN = 365;
-const P = parametresDEssai(PARAMETRES_DU_JEU);
+const P = parametresComplets(PARAMETRES_DU_JEU);
 const bassin = (() => {
   let construit: ReturnType<typeof bassinDEssai> | undefined;
   return () => (construit ??= bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 10_000));
@@ -62,8 +62,18 @@ describe('une année complète', () => {
   });
 });
 
-it('sans les valeurs de R-21, la partie refuse de démarrer au lieu d\'en inventer', () => {
+it('sur quatre ans, un industriel ne reçoit jamais de grumes et le bois reste compté', () => {
+  // Des arbres grossissent entre la mise en vente et la vente : le lot change alors d'usage.
+  const region = assemblerLaPartie(() => bassinDEssai(PARAMETRES_DU_JEU, 'auvergne_rhone_alpes', 10_000), P);
+  const etat = avancer(region.modules(), region.nouvellePartie(42), [], 4 * UN_AN, P).etat;
+  const { lots } = etat.modules.stocks as EtatDesStocks;
+  expect(lots.every((l) => l.proprietaire.startsWith('scierie-'))).toBe(true);
+  const b = region.bilanMatiere(etat);
+  expect(b.stockInitial + b.abattu).toBe(b.enStock + b.consomme + b.perdu);
+}, 60_000);
+
+it('sans les valeurs privées, la partie refuse de démarrer au lieu d\'en inventer', () => {
   const { modules, nouvellePartie } = assemblerLaPartie(bassin, PARAMETRES_DU_JEU);
   expect(modules().length).toBeGreaterThan(0);
-  expect(() => nouvellePartie(42)).toThrow(/cout_transformation_m3/);
+  expect(() => nouvellePartie(42)).toThrow(/catalogue_lignes/);
 });

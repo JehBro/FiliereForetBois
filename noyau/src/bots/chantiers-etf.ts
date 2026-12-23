@@ -39,3 +39,11 @@ export function passeParLaFile(possedeSesMachines: boolean): boolean {
 export function renfortsPresents(fileEnMois: number, seuilMois: number, joursDepuisLeDepassement: number, delaiJours: number): boolean {
   return fileEnMois > seuilMois && joursDepuisLeDepassement >= delaiJours;
 }
+
+// D-0288 P8 : une équipe par ETF, puis une de plus à tour de rôle jusqu'à couvrir la récolte
+// de référence et sa marge.
+export function equipesDeDepart(nombreDETF: number, capaciteParEquipeM3: number, recolteDeReferenceM3: number, marge: number): number[] {
+  if (!(nombreDETF > 0) || !(capaciteParEquipeM3 > 0)) throw new RangeError('il faut au moins un ETF et une capacité positive');
+  const voulues = Math.max(nombreDETF, Math.ceil((recolteDeReferenceM3 * (1 + marge)) / capaciteParEquipeM3));
+  return Array.from({ length: nombreDETF }, (_, rang) => Math.floor(voulues / nombreDETF) + (rang < voulues % nombreDETF ? 1 : 0));
+}

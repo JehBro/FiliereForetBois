@@ -6,6 +6,7 @@
 import type { ModuleAleas, ModuleBoisMort, ModuleClimat, ModuleCroissance, ModuleGrandeurs, ParametresAleas } from './contrat';
 import * as climat from '../../../noyau/src/foret/climat';
 import * as croissance from '../../../noyau/src/foret/croissance';
+import * as coupeFinale from '../../../noyau/src/foret/coupe-finale';
 import * as eclaircie from '../../../noyau/src/foret/eclaircie';
 import * as grandeurs from '../../../noyau/src/foret/grandeurs';
 import * as jardinage from '../../../noyau/src/foret/jardinage';
@@ -17,7 +18,12 @@ import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Climat: ModuleClimat = climat;
 
-export const Croissance: ModuleCroissance = { ...croissance, ...eclaircie, ...jardinage, ...transition };
+export const Croissance: ModuleCroissance = { ...croissance, ...eclaircie, ...jardinage, ...transition,
+  diametreMoyenPondere: (classes) => coupeFinale.diametreMoyen(classes.map((c) => ({ diametreCm: coupeFinale.centreDeLaClasseCm(c.borneBasseCm), volume: c.volumeM3 }))),
+  exploitable: coupeFinale.exploitable,
+  taillisACouper: coupeFinale.taillisACouper,
+  ...coupeFinale.creerPlantation(PARAMETRES_DU_JEU),
+};
 
 export const BoisMortModule: ModuleBoisMort = boisMort;
 

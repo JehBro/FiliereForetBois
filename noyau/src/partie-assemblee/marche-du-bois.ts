@@ -11,9 +11,9 @@ import type { Volume, VolumeParHa } from '../foret/grandeurs';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { composer, estimer, type Composant } from './coupes';
+import { composer, coutDeRenouvellement, estimer, type Composant } from './coupes';
 import type { Monde } from './monde';
-import { payerPlusTard, prelever, tirage } from './ordres';
+import { EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
 export interface LotSurPied {
   id: number;
@@ -62,18 +62,15 @@ export function acheteurs(monde: Monde): string[] {
 }
 
 export function estJourDeSeance(jour: number, monde: Monde, p: Parametres): boolean {
-  const { jourDuMois } = positionDansLAnnee(jour);
-  const premiereSemaine = jourDuMois <= 7; // constante : jours d'une semaine
-  return premiereSemaine && jourDeLaSemaine(jour, p) === monde.valeurs.seances.jour_de_la_semaine;
+  return monde.ventes.estLeJourDeLaSeance(positionDansLAnnee(jour).jourDuMois, jourDeLaSemaine(jour, p));
 }
 
 // Les lots publics ne passent qu'aux grandes séances ; le catalogue paraît à l'avance.
 export function lotsDeLaSeance(marche: EtatDuMarche, jour: number, monde: Monde): LotSurPied[] {
-  const { mois_des_grandes, publication_jours } = monde.valeurs.seances;
-  const grande = mois_des_grandes.includes(positionDansLAnnee(jour).mois);
+  const publicAdmis = monde.ventes.lotPublicAdmis(positionDansLAnnee(jour).mois);
   return marche.lots.filter((lot) => {
-    const publie = lot.enVenteDepuis !== null && jour - lot.enVenteDepuis >= publication_jours;
-    return lot.enSeance && publie && (grande || monde.unites[lot.unite].proprietaire.archetype !== 'publique');
+    const publie = lot.enVenteDepuis !== null && jour - lot.enVenteDepuis >= monde.ventes.joursDePublication;
+    return lot.enSeance && publie && (publicAdmis || monde.unites[lot.unite].proprietaire.archetype !== 'publique');
   });
 }
 
@@ -90,9 +87,14 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     // Entre la mise en vente et la vente, la forêt a poussé ou perdu des arbres.
     const prelevement = lot.prelevement.map((v, classe) => (lot.repartDeZero ? presents[classe] : Math.min(v, presents[classe])));
     prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero });
-    const composants = composer(prelevement, unites[lot.unite].essences, monde().unites[lot.unite].surfaceM2, monde());
+    // Des arbres ont pu grossir depuis la mise en vente : un industriel ne scie pas pour autant.
+    const pourLIndustrie = monde().industriels.includes(acheteur);
+    const composants = composer(prelevement, unites[lot.unite], monde()).map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
     contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3 } });
-    payerPlusTard(contexte, valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'bois_rond', 'delai_paiement_jours'), { de: acheteur, vers: lot.vendeur, montant: prix });
+    const delai = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'bois_rond', 'delai_paiement_jours');
+    payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant: prix });
+    // Le propriétaire paie sa plantation quand il touche le prix de la coupe.
+    if (lot.repartDeZero) payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()) });
     const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
     return {
       ...etat,
