@@ -11,6 +11,7 @@ import type {
   ModuleComptesDuBot,
   ModuleDecider,
   ModuleCoupes,
+  ModuleDepartDuBassin,
   ModuleDeparts,
   ModuleGreAGreBot,
   ModuleJoueursScriptes,
@@ -44,6 +45,7 @@ import * as departs from '../../../noyau/src/bots/departs';
 import * as marcheDesForets from '../../../noyau/src/bots/marche-des-forets';
 import * as reinvestissement from '../../../noyau/src/bots/reinvestissement';
 import * as plateforme from '../../../noyau/src/bots/plateforme';
+import { creerDepartDuBassin } from '../../../noyau/src/bots/depart-du-bassin';
 import * as chantiersETF from '../../../noyau/src/bots/chantiers-etf';
 
 export const Moule: ModuleMoule = moule;
@@ -68,3 +70,4 @@ export const MarcheDesForetsBot: ModuleMarcheDesForetsBot = marcheDesForets;
 export const Reinvestissement: ModuleReinvestissement = reinvestissement;
 export const Plateforme: ModulePlateforme = plateforme;
 export const ChantiersETF: ModuleChantiersETF = chantiersETF;
+export const DepartDuBassin: ModuleDepartDuBassin = creerDepartDuBassin(PARAMETRES_DU_JEU);

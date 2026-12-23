@@ -1,16 +1,18 @@
-/* Charte visuelle (D-0275) : tons naturels doux, fond clair, pas de mode sombre.
+/* Charte visuelle (D-0275) : fond blanc (choix du fondateur, 2026-12-23),
+   la couleur vient de la carte et des paysages ; pas de mode sombre.
    Les contrastes de ces couleurs sont vérifiés par src/dessin/contraste.test.ts. */
 :root {
-  --fond: #edf1e6;
-  --surface: #fbfcf8;
-  --encre: #1d2a22;
-  --encre-douce: #4a5a4f;
+  --fond: #ffffff;
+  --surface: #ffffff;
+  --encre: #20262a;
+  --encre-douce: #4d5659;
   --foret: #2c5a3c;
   --foret-sombre: #1f4430;
   --sur-foret: #ffffff;
-  --contour: #7a8a7c;
+  --contour: #7c847e;
   --refus: #a33f00;
-  --lointain: #cfdbc6;
+  --lointain: #c9d6d6;
+  --ciel: #dfe8ee;
   --sol: #a9c09b;
   --arbres: #4d7a55;
   --arrondi: 0.5rem;
