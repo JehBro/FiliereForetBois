@@ -6,34 +6,45 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-17 : dernières valeurs du bassin par région
-Où : D-0197 C5, C8, D-0280, D-0281 ; `outils/preparation-scenario/src/region.ts` (`ReglagesProposes`) ; lot T9.
-Constat : le générateur tourne pour les six régions à 100 000 ha de forêt avec les valeurs du fichier v2026-12-23.13. Trois valeurs manquent encore :
-1. Le nombre de villes par bassin, et le partage des 70 % « villes et zones d'activité » entre les deux (D-0281 point 2 les donne ensemble). Le nombre de villes fixe aussi le nombre de forêts communales, donc la taille de chacune, et la distance aux clients.
-2. Les routes forestières en colline : D-0197 C5 donne la plaine (10 à 15 m/ha) et la montagne (30 à 40 m/ha), rien entre les deux.
-3. Les pistes en colline et en montagne : D-0197 C5 ne donne que la plaine (10 m/ha).
-Ce qui est bloqué : le bassin définitif de chaque région, donc la partie assemblée (T9). Le reste de l'outil avance avec des valeurs de mesure, jamais livrées dans un bassin du jeu.
-Options vues :
-- a) Valeurs simples, « sans source » : une ville pour 25 000 ha de territoire (10 à 14 villes par bassin), 70 % de villes et 30 % de zones d'activité ; 20 à 30 m/ha de routes en colline, entre la plaine et la montagne ; 10 m/ha de pistes partout.
-- b) Chercher une source : communes et surfaces bâties de l'INSEE ou de l'IGN pour 1, l'inventaire forestier pour 2 et 3 (distance de débardage par placette). Plus juste, mais plus long.
-Recommandation du développeur, non décidée : a) pour démarrer T9, puis b) si les bassins paraissent peu crédibles à la carte.
+### Remontée R-19 : valeurs qui manquent pour faire tourner une année complète (T9)
+Où : D-0284 P1 et P2, D-0227 F1, D-0184 (I-0061 §16), D-0042, U-0059 ; fichier v2026-12-23.15 ; lot T9 (`tests/partie-assemblee`).
+Constat : le bassin et l'état de départ sont décidés et construits. En préparant l'assemblage, six manques apparaissent :
+1. **Exposants de fertilité.** D-0284 P2 attend la mesure. La voici (`extraire-etats-ign.mjs`, pente de ln accroissement sur ln indice) :
 
-### Remontée R-18 : ce qui manque pour lancer une partie sur l'état de départ réel
-Où : D-0042, D-0124, D-0176 (I-0036 §3), D-0188, D-0230 T3, D-0079 (I-0015) ; `outils/preparation-scenario/src/etat-de-depart.ts` ; lot T9.
-Constat : l'état de départ de chaque unité se tire maintenant dans les lois IGN de son type et de sa région (âge, volume, diamètres, essences, hauteur, sol, terrain). Quatre points bloquent son usage dans une partie :
-1. **Le plafond du volume sur pied tue une partie de la forêt le premier mois.** Le plafond (courbe × `facteur_densite_max`, D-0124) est calé sur le quartile supérieur des placettes : environ un quart des peuplements réels est donc au-dessus par construction. Mesuré sur 4 000 tirages par type et par région : 22 à 32 % des unités régulières dépassent, et 10 à 14 % du bois du bassin mourrait au premier pas mensuel. Pour un bassin de 100 000 ha, c'est de l'ordre de 1,5 à 3,3 millions de m³, contre une récolte d'environ 100 000 à 360 000 m³ par an.
-2. **La fertilité n'a pas de formule.** I-0036 décide l'indice (hauteur dominante à âge donné, 1 = médiane du type), pas sa conversion en multiplicateur de croissance. Mesuré sur 33 700 placettes : l'accroissement en volume varie comme l'indice à la puissance 1,1 à 2,4 selon le type (1,6 à 1,9 pour les futaies régulières), avec une forte dispersion (l'indice explique 21 à 47 % des écarts).
-3. **Le facteur sol de la tempête n'a pas de seuil.** D-0230 cite les relevés IGN PROF2, PGLEY et PPSEUDO, sans dire à partir de quelle profondeur un sol est « superficiel » ou « engorgé ».
-4. **La classe d'exploitabilité n'a pas de seuils** (I-0015 : facile, moyenne, difficile, très difficile, depuis la distance de débardage, la pente, la portance, l'aspérité et l'itinéraire).
-Ce qui est bloqué : la partie assemblée (T9) pour 1 et 2 ; la tempête sur un vrai bassin pour 3 ; le coût et le mode d'exploitation par unité pour 4.
+| Type | Exposant | Placettes | Part des écarts expliquée |
+|---|---|---|---|
+| 1 Chênes réguliers | 1,86 | 5 981 | 43 % |
+| 2 Autres feuillus réguliers | 1,59 | 15 937 | 31 % |
+| 3 Feuillus irréguliers | 1,28 | 4 116 | 20 % |
+| 4 Résineux plantation | 1,62 | 935 | 29 % |
+| 5 Résineux montagne réguliers | 1,86 | 4 291 | 47 % |
+| 5 Résineux montagne irréguliers | 0,91 | 1 899 | 17 % |
+| 6 Taillis | 2,36 | 475 | 29 % |
+| 7 Peupleraie | non mesurable | trop peu | |
+
+   Les deux types irréguliers diffèrent des valeurs données dans R-18 (1,56 et 1,06) : la mesure compare maintenant les placettes par tranche de 50 m³/ha, comme `taux_accroissement_annuel`, et non plus de 100. La fourchette « 1,1 à 2,4 » de D-0284 devient 0,9 à 2,4. La peupleraie n'a pas de valeur.
+2. **Densité et fertilité.** D-0284 P1 donne à chaque unité son plafond, mais ne dit pas si le facteur de densité (D-0199) se lit sur ce plafond ou sur celui du type. Avec le plafond de l'unité, le test du registre « une fertilité de 1,2 donne un accroissement 1,2 fois plus grand » échoue (1,14). Le code garde donc le plafond du type pour la densité, et le plafond de l'unité pour la mortalité seule.
+3. **Effet année par région.** `ecart_effet_annee` est donné par grande région écologique de l'IGN (A à J), le jeu a six régions administratives. Moyenne pondérée par les placettes en forêt (feuillus / résineux) : Bourgogne-Franche-Comté 0,097 / 0,091 ; Grand Est 0,097 / 0,095 ; Nouvelle-Aquitaine 0,080 / 0,092 ; Auvergne-Rhône-Alpes 0,075 / 0,072 ; Occitanie 0,066 / 0,073 ; Centre-Val de Loire 0,094 / 0,080. `sensibilite_climat` n'a pas de valeur pour le pin maritime (SP-03 dit 0,10), le peuplier, le frêne, le charme, le pin laricio, le mélèze et les « autres ».
+4. **Règles des bots.** Le tableau d'I-0061 §16 est retenu par D-0184, mais ses valeurs ne sont pas dans le fichier : `ecart_espoir`, `marge_cible`, `remise_max_*`, `jours_stock_cible`, `file_cible`, `seuil_initiative`, `taux_5_ans`, `taux_actualisation`, etc., une quarantaine de noms. De même pour quatre valeurs de D-0224 (`urgence_mutation`, `delai_vente_mutation`, `taux_rendement_cible_A4`, `taux_actualisation`). Les coefficients `k_mur`, `k_jeune`, `k_besoin`, `k_psg` et `sensibilite_prix_coupe`, qui font couper les propriétaires, n'ont aucun chiffre : le tableau dit « calés ».
+5. **Stocks et argent de départ.** D-0042 et U-0059 font des stocks initiaux un paramètre, sans valeur : bord de route, parcs des scieries, dépôts. La trésorerie de départ des bots n'est donnée nulle part (seul le plancher l'est, 3 mois de charges).
+6. **Taille des scieries bots.** Le fichier donne leur nombre et la production de sciages de la région, pas la répartition entre petite, moyenne et grande ligne.
+Ce qui est bloqué : T9, donc le banc B2 complet, les parties réelles de B3 et B4, et la suite du chemin critique. Le plafond et la conversion de fertilité sont construits, avec l'exposant donné par l'appelant.
 Options vues :
-- Point 1. a) Plafond propre à l'unité, multiplié par sa fertilité, et au moins égal à son volume de départ : une belle forêt reste belle et meurt peu à peu par la mortalité de fond. b) L'excédent meurt sur plusieurs années au lieu d'un mois : le plafond reste commun, mais les plus beaux peuplements fondent lentement. c) Rogner le volume au tirage : simple, mais on perd les forêts denses que l'inventaire observe.
-- Point 2. a) Multiplicateur = indice à la puissance mesurée pour le type. b) Multiplicateur = indice : plus simple, écarts de croissance plus faibles que dans l’inventaire.
-- Point 3. a) Superficiel sous 35 cm, engorgé si une trace apparaît avant 50 cm (sans source). b) Chercher une source pédologique.
-- Point 4. a) Seuils sans source, à régler ensuite. b) Reprendre la définition de l'IGN, si elle est lisible.
-Recommandation du développeur, non décidée : 1a, parce que c'est la seule option qui garde l'état réel voulu par D-0042 ; 2a, parce que la valeur vient de l'inventaire ; 3b et 4b, avec a) en attendant.
+- Point 1. a) Entrer ces exposants, et pour la peupleraie celui des résineux de plantation (1,62, l'autre plantation). b) Peupleraie à 1 : l'effet de la station y est plus faible.
+- Point 2. a) Garder la lecture du code : une station fertile pousse exactement selon son multiplicateur. b) Densité lue sur le plafond de l'unité : une forêt dense sur bonne station gagne aussi le bonus de densité optimale, et le test du registre est à revoir.
+- Point 3. a) Les moyennes ci-dessus. b) La région écologique dominante de chaque région.
+- Point 4. a) Entrer le tableau d'I-0061 tel quel, et des coefficients de coupe neutres (sans effet) avant le calage au banc B3 : les bots coupent au taux moyen de leur archétype. b) Caler d'abord : impossible sans partie qui tourne.
+- Point 5. a) Stock des scieries égal à `jours_stock_cible` (30 jours de consommation), réparti entre le parc, plein, et le bord de route ; dépôts vides ; trésorerie de 6 mois de charges, le double du plancher (sans source). b) Tout à zéro : les scieries s'arrêtent les premières semaines et les prix s'envolent.
+- Point 6. a) Une grande ligne au plus par bassin, puis des moyennes et des petites jusqu'à retrouver la consommation du bassin. b) Une répartition sourcée (Agreste, par taille d'entreprise).
+Recommandation du développeur, non décidée : a) partout ; 6b dès qu'une source est lisible.
 
 ## Closes
+
+### Remontée R-18 : ce qui manque pour lancer une partie sur l'état de départ réel
+Close le 2026-12-23 par D-0284 (plafond propre à l'unité, exposant de fertilité, seuils de sol, exploitabilité par points), construite dans `foret/croissance.ts` et `geographie/station.ts`. Les exposants mesurés sont transmis dans R-19.
+
+### Remontée R-17 : dernières valeurs du bassin par région
+Close le 2026-12-23 par D-0283 (une ville pour 25 000 ha, villes et zones d'activité séparées, desserte par relief), construite dans le générateur.
 
 ### Remontée R-16 : pas de courbe de production totale pour la peupleraie
 Close le 2026-12-23 par D-0282 (production totale égale à la courbe sur pied, option a), prise en compte : le fichier de paramètres porte la courbe.

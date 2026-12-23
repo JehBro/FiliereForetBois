@@ -244,7 +244,7 @@ export type BornesDArchetypes = ParametresB5['bornesArchetypes'];
 export function tolerancesDepuis(parametres: Parametres, bornesArchetypes: BornesDArchetypes): ParametresB5 {
   const t = lireTable(parametres, 'tolerances_b5');
   const lire = (cle: string) => valeurDeLaTable(t, cle, 'tolerances_b5');
-  const desserte = lireValeur(parametres, 'densite_desserte_m_ha') as Record<string, { routes: [number, number] }>;
+  const desserte = lireValeur(parametres, 'densite_desserte_m_ha') as Record<Relief, { routes: [number, number] }>;
   // Calcul en centièmes, pour tomber juste sur les bornes décidées (50 ha + 10 % = 55 ha).
   const elargissement = lire('desserte_elargissement') * POINTS_PAR_UNITE;
   const elargir = ([min, max]: number[]): Fourchette => ({
@@ -257,7 +257,11 @@ export function tolerancesDepuis(parametres: Parametres, bornesArchetypes: Borne
   return {
     ecartPartsPoints: lire('parts_points') / POINTS_PAR_UNITE,
     ecartTypesPoints: lire('types_points') / POINTS_PAR_UNITE,
-    routesForestieresMHa: { plaine: elargir(desserte.plaine.routes), montagne: elargir(desserte.montagne.routes) },
+    routesForestieresMHa: {
+      plaine: elargir(desserte.plaine.routes),
+      colline: elargir(desserte.colline.routes),
+      montagne: elargir(desserte.montagne.routes),
+    },
     haDeForetParPlaceDeDepot: elargir(lireListe(parametres, 'surface_par_place_depot_ha')),
     toleranceDecilesCadastre: lireNombre(parametres, 'tolerance_deciles_cadastre'),
     uniteHa: { min: lire('unite_min_ha'), max: lire('unite_max_ha') },

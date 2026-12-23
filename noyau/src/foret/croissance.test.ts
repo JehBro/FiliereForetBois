@@ -103,6 +103,22 @@ describe('pas mensuels : volumes entiers et refus', () => {
     for (const v of apres.volumeParClasse) expect(Number.isInteger(v)).toBe(true);
   });
 
+  it('une forêt plus dense que le plafond au départ ne fond pas : seul son accroissement meurt [D-0284 P1]', () => {
+    const volumeParClasse = [0, 0, 1_000_000, 1_500_000, 1_500_000, 1_000_000, 0];
+    const depart: EtatParcelleReguliere = { traitement: 'regulier', ageJours: 80 * 365, productionTotale: 0, volumeParClasse, fertilite: 1 };
+    const mois = { joursDuMois: 30, effetAnnee: 1 };
+    const sansPlancher = pasMensuelRegulier(depart, lois, mois);
+    expect(volumeSurPied(sansPlancher.etat)).toBeLessThan(5_000_000);
+    const avecPlancher = pasMensuelRegulier({ ...depart, volumeDeDepart: 5_000_000 }, lois, mois);
+    expect(volumeSurPied(avecPlancher.etat)).toBe(5_000_000);
+    expect(avecPlancher.mortalite).toBe(avecPlancher.etat.productionTotale);
+  });
+
+  it('un taillis coupé oublie son volume de départ : la repousse a le plafond de son âge [D-0284 P1]', () => {
+    const taillis: EtatParcelleReguliere = { traitement: 'taillis', ageJours: 30 * 365, productionTotale: 0, volumeParClasse: [900_000, 0, 0, 0, 0, 0, 0], fertilite: 1, volumeDeDepart: 900_000 };
+    expect(couperTaillisARas(taillis).etat.volumeDeDepart).toBeUndefined();
+  });
+
   it('refuse un mois de zéro jour ou un effet année négatif', () => {
     const etat: EtatParcelleReguliere = { traitement: 'regulier', ageJours: 3650, productionTotale: 0, volumeParClasse: [0, 0, 0, 0, 0, 0, 0], fertilite: 1 };
     expect(() => pasMensuelRegulier(etat, lois, { joursDuMois: 0, effetAnnee: 1 })).toThrow(RangeError);

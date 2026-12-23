@@ -24,10 +24,10 @@ export interface EtatDeDepart {
   volumeParClasse: number[];
   essences: { essence: string; dixMilliemes: number }[];
   // Hauteur rapportée à la hauteur médiane du type au même âge, en millièmes (D-0176).
-  // Sa conversion en multiplicateur de croissance est la remontée R-18.
+  // multiplicateurDeCroissance en fait le multiplicateur de croissance (D-0284 P2).
   indiceDeHauteurMilliemes: number;
   // Relevés IGN bruts (D-0230, D-0079) ; null = pas de trace d'engorgement. Les seuils
-  // « superficiel » et « engorgé » et les classes d'exploitabilité sont la remontée R-18.
+  // sont dans geographie/station.ts (D-0284 P3 et P4).
   sol: { profondeurDm: number; gleyDm: number | null; pseudogleyDm: number | null };
   terrain: { portance: number; asperite: number };
 }
