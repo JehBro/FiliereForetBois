@@ -99,8 +99,9 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres) {
 
     const marche = etat.modules.marche as EtatDuMarche;
     const exploitationM3 = Math.round(monde().recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte) * CENTIMES_PAR_EURO);
-    const lot = marche.lots.find((l) => l.unite === rang && l.enVenteDepuis !== null);
-    const chantier = (etat.modules.exploitation as EtatDeLExploitation).bois.find((b) => b.unite === rang);
+    // Une grosse coupe se vend en plusieurs lots, tous par le même canal (D-0295 P1).
+    const lots = marche.lots.filter((l) => l.unite === rang && l.enVenteDepuis !== null);
+    const chantiers = (etat.modules.exploitation as EtatDeLExploitation).bois.filter((b) => b.unite === rang);
     const qualite = (classe: ClasseQualite) =>
       essences.reduce((somme, e) => somme + (monde().essences[e.essence].qualites[classe] * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
 
@@ -123,9 +124,9 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres) {
       desserte,
       debardage: terrain === 'cable' ? 'cable' : 'tracteur',
       documentDeGestion: documentDeGestion(rang),
-      enVente: lot === undefined ? null : { volumeAnnonceM3: versM3(lot.volumeAnnonce), enSeance: lot.enSeance },
-      chantier: chantier === undefined ? null : { resteM3: versM3(volumeTotal(chantier.composants)) },
-      ventes: marche.ventes.filter((v) => v.unite === rang).map((v) => ({ jour: v.jour })),
+      enVente: lots.length === 0 ? null : { volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)), enSeance: lots[0].enSeance },
+      chantier: chantiers.length === 0 ? null : { resteM3: versM3(volumeTotal(chantiers.flatMap((c) => c.composants))) },
+      ventes: [...new Set(marche.ventes.filter((v) => v.unite === rang).map((v) => v.jour))].map((jour) => ({ jour })),
     };
   };
 }

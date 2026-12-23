@@ -1,4 +1,4 @@
-// Où et quand la forêt risque de brûler (D-0293 P5).
+// Où et quand la forêt risque de brûler (D-0293 P5, D-0295 P4).
 
 import { lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 
@@ -21,7 +21,7 @@ export function creerRisqueDeFeu(parametres: Parametres) {
   const partsBrulees = lireTable(parametres, 'part_foret_brulee_an');
   return {
     poidsMensuelDuFeu: (mois: number): number => valeurDeLaTable(poids, String(mois), 'poids_mensuel_feu'),
-    // À ne pas confondre avec la combustibilité d'un sous-bois (D-0241 R1, foret/aleas.ts).
+    // D-0295 P4 : la seule échelle ; l'état du sous-bois la multiplie (foret/aleas.ts, facteurDuSousBois).
     combustibiliteDuPeuplement: (type: TypeCombustible): number => valeurDeLaTable(combustibilites, NOM_DU_FICHIER[type], 'combustibilite_type'),
     partDeForetBruleeParAn: (region: string): number => valeurDeLaTable(partsBrulees, region, 'part_foret_brulee_an'),
   };

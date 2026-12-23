@@ -1,0 +1,134 @@
+/* V17 : l'encart des objectifs, en bas de la colonne de gauche. */
+.carte-objectifs {
+  position: relative;
+  flex: 0 0 auto;
+  /* La place du titre et du choix de couleur au-dessus. */
+  max-height: calc(100% - 15rem);
+  margin-top: auto;
+  overflow: auto;
+  padding: 0.75rem 1rem;
+}
+
+.carte-objectifs[hidden],
+.objectifs-rouvrir[hidden] {
+  display: none;
+}
+
+.objectifs-entete {
+  display: block;
+  width: 100%;
+  padding: 0 1.75rem 0 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.objectifs-entete .objectifs-rang {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.objectifs-entete svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* Déplié, la liste dit déjà quel objectif est en cours. */
+.objectifs-entete[aria-expanded='true'] strong {
+  display: none;
+}
+
+.objectifs-entete[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.objectifs-rang {
+  display: block;
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.objectifs-liste {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 0;
+  padding: 0.75rem 0 0;
+  border-top: 1px solid var(--lointain);
+  list-style: none;
+}
+
+.objectifs-liste li {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  gap: 0.5rem;
+  line-height: 1.35;
+}
+
+.objectifs-liste svg,
+.objectifs-rouvrir svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.objectif-atteint svg,
+.objectif-en_cours svg {
+  color: var(--foret);
+}
+
+.objectif-texte {
+  margin: 0;
+}
+
+.objectif-en_cours .objectif-texte {
+  font-weight: 700;
+}
+
+.objectifs-montrer,
+.objectifs-rouvrir {
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--foret);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.objectifs-rouvrir {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.objectifs-liste .aide,
+.objectifs-detail > div > .aide {
+  margin: 0.25rem 0 0;
+}
+
+.objectifs-liste .aide:empty {
+  display: none;
+}
+
+.objectifs-piste {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--lointain);
+  color: var(--encre-douce);
+  font-size: 0.875rem;
+}
+
+.objectifs-piste select {
+  padding: 0.5rem;
+  border: 1px solid var(--contour);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+  color: var(--encre);
+  font: inherit;
+  font-size: 1rem;
+}

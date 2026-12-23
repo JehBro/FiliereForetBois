@@ -10,36 +10,43 @@ export interface Objectif {
   recompenseCentimes: 0;
 }
 
-const OBJECTIFS: Record<RoleDEntree, [id: string, texte: string][]> = {
+const PARCELLE = 'la fiche d’une parcelle';
+const MARCHE = 'l’écran du marché';
+const SCIERIE = 'le panneau de la scierie';
+const EXPLOITATION = 'le panneau d’exploitation';
+const FLOTTE = 'le panneau de la flotte';
+
+// Le dernier texte est l'écran où cela se passera (inventaire des écrans, D-0262).
+const OBJECTIFS: Record<RoleDEntree, [id: string, texte: string, ecran: string | null][]> = {
   proprietaire: [
-    ['acheter_foret', 'Acheter une première forêt'],
-    ['vendre_premiere_coupe', 'Faire marteler et vendre une première coupe'],
-    ['reboiser_parcelle', 'Reboiser une parcelle coupée avec l’aide au renouvellement'],
-    ['obtenir_pefc', 'Obtenir la certification PEFC'],
+    ['acheter_foret', 'Acheter une première forêt', 'le panneau d’achat de forêt'],
+    ['vendre_premiere_coupe', 'Faire marteler et vendre une première coupe', PARCELLE],
+    ['reboiser_parcelle', 'Reboiser une parcelle coupée avec l’aide au renouvellement', PARCELLE],
+    ['obtenir_pefc', 'Obtenir la certification PEFC', null],
   ],
   scieur: [
-    ['acheter_petite_scierie', 'Acheter une petite scierie à ruban avec un emprunt'],
-    ['acheter_lot_de_grumes', 'Acheter un premier lot de grumes'],
-    ['livrer_commande', 'Livrer une première commande du carnet'],
-    ['vendre_connexes', 'Vendre ses connexes'],
+    ['acheter_petite_scierie', 'Acheter une petite scierie à ruban avec un emprunt', SCIERIE],
+    ['acheter_lot_de_grumes', 'Acheter un premier lot de grumes', MARCHE],
+    ['livrer_commande', 'Livrer une première commande du carnet', MARCHE],
+    ['vendre_connexes', 'Vendre ses connexes', SCIERIE],
   ],
   negociant: [
-    ['acheter_lot_bord_de_route', 'Acheter un lot bord de route'],
-    ['regler_consigne_de_transport', 'Régler une consigne de transport'],
-    ['revendre_avec_marge', 'Revendre avec une marge, à une scierie ou par conteneur'],
-    ['ecouler_stock', 'Écouler un stock avant qu’il se dégrade'],
+    ['acheter_lot_bord_de_route', 'Acheter un lot bord de route', MARCHE],
+    ['regler_consigne_de_transport', 'Régler une consigne de transport', 'l’écran des consignes'],
+    ['revendre_avec_marge', 'Revendre avec une marge, à une scierie ou par conteneur', MARCHE],
+    ['ecouler_stock', 'Écouler un stock avant qu’il se dégrade', 'le panneau du dépôt'],
   ],
   exploitant: [
-    ['acheter_coupe_sur_pied', 'Acheter une coupe sur pied'],
-    ['faire_exploiter', 'La faire exploiter par une entreprise de travaux forestiers'],
-    ['vendre_par_qualite', 'Vendre les lots par qualité'],
-    ['monter_son_equipe', 'Monter sa propre équipe'],
+    ['acheter_coupe_sur_pied', 'Acheter une coupe sur pied', MARCHE],
+    ['faire_exploiter', 'La faire exploiter par une entreprise de travaux forestiers', EXPLOITATION],
+    ['vendre_par_qualite', 'Vendre les lots par qualité', MARCHE],
+    ['monter_son_equipe', 'Monter sa propre équipe', EXPLOITATION],
   ],
   transporteur: [
-    ['acheter_camion', 'Acheter un camion grumier'],
-    ['vendre_premier_voyage', 'Vendre un premier voyage'],
-    ['remplir_une_semaine', 'Remplir une semaine complète de voyages'],
-    ['acheter_deuxieme_camion', 'Acheter un deuxième camion'],
+    ['acheter_camion', 'Acheter un camion grumier', FLOTTE],
+    ['vendre_premier_voyage', 'Vendre un premier voyage', FLOTTE],
+    ['remplir_une_semaine', 'Remplir une semaine complète de voyages', FLOTTE],
+    ['acheter_deuxieme_camion', 'Acheter un deuxième camion', FLOTTE],
   ],
 };
 
@@ -49,4 +56,48 @@ export function rolesDEntree(): RoleDEntree[] {
 
 export function objectifsDuRole(role: RoleDEntree): Objectif[] {
   return OBJECTIFS[role].map(([id, texte]) => ({ id, texte, recompenseCentimes: 0 }));
+}
+
+// ---------------------------------------------------------------- V17 (D-0266)
+
+export type Piste = RoleDEntree | 'commune';
+
+export const PISTES: { piste: Piste; nom: string }[] = [
+  { piste: 'proprietaire', nom: 'Propriétaire forestier' },
+  { piste: 'exploitant', nom: 'Exploitant' },
+  { piste: 'transporteur', nom: 'Transporteur' },
+  { piste: 'scieur', nom: 'Scieur' },
+  { piste: 'negociant', nom: 'Négociant' },
+  { piste: 'commune', nom: 'Carte libre' },
+];
+
+export type EtatDObjectif = 'atteint' | 'en_cours' | 'a_venir';
+
+export interface ObjectifSuivi {
+  id: string;
+  texte: string;
+  etat: EtatDObjectif;
+  // Réponse à « Montre-moi ».
+  ou: string;
+}
+
+const ou = (ecran: string | null) =>
+  ecran === null ? 'L’écran prévu pour cela n’existe pas encore.' : `Cela se fera dans ${ecran}, qui n’existe pas encore.`;
+
+// Dans l'ordre : le premier qui n'est pas atteint est en cours, les suivants attendent.
+export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi[] {
+  if (piste === 'commune') return [];
+  const rangEnCours = OBJECTIFS[piste].findIndex(([id]) => !atteints.includes(id));
+  return OBJECTIFS[piste].map(([id, texte, ecran], rang) => {
+    const attente: EtatDObjectif = rang === rangEnCours ? 'en_cours' : 'a_venir';
+    return { id, texte, etat: atteints.includes(id) ? 'atteint' : attente, ou: ou(ecran) };
+  });
+}
+
+// La ligne de l'encart replié.
+export function resumeDesObjectifs(suivis: ObjectifSuivi[]): { rang: string; texte: string } {
+  if (suivis.length === 0) return { rang: 'Objectifs', texte: 'Aucun pour la carte libre' };
+  const enCours = suivis.findIndex((o) => o.etat === 'en_cours');
+  if (enCours === -1) return { rang: 'Objectifs', texte: 'Les quatre objectifs sont atteints' };
+  return { rang: `Objectif ${enCours + 1} sur ${suivis.length}`, texte: suivis[enCours].texte };
 }

@@ -1,0 +1,94 @@
+// Banc B6 « réglages et simulations » : choix des essais, alertes et rapport (D-0294).
+//
+// Des parties sans interface tournent en série hors ligne ; chaque paramètre sans source ou
+// provisoire varie seul, et le classement dit lesquels sourcer d'abord.
+
+import { profils, type ProfilScripte } from './joueurs-scriptes';
+import { mediane } from './rejouer-le-passe';
+
+export interface LigneDuCatalogue {
+  nom: string;
+  fiabilite: 'sourcée et calée sur données' | 'sourcée' | "à dire d'expert" | 'sans source' | 'provisoire';
+  min: number | null;
+  max: number | null;
+}
+
+// D-0294 P3 : la liste reste ouverte.
+const PROFILS_AJOUTES = ['humain_imparfait', 'testeur_de_limites', 'miroir_des_bots', 'destructeur_de_foret', 'destructeur_de_supply'] as const;
+export type ProfilDuBanc = ProfilScripte | (typeof PROFILS_AJOUTES)[number];
+
+const FAMILLES = [
+  'croissance',
+  'mortalite',
+  'volume_sur_pied',
+  'repartition_par_diametre',
+  'recolte',
+  'part_sciable',
+  'stocks',
+  'prix_et_indices',
+  'tresoreries',
+  'faillites',
+  'achats_et_ventes_des_bots',
+  'argent_sans_transaction',
+] as const;
+export type FamilleDeReleve = (typeof FAMILLES)[number];
+
+// De quoi rejouer la partie à l'identique (D-0294 P2).
+export interface AlerteDeDerive {
+  famille: FamilleDeReleve;
+  jour: number;
+  graine: number;
+  valeurs: Record<string, number>;
+}
+
+const ECART_D_ESSAI = 0.5; // constante : D-0294 P1, −50 % et +50 %
+
+export function parametresAVarier(catalogue: LigneDuCatalogue[]): string[] {
+  return catalogue.filter((p) => p.fiabilite === 'sans source' || p.fiabilite === 'provisoire').map((p) => p.nom);
+}
+
+export function valeursEssayees(valeur: number, bornes: { min: number; max: number } | null): [number, number] {
+  return bornes === null ? [valeur * (1 - ECART_D_ESSAI), valeur * (1 + ECART_D_ESSAI)] : [bornes.min, bornes.max];
+}
+
+// Le plus influent en tête, que l'effet soit en hausse ou en baisse.
+export function classerParEffet(effets: { nom: string; effet: number }[]): { nom: string; effet: number }[] {
+  return [...effets].sort((a, b) => Math.abs(b.effet) - Math.abs(a.effet));
+}
+
+export const famillesDeReleves = (): FamilleDeReleve[] => [...FAMILLES];
+
+export const profilsDuBanc = (): ProfilDuBanc[] => [...profils(), ...PROFILS_AJOUTES];
+
+// Positif : argent apparu ; négatif : argent disparu.
+export function argentSansTransaction(argentDebut: number, argentFin: number, sommeDesTransactions: number): number {
+  return argentFin - argentDebut - sommeDesTransactions;
+}
+
+export function alerteArgent(jour: number, graine: number, argentDebut: number, argentFin: number, sommeDesTransactions: number): AlerteDeDerive | null {
+  const ecart = argentSansTransaction(argentDebut, argentFin, sommeDesTransactions);
+  if (ecart === 0) return null;
+  return { famille: 'argent_sans_transaction', jour, graine, valeurs: { argentDebut, argentFin, sommeDesTransactions, ecart } };
+}
+
+// Précision de D-0294 : quartiles par interpolation linéaire, la méthode des tableurs.
+function quantile(tries: number[], part: number): number {
+  const rang = (tries.length - 1) * part;
+  const bas = Math.floor(rang);
+  const haut = Math.min(bas + 1, tries.length - 1);
+  return tries[bas] + (tries[haut] - tries[bas]) * (rang - bas);
+}
+
+const PREMIER_QUARTILE = 0.25; // constante : définition du quartile
+const TROISIEME_QUARTILE = 0.75; // constante : idem
+
+export function resumeDUnProfil(resultats: number[]): { mediane: number; ecartInterquartile: number; plusBas: number; plusHaut: number } {
+  if (resultats.length === 0) throw new RangeError('aucune partie pour ce profil');
+  const tries = [...resultats].sort((a, b) => a - b);
+  return {
+    mediane: mediane(tries),
+    ecartInterquartile: quantile(tries, TROISIEME_QUARTILE) - quantile(tries, PREMIER_QUARTILE),
+    plusBas: tries[0],
+    plusHaut: tries[tries.length - 1],
+  };
+}

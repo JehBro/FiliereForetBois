@@ -48,9 +48,11 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
       if (permise(lot)) contexte.ordonner('marche', { type: 'ouvrir_a_la_vente', lot: lot.id });
       else demandes.push({ lot: lot.id, reponseLe: jourDeJeu + Math.round((lireNombre(p, 'delai_autorisation_coupe_mois') * JOURS_PAR_AN) / MOIS_PAR_AN) });
     }
+    const { lots } = contexte.lire<EtatDuMarche>('marche');
     for (const { lot, reponseLe } of demandes) {
       if (reponseLe > jourDeJeu) continue;
-      const refusee = uniformePour(contexte, `autorisation:${lot}`) < lireNombre(p, 'taux_refus');
+      // La réponse vaut pour la coupe, donc pour tous ses lots (D-0295 P1).
+      const refusee = uniformePour(contexte, `autorisation:${lots.find((l) => l.id === lot)!.unite}`) < lireNombre(p, 'taux_refus');
       contexte.ordonner('marche', { type: refusee ? 'retirer' : 'ouvrir_a_la_vente', lot });
     }
     return { demandes: demandes.filter((d) => d.reponseLe > jourDeJeu) };

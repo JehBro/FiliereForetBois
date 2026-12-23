@@ -10,7 +10,7 @@ import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { volumeAnnonce } from '../recolte/estimation';
-import { composer, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
+import { composer, coupePossible, nombreDeLots, partEgale, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { tirage, uniformePour } from './ordres';
@@ -58,12 +58,18 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     return unites.filter((u) => uniformePour(contexte, `coupe:${id}:${u}`) < chance);
   }
 
-  function mettreEnVente(rang: number, contexte: ContexteDePas): void {
+  // partRestante : pour une coupe dont une partie des lots a déjà été vendue.
+  function mettreEnVente(rang: number, partRestante: number, contexte: ContexteDePas): void {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
     const { proprietaire, terrain, desserte } = monde().unites[rang];
     const coupe = coupePossible(unite, monde(), p);
     if (coupe === null) return;
-    const composants = composer(coupe.prelevement, unite, monde());
+    const { repartDeZero } = coupe;
+    // Une coupe finale emporte tout ce qui est encore debout ; une éclaircie, seulement sa part.
+    const prelevement = repartDeZero ? coupe.prelevement : coupe.prelevement.map((v) => Math.round(v * partRestante));
+    const nombre = nombreDeLots(composer(prelevement, unite, monde()), p);
+    const parLot = partEgale(prelevement, nombre);
+    const composants = composer(parLot, unite, monde());
     if (composants.length === 0) return;
     const erreur = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
     const annonce = Math.max(1, volumeAnnonce(volumeTotal(composants), erreur, tirage(contexte)));
@@ -72,24 +78,26 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const lot: Omit<LotSurPied, 'id' | 'enVenteDepuis' | 'seancesPassees'> = {
       unite: rang,
       vendeur: proprietaire.id,
-      ...coupe,
+      partDeLaCoupe: partRestante / nombre,
+      prelevement: parLot,
+      repartDeZero,
       composants,
       volumeAnnonce: annonce,
       exploitationM3: Math.round(coutM3 * 100), // constante : centimes dans un euro
       enSeance,
       enGreAGre: !enSeance,
     };
-    contexte.ordonner('marche', { type: 'creer_lot', lot });
+    for (let i = 0; i < nombre; i++) contexte.ordonner('marche', { type: 'creer_lot', lot });
   }
 
   // Chaque premier du mois : les lots retirés dont le délai est passé reviennent, puis
   // chacun décide de ses nouvelles coupes.
   function deciderLesCoupes(rythme: number, contexte: ContexteDePas): void {
     const { lots, retires } = contexte.lire<EtatDuMarche>('marche');
-    for (const { unite, retourLe } of retires) if (retourLe <= contexte.jourDeJeu) mettreEnVente(unite, contexte);
+    for (const { unite, partDeLaCoupe, retourLe } of retires) if (retourLe <= contexte.jourDeJeu) mettreEnVente(unite, partDeLaCoupe, contexte);
     const occupees = new Set([...lots, ...retires].map((l) => l.unite));
     for (const proprietaire of monde().proprietaires) {
-      for (const rang of unitesACouper(proprietaire, rythme, contexte)) if (!occupees.has(rang)) mettreEnVente(rang, contexte);
+      for (const rang of unitesACouper(proprietaire, rythme, contexte)) if (!occupees.has(rang)) mettreEnVente(rang, 1, contexte);
     }
   }
 

@@ -958,3 +958,73 @@ export interface ModuleDebouchesExterieurs {
   /** P2 : le négociant achète quand le prix local tombe sous le prix extérieur moins le transport. */
   negociantAchete(prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean;
 }
+
+// ─── Banc B6 : réglages et simulations (D-0294) ─────────────────────────────
+// Parties sans interface lancées en série sur un build local. Chaque paramètre
+// sans source ou provisoire varie seul ; les alertes gardent de quoi rejouer.
+
+/** Une ligne de registre/catalogue-parametres.csv (colonnes utiles au banc). */
+export interface LigneDuCatalogue {
+  nom: string;
+  fiabilite: 'sourcée et calée sur données' | 'sourcée' | "à dire d'expert" | 'sans source' | 'provisoire';
+  min: number | null;
+  max: number | null;
+}
+
+/** D-0294 P3 : profils ajoutés à ceux de D-0213 ; la liste reste ouverte. */
+export type ProfilScripteB6 =
+  | 'humain_imparfait'
+  | 'testeur_de_limites'
+  | 'miroir_des_bots'
+  | 'destructeur_de_foret'
+  | 'destructeur_de_supply';
+
+/** D-0294 P2 : familles de relevés mensuels. */
+export type FamilleDeReleve =
+  | 'croissance'
+  | 'mortalite'
+  | 'volume_sur_pied'
+  | 'repartition_par_diametre'
+  | 'recolte'
+  | 'part_sciable'
+  | 'stocks'
+  | 'prix_et_indices'
+  | 'tresoreries'
+  | 'faillites'
+  | 'achats_et_ventes_des_bots'
+  | 'argent_sans_transaction';
+
+/** D-0294 P2 : une alerte garde la date, la graine et les valeurs pour rejouer la partie à l'identique. */
+export interface AlerteDeDerive {
+  famille: FamilleDeReleve;
+  jour: Jour;
+  graine: number;
+  valeurs: Record<string, number>;
+}
+
+export interface RapportDeLancement {
+  parametresClasses: { nom: string; effet: number }[];
+  alertes: AlerteDeDerive[];
+  parProfil: Record<string, { mediane: number; ecartInterquartile: number; plusBas: number; plusHaut: number }>;
+}
+
+export interface ModuleBancB6 {
+  /** D-0294 P1 : seuls les paramètres sans source ou provisoires varient. */
+  parametresAVarier(catalogue: LigneDuCatalogue[]): string[];
+  /** D-0294 P1 : −50 % et +50 % ; ses bornes quand le paramètre en a. */
+  valeursEssayees(valeur: number, bornes: { min: number; max: number } | null): [number, number];
+  /** D-0294 P1 : classés par effet sur les repères, le plus influent en tête (effet en valeur absolue). [CONTRAT PROPOSÉ pour la mesure de l'effet] */
+  classerParEffet(effets: { nom: string; effet: number }[]): { nom: string; effet: number }[];
+  /** D-0294 P2 : argent créé (positif) ou perdu (négatif) sans transaction sur le mois. */
+  argentSansTransaction(argentDebut: Centimes, argentFin: Centimes, sommeDesTransactions: Centimes): Centimes;
+  /** D-0294 P2 : relevé du mois ; une alerte dès que de l'argent apparaît ou disparaît sans transaction. */
+  alerteArgent(jour: Jour, graine: number, argentDebut: Centimes, argentFin: Centimes, sommeDesTransactions: Centimes): AlerteDeDerive | null;
+  famillesDeReleves(): FamilleDeReleve[];
+  /** D-0294 P3 : profils scriptés du banc : les cinq de D-0213 et les cinq ajoutés. */
+  profilsDuBanc(): (ProfilScripte | ProfilScripteB6)[];
+  /**
+   * D-0294 P4 et sa précision : médiane, écart interquartile (Q3 − Q1) comme dispersion, plus le plus bas et le plus haut résultat pour repérer les cassures.
+   * Quartiles par interpolation linéaire entre les valeurs triées, méthode par défaut des tableurs (précision de D-0294).
+   */
+  resumeDUnProfil(resultats: number[]): { mediane: number; ecartInterquartile: number; plusBas: number; plusHaut: number };
+}

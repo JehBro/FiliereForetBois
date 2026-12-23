@@ -5,6 +5,7 @@
  */
 import type {
   ModuleBancB4,
+  ModuleBancB6,
   ModuleBoisBrule,
   ModuleChantiersETF,
   ModuleClients,
@@ -36,6 +37,7 @@ import * as production from '../../../noyau/src/bots/production';
 import * as comptes from '../../../noyau/src/bots/comptes';
 import * as decider from '../../../noyau/src/bots/decider';
 import * as rejouerLePasse from '../../../noyau/src/bancs/rejouer-le-passe';
+import * as bancB6 from '../../../noyau/src/bancs/banc-b6';
 import * as joueursScriptes from '../../../noyau/src/bancs/joueurs-scriptes';
 import * as bancB4 from '../../../noyau/src/bancs/banc-b4';
 import * as scenarios from '../../../noyau/src/scenarios/scenarios';
@@ -61,6 +63,7 @@ export const ComptesDuBot: ModuleComptesDuBot = comptes;
 export const RejouerLePasse: ModuleRejouerLePasse = rejouerLePasse;
 export const JoueursScriptes: ModuleJoueursScriptes = joueursScriptes;
 export const BancB4: ModuleBancB4 = bancB4;
+export const BancB6: ModuleBancB6 = bancB6;
 export const Decider: ModuleDecider = decider;
 export const Scenarios: ModuleScenarios = {
   ...scenarios,

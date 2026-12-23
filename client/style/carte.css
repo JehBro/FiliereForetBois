@@ -33,18 +33,30 @@
 .carte-panneau,
 .carte-bulle,
 .carte-orientation,
-.carte-zoom {
+.carte-zoom,
+.carte-objectifs {
   background: var(--surface);
   border: 1px solid var(--lointain);
   border-radius: var(--arrondi);
   box-shadow: 0 2px 10px rgb(32 38 42 / 12%);
 }
 
-.carte-bandeau {
+/* Colonne de gauche : quand les objectifs se déplient, la légende défile. */
+.carte-colonne {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  inset: 1rem auto 1rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   width: 17rem;
+  pointer-events: none;
+}
+
+.carte-colonne > * {
+  pointer-events: auto;
+}
+
+.carte-bandeau {
   padding: 0.75rem 1rem;
 }
 
@@ -63,11 +75,8 @@
 }
 
 .carte-reglages {
-  position: absolute;
-  top: 6.5rem;
-  left: 1rem;
-  width: 17rem;
-  max-height: calc(100% - 7.5rem);
+  flex: 0 1 auto;
+  min-height: 6rem;
   overflow: auto;
   padding: 0.75rem 1rem;
 }
