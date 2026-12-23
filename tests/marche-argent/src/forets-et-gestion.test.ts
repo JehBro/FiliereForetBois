@@ -8,17 +8,31 @@ import { Assurance, Forets, Gestion } from './branchement';
 import { euros } from './fixtures';
 
 describe('acheter une forêt [D-0061, D-0163 J1]', () => {
-  it('prix de référence = fonds × (valeur de son bois / valeur moyenne du bassin), sans ajouter le bois (D-0290 P3)', () => {
-    // 4 850 €/ha × 6 000 / 4 000 = 7 275 €/ha × 20 ha
-    expect(Forets.prixDeReference(euros(4_850), 20, euros(6_000), euros(4_000), euros(1_000))).toBe(euros(145_500));
-    // forêt moyenne : le prix du fonds seul
-    expect(Forets.prixDeReference(euros(4_850), 20, euros(4_000), euros(4_000), euros(1_000))).toBe(euros(97_000));
+  it('prix de référence = sol nu (1 000 €/ha) + peuplement au plus grand de sa valeur de consommation et de sa valeur d’avenir (D-0303)', () => {
+    // 20 ha × 1 000 € + max(60 000, 45 000)
+    expect(Forets.prixDeReference(euros(1_000), 20, euros(60_000), euros(45_000))).toBe(euros(80_000));
+    // la valeur d'avenir l'emporte
+    expect(Forets.prixDeReference(euros(1_000), 20, euros(30_000), euros(45_000))).toBe(euros(65_000));
   });
 
-  it('jamais sous le plancher du sol nu, 1 000 €/ha (D-0290 P3)', () => {
-    expect(Forets.prixDeReference(euros(4_850), 20, euros(500), euros(4_000), euros(1_000))).toBe(euros(20_000));
+  it('une jeune plantation se vend à sa valeur d’avenir, pas au prix du sol nu (D-0304 P6)', () => {
+    expect(Forets.prixDeReference(euros(1_000), 20, 0, euros(25_000))).toBe(euros(45_000));
   });
 
+  it('valeur de consommation : sciage pour les bois sciables, industrie ou énergie pour le reste (D-0303 P2)', () => {
+    expect(
+      Forets.valeurDeConsommation([
+        { volumeM3: 100, sciable: true, prixSciageM3: euros(60), prixIndustrieOuEnergieM3: euros(20) },
+        { volumeM3: 50, sciable: false, prixSciageM3: euros(60), prixIndustrieOuEnergieM3: euros(20) },
+      ]),
+    ).toBe(euros(7_000));
+  });
+
+  it('une annonce sans acheteur est retirée après 12 mois (D-0304 P7)', () => {
+    expect(Forets.annonceRetiree(11, 12)).toBe(false);
+    expect(Forets.annonceRetiree(12, 12)).toBe(true);
+    expect(Forets.annonceRetiree(13, 12)).toBe(true);
+  });
 
   it('le prix payé est majoré des frais d\'acquisition', () => {
     expect(Forets.prixDAchat(euros(125_000), 0.08)).toBe(euros(135_000));

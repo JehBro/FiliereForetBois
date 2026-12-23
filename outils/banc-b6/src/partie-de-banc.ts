@@ -20,6 +20,7 @@ export interface Essai {
 export interface ResultatDeLEssai {
   releves: ReleveDuBanc[];
   alertes: AlerteDeDerive[];
+  prixMoyenDesForetsHa: () => number;
 }
 
 export const JOURS_PAR_AN = 365;
@@ -43,7 +44,8 @@ export function jouer(bassin: BassinDeLaPartie, { graine, annees, parametres, jo
     releves.push(releve);
     alertes.push(...banc.controler(etat));
   }
-  return { releves, alertes };
+  const fin = etat;
+  return { releves, alertes, prixMoyenDesForetsHa: () => banc.prixMoyenDesForetsHa(fin) };
 }
 
 const dater = (commande: CommandeDeForet, etat: EtatPartie, id: number): CommandeDatee => ({ ...commande, module: 'forets', id, jourDeJeu: etat.jourCourant });

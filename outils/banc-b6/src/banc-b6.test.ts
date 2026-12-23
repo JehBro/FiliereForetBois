@@ -9,7 +9,7 @@ import { lireLeCatalogue, parametresNumeriques } from './catalogue';
 import { JOUEURS } from './joueurs';
 import { jouer } from './partie-de-banc';
 import { effetsDesParametres, rapport } from './rapport';
-import { partiesALancer, reperesDe, valeursDuParametre, type PartieJouee } from './serie';
+import { parametresDeLaPartie, partiesALancer, reperesDe, valeursDuParametre, type PartieJouee } from './serie';
 
 const P = parametresComplets(PARAMETRES_DU_JEU);
 let bassin: BassinDeLaPartie;
@@ -27,7 +27,7 @@ describe('une partie de banc', () => {
       for (const valeurs of Object.values(familles)) for (const v of Object.values(valeurs)) expect(Number.isFinite(v)).toBe(true);
     }
     expect(premiere.alertes).toEqual([]);
-    expect(jouer(bassin, essai)).toEqual(premiere);
+    expect(jouer(bassin, essai).releves).toEqual(premiere.releves);
   }, 60_000);
 
   it.each(Object.entries(JOUEURS))('le joueur « %s » ne casse pas la partie et ne crée pas d\'argent', (_, joueur) => {
@@ -43,6 +43,9 @@ describe('la série', () => {
     expect(valeursDuParametre({ nom: 'taux', valeur: 0.2, bornes: null })).toEqual([0.1, expect.closeTo(0.3)]);
     expect(valeursDuParametre({ nom: 'jours', valeur: 7, bornes: null })).toEqual([4, 11]);
     expect(valeursDuParametre({ nom: 'taux', valeur: 0.2, bornes: { min: 0.15, max: 0.2 } })).toEqual([0.15]);
+    expect(valeursDuParametre({ nom: 'prix', valeur: null, bornes: null })).toEqual([0.5, 1.5]);
+    const table = { version: 'v', valeurs: { prix: { chene: 100, hetre: 40 } } };
+    expect(parametresDeLaPartie(table, { id: '', graine: 1, profil: null, variante: { nom: 'prix', valeur: 1.5 } }).valeurs.prix).toEqual({ chene: 150, hetre: 60 });
     const parties = partiesALancer([1, 2], [{ nom: 'taux', valeur: 0.2, bornes: null }], ['prudent']);
     expect(parties).toHaveLength(2 + 2 + 4);
     expect(new Set(parties.map((p) => p.id)).size).toBe(8);
@@ -53,9 +56,9 @@ describe('la série', () => {
     const csv = ['nom;fiabilite;verification;loi;min;max', `marge_cible;sans source;${aRegler};"fixe ; ou non";0.1;0.1`, `ecart_espoir;sans source;${aRegler};;0.05;0.2`, 'taux_refus;sourcée;calée sur des données;;0.1;0.1', `prix_reference_sur_pied;sans source;${aRegler};;;`, `delai_expertise_jours;sans source;${aRegler};;15;15`].join('\n');
     const lus = new Set(['marge_cible', 'ecart_espoir', 'taux_refus', 'prix_reference_sur_pied']);
     expect(parametresNumeriques(lireLeCatalogue(csv), P, lus)).toEqual({
-      essayes: [{ nom: 'marge_cible', valeur: 0.1, bornes: null }, { nom: 'ecart_espoir', valeur: 0.1, bornes: { min: 0.05, max: 0.2 } }],
+      essayes: [{ nom: 'marge_cible', valeur: 0.1, bornes: null }, { nom: 'ecart_espoir', valeur: 0.1, bornes: { min: 0.05, max: 0.2 } }, { nom: 'prix_reference_sur_pied', valeur: null, bornes: null }],
       jamaisLus: ['delai_expertise_jours'],
-      nonScalaires: ['prix_reference_sur_pied'],
+      nonScalaires: [],
     });
   });
 });
@@ -71,20 +74,21 @@ describe('le rapport', () => {
   ];
 
   it('classe par effet, face au témoin de même graine, et signale ce que le hasard explique', () => {
-    expect(effetsDesParametres(parties)).toMatchObject([
-      { nom: 'fort', valeur: 1, effet: -0.5, repere: 'recolte', auDessusDuHasard: true },
-      { nom: 'faible', auDessusDuHasard: false },
+    expect(effetsDesParametres(parties, 0.25)).toMatchObject([
+      { nom: 'fort', valeur: 1, effet: -0.5, repere: 'recolte', alerte: true },
+      { nom: 'faible', alerte: false },
     ]);
   });
 
   it('un repère nul chez le témoin ne fausse pas le classement', () => {
     const avec = parties.map((p) => ({ ...p, reperes: { ...p.reperes, perdu: p.variante === null ? 0 : 1 } }));
-    expect(effetsDesParametres(avec)).toEqual(effetsDesParametres(parties));
+    expect(effetsDesParametres(avec, 0.25)).toEqual(effetsDesParametres(parties, 0.25));
   });
 
   it('dit aussi les parties impossibles', () => {
-    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [] }, parties);
+    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, prixPublieHa: 4850, tolerancePrix: 0.25 } }, parties.map((p) => ({ ...p, prixMoyenDesForetsHa: 9700 })));
     expect(texte).toContain('valeur impossible');
+    expect(texte).toContain('**Alerte** : 9');
     expect(texte.indexOf('`fort`')).toBeLessThan(texte.indexOf('`faible`'));
   });
 });

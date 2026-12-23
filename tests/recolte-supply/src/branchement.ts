@@ -46,7 +46,7 @@ export const Scierie: ModuleScierie = reception;
 export const Operations: ModuleOperations = operations;
 export const Exploitation: ModuleExploitation = exploitation;
 export const Hiver: ModuleHiver = hiver;
-export const Estimation: ModuleEstimation = estimation;
+export const Estimation: ModuleEstimation = { ...estimation, ...estimation.creerEstimation(PARAMETRES_DU_JEU) };
 
 /** Valeur que le contrat de test ne passe pas : plancher_coloration, décidé à Q3 par D-0206 J2. */
 const COMPLEMENTS_DE_DEGRADATION = { plancherColoration: 'Q3' as const };

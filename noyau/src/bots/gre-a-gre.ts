@@ -29,6 +29,11 @@ export function peutRelancer(jourDeLEchec: number, jour: number, delaiRelanceJou
   return jour - jourDeLEchec >= delaiRelanceJours;
 }
 
+// D-0304 P8 : une scierie à court d'argent offre ce qu'elle peut payer au lieu de renoncer.
+export function offreDeLaScierie(limite: number, tresorerieDisponible: number): number {
+  return Math.max(0, Math.min(limite, tresorerieDisponible));
+}
+
 export function doitProposerUnContrat(volumeSousContratM3: number, besoinAnnuelM3: number, partContratCible: number): boolean {
   return volumeSousContratM3 < besoinAnnuelM3 * partContratCible;
 }

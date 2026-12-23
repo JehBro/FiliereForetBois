@@ -6,13 +6,11 @@
 import type { Centimes } from '../argent/argent';
 import { a1AccepteLaSollicitation } from '../bots/coupes';
 import { disponible, peutAcheter } from '../bots/comptes';
-import { destinataires, peutRelancer, prendLInitiative } from '../bots/gre-a-gre';
+import { destinataires, offreDeLaScierie, peutRelancer, prendLInitiative } from '../bots/gre-a-gre';
 import { coutArretEvite, limiteProprietaire, limiteScierie, urgenceStock, urgenceTresorerie } from '../bots/limites';
-import { caractereALaCreation, espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
+import { espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
 import { choisirLots, offreSousPli } from '../bots/seance';
 import { versM3, type Volume } from '../foret/grandeurs';
-import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
-import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
@@ -20,7 +18,7 @@ import { estimer, volumeTotal } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
-import { tresorerie, tresorerieLibre } from './ordres';
+import { caractere, tresorerie, tresorerieLibre } from './ordres';
 import type { EtatDeLExploitation } from './chantiers';
 import type { EtatDesStocks } from './stocks-et-transport';
 
@@ -88,11 +86,6 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   function plancherDeTresorerie(scierie: Scierie): Centimes {
     return Math.round((monde().tresoreriesDeDepart[scierie.id] * nombre('plancher_tresorerie_bot_mois')) / nombre('tresorerie_depart_bot_mois'));
-  }
-
-  function caractere(acteur: string, contexte: ContexteDePas): number {
-    const mot = tirerEntier(creerHasard(deriverGraine(contexte.graine, `caractere:${acteur}`, 0)), 0, NOMBRE_DE_MOTS_32 - 1).valeur;
-    return caractereALaCreation(nombre('caractere_min'), nombre('caractere_max'), { uniforme: () => mot / NOMBRE_DE_MOTS_32 });
   }
 
   const auLot = (prixM3: number, lot: LotSurPied): Centimes => Math.round(prixM3 * versM3(lot.volumeAnnonce));
@@ -186,28 +179,27 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       espoir: Math.min(limite, espoir('acheteur', estimation, estimation, nombre('ecart_espoir'))),
       limite,
       urgence,
-      caractere: caractere(scierie.id, contexte),
+      caractere: caractere(scierie.id, contexte.graine, p),
     });
     const cle = (lot: LotSurPied) => `${scierie.id}:${lot.id}`;
+    const payable = (lot: LotSurPied, limite: number) => Math.floor(offreDeLaScierie(limite, budget / versM3(lot.volumeAnnonce)));
     const candidats = lots
       .filter((lot) => lot.enGreAGre && lot.enVenteDepuis !== null && interesse(lot, scierie))
       .filter((lot) => echecs[cle(lot)] === undefined || peutRelancer(echecs[cle(lot)], contexte.jourDeJeu, nombre('delai_relance_jours')))
-      .map((lot) => ({ lot, limite: limiteM3(lot, scierie, urgence), estimation: Math.round(estimationM3(lot, indices)) }))
+      .map((lot) => ({ lot, limite: payable(lot, limiteM3(lot, scierie, urgence)), estimation: Math.round(estimationM3(lot, indices)) }))
       .filter((c) => c.limite > 0)
-      .map((c) => ({ ...c, acheteur: positionDAchat(c.limite, c.estimation) }))
-      // I-0061 §2 : elle ne propose jamais plus que sa trésorerie disponible.
-      .filter(({ lot, acheteur }) => auLot(prixDuMoment('acheteur', acheteur), lot) <= budget)
       .sort((a, b) => b.limite - b.estimation - (a.limite - a.estimation) || a.lot.id - b.lot.id);
 
-    for (const { lot, acheteur, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
+    for (const { lot, limite, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
       const presse = urgenceDuVendeur(lot, contexte);
       const vendeur = lot.prixMinimum !== undefined ? positionDuJoueur(lot) : {
         espoir: espoir('vendeur', estimation, estimation, nombre('ecart_espoir')),
         limite: limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse),
         urgence: presse,
-        caractere: caractere(lot.vendeur, contexte),
+        caractere: caractere(lot.vendeur, contexte.graine, p),
       };
-      const prixM3 = negocier(lot, acheteur, vendeur);
+      // L'argent promis aux lots précédents n'est plus disponible.
+      const prixM3 = negocier(lot, positionDAchat(payable(lot, limite), estimation), vendeur);
       const prix = prixM3 === null ? 0 : auLot(prixM3, lot);
       if (prix <= 0 || prix > budget || prix < (lot.prixMinimum ?? 0)) {
         echecs[cle(lot)] = contexte.jourDeJeu;

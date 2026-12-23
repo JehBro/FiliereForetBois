@@ -143,7 +143,7 @@ function pasDuMois(foret: EtatDeLaForet, contexte: ContexteDePas): EtatDeLaForet
   return { ...foret, unites };
 }
 
-function pousser(peuplement: UniteForestiere['peuplement'], loi: LoisDePeuplement, mois: { joursDuMois: number; effetAnnee: number }) {
+export function pousser(peuplement: UniteForestiere['peuplement'], loi: LoisDePeuplement, mois: { joursDuMois: number; effetAnnee: number }) {
   if (peuplement.traitement === 'irregulier' && loi.traitement === 'irregulier') return pasMensuelIrregulier(peuplement, loi.taux, loi.tranches, mois);
   if (peuplement.traitement !== 'irregulier' && loi.traitement === 'par_age') return pasMensuelRegulier(peuplement, loi.lois, mois);
   throw new Error('les lois lues ne sont pas celles du traitement de l\'unité');
@@ -198,7 +198,7 @@ function moyenneParEssence(essences: UniteForestiere['essences'], valeur: (essen
 type Lecture = (type: TypeDePeuplement, irregulier: boolean) => LoisDePeuplement;
 
 // Des milliers d'unités partagent huit lois : chacune n'est lue qu'une fois par pas.
-function lectureEnMemoire(parametres: Parametres): Lecture {
+export function lectureEnMemoire(parametres: Parametres): Lecture {
   const lue = enMemoire((cle: string) => lireLoisDePeuplement(parametres, cle.charAt(0) as TypeDePeuplement, cle.endsWith('i')));
   return (type, irregulier) => lue(`${type}${irregulier ? 'i' : 'r'}`);
 }

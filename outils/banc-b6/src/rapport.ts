@@ -1,7 +1,7 @@
 // Un rapport par lancement (D-0294 P4) : paramètres classés, alertes, médianes et
 // dispersions par profil.
 
-import { classerParEffet, resumeDUnProfil } from '../../../noyau/src/bancs/banc-b6';
+import { classerParEffet, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
 import type { PartieJouee } from './serie';
 
 export interface Effet {
@@ -9,8 +9,8 @@ export interface Effet {
   effet: number;
   repere: string;
   valeur: number;
-  // Plus grand que l'écart entre deux parties qui ne diffèrent que par la graine.
-  auDessusDuHasard: boolean;
+  // Plus grand que le seuil d'alerte du repère (D-0305 P9).
+  alerte: boolean;
 }
 
 // Un repère nul n'a pas d'écart relatif : il ne compte pas.
@@ -26,9 +26,12 @@ function bruit(temoins: PartieJouee[], repere: string): number {
   return ecarts.length === 0 ? 0 : moyenne(ecarts);
 }
 
+// Les repères que le banc B2 suit aussi, calés sur les mesures de l'IGN (D-0305 P9).
+const REPERES_DE_B2 = ['récolte de l’année (m³)', 'bois sur pied (m³/ha)'];
+
 // L'effet d'un paramètre : le plus grand écart moyen sur un repère, face à la partie témoin de
 // même graine. Le signe dit si le repère monte ou descend.
-export function effetsDesParametres(parties: PartieJouee[]): Effet[] {
+export function effetsDesParametres(parties: PartieJouee[], toleranceB2: number): Effet[] {
   const temoins = temoinsDe(parties);
   const variantes = reussies(parties).filter((p) => p.variante !== null);
   const effets = [...new Set(variantes.map((p) => p.variante!.nom))].map((nom): Effet => {
@@ -40,10 +43,10 @@ export function effetsDesParametres(parties: PartieJouee[]): Effet[] {
           return temoin === undefined ? [] : ecartsRelatifs(p.reperes[repere], temoin.reperes[repere]);
         });
         const effet = ecarts.length === 0 ? 0 : moyenne(ecarts);
-        return { nom, effet, repere, valeur, auDessusDuHasard: Math.abs(effet) > bruit(temoins, repere) };
+        return { nom, effet, repere, valeur, alerte: Math.abs(effet) > seuilDAlerte(REPERES_DE_B2.includes(repere) ? toleranceB2 : null, bruit(temoins, repere)) };
       }));
     // Un effet net sur un repère calme compte avant un grand écart sur un repère agité.
-    const nets = candidats.filter((c) => c.auDessusDuHasard);
+    const nets = candidats.filter((c) => c.alerte);
     return (nets.length > 0 ? nets : candidats).reduce((a, b) => (Math.abs(b.effet) > Math.abs(a.effet) ? b : a));
   });
   const parNom = new Map(effets.map((e) => [e.nom, e]));
@@ -55,6 +58,16 @@ const pourCent = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toLocaleString('
 const euros = (centimes: number) => nombre(centimes / 100);
 const tableau = (titres: string[], lignes: string[][]) => [titres, titres.map(() => '---'), ...lignes].map((l) => `| ${l.join(' | ')} |`).join('\n');
 
+// D-0303 P3 : le prix publié est un repère ; loin de lui, ce sont les volumes ou les prix du
+// bois à revoir.
+function prixDesForets({ seuils }: Lancement, temoins: PartieJouee[]): string {
+  const prix = temoins.flatMap((t) => (t.prixMoyenDesForetsHa === undefined ? [] : [t.prixMoyenDesForetsHa]));
+  if (prix.length === 0) return 'Pas mesuré.';
+  const ecart = moyenne(prix) / seuils.prixPublieHa - 1;
+  const verdict = Math.abs(ecart) > seuils.tolerancePrix ? '**Alerte**' : 'Dans la tolérance';
+  return `${verdict} : ${nombre(moyenne(prix))} €/ha en moyenne, contre ${nombre(seuils.prixPublieHa)} €/ha publiés (${pourCent(ecart)}, ±${nombre(seuils.tolerancePrix * 100)} % admis).`;
+}
+
 export interface Lancement {
   region: string;
   surfaceHa: number;
@@ -63,11 +76,12 @@ export interface Lancement {
   version: string;
   jamaisLus: string[];
   nonScalaires: string[];
+  seuils: { toleranceB2: number; prixPublieHa: number; tolerancePrix: number };
 }
 
 export function rapport(l: Lancement, parties: PartieJouee[]): string {
   const temoins = temoinsDe(parties);
-  const effets = effetsDesParametres(parties);
+  const effets = effetsDesParametres(parties, l.seuils.toleranceB2);
   const echecs = parties.filter((p) => p.echec !== null);
   const alertes = parties.flatMap((p) => p.alertes.map((a) => ({ ...a, partie: p.id })));
   const profils = [...new Set(parties.flatMap((p) => (p.profil === null ? [] : [p.profil])))];
@@ -84,15 +98,19 @@ ${parties.length} parties, graines ${l.graines.join(', ')}, paramètres ${l.vers
 
 ${tableau(['Repère', 'Médiane', 'Écart interquartile', 'Plus bas', 'Plus haut'], reperes.map((r) => ligneDeResume(r, temoins.map((t) => t.reperes[r]), nombre)))}
 
+## Prix moyen des forêts
+
+${prixDesForets(l, temoins)}
+
 ## Paramètres classés par effet
 
-L'effet est le plus grand écart moyen avec la partie témoin de même graine. « Hasard » : l'écart ne dépasse pas celui de deux graines différentes.
+L'effet est le plus grand écart moyen avec la partie témoin de même graine. « Alerte » : il dépasse le seuil du repère, ${pourCent(l.seuils.toleranceB2)} pour la récolte et le bois sur pied, deux fois l'écart entre deux graines pour les autres. Pour une table, la valeur essayée est un facteur.
 
-${tableau(['Paramètre', 'Valeur essayée', 'Repère le plus touché', 'Effet', ''], effets.map((e) => [`\`${e.nom}\``, nombre(e.valeur), e.repere, pourCent(e.effet), e.auDessusDuHasard ? '' : 'hasard']))}
+${tableau(['Paramètre', 'Valeur essayée', 'Repère le plus touché', 'Effet', ''], effets.map((e) => [`\`${e.nom}\``, nombre(e.valeur), e.repere, pourCent(e.effet), e.alerte ? 'alerte' : '']))}
 
 ${l.jamaisLus.length} paramètres à régler ne sont jamais lus par la partie d'aujourd'hui, donc pas essayés : ${l.jamaisLus.map((n) => `\`${n}\``).join(', ') || 'aucun'}.
 
-${l.nonScalaires.length} sont des tables ou des listes, pas encore essayées : ${l.nonScalaires.map((n) => `\`${n}\``).join(', ') || 'aucune'}.
+${l.nonScalaires.length} sont des listes ou des tables à étages, pas essayées : ${l.nonScalaires.map((n) => `\`${n}\``).join(', ') || 'aucune'}.
 
 ## Joueurs scriptés
 

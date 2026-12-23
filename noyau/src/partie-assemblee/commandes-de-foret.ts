@@ -46,8 +46,9 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
 export function creerVerification(monde: () => Monde, p: Parametres, expertises: ReturnType<typeof creerExpertises>, valeurs: ReturnType<typeof creerValeurDesForets>) {
   // U-0036 : on ne dépense pas plus que sa trésorerie, achats déjà promis compris.
   function disponible(lire: LireModule): Centimes {
-    const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), monde().joueur)];
-    return solde - lire<EtatDesForets>('forets').promesses.reduce((s, v) => s + v.prix + v.frais, 0);
+    const { joueur } = monde();
+    const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), joueur)];
+    return solde - lire<EtatDesForets>('forets').promesses.filter((v) => v.acheteur === joueur).reduce((s, v) => s + v.prix + v.frais, 0);
   }
 
   function refus(commande: CommandeDeForet, jour: number, lire: LireModule): RefusDeForet | null {
@@ -62,7 +63,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (forets.expertisesCommandees.some((e) => e.unite === unite)) return 'expertise_en_cours';
         return expertises.prix(uniteDuMonde, unite in forets.expertises) > disponible(lire) ? 'tresorerie_insuffisante' : null;
       case 'faire_une_offre': {
-        if (forets.promesses.some((v) => v.unite === unite)) return 'achat_en_cours';
+        if (forets.promesses.some((v) => v.unite === unite && v.acheteur === monde().joueur)) return 'achat_en_cours';
         if (!forets.annonces.some((a) => a.unite === unite)) return 'pas_a_vendre';
         const derniere = forets.negociations.find((n) => n.unite === unite);
         if (derniere?.echanges === null && !peutRelancer(derniere.jour, jour, lireNombre(p, 'delai_relance_jours'))) return 'vendeur_a_relancer';

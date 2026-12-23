@@ -7,6 +7,11 @@ import type { OrdreDePrelever } from '../foret/module-croissance';
 import type { Monde } from './monde';
 import type { Nouvelle } from './proprietes';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
+import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
+import { caractereALaCreation } from '../bots/moule';
+import { depuisM3, versM3 } from '../foret/grandeurs';
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { creerEstimation, volumeAnnonce } from '../recolte/estimation';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 
 // Compte de l'extérieur du bassin : État, marché national, fournisseurs.
@@ -83,4 +88,16 @@ export function tirage(contexte: ContexteDePas): { uniforme(): number } {
 // Hasard lié à un objet et au jour : le même quel que soit l'ordre des calculs.
 export function uniformePour(contexte: ContexteDePas, objet: string): number {
   return contexte.tirerEntierPourObjet(objet, 0, NOMBRE_DE_MOTS_32 - 1) / NOMBRE_DE_MOTS_32;
+}
+
+// Le même acteur négocie toujours avec le même caractère (D-0208 N3).
+export function caractere(acteur: string, graine: number, p: Parametres): number {
+  const mot = tirerEntier(creerHasard(deriverGraine(graine, `caractere:${acteur}`, 0)), 0, NOMBRE_DE_MOTS_32 - 1).valeur;
+  return caractereALaCreation(lireNombre(p, 'caractere_min'), lireNombre(p, 'caractere_max'), { uniforme: () => mot / NOMBRE_DE_MOTS_32 });
+}
+
+// Rapport entre le bois qu'un acteur croit voir et le bois vrai (D-0205, D-0304 P4).
+export function erreurDEstimation(p: Parametres, avecExpertise: boolean, contexte: ContexteDePas): number {
+  const deBase = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
+  return versM3(volumeAnnonce(depuisM3(1), creerEstimation(p).ecartTypeDEstimation(deBase, avecExpertise), tirage(contexte)));
 }

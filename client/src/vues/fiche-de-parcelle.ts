@@ -186,6 +186,8 @@ const NOUVELLES: Record<VueDuNoyau['nouvelles'][number]['nom'], (montant: string
   coupe_autorisation_refusee: () => 'autorisation de couper refusée.',
   coupe_vendue: (m) => `coupe vendue pour ${m}.`,
   coupe_invendue: () => 'coupe invendue, aucun acheteur ne l’a prise.',
+  foret_vendue_a_un_autre: () => 'forêt vendue à un autre acheteur.',
+  annonce_retiree: () => 'forêt retirée de la vente par son propriétaire.',
   commande_sans_effet: () => 'votre demande est arrivée trop tard, la situation avait changé.',
 };
 
