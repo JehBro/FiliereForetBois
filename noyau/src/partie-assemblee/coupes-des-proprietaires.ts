@@ -7,10 +7,11 @@
 import { probabiliteMensuelleDeBase } from '../bots/coupes';
 import { versM3 } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
+import { nombreDeLots } from '../marche/lots-d-une-coupe';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { volumeAnnonce } from '../recolte/estimation';
-import { composer, coupePossible, nombreDeLots, partEgale, volumeDeLaCoupePossible, volumeTotal } from './coupes';
+import { composer, coupePossible, partEgale, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { tirage, uniformePour } from './ordres';
@@ -67,7 +68,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const { repartDeZero } = coupe;
     // Une coupe finale emporte tout ce qui est encore debout ; une éclaircie, seulement sa part.
     const prelevement = repartDeZero ? coupe.prelevement : coupe.prelevement.map((v) => Math.round(v * partRestante));
-    const nombre = nombreDeLots(composer(prelevement, unite, monde()), p);
+    const volumeM3 = versM3(volumeTotal(composer(prelevement, unite, monde())));
+    const nombre = nombreDeLots(volumeM3, lireNombre(p, 'volume_max_lot_m3'));
     const parLot = partEgale(prelevement, nombre);
     const composants = composer(parLot, unite, monde());
     if (composants.length === 0) return;

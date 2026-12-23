@@ -15,14 +15,32 @@ const NOM_DU_FICHIER: Record<TypeCombustible, string> = {
   peupleraie: '7 Peupleraie',
 };
 
+export interface EtatDuCombustible {
+  sousBoisDeLande: boolean;
+  debroussaillee: boolean;
+  anneesDepuisEclaircie: number | null;
+}
+
+const ANNEES_D_EFFET_DE_L_ECLAIRCIE = 5; // constante : D-0241 R1, nommé dans facteurs_inflammabilite (éclairci_5_ans)
+
 export function creerRisqueDeFeu(parametres: Parametres) {
   const poids = lireTable(parametres, 'poids_mensuel_feu');
   const combustibilites = lireTable(parametres, 'combustibilite_type');
+  const facteurs = lireTable(parametres, 'facteurs_inflammabilite');
+  const facteur = (nom: string) => valeurDeLaTable(facteurs, nom, 'facteurs_inflammabilite');
   const partsBrulees = lireTable(parametres, 'part_foret_brulee_an');
   return {
     poidsMensuelDuFeu: (mois: number): number => valeurDeLaTable(poids, String(mois), 'poids_mensuel_feu'),
-    // D-0295 P4 : la seule échelle ; l'état du sous-bois la multiplie (foret/aleas.ts, facteurDuSousBois).
-    combustibiliteDuPeuplement: (type: TypeCombustible): number => valeurDeLaTable(combustibilites, NOM_DU_FICHIER[type], 'combustibilite_type'),
+    // D-0295 P4 : une seule échelle, celle du type ; l'état du sous-bois la multiplie (D-0241 R1).
+    combustibilite(type: TypeCombustible, etat: EtatDuCombustible): number {
+      const eclairciRecemment = etat.anneesDepuisEclaircie !== null && etat.anneesDepuisEclaircie < ANNEES_D_EFFET_DE_L_ECLAIRCIE;
+      return (
+        valeurDeLaTable(combustibilites, NOM_DU_FICHIER[type], 'combustibilite_type') *
+        (etat.sousBoisDeLande ? facteur('lande') : 1) *
+        (etat.debroussaillee ? facteur('débroussaillé') : 1) *
+        (eclairciRecemment ? facteur('éclairci_5_ans') : 1)
+      );
+    },
     partDeForetBruleeParAn: (region: string): number => valeurDeLaTable(partsBrulees, region, 'part_foret_brulee_an'),
   };
 }

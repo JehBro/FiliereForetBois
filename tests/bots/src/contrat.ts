@@ -967,6 +967,8 @@ export interface ModuleDebouchesExterieurs {
 export interface LigneDuCatalogue {
   nom: string;
   fiabilite: 'sourcée et calée sur données' | 'sourcée' | "à dire d'expert" | 'sans source' | 'provisoire';
+  /** Colonne « vérification » du catalogue (D-0295). */
+  verification: 'calée sur des données' | "reprise d'une source, non recalée sur le jeu" | 'à régler au banc B6';
   min: number | null;
   max: number | null;
 }
@@ -1009,7 +1011,7 @@ export interface RapportDeLancement {
 }
 
 export interface ModuleBancB6 {
-  /** D-0294 P1 : seuls les paramètres sans source ou provisoires varient. */
+  /** D-0294 P1 : seuls les paramètres sans source ou provisoires varient, c'est-à-dire ceux que le catalogue marque « à régler au banc B6 » (D-0295). */
   parametresAVarier(catalogue: LigneDuCatalogue[]): string[];
   /** D-0294 P1 : −50 % et +50 % ; ses bornes quand le paramètre en a. */
   valeursEssayees(valeur: number, bornes: { min: number; max: number } | null): [number, number];

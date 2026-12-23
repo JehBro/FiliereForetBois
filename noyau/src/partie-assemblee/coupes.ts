@@ -18,12 +18,7 @@ export interface Coupe {
 
 export type Usage = 'sciage' | 'industrie';
 
-// D-0295 P1 : une coupe trop grosse se vend en lots égaux, chacun avec les essences et les
-// qualités de la coupe en proportion.
-export function nombreDeLots(composants: Composant[], p: Parametres): number {
-  return Math.max(1, Math.ceil(versM3(volumeTotal(composants)) / lireNombre(p, 'volume_max_lot_m3')));
-}
-
+// Part d'un lot quand la coupe se vend en plusieurs lots égaux (D-0295 P1).
 export function partEgale(volumes: VolumeParHa[], nombre: number): VolumeParHa[] {
   return volumes.map((v) => Math.round(v / nombre));
 }

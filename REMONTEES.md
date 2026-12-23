@@ -57,11 +57,7 @@ Ce qui est bloqué : les renforts dans la partie complète, et le banc B3 (rejou
 Options vues : a) il en vient assez pour ramener la file sous 2 mois, et elles repartent quand elle y est ; b) un nombre fixe, par exemple une équipe par entreprise débordée, pour trois mois ; c) pas de renforts en temps normal, seulement après une tempête, et des équipes de départ réparties selon les coupes que les bots achètent vraiment.
 Recommandation du développeur : a, qui ne demande aucun chiffre nouveau, non décidée.
 
-**2. Test de l'échelle retirée.** D-0295 P4 retire l'échelle par classe de végétation (1 ; 0,7 ; 0,4 ; 0,15). Les tests de la forêt la vérifient encore, dans trois cas de « incendie [D-0232] ». Le jeu ne l'utilise plus ; elle est gardée dans le branchement des tests pour ne pas modifier les tests.
-
-Ce qui est bloqué : rien.
-
-Options vues : a) réécrire ces trois cas avec la combustibilité par type de peuplement, multipliée par les facteurs de sous-bois ; b) les supprimer. Recommandation du développeur : a, non décidée.
+**2. Test de l'échelle retirée.** Réglé : les tests du registre ont été mis à jour le 2026-12-23, l'échelle par classe a quitté le code.
 
 ### Remontée R-27 : objectifs communs de la carte libre, et moment où un objectif est atteint
 Où : D-0252 (carte libre), D-0260 et D-0266 (panneau d'objectifs, V17), D-0263 (« Apprendre pas à pas »).

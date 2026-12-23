@@ -165,6 +165,12 @@ export interface ModuleMarche {
   sortDUneCoupeNonExploitee(moisDepuisLaVente: number): 'dans_les_delais' | 'prolongee_avec_penalite' | 'rendue_au_proprietaire';
   /** D-0293 P7 : pénalité de prolongation = 10 % du prix de la coupe. */
   penaliteDeProlongation(prixDeLaCoupe: Centimes): Centimes;
+  /**
+   * D-0295 P1 : la vente d'une coupe se découpe en lots de `volume_max_lot_m3` (1 000 m³) au plus, mis en vente la même année ;
+   * chaque lot garde les essences et les qualités de la coupe en proportion ; un lot reste indivisible (D-0142 amendée).
+   * Composition : volume par clé « essence/qualité ». Le moins de lots possible, tous du même volume (précision de D-0295).
+   */
+  lotsDUneCoupe(composition: Record<string, number>, volumeMaxLotM3: number): Record<string, number>[];
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
