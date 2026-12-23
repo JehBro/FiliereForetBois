@@ -396,6 +396,11 @@ export interface ModuleTransport {
   placeDeDebardage(places: PlaceDeDepot[]): number;
   /** Lots enlevés en premier selon la consigne C4, dans la limite de `nombre`. */
   choisirLesEnlevements(lots: LotAEnlever[], priorite: PrioriteEnlevement, nombre: number): number[];
+  /**
+   * D-0289 P1 : voyages d'un camion par jour = `duree_conduite_jour_h` (9) / (aller-retour à `vitesse_moyenne_camion_kmh` (50)
+   * + `duree_chargement_dechargement_h` (1,5)), arrondi à l'entier inférieur, au moins 1.
+   */
+  voyagesParJour(distanceAllerKm: number): number;
 }
 
 // ---------------------------------------------------------------- consignes (D-0037, D-0122)
@@ -532,8 +537,11 @@ export interface ModuleRecolte {
   coutAbattageDebardageM3(terrain: 'mecanisable' | 'cable', tirage: number): number;
   /** P5 : classe de qualité annoncée : fausse d'une classe avec une chance de 0,15, de 0,05 avec un martelage payant. */
   classeAnnoncee(vraie: ClasseQualite, martele: boolean, tirageErreur: number, tirageSens: number): ClasseQualite;
-  /** P5 : prix de référence de départ d'une classe, par rapport à Q2 : Q1 1,5 ; Q2 1 ; Q3 0,7 ; rebut 0,4. */
-  prixDeReferenceDeLaClasse(prixQ2: number, classe: ClasseQualite): number;
+  /**
+   * P5 : prix de référence de départ d'une classe, par rapport à Q2.
+   * Feuillus : Q1 1,5 ; Q2 1 ; Q3 0,7 ; rebut 0,4. Résineux (D-0289 P2) : Q1 1,1 ; Q2 1 ; Q3 0,85 ; rebut 0,4.
+   */
+  prixDeReferenceDeLaClasse(prixQ2: number, classe: ClasseQualite, groupe: 'feuillus' | 'resineux'): number;
   /** P5 : part du volume de la bille de pied qui monte d'une classe après un élagage : 0,3, 15 ans plus tard. */
   partMonteeParLElagage(anneesDepuisLElagage: number): number;
   /** P6 : facteur du coût de débardage : sans desserte 1,5 ; piste 1,2 ; route empierrée 1. */

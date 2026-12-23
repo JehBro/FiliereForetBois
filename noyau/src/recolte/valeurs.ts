@@ -33,7 +33,7 @@ const MOITIE = 0.5; // constante : le sens de l'erreur est tiré à pile ou face
 export interface RegleDeRecolte {
   coutAbattageDebardageM3(terrain: TerrainDeRecolte, tirage: number): number;
   classeAnnoncee(vraie: ClasseQualite, martele: boolean, tirageErreur: number, tirageSens: number): ClasseQualite;
-  prixDeReferenceDeLaClasse(prixQ2: number, classe: ClasseQualite): number;
+  prixDeReferenceDeLaClasse(prixQ2: number, classe: ClasseQualite, groupe: 'feuillus' | 'resineux'): number;
   partMonteeParLElagage(anneesDepuisLElagage: number): number;
   facteurDebardage(niveau: NiveauDeDesserte): number;
   chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
@@ -48,7 +48,8 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
   const plages = lireValeur(parametres, 'cout_abattage_debardage') as Record<TerrainDeRecolte, [number, number]>;
   const organisation = lireNombre(parametres, 'cout_organisation_exploitation');
   const erreur = lireTable(parametres, 'erreur_qualite');
-  const ecarts = lireTable(parametres, 'ecarts_prix_qualite');
+  // D-0289 P2 : en résineux, la qualité joue moins sur le prix.
+  const ecarts = { feuillus: lireTable(parametres, 'ecarts_prix_qualite'), resineux: lireTable(parametres, 'ecarts_prix_qualite_resineux') };
   const elagage = lireTable(parametres, 'effet_intervention_qualite');
   const niveaux = lireValeur(parametres, 'niveaux_desserte') as Record<string, NiveauDuFichier>;
 
@@ -82,8 +83,8 @@ export function creerRecolte(parametres: Parametres): RegleDeRecolte {
       return CLASSES[versLeHaut ? rang - 1 : rang + 1];
     },
 
-    prixDeReferenceDeLaClasse(prixQ2, classe) {
-      return prixQ2 * valeurDeLaTable(ecarts, classe, 'ecarts_prix_qualite');
+    prixDeReferenceDeLaClasse(prixQ2, classe, groupe) {
+      return prixQ2 * valeurDeLaTable(ecarts[groupe], classe, 'ecarts_prix_qualite');
     },
 
     partMonteeParLElagage(anneesDepuisLElagage) {

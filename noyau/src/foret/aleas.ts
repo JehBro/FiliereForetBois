@@ -41,6 +41,7 @@ export interface ParametresAleas {
   probabiliteTempeteMajeure: number; // probabilite_tempete_majeure
   sensibiliteVent: Record<string, number>; // sensibilite_vent
   facteurSol: { superficiel: number; engorgeEnHiver: number; lesDeux: number; autre: number }; // facteur_sol
+  facteurExpositionOuest: number; // facteur_exposition_ouest_tempete
   partAbattueSelonLaHauteur: { sousSeuil: number; jusquA25M: number; auDela25M: number }; // part_abattue
   seuilHauteurTempeteM: Record<GroupeDeHauteur, number>; // seuil_hauteur_tempete_m
   partEpiceaTueeParAnnee: number[]; // mortalite_epidemie_scolytes
@@ -65,6 +66,8 @@ const DIRECTION_MAXIMALE_DEGRES = 45; // constante : D-0230 T2, de l'ouest-est (
 const PART_DU_COEUR_DU_COULOIR = 0.4; // constante : D-0214 et D-0230 T2, dégâts lourds sur 40 % de la zone touchée
 const PRINTEMPS_DE_BASCULE_APRES_TEMPETE = 2; // constante : D-0231 S2, deuxième printemps après la tempête
 const ETES_CALMES_POUR_RETOMBER = 2; // constante : D-0231 S5
+const OUEST_DE_DEGRES = 225; // constante : D-0291, du sud-ouest…
+const OUEST_A_DEGRES = 315; // constante : …au nord-ouest
 const MOIS_PAR_AN = 12; // constante : calendrier
 const HAUTEUR_DU_DERNIER_PALIER_M = 25; // constante : D-0248 P3, palier nommé dans part_abattue (jusqu_a_25_m)
 const ANNEES_D_EFFET_DE_L_ECLAIRCIE = 5; // constante : D-0241 R1, nommé dans facteurs_inflammabilite (éclairci_5_ans)
@@ -156,6 +159,12 @@ export function creerAleas(p: ParametresAleas) {
       if (sol.superficiel) return p.facteurSol.superficiel;
       if (sol.engorgeEnHiver) return p.facteurSol.engorgeEnHiver;
       return p.facteurSol.autre;
+    },
+
+    // D-0291 : null pour une unité de plaine sans pente, qui n'a pas d'exposition.
+    facteurExposition(expositionDegres: number | null): number {
+      const alOuest = expositionDegres !== null && expositionDegres >= OUEST_DE_DEGRES && expositionDegres <= OUEST_A_DEGRES;
+      return alOuest ? p.facteurExpositionOuest : 1;
     },
 
     // D-0248 P3 : sous le seuil du groupe, jusqu'à 25 m compris, au-delà.
@@ -346,6 +355,7 @@ export function parametresAleasDepuis(parametres: Parametres): ParametresAleas {
       lesDeux: valeurDeLaTable(sol, 'superficiel et engorgé', 'facteur_sol'),
       autre: valeurDeLaTable(sol, 'autre', 'facteur_sol'),
     },
+    facteurExpositionOuest: lireNombre(parametres, 'facteur_exposition_ouest_tempete'),
     partAbattueSelonLaHauteur: {
       sousSeuil: valeurDeLaTable(hauteur, 'sous_seuil', 'part_abattue'),
       jusquA25M: valeurDeLaTable(hauteur, 'jusqu_a_25_m', 'part_abattue'),

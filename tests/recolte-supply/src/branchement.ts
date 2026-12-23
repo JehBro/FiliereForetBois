@@ -60,7 +60,8 @@ export const Stocks: ModuleStocks = {
   journeeDesStocks: (etat, arrivees, jour, mois, parametres, tirage) =>
     stocks.journeeDesStocks(etat, arrivees, jour, mois, { ...parametres, ...COMPLEMENTS_DE_DEGRADATION }, tirage),
 };
-export const Transport: ModuleTransport = transport;
+const JOURNEE_DE_CAMION = transport.journeeDeCamionDepuis(PARAMETRES_DU_JEU);
+export const Transport: ModuleTransport = { ...transport, voyagesParJour: (distanceAllerKm) => transport.voyagesParJour(distanceAllerKm, JOURNEE_DE_CAMION) };
 export const Consignes: ModuleConsignes = consignes;
 // delai_mise_en_service_icpe_mois vient du fichier : le contrat ne le passe pas.
 const DELAIS_ICPE = lireTable(PARAMETRES_DU_JEU, 'delai_mise_en_service_icpe_mois');

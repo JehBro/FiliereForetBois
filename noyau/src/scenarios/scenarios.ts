@@ -126,6 +126,11 @@ export function sc1(surfaceJoueurHa: number): FichierDeScenario {
   };
 }
 
+// D-0291 P5 : une scierie bot arrose si la perte évitée dépasse le coût de l'aire.
+export function scierieBotArrose(perteParDegradationEvitee: number, coutDeLAireArrosee: number): boolean {
+  return perteParDegradationEvitee > coutDeLAireArrosee;
+}
+
 // D-0214 K1, D-0216 P1 : les autres produits gardent leur rapport actuel au prix de référence.
 export function prixDeDepart(prixActuelsM3: Record<string, number>, essenceDeReference: string, prixDeReferenceM3: number): Record<string, number> {
   const actuelDeReference = prixActuelsM3[essenceDeReference];

@@ -88,3 +88,10 @@ describe('Aides et fin (K5, K7)', () => {
     expect(SC1().fin).toEqual({ annee: 2014, mois: 1, jour: 24 });
   });
 });
+
+describe('SC1 : stockage sous arrosage des scieries bots [D-0291]', () => {
+  it('une scierie bot arrose si la perte évitée dépasse le coût de l’aire', () => {
+    expect(Scenarios.scierieBotArrose(5_000_000, 3_000_000)).toBe(true);
+    expect(Scenarios.scierieBotArrose(2_000_000, 3_000_000)).toBe(false);
+  });
+});

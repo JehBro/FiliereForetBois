@@ -26,11 +26,18 @@ describe('qualité [D-0247 P5]', () => {
     expect(Recolte.classeAnnoncee('Q2', true, 0.04, 0.9)).not.toBe('Q2');
   });
 
-  it('prix de départ par rapport à Q2 : Q1 1,5 ; Q3 0,7 ; rebut 0,4', () => {
-    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q1')).toBeCloseTo(150, 9);
-    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q2')).toBeCloseTo(100, 9);
-    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q3')).toBeCloseTo(70, 9);
-    expect(Recolte.prixDeReferenceDeLaClasse(100, 'rebut')).toBeCloseTo(40, 9);
+  it('feuillus : prix de départ par rapport à Q2 : Q1 1,5 ; Q3 0,7 ; rebut 0,4', () => {
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q1', 'feuillus')).toBeCloseTo(150, 9);
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q2', 'feuillus')).toBeCloseTo(100, 9);
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q3', 'feuillus')).toBeCloseTo(70, 9);
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'rebut', 'feuillus')).toBeCloseTo(40, 9);
+  });
+
+  it('résineux : écarts plus serrés, Q1 1,1 ; Q3 0,85 ; rebut 0,4 (D-0289 P2)', () => {
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q1', 'resineux')).toBeCloseTo(110, 9);
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q2', 'resineux')).toBeCloseTo(100, 9);
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'Q3', 'resineux')).toBeCloseTo(85, 9);
+    expect(Recolte.prixDeReferenceDeLaClasse(100, 'rebut', 'resineux')).toBeCloseTo(40, 9);
   });
 
   it('un élagage fait monter d’une classe 0,3 du volume de la bille de pied, 15 ans plus tard', () => {

@@ -8,9 +8,17 @@ import { Assurance, Forets, Gestion } from './branchement';
 import { euros } from './fixtures';
 
 describe('acheter une forêt [D-0061, D-0163 J1]', () => {
-  it('prix de référence : valeur du fonds plus valeur du peuplement', () => {
-    expect(Forets.prixDeReference(euros(40_000), euros(85_000))).toBe(euros(125_000));
+  it('prix de référence = fonds × (valeur de son bois / valeur moyenne du bassin), sans ajouter le bois (D-0290 P3)', () => {
+    // 4 850 €/ha × 6 000 / 4 000 = 7 275 €/ha × 20 ha
+    expect(Forets.prixDeReference(euros(4_850), 20, euros(6_000), euros(4_000), euros(1_000))).toBe(euros(145_500));
+    // forêt moyenne : le prix du fonds seul
+    expect(Forets.prixDeReference(euros(4_850), 20, euros(4_000), euros(4_000), euros(1_000))).toBe(euros(97_000));
   });
+
+  it('jamais sous le plancher du sol nu, 1 000 €/ha (D-0290 P3)', () => {
+    expect(Forets.prixDeReference(euros(4_850), 20, euros(500), euros(4_000), euros(1_000))).toBe(euros(20_000));
+  });
+
 
   it('le prix payé est majoré des frais d\'acquisition', () => {
     expect(Forets.prixDAchat(euros(125_000), 0.08)).toBe(euros(135_000));

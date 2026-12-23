@@ -6,7 +6,7 @@ import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '.
 import type { PaquetDeBassin } from '../bassin/format';
 import { creerDepartDuBassin, type TailleDeScierie } from '../bots/depart-du-bassin';
 import { equipesDeDepart } from '../bots/chantiers-etf';
-import { centreDeLaClasseNommee, creerPlantation } from '../foret/coupe-finale';
+import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
 import { depuisM3, type Volume } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
 import { distancesDepuis } from '../geographie/reseau';
@@ -86,7 +86,7 @@ export interface Monde {
   camionsParJour: number;
   coutVoyage: ParametresCoutVoyage;
   essences: Record<string, EssenceDuMonde>;
-  // Nom de chaque classe de diamètre (10 à 70), et diamètre à son centre, en cm.
+  // Nom de chaque classe de diamètre (10 à 70), et diamètre qu'elle représente, en cm.
   classesDeDiametre: string[];
   diametresCm: number[];
   chargesMensuelles: Record<string, Centimes>;
@@ -155,7 +155,7 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     },
     essences,
     classesDeDiametre,
-    diametresCm: classesDeDiametre.map((nom) => centreDeLaClasseNommee(Number(nom))),
+    diametresCm: classesDeDiametre.map((nom, rang) => diametreDeLaClasseCm(Number(nom), rang === classesDeDiametre.length - 1, lireNombre(p, 'diametre_classe_ouverte_cm'))),
     chargesMensuelles: {},
     tresoreriesDeDepart: {},
   };

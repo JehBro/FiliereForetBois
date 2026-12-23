@@ -41,6 +41,7 @@ export interface EtatsIgn {
       sol: Record<Relief, Record<string, number>>;
       terrain: Record<Relief, Record<string, number>>;
       penteMinPct: Record<Relief, Record<string, number>>;
+      expositionDegres: Record<Relief, Record<string, number>>;
     }
   >;
 }
@@ -175,6 +176,7 @@ export function tirerEtatDeDepart(
   const partsEntieres = partagerEnEntiers(DIX_MILLIEMES, essences.map(([, part]) => part));
   const [profondeur, gley, pseudogley] = tireur.selonLesPoids(Object.entries(deLaRegion.sol[relief])).split('|');
   const [portance, asperite] = tireur.selonLesPoids(Object.entries(deLaRegion.terrain[relief])).split('|');
+  const exposition = tireur.selonLesPoids(Object.entries(deLaRegion.expositionDegres[relief]));
   const penteMinPct = Number(tireur.selonLesPoids(Object.entries(deLaRegion.penteMinPct[relief])));
 
   return {
@@ -184,6 +186,6 @@ export function tirerEtatDeDepart(
     essences: essences.map(([essence], k) => ({ essence, dixMilliemes: partsEntieres[k] })).filter((e) => e.dixMilliemes > 0),
     indiceDeHauteurMilliemes: Math.round(indice * MILLIEMES),
     sol: { profondeurDm: Number(profondeur), gleyDm: enDecimetres(gley), pseudogleyDm: enDecimetres(pseudogley) },
-    terrain: { portance: Number(portance), asperite: Number(asperite), penteMinPct },
+    terrain: { portance: Number(portance), asperite: Number(asperite), penteMinPct, expositionDegres: exposition === 'X' ? null : Number(exposition) },
   };
 }

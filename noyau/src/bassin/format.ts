@@ -30,7 +30,9 @@ export interface EtatDeDepart {
   // sont dans geographie/station.ts (D-0284 P3 et P4).
   sol: { profondeurDm: number; gleyDm: number | null; pseudogleyDm: number | null };
   // penteMinPct : bas de la classe de pente de débusquage (0, 15, 30, 45, 60 ou 100 %).
-  terrain: { portance: number; asperite: number; penteMinPct?: number };
+  // expositionDegres : côté vers lequel descend la pente (0 au nord, 270 à l'ouest) ; null
+  // sur un terrain sans pente (D-0291).
+  terrain: { portance: number; asperite: number; penteMinPct?: number; expositionDegres?: number | null };
 }
 
 export interface PaquetDeBassin {

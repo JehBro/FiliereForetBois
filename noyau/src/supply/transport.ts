@@ -6,6 +6,7 @@
 // d'un camion selon son poids total autorisé. D-0037 C4 : priorité des enlèvements.
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { lireNombre, type Parametres } from '../parametres';
 
 export interface ParametresCamion {
   ptraKg: number;
@@ -85,6 +86,27 @@ export function coutDuVoyageCamionPropre(
   partVariable: number,
 ): Centimes {
   return appliquerTaux(coutDuVoyage(origine, destination, geographie, parametres), tauxEnDixMilliemes(partVariable));
+}
+
+export interface ParametresJourneeDeCamion {
+  dureeConduiteH: number; // duree_conduite_jour_h
+  vitesseMoyenneKmh: number; // vitesse_moyenne_camion_kmh
+  chargementDechargementH: number; // duree_chargement_dechargement_h
+}
+
+// D-0289 P1 : tours entiers dans une journée de conduite, au moins un.
+export function voyagesParJour(distanceAllerKm: number, p: ParametresJourneeDeCamion): number {
+  if (!(distanceAllerKm >= 0)) throw new RangeError(`distance refusée : ${distanceAllerKm}`);
+  const dureeDuTourH = (distanceAllerKm + distanceAllerKm) / p.vitesseMoyenneKmh + p.chargementDechargementH;
+  return Math.max(1, Math.floor(p.dureeConduiteH / dureeDuTourH));
+}
+
+export function journeeDeCamionDepuis(parametres: Parametres): ParametresJourneeDeCamion {
+  return {
+    dureeConduiteH: lireNombre(parametres, 'duree_conduite_jour_h'),
+    vitesseMoyenneKmh: lireNombre(parametres, 'vitesse_moyenne_camion_kmh'),
+    chargementDechargementH: lireNombre(parametres, 'duree_chargement_dechargement_h'),
+  };
 }
 
 // Le nombre de camions est entier et ne dépasse jamais la flotte.
