@@ -111,7 +111,7 @@ describe('le marché des forêts', () => {
   it('on ne dépense pas plus que sa trésorerie, achats promis compris (U-0036)', () => {
     const { unite } = choisir(arrivee);
     const { disponibleCentimes } = partie.situationDuJoueur(arrivee);
-    expect(partie.refus(arrivee, { type: 'faire_une_offre', unite, prix: disponibleCentimes })).toBe('tresorerie_insuffisante');
+    for (const prix of [disponibleCentimes, Number.MAX_SAFE_INTEGER]) expect(partie.refus(arrivee, { type: 'faire_une_offre', unite, prix })).toBe('tresorerie_insuffisante');
     const { promis, prix } = acheter(arrivee);
     const apres = partie.situationDuJoueur(promis);
     expect(apres.tresorerieCentimes).toBe(disponibleCentimes);

@@ -66,6 +66,8 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (!forets.annonces.some((a) => a.unite === unite)) return 'pas_a_vendre';
         const derniere = forets.negociations.find((n) => n.unite === unite);
         if (derniere?.echanges === null && !peutRelancer(derniere.jour, jour, lireNombre(p, 'delai_relance_jours'))) return 'vendeur_a_relancer';
+        // Le prix seul d'abord : les frais d'un montant absurde ne se calculent pas.
+        if (commande.prix > disponible(lire)) return 'tresorerie_insuffisante';
         return commande.prix + valeurs.fraisDeLAcheteur(commande.prix) > disponible(lire) ? 'tresorerie_insuffisante' : null;
       }
       case 'vendre_une_coupe': {

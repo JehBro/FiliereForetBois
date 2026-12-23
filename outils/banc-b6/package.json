@@ -1,0 +1,17 @@
+{
+  "name": "foretbois-banc-b6",
+  "private": true,
+  "description": "Banc B6 « réglages et simulations » (D-0294) : parties en série, hors ligne. Jamais en production.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "lancer": "vite-node src/lancer.ts",
+    "test": "vitest run",
+    "verifier-types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}

@@ -43,6 +43,21 @@ Ce qui est bloqué : la vente par les investisseurs quand le rendement est trop 
 Options vues : pour le point 4, a) des bots achètent, le joueur a de la concurrence et doit se décider vite ; b) une annonce disparaît après un délai, sans acheteur visible : plus simple, moins vivant.
 Recommandation du développeur : garder 1 et 2 ; pour 3, compter la valeur d'avenir ; pour 4, a après janvier et b d'ici là, non décidée.
 
+### Remontée R-32 : banc B6, ce qu'il faut pour juger une dérive
+Où : D-0294 points 1 et 2, `outils/banc-b6/`.
+
+Constat : le banc lance des parties en série, relève les douze familles chaque mois et signale avec certitude l'argent ou le bois créé ou perdu sans transaction. Trois choses manquent au registre pour aller plus loin :
+1. à partir de quel écart une évolution devient une alerte (bois sur pied, récolte, prix, stocks) ;
+2. quand un acteur fait faillite : le banc compte seulement les comptes à découvert ;
+3. sur quels repères classer les paramètres, et comment faire varier une table ou une liste.
+
+Ce que fait le code en attendant : huit repères (récolte, bois sur pied, part sciée, bois perdu, stock aux scieries, prix moyen du bois, trésorerie médiane des scieries et des entreprises de travaux) ; l'effet d'un paramètre est son plus grand écart relatif sur l'un d'eux ; un écart plus petit que celui de deux graines est marqué « hasard ». Les tables ne varient pas.
+
+Ce qui est bloqué : les alertes de dérive autres que l'argent et le bois ; les profils spéculateur, intégré, tricheurs, miroir des bots et destructeur de supply, qui attendent la revente, la scierie, le négoce et le transport du joueur.
+
+Options vues : a) un seuil par repère, tiré des mesures du passé quand elles existent (récolte et bois sur pied de l'inventaire de l'IGN) ; b) un seul seuil relatif pour tous, plus simple, qui signalera trop ou trop peu selon le repère.
+Recommandation du développeur : a, en commençant par la récolte et le bois sur pied ; pour les tables, multiplier toutes leurs valeurs ensemble, non décidée.
+
 ## Closes
 
 ### Remontée R-28 : valeurs par défaut des consignes, et ce que règle la vente des bois
