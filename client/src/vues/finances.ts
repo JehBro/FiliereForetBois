@@ -11,6 +11,7 @@ const POSTES: Record<Poste, string> = {
   vente_de_bois: 'Ventes de bois',
   contributions: 'Contributions sur les ventes (CVO)',
   replantation: 'Replantation',
+  aide_a_la_replantation: 'Aide à la replantation',
   achat_de_foret: 'Achat de forêts',
   frais_d_achat: 'Taxes et notaire',
   expertise: 'Expertises',
@@ -77,8 +78,10 @@ export function phraseDuPlafond({ emprunts: { partDesActifs, capaciteCentimes, i
 
 export type Emprunts = Finances['emprunts'];
 
-export function lignesDuPret({ signeLe, montantCentimes, restantDuCentimes, tauxAnnuel, dureeAnnees, prochaineEcheance: { jour, montantCentimes: echeance } }: Emprunts['prets'][number]): string[] {
-  return [dateEnClair(signeLe), montantExact(montantCentimes), `${enPourCent(tauxAnnuel, 2)} sur ${dureeAnnees} ans`, montantExact(restantDuCentimes), `${montantExact(echeance)} le ${dateEnClair(jour)}`];
+const enAnnees = (n: number) => `${n} an${n > 1 ? 's' : ''}`;
+
+export function lignesDuPret({ nature, signeLe, montantCentimes, restantDuCentimes, tauxAnnuel, dureeAnnees, prochaineEcheance: { jour, montantCentimes: echeance } }: Emprunts['prets'][number]): string[] {
+  return [nature === 'pret' ? 'Prêt' : 'Crédit de trésorerie', dateEnClair(signeLe), montantExact(montantCentimes), `${enPourCent(tauxAnnuel, 2)} sur ${enAnnees(dureeAnnees)}`, montantExact(restantDuCentimes), `${montantExact(echeance)} le ${dateEnClair(jour)}`];
 }
 
 export function phraseDuRetard({ impayeCentimes, saisieLe }: Pick<Emprunts, 'impayeCentimes' | 'saisieLe'>): string {

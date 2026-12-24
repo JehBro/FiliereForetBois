@@ -1,0 +1,40 @@
+// Les enchères d'un bien saisi (D-0315 P3, D-0316 P2) : pas de mise à prix, la meilleure offre
+// gagne. Le produit rembourse la dette, le reste de la dette court, le surplus revient au saisi.
+
+import type { Centimes } from '../argent/argent';
+import { prixDOccasion } from './actifs';
+import { venteDeLaForetSaisie } from './patrimoine';
+
+export interface Enchere {
+  acheteur: string;
+  montant: Centimes;
+}
+
+export interface VenteAuxEncheres {
+  acheteur: string;
+  prix: Centimes;
+  resteDu: Centimes;
+  surplusAuProprietaire: Centimes;
+}
+
+// D-0234 A3 : reprend une scierie dont personne n'a voulu.
+const ACHETEUR_D_OCCASION = 'acheteur_d_occasion';
+
+// À montant égal, la première reçue. null : aucune offre.
+export function meilleureOffre<T extends Enchere>(offres: T[]): T | null {
+  return offres.reduce<T | null>((meilleure, offre) => (meilleure === null || offre.montant > meilleure.montant ? offre : meilleure), null);
+}
+
+function vendre({ acheteur, montant }: Enchere, dette: Centimes): VenteAuxEncheres {
+  const { resteDu, surplusAuJoueur } = venteDeLaForetSaisie(montant, dette);
+  return { acheteur, prix: montant, resteDu, surplusAuProprietaire: surplusAuJoueur };
+}
+
+export function encheresDUneScierieSaisie(offres: Enchere[], valeurComptable: Centimes, decoteOccasion: number, dette: Centimes): VenteAuxEncheres {
+  return vendre(meilleureOffre(offres) ?? { acheteur: ACHETEUR_D_OCCASION, montant: prixDOccasion(valeurComptable, decoteOccasion) }, dette);
+}
+
+export function encheresDUneForetSaisie(offres: Enchere[], dette: Centimes): ({ issue: 'vendue' } & VenteAuxEncheres) | { issue: 'marche_des_forets' } {
+  const offre = meilleureOffre(offres);
+  return offre === null ? { issue: 'marche_des_forets' } : { issue: 'vendue', ...vendre(offre, dette) };
+}

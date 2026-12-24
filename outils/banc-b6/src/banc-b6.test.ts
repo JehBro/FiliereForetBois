@@ -86,9 +86,10 @@ describe('le rapport', () => {
   });
 
   it('dit aussi les parties impossibles', () => {
-    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, fourchetteDesPrixHa: [720, 14_400] } }, parties.map((p) => ({ ...p, prixDesForetsVenduesHa: [9_700, 20_000] })));
+    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, fourchetteDesPrixHa: [720, 14_400], fermeturesDeScieries: [0.03, 0.05] } }, parties.map((p) => ({ ...p, prixDesForetsVenduesHa: [9_700, 20_000], fermetures: { parAn: 0.5, parc: 5 } })));
     expect(texte).toContain('valeur impossible');
     expect(texte).toContain('**Alerte** : 50 %');
+    expect(texte).toContain('**Alerte** : 10 % des 5 scieries ferment par an');
     expect(texte.indexOf('`fort`')).toBeLessThan(texte.indexOf('`faible`'));
   });
 });

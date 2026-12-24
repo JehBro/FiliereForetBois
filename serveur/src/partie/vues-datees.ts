@@ -47,8 +47,8 @@ export function daterLaForetAVendre(foret: ForetAVendre, dater: Dater): ForetAVe
 }
 
 export function daterLaScierieDuBassin(scierie: ScierieDuBassin, dater: Dater): ScierieDuBassin<DateDuJoueur> {
-  const { aVendre } = scierie;
-  return { ...scierie, aVendre: aVendre && { ...aVendre, negociation: aVendre.negociation && { ...aVendre.negociation, jour: dater(aVendre.negociation.jour) } } };
+  const { aVendre, encheres } = scierie;
+  return { ...scierie, encheres: encheres && { ...encheres, clotureLe: dater(encheres.clotureLe) }, aVendre: aVendre && { ...aVendre, negociation: aVendre.negociation && { ...aVendre.negociation, jour: dater(aVendre.negociation.jour) } } };
 }
 
 export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<DateDuJoueur> {
@@ -56,6 +56,7 @@ export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<Date
   return {
     ...scierie,
     acheteeLe: dater(scierie.acheteeLe),
+    saisieVendueLe: scierie.saisieVendueLe === null ? null : dater(scierie.saisieVendueLe),
     flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
   };

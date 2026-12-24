@@ -1,13 +1,13 @@
 // Dessin de V4 (D-0271, U-0099) : les scieries du bassin, à acheter, puis la scierie du joueur.
 
 import goulot from 'lucide-static/icons/triangle-alert.svg';
-import type { PretDemande } from '../../../noyau/src/partie-assemblee/proprietes';
+import type { CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import {
-  alerteDuParc, boisAuParc, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaReponse,
-  phraseDesAchats, phraseDuBoisAPayer, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
+  alerteDeSaisie, alerteDuParc, boisAuParc, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaReponse,
+  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
   type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
@@ -16,12 +16,7 @@ import { dessin, element } from './elements';
 import { table } from './finances';
 import { onglets } from './onglets';
 
-export interface OffreDeScierie {
-  type: 'offrir_pour_une_scierie';
-  scierie: number;
-  prix: number;
-  pret: PretDemande | null;
-}
+export type OffreDeScierie = Omit<CommandeDeScierie, 'scieurDeDepart'>;
 
 export interface AccesAuxScieries {
   lire(): Promise<Scieries>;
@@ -60,7 +55,7 @@ function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | nu
   const fiche = element('section', { class: 'scieries-fiche', 'aria-live': 'polite' });
   const boutons = scieries.map((s) => {
     const choisir = element('button', { class: 'scieries-choix', type: 'button' },
-      element('strong', {}, nomDeLaScierie(s.rang)), element('span', {}, nomDeLaLigne(s.ligne)), element('span', {}, s.aVendre === null ? '' : montantExact(s.aVendre.prixDemandeCentimes)));
+      element('strong', {}, nomDeLaScierie(s.rang)), element('span', {}, nomDeLaLigne(s.ligne)), element('span', {}, etatDeLaScierie(s)));
     choisir.addEventListener('click', () => montrer(s.rang));
     return choisir;
   });
@@ -73,23 +68,33 @@ function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | nu
     fiche.replaceChildren(
       element('h2', {}, nomDeLaScierie(choisie)),
       lignes(lignesDeLOffre(scierie)),
-      ...(demandeEnAttente ? [aide(EN_ATTENTE)] : scierie.aVendre === null ? [aide('Vous avez déjà une scierie. Une seule à la fois pour l’instant.')] : [offre(scierie, scierie.aVendre)]),
+      ...(scierie.encheres === null ? [] : [element('p', { class: 'message' }, phraseDesEncheres(scierie.encheres))]),
+      ...pourLAcheter(scierie),
       bouton('Voir sur la carte', () => voir(choisie)));
   }
 
-  function offre({ rang: scierie }: ScierieDuBassin, aVendre: NonNullable<ScierieDuBassin['aVendre']>): HTMLElement {
+  function pourLAcheter(scierie: ScierieDuBassin): HTMLElement[] {
+    if (scierie.fermee) return [aide('Cette scierie a fermé. Elle n’achète plus de bois et n’est plus à vendre.')];
+    if (demandeEnAttente) return [aide(EN_ATTENTE)];
+    return scierie.aVendre === null ? [aide('Vous avez déjà une scierie. Une seule à la fois pour l’instant.')] : [offre(scierie, scierie.aVendre)];
+  }
+
+  function offre({ rang: scierie, encheres }: ScierieDuBassin, aVendre: NonNullable<ScierieDuBassin['aVendre']>): HTMLElement {
     const { pretMaximumCentimes, prixDemandeCentimes, negociation, dureeDuPretAnnees: [min, max] } = aVendre;
-    const prix = champDeMontant('Votre offre', negociation?.contrePropositionCentimes ?? prixDemandeCentimes);
+    const prix = champDeMontant('Votre offre', encheres?.offreCentimes ?? negociation?.contrePropositionCentimes ?? prixDemandeCentimes);
     const pret = champDeMontant('Prêt de la banque', pretMaximumCentimes === 0 ? null : pretMaximumCentimes);
     const duree = choixDeLaDuree(min, max);
     duree.value = String(max);
+    const credit = element('input', { type: 'checkbox' });
     const reponse = phraseDeLaReponse(aVendre);
-    return bloc<OffreDeScierie>('Faire une offre', [
+    return bloc<OffreDeScierie>(encheres === null ? 'Faire une offre' : 'Enchérir', [
       ...(reponse === null ? [] : [element('p', { class: 'fiche-reponse' }, reponse)]),
       element('div', { class: 'consigne-reglages' }, prix.bloc,
         ...(pretMaximumCentimes === 0 ? [] : [pret.bloc, element('label', { class: 'consigne-champ' }, element('span', {}, 'Durée du prêt'), element('span', { class: 'consigne-saisie' }, duree))])),
       aide(phraseDuPretPourLaScierie(aVendre)),
       aide(CE_QUI_VIENT_AVEC),
+      element('p', { class: 'message' }, phraseDuBesoinDeTresorerie(aVendre)),
+      ...(aVendre.creditDeTresorerie.montantCentimes === 0 ? [] : [element('label', { class: 'case-a-cocher' }, credit, element('span', {}, intituleDuCredit(aVendre)))]),
     ], 'Faire cette offre', async (demande) => {
       const refus = await offrir(demande);
       if (refus === null) fiche.replaceChildren(element('h2', {}, nomDeLaScierie(scierie)), aide(EN_ATTENTE));
@@ -99,7 +104,10 @@ function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | nu
       const sansPret = pret.saisie.value.trim() === '';
       const emprunte = sansPret ? null : lireMontant(pret.saisie.value);
       if (montant === null || (!sansPret && emprunte === null)) return null;
-      return { type: 'offrir_pour_une_scierie', scierie, prix: montant, pret: emprunte === null ? null : { montant: emprunte, dureeAnnees: Number(duree.value) } };
+      return {
+        type: encheres === null ? 'offrir_pour_une_scierie' : 'encherir_pour_une_scierie', scierie, prix: montant, credit: credit.checked,
+        pret: emprunte === null ? null : { montant: emprunte, dureeAnnees: Number(duree.value) },
+      };
     });
   }
 }
@@ -107,7 +115,9 @@ function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | nu
 // ---------------------------------------------------------------- la sienne
 
 function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void): HTMLElement[] {
+  const saisie = alerteDeSaisie(scierie);
   return [
+    ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
     element('p', { class: 'chapeau' }, `Votre scierie, ${nomDeLaScierie(scierie.rang).toLowerCase()} de la carte. `, bouton('Voir sur la carte', () => voir(scierie.rang))),
     schema(scierie),
     ...onglets('Ma scierie', 'scierie', [

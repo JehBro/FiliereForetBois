@@ -105,7 +105,7 @@ function emprunts(finances: Finances, { simuler, demander }: AccesAuxFinances, v
   const { prets, impayeCentimes } = finances.emprunts;
   return [
     ...(impayeCentimes === 0 ? [] : [retard(finances, demander, voir)]),
-    ...(prets.length === 0 ? [element('p', {}, 'Vous n’avez aucun emprunt en cours.')] : [table(['Signé le', 'Montant', 'Taux et durée', 'Reste à rembourser', 'Prochaine échéance'], prets.map(lignesDuPret), 1)]),
+    ...(prets.length === 0 ? [element('p', {}, 'Vous n’avez aucun emprunt en cours.')] : [table(['Emprunt', 'Signé le', 'Montant', 'Taux et durée', 'Reste à rembourser', 'Prochaine échéance'], prets.map(lignesDuPret), 2)]),
     element('p', {}, phraseDuPlafond(finances)),
     ...(impayeCentimes === 0 ? [element('h2', {}, 'Demander un prêt'), ...demandeDePret(finances, simuler, demander)] : []),
   ];

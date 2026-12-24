@@ -2,7 +2,7 @@
 
 import { valeursEssayees, varierUneTable, type AlerteDeDerive, type ProfilDuBanc } from '../../../noyau/src/bancs/banc-b6';
 import type { Parametres } from '../../../noyau/src/parametres';
-import type { ReleveDuBanc } from './releves';
+import type { FermeturesDeScieries, ReleveDuBanc } from './releves';
 
 export interface PartieALancer {
   id: string;
@@ -20,6 +20,7 @@ export interface PartieJouee extends PartieALancer {
   echec: string | null;
   // Seulement pour les parties témoins, en euros (D-0303 P3).
   prixDesForetsVenduesHa?: number[];
+  fermetures?: FermeturesDeScieries;
 }
 
 export interface ParametreAVarier {

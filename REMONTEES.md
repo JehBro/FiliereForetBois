@@ -6,31 +6,37 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-37 : posséder une scierie, ce que D-0256, D-0271 et D-0313 laissent ouvert
-Où : D-0256, D-0257, D-0271, D-0289 P2, D-0160 S7, D-0234, D-0313, U-0029, U-0036, U-0041, U-0099, `noyau/src/partie-assemblee/` (`scierie-du-joueur.ts`, `valeur-des-scieries.ts`, `achats-du-scieur.ts`, `bots.ts`).
+### Remontée R-38 : les scieries ferment en chaîne, et une vieille scierie ne coûte rien
+Où : D-0314, D-0315, D-0316, D-0225 I5, D-0313, I-0061 §5, `noyau/src/partie-assemblee/` (`parc-des-scieries.ts`, `valeur-des-scieries.ts`, `bots.ts`, `marche-des-sciages.ts`).
 
-Constat, mesures : une graine, 20 000 ha, trois régions, élasticités sous leur forme constante.
-1. **Une petite scierie ne survit pas sans l'aide de départ.** Achetée au prix demandé avec le prêt maximal, elle laisse environ 40 000 € en caisse. Avec les deux mois d'achats de bois de D-0289 P2, réservés à qui a choisi le métier de scieur, elle tourne dans les trois régions, et la valeur nette passe en trois ans de 303 000 à 423 000 € dans le Grand Est, de 316 000 à 464 000 € en Nouvelle-Aquitaine, de 329 000 à 354 000 € en Auvergne-Rhône-Alpes. Sans cette aide, le joueur est saisi entre 12 et 18 mois, dans les trois régions : le bois et les chantiers se paient avant les premières ventes de sciages.
-2. **Le prix des forêts vendues** sur six ans : médiane de 6 400 €/ha en Nouvelle-Aquitaine, 3 300 en Auvergne-Rhône-Alpes, 6 500 dans le Grand Est. Part des ventes entre 720 et 14 400 €/ha : 80, 89 et 75 %, pour 90 % exigés. Le repère est manqué d'un point en Auvergne-Rhône-Alpes, nettement ailleurs : ce sont les forêts les plus riches en bois qui dépassent, jusqu'à 39 000 à 88 000 €/ha.
-3. **La récolte** tient entre 75 et 118 % de la référence. Les prix des sciages s'écartent moins, sauf en Auvergne-Rhône-Alpes : « emballage » à 0,41 fois son départ, « divers » à 2,26 fois.
+Constat, mesures : une seule graine, bots seuls, six ans.
+1. **Les fermetures dépassent de loin le repère, et font tripler les prix.** Au bassin entier (100 000 ha), scieries fermées en six ans : 6 sur 7 en Auvergne-Rhône-Alpes, 2 sur 5 en Nouvelle-Aquitaine, 1 sur 3 dans le Grand Est, soit 14, 7 et 6 % par an pour 3 à 5 % attendus. Des scieries moyennes ferment aussi, et aucune ligne n'est remplacée. En Auvergne-Rhône-Alpes, les sciages de construction finissent à 3,7 fois leur prix de départ. L'enchaînement :
+   - une scierie paie son bois presque ce qu'il lui rapporte, surtout quand elle va en manquer : sa marge annuelle est proche de zéro ;
+   - une seule mauvaise année suffit à fermer une ligne de plus de dix ans (D-0316 P3 a), et cette marge ne paie jamais l'annuité d'une ligne neuve ;
+   - plusieurs scieries ferment le même 1er janvier. La demande de sciages ne change pas, et aucune scierie ne s'ouvre : les prix montent sans fin.
+2. **La dérive des prix en Auvergne-Rhône-Alpes, demandée par D-0314.** Elle venait du petit bassin de mesure (20 000 ha) : la demande de chaque famille est figée sur la production d'une seule année, faite de peu de lots. Au bassin entier et sans fermeture, les prix restent entre 0,61 et 1,43 fois leur départ pendant six ans, « divers » entre 0,90 et 1,22. L'emballage continue de baisser. Avec les fermetures, la dérive revient, pour la raison du point 1.
+3. **Rien n'arrête les achats d'une scierie qui a assez de bois.** I-0061 §5 dit seulement qu'elle garde alors sa marge. Elle achète donc tant qu'elle a de l'argent, le bois vieillit au parc et se vend en emballage : dans un essai, les bois de troisième qualité passent de 26 à 60 % du sciage. Un essai où elle n'enchérit plus en séance une fois son stock cible atteint limite cette perte, mais n'empêche pas les fermetures en chaîne : 5 sur 7 en Auvergne-Rhône-Alpes.
+4. **Une vieille scierie se vend 1 €.** Une ligne de plus de dix ans a une valeur comptable nulle (D-0315 P1), et le prix demandé la suit (D-0257). C'est le cas de la plupart des scieries, y compris des moyennes. Le terrain, les bâtiments et la clientèle ne comptent pas.
+5. **Personne d'autre que le joueur n'enchérit sur une scierie.** D-0225 I5 écarte les lignes de scierie des placements des bots, et D-0313 reporte leur réinvestissement. Après un départ sans repreneur, le joueur gagne donc toujours, même à 1 €.
+
+Le point 1 de R-37 est réglé : dans les trois régions, sans avoir choisi le métier de scieur, une petite scierie jeune ou vieille, achetée avec ou sans crédit de trésorerie, tourne trois ans sans impayé (12 parties, une graine).
 
 Lectures faites pour avancer, à confirmer :
-4. D-0313 : le prix de référence d'une élasticité est celui du départ ; les coupes finales à venir se comptent aussi nettes de replantation ; la replantation est payée par le joueur sans l'aide de 40 % que l'estimation déduit, faute de dossier d'aide construit ;
-5. l'âge des scieries n'est pas donné : elles sont neuves au premier jour du bassin et s'amortissent en entier sur dix ans. Toutes sont à vendre à tout moment, sans motif ni urgence, et la signature est immédiate ;
-6. le vendeur part avec son bois, ses contrats, ses créances et ses dettes : le parc est vide le premier jour ;
-7. sans consigne C2, la scierie du joueur achète comme un bot (D-0160 S7), mais sans la réserve de trois mois de charges, qui l'empêcherait d'acheter avec 40 000 €. À la place, elle ne s'engage que sur ce qu'elle pourra payer : bois dû, travaux, transport, sciage, trois mois de prêt et d'entretien ;
-8. avec C2, le volume demandé s'ajoute chaque lundi à ce qu'il reste à acheter ; dans un lot mélangé, le bois non demandé compte au prix de l'industrie. Un prix maximal très bas laisse donc passer un lot fait surtout de bois d'industrie ;
-9. une scierie saisie est cédée aussitôt à la moitié de sa valeur comptable (D-0234 A3), et le bois du joueur part avec elle ; une seule scierie à la fois ;
-10. la relance est vérifiée le premier de chaque mois, sur la valeur nette, dettes éteintes.
+6. la marge d'une année est celle des ventes moins le bois scié, le sciage, les contributions et l'entretien ; une ligne neuve garderait la même marge par m³, à pleine cadence ; l'annuité court sur dix ans au taux de la banque, sans apport ; seule une ligne de plus de dix ans peut être en fin de vie ;
+7. le crédit de trésorerie est proposé et non imposé ; il s'ajoute au plafond du prêt d'achat, puis compte dans la dette ;
+8. une scierie saisie finit de scier son bois sans en racheter ; vendue, elle est reprise par son ancien exploitant ; une scierie de bot qui ferme laisse partir son bois, et son compte reste en l'état ;
+9. pour une forêt saisie, chaque bot offre sa limite à la clôture ; à égalité, la première offre l'emporte. Le joueur saisi ne peut pas racheter son bien, et il n'y a pas de droit de priorité dans une enchère ;
+10. l'aide à la replantation est versée à tous les propriétaires, le jour où la replantation se paie.
 
-Pas construit, et absent de l'écran V4 : séchoir, tri, boxes par classe, arrosage, tronçonnage, carnet de commandes, changement d'équipements (U-0070), revente (U-0045), livraison de ses propres coupes à sa scierie (U-0155). Le « goulot » n'a pas de seuil dans le registre : la ligne limite quand le parc couvre une journée pleine ; sinon le transport si du bois attend au bord des routes, les chantiers s'il est encore en forêt, les achats s'il n'y a rien.
+Ce qui est bloqué : aucun écran. Le point 1 abîme toute partie de plus de deux ans.
 
-Ce qui est bloqué : aucun écran. Le point 1 bloque le jeu du scieur pour qui n'a pas choisi ce métier au départ.
-
-Options vues, point 1 : a) verser l'aide à tout joueur, à l'achat de sa première scierie, quel que soit le métier choisi : la scierie devient jouable pour tous ; b) vendre la scierie avec le bois de son parc, payé à son prix de revient : plus réaliste, mais le joueur a peu de quoi le payer ; c) garder la règle, et avertir avant l'achat : la scierie reste un projet pour plus tard, après avoir gagné de l'argent en forêt.
-Recommandation du développeur : a, avec l'avertissement de c déjà écrit ; garder 4 à 10, non décidée.
+Options vues, point 1 : a) juger une ligne sur plusieurs années de marge plutôt qu'une ; b) faire suivre la demande au nombre de scieries ouvertes, ou laisser une scierie s'ouvrir quand les prix montent ; c) monter la marge que les scieries gardent sur le bois (`marge_cible`), pour qu'elles puissent racheter une ligne. Point 3 : d) ne plus acheter au-delà du stock cible ; e) garder la règle. Point 4 : f) un prix plancher, part du prix neuf, pour terrain et bâtiments ; g) garder 1 € et l'assumer.
+Recommandation du développeur : a et b ensemble, puis c réglé au banc B6 ; d ; f. Garder 5 tant que le réinvestissement des bots n'est pas construit, et 6 à 10, non décidée.
 
 ## Closes
+
+### Remontée R-37 : posséder une scierie, ce que D-0256, D-0271 et D-0313 laissent ouvert
+Close le 2026-12-24 par D-0314, D-0315 et D-0316 (crédit de trésorerie à l'achat, âge des lignes, enchères des biens saisis, aide à la replantation d'office, disparition des petites scieries), construites dans `parc-des-scieries.ts`, `valeur-des-scieries.ts`, `encheres.ts` et `marche-des-forets.ts`. Mesures et lectures restantes dans R-38. Restent à construire : séchoir, tri, boxes, arrosage, tronçonnage, carnet de commandes, changement d'équipements (U-0070), revente (U-0045), livraison de ses propres coupes à sa scierie (U-0155).
 
 ### Remontée R-36 : une forêt vaut deux fois le prix publié, et ce que D-0307 à D-0310 laissent ouvert
 Close le 2026-12-24 par D-0313 (repère jugé sur la fourchette des prix, estimation nette de replantation et de frais, élasticités constantes de la demande de sciages et de l'offre de coupes, forêt saisie comptée à 70 %, filet de relance), avec D-0311 pour la fiche de prêteur. Construite dans `noyau/src/marche/`, `noyau/src/economie/preteurs.ts` et `noyau/src/partie-assemblee/`. Mesures et lectures restantes dans R-37 ; le réinvestissement des bots intégrés reste à construire.

@@ -12,8 +12,8 @@ import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordo
 import { lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
 import type { LireModule } from './commandes-de-foret';
-import { MODULE_DE_LA_SCIERIE, scierieDuJoueur } from './exploitants';
-import type { Monde, Scierie } from './monde';
+import { estSaisie, MODULE_DU_PARC, scierieDuJoueur } from './exploitants';
+import type { Monde } from './monde';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { annoncer, EXTERIEUR, payer, tresorerie, uniformePour } from './ordres';
 import { creerPatrimoineDuJoueur, detteTotale } from './patrimoine-du-joueur';
@@ -22,8 +22,11 @@ import type { EtatDesForets, PretDemande } from './proprietes';
 const MOIS_PAR_AN = 12; // constante : calendrier
 const LA_SCIERIE = -1; // les forêts ont pour numéro leur rang, à partir de 0
 
+export type NatureDePret = 'pret' | 'credit_de_tresorerie';
+
 export interface Pret {
   signeLe: number;
+  nature: NatureDePret;
   montant: Centimes;
   tauxAnnuel: number;
   dureeAnnees: number;
@@ -109,13 +112,13 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const verser = (contexte: ContexteDePas, montant: Centimes, poste: 'echeance_de_pret' | 'remboursement_de_pret') =>
     payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste } });
 
-  function signer(etat: EtatDesEmprunts, { montant, dureeAnnees }: PretDemande, contexte: ContexteDePas): EtatDesEmprunts {
+  function signer(etat: EtatDesEmprunts, { montant, dureeAnnees }: PretDemande, contexte: ContexteDePas, nature: NatureDePret = 'pret'): EtatDesEmprunts {
     const tauxAnnuel = etat.tauxAnnuel + ecartDeLaBanque;
     const pret: Pret = {
-      signeLe: contexte.jourDeJeu, montant, tauxAnnuel, dureeAnnees,
+      signeLe: contexte.jourDeJeu, nature, montant, tauxAnnuel, dureeAnnees,
       mensualite: mensualite(montant, tauxAnnuel, dureeAnnees),
       restantDu: montant,
-      echeancesRestantes: dureeAnnees * MOIS_PAR_AN,
+      echeancesRestantes: Math.round(dureeAnnees * MOIS_PAR_AN),
     };
     payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant, motif: { poste: 'pret_recu' } });
     return { ...etat, prets: [...etat.prets, pret] };
@@ -154,30 +157,25 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   // La banque compte chaque bien à sa valeur comptable × decote_saisie, et s'arrête dès que
   // l'impayé est couvert. Les forêts choisies par le joueur d'abord, puis la scierie, puis les
-  // forêts dans l'ordre d'achat (ordre_saisie).
+  // forêts dans l'ordre d'achat (ordre_saisie). Chaque bien saisi part aux enchères (D-0315 P3,
+  // D-0316 P2) ; en attendant, ce qu'il couvre n'est pas saisi une seconde fois.
   function saisirDesBiens(etat: EtatDesEmprunts, contexte: ContexteDePas): EtatDesEmprunts {
     const { lire, jourDeJeu } = contexte;
     const forets = lire<EtatDesForets>('forets');
-    const actif = (id: number) => ({ id, valeurCentimes: id === LA_SCIERIE ? patrimoine.valeurDeLaScierie(lire, jourDeJeu) : forets.achetees[id].prix });
+    const scierie = scierieDuJoueur(lire, monde());
+    const actif = (id: number) => ({ id, valeurCentimes: id === LA_SCIERIE ? scieries.comptable(scierie!, jourDeJeu, lire) : forets.achetees[id].prix });
     const libres = patrimoine.foretsDuJoueur(forets).filter((rang) => !forets.saisies.includes(rang));
     const choisies = etat.choix.filter((rang) => libres.includes(rang));
-    const scierie = scierieDuJoueur(lire, monde());
+    const scierieLibre = scierie !== null && !estSaisie(lire, scierie.id);
     const autres = libres.filter((rang) => !choisies.includes(rang)).map((id) => ({ id, categorie: 'foret' as CategorieSaisissable }));
-    const suivantes = finances.ordreDeSaisie([...autres, ...(scierie === null ? [] : [{ id: LA_SCIERIE, categorie: 'ligne_scierie' as const }])]);
-    const { produitCentimes: dejaCouvert } = saisir(forets.saisies.map(actif), etat.impayeCentimes, decoteSaisie, forets.saisies);
+    const suivantes = finances.ordreDeSaisie([...autres, ...(!scierieLibre ? [] : [{ id: LA_SCIERIE, categorie: 'ligne_scierie' as const }])]);
+    const dejaSaisis = [...forets.saisies, ...(scierie === null || scierieLibre ? [] : [LA_SCIERIE])];
+    const { produitCentimes: dejaCouvert } = saisir(dejaSaisis.map(actif), etat.impayeCentimes, decoteSaisie, dejaSaisis);
     const { saisis } = saisir([...choisies, ...suivantes].map(actif), etat.impayeCentimes - dejaCouvert, decoteSaisie, [...choisies, ...suivantes]);
     const unites = saisis.filter((id) => id !== LA_SCIERIE);
     if (unites.length > 0) contexte.ordonner('forets', { type: 'saisir', unites });
-    const suivant = { ...etat, saisieLe: null, choix: [] };
-    return scierie !== null && saisis.includes(LA_SCIERIE) ? vendreLaScierie(suivant, scierie, contexte) : suivant;
-  }
-
-  // Aucun bot n'achète de scierie : l'acheteur d'occasion la prend aussitôt (D-0234 A3).
-  function vendreLaScierie(etat: EtatDesEmprunts, scierie: Scierie, contexte: ContexteDePas): EtatDesEmprunts {
-    const montant = scieries.rachatImmediat(scierie, contexte.jourDeJeu);
-    contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'ceder', montant });
-    payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant, motif: { poste: 'vente_de_scierie' } });
-    return encaisserUneSaisie(etat, montant, contexte);
+    if (saisis.includes(LA_SCIERIE)) contexte.ordonner(MODULE_DU_PARC, { type: 'saisir', scierie });
+    return { ...etat, saisieLe: null, choix: [] };
   }
 
   // U-0041, D-0246 P8, D-0290 P7 : sans dette et presque sans rien, le joueur reçoit de quoi
@@ -191,7 +189,7 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return { ...etat, relances: etat.relances + 1 };
   }
 
-  // D-0309 P10 : le prix d'une forêt saisie rembourse toute la dette, le retard d'abord ; ce
+  // D-0309 P10 : le prix d'un bien saisi rembourse toute la dette, le retard d'abord ; ce
   // qui dépasse reste au joueur, déjà payé par l'acheteur.
   function encaisserUneSaisie(etat: EtatDesEmprunts, montant: Centimes, contexte: ContexteDePas): EtatDesEmprunts {
     let aRembourser = detteTotale(etat) - venteDeLaForetSaisie(montant, detteTotale(etat)).resteDu;
@@ -234,9 +232,9 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       annoncer(contexte, { unite: null, nom: 'pret_signe', montant: demande.montant });
       return signer(etat, demande, contexte);
     },
-    // Reçus du marché des forêts, qui raconte lui-même au joueur ce qui s'est passé.
+    // Reçus du marché des forêts et des scieries, qui racontent eux-mêmes au joueur ce qui s'est passé.
     executerOrdre(etat, ordre: Ordre, contexte) {
-      if (ordre.type === 'signer') return signer(etat as EtatDesEmprunts, ordre.pret as PretDemande, contexte);
+      if (ordre.type === 'signer') return signer(etat as EtatDesEmprunts, ordre.pret as PretDemande, contexte, ordre.nature as NatureDePret | undefined);
       return encaisserUneSaisie(etat as EtatDesEmprunts, ordre.montant as Centimes, contexte);
     },
   };

@@ -30,6 +30,7 @@ import { creerPrixDesProduits, demandeDeSciagesApresPrix, familleDeSciage, offre
 import * as tresorerie from '../../../noyau/src/economie/tresorerie';
 import * as valeur from '../../../noyau/src/economie/valeur';
 import * as patrimoine from '../../../noyau/src/economie/patrimoine';
+import * as encheres from '../../../noyau/src/economie/encheres';
 import * as preteurs from '../../../noyau/src/economie/preteurs';
 import { montantPourLeClassement, partsDuScore } from '../../../noyau/src/economie/parts-du-score';
 import * as dette from '../../../noyau/src/economie/dette';
@@ -101,6 +102,9 @@ export const Economie: ModuleEconomie = {
   ficheDuPreteur: preteurs.ficheDuPreteur,
   emprunterAupres: preteurs.emprunterAupres,
   dureeAcceptee: preteurs.dureeAcceptee,
+  creditDeTresorerieScierie: preteurs.creditDeTresorerieScierie,
+  encheresDUneScierieSaisie: encheres.encheresDUneScierieSaisie,
+  encheresDUneForetSaisie: encheres.encheresDUneForetSaisie,
   partsDuScore,
   montantPourLeClassement,
   ...dette.creerFinances(PARAMETRES_DU_JEU),
@@ -134,6 +138,8 @@ export const Actifs: ModuleActifs = {
   ...creerCatalogue(PARAMETRES_DU_JEU),
   valeurComptable: actifs.valeurComptable,
   entretienAvecLAge: actifs.entretienAvecLAge,
+  ageDeDepartDUneLigne: actifs.ageDeDepartDUneLigne,
+  partDeCadenceAvecLAge: actifs.partDeCadenceAvecLAge,
   prixDOccasion: actifs.prixDOccasion,
   plusValue: actifs.plusValue,
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
-import { alerteDuParc, dernierMoisDeSciage, detailDuCout, lignesDesAchats, moisDeProduction, phraseDeLaReponse, phraseDesAchats, phraseDuGoulot, remplissageDuParc, schemaDuFlux, type MaScierie } from './scieries';
+import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDesAchats, moisDeProduction, phraseDeLaReponse, phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuGoulot, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
 
 const espacesSimples = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 const date = (mois: number) => ({ annee: 1, mois, jourDuMois: 3 });
@@ -9,6 +9,8 @@ const SCIERIE: MaScierie = {
   rang: 2,
   ligne: 'petite_ruban',
   acheteeLe: date(1),
+  ageDeLaLigneAnnees: 7,
+  saisieVendueLe: null,
   prixDAchatCentimes: 39_600_000,
   valeurComptableCentimes: 35_000_000,
   flux: { enForetM3: 300, auBordDeLaRouteM3: 60, auParcM3: 12, recuM3: 9.5, sciage: { jour: date(6), prevuM3: 30, scieM3: 12, sciagesM3: 6, connexesM3: 5.5 }, goulot: 'transport' },
@@ -53,11 +55,30 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
   });
 
   it('la réponse du vendeur, et une phrase pour chaque refus', () => {
-    const aVendre = { prixDemandeCentimes: 1, valeurComptableCentimes: 1, pretMaximumCentimes: 0, dureeDuPretAnnees: [2, 15] as [number, number] };
+    const aVendre = { prixDemandeCentimes: 1, valeurComptableCentimes: 1, pretMaximumCentimes: 0, dureeDuPretAnnees: [2, 15] as [number, number], achatsDeBoisMensuelsCentimes: 1_500_000, creditDeTresorerie: { montantCentimes: 3_000_000, mois: 12 } };
     const negociation = { jour: date(4), offreCentimes: 30_000_000, contrePropositionCentimes: null };
     expect(phraseDeLaReponse({ ...aVendre, negociation: null })).toBeNull();
     expect(espacesSimples(phraseDeLaReponse({ ...aVendre, negociation })!)).toBe('Votre offre de 300 000 € le 3 avril, année 1 a été refusée.');
     expect(espacesSimples(phraseDeLaReponse({ ...aVendre, negociation: { ...negociation, contrePropositionCentimes: 36_000_000 } })!)).toContain('demande 360 000 €');
     for (const code of ['scierie_inconnue', 'deja_une_scierie', 'vendeur_a_relancer']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
+  });
+
+  it('avant l\'achat, l\'écran prévient du besoin de trésorerie et propose le crédit (D-0314)', () => {
+    const aVendre = { prixDemandeCentimes: 1, valeurComptableCentimes: 1, pretMaximumCentimes: 0, dureeDuPretAnnees: [2, 15] as [number, number], negociation: null, achatsDeBoisMensuelsCentimes: 1_500_000, creditDeTresorerie: { montantCentimes: 3_000_000, mois: 12 } };
+    expect(espacesSimples(phraseDuBesoinDeTresorerie(aVendre))).toContain('environ 15 000 € de bois par mois');
+    expect(phraseDuBesoinDeTresorerie({ ...aVendre, achatsDeBoisMensuelsCentimes: 0 })).toContain('n’a pas acheté de bois');
+    expect(espacesSimples(intituleDuCredit(aVendre))).toBe('Prendre aussi un crédit de trésorerie de 30 000 €, à rembourser en 12 mois');
+  });
+
+  it('une scierie aux enchères, fermée ou saisie le dit (D-0315, D-0316)', () => {
+    const encheres = { motif: 'depart_sans_repreneur', clotureLe: date(2), offreCentimes: null } as const;
+    const scierie: ScierieDuBassin = { rang: 1, ligne: 'petite_ruban', ageDeLaLigneAnnees: 12, capaciteM3ParJour: 30, seuilDiametreCm: 90, fermee: false, encheres, aVendre: null };
+    expect(etatDeLaScierie(scierie)).toBe('Aux enchères');
+    expect(etatDeLaScierie({ ...scierie, encheres: null, fermee: true })).toBe('Fermée');
+    expect(phraseDesEncheres(encheres)).toContain('sans offre, elle fermera. Les enchères se terminent le 3 février, année 1.');
+    expect(espacesSimples(phraseDesEncheres({ ...encheres, motif: 'saisie', offreCentimes: 200_000 }))).toContain('Vous avez proposé 2 000 €.');
+    expect(alerteDeSaisie(SCIERIE)).toBeNull();
+    expect(alerteDeSaisie({ saisieVendueLe: date(2) })).toContain('la vend aux enchères le 3 février');
+    expect([0.4, 1, 7.9].map(ageEnClair)).toEqual(['Moins d’un an', '1 an', '7 ans']);
   });
 });

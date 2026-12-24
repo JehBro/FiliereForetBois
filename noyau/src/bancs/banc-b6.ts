@@ -120,3 +120,9 @@ export function repereDesPrixDeForets(prixHa: number[], [min, max]: [number, num
   const partDansLaFourchette = prixHa.filter((prix) => prix >= min && prix <= max).length / prixHa.length;
   return { partDansLaFourchette, respecte: partDansLaFourchette >= partExigee };
 }
+
+// D-0316 P4 : signale, ne règle rien.
+export function alerteFermeturesDeScieries(fermeturesDansLAnnee: number, scieriesDuParc: number, [min, max]: [number, number]): boolean {
+  const part = fermeturesDansLAnnee / scieriesDuParc;
+  return part < min || part > max;
+}

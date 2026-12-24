@@ -28,14 +28,39 @@ const pourCent = (part: number) => `${Math.round(part * 100)} %`;
 
 // ---------------------------------------------------------------- une scierie à vendre
 
-export function lignesDeLOffre({ aVendre, ligne, capaciteM3ParJour, seuilDiametreCm }: ScierieDuBassin): Ligne[] {
+export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm }: ScierieDuBassin): Ligne[] {
   return [
     ['Taille', nomDeLaLigne(ligne)],
+    ['Âge de la ligne', ageEnClair(ageDeLaLigneAnnees)],
     ['Sciage au plus', `${volume(capaciteM3ParJour)} de bois par jour`],
     ['Diamètre des bois', `${seuilDiametreCm} cm au plus`],
-    ...(aVendre === null ? [] : [['Valeur comptable', montantExact(aVendre.valeurComptableCentimes)], ['Prix demandé', montantExact(aVendre.prixDemandeCentimes)]] as Ligne[]),
+    ...(aVendre === null ? [] : [['Valeur comptable', montantExact(aVendre.valeurComptableCentimes)], [encheres === null ? 'Prix demandé' : 'Prix de repère', montantExact(aVendre.prixDemandeCentimes)]] as Ligne[]),
   ];
 }
+
+export const ageEnClair = (annees: number) => (annees < 1 ? 'Moins d’un an' : `${Math.floor(annees)} an${annees >= 2 ? 's' : ''}`);
+
+// Ce qu'on lit d'abord dans la liste.
+export function etatDeLaScierie({ fermee, encheres, aVendre }: ScierieDuBassin): string {
+  if (fermee) return 'Fermée';
+  if (encheres !== null) return 'Aux enchères';
+  return aVendre === null ? '' : montantExact(aVendre.prixDemandeCentimes);
+}
+
+export function phraseDesEncheres({ motif, clotureLe, offreCentimes }: NonNullable<ScierieDuBassin['encheres']>): string {
+  const cause = motif === 'saisie' ? 'La banque a saisi cette scierie.' : 'Son dirigeant s’en va sans repreneur : sans offre, elle fermera.';
+  const offre = offreCentimes === null ? 'La meilleure offre l’emporte, sans prix minimum.' : `Vous avez proposé ${montantExact(offreCentimes)}. Une nouvelle offre la remplace.`;
+  return `${cause} Les enchères se terminent le ${dateEnClair(clotureLe)}. ${offre}`;
+}
+
+// D-0314 P1 : le joueur est prévenu avant de signer.
+export function phraseDuBesoinDeTresorerie({ achatsDeBoisMensuelsCentimes: parMois }: AVendre): string {
+  const achats = parMois === 0 ? 'Cette scierie n’a pas acheté de bois depuis un an.' : `Cette scierie achète environ ${montantExact(parMois)} de bois par mois.`;
+  return `${achats} Les premières ventes arrivent plusieurs mois après le premier achat : sans argent d’avance, elle s’arrête.`;
+}
+
+export const intituleDuCredit = ({ creditDeTresorerie: { montantCentimes, mois } }: AVendre) =>
+  `Prendre aussi un crédit de trésorerie de ${montantExact(montantCentimes)}, à rembourser en ${mois} mois`;
 
 type AVendre = NonNullable<ScierieDuBassin['aVendre']>;
 
@@ -44,6 +69,10 @@ export function phraseDeLaReponse({ negociation }: AVendre): string | null {
   const { jour, offreCentimes, contrePropositionCentimes: contre } = negociation;
   const offre = `Votre offre de ${montantExact(offreCentimes)} le ${dateEnClair(jour)}`;
   return contre === null ? `${offre} a été refusée.` : `${offre} : le vendeur demande ${montantExact(contre)}.`;
+}
+
+export function alerteDeSaisie({ saisieVendueLe }: Pick<MaScierie, 'saisieVendueLe'>): string | null {
+  return saisieVendueLe === null ? null : `La banque a saisi votre scierie et la vend aux enchères le ${dateEnClair(saisieVendueLe)}. Elle finit de scier le bois de son parc, sans en racheter.`;
 }
 
 export function phraseDuPretPourLaScierie({ pretMaximumCentimes }: AVendre): string {
@@ -91,9 +120,10 @@ const GOULOTS: Record<Goulot, string> = {
 
 export const phraseDuGoulot = ({ flux: { goulot } }: MaScierie) => GOULOTS[goulot];
 
-export function reglagesDeLaLigne({ ligne, reglages: r, prixDAchatCentimes, valeurComptableCentimes, acheteeLe }: MaScierie): Ligne[] {
+export function reglagesDeLaLigne({ ligne, ageDeLaLigneAnnees, reglages: r, prixDAchatCentimes, valeurComptableCentimes, acheteeLe }: MaScierie): Ligne[] {
   return [
     ['Taille', nomDeLaLigne(ligne)],
+    ['Âge de la ligne', ageEnClair(ageDeLaLigneAnnees)],
     ['Sciage au plus', `${volume(r.capaciteM3ParJour)} de bois par jour`],
     ['Diamètre des bois', `${r.seuilDiametreCm} cm au plus`],
     ['Jours travaillés', `${r.joursTravaillesParAn} par an`],

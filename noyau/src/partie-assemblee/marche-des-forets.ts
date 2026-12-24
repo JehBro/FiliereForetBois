@@ -8,6 +8,7 @@
 import type { Centimes } from '../argent/argent';
 import { vendSurEvenementDeVie, type ArchetypeProprietaire } from '../bots/marche-des-forets';
 import { repondre } from '../bots/moule';
+import { meilleureOffre } from '../economie/encheres';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { annonceRetiree, droitsDePriorite, titulaireTireAuSort, type TitulaireDePriorite } from '../marche/forets';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
@@ -28,6 +29,7 @@ import { creerValeurDesForets } from './valeur-des-forets';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
 export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
@@ -36,6 +38,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const verification = creerVerification(monde, p, expertises, valeurs);
   const mettreEnVente = creerMiseEnVente(monde, p);
   const achatsDesBots = creerAchatsDesBots(monde, p, valeurs);
+  const dureeDesEncheres = lireNombre(p, 'duree_encheres_semaines') * JOURS_PAR_SEMAINE;
   const anneesDetaillees = lireNombre(p, 'duree_detail_journal_joueur_annees');
   const enJours = (mois: number) => Math.round((mois * JOURS_PAR_AN) / MOIS_PAR_AN);
   const surfaceHa = (unite: number) => monde().unites[unite].surfaceM2 / M2_PAR_HA;
@@ -52,13 +55,19 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // ---------------------------------------------------------------- mises en vente
 
+  // Une coupe en vente ou en chantier, une vente de la forêt déjà lancée.
+  function unitesOccupees(etat: EtatDesForets, contexte: ContexteDePas): Set<number> {
+    const { lots, retires } = contexte.lire<EtatDuMarche>('marche');
+    const { bois } = contexte.lire<EtatDeLExploitation>('exploitation');
+    return new Set([...lots, ...retires, ...bois, ...etat.annonces, ...etat.promesses, ...etat.encheres].map((x) => x.unite));
+  }
+
   // I-0061 §10 : A1 et A2 vendent sur un événement de vie. Le taux est annuel ; il se tire
   // chaque mois pour que les annonces ne tombent pas toutes le 1er janvier.
   function nouvellesAnnonces(etat: EtatDesForets, contexte: ContexteDePas): Annonce[] {
-    const { lots, retires, indices } = contexte.lire<EtatDuMarche>('marche');
-    const { bois } = contexte.lire<EtatDeLExploitation>('exploitation');
+    const { indices } = contexte.lire<EtatDuMarche>('marche');
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
-    const occupees = new Set([...lots, ...retires, ...bois, ...etat.annonces, ...etat.promesses].map((x) => x.unite));
+    const occupees = unitesOccupees(etat, contexte);
     const tauxDuMois = lireNombre(p, 'taux_mutation_annuel') / MOIS_PAR_AN;
     const annonces: Annonce[] = [];
     for (const { id, archetype, unites: siennes } of proprietesActuelles(monde(), etat).proprietaires) {
@@ -69,8 +78,8 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         annonces.push({ unite, vendeur: id, depuis: contexte.jourDeJeu, estimation });
       }
     }
-    // D-0309 P10 : la banque vend ce qu'elle a saisi, sans attendre d'événement de vie.
-    for (const unite of etat.saisies.filter((u) => !occupees.has(u))) {
+    // D-0309 P10, D-0316 P2 : ce que les enchères n'ont pas vendu, la banque le met en vente.
+    for (const unite of etat.sansOffre.filter((u) => !occupees.has(u))) {
       const estimation = valeurs.valeurDeLaForet(unites[unite], unite, indices, 'joueur', erreurDEstimation(p, true, contexte));
       annonces.push({ unite, vendeur: monde().joueur, depuis: contexte.jourDeJeu, estimation });
     }
@@ -88,6 +97,34 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const negociait = etat.negociations.some((n) => n.unite === unite);
     const suivant = { ...etat, annonces: etat.annonces.filter((a) => a.unite !== unite), negociations: etat.negociations.filter((n) => n.unite !== unite) };
     return negociait ? noter(suivant, pourLeJoueur) : suivant;
+  }
+
+  // ---------------------------------------------------------------- enchères de la banque
+
+  // D-0316 P2 : une forêt saisie part aux enchères dès que ses coupes en cours sont finies.
+  function ouvrirLesEncheres(etat: EtatDesForets, contexte: ContexteDePas): EtatDesForets {
+    if (etat.saisies.length === 0) return etat;
+    const occupees = unitesOccupees(etat, contexte);
+    const nouvelles = etat.saisies.filter((u) => !occupees.has(u) && !etat.sansOffre.includes(u));
+    return { ...etat, encheres: [...etat.encheres, ...nouvelles.map((unite) => ({ unite, clotureLe: contexte.jourDeJeu + dureeDesEncheres }))] };
+  }
+
+  // L'acte se signe le jour même. Le joueur saisi ne rachète pas sa propre forêt (R-38).
+  function cloreLesEncheres(etat: EtatDesForets, contexte: ContexteDePas): EtatDesForets {
+    const { jourDeJeu: jour } = contexte;
+    let suivant = etat;
+    for (const enchere of etat.encheres.filter((e) => e.clotureLe <= jour)) {
+      const { unite } = enchere;
+      suivant = { ...suivant, encheres: suivant.encheres.filter((e) => e !== enchere) };
+      const offre = meilleureOffre(achatsDesBots.offresAuxEncheres(unite, suivant, contexte));
+      if (offre === null) {
+        suivant = noter({ ...suivant, sansOffre: [...suivant.sansOffre, unite] }, { jour, unite, nom: 'encheres_sans_offre' });
+        continue;
+      }
+      const { acheteur, montant: prix } = offre;
+      suivant = { ...suivant, promesses: [...suivant.promesses, { unite, vendeur: monde().joueur, acheteur, prix, frais: valeurs.fraisDeLAcheteur(prix), signatureLe: jour, pret: null, priorite: null }] };
+    }
+    return suivant;
   }
 
   // ---------------------------------------------------------------- achat
@@ -158,7 +195,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // Le premier du mois, les bots qui placent leur argent dans la forêt font leurs offres.
   function vendreAuxBots(etat: EtatDesForets, contexte: ContexteDePas): EtatDesForets {
     let suivant = etat;
-    for (const { unite, acheteur, prix } of achatsDesBots(etat, contexte)) {
+    for (const { unite, acheteur, prix } of achatsDesBots.achatsDuMois(etat, contexte)) {
       const annonce = etat.annonces.find((a) => a.unite === unite)!;
       const promesse = promettre(annonce, acheteur, prix, null, suivant, contexte);
       suivant = fermerLAnnonce(suivant, unite, { jour: contexte.jourDeJeu, unite, nom: 'foret_vendue_a_un_autre' });
@@ -181,7 +218,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const vente = { jour, unite, vendeur: promesse.vendeur, acheteur: nouveau, prix, categorie: valeurs.categorie(contexte.lire<EtatDeLaForet>('croissance').unites[unite], unite) };
         const recentes = suivant.ventes.filter((v) => v.jour > jour - valeurs.dureeMoyenneJours);
         suivant = { ...suivant, acquises: { ...suivant.acquises, [unite]: nouveau }, ventes: [...recentes, vente] };
-        if (promesse.vendeur === monde().joueur) suivant = noter({ ...suivant, saisies: suivant.saisies.filter((u) => u !== unite) }, { jour, unite, nom: 'foret_saisie_vendue', montant: prix });
+        if (promesse.vendeur === monde().joueur) suivant = noter({ ...suivant, saisies: suivant.saisies.filter((u) => u !== unite), sansOffre: suivant.sansOffre.filter((u) => u !== unite) }, { jour, unite, nom: 'foret_saisie_vendue', montant: prix });
       };
       const prise = priorite !== null && priorite.jour <= jour;
       if (!prise && promesse.signatureLe > jour) continue;
@@ -245,7 +282,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   // La forêt reste au joueur jusqu'à sa vente, mais il n'y coupe plus. Une coupe déjà en vente
-  // ou en chantier va à son terme ; la banque met la forêt en vente ensuite.
+  // ou en chantier va à son terme ; la banque met la forêt aux enchères ensuite.
   function saisir(etat: EtatDesForets, unites: number[], { jourDeJeu: jour }: ContexteDePas): EtatDesForets {
     return unites.reduce((suivant, unite) => noter(suivant, { jour, unite, nom: 'foret_saisie' }), { ...etat, saisies: [...etat.saisies, ...unites] });
   }
@@ -255,11 +292,11 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], reussites: [], ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
-      const signe = signer(rendreLesExpertises(connu, contexte), contexte);
+      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises(connu, contexte), contexte), contexte), contexte);
       if (!estPremierJourDuMois(jourDeJeu)) return signe;
       const suivant = vendreAuxBots(retirerLesAnciennes(signe, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };

@@ -282,7 +282,7 @@ export interface ModuleEconomie {
   valeurDUneForet(moyenneDesVentesComparables: Centimes | null, estimation: Centimes): Centimes;
   /** D-0309 P12 : une vente signée et pas encore payée compte comme une créance dès la signature. */
   creancesDeVentes(ventes: { montant: Centimes; signee: boolean; payee: boolean }[]): Centimes;
-  /** D-0309 P10 : vente de la forêt saisie : le reste de la dette est toujours dû ; un surplus revient au joueur. */
+  /** D-0309 P10 (amendée par D-0316 P2) : produit de la vente d'une forêt saisie : le reste de la dette est toujours dû ; un surplus revient au joueur. */
   venteDeLaForetSaisie(prixDeVente: Centimes, dette: Centimes): { resteDu: Centimes; surplusAuJoueur: Centimes };
   /** D-0309 P11 : score S1 carbone en forêt = volume sur pied × `co2_par_m3_sur_pied` (1 t par m³). */
   scoreCarboneS1(volumeSurPiedM3: number, co2ParM3: number): number;
@@ -299,6 +299,29 @@ export interface ModuleEconomie {
   partsDuScore(offre: 'sans_avantage' | 'avec_credits'): string[];
   /** D-0312 : les crédits achetés sont exclus de tout classement : le montant classé ignore la part « achetee ». */
   montantPourLeClassement(parts: Record<string, Centimes>): Centimes;
+  /** D-0314 : crédit de trésorerie de tout acheteur de scierie = `credit_tresorerie_scierie_mois` (2) mois d'achats de bois, sur `duree_credit_tresorerie_mois` (12). */
+  creditDeTresorerieScierie(achatsDeBoisMensuels: Centimes, mois: number): Centimes;
+  /**
+   * D-0315 : enchères d'une scierie saisie, sans mise à prix : la meilleure offre gagne ; sans offre, l'acheteur d'occasion
+   * la prend à valeur comptable × (1 − `decote_occasion`). Le produit va à la banque ; le reste de la dette reste dû ;
+   * le surplus au-delà de la dette revient au propriétaire saisi (D-0315 précision, comme D-0309 P10).
+   */
+  encheresDUneScierieSaisie(
+    offres: { acheteur: string; montant: Centimes }[],
+    valeurComptable: Centimes,
+    decoteOccasion: number,
+    dette: Centimes,
+  ): { acheteur: string; prix: Centimes; resteDu: Centimes; surplusAuProprietaire: Centimes };
+  /**
+   * D-0316 P2 : enchères d'une forêt saisie, même déroulé que les scieries : sans mise à prix, la meilleure offre gagne ;
+   * surplus au propriétaire saisi, reste de la dette dû. Sans offre, la forêt passe au marché des forêts (D-0309).
+   */
+  encheresDUneForetSaisie(
+    offres: { acheteur: string; montant: Centimes }[],
+    dette: Centimes,
+  ):
+    | { issue: 'vendue'; acheteur: string; prix: Centimes; resteDu: Centimes; surplusAuProprietaire: Centimes }
+    | { issue: 'marche_des_forets' };
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -617,8 +640,16 @@ export interface ModuleActifs {
   dureeDAmortissement(categorie: CategorieDActif | 'cheval' | 'foret' | 'foncier'): number | null;
   /** D-0234 A1 : valeur comptable restante, amortissement linéaire. */
   valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null, ageAnnees: number): Centimes;
-  /** D-0234 A2, D-0241 R7 : entretien × (1 + `hausse_entretien_vieillesse` × années au-delà de la durée d'amortissement). */
-  entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number, ageAnnees: number, hausseParAn: number): Centimes;
+  /**
+   * D-0234 A2, D-0241 R7 : entretien × (1 + `hausse_entretien_vieillesse` × années au-delà de la durée d'amortissement) ;
+   * D-0315 : la hausse est plafonnée à `plafond_hausse_entretien` (1), soit au plus le double de l'entretien normal.
+   */
+  entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number, ageAnnees: number, hausseParAn: number, plafondHausse: number): Centimes;
+  /**
+   * D-0315 : âge d'une ligne au premier jour, tiré dans `age_lignes_scierie_ans` : liste de [part, âge min, âge max], uniforme dans chaque tranche.
+   * D-0315 (précision) : premier tirage pour la tranche (parts cumulées dans l'ordre), second pour l'âge, uniforme, dans la tranche.
+   */
+  ageDeDepartDUneLigne(tranches: [number, number, number][], tirageTranche: number, tirageAge: number): number;
   /** D-0234 A3 : prix payé par l'acheteur d'occasion abstrait : valeur comptable × (1 − `decote_occasion`). */
   prixDOccasion(valeurComptable: Centimes, decoteOccasion: number): Centimes;
   /** D-0234 A3 : plus-value (positive) ou moins-value (négative) de la revente, qui entre dans le résultat. */
@@ -633,6 +664,11 @@ export interface ModuleActifs {
   entretienAnnuelDuCheval(): Centimes;
   /** D-0258 : aide à l'investissement : 20 % du prix, 40 % pour le câble-mât et le cheval. */
   aideALInvestissement(actif: ActifDuCatalogue, prix: Centimes): Centimes;
+  /**
+   * D-0316 P1 : cadence d'une ligne vieillissante : baisse de `baisse_cadence_vieillesse` (0,01) par an au-delà
+   * de la durée d'amortissement, plafonnée à `plafond_baisse_cadence` (0,30). Rend la part de la cadence normale.
+   */
+  partDeCadenceAvecLAge(dureeAnnees: number, ageAnnees: number, baisseParAn: number, plafondBaisse: number): number;
 }
 
 /** D-0246, D-0258 : catégories d'entretien en part du prix. */

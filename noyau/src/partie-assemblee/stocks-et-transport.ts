@@ -13,14 +13,14 @@ import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDeg
 import { camionsDuJour, choisirLesEnlevements, voyagesParJour } from '../supply/transport';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { exploitantDe } from './exploitants';
+import { exploitantDe, scieriesOuvertes } from './exploitants';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { EXTERIEUR, payer, tirage } from './ordres';
 
 export interface LotDeBois extends LotEnStock {
   proprietaire: string;
   unite: number;
-  // Bois du joueur : ce qu'il lui a coûté jusqu'ici, par m³.
+  // Ce qu'il a coûté jusqu'ici à la scierie, par m³ ; inconnu pour le stock de départ.
   coutM3?: Centimes;
 }
 
@@ -47,7 +47,8 @@ export interface Arrivage {
 
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
-  | { type: 'scier'; prises: { lot: number; volume: Volume }[] };
+  | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
+  | { type: 'ceder_le_parc'; de: string; vers: string };
 
 const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
 
@@ -110,7 +111,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return { ...etat, lots: suivants.filter((l) => l.qualite !== 'rebut'), perdu: etat.perdu + rebut };
   }
 
-  // R-37 : qui vend sa scierie part avec son bois, celui du parc comme celui qui arrive encore
+  // D-0314 P6 : qui vend ou ferme sa scierie part avec son bois, celui du parc comme celui qui arrive encore
   // de ses coupes. Il le revend hors du bassin.
   function sortirLeBoisSansScierie(etat: EtatDesStocks, exploitants: Set<string>): EtatDesStocks {
     const partent = etat.lots.filter((l) => !exploitants.has(l.proprietaire));
@@ -119,7 +120,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   function livrer(tous: EtatDesStocks, contexte: ContexteDePas): EtatDesStocks {
-    const scieries = new Map(monde().scieries.map((s) => [exploitantDe(contexte.lire, monde(), s), s]));
+    const scieries = new Map(scieriesOuvertes(contexte.lire, monde()).map((s) => [exploitantDe(contexte.lire, monde(), s), s]));
     const etat = sortirLeBoisSansScierie(tous, new Set(scieries.keys()));
     let camions = camionsDuJour(jourDeLaSemaine(contexte.jourDeJeu, p), { camionsParJour: monde().camionsParJour, profilHebdomadaire: profilHebdomadaire(p) });
     const place = new Map([...scieries].map(([exploitant, s]) => [exploitant, s.capaciteParc - lotsDuParc(etat, exploitant).reduce((v, l) => v + l.volume, 0)]));
@@ -158,6 +159,9 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (ordre.type === 'deposer_au_bord_de_route') {
       const nouveaux = ordre.arrivages.map((a, i) => nouveauLot(etat.prochainLot + i, a, contexte.jourDeJeu));
       return { ...etat, prochainLot: etat.prochainLot + nouveaux.length, lots: [...etat.lots, ...nouveaux] };
+    }
+    if (ordre.type === 'ceder_le_parc') {
+      return { ...etat, lots: etat.lots.map((l) => (l.proprietaire === ordre.de && l.emplacement.type === 'stock_entree' ? { ...l, proprietaire: ordre.vers } : l)) };
     }
     const pris = new Map(ordre.prises.map((prise) => [prise.lot, prise.volume]));
     const lots = etat.lots.map((l) => ({ ...l, volume: l.volume - (pris.get(l.id) ?? 0) }));

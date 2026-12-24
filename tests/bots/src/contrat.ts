@@ -1064,4 +1064,25 @@ export interface ModuleBancB6 {
   varierUneTable(table: Record<string, number>, facteur: number): Record<string, number>;
   /** D-0313 P2 (amende D-0303 P3) : 90 % des ventes de forêts doivent tomber dans `fourchette_prix_forets_ha` [720, 14 400] €/ha. */
   repereDesPrixDeForets(prixHa: number[], fourchette: [number, number], partExigee: number): { partDansLaFourchette: number; respecte: boolean };
+  /** D-0316 P4 : repère `repere_fermetures_scieries_an` [0,03 ; 0,05] du parc par an : alerte hors de la fourchette, ne règle rien. */
+  alerteFermeturesDeScieries(fermeturesDansLAnnee: number, scieriesDuParc: number, repere: [number, number]): boolean;
+}
+
+/** Disparition des petites scieries bots (D-0316 P3, P4). */
+export type LigneDeScierie = 'grande_canter' | 'moyenne' | 'petite_ruban';
+export interface ModuleVieDesScieriesBots {
+  /**
+   * P3 a : une ligne est en fin de vie quand surcoût d'entretien et perte de cadence la rendent déficitaire.
+   * D-0316 (précision) : déficitaire = marge annuelle de la ligne (ventes − achats − charges, entretien et cadence vieillis compris) < 0.
+   */
+  ligneEnFinDeVie(margeAnnuelleDeLaLigne: Centimes): boolean;
+  /**
+   * P3 a : en fin de vie, le bot compare le rachat d'une ligne neuve à la fermeture.
+   * D-0316 (précision) : il rachète si la marge annuelle attendue d'une ligne neuve dépasse l'annuité de son rachat ; sinon il ferme.
+   */
+  racheterOuFermer(margeAnnuelleAttendueLigneNeuve: Centimes, annuiteDuRachat: Centimes): 'racheter' | 'fermer';
+  /** P3 b : départ du dirigeant sans repreneur dans l'année : tirage < `chance_depart_sans_repreneur` de sa ligne. */
+  departSansRepreneur(ligne: LigneDeScierie, tirage: number, chances: Record<LigneDeScierie, number>): boolean;
+  /** P3 b : après ce départ, la scierie est mise aux enchères ; sans acheteur, elle ferme. */
+  issueDesEncheresApresDepart(nombreDOffres: number): 'reprise' | 'fermeture';
 }

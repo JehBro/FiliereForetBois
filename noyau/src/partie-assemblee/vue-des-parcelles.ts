@@ -3,7 +3,7 @@
 // D-0302 : sans expertise, même chez soi, on ne connaît que ce qui se voit du chemin. Une
 // expertise donne l'état complet, figé et daté.
 
-import type { Centimes } from '../argent/argent';
+import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
@@ -67,6 +67,7 @@ export interface CoupeProposee {
   valeurCentimes: Centimes | null;
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
   autorisationMois: number;
+  // Aide déduite (D-0314 P5).
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
   prixMinimumCentimes: Centimes | null;
@@ -136,6 +137,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const expertises = creerExpertises(p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
+  const partApresAide = tauxEnDixMilliemes(1 - lireNombre(p, 'taux_aide_renouvellement'));
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
 
@@ -195,7 +197,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         volumeM3: estimee === null || connue === null ? null : versM3(volumeTotal(composer(estimee.prelevement, connue, monde()))),
         valeurCentimes,
         autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
-        renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) : 0,
+        renouvellementCentimes: repartDeZero ? appliquerTaux(coutDeRenouvellement(vraie, monde()), partApresAide) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
       }];
     });

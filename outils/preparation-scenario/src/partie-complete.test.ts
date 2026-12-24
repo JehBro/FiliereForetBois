@@ -105,7 +105,8 @@ it('sur quatre ans, un industriel ne reçoit jamais de grumes et le bois reste c
   const { lots } = etat.modules.stocks as EtatDesStocks;
   expect(lots.every((l) => l.proprietaire.startsWith('scierie-'))).toBe(true);
   const b = region.bilanMatiere(etat);
-  expect(b.stockInitial + b.abattu).toBe(b.enStock + b.consomme + b.perdu);
+  // Une scierie qui ferme laisse partir le bois qui n’est pas à son parc (D-0316 P3).
+  expect(b.stockInitial + b.abattu + b.entre).toBe(b.enStock + b.consomme + b.sorti + b.perdu);
 }, 60_000);
 
 it('sans les valeurs privées, la partie refuse de démarrer au lieu d\'en inventer', () => {

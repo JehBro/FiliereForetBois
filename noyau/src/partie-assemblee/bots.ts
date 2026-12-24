@@ -20,7 +20,7 @@ import { acheteurs, estJourDeSeance, lotsDeLaSeance, prixDemande, type EtatDuMar
 import { lignesDAchat, limiteDeLaConsigneM3 } from './achats-du-scieur';
 import { prochaineEcheance, type EtatDesEmprunts } from './emprunts';
 import { promisParLeJoueur } from './commandes-de-foret';
-import { exploitantDe } from './exploitants';
+import { estSaisie, exploitantDe, scieriesOuvertes } from './exploitants';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { caractere, tresorerie, tresorerieLibre } from './ordres';
 import type { EtatDeLExploitation } from './chantiers';
@@ -28,6 +28,7 @@ import { prixDuSciageM3 } from './marche-des-sciages';
 import type { EtatDesScieries } from './sciage';
 import type { EtatDesStocks } from './stocks-et-transport';
 import type { QualiteSciable } from './valeurs';
+import { creerValeurDesScieries } from './valeur-des-scieries';
 
 export interface EtatDesBots {
   // Jour du dernier échec, par « acheteur:lot » : on ne relance pas tout de suite.
@@ -44,6 +45,10 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const nombre = (nom: string) => lireNombre(p, nom);
 
   const proprietaires = creerCoupesDesProprietaires(monde, p);
+  const valeurs = creerValeurDesScieries(p);
+
+  // Une scierie saisie finit de scier son bois, sans en racheter.
+  const quiAchetent = ({ lire }: ContexteDePas) => scieriesOuvertes(lire, monde()).filter((s) => !estSaisie(lire, s.id));
 
   // Valeur d'un m³ du lot une fois scié ou vendu à l'industrie, frais déduits.
   function valeurDuLotM3(lot: LotSurPied, scierie: Scierie | null, contexte: ContexteDePas): number {
@@ -88,7 +93,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       stockM3: versM3(stock),
       achetesNonLivresM3: versM3(attendu),
       contratsAttendusM3: 0,
-      consommationJourM3: versM3(scierie.consommationJour),
+      consommationJourM3: versM3(valeurs.consommationJour(scierie, contexte.jourDeJeu, contexte.lire)),
     });
   }
 
@@ -96,8 +101,8 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const lignes = consigneDe(scierie, contexte);
     if (lignes !== null) return limiteDeLaConsigneM3(lot, lignes, monde(), contexte.lire);
     const valeur = valeurDuLotM3(lot, scierie, contexte);
-    const chargesFixesDuJour = (scierie.entretienMensuel * 12) / 365; // constante : mois et jours d'une année
-    const arret = coutArretEvite(chargesFixesDuJour, versM3(scierie.consommationJour));
+    const chargesFixesDuJour = (valeurs.entretienDuMois(scierie, contexte.jourDeJeu, contexte.lire) * 12) / 365; // constante : mois et jours d'une année
+    const arret = coutArretEvite(chargesFixesDuJour, versM3(valeurs.consommationJour(scierie, contexte.jourDeJeu, contexte.lire)));
     // Seul le bois qu'elle sciera évite un arrêt : le bois d'industrie du lot n'y change rien.
     const partSciable = volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')) / volumeTotal(lot.composants);
     return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret * partSciable, urgence);
@@ -108,7 +113,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function plancherDeTresorerie(scierie: Scierie, contexte: ContexteDePas): Centimes {
     const { lire } = contexte;
     if (exploitant(scierie, contexte) !== monde().joueur) return Math.round((monde().tresoreriesDeDepart[scierie.id] * nombre('plancher_tresorerie_bot_mois')) / nombre('tresorerie_depart_bot_mois'));
-    const chaqueMois = lire<EtatDesEmprunts>('emprunts').prets.reduce((s, pret) => s + prochaineEcheance(pret), scierie.entretienMensuel);
+    const chaqueMois = lire<EtatDesEmprunts>('emprunts').prets.reduce((s, pret) => s + prochaineEcheance(pret), valeurs.entretienDuMois(scierie, contexte.jourDeJeu, lire));
     const enForet = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === monde().joueur).reduce((s, b) => s + depensesDApres(b.composants, b.coutM3, b.unite, scierie), 0);
     const recu = lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === monde().joueur).reduce((s, l) => s + versM3(l.volume) * coutDeSciageM3(l.essence, scierie), 0);
     return Math.round(promisParLeJoueur(lire, monde()) + chaqueMois * nombre('horizon_engagements_mois') + enForet + recu);
@@ -153,7 +158,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const offrir = (acheteur: string, lot: number, montantCentimes: Centimes) =>
       contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: acheteurs(monde()).indexOf(acheteur), lot, montantCentimes } });
 
-    for (const scierie of monde().scieries) {
+    for (const scierie of quiAchetent(contexte)) {
       const urgence = urgenceDeLaScierie(scierie, contexte);
       const acheteur = exploitant(scierie, contexte);
       const solde = tresorerie(contexte, monde(), acheteur);
@@ -285,7 +290,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       if (estPremierJourDeLAnnee(jourDeJeu)) vendueAuCable = 0;
       if (estPremierJourDuMois(jourDeJeu)) vendueAuCable = proprietaires.deciderLesCoupes(rythmeDesCoupes, vendueAuCable, contexte);
       if (estJourDeSeance(jourDeJeu, monde(), p)) offrirEnSeance(contexte);
-      for (const scierie of monde().scieries) prospecter(scierie, echecs, contexte);
+      for (const scierie of quiAchetent(contexte)) prospecter(scierie, echecs, contexte);
       vendreALIndustrie(contexte);
       return { echecs, rythmeDesCoupes, vendueAuCable };
     },

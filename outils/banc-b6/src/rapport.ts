@@ -1,7 +1,7 @@
 // Un rapport par lancement (D-0294 P4) : paramètres classés, alertes, médianes et
 // dispersions par profil.
 
-import { classerParEffet, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
+import { alerteFermeturesDeScieries, classerParEffet, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
 import type { PartieJouee } from './serie';
 
 export interface Effet {
@@ -70,6 +70,16 @@ function prixDesForets({ seuils: { fourchetteDesPrixHa } }: Lancement, temoins: 
   return `${respecte ? 'Repère tenu' : '**Alerte**'} : ${nombre(partDansLaFourchette * 100)} % des ${prix.length} ventes entre ${nombre(min)} et ${nombre(max)} €/ha (au moins ${nombre(PART_EXIGEE * 100)} % attendus) ; prix médian ${nombre(prix[Math.floor(prix.length / 2)])} €/ha.`;
 }
 
+// D-0316 P4 : hors du repère, le banc prévient et ne règle rien.
+function fermetures({ seuils: { fermeturesDeScieries: repere } }: Lancement, temoins: PartieJouee[]): string {
+  const mesures = temoins.flatMap((t) => t.fermetures ?? []);
+  if (mesures.length === 0) return 'Pas mesuré.';
+  const parAn = moyenne(mesures.map((m) => m.parAn));
+  const { parc } = mesures[0];
+  const [min, max] = repere;
+  return `${alerteFermeturesDeScieries(parAn, parc, repere) ? '**Alerte**' : 'Repère tenu'} : ${nombre((parAn / parc) * 100)} % des ${parc} scieries ferment par an, en moyenne sur la durée des parties témoins (${nombre(min * 100)} à ${nombre(max * 100)} % attendus).`;
+}
+
 export interface Lancement {
   region: string;
   surfaceHa: number;
@@ -78,7 +88,7 @@ export interface Lancement {
   version: string;
   jamaisLus: string[];
   nonScalaires: string[];
-  seuils: { toleranceB2: number; fourchetteDesPrixHa: [min: number, max: number] };
+  seuils: { toleranceB2: number; fourchetteDesPrixHa: [min: number, max: number]; fermeturesDeScieries: [min: number, max: number] };
 }
 
 export function rapport(l: Lancement, parties: PartieJouee[]): string {
@@ -103,6 +113,10 @@ ${tableau(['Repère', 'Médiane', 'Écart interquartile', 'Plus bas', 'Plus haut
 ## Prix moyen des forêts
 
 ${prixDesForets(l, temoins)}
+
+## Scieries fermées
+
+${fermetures(l, temoins)}
 
 ## Paramètres classés par effet
 

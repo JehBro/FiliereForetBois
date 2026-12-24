@@ -303,7 +303,7 @@ describe('emprunter (U-0049, D-0064, D-0256, D-0309 P10)', () => {
     expect(banque(signe).prets[0].montant).toBe(pretMaximumCentimes);
   }, 60_000);
 
-  it('une échéance impayée : trente jours pour payer, puis la banque saisit la forêt et la vend ; le surplus reste au joueur', () => {
+  it('une échéance impayée : trente jours pour payer, puis la banque saisit la forêt et la met aux enchères ; le surplus reste au joueur', () => {
     const { unite, signe } = acheter(arrivee);
     const ruine = ruiner(demanderALaBanque(signe, { type: 'signer_un_pret', montant: 2_000_000, dureeAnnees: 2 }));
     const enDefaut = attendre(ruine, 32);
@@ -314,8 +314,15 @@ describe('emprunter (U-0049, D-0064, D-0256, D-0309 P10)', () => {
     const saisie = attendre(enDefaut, 31);
     expect(forets(saisie).saisies).toEqual([unite]);
     expect(partie.refus(saisie, { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 1 })).toBe('foret_saisie');
-    // La banque attend un acheteur aussi longtemps qu'il le faut.
-    let vendue = saisie;
+    // D-0316 P2 : quatre semaines d'enchères ; sans offre, la forêt va au marché, le temps qu'il faut.
+    const { clotureLe } = forets(saisie).encheres.find((e) => e.unite === unite)!;
+    expect(clotureLe).toBeGreaterThan(saisie.jourCourant);
+    expect(clotureLe).toBeLessThanOrEqual(saisie.jourCourant + 28);
+    const apresEncheres = attendre(saisie, clotureLe - saisie.jourCourant + 1);
+    expect(forets(apresEncheres).encheres).toEqual([]);
+    expect(forets(apresEncheres).saisies.length + forets(apresEncheres).ventes.filter((v) => v.unite === unite && v.vendeur === 'joueur').length).toBe(1);
+    expect(forets(apresEncheres).sansOffre).toEqual(forets(apresEncheres).saisies);
+    let vendue = apresEncheres;
     for (let mois = 0; mois < 48 && forets(vendue).saisies.length > 0; mois++) vendue = attendre(vendue, 30);
     expect(partie.situationDuJoueur(vendue).miennes).toEqual([]);
     expect(forets(vendue).ventes.find((v) => v.unite === unite && v.vendeur === 'joueur')!.prix).toBeGreaterThan(0);

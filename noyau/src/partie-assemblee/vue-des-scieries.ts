@@ -11,25 +11,35 @@ import { cleDuBois, lignesDAchat, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
-import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
+import { enchereDe, MODULE_DE_LA_SCIERIE, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
 import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import type { EtatDesPlans, EtatDesScieries } from './sciage';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
+import { achatsDeBoisMensuels, creditDeLaBanque } from './scierie-du-joueur';
 import type { TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
 export interface ScierieDuBassin<Date = number> {
   rang: number;
   ligne: TailleDeLigne;
+  ageDeLaLigneAnnees: number;
+  // À l'âge de sa ligne.
   capaciteM3ParJour: number;
   seuilDiametreCm: number;
-  // null : c'est celle du joueur, ou il en a déjà une.
+  fermee: boolean;
+  // Son dirigeant est parti sans repreneur, ou la banque l'a saisie.
+  encheres: { motif: EnchereDeScierie['motif']; clotureLe: Date; offreCentimes: Centimes | null } | null;
+  // null : c'est celle du joueur, il en a déjà une, ou elle a fermé. Aux enchères, le prix
+  // demandé n'est qu'un repère.
   aVendre: {
     prixDemandeCentimes: Centimes;
     valeurComptableCentimes: Centimes;
     pretMaximumCentimes: Centimes;
     dureeDuPretAnnees: [min: number, max: number];
+    // Le bois qu'elle a acheté par mois depuis un an, et ce que la banque avance pour en racheter.
+    achatsDeBoisMensuelsCentimes: Centimes;
+    creditDeTresorerie: { montantCentimes: Centimes; mois: number };
     negociation: { jour: Date; offreCentimes: Centimes; contrePropositionCentimes: Centimes | null } | null;
   } | null;
 }
@@ -43,6 +53,9 @@ export interface MaScierie<Date = number> {
   acheteeLe: Date;
   prixDAchatCentimes: Centimes;
   valeurComptableCentimes: Centimes;
+  ageDeLaLigneAnnees: number;
+  // Saisie : la banque la vend ce jour-là.
+  saisieVendueLe: Date | null;
   flux: {
     enForetM3: number;
     auBordDeLaRouteM3: number;
@@ -92,32 +105,41 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     const lire = lecteur(etat);
     const { possedee, negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
     const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
+    const ouvertes = scieriesOuvertes(lire, monde());
     return monde().scieries.map((s) => {
-      // Une offre se fait en euros : à l'euro au-dessus, le vendeur accepte toujours.
-      const prixDemandeCentimes = Math.ceil(valeurs.prixDemande(s, etat.jourCourant) / CENTIMES_PAR_EURO) * CENTIMES_PAR_EURO;
+      // Une offre se fait en euros : à l'euro au-dessus, le vendeur accepte toujours. Une ligne
+      // amortie ne vaut plus rien (D-0315 P1) : elle se cède à l'euro symbolique (R-38).
+      const prixDemandeCentimes = Math.max(1, Math.ceil(valeurs.prixDemande(s, etat.jourCourant, lire) / CENTIMES_PAR_EURO)) * CENTIMES_PAR_EURO;
+      const enchere = enchereDe(lire, s.id);
+      const fermee = !ouvertes.includes(s);
       const negociation = negociations.find((n) => n.scierie === s.id);
       return {
         rang: s.rang,
         ligne: s.ligne,
-        capaciteM3ParJour: versM3(s.capaciteJour),
+        ageDeLaLigneAnnees: valeurs.age(s, etat.jourCourant, lire),
+        capaciteM3ParJour: versM3(valeurs.capaciteJour(s, etat.jourCourant, lire)),
         seuilDiametreCm: seuil(s),
-        aVendre: possedee !== null ? null : {
+        fermee,
+        encheres: enchere && { motif: enchere.motif, clotureLe: enchere.clotureLe, offreCentimes: enchere.offreDuJoueur?.prix ?? null },
+        aVendre: possedee !== null || fermee ? null : {
           prixDemandeCentimes,
-          valeurComptableCentimes: valeurs.comptable(s, etat.jourCourant),
+          valeurComptableCentimes: valeurs.comptable(s, etat.jourCourant, lire),
           pretMaximumCentimes: enRetard ? 0 : Math.floor(Math.min(prixDemandeCentimes, patrimoine.capaciteDEmprunt(lire, etat.jourCourant, prixDemandeCentimes)) / CENTIMES_PAR_EURO) * CENTIMES_PAR_EURO,
           dureeDuPretAnnees: laBanque(p).duree_ans,
+          achatsDeBoisMensuelsCentimes: achatsDeBoisMensuels(s, etat.jourCourant, lire),
+          creditDeTresorerie: { montantCentimes: creditDeLaBanque(s, etat.jourCourant, lire, p), mois: lireNombre(p, 'duree_credit_tresorerie_mois') },
           negociation: negociation === undefined ? null : { jour: negociation.jour, offreCentimes: negociation.offre, contrePropositionCentimes: negociation.contreProposition },
         },
       };
     });
   }
 
-  function bilanDuMois(m: MoisDeSciage, scierie: Scierie): BilanDuMois {
+  function bilanDuMois(m: MoisDeSciage, scierie: Scierie, lire: LireModule): BilanDuMois {
     const { mois, scieM3, sciagesM3 } = m;
     if (sciagesM3 === 0) return { mois, scieM3, sciagesM3, coutM3Centimes: null, prixDeVenteM3Centimes: null };
     const parM3 = (montant: Centimes) => Math.round(montant / sciagesM3);
     const [bois, transformation, connexes] = [parM3(m.boisCentimes), parM3(m.transformationCentimes), parM3(m.connexesCentimes)];
-    const entretien = parM3(valeurs.entretienDuMois(scierie, mois));
+    const entretien = parM3(valeurs.entretienDuMois(scierie, mois, lire));
     return { mois, scieM3, sciagesM3, coutM3Centimes: { bois, transformation, entretien, connexes, total: bois + transformation + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
   }
 
@@ -136,7 +158,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     const auParcM3 = total(auParc);
     const { plans } = lire<EtatDesPlans>('plans');
     const prevuM3 = versM3(plans.find((pl) => pl.scierie === scierie.id && pl.dernierJour >= etat.jourCourant)?.volumeParJour ?? 0);
-    const capaciteM3ParJour = versM3(scierie.capaciteJour);
+    const capaciteM3ParJour = versM3(valeurs.capaciteJour(scierie, etat.jourCourant, lire));
     const lignes = lignesDAchat(lire, joueur, p);
 
     // Assez de bois au parc pour la prochaine journée : c'est la ligne qui limite. Sinon, le bois
@@ -158,18 +180,20 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       ligne: scierie.ligne,
       acheteeLe: possedee.acheteeLe,
       prixDAchatCentimes: possedee.prix,
-      valeurComptableCentimes: valeurs.comptable(scierie, etat.jourCourant),
+      valeurComptableCentimes: valeurs.comptable(scierie, etat.jourCourant, lire),
+      ageDeLaLigneAnnees: valeurs.age(scierie, etat.jourCourant, lire),
+      saisieVendueLe: enchereDe(lire, scierie.id)?.clotureLe ?? null,
       flux: { enForetM3: total(enForet), auBordDeLaRouteM3: total(auBord), auParcM3, recuM3: versM3(stocks.recuParLeJoueur), sciage: dernierJour, goulot },
       reglages: {
         seuilDiametreCm: seuil(scierie),
         capaciteM3ParJour,
         joursTravaillesParAn: lireNombre(p, 'jours_travailles_an'),
         coutTransformationM3Centimes: scierie.coutTransformationM3,
-        entretienMensuelCentimes: valeurs.entretienDuMois(scierie, etat.jourCourant),
+        entretienMensuelCentimes: valeurs.entretienDuMois(scierie, etat.jourCourant, lire),
         rendements: Object.entries(essences).flatMap(([essence, { scie }]) => (scie === undefined ? [] : [{ essence, part: scie.partSciee }])),
       },
       parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3) },
-      mois: mois.map((m) => bilanDuMois(m, scierie)).reverse(),
+      mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
       achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: resteAAcheterM3[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire) },
     };
   }

@@ -10,6 +10,7 @@ import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { Parametres } from '../../../noyau/src/parametres';
 import type { EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import { volumeTotal } from '../../../noyau/src/partie-assemblee/coupes';
+import { MODULE_DU_PARC, type EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
@@ -24,6 +25,12 @@ export interface ReleveDuBanc {
   valeurNetteDuJoueur: number;
 }
 
+export interface FermeturesDeScieries {
+  parAn: number;
+  parc: number;
+}
+
+const JOURS_PAR_AN = 365;
 const M2_PAR_HA = 10_000;
 const CENTIMES_PAR_EURO = 100;
 const somme = (valeurs: Iterable<number>) => {
@@ -106,5 +113,11 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
     return ventes.map(({ prix, unite }) => (prix / CENTIMES_PAR_EURO / partie.monde().unites[unite].surfaceM2) * M2_PAR_HA);
   }
 
-  return { relever, controler, prixDesForetsVenduesHa };
+  // D-0316 P4 : les scieries fermées en moyenne par an, sur toute la partie, et le parc de départ.
+  function fermeturesDeScieries(etat: EtatPartie): FermeturesDeScieries {
+    const { fermees } = etat.modules[MODULE_DU_PARC] as EtatDuParc;
+    return { parAn: fermees.length / (etat.jourCourant / JOURS_PAR_AN), parc: monde.scieries.length };
+  }
+
+  return { relever, controler, prixDesForetsVenduesHa, fermeturesDeScieries };
 }
