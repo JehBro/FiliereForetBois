@@ -11,7 +11,7 @@ Où : D-0256, D-0257, D-0271, D-0289 P2, D-0160 S7, D-0234, D-0313, U-0029, U-00
 
 Constat, mesures : une graine, 20 000 ha, trois régions, élasticités sous leur forme constante.
 1. **Une petite scierie ne survit pas sans l'aide de départ.** Achetée au prix demandé avec le prêt maximal, elle laisse environ 40 000 € en caisse. Avec les deux mois d'achats de bois de D-0289 P2, réservés à qui a choisi le métier de scieur, elle tourne dans les trois régions, et la valeur nette passe en trois ans de 303 000 à 423 000 € dans le Grand Est, de 316 000 à 464 000 € en Nouvelle-Aquitaine, de 329 000 à 354 000 € en Auvergne-Rhône-Alpes. Sans cette aide, le joueur est saisi entre 12 et 18 mois, dans les trois régions : le bois et les chantiers se paient avant les premières ventes de sciages.
-2. **Le prix des forêts vendues** sur six ans : médiane de 6 400 €/ha en Nouvelle-Aquitaine, 3 300 en Auvergne-Rhône-Alpes, 6 500 dans le Grand Est. Part des ventes entre 720 et 14 400 €/ha : 80, 89 et 75 %, pour 80 % exigés. Le Grand Est manque le repère de peu ; quelques forêts dépassent 38 000 €/ha.
+2. **Le prix des forêts vendues** sur six ans : médiane de 6 400 €/ha en Nouvelle-Aquitaine, 3 300 en Auvergne-Rhône-Alpes, 6 500 dans le Grand Est. Part des ventes entre 720 et 14 400 €/ha : 80, 89 et 75 %, pour 90 % exigés. Le repère est manqué d'un point en Auvergne-Rhône-Alpes, nettement ailleurs : ce sont les forêts les plus riches en bois qui dépassent, jusqu'à 39 000 à 88 000 €/ha.
 3. **La récolte** tient entre 75 et 118 % de la référence. Les prix des sciages s'écartent moins, sauf en Auvergne-Rhône-Alpes : « emballage » à 0,41 fois son départ, « divers » à 2,26 fois.
 
 Lectures faites pour avancer, à confirmer :
