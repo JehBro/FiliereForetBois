@@ -15,6 +15,7 @@ import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { composer, coutDeRenouvellement, estimer, partEgale, volumeTotal, type Composant } from './coupes';
 import { boisDuLot } from './achats-du-scieur';
+import type { BoisDuChantier } from './chantiers';
 import { MODULE_DE_LA_SCIERIE } from './exploitants';
 import type { Monde } from './monde';
 import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
@@ -38,6 +39,8 @@ export interface LotSurPied {
   enGreAGre: boolean;
   // Fixé par le joueur ; un bot s'en tient à son estimation.
   prixMinimum?: Centimes;
+  // Le bois d'une coupe déjà vendue que son acheteur remet en vente (D-0317 P4) : son chantier attend.
+  revente?: { chantier: number };
   // Séances du mois tenues depuis la mise en vente, sans acheteur (D-0289 P5).
   seancesPassees: number;
 }
@@ -56,6 +59,7 @@ export interface Vente {
   vendeur: string;
   acheteur: string;
   prix: Centimes;
+  aScierM3: number;
 }
 
 export interface EtatDuMarche {
@@ -72,6 +76,7 @@ export interface EtatDuMarche {
 
 export type OrdreDuMarche =
   | { type: 'creer_lot'; lot: Omit<LotSurPied, 'id' | 'enVenteDepuis' | 'seancesPassees'> }
+  | { type: 'remettre_en_vente'; bois: BoisDuChantier }
   | { type: 'ouvrir_a_la_vente'; lot: number }
   | { type: 'retirer'; lot: number }
   | { type: 'offrir'; offre: OffreSousPli }
@@ -86,12 +91,14 @@ export function estJourDeSeance(jour: number, monde: Monde, p: Parametres): bool
   return monde.ventes.estLeJourDeLaSeance(positionDansLAnnee(jour).jourDuMois, jourDeLaSemaine(jour, p));
 }
 
+const estPublic = (lot: LotSurPied, monde: Monde) => lot.revente === undefined && monde.unites[lot.unite].proprietaire.archetype === 'publique';
+
 // Les lots publics ne passent qu'aux grandes séances ; le catalogue paraît à l'avance.
 export function lotsDeLaSeance(marche: EtatDuMarche, jour: number, monde: Monde): LotSurPied[] {
   const publicAdmis = monde.ventes.lotPublicAdmis(positionDansLAnnee(jour).mois);
   return marche.lots.filter((lot) => {
     const publie = lot.enVenteDepuis !== null && jour - lot.enVenteDepuis >= monde.ventes.joursDePublication;
-    return lot.enSeance && publie && (publicAdmis || monde.unites[lot.unite].proprietaire.archetype !== 'publique');
+    return lot.enSeance && publie && (publicAdmis || !estPublic(lot, monde));
   });
 }
 
@@ -119,10 +126,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function conclure(etat: EtatDuMarche, id: number, acheteur: string, prix: Centimes, contexte: ContexteDePas): EtatDuMarche {
     const lot = etat.lots.find((l) => l.id === id);
     if (lot === undefined) throw new RangeError(`lot ${id} absent du marché`);
+    if (lot.revente !== undefined) return cederLaCoupe(etat, lot, lot.revente, acheteur, prix, contexte);
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     const presents = unites[lot.unite].peuplement.volumeParClasse;
     // Entre la mise en vente et la vente, la forêt a poussé ou perdu des arbres.
-    const lotsRestants = etat.lots.filter((l) => l.unite === lot.unite).length;
+    const lotsRestants = etat.lots.filter((l) => l.unite === lot.unite && l.revente === undefined).length;
     const coupeTerminee = lot.repartDeZero && lotsRestants === 1;
     const prelevement = lot.repartDeZero ? partEgale(presents, lotsRestants) : lot.prelevement.map((v, classe) => Math.min(v, presents[classe]));
     prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: coupeTerminee });
@@ -145,11 +153,28 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       payerPlusTard(contexte, fin, { de: EXTERIEUR, vers: lot.vendeur, montant: appliquerTaux(plantation, partDeLAide), motif: { poste: 'aide_a_la_replantation', unite: lot.unite } });
     }
     if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
-    const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
+    return inscrireLaVente(etat, lot, acheteur, prix, contexte);
+  }
+
+  // Les arbres ont déjà quitté le compte de la forêt : seul le bois du chantier change de mains.
+  function cederLaCoupe(etat: EtatDuMarche, lot: LotSurPied, { chantier }: NonNullable<LotSurPied['revente']>, acheteur: string, prix: Centimes, contexte: ContexteDePas): EtatDuMarche {
+    const pourLIndustrie = monde().industriels.includes(acheteur);
+    contexte.ordonner('exploitation', { type: 'ceder', id: chantier, acheteur, ...(pourLIndustrie ? {} : { prixDuBoisM3: prixDuBoisASciageM3(prix, lot.composants, lot.exploitationM3) }) });
+    if (acheteur === monde().joueur) {
+      contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', bois: boisDuLot(lot, monde(), contexte.lire) });
+      annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
+    }
+    payerEnEcheances(lot, acheteur, prix, contexte);
+    return inscrireLaVente(etat, lot, acheteur, prix, contexte);
+  }
+
+  function inscrireLaVente(etat: EtatDuMarche, lot: LotSurPied, acheteur: string, prix: Centimes, { jourDeJeu: jour }: ContexteDePas): EtatDuMarche {
+    const cotations = coter(etat, lot, acheteur, prix, jour);
+    const aScierM3 = versM3(volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')));
     return {
       ...etat,
-      lots: etat.lots.filter((l) => l.id !== id),
-      ventes: [...etat.ventes, { jour: contexte.jourDeJeu, lot: id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix }],
+      lots: etat.lots.filter((l) => l.id !== lot.id),
+      ventes: [...etat.ventes, { jour, lot: lot.id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix, aScierM3 }],
       cotations: [...etat.cotations, ...cotations],
       prochaineCotation: etat.prochaineCotation + cotations.length,
     };
@@ -170,7 +195,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function payerEnEcheances(lot: LotSurPied, acheteur: string, prix: Centimes, contexte: ContexteDePas): number {
     const { nombre, intervalle_mois: intervalleMois } = lireTable(p, 'echeances_paiement_sur_pied');
     const part = Math.floor(prix / nombre);
-    const taux = monde().unites[lot.unite].prelevementsSurLaVente;
+    // Le propriétaire a déjà versé les contributions de cette coupe à sa première vente.
+    const taux = lot.revente === undefined ? monde().unites[lot.unite].prelevementsSurLaVente : 0;
     for (let rang = 1; rang <= nombre; rang++) {
       const montant = rang === nombre ? prix - part * (nombre - 1) : part;
       const delai = enJours(rang * intervalleMois);
@@ -227,7 +253,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const publicAdmis = ventes.lotPublicAdmis(positionDansLAnnee(jour).mois);
     const presentes = new Set(lotsDeLaSeance(etat, jour, monde()).map((l) => l.id));
     const lots = etat.lots.map((l) => {
-      const attendAussi = !l.enSeance && l.enVenteDepuis !== null && (publicAdmis || monde().unites[l.unite].proprietaire.archetype !== 'publique');
+      const attendAussi = !l.enSeance && l.enVenteDepuis !== null && (publicAdmis || !estPublic(l, monde()));
       return presentes.has(l.id) || attendAussi ? { ...l, seancesPassees: l.seancesPassees + 1 } : l;
     });
     const retourLe = jour + enJours(ventes.moisAvantRepresentation);
@@ -235,7 +261,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const parUnite = new Map<number, number>();
     const auJoueur = new Set<number>();
     for (const l of lots.filter((lot) => ventes.lotRetire(lot.seancesPassees))) {
-      if (l.vendeur === monde().joueur) auJoueur.add(l.unite);
+      if (l.revente !== undefined) contexte.ordonner('exploitation', { type: 'reprendre', id: l.revente.chantier });
+      else if (l.vendeur === monde().joueur) auJoueur.add(l.unite);
       else parUnite.set(l.unite, (parUnite.get(l.unite) ?? 0) + l.partDeLaCoupe);
     }
     // Le joueur décide lui-même de ce qu'il fait d'une coupe invendue.
@@ -253,10 +280,20 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return { ...etat, cotations, indices, ventes: etat.ventes.filter((v) => v.jour > jour - fenetre()) };
   }
 
+  function remettreEnVente(etat: EtatDuMarche, { id, unite, acheteur, composants, coutM3 }: BoisDuChantier, jour: number): EtatDuMarche {
+    const lot: LotSurPied = {
+      id: etat.prochainLot, unite, vendeur: acheteur, partDeLaCoupe: 1, prelevement: [], repartDeZero: false, composants, volumeAnnonce: volumeTotal(composants), exploitationM3: coutM3,
+      enVenteDepuis: jour, enSeance: true, enGreAGre: false, revente: { chantier: id }, seancesPassees: 0,
+    };
+    return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, lot] };
+  }
+
   function executer(etat: EtatDuMarche, ordre: OrdreDuMarche, contexte: ContexteDePas): EtatDuMarche {
     switch (ordre.type) {
       case 'creer_lot':
         return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, { ...ordre.lot, id: etat.prochainLot, enVenteDepuis: null, seancesPassees: 0 }], retires: etat.retires.filter((r) => r.unite !== ordre.lot.unite) };
+      case 'remettre_en_vente':
+        return remettreEnVente(etat, ordre.bois, contexte.jourDeJeu);
       case 'ouvrir_a_la_vente':
         return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, enVenteDepuis: contexte.jourDeJeu } : l)) };
       case 'retirer':

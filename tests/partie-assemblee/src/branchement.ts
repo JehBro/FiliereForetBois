@@ -2,7 +2,7 @@
  * Branchement des tests de la partie assemblée sur le code du jeu.
  *
  * Le bassin est un petit bassin généré (10 000 ha de Nouvelle-Aquitaine, vraies données
- * IGN) : une année y tourne en une seconde. Les paramètres sont ceux du jeu ; dix valeurs
+ * IGN) : une année y tourne en une seconde. Les paramètres sont ceux du jeu ; onze valeurs
  * privées, absentes du dépôt public, y sont remplacées par des nombres ronds.
  */
 import { avancer, avancerUneTranche, empreinte } from '../../../noyau/src/ordonnanceur/ordonnanceur';

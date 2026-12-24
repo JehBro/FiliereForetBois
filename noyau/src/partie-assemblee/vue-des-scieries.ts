@@ -70,7 +70,9 @@ export interface MaScierie<Date = number> {
     seuilDiametreCm: number;
     capaciteM3ParJour: number;
     joursTravaillesParAn: number;
+    // Énergie et saisonniers ; les salariés permanents se paient au mois.
     coutTransformationM3Centimes: Centimes;
+    salairesMensuelsCentimes: Centimes;
     entretienMensuelCentimes: Centimes;
     // Sciages vendables tirés d'un m³ de bois rond.
     rendements: { essence: string; part: number }[];
@@ -89,7 +91,7 @@ export interface BilanDuMois<Date = number> {
   mois: Date;
   scieM3: number;
   sciagesM3: number;
-  coutM3Centimes: { bois: Centimes; transformation: Centimes; entretien: Centimes; connexes: Centimes; total: Centimes } | null;
+  coutM3Centimes: { bois: Centimes; transformation: Centimes; salaires: Centimes; entretien: Centimes; connexes: Centimes; total: Centimes } | null;
   prixDeVenteM3Centimes: Centimes | null;
 }
 
@@ -107,8 +109,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
     const ouvertes = scieriesOuvertes(lire, monde());
     return monde().scieries.map((s) => {
-      // Une offre se fait en euros : à l'euro au-dessus, le vendeur accepte toujours. Une ligne
-      // amortie ne vaut plus rien (D-0315 P1) : elle se cède à l'euro symbolique (R-38).
+      // Une offre se fait en euros : à l'euro au-dessus, le vendeur accepte toujours. 
       const prixDemandeCentimes = Math.max(1, Math.ceil(valeurs.prixDemande(s, etat.jourCourant, lire) / CENTIMES_PAR_EURO)) * CENTIMES_PAR_EURO;
       const enchere = enchereDe(lire, s.id);
       const fermee = !ouvertes.includes(s);
@@ -139,8 +140,9 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     if (sciagesM3 === 0) return { mois, scieM3, sciagesM3, coutM3Centimes: null, prixDeVenteM3Centimes: null };
     const parM3 = (montant: Centimes) => Math.round(montant / sciagesM3);
     const [bois, transformation, connexes] = [parM3(m.boisCentimes), parM3(m.transformationCentimes), parM3(m.connexesCentimes)];
+    const salaires = parM3(scierie.salairesMensuels);
     const entretien = parM3(valeurs.entretienDuMois(scierie, mois, lire));
-    return { mois, scieM3, sciagesM3, coutM3Centimes: { bois, transformation, entretien, connexes, total: bois + transformation + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
+    return { mois, scieM3, sciagesM3, coutM3Centimes: { bois, transformation, salaires, entretien, connexes, total: bois + transformation + salaires + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
   }
 
   function maScierie(etat: EtatPartie): MaScierie | null {
@@ -188,7 +190,8 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         seuilDiametreCm: seuil(scierie),
         capaciteM3ParJour,
         joursTravaillesParAn: lireNombre(p, 'jours_travailles_an'),
-        coutTransformationM3Centimes: scierie.coutTransformationM3,
+        coutTransformationM3Centimes: scierie.coutVariableM3,
+        salairesMensuelsCentimes: scierie.salairesMensuels,
         entretienMensuelCentimes: valeurs.entretienDuMois(scierie, etat.jourCourant, lire),
         rendements: Object.entries(essences).flatMap(([essence, { scie }]) => (scie === undefined ? [] : [{ essence, part: scie.partSciee }])),
       },

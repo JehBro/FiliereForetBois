@@ -54,7 +54,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function chargesDuMois(contexte: ContexteDePas): Record<string, Centimes> {
     const forets = contexte.lire<EtatDesForets>('forets');
     const charges = { ...monde().chargesMensuelles };
-    // L'entretien suit l'âge de la ligne ; un bot rembourse aussi celle qu'il a remplacée. La
+    // Les salariés permanents se paient chaque mois ; l'entretien suit l'âge de la ligne ; un bot rembourse aussi celle qu'il a remplacée. La
     // scierie du joueur se paie à part, une scierie fermée ne coûte plus rien.
     const { lire, jourDeJeu: jour } = contexte;
     const { lignes } = lire<EtatDuParc>(MODULE_DU_PARC);
@@ -62,7 +62,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     for (const { id } of monde().scieries) charges[id] = 0;
     for (const s of auxBots) {
       const { rachat } = lignes[s.rang];
-      charges[s.id] = scieries.entretienDuMois(s, jour, lire) + (rachat !== null && jour < rachat.jusquAu ? rachat.mensualite : 0);
+      charges[s.id] = scieries.chargesFixesDuMois(s, jour, lire) + (rachat !== null && jour < rachat.jusquAu ? rachat.mensualite : 0);
     }
     if (Object.keys(forets.acquises).length === 0) return charges;
     for (const proprietaire of proprietesActuelles(monde(), forets).proprietaires) charges[proprietaire.id] = chargesDUneForet(proprietaire, p);
@@ -79,7 +79,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       if (!estPremierJourDuMois(contexte.jourDeJeu)) return etat;
       const charges = Object.entries(chargesDuMois(contexte)).filter(([, montant]) => montant !== 0).map(([de, montant]): Virement => ({ de, vers: EXTERIEUR, montant, motif: { poste: 'impots' } }));
       const scierie = scierieDuJoueur(contexte.lire, monde());
-      const entretien: Virement[] = scierie === null ? [] : [{ de: monde().joueur, vers: EXTERIEUR, montant: scieries.entretienDuMois(scierie, contexte.jourDeJeu, contexte.lire), motif: { poste: 'entretien' } }];
+      const entretien: Virement[] = scierie === null ? [] : [{ de: monde().joueur, vers: EXTERIEUR, montant: scieries.entretienDuMois(scierie, contexte.jourDeJeu, contexte.lire), motif: { poste: 'entretien' } }, { de: monde().joueur, vers: EXTERIEUR, montant: scierie.salairesMensuels, motif: { poste: 'salaires' } }];
       return virer(etat as EtatDeLEconomie, [...charges, ...entretien], contexte.jourDeJeu);
     },
     executerOrdre(etat, ordre: Ordre, contexte) {

@@ -127,7 +127,8 @@ export function reglagesDeLaLigne({ ligne, ageDeLaLigneAnnees, reglages: r, prix
     ['Sciage au plus', `${volume(r.capaciteM3ParJour)} de bois par jour`],
     ['Diamètre des bois', `${r.seuilDiametreCm} cm au plus`],
     ['Jours travaillés', `${r.joursTravaillesParAn} par an`],
-    ['Coût du sciage', `${montantExact(r.coutTransformationM3Centimes)} par m³ transformé, énergie comprise`],
+    ['Coût du sciage', `${montantExact(r.coutTransformationM3Centimes)} par m³ transformé, énergie comprise, salaires à part`],
+    ['Salaires', `${montantExact(r.salairesMensuelsCentimes)} par mois, même sans bois à scier`],
     ['Entretien', `${montantExact(r.entretienMensuelCentimes)} par mois`],
     ['Achetée', `${montantExact(prixDAchatCentimes)} le ${dateEnClair(acheteeLe)}`],
     ['Valeur comptable', montantExact(valeurComptableCentimes)],
@@ -163,6 +164,7 @@ export function detailDuCout({ coutM3Centimes: cout, prixDeVenteM3Centimes: prix
   return [
     ['Bois, rendu à la scierie', montantExact(cout.bois)],
     ['Sciage', montantExact(cout.transformation)],
+    ['Salaires', montantExact(cout.salaires)],
     ['Entretien', montantExact(cout.entretien)],
     ['Connexes vendus', ecart(-cout.connexes)],
     ['Coût de revient', montantExact(cout.total)],
@@ -180,7 +182,7 @@ export function phraseDesAchats({ achats }: MaScierie): string {
     : 'Votre scierie n’achète que les bois ci-dessous, sans dépasser vos prix. Dans un lot mélangé, le reste est payé au prix du bois d’industrie.';
 }
 
-export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';
+export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt, de salaires et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';
 
 export function phraseDuBoisAPayer({ achats: { boisAPayerCentimes: du } }: MaScierie): string {
   return du === 0 ? 'Vous ne devez rien à vos vendeurs de bois.' : `Vous devez encore ${montantExact(du)} à vos vendeurs de bois. Ces paiements partent à leur date.`;

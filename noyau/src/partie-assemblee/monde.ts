@@ -4,7 +4,8 @@
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
-import { creerDepartDuBassin, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
 import { depuisM3, type Volume } from '../foret/grandeurs';
@@ -28,7 +29,11 @@ export interface Scierie {
   capaciteJour: Volume; // un jour de sciage à plein régime
   capaciteParc: Volume;
   consommationJour: Volume; // moyenne sur l'année, tous jours comptés
-  coutTransformationM3: Centimes; // par m³ scié
+  coutTransformationM3: Centimes; // par m³ scié à pleine cadence, salaires compris
+  // Ce que chaque m³ scié coûte en plus : le coût de transformation sans les salaires permanents.
+  coutVariableM3: Centimes;
+  salairesMensuels: Centimes; // des permanents, payés même sans bois à scier (D-0319 P2)
+  sciagesParAnM3: number; // à pleine cadence
   entretienMensuel: Centimes;
   distancesM: number[]; // par unité, en mètres par la route
 }
@@ -77,6 +82,8 @@ export interface Monde {
   equipes: EquipeDEtf[];
   transporteur: string;
   joueur: string;
+  // Ce que scierait le bassin s'il sciait autant que sa région, en m³ de sciages par an (D-0318).
+  productionDeSciagesRapporteeM3: number;
   camionsParJour: number;
   journeeDeCamion: ParametresJourneeDeCamion;
   coutVoyage: ParametresCoutVoyage;
@@ -115,13 +122,15 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
   const echelle = surfaceHa / lireNombre(p, 'surface_forestiere_bassin_ha');
   const recolteAnnuelleM3 = valeurDeLaTable(lireTable(p, 'recolte_reference_bassin_m3'), region, 'recolte_reference_bassin_m3') * echelle;
 
-  // D-0288 P11 : les scieries sont à la taille du bois d'œuvre, pas de toute la récolte.
-  const partDeBoisDOeuvre = valeurDeLaTable(lireTable(p, 'part_bois_oeuvre_recolte'), region, 'part_bois_oeuvre_recolte');
-  const scieries = lesScieries(bassin, recolteAnnuelleM3 * partDeBoisDOeuvre, valeurs, p);
+  const essences = lesEssences(valeurs, recolte, qualites, p);
+  const productionRegionale = valeurDeLaTable(lireTable(p, 'production_sciages_region_m3'), region, 'production_sciages_region_m3');
+  const foretsDeLaRegionHa = valeurDeLaTable(lireTable(p, 'surface_forestiere_region_ha'), region, 'surface_forestiere_region_ha');
+  const nombreDeScieries = Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'scieries_bots_par_bassin'), region, 'scieries_bots_par_bassin') * echelle));
+  const capaciteMaxM3 = capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, lireNombre(p, 'marge_capacite_sciage'));
+  const scieries = lesScieries(bassin, nombreDeScieries, capaciteMaxM3, essences, valeurs, p);
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
   const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, creerCable(p).equipesAuCable(region), p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
-  const essences = lesEssences(valeurs, recolte, qualites, p);
   const journeeDeCamion = journeeDeCamionDepuis(p);
   const camionsParJour = laFlotte(scieries, essences, journeeDeCamion, p);
   const cvo = lireTable(p, 'taux_cvo');
@@ -142,6 +151,7 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     etfs,
     equipes,
     transporteur: 'transporteur-1',
+    productionDeSciagesRapporteeM3: capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, 1),
     joueur: 'joueur',
     camionsParJour,
     journeeDeCamion,
@@ -179,19 +189,25 @@ function nomsNumerotes(nom: string, nombre: number): string[] {
   return Array.from({ length: nombre }, (_, i) => `${nom}-${i + 1}`);
 }
 
-// D-0285 P6 : des scieries de tailles choisies pour couvrir la récolte du bassin.
-function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
+// Le bois d'une scierie bot n'est pas connu d'avance : son rendement est la moyenne des essences sciées.
+function rendementMoyen(essences: Record<string, EssenceDuMonde>, part: 'partSciee' | 'partTransformee'): number {
+  const parts = Object.values(essences).flatMap((e) => (e.scie === undefined ? [] : [e.scie[part]]));
+  return parts.reduce((s, x) => s + x, 0) / parts.length;
+}
+
+// D-0318 P1 : autant de scieries que dans la région, à la taille de ce qu'elle scie.
+function lesScieries(bassin: PaquetDeBassin, nombre: number, capaciteMaxM3: number, essences: Record<string, EssenceDuMonde>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
   const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { debit_ligne_m3_jour: number }>;
   const joursParAn = lireNombre(p, 'jours_travailles_an');
   const joursDeParc = lireNombre(p, 'capacite_stock_entree_jours') + lireNombre(p, 'capacite_boxes_jours');
   const prix = lireTable(p, 'prix_achat_neuf');
   const entretien = valeurDeLaTable(lireTable(p, 'entretien_par_actif'), 'ligne_scierie', 'entretien_par_actif');
-  const capaciteAnnuelle = (taille: TailleDeScierie) => catalogue[LIGNE_DE_LA_TAILLE[taille]].debit_ligne_m3_jour * joursParAn;
-  const tailles = creerDepartDuBassin(p).scieriesBotsDeDepart(recolteAnnuelleM3, {
-    grande: capaciteAnnuelle('grande'),
-    moyenne: capaciteAnnuelle('moyenne'),
-    petite: capaciteAnnuelle('petite'),
-  });
+  const salaries = lireValeur(p, 'salaries_par_ligne') as Record<TailleDeLigne, number | null>;
+  const salaire = depuisEuros(lireNombre(p, 'cout_salarial'));
+  const boisSciePar = (ligne: TailleDeLigne) => catalogue[ligne].debit_ligne_m3_jour * joursParAn;
+  const sciagesParAn = (taille: TailleDeScierie) => boisSciePar(LIGNE_DE_LA_TAILLE[taille]) * rendementMoyen(essences, 'partSciee');
+  const capacites = { grande: sciagesParAn('grande'), moyenne: sciagesParAn('moyenne'), petite: sciagesParAn('petite') };
+  const tailles = taillesDesScieries(nombre, capaciteMaxM3, capacites, lireNombre(p, 'grandes_lignes_max_par_bassin'));
   const { noeuds, troncons, usines } = bassin.reseau;
   if (usines === undefined || usines.length === 0) throw new Error('bassin sans emplacement d\'usine');
   const connus = new Set(noeuds.map((n) => n.id));
@@ -204,6 +220,11 @@ function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs:
     const usine = usines[rang % usines.length];
     if (!connus.has(usine)) throw new Error(`usine ${usine} absente du réseau`);
     const distances = distancesDepuis(usine, routes, longueurs);
+    // cout_transformation_m3 comprend déjà les salaires : les permanents en sortent, pour être payés
+    // chaque mois sans l'être deux fois. Les saisonniers y restent (R-39).
+    const permanents = salariesDUneLigne(ligne, salaries, lireNombre(p, 'part_saisonniere_petite'))?.permanents ?? 0;
+    const salairesMensuels = Math.round(permanents * salaire);
+    const salairesParM3 = (salairesMensuels * MOIS_PAR_AN) / (boisSciePar(ligne) * rendementMoyen(essences, 'partTransformee'));
     return {
       id: `scierie-${rang + 1}`,
       rang,
@@ -213,6 +234,9 @@ function lesScieries(bassin: PaquetDeBassin, recolteAnnuelleM3: number, valeurs:
       capaciteParc: depuisM3(debit * joursDeParc),
       consommationJour: depuisM3((debit * joursParAn) / JOURS_PAR_AN),
       coutTransformationM3: valeurs.coutTransformationM3[ligne],
+      coutVariableM3: Math.max(0, Math.round(valeurs.coutTransformationM3[ligne] - salairesParM3)),
+      salairesMensuels,
+      sciagesParAnM3: capacites[taille],
       entretienMensuel: Math.round((depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf')) * entretien) / MOIS_PAR_AN),
       distancesM: bassin.unites.map((u) => {
         const metres = distances.get(u.placeDeDepot ?? '');
@@ -313,7 +337,7 @@ function lesClasses(p: Parametres): string[] {
 function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const charges: Record<string, Centimes> = { [monde.joueur]: 0 };
   for (const pr of monde.proprietaires) charges[pr.id] = chargesDUneForet(pr, p);
-  for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel;
+  for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel + sc.salairesMensuels;
   for (const id of monde.industriels) charges[id] = 0;
   for (const etf of monde.etfs) charges[etf] = 0;
   for (const equipe of monde.equipes) charges[equipe.etf] += chargesDUneEquipe(equipe.chaine, p);
@@ -353,10 +377,8 @@ function lesTresoreries(monde: Monde, p: Parametres): Record<string, Centimes> {
 }
 
 export function chargesMensuellesDeLaScierie(monde: Monde, scierie: Scierie): Centimes {
-  const parts = Object.values(monde.essences).flatMap((e) => (e.scie === undefined ? [] : [e.scie.partTransformee]));
-  const partMoyenne = parts.reduce((s, x) => s + x, 0) / parts.length;
   const m3ParMois = (scierie.consommationJour / depuisM3(1)) * (JOURS_PAR_AN / MOIS_PAR_AN);
-  return scierie.entretienMensuel + Math.round(m3ParMois * partMoyenne * scierie.coutTransformationM3);
+  return scierie.entretienMensuel + scierie.salairesMensuels + Math.round(m3ParMois * rendementMoyen(monde.essences, 'partTransformee') * scierie.coutVariableM3);
 }
 
 export function periodeDHiver(p: Parametres): { moisDeDebut: number; dureeMin: number; dureeMax: number } {

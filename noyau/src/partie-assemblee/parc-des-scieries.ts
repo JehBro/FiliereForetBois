@@ -1,11 +1,8 @@
 // Module « parc_des_scieries » : l'âge des lignes, les enchères, et les scieries qui ferment
-// (D-0314 P6, D-0315, D-0316).
-//
-// D-0225 I5 écarte les lignes de scierie du réinvestissement, et D-0313 reporte ce
-// réinvestissement : aucun bot n'a de limite pour une scierie, donc aucun n'enchérit (R-38).
+// (D-0314 P6, D-0315, D-0316, D-0317). Seul le joueur enchérit (D-0317 P6).
 
 import type { Centimes } from '../argent/argent';
-import { departSansRepreneur, issueDesEncheresApresDepart, ligneEnFinDeVie, racheterOuFermer, type LigneDeScierie } from '../bots/vie-des-scieries';
+import { departSansRepreneur, issueDesEncheresApresDepart, ligneEnFinDeVie, margeMoyenne, racheterOuFermer, type LigneDeScierie } from '../bots/vie-des-scieries';
 import { ageDeDepartDUneLigne, type TrancheDAge } from '../economie/actifs';
 import { mensualite } from '../economie/dette';
 import { encheresDUneScierieSaisie } from '../economie/encheres';
@@ -34,6 +31,7 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
   const dureeDesEncheres = lireNombre(p, 'duree_encheres_semaines') * JOURS_PAR_SEMAINE;
   const decoteOccasion = lireNombre(p, 'decote_occasion');
   const banque = laBanque(p);
+  const anneesDeJugement = lireNombre(p, 'annees_jugement_fin_de_vie');
 
   function ligneDeDepart({ id, ligne }: Scierie, jourDeDepart: number, graine: number): LigneInstallee {
     const uniforme = (tirage: string) => tirerEntier(creerHasard(deriverGraine(graine, `${tirage}:${id}`, 0)), 0, NOMBRE_DE_MOTS_32 - 1).valeur / NOMBRE_DE_MOTS_32;
@@ -53,17 +51,18 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     return { ...etat, encheres: [...etat.encheres, { scierie: id, motif, clotureLe: contexte.jourDeJeu + dureeDesEncheres, offreDuJoueur: null }] };
   }
 
-  // D-0316 P3 a : la marge est celle de l'an passé, entretien déduit ; ventes et bois scié y sont
-  // ceux que l'âge de la ligne a permis. Une ligne neuve scierait plus, avec la même marge par m³.
+  // D-0316 P3 a, D-0317 P1. Ventes et bois scié sont ceux que l'âge de la ligne a permis ; une ligne
+  // neuve scierait plus, avec la même marge par m³.
   function deciderDeLaLigne(etat: EtatDuParc, scierie: Scierie, contexte: ContexteDePas): EtatDuParc {
     const { jourDeJeu: jour, lire } = contexte;
     // Une ligne qui n'a pas dépassé sa durée d'amortissement n'est pas usée.
     if (valeurs.age(scierie, jour, lire) <= valeurs.dureeDAmortissement) return etat;
-    const avantEntretien = lire<EtatDesScieries>('scierie').margesDeLAnnee[scierie.id] ?? 0;
-    if (!ligneEnFinDeVie(avantEntretien - valeurs.entretienDuMois(scierie, jour, lire) * MOIS_PAR_AN)) return etat;
-    const attendue = Math.round(avantEntretien / valeurs.partDeCadence(scierie, jour, lire)) - scierie.entretienMensuel * MOIS_PAR_AN;
+    const annees = lire<EtatDesScieries>('scierie').annees[scierie.rang] ?? [];
+    if (!ligneEnFinDeVie(annees.map((a) => a.marge), anneesDeJugement)) return etat;
+    const avantCharges = margeMoyenne(annees.map((a) => a.avantChargesFixes), anneesDeJugement)!;
+    const attendue = Math.round(avantCharges / valeurs.partDeCadence(scierie, jour, lire)) - (scierie.entretienMensuel + scierie.salairesMensuels) * MOIS_PAR_AN;
     const taux = lire<EtatDesEmprunts>('emprunts').tauxAnnuel + banque.ecart_taux;
-    const parMois = mensualite(valeurs.prixNeuf(scierie), taux, valeurs.dureeDAmortissement);
+    const parMois = mensualite(valeurs.prixDesLignesNeuves(scierie), taux, valeurs.dureeDAmortissement);
     if (racheterOuFermer(attendue, parMois * MOIS_PAR_AN) === 'fermer') return fermer(etat, scierie, contexte);
     const neuve: LigneInstallee = { enServiceLe: jour, rachat: { mensualite: parMois, jusquAu: jour + valeurs.dureeDAmortissement * JOURS_PAR_AN } };
     return { ...etat, lignes: etat.lignes.map((l, rang) => (rang === scierie.rang ? neuve : l)) };
@@ -128,7 +127,11 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     rythme: 'jour',
     // Avant que les bots décident : une scierie fermée ce matin n'achète plus.
     etape: 'bots',
-    etatInitial: (jourDeDepart, graine): EtatDuParc => ({ lignes: monde().scieries.map((s) => ligneDeDepart(s, jourDeDepart, graine)), fermees: [], encheres: [] }),
+    // La loi d'âge des bâtiments n'a pas de valeur : ils ont l'âge de la première ligne (R-39).
+    etatInitial(jourDeDepart, graine): EtatDuParc {
+      const lignes = monde().scieries.map((s) => ligneDeDepart(s, jourDeDepart, graine));
+      return { lignes, sitesBatisLe: lignes.map((l) => l.enServiceLe), fermees: [], encheres: [] };
+    },
     agir(etat, contexte) {
       const finies = (etat as EtatDuParc).encheres.filter((e) => e.clotureLe <= contexte.jourDeJeu);
       return bilanDeLAnnee(finies.reduce((suivant, enchere) => clore(suivant, enchere, contexte), etat as EtatDuParc), contexte);

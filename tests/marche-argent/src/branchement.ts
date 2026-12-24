@@ -26,7 +26,7 @@ import { prixDemandeApresInvendus, prixMinimumParDefaut } from '../../../noyau/s
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import { creerCoupeNonExploitee } from '../../../noyau/src/marche/coupe-non-exploitee';
-import { creerPrixDesProduits, demandeDeSciagesApresPrix, familleDeSciage, offreDeCoupesApresPrix } from '../../../noyau/src/marche/prix-des-produits';
+import { creerPrixDesProduits, demandeDeSciagesApresPrix, familleDeSciage, offreDeCoupesApresPrix, prixAvecImportations, prixSurMesure, sciagesImportes, volumeSurMesureVendu } from '../../../noyau/src/marche/prix-des-produits';
 import * as tresorerie from '../../../noyau/src/economie/tresorerie';
 import * as valeur from '../../../noyau/src/economie/valeur';
 import * as patrimoine from '../../../noyau/src/economie/patrimoine';
@@ -84,6 +84,10 @@ export const Marche: ModuleMarche = {
   familleDeSciage,
   demandeDeSciagesApresPrix,
   offreDeCoupesApresPrix,
+  prixAvecImportations,
+  sciagesImportes,
+  prixSurMesure,
+  volumeSurMesureVendu,
   ...creerPrixDesProduits(PARAMETRES_DU_JEU),
   ...creerCoupeNonExploitee(PARAMETRES_DU_JEU),
 };
@@ -91,6 +95,7 @@ export const Marche: ModuleMarche = {
 export const Economie: ModuleEconomie = {
   valeurDUnActif: valeur.valeurDUnActif,
   valeurNette: valeur.valeurNette,
+  peutEnchererSurUneScierie: encheres.peutEnchererSurUneScierie,
   emprunter: dette.emprunter,
   emprunterPourAcheter: dette.emprunterPourAcheter,
   saisir: dette.saisir,
@@ -137,6 +142,7 @@ export const Actifs: ModuleActifs = {
   ...actifs.creerEntretien(PARAMETRES_DU_JEU),
   ...creerCatalogue(PARAMETRES_DU_JEU),
   valeurComptable: actifs.valeurComptable,
+  prixDemandePourUneScierie: actifs.prixDemandePourUneScierie,
   entretienAvecLAge: actifs.entretienAvecLAge,
   ageDeDepartDUneLigne: actifs.ageDeDepartDUneLigne,
   partDeCadenceAvecLAge: actifs.partDeCadenceAvecLAge,

@@ -19,7 +19,7 @@ import { creerValeurDAvenir } from './valeur-d-avenir';
 const M2_PAR_HA = 10_000; // constante : unité de surface
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
-const MILIEU_DE_LA_PLAGE = 0.5; // constante : coût d'exploitation moyen, faute de chantier précis
+export const MILIEU_DE_LA_PLAGE = 0.5; // constante : coût d'exploitation moyen, faute de chantier précis
 
 export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
   const frais = lireTable(p, 'frais_acquisition_foret');

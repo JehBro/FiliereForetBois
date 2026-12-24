@@ -1,7 +1,8 @@
 // Un rapport par lancement (D-0294 P4) : paramètres classés, alertes, médianes et
 // dispersions par profil.
 
-import { alerteFermeturesDeScieries, classerParEffet, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
+import { alerteCapaciteDeSciage, alerteFermeturesDeScieries, classerParEffet, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
+import type { TailleDeLigne } from '../../../noyau/src/partie-assemblee/valeurs';
 import type { PartieJouee } from './serie';
 
 export interface Effet {
@@ -80,6 +81,34 @@ function fermetures({ seuils: { fermeturesDeScieries: repere } }: Lancement, tem
   return `${alerteFermeturesDeScieries(parAn, parc, repere) ? '**Alerte**' : 'Repère tenu'} : ${nombre((parAn / parc) * 100)} % des ${parc} scieries ferment par an, en moyenne sur la durée des parties témoins (${nombre(min * 100)} à ${nombre(max * 100)} % attendus).`;
 }
 
+const REPERE_DE_LA_LIGNE: Record<TailleDeLigne, keyof Seuils['caParM3Scie']> = { grande_canter: 'semi_industrielle', moyenne: 'petite_moyenne', petite_ruban: 'tres_petite' };
+const NOM_DE_LA_LIGNE: Record<TailleDeLigne, string> = { grande_canter: 'grande', moyenne: 'moyenne', petite_ruban: 'petite' };
+
+// D-0318 P3 : la capacité est jugée. D-0319 P4 : le chiffre d'affaires par m³ est montré, pas jugé.
+function capaciteEtChiffreDAffaires({ seuils: { capaciteDeSciage: [min, max], caParM3Scie } }: Lancement, temoins: PartieJouee[]): string {
+  const mesures = temoins.flatMap((t) => t.scieries ?? []);
+  if (mesures.length === 0) return 'Pas mesuré.';
+  const { capaciteM3, productionRapporteeM3 } = mesures[0];
+  const verdict = alerteCapaciteDeSciage(capaciteM3, productionRapporteeM3, [min, max]) ? '**Alerte**' : 'Repère tenu';
+  const lignes = (Object.keys(NOM_DE_LA_LIGNE) as TailleDeLigne[]).flatMap((ligne) => {
+    const mesurees = mesures.flatMap((m) => m.chiffreDAffairesParM3[ligne] ?? []);
+    return mesurees.length === 0 ? [] : [[NOM_DE_LA_LIGNE[ligne], nombre(moyenne(mesurees)), nombre(caParM3Scie[REPERE_DE_LA_LIGNE[ligne]])]];
+  });
+  return `${verdict} : les scieries peuvent scier ${nombre(capaciteM3)} m³ de sciages par an, ${nombre(capaciteM3 / productionRapporteeM3)} fois la production de la région rapportée au bassin (${nombre(min)} à ${nombre(max)} attendus). Sciages importés sur toute la partie : ${nombre(moyenne(mesures.map((m) => m.importesM3)))} m³ en moyenne.
+
+Chiffre d'affaires par m³ de sciages la dernière année jugée, en euros (repère montré, pas jugé) :
+
+${tableau(['Ligne', 'Mesuré', 'Repère'], lignes)}`;
+}
+
+export interface Seuils {
+  toleranceB2: number;
+  fourchetteDesPrixHa: [min: number, max: number];
+  fermeturesDeScieries: [min: number, max: number];
+  capaciteDeSciage: [min: number, max: number];
+  caParM3Scie: { semi_industrielle: number; petite_moyenne: number; tres_petite: number };
+}
+
 export interface Lancement {
   region: string;
   surfaceHa: number;
@@ -88,7 +117,7 @@ export interface Lancement {
   version: string;
   jamaisLus: string[];
   nonScalaires: string[];
-  seuils: { toleranceB2: number; fourchetteDesPrixHa: [min: number, max: number]; fermeturesDeScieries: [min: number, max: number] };
+  seuils: Seuils;
 }
 
 export function rapport(l: Lancement, parties: PartieJouee[]): string {
@@ -117,6 +146,10 @@ ${prixDesForets(l, temoins)}
 ## Scieries fermées
 
 ${fermetures(l, temoins)}
+
+## Capacité de sciage et chiffre d'affaires
+
+${capaciteEtChiffreDAffaires(l, temoins)}
 
 ## Paramètres classés par effet
 

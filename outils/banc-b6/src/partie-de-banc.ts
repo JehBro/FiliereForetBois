@@ -5,7 +5,7 @@ import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src
 import type { Parametres } from '../../../noyau/src/parametres';
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
-import { creerRelevesDuBanc, type ReleveDuBanc, type FermeturesDeScieries } from './releves';
+import { creerRelevesDuBanc, type ReleveDuBanc, type FermeturesDeScieries, type MesureDesScieries } from './releves';
 import type { Joueur } from './joueurs';
 
 export type PartieAssemblee = ReturnType<typeof assemblerLaPartie>;
@@ -22,6 +22,7 @@ export interface ResultatDeLEssai {
   alertes: AlerteDeDerive[];
   prixDesForetsVenduesHa: number[];
   fermetures: FermeturesDeScieries;
+  scieries: MesureDesScieries;
 }
 
 export const JOURS_PAR_AN = 365;
@@ -45,7 +46,7 @@ export function jouer(bassin: BassinDeLaPartie, { graine, annees, parametres, jo
     releves.push(releve);
     alertes.push(...banc.controler(etat));
   }
-  return { releves, alertes, prixDesForetsVenduesHa: banc.prixDesForetsVenduesHa(etat), fermetures: banc.fermeturesDeScieries(etat) };
+  return { releves, alertes, prixDesForetsVenduesHa: banc.prixDesForetsVenduesHa(etat), fermetures: banc.fermeturesDeScieries(etat), scieries: banc.mesureDesScieries(etat) };
 }
 
 const dater = (commande: CommandeDeForet, etat: EtatPartie, id: number): CommandeDatee => ({ ...commande, module: 'forets', id, jourDeJeu: etat.jourCourant });

@@ -86,10 +86,12 @@ describe('le rapport', () => {
   });
 
   it('dit aussi les parties impossibles', () => {
-    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, fourchetteDesPrixHa: [720, 14_400], fermeturesDeScieries: [0.03, 0.05] } }, parties.map((p) => ({ ...p, prixDesForetsVenduesHa: [9_700, 20_000], fermetures: { parAn: 0.5, parc: 5 } })));
+    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, fourchetteDesPrixHa: [720, 14_400], fermeturesDeScieries: [0.03, 0.05], capaciteDeSciage: [1, 1.2], caParM3Scie: { semi_industrielle: 1, petite_moyenne: 2, tres_petite: 3 } } }, parties.map((p) => ({ ...p, prixDesForetsVenduesHa: [9_700, 20_000], fermetures: { parAn: 0.5, parc: 5 }, scieries: { capaciteM3: 150, productionRapporteeM3: 100, chiffreDAffairesParM3: { petite_ruban: 7 }, importesM3: 0 } })));
     expect(texte).toContain('valeur impossible');
     expect(texte).toContain('**Alerte** : 50 %');
     expect(texte).toContain('**Alerte** : 10 % des 5 scieries ferment par an');
+    expect(texte).toContain('**Alerte** : les scieries peuvent scier 150 m³ de sciages par an, 1,5 fois');
+    expect(texte).toContain('| petite | 7 | 3 |');
     expect(texte.indexOf('`fort`')).toBeLessThan(texte.indexOf('`faible`'));
   });
 });

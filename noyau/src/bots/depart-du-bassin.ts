@@ -1,9 +1,36 @@
-// État de départ des bots d'un bassin (D-0285 P5 et P6).
+// État de départ des bots d'un bassin (D-0285 P5 et P6, D-0318).
 
 import type { Centimes } from '../argent/argent';
 import { lireNombre, type Parametres } from '../parametres/lecture';
 
 export type TailleDeScierie = 'grande' | 'moyenne' | 'petite';
+
+// D-0318 P1 : les scieries du bassin scient au plus ce que scie leur région, à surface de forêt égale,
+// et une marge.
+export const capaciteDeSciageMaxDuBassin = (productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number, marge: number): number =>
+  (productionRegionaleM3 / surfaceForestiereRegionHa) * surfaceForestiereBassinHa * marge;
+
+export const grandeLigneDansLeBassin = (capaciteDejaPlaceeM3: number, capaciteDeLaGrandeLigneM3: number, capaciteMaxM3: number): boolean =>
+  capaciteDejaPlaceeM3 + capaciteDeLaGrandeLigneM3 <= capaciteMaxM3;
+
+// D-0318 P1 : le nombre de scieries est donné ; beaucoup de petites lignes, et de plus grosses tant
+// qu'elles tiennent dans la capacité. Quand les seules petites la dépassent déjà, elles restent
+// toutes (R-39).
+export function taillesDesScieries(nombre: number, capaciteMaxM3: number, capaciteParTaille: Record<TailleDeScierie, number>, grandesAuPlus: number): TailleDeScierie[] {
+  const { grande, moyenne, petite } = capaciteParTaille;
+  const tailles: TailleDeScierie[] = Array.from({ length: nombre }, () => 'petite');
+  let placee = nombre * petite;
+  let rang = 0;
+  for (; rang < Math.min(grandesAuPlus, nombre) && grandeLigneDansLeBassin(placee - petite, grande, capaciteMaxM3); rang++) {
+    tailles[rang] = 'grande';
+    placee += grande - petite;
+  }
+  for (; rang < nombre && placee - petite + moyenne <= capaciteMaxM3; rang++) {
+    tailles[rang] = 'moyenne';
+    placee += moyenne - petite;
+  }
+  return tailles;
+}
 
 export function creerDepartDuBassin(parametres: Parametres) {
   const moisDeCharges = lireNombre(parametres, 'tresorerie_depart_bot_mois');

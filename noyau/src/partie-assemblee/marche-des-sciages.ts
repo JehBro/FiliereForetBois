@@ -2,9 +2,10 @@
 // produisent trop peu pour la demande monte, une famille trop produite baisse.
 //
 // La demande vaut la production de départ, multipliée par un cycle de huit ans ; elle baisse
-// quand le prix monte (D-0313 P4).
+// quand le prix monte (D-0313 P4). Des sciages importés empêchent le prix de monter sans fin
+// (D-0317 P2 a).
 
-import { creerPrixDesProduits, demandeDeSciagesApresPrix, type FamilleDeSciage } from '../marche/prix-des-produits';
+import { creerPrixDesProduits, demandeDeSciagesApresPrix, prixAvecImportations, sciagesImportes, type FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3 } from '../foret/grandeurs';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
@@ -22,9 +23,11 @@ export interface EtatDesSciages {
   // Ce que le marché prend chaque mois, hors cycle ; null tant que la première année, celle
   // des bots seuls, n'est pas finie : c'est elle qui dit la production de départ.
   demandeDuMois: ParFamille | null;
+  // Sciages venus d'ailleurs depuis le début de la partie, en m³.
+  importes: ParFamille;
 }
 
-export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, produitCeMois: {}, demandeDuMois: null };
+export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, produitCeMois: {}, demandeDuMois: null, importes: {} };
 
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -43,6 +46,7 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   const { periode_ans: periodeAns, amplitude } = lireTable(p, 'cycle_demande_sciages');
 
   const elasticite = lireNombre(p, 'elasticite_demande_sciages');
+  const ecartPrixImport = lireNombre(p, 'ecart_prix_import');
 
   // Le cycle part de sa moyenne et monte d'abord. En ligne droite d'un extrême à l'autre.
   function cycle(jour: number): number {
@@ -55,20 +59,24 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   function mesurerLaDemande(sciages: EtatDesSciages, jour: number): EtatDesSciages {
     if (jour < JOURS_PAR_AN) return sciages;
     const demandeDuMois = Object.fromEntries(Object.entries(sciages.produitCeMois).map(([famille, volume]) => [famille, volume / MOIS_PAR_AN]));
-    return { indices: {}, produitCeMois: {}, demandeDuMois };
+    return { ...sciages, indices: {}, produitCeMois: {}, demandeDuMois };
   }
 
   return {
     cloreLeMois(sciages: EtatDesSciages, jour: number): EtatDesSciages {
       const { indices, produitCeMois, demandeDuMois } = sciages;
       if (demandeDuMois === null) return mesurerLaDemande(sciages, jour);
-      const suivants = Object.entries(demandeDuMois).map(([famille, base]) => {
-        const indice = indices[famille as FamilleDeSciage] ?? 1;
+      let { importes } = sciages;
+      const suivants = Object.entries(demandeDuMois).map(([nom, base]) => {
+        const famille = nom as FamilleDeSciage;
+        const indice = indices[famille] ?? 1;
         const demande = demandeDeSciagesApresPrix(base * cycle(jour), indice, 1, elasticite);
-        const ecart = (demande - (produitCeMois[famille as FamilleDeSciage] ?? 0)) / demande;
-        return [famille, indice * (1 + variationDeLIndiceDesSciages(ecart))];
+        const nonServie = demande - (produitCeMois[famille] ?? 0);
+        const sansImportations = indice * (1 + variationDeLIndiceDesSciages(nonServie / demande));
+        importes = ajouterALaFamille(importes, famille, sciagesImportes(sansImportations, 1, ecartPrixImport, Math.max(0, nonServie)));
+        return [famille, prixAvecImportations(sansImportations, 1, ecartPrixImport)];
       });
-      return { indices: Object.fromEntries(suivants), produitCeMois: {}, demandeDuMois };
+      return { indices: Object.fromEntries(suivants), produitCeMois: {}, demandeDuMois, importes };
     },
   };
 }

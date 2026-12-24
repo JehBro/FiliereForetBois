@@ -112,5 +112,5 @@ it('sur quatre ans, un industriel ne reçoit jamais de grumes et le bois reste c
 it('sans les valeurs privées, la partie refuse de démarrer au lieu d\'en inventer', () => {
   const { modules, nouvellePartie } = assemblerLaPartie(bassin, PARAMETRES_DU_JEU);
   expect(modules().length).toBeGreaterThan(0);
-  expect(() => nouvellePartie(42)).toThrow(/catalogue_lignes/);
+  expect(() => nouvellePartie(42)).toThrow(/rendement_parc|catalogue_lignes/);
 });

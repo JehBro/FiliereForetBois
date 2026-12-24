@@ -237,7 +237,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const connue = uniteExpertisee(unite, forets, rang);
     const marche = etat.modules.marche as EtatDuMarche;
     // Une grosse coupe se vend en plusieurs lots, tous par le même canal (D-0295 P1).
-    const lots = marche.lots.filter((l) => l.unite === rang && (aMoi || l.enVenteDepuis !== null));
+    const lots = marche.lots.filter((l) => l.unite === rang && (aMoi ? l.revente === undefined : l.enVenteDepuis !== null));
     const negociation = forets.negociations.find((n) => n.unite === rang);
     const achat = forets.promesses.find((v) => v.unite === rang && v.acheteur === monde().joueur);
     const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 } as const;

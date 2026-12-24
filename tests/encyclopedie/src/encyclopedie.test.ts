@@ -135,7 +135,7 @@ describe('Lexique : variantes sourcées [U-0090]', () => {
   it('chaque variante cite sa source ou son témoin', () => {
     const base = { reference: 'dosse', definition: 'première planche', notion: 'debit' };
     expect(Encyclopedie.termeValide({ ...base, variantes: [{ forme: 'croûte', region: 'Est', source: 'S-0100' }] })).toBe(true);
-    expect(Encyclopedie.termeValide({ ...base, variantes: [{ forme: 'flache', metier: 'scieur', temoin: 'cas Piveteau' }] })).toBe(true);
+    expect(Encyclopedie.termeValide({ ...base, variantes: [{ forme: 'flache', metier: 'scieur', temoin: 'un scieur' }] })).toBe(true);
     expect(Encyclopedie.termeValide({ ...base, variantes: [{ forme: 'croûte', region: 'Est' }] })).toBe(false);
   });
 });

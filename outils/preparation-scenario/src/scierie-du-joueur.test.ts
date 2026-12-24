@@ -7,15 +7,19 @@ import type { EtatDesEmprunts } from '../../../noyau/src/partie-assemblee/emprun
 import type { EtatDeLaScierieDuJoueur, EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { lireCommandeDeScierie, type CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
+import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
+import type { EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
 const ARRIVEE = 365;
-const CREDIT_INITIAL = 20_000_000;
-const P = parametresComplets(PARAMETRES_DU_JEU);
-const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 10_000);
+// Un million d'euros : avec le vrai crédit de départ, bien des scieries sont hors de portée (R-39).
+const CREDIT_INITIAL = 100_000_000;
+const complets = parametresComplets(PARAMETRES_DU_JEU);
+const P = { ...complets, valeurs: { ...complets.valeurs, credit_initial: CREDIT_INITIAL / 100 } };
+const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 25_000);
 const partie = assemblerLaPartie(() => bassin, P);
 
 const attendre = (etat: EtatPartie, jours: number) => avancer(partie.modules(), etat, [], etat.jourCourant + jours, P).etat;
@@ -25,9 +29,9 @@ const caisse = (etat: EtatPartie) => partie.situationDuJoueur(etat).tresorerieCe
 const mouvement = (etat: EtatPartie, poste: string) => partie.finances(etat).mois[0].mouvements.find((m) => m.poste === poste)?.montantCentimes;
 const suivi = (etat: EtatPartie) => etat.modules.scierie_du_joueur as EtatDeLaScierieDuJoueur;
 const noms = (etat: EtatPartie) => partie.journalDuJoueur(etat).evenements.map((e) => e.nom);
-const enCaisse = (etat: EtatPartie, montant: number): EtatPartie => {
+const enCaisse = (etat: EtatPartie, montant: number, acteur = 'joueur'): EtatPartie => {
   const economie = etat.modules.economie as { soldes: number[] };
-  const rang = partie.monde().rangsDesComptes.get('joueur')!;
+  const rang = partie.monde().rangsDesComptes.get(acteur)!;
   return { ...etat, modules: { ...etat.modules, economie: { ...economie, soldes: economie.soldes.map((x, r) => (r === rang ? montant : x)) } } };
 };
 function aucunBoisPerdu(etat: EtatPartie) {
@@ -71,20 +75,26 @@ describe('acheter une petite scierie (D-0256)', () => {
     expect(partie.refusDeScierie(arrivee, { ...demande, scierie: 99 })).toBe('scierie_inconnue');
   });
 
-  it('le prix suit l\'âge de la ligne ; passé dix ans, elle se cède à l\'euro symbolique (D-0315 P1)', () => {
+  it('le prix demandé : lignes, bâtiments et terrain, ou cinq ans de marge si c\'est plus (D-0317 P5)', () => {
     const [jeune, vieille] = partie.scieriesDuBassin(arrivee);
     const neuf = 40_000_000;
     expect(jeune.ageDeLaLigneAnnees).toBeLessThan(10);
-    expect(jeune.aVendre!.valeurComptableCentimes).toBe(Math.round(neuf * (1 - jeune.ageDeLaLigneAnnees / 10)));
-    expect(Math.abs(jeune.aVendre!.prixDemandeCentimes - jeune.aVendre!.valeurComptableCentimes * 1.1)).toBeLessThanOrEqual(100);
+    // Le site a l'âge de sa première ligne (R-39).
+    const attendue = (age: number) => neuf * (0.6 * Math.max(0, 1 - age / 10) + 0.3 * Math.max(0, 1 - age / 30) + 0.1);
+    const { annees } = arrivee.modules.scierie as EtatDesScieries;
+    for (const { rang, ageDeLaLigneAnnees, aVendre } of [jeune, vieille]) {
+      const { valeurComptableCentimes: comptable, prixDemandeCentimes: prix } = aVendre!;
+      expect(Math.abs(comptable - attendue(ageDeLaLigneAnnees))).toBeLessThanOrEqual(1);
+      expect(annees[rang]).toHaveLength(1);
+      expect(Math.abs(prix - Math.max(comptable, annees[rang][0].marge * 5))).toBeLessThanOrEqual(100);
+    }
     expect(vieille.ageDeLaLigneAnnees).toBeGreaterThan(10);
-    expect(vieille.aVendre).toMatchObject({ valeurComptableCentimes: 0, prixDemandeCentimes: 100, pretMaximumCentimes: 0 });
     expect(vieille.capaciteM3ParJour).toBeLessThan(jeune.capaciteM3ParJour);
   });
 
   it('le vendeur refuse moins que son estimation, et demande plus entre les deux', () => {
     const demande = offre(arrivee);
-    const refusee = demander(arrivee, 'scierie_du_joueur', { ...demande, prix: Math.round(demande.prix * 0.76), pret: null });
+    const refusee = demander(arrivee, 'scierie_du_joueur', { ...demande, prix: Math.round(demande.prix * 0.7), pret: null });
     expect(noms(refusee)[0]).toBe('offre_refusee');
     expect(partie.refusDeScierie(refusee, demande)).toBe('vendeur_a_relancer');
     const discutee = demander(arrivee, 'scierie_du_joueur', { ...demande, prix: Math.round(demande.prix * 0.94), pret: null });
@@ -96,12 +106,13 @@ describe('acheter une petite scierie (D-0256)', () => {
   it('le joueur paie, doit son prêt, et le scieur du départ reçoit deux mois d\'achats de bois', () => {
     const { prix, pret, scierie } = offre(arrivee);
     const sansAide = acheter(arrivee, false);
-    // Le jour de l'arrivée est un premier du mois : l'entretien est dû aussitôt.
+    // Le jour de l'arrivée est un premier du mois : l'entretien et les salaires sont dus aussitôt.
     const { mouvements } = partie.finances(sansAide).mois[0];
     expect(mouvements).toEqual(expect.arrayContaining([
       { poste: 'achat_de_scierie', montantCentimes: -prix },
       { poste: 'pret_recu', montantCentimes: pret!.montant },
       { poste: 'entretien', montantCentimes: -partie.maScierie(sansAide)!.reglages.entretienMensuelCentimes },
+      { poste: 'salaires', montantCentimes: -partie.maScierie(sansAide)!.reglages.salairesMensuelsCentimes },
     ]));
     expect(mouvements.map((m) => m.poste)).not.toContain('aide_au_depart');
     expect(caisse(sansAide)).toBe(CREDIT_INITIAL + mouvements.reduce((s, m) => s + m.montantCentimes, 0));
@@ -109,7 +120,10 @@ describe('acheter une petite scierie (D-0256)', () => {
     const achats = ventes.filter((v) => v.acheteur === `scierie-${scierie + 1}`).reduce((s, v) => s + v.prix, 0);
     expect(mouvement(scieur, 'aide_au_depart')).toBeCloseTo(achats / 6, -1);
     expect(partie.refusDeScierie(scieur, offre(arrivee))).toBe('deja_une_scierie');
-    expect(partie.maScierie(scieur)).toMatchObject({ rang: scierie, flux: { auParcM3: 0 } });
+    expect(partie.maScierie(scieur)).toMatchObject({ rang: scierie });
+    // Le vendeur est parti avec son bois : tout ce que le joueur a, il l'a acheté depuis.
+    const auJoueur = (scieur.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur');
+    expect(auJoueur.every((l) => l.jourAbattage >= ARRIVEE)).toBe(true);
   });
 });
 
@@ -124,11 +138,11 @@ describe('la faire tourner (D-0271)', () => {
     rienNeSePerd(unAnPlusTard);
   });
 
-  it('le coût de revient additionne bois, sciage et entretien, connexes déduits', () => {
+  it('le coût de revient additionne bois, sciage, salaires et entretien, connexes déduits', () => {
     const plein = partie.maScierie(unAnPlusTard)!.mois.find((m) => m.sciagesM3 > 50)!;
-    const { bois, transformation, entretien, connexes, total } = plein.coutM3Centimes!;
-    expect(Math.min(bois, transformation, entretien, connexes)).toBeGreaterThan(0);
-    expect(total).toBe(bois + transformation + entretien - connexes);
+    const { bois, transformation, salaires, entretien, connexes, total } = plein.coutM3Centimes!;
+    expect(Math.min(bois, transformation, salaires, entretien, connexes)).toBeGreaterThan(0);
+    expect(total).toBe(bois + transformation + salaires + entretien - connexes);
     expect(plein.prixDeVenteM3Centimes).toBeGreaterThan(0);
   });
 
@@ -147,7 +161,8 @@ describe('la faire tourner (D-0271)', () => {
   }, 60_000);
 
   it('même avec peu d\'argent, elle n\'achète pas plus de bois qu\'elle ne peut en payer', () => {
-    let etat = acheter(arrivee, false);
+    const { prix, pret } = offre(arrivee, false);
+    let etat = acheter(enCaisse(arrivee, prix - pret!.montant + 10_000_000), false);
     for (let mois = 0; mois < 6; mois++) {
       etat = attendre(etat, 30);
       const { tresorerieCentimes, creancesCentimes, boisAPayerCentimes } = partie.finances(etat);
@@ -211,7 +226,7 @@ describe('les scieries qui changent de main ou ferment (D-0316 P3)', () => {
     const enchere = { scierie: `scierie-${rang + 1}`, motif: 'depart_sans_repreneur' as const, clotureLe: etat.jourCourant + 28, offreDuJoueur: null };
     return { ...etat, modules: { ...etat.modules, parc_des_scieries: { ...parc, encheres: [enchere] } } };
   };
-  const encherir = (etat: EtatPartie, prix: number) => demander(etat, 'parc_des_scieries', { ...offre(arrivee, false, VIEILLE), type: 'encherir_pour_une_scierie', prix });
+  const encherir = (etat: EtatPartie, prix: number) => demander(etat, 'parc_des_scieries', { ...offre(arrivee, false, VIEILLE), type: 'encherir_pour_une_scierie', prix, pret: null });
 
   it('sans offre, elle ferme : ni sciage, ni achat, ni vente', () => {
     const fermee = attendre(auxEncheres(arrivee, VIEILLE), 29);
@@ -251,20 +266,87 @@ describe('les scieries qui changent de main ou ferment (D-0316 P3)', () => {
   }, 110_000);
 });
 
+describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () => {
+  const jouer = (valeurs: Record<string, unknown>, jours: number, depart?: EtatPartie) => {
+    const p = { ...P, valeurs: { ...P.valeurs, ...valeurs } };
+    const essai = assemblerLaPartie(() => bassin, p);
+    const etat = depart ?? essai.nouvellePartie(2);
+    return { essai, etat: avancer(essai.modules(), etat, [], etat.jourCourant + jours, p).etat };
+  };
+  const equilibre = (essai: typeof partie, etat: EtatPartie) => {
+    const b = essai.bilanMatiere(etat);
+    const a = essai.bilanArgent(etat);
+    const somme = (r: Record<string, number>) => Object.values(r).reduce((s, x) => s + x, 0);
+    expect(b.stockInitial + b.abattu + b.entre).toBe(b.enStock + b.consomme + b.sorti + b.perdu);
+    expect(somme(a.tresoreries) - somme(a.tresoreriesInitiales)).toBe(a.fluxExterieurs);
+  };
+
+  it('avec bien trop de bois, une scierie revend des coupes intactes, et le chantier change de main', () => {
+    // Une scierie riche achète des coupes en séance, reçoit tout le bois du bassin, coupé ou en
+    // chantier, et ne vise presque plus de stock.
+    const riche = attendre(enCaisse(arrivee, 2_000_000_000, 'scierie-1'), 1);
+    const stocks = riche.modules.stocks as EtatDesStocks;
+    const chantiers = riche.modules.exploitation as EtatDeLExploitation;
+    const exploitation = { ...chantiers, bois: chantiers.bois.map((b) => ({ ...b, acheteur: 'scierie-1' })) };
+    const pleine = { ...riche, modules: { ...riche.modules, exploitation, stocks: { ...stocks, lots: stocks.lots.map((l) => ({ ...l, proprietaire: 'scierie-1' })) } } };
+    const { etat: proposee } = jouer({ jours_stock_cible: { scierie: 0.5 } }, 40, pleine);
+    const marche = proposee.modules.marche as EtatDuMarche;
+    const reventes = marche.lots.filter((l) => l.revente !== undefined);
+    expect(reventes.length).toBeGreaterThan(0);
+    // Un chantier n'attend que tant que son bois est en vente.
+    const enAttente = (etat: EtatPartie) => (etat.modules.exploitation as EtatDeLExploitation).bois.filter((b) => b.enVente).map((b) => b.id).sort();
+    expect(enAttente(proposee)).toEqual(reventes.map((l) => l.revente!.chantier).sort());
+
+    // Annoncées tout en bois de sciage et sans frais de travaux, face à une autre scierie riche, les
+    // coupes trouvent preneur.
+    const tentante = (l: EtatDuMarche['lots'][number]) => ({ ...l, exploitationM3: 0, composants: l.composants.map((c) => ({ ...c, usage: 'sciage' as const })) });
+    const facile = { ...proposee, modules: { ...proposee.modules, marche: { ...marche, lots: marche.lots.map((l) => (l.revente === undefined ? l : tentante(l))) } } };
+    const { etat } = jouer({}, 60, enCaisse(facile, 2_000_000_000, 'scierie-2'));
+    const vendues = (etat.modules.marche as EtatDuMarche).ventes.filter((v) => v.vendeur === 'scierie-1');
+    expect(vendues.length).toBeGreaterThan(0);
+    expect(vendues.every((v) => v.acheteur !== 'scierie-1')).toBe(true);
+    aucunBoisPerdu(etat);
+  }, 60_000);
+
+  it('le sur-mesure local rapporte plus, et reste fermé tant que son volume n\'est pas donné', () => {
+    const ventesDe = (demande: number | null) => {
+      const { essai, etat } = jouer({ demande_sur_mesure_m3_100000ha: demande }, ARRIVEE);
+      equilibre(essai, etat);
+      const annees = Object.values((etat.modules.scierie as EtatDesScieries).annees).flat();
+      return annees.reduce((s, a) => s + a.chiffreDAffaires, 0) / annees.reduce((s, a) => s + a.sciagesM3, 0);
+    };
+    expect(PARAMETRES_DU_JEU.valeurs.demande_sur_mesure_m3_100000ha).toBeNull();
+    expect(ventesDe(4_000)).toBeGreaterThan(ventesDe(null) * 1.1);
+  }, 60_000);
+
+  it('aucun prix de sciages au-dessus des importations, et une cadence qui suit les prix', () => {
+    const { etat } = jouer({}, 1_100);
+    const { sciages, hausses } = etat.modules.scierie as EtatDesScieries;
+    const indices = Object.values(sciages.indices);
+    expect(indices.length).toBeGreaterThan(0);
+    expect(Math.max(...indices)).toBeLessThanOrEqual(1.3);
+    for (const hausse of Object.values(hausses)) {
+      expect(hausse).toBeGreaterThanOrEqual(0);
+      expect(hausse).toBeLessThanOrEqual(0.25);
+    }
+  }, 60_000);
+});
+
 describe('le filet de relance (U-0041, D-0246 P8, D-0313 P7)', () => {
+  const SEUIL = CREDIT_INITIAL / 10;
   const relances = (etat: EtatPartie) => (etat.modules.emprunts as EtatDesEmprunts).relances;
 
   it('sous 10 % du crédit initial et sans dette, la moitié du crédit, trois fois au plus', () => {
     let etat = arrivee;
     for (let fois = 1; fois <= 4; fois++) {
-      etat = attendre(enCaisse(etat, 1_999_999), 31);
+      etat = attendre(enCaisse(etat, SEUIL - 1), 31);
       expect(relances(etat)).toBe(Math.min(fois, 3));
-      expect(caisse(etat)).toBe(fois <= 3 ? 1_999_999 + CREDIT_INITIAL / 2 : 1_999_999);
+      expect(caisse(etat)).toBe(SEUIL - 1 + (fois <= 3 ? CREDIT_INITIAL / 2 : 0));
     }
   });
 
   it('jamais au-dessus du seuil, ni avec une dette', () => {
-    expect(relances(attendre(enCaisse(arrivee, 2_000_000), 31))).toBe(0);
-    expect(relances(attendre(enCaisse(scieur, 1_000_000), 31))).toBe(0);
+    expect(relances(attendre(enCaisse(arrivee, SEUIL), 31))).toBe(0);
+    expect(relances(attendre(enCaisse(scieur, SEUIL / 2), 31))).toBe(0);
   });
 });

@@ -276,7 +276,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
       case 'retirer_la_coupe':
-        for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
+        for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
     }
   }
