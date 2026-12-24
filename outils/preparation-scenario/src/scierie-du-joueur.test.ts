@@ -313,7 +313,7 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
 
     // Annoncées tout en bois de sciage et sans frais de travaux, face à une autre scierie riche, les
     // coupes trouvent preneur.
-    const tentante = (l: EtatDuMarche['lots'][number]) => ({ ...l, exploitationM3: 0, composants: l.composants.map((c) => ({ ...c, usage: 'sciage' as const })) });
+    const tentante = (l: EtatDuMarche['lots'][number]) => ({ ...l, exploitationM3: 0, composants: l.composants.map((c) => (partie.monde().essences[c.essence].scie === undefined ? c : { ...c, usage: 'sciage' as const })) });
     const facile = { ...proposee, modules: { ...proposee.modules, marche: { ...marche, lots: marche.lots.map((l) => (l.revente === undefined ? l : tentante(l))) } } };
     const { etat } = jouer({}, 60, enCaisse(facile, 2_000_000_000, 'scierie-2'));
     const vendues = (etat.modules.marche as EtatDuMarche).ventes.filter((v) => v.vendeur === 'scierie-1');
