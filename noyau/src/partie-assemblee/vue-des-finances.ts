@@ -8,7 +8,7 @@ import type { Parametres } from '../parametres';
 import { joursDuMois, premierJourDuMois } from '../temps/calendrier';
 import type { EtatDuJournal } from './bilan-du-mois';
 import type { LireModule } from './commandes-de-foret';
-import { creerVerificationDesPrets, lirePretDemande, prochaineEcheance, type EtatDesEmprunts } from './emprunts';
+import { creerVerificationDesPrets, lirePretDemande, prochaineEcheance, type EtatDesEmprunts, type NatureDePret } from './emprunts';
 import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { Monde } from './monde';
 import { rangDuMois, type MouvementDuMois } from './mouvements-du-joueur';
@@ -70,6 +70,7 @@ export interface VueDesFinances<Date = number> {
 
 export interface PretEnCours<Date = number> {
   signeLe: Date;
+  nature: NatureDePret;
   montantCentimes: Centimes;
   restantDuCentimes: Centimes;
   tauxAnnuel: number;
@@ -196,6 +197,7 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
       dureeAnnees: [min, max],
       prets: prets.map((pret) => ({
         signeLe: pret.signeLe,
+        nature: pret.nature,
         montantCentimes: pret.montant,
         restantDuCentimes: pret.restantDu,
         tauxAnnuel: pret.tauxAnnuel,

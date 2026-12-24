@@ -44,10 +44,10 @@ describe('amortissement et revente [D-0234]', () => {
   });
 
   it('un actif amorti continue de servir ; son entretien × (1 + 0,10 × années au-delà de sa durée) (A2, D-0241 R7)', () => {
-    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 4, 0.1)).toBe(euros(1_000));
-    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 5, 0.1)).toBe(euros(1_000));
-    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 7, 0.1)).toBe(euros(1_200));
-    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 8, 0.1)).toBe(euros(1_300));
+    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 4, 0.1, 1)).toBe(euros(1_000));
+    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 5, 0.1, 1)).toBe(euros(1_000));
+    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 7, 0.1, 1)).toBe(euros(1_200));
+    expect(Actifs.entretienAvecLAge(euros(1_000), 5, 8, 0.1, 1)).toBe(euros(1_300));
   });
 
   it('acheteur d’occasion abstrait : valeur comptable × (1 − 0,5) (A3)', () => {

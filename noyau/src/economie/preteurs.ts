@@ -32,3 +32,6 @@ export const emprunterAupres = (fiche: FicheDePreteur, dette: Centimes, montant:
   emprunterPourAcheter(dette, montant, valeurDesActifs, prixDeLActif, fiche.plafond_part_actifs);
 
 export const dureeAcceptee = ({ duree_ans: [min, max] }: FicheDePreteur, annees: number): boolean => annees >= min && annees <= max;
+
+// D-0314 P1 : ce que la banque avance à qui achète une scierie, pour son premier bois.
+export const creditDeTresorerieScierie = (achatsDeBoisMensuels: Centimes, mois: number): Centimes => Math.round(achatsDeBoisMensuels * mois);

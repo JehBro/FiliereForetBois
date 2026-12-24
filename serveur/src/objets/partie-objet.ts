@@ -12,8 +12,8 @@ import { rangDuMois } from '../../../noyau/src/partie-assemblee/mouvements-du-jo
 import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import type { ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
-import { lireCommandeDeScierie, type CommandeDeScierie, type RefusDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
-import { MODULE_DE_LA_SCIERIE } from '../../../noyau/src/partie-assemblee/exploitants';
+import { lireCommandeDeScierie, moduleDeLaCommande, type CommandeDeScierie, type RefusDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
+import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
 import { joursParAnnee } from '../../../noyau/src/temps/calendrier';
@@ -336,7 +336,7 @@ export class Partie extends DurableObject<Env> {
       return {
         scieries: jeu.scieriesDuBassin(partie.etat).map((s) => daterLaScierieDuBassin(s, dater)),
         mienne: mienne && daterMaScierie(mienne, dater),
-        demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DE_LA_SCIERIE),
+        demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DE_LA_SCIERIE || c.module === MODULE_DU_PARC),
       };
     });
   }
@@ -429,7 +429,7 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
   return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu };
 }
 
-type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: typeof MODULE_DE_LA_SCIERIE });
+type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -441,7 +441,7 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   const pret = lireCommandeDePret(recu);
   if (pret !== null) return { ...pret, module: 'emprunts' };
   const scierie = lireCommandeDeScierie(recu, scieurDeDepart);
-  if (scierie !== null) return { ...scierie, module: MODULE_DE_LA_SCIERIE };
+  if (scierie !== null) return { ...scierie, module: moduleDeLaCommande(scierie) };
   const commande = lireCommandeDeForet(recu);
   return commande === null ? null : { ...commande, module: 'forets' };
 }
@@ -452,12 +452,12 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
     const dejaDemande = commandesEnAttente(partie, acteur).some((c) => c.type === 'signer_un_pret');
     return commande.type === 'signer_un_pret' && dejaDemande ? 'demande_en_attente' : jeu.refusDuPret(partie.etat, commande);
   }
-  if (commande.module === MODULE_DE_LA_SCIERIE) {
-    // Un prêt ou une offre du même jour changerait la réponse : tout ce qui engage la caisse attend.
-    return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeScierie(partie.etat, commande);
+  if (commande.module === 'forets') {
+    if (commandesDeForetEnAttente(partie, acteur).some((c) => c.unite === commande.unite)) return 'demande_en_attente';
+    return jeu.refus(partie.etat, commande);
   }
-  if (commandesDeForetEnAttente(partie, acteur).some((c) => c.unite === commande.unite)) return 'demande_en_attente';
-  return jeu.refus(partie.etat, commande);
+  // Un prêt ou une offre du même jour changerait la réponse : tout ce qui engage la caisse attend.
+  return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeScierie(partie.etat, commande);
 }
 
 // Reçues, mais le jour où elles s'appliquent n'est pas encore calculé.

@@ -26,6 +26,7 @@ import type {
   ModuleRejouerLePasse,
   ModuleScenarios,
   ModuleSeanceBot,
+  ModuleVieDesScieriesBots,
 } from './contrat';
 import * as moule from '../../../noyau/src/bots/moule';
 import * as limites from '../../../noyau/src/bots/limites';
@@ -50,6 +51,7 @@ import * as reinvestissement from '../../../noyau/src/bots/reinvestissement';
 import * as plateforme from '../../../noyau/src/bots/plateforme';
 import { creerDepartDuBassin } from '../../../noyau/src/bots/depart-du-bassin';
 import { creerDebouchesExterieurs } from '../../../noyau/src/bots/debouches-exterieurs';
+import * as vieDesScieries from '../../../noyau/src/bots/vie-des-scieries';
 import * as chantiersETF from '../../../noyau/src/bots/chantiers-etf';
 
 export const Moule: ModuleMoule = moule;
@@ -77,3 +79,4 @@ export const Plateforme: ModulePlateforme = plateforme;
 export const ChantiersETF: ModuleChantiersETF = { ...chantiersETF, ...chantiersETF.creerCable(PARAMETRES_DU_JEU) };
 export const DebouchesExterieurs: ModuleDebouchesExterieurs = creerDebouchesExterieurs(PARAMETRES_DU_JEU);
 export const DepartDuBassin: ModuleDepartDuBassin = creerDepartDuBassin(PARAMETRES_DU_JEU);
+export const VieDesScieriesBots: ModuleVieDesScieriesBots = vieDesScieries;

@@ -8,6 +8,7 @@ import { disponible } from '../bots/comptes';
 import { destinataires } from '../bots/gre-a-gre';
 import { limiteAcheteur, peutAcheterUneForet, type ArchetypeProprietaire, type ParametresMarcheDesForets } from '../bots/marche-des-forets';
 import { espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
+import type { Enchere } from '../economie/encheres';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
@@ -37,10 +38,10 @@ export function creerAchatsDesBots(monde: () => Monde, p: Parametres, valeurs: R
 
   // Rien ne le presse d'acheter : il part de son espoir et ne le quitte que si le vendeur
   // accepte de descendre jusque-là.
-  function position(annonce: Annonce, acheteur: Proprietaire, budget: Centimes, contexte: ContexteDePas): Position {
+  function position(rang: number, acheteur: Proprietaire, budget: Centimes, contexte: ContexteDePas): Position {
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     const { indices } = contexte.lire<EtatDuMarche>('marche');
-    const valeur = valeurs.valeurDeLaForet(unites[annonce.unite], annonce.unite, indices, acheteur.archetype, erreurDEstimation(p, false, contexte));
+    const valeur = valeurs.valeurDeLaForet(unites[rang], rang, indices, acheteur.archetype, erreurDEstimation(p, false, contexte));
     const limite = Math.min(limiteAcheteur(valeur, frais), limiteAcheteur(budget, frais));
     return { espoir: Math.min(limite, espoir('acheteur', valeur, valeur, lireNombre(p, 'ecart_espoir'))), limite, urgence: 0, caractere: caractere(acheteur.id, contexte.graine, p) };
   }
@@ -54,15 +55,16 @@ export function creerAchatsDesBots(monde: () => Monde, p: Parametres, valeurs: R
     return reponse.action === 'contre_propose' && repondre('acheteur', acheteur, reponse.prix).action === 'accepte' ? reponse.prix : null;
   }
 
-  return function achatsDuMois(etat: EtatDesForets, contexte: ContexteDePas): AchatDeBot[] {
-    const acheteurs = proprietesActuelles(monde(), etat).proprietaires.filter((pr) => peutAcheterUneForet(pr.archetype as ArchetypeProprietaire, false));
+  const investisseurs = (etat: EtatDesForets) => proprietesActuelles(monde(), etat).proprietaires.filter((pr) => peutAcheterUneForet(pr.archetype as ArchetypeProprietaire, false));
+
+  function achatsDuMois(etat: EtatDesForets, contexte: ContexteDePas): AchatDeBot[] {
     const achats: AchatDeBot[] = [];
     let restantes = etat.annonces;
-    for (const acheteur of acheteurs) {
+    for (const acheteur of investisseurs(etat)) {
       const budget = budgetDe(acheteur, etat, contexte);
       const abordables = restantes.filter((a) => a.vendeur !== acheteur.id && valeurs.prixDemande(a) <= budget);
       for (const annonce of destinataires(abordables, lireNombre(p, 'propositions_max_par_tour'))) {
-        const prix = negocier(annonce, position(annonce, acheteur, budget, contexte), contexte);
+        const prix = negocier(annonce, position(annonce.unite, acheteur, budget, contexte), contexte);
         if (prix === null) continue;
         achats.push({ unite: annonce.unite, acheteur: acheteur.id, prix });
         restantes = restantes.filter((a) => a !== annonce);
@@ -71,5 +73,14 @@ export function creerAchatsDesBots(monde: () => Monde, p: Parametres, valeurs: R
       }
     }
     return achats;
-  };
+  }
+
+  // D-0315 P3, D-0316 P2 : aux enchères, chacun va jusqu'à sa propre limite.
+  function offresAuxEncheres(unite: number, etat: EtatDesForets, contexte: ContexteDePas): Enchere[] {
+    return investisseurs(etat)
+      .map((acheteur) => ({ acheteur: acheteur.id, montant: Math.floor(position(unite, acheteur, budgetDe(acheteur, etat, contexte), contexte).limite) }))
+      .filter((offre) => offre.montant > 0);
+  }
+
+  return { achatsDuMois, offresAuxEncheres };
 }

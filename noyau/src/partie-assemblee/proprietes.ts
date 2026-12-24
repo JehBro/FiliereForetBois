@@ -58,7 +58,7 @@ export type NomDeNouvelle =
   | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
   | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
-  | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'bois_achete' | 'relance_recue';
+  | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans
 // à venir, ou une consigne que le joueur règle lui-même.
@@ -105,6 +105,9 @@ export interface EtatDesForets {
   achetees: Record<string, { jour: number; prix: Centimes; erreur: number }>;
   // Forêts du joueur saisies par la banque, jusqu'à leur vente (D-0309 P10).
   saisies: number[];
+  // D-0316 P2 : elles passent d'abord aux enchères ; sans offre, la banque les met en vente.
+  encheres: { unite: number; clotureLe: number }[];
+  sansOffre: number[];
   // Ce que le joueur a déjà réussi au moins une fois (objectifs de D-0261).
   reussites: NomDeNouvelle[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).

@@ -116,3 +116,9 @@
   margin-top: 0.75rem;
   font-weight: 700;
 }
+
+.case-a-cocher {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}

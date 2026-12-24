@@ -24,6 +24,7 @@ import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
+import { creerParcDesScieries } from './parc-des-scieries';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
 import { creerVueDesFinances } from './vue-des-finances';
 import { creerVueDesScieries } from './vue-des-scieries';
@@ -75,6 +76,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
     creerAleasDeLaPartie(parametres),
+    creerParcDesScieries(monde, parametres, refusDeScierie),
     creerScierieDuJoueur(monde, parametres, refusDeScierie),
     creerForets(monde, parametres),
     creerBots(monde, parametres),

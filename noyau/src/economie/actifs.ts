@@ -57,11 +57,28 @@ export function plusValue(prixObtenu: Centimes, valeurComptableRestante: Centime
 }
 
 // D-0234 A2, D-0241 R7 : entretien × (1 + hausse_entretien_vieillesse × années au-delà
-// de la durée d'amortissement). Ce qui ne s'amortit pas ne vieillit pas.
-export function entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number | null, ageAnnees: number, hausseParAn: number): Centimes {
+// de la durée d'amortissement). Ce qui ne s'amortit pas ne vieillit pas. D-0315 P2 : la hausse
+// ne dépasse pas plafond_hausse_entretien.
+export function entretienAvecLAge(entretienDeBase: Centimes, dureeAnnees: number | null, ageAnnees: number, hausseParAn: number, plafondHausse: number): Centimes {
   if (dureeAnnees === null || ageAnnees <= dureeAnnees) return entretienDeBase;
-  const hausse = appliquerTaux(entretienDeBase, tauxEnDixMilliemes(hausseParAn * (ageAnnees - dureeAnnees)));
-  return entretienDeBase + hausse;
+  const hausse = Math.min(plafondHausse, hausseParAn * (ageAnnees - dureeAnnees));
+  return entretienDeBase + appliquerTaux(entretienDeBase, tauxEnDixMilliemes(hausse));
+}
+
+// D-0316 P1 : ce qui reste de la cadence normale d'une ligne qui a dépassé sa durée d'amortissement.
+export function partDeCadenceAvecLAge(dureeAnnees: number, ageAnnees: number, baisseParAn: number, plafondBaisse: number): number {
+  return 1 - Math.min(plafondBaisse, baisseParAn * Math.max(0, ageAnnees - dureeAnnees));
+}
+
+export type TrancheDAge = [part: number, ageMin: number, ageMax: number];
+
+// D-0315 P1 : le premier tirage choisit la tranche selon les parts cumulées, le second l'âge
+// dans cette tranche.
+export function ageDeDepartDUneLigne(tranches: TrancheDAge[], tirageTranche: number, tirageAge: number): number {
+  let cumul = 0;
+  const choisie = tranches.find(([part]) => tirageTranche < (cumul += part)) ?? tranches[tranches.length - 1];
+  const [, ageMin, ageMax] = choisie;
+  return ageMin + (ageMax - ageMin) * tirageAge;
 }
 
 // D-0258 : le cheval n'est pas ici, son entretien est un montant fixe par an.

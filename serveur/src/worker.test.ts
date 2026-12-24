@@ -187,15 +187,17 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const avant = (await appeler('GET', '/api/scieries', session)).corps;
     expect(avant).toMatchObject({ mienne: null, demandeEnAttente: false });
-    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'capaciteM3ParJour', 'ligne', 'rang', 'seuilDiametreCm']);
+    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'ageDeLaLigneAnnees', 'capaciteM3ParJour', 'encheres', 'fermee', 'ligne', 'rang', 'seuilDiametreCm']);
     const { rang, aVendre } = avant.scieries.find((s: { ligne: string }) => s.ligne === 'petite_ruban');
     const offre = { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre.prixDemandeCentimes };
     const offrir = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
     expect((await offrir({ ...offre, prix: 'cher' })).corps).toEqual({ erreur: 'commande_refusee' });
-    expect((await offrir(offre)).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
-    const avecPret = { ...offre, pret: { montant: aVendre.pretMaximumCentimes, dureeAnnees: 15 } };
-    expect((await offrir(avecPret)).statut).toBe(202);
-    expect((await offrir(avecPret)).corps).toEqual({ erreur: 'demande_en_attente' });
+    expect((await offrir({ ...offre, prix: 100_000_000 })).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await offrir({ ...offre, type: 'encherir_pour_une_scierie' })).corps).toEqual({ erreur: 'pas_aux_encheres' });
+    // Une vieille ligne se cède pour presque rien : la banque n'a alors rien à prêter.
+    const avecCredit = { ...offre, credit: true, pret: aVendre.pretMaximumCentimes === 0 ? null : { montant: aVendre.pretMaximumCentimes, dureeAnnees: 15 } };
+    expect((await offrir(avecCredit)).statut).toBe(202);
+    expect((await offrir(avecCredit)).corps).toEqual({ erreur: 'demande_en_attente' });
     expect((await appeler('GET', '/api/scieries', session)).corps.demandeEnAttente).toBe(true);
   }, 30_000);
 

@@ -4,7 +4,7 @@
 // revient à la séance suivante. D-0182 : aucun prix fixé, seulement un indice tiré des ventes.
 
 import { lireNombre, lireTable, type Parametres } from '../parametres';
-import { appliquerTaux, depuisEuros, type Centimes } from '../argent/argent';
+import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3, type Volume, type VolumeParHa } from '../foret/grandeurs';
@@ -111,6 +111,7 @@ function enJours(mois: number): number {
 }
 
 export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
+  const partDeLAide = tauxEnDixMilliemes(lireNombre(p, 'taux_aide_renouvellement'));
   const fenetre = () => lireNombre(p, 'fenetre_indice');
 
   // Le bois est prélevé en forêt et le chantier s'ouvre dès la vente conclue. L'offre
@@ -129,15 +130,20 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = composer(prelevement, unites[lot.unite], monde()).map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
     const auJoueur = acheteur === monde().joueur;
-    const prixDuBoisM3 = auJoueur ? prixDuBoisASciageM3(prix, composants, lot.exploitationM3) : undefined;
-    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3, ...(auJoueur ? { prixDuBoisM3 } : {}) } });
+    const prixDuBoisM3 = pourLIndustrie ? undefined : prixDuBoisASciageM3(prix, composants, lot.exploitationM3);
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3, ...(pourLIndustrie ? {} : { prixDuBoisM3 }) } });
     if (auJoueur) {
       contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', bois: boisDuLot(lot, monde(), contexte.lire) });
       annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
     }
     const fin = payerEnEcheances(lot, acheteur, prix, contexte);
     // Le propriétaire paie sa plantation quand il a touché le prix de la coupe.
-    if (coupeTerminee) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()), motif: { poste: 'replantation', unite: lot.unite } });
+    // D-0314 P5 : l'aide arrive avec la facture, sans dossier pour l'instant (U-0154).
+    if (coupeTerminee) {
+      const plantation = coutDeRenouvellement(unites[lot.unite], monde());
+      payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: plantation, motif: { poste: 'replantation', unite: lot.unite } });
+      payerPlusTard(contexte, fin, { de: EXTERIEUR, vers: lot.vendeur, montant: appliquerTaux(plantation, partDeLAide), motif: { poste: 'aide_a_la_replantation', unite: lot.unite } });
+    }
     if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
     return {

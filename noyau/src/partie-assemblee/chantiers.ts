@@ -25,7 +25,7 @@ export interface BoisDuChantier {
   acheteur: string;
   composants: Composant[];
   coutM3: Centimes;
-  // Bois du joueur : ce que lui coûte sur pied chaque m³ à scier.
+  // Ce que coûte sur pied chaque m³ à scier ; absent quand l'industrie achète.
   prixDuBoisM3?: Centimes;
 }
 
