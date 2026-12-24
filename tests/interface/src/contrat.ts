@@ -220,4 +220,14 @@ export interface ModuleInterface {
   semaineCompleteDeVoyages(voyagesVendusParCamion: number[][]): boolean;
   /** D-0298 : « écouler un stock avant qu'il se dégrade » : tout le lot vendu avant la perte d'une classe de qualité. */
   stockEcouleAvantDegradation(lot: { partVendue: number; classePerdueAvantLaFinDeLaVente: boolean }): boolean;
+  /** D-0312 : parcours d'achat sans paiement : boutique, formule, récapitulatif avec le prix, moyen de paiement, remerciement. */
+  etapesDuParcoursDAchat(): string[];
+  formulesDAchat(): string[];
+  moyensDePaiement(): string[];
+  /** D-0312 : champs saisis à chaque étape ; aucune donnée de paiement n'est jamais demandée. */
+  champsDemandes(etape: string): string[];
+  /** D-0312 : à la place du paiement, une fenêtre de remerciement qui contient `lien_soutien`. */
+  fenetreDeRemerciement(lienSoutien: string): { texte: string; lien: string };
+  /** D-0312 : réglage `offre_boutique`, « sans_avantage » par défaut. */
+  offreBoutiqueParDefaut(): 'sans_avantage' | 'avec_credits';
 }

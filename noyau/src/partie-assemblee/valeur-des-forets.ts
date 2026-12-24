@@ -4,11 +4,12 @@ import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '.
 import { espoirVendeur, estimation, urgenceVendeur, type ParametresMarcheDesForets } from '../bots/marche-des-forets';
 import { limiteProprietaire } from '../bots/limites';
 import type { Position } from '../bots/moule';
+import { valeurDeConsommationNette } from '../marche/forets';
 import type { VolumeParHa } from '../foret/grandeurs';
 import type { UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { categorieDeForet } from './classe-de-foret';
-import { composer, estimer } from './coupes';
+import { composer, coutDeRenouvellement, estimer } from './coupes';
 import type { Monde } from './monde';
 import { dansLaFenetre } from '../economie/valeur';
 import type { Annonce, VenteDeForet } from './proprietes';
@@ -32,6 +33,8 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
 
   const taux = lireTable(p, 'taux_actualisation');
   const valeurDAvenir = creerValeurDAvenir(monde, p);
+  const partAide = lireNombre(p, 'taux_aide_renouvellement');
+  const fraisVentePct = lireNombre(p, 'frais_vente_pct');
 
   // D-0308 P5 : le joueur et les propriétaires publics comptent comme les investisseurs.
   const tauxDe = (archetype: Archetype | 'joueur') =>
@@ -48,10 +51,15 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
 
   // `erreur` : rapport entre ce que l'acteur croit voir et le bois vrai.
   function valeurDeLaForet(unite: UniteForestiere, rang: number, indices: Record<string, Centimes>, acteur: Archetype | 'joueur', erreur = 1): Centimes {
-    const valoriser = (prelevement: VolumeParHa[]) => valeurDuBois(unite, rang, indices, prelevement);
-    const consommation = valoriser(unite.peuplement.volumeParClasse);
-    const avenir = valeurDAvenir(unite, tauxDe(acteur), valoriser);
-    return estimation(solNuHa, unite.surfaceM2 / M2_PAR_HA, Math.round(consommation * erreur), Math.round(avenir * erreur));
+    const surfaceHa = unite.surfaceM2 / M2_PAR_HA;
+    const plantationHa = coutDeRenouvellement(unite, monde()) / surfaceHa;
+    // D-0313 P1. Une coupe future se compte de même : sinon, celle d'une forêt déjà mûre vaudrait
+    // plus que la même coupe faite aujourd'hui.
+    const valoriser = (prelevement: VolumeParHa[], onReplante: boolean) =>
+      valeurDeConsommationNette(Math.round(valeurDuBois(unite, rang, indices, prelevement) * erreur), surfaceHa, onReplante ? plantationHa : 0, partAide, fraisVentePct);
+    // Personne n'est obligé de couper à perte.
+    const consommation = Math.max(0, valoriser(unite.peuplement.volumeParClasse, true));
+    return estimation(solNuHa, surfaceHa, consommation, valeurDAvenir(unite, tauxDe(acteur), valoriser));
   }
 
   return {

@@ -28,6 +28,8 @@ import { ouvrirLesForetsAVendre } from './forets-a-vendre';
 import { niveauDAlerte, ouvrirLeJournal } from './journal';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { ouvrirLeRetour } from './retour';
+import { ouvrirLesScieries, type AccesAuxScieries } from './scieries';
+import { nomDeLaScierie } from '../vues/evenements';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -55,6 +57,8 @@ export interface Situation {
   valeurNetteCentimes: number;
   miennes: number[];
   objectifsAtteints: string[];
+  // Rang de la scierie du joueur.
+  scierie: number | null;
   retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
 }
 
@@ -87,6 +91,7 @@ export function afficherCarte(
   forets: AccesAuxForets,
   finances: AccesAuxFinances,
   retour: AccesAuRetour,
+  scieries: AccesAuxScieries,
 ): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
@@ -123,10 +128,11 @@ export function afficherCarte(
     element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom()),
   );
 
-  const reperes = bassin.scieries().map((s) => {
+  const reperes = bassin.scieries().map((s, rang) => {
     const nom = element('span', {}, s.nom);
     const bouton = element('button', { class: 'carte-repere', type: 'button' }, dessin(iconeScierie, 'icone'), nom);
-    bouton.addEventListener('click', () => scene.centrer(s, LARGEUR_VUE_SUR_UN_ACTIF_M));
+    // Un repère qui en regroupe plusieurs rapproche d'abord la carte.
+    bouton.addEventListener('click', () => (nom.textContent === s.nom ? versLesScieries(rang) : allerALaScierie(rang)));
     etiquettes.append(bouton);
     return { bouton, nom, scierie: s };
   });
@@ -179,11 +185,19 @@ export function afficherCarte(
     void ouvrirLesFinances(finances, { voirLaParcelle: allerA, voirLesForetsAVendre }, surLesEmprunts);
   }
 
+  function versLesScieries(rang: number | null = null): void {
+    void ouvrirLesScieries(scieries, { voirSurLaCarte: allerALaScierie, voirLesConsignes: () => void ouvrirLesConsignes(consignes) }, rang);
+  }
+
+  function allerALaScierie(rang: number): void {
+    scene.centrer(reperes[rang].scierie, LARGEUR_VUE_SUR_UN_ACTIF_M);
+  }
+
   function voirLesForetsAVendre(): void {
     void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA);
   }
 
-  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, objectifsAtteints, retardDePret }: Situation): void {
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, scierie, objectifsAtteints, retardDePret }: Situation): void {
     bassin.miennes = new Set(miennes);
     date.textContent = jour;
     const reserve = tresorerieCentimes - disponibleCentimes;
@@ -192,7 +206,7 @@ export function afficherCarte(
     // D-0253 P3 : l'urgent s'affiche au bandeau.
     alerte.hidden = retardDePret === null;
     if (retardDePret !== null) alerte.replaceChildren(niveauDAlerte('urgent'), element('span', {}, phraseDuRetard(retardDePret)));
-    mesActifs.replaceChildren(listeDeMesActifs());
+    mesActifs.replaceChildren(listeDeMesActifs(scierie));
     atteindre(objectifsAtteints);
   }
 
@@ -230,6 +244,7 @@ export function afficherCarte(
     };
     return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
       acces(iconeAVendre, 'Forêts à vendre', voirLesForetsAVendre),
+      acces(iconeScierie, 'Scieries', () => versLesScieries()),
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
@@ -248,13 +263,15 @@ export function afficherCarte(
   }
 
   // D-0264 point 6 : un clic dans la liste centre la carte.
-  function listeDeMesActifs(): HTMLElement {
-    if (bassin.miennes.size === 0) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
-    return element('ul', { class: 'carte-actifs' }, ...[...bassin.miennes].map((unite) => {
-      const bouton = element('button', { type: 'button' }, bassin.infoBulle(unite)[0]);
-      bouton.addEventListener('click', () => allerA(unite));
+  function listeDeMesActifs(scierie: number | null): HTMLElement {
+    if (bassin.miennes.size === 0 && scierie === null) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
+    const actif = (nom: string, aller: () => void) => {
+      const bouton = element('button', { type: 'button' }, nom);
+      bouton.addEventListener('click', aller);
       return element('li', {}, bouton);
-    }));
+    };
+    const usine = scierie === null ? [] : [actif(nomDeLaScierie(scierie), () => allerALaScierie(scierie))];
+    return element('ul', { class: 'carte-actifs' }, ...usine, ...[...bassin.miennes].map((unite) => actif(bassin.infoBulle(unite)[0], () => allerA(unite))));
   }
 
   function allerA(unite: number): void {

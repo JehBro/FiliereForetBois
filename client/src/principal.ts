@@ -18,6 +18,8 @@ import type { CarteOuverte } from './dessin/carte';
 import type { Finances } from './vues/finances';
 import type { ForetAVendre } from './vues/forets-a-vendre';
 import type { Journal } from './vues/journal';
+import type { Scieries } from './vues/scieries';
+import type { OffreDeScierie } from './dessin/scieries';
 import type { Retour } from './vues/retour';
 import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
 
@@ -124,7 +126,11 @@ async function afficherLeBassin(): Promise<void> {
     // S'il se perd, le même résumé reviendra à la prochaine visite.
     resumeLu: () => void essayer(() => appeler('POST', '/api/partie/resume-lu')),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour);
+  const scieries = {
+    lire: () => appeler<Scieries>('GET', '/api/scieries'),
+    offrir: (offre: OffreDeScierie) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
+  };
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries);
   await raconter(partie, carte);
 }
 

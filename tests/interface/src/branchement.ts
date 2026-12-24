@@ -3,6 +3,7 @@
  */
 import type { ModuleInterface } from './contrat';
 import * as avertissements from '../../../client/src/vues/avertissements';
+import * as boutique from '../../../client/src/vues/boutique';
 import * as carte from '../../../client/src/vues/carte';
 import * as charte from '../../../client/src/vues/charte';
 import * as objectifs from '../../../client/src/vues/objectifs';
@@ -22,6 +23,7 @@ const ENTREE_DU_JEU: Record<string, premierLancement.Entree> = { role: 'metier',
 
 export const Interface: ModuleInterface = {
   ...avertissements,
+  ...boutique,
   ...carte,
   ...charte,
   ...objectifs,

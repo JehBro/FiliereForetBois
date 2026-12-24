@@ -1,6 +1,7 @@
 // Prix des sciages et du bois d'industrie (D-0293 P3 et P4).
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { puissance } from '../calcul/fonctions';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 
 export type FamilleDeSciage = 'construction' | 'emballage' | 'menuiserie' | 'exterieur' | 'divers';
@@ -24,6 +25,11 @@ export function familleDeSciage({ essence, groupe, choix, enExterieur }: VenteDe
   if (groupe === 'resineux') return bonChoix ? 'construction' : 'emballage';
   return bonChoix && POUR_LA_MENUISERIE.includes(essence) ? 'menuiserie' : 'divers';
 }
+
+// D-0313 P4 et sa précision : plus cher qu'au départ, un sciage se vend moins, et un bois sur
+// pied se met davantage en vente. Élasticité constante, sans borne ; la demande reste positive.
+export const demandeDeSciagesApresPrix = (demandeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number => demandeDeDepart * puissance(prix / prixDeDepart, -elasticite);
+export const offreDeCoupesApresPrix = (volumeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number => volumeDeDepart * puissance(prix / prixDeDepart, elasticite);
 
 export function creerPrixDesProduits(parametres: Parametres) {
   const reaction = lireTable(parametres, 'reaction_prix_sciages');

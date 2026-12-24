@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { lireNombre, lireTable, type Parametres } from '../../../noyau/src/parametres';
+import { lireListe, lireNombre, type Parametres } from '../../../noyau/src/parametres';
 import type { BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from '../../preparation-scenario/src/bassin-d-essai';
@@ -49,7 +49,7 @@ async function diriger(): Promise<void> {
     const ouvrier = spawn('npx', ['vite-node', fileURLToPath(import.meta.url), region, hectares, nombreDAnnees, nombreDeGraines, catalogue, String(k)], { stdio: 'inherit' });
     ouvrier.on('exit', (code) => (code === 0 ? fini() : rate(new Error(`l'ouvrier ${k} s'est arrêté (${code})`))));
   })));
-  const seuils = { toleranceB2: lireNombre(parametres, 'tolerance_reperes_b2'), prixPublieHa: lireTable(parametres, 'prix_fonds_ha').france, tolerancePrix: lireNombre(parametres, 'tolerance_prix_moyen_forets') };
+  const seuils = { toleranceB2: lireNombre(parametres, 'tolerance_reperes_b2'), fourchetteDesPrixHa: lireListe(parametres, 'fourchette_prix_forets_ha') as [number, number] };
   const lancement = { region, surfaceHa, annees, graines, version: PARAMETRES_DU_JEU.version, jamaisLus, nonScalaires, seuils };
   writeFileSync(`${dossier}rapport.md`, rapport(lancement, dejaJouees()));
   console.log(`${dossier}rapport.md`);
@@ -74,10 +74,10 @@ function travailler(rang: number): void {
 function jouerEtResumer(bassin: BassinDeLaPartie, partie: PartieALancer): PartieJouee {
   const joueur = partie.profil === null ? null : JOUEURS[partie.profil]!;
   try {
-    const { releves, alertes, prixMoyenDesForetsHa } = jouer(bassin, { graine: partie.graine, annees, parametres: parametresDeLaPartie(parametres, partie), joueur });
+    const { releves, alertes, prixDesForetsVenduesHa } = jouer(bassin, { graine: partie.graine, annees, parametres: parametresDeLaPartie(parametres, partie), joueur });
     // Les relevés d'une partie en alerte sont gardés : de quoi chercher la cause.
     if (partie.variante === null || alertes.length > 0) writeFileSync(`${dossier}releves-${partie.id.replace(/[^\w.-]/g, '_')}.json`, JSON.stringify(releves));
-    return { ...partie, reperes: reperesDe(releves), alertes, valeurNetteDuJoueur: releves[releves.length - 1].valeurNetteDuJoueur, echec: null, ...(partie.variante === null && joueur === null ? { prixMoyenDesForetsHa: prixMoyenDesForetsHa() } : {}) };
+    return { ...partie, reperes: reperesDe(releves), alertes, valeurNetteDuJoueur: releves[releves.length - 1].valeurNetteDuJoueur, echec: null, ...(partie.variante === null && joueur === null ? { prixDesForetsVenduesHa } : {}) };
   } catch (erreur) {
     return { ...partie, reperes: {}, alertes: [], valeurNetteDuJoueur: 0, echec: erreur instanceof Error ? erreur.message : String(erreur) };
   }

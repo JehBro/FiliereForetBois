@@ -19,7 +19,7 @@ const HORIZON_MAX_ANNEES = 150; // constante : technique, un peuplement qui ne m
 
 const MOIS = Array.from({ length: 12 }, (_, i) => i + 1); // constante : calendrier
 
-type Valoriser = (prelevement: VolumeParHa[]) => Centimes;
+type Valoriser = (prelevement: VolumeParHa[], onReplante: boolean) => Centimes;
 
 export function creerValeurDAvenir(monde: () => Monde, p: Parametres) {
   const lois = lectureEnMemoire(p);
@@ -52,7 +52,7 @@ export function creerValeurDAvenir(monde: () => Monde, p: Parametres) {
       const tour = dansAnnees >= prochaine;
       // Chercher les arbres d'une éclaircie coûte cher : seulement quand c'est son tour.
       const coupe = tour || estMure(unite, monde(), p) ? coupePossible(unite, monde(), p) : null;
-      if (coupe !== null) coupes.push({ dansAnnees, montant: valoriser(coupe.prelevement) });
+      if (coupe !== null) coupes.push({ dansAnnees, montant: valoriser(coupe.prelevement, coupe.repartDeZero) });
       if (coupe?.repartDeZero) return coupes;
       if (tour) prochaine += rotation;
       if (coupe !== null) unite = { ...unite, peuplement: { ...peuplement, volumeParClasse: peuplement.volumeParClasse.map((v, classe) => v - coupe.prelevement[classe]) } };

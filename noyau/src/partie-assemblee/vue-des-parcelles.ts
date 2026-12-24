@@ -4,6 +4,7 @@
 // expertise donne l'état complet, figé et daté.
 
 import type { Centimes } from '../argent/argent';
+import { laBanque } from '../economie/preteurs';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { creerProjection } from '../foret/projection';
@@ -25,7 +26,8 @@ import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertis
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
-import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
+import { scierieDuJoueur } from './exploitants';
+import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerValeurDesForets } from './valeur-des-forets';
 
 // Les vues sont datées en jours de jeu ; le serveur les rend dans le calendrier du joueur.
@@ -116,6 +118,8 @@ export interface SituationDuJoueur<Date = number> {
   disponibleCentimes: Centimes;
   miennes: number[];
   achats: { unite: number; signatureLe: Date }[];
+  // Rang de sa scierie.
+  scierie: number | null;
   objectifsAtteints: string[];
   // Alerte urgente (D-0253 P3) ; `saisieLe` : jour où la banque se servira.
   retardDePret: { impayeCentimes: Centimes; saisieLe: Date | null } | null;
@@ -202,7 +206,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     if (annonce === undefined) return null;
     const prixDemandeCentimes = valeurs.prixDemande(annonce);
     const [min, max] = lireListe(p, 'delai_vente_foret_mois');
-    const [dureeMin, dureeMax] = lireListe(p, 'duree_emprunt_ans');
+    const [dureeMin, dureeMax] = laBanque(p).duree_ans;
     const cout = prixDemandeCentimes + valeurs.fraisDeLAcheteur(prixDemandeCentimes);
     const enRetard = (etat.modules.emprunts as EtatDesEmprunts).impayeCentimes > 0;
     return {
@@ -302,7 +306,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       disponibleCentimes,
       miennes,
       achats: promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
-      objectifsAtteints: forets.reussites.map((nom) => (nom === 'foret_achetee' ? 'acheter_foret' : 'vendre_premiere_coupe')),
+      scierie: scierieDuJoueur((module) => etat.modules[module] as never, monde())?.rang ?? null,
+      objectifsAtteints: forets.reussites.map((nom) => OBJECTIFS_ATTEINTS_PAR[nom]!),
       retardDePret: impayeCentimes === 0 ? null : { impayeCentimes, saisieLe },
     };
   }

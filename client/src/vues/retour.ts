@@ -3,7 +3,7 @@
 import type { DateDeJeu } from './bassin';
 import type { NiveauDAlerte } from './charte';
 import { dateEnClair } from './bassin';
-import { estUnGrandEvenement, niveauDe, nomDeLaParcelle, phraseDeLEvenement, type Evenement } from './evenements';
+import { bienConcerne, estUnGrandEvenement, niveauDe, phraseDeLEvenement, type Evenement } from './evenements';
 import { ecart, ecartEnPourCent, montantExact } from './montants';
 
 interface Fortune {
@@ -29,8 +29,10 @@ export interface LigneDuResume {
   evenement: Evenement | null;
 }
 
-export function ligneDUnEvenement({ jour, unite, nom, montant }: Evenement): string {
-  const ou = unite === null ? '' : `, ${nomDeLaParcelle(unite).toLowerCase()}`;
+export function ligneDUnEvenement(evenement: Evenement): string {
+  const { jour, nom, montant } = evenement;
+  const bien = bienConcerne(evenement);
+  const ou = bien === null ? '' : `, ${bien.toLowerCase()}`;
   return `${dateEnClair(jour)}${ou} : ${phraseDeLEvenement(nom, montant)}`;
 }
 

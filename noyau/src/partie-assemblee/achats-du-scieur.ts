@@ -1,0 +1,48 @@
+// Les achats de la scierie du joueur quand il a réglé sa consigne C2 (D-0037, U-0029) : un
+// volume par semaine et un prix maximal, bois par bois. Sans réglage, la scierie achète comme
+// le ferait un bot (D-0160 S7 : l'automatique est le réglage par défaut).
+
+import type { Centimes } from '../argent/argent';
+import { versM3 } from '../foret/grandeurs';
+import type { EtatDeLaForet } from '../foret/module-croissance';
+import type { Parametres } from '../parametres';
+import type { LireModule } from './commandes-de-foret';
+import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
+import { sciagesParClasse, volumeTotal } from './coupes';
+import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
+import type { LotSurPied } from './marche-du-bois';
+import type { Monde } from './monde';
+
+export interface LigneDAchat {
+  essence: string;
+  classe: string;
+  volumeM3ParSemaine: number;
+  prixMaximalCentimesM3: Centimes;
+}
+
+export const cleDuBois = ({ essence, classe }: Pick<LigneDAchat, 'essence' | 'classe'>): string => `${essence}|${classe}`;
+
+// null : le joueur laisse sa scierie acheter seule.
+export function lignesDAchat(lire: LireModule, joueur: string, p: Parametres): LigneDAchat[] | null {
+  const c2 = consignesDuJoueur(lire<EtatDesConsignes>('consignes'), joueur, p).find((c) => c.code === 'C2')!;
+  return c2.active ? (c2.parametres.lignes as LigneDAchat[]) : null;
+}
+
+export function boisDuLot(lot: LotSurPied, monde: Monde, lire: LireModule): Record<string, number> {
+  const parClasse = sciagesParClasse(lot.prelevement, lire<EtatDeLaForet>('croissance').unites[lot.unite], monde);
+  return Object.fromEntries(parClasse.map(({ essence, classe, volume }) => [cleDuBois({ essence, classe }), versM3(volume)]));
+}
+
+// Le plus que la consigne permette de payer pour ce lot, par m³ ; 0 s'il ne contient rien de ce
+// qu'il reste à acheter. Le bois non demandé compte au prix de l'industrie, exploitation déduite.
+export function limiteDeLaConsigneM3(lot: LotSurPied, lignes: LigneDAchat[], monde: Monde, lire: LireModule): Centimes {
+  const { resteAAcheterM3 } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
+  const bois = boisDuLot(lot, monde, lire);
+  const voulues = lignes.filter((l) => (resteAAcheterM3[cleDuBois(l)] ?? 0) > 0 && (bois[cleDuBois(l)] ?? 0) > 0);
+  if (voulues.length === 0) return 0;
+  const totalM3 = versM3(volumeTotal(lot.composants));
+  const vouluM3 = voulues.reduce((s, l) => s + bois[cleDuBois(l)], 0);
+  const valeurVoulue = voulues.reduce((s, l) => s + bois[cleDuBois(l)] * l.prixMaximalCentimesM3, 0);
+  const industrieM3 = lot.composants.reduce((s, c) => s + versM3(c.volume) * Math.max(0, monde.essences[c.essence].prixIndustrieM3 - lot.exploitationM3), 0) / totalM3;
+  return Math.round((valeurVoulue + Math.max(0, totalM3 - vouluM3) * industrieM3) / totalM3);
+}

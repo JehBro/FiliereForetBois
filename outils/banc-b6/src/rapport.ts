@@ -1,7 +1,7 @@
 // Un rapport par lancement (D-0294 P4) : paramètres classés, alertes, médianes et
 // dispersions par profil.
 
-import { classerParEffet, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
+import { classerParEffet, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
 import type { PartieJouee } from './serie';
 
 export interface Effet {
@@ -58,14 +58,16 @@ const pourCent = (v: number) => `${v > 0 ? '+' : ''}${(v * 100).toLocaleString('
 const euros = (centimes: number) => nombre(centimes / 100);
 const tableau = (titres: string[], lignes: string[][]) => [titres, titres.map(() => '---'), ...lignes].map((l) => `| ${l.join(' | ')} |`).join('\n');
 
-// D-0303 P3 : le prix publié est un repère ; loin de lui, ce sont les volumes ou les prix du
-// bois à revoir.
-function prixDesForets({ seuils }: Lancement, temoins: PartieJouee[]): string {
-  const prix = temoins.flatMap((t) => (t.prixMoyenDesForetsHa === undefined ? [] : [t.prixMoyenDesForetsHa]));
+const PART_EXIGEE = 0.9;
+
+// D-0313 P2 : les prix se jugent sur leur répartition ; hors de la fourchette, ce sont les
+// volumes ou les prix du bois à revoir.
+function prixDesForets({ seuils: { fourchetteDesPrixHa } }: Lancement, temoins: PartieJouee[]): string {
+  const prix = temoins.flatMap((t) => t.prixDesForetsVenduesHa ?? []).sort((a, b) => a - b);
   if (prix.length === 0) return 'Pas mesuré.';
-  const ecart = moyenne(prix) / seuils.prixPublieHa - 1;
-  const verdict = Math.abs(ecart) > seuils.tolerancePrix ? '**Alerte**' : 'Dans la tolérance';
-  return `${verdict} : ${nombre(moyenne(prix))} €/ha en moyenne, contre ${nombre(seuils.prixPublieHa)} €/ha publiés (${pourCent(ecart)}, ±${nombre(seuils.tolerancePrix * 100)} % admis).`;
+  const { partDansLaFourchette, respecte } = repereDesPrixDeForets(prix, fourchetteDesPrixHa, PART_EXIGEE);
+  const [min, max] = fourchetteDesPrixHa;
+  return `${respecte ? 'Repère tenu' : '**Alerte**'} : ${nombre(partDansLaFourchette * 100)} % des ${prix.length} ventes entre ${nombre(min)} et ${nombre(max)} €/ha (au moins ${nombre(PART_EXIGEE * 100)} % attendus) ; prix médian ${nombre(prix[Math.floor(prix.length / 2)])} €/ha.`;
 }
 
 export interface Lancement {
@@ -76,7 +78,7 @@ export interface Lancement {
   version: string;
   jamaisLus: string[];
   nonScalaires: string[];
-  seuils: { toleranceB2: number; prixPublieHa: number; tolerancePrix: number };
+  seuils: { toleranceB2: number; fourchetteDesPrixHa: [min: number, max: number] };
 }
 
 export function rapport(l: Lancement, parties: PartieJouee[]): string {

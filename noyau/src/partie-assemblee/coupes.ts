@@ -136,6 +136,15 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
   return composants;
 }
 
+// Le même bois de sciage, rangé par classe de diamètre.
+export function sciagesParClasse(prelevement: VolumeParHa[], unite: UniteForestiere, monde: Monde): { essence: string; classe: string; volume: Volume }[] {
+  if (unite.peuplement.traitement === 'taillis') return [];
+  const surfaceHa = unite.surfaceM2 / M2_PAR_HA;
+  return unite.essences.filter(({ essence }) => monde.essences[essence].scie !== undefined).flatMap(({ essence, dixMilliemes }) =>
+    prelevement.map((v, rang) => ({ essence, classe: monde.classesDeDiametre[rang], volume: Math.round(((v * monde.partsSciables[essence][rang] * dixMilliemes) / TOUT_LE_VOLUME) * surfaceHa) }))
+      .filter(({ volume }) => volume > 0));
+}
+
 export function volumeTotal(composants: { volume: Volume }[]): Volume {
   return composants.reduce((total, c) => total + c.volume, 0);
 }

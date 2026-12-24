@@ -58,13 +58,23 @@ export type NomDeNouvelle =
   | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
   | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
-  | 'foret_saisie_vendue';
+  | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'bois_achete' | 'relance_recue';
+
+// Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans
+// à venir, ou une consigne que le joueur règle lui-même.
+export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string>> = {
+  foret_achetee: 'acheter_foret',
+  coupe_vendue: 'vendre_premiere_coupe',
+  scierie_achetee: 'acheter_petite_scierie',
+};
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.
 export interface Nouvelle {
   jour: number;
   // null : la nouvelle ne parle pas d'une parcelle (un prêt, une échéance).
   unite: number | null;
+  // Rang de la scierie dont parle la nouvelle.
+  scierie?: number;
   nom: NomDeNouvelle;
   montant?: Centimes;
 }

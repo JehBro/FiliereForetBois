@@ -57,3 +57,30 @@ export function purger(mesures: Mesure[], maintenant: number, dureeConservationM
   );
   return mesures.filter((m) => m.instant >= limite);
 }
+
+// D-0312 : où s'arrêtent les joueurs dans la boutique, ce qu'ils auraient pris et comment ils
+// auraient payé. Un joueur ne compte qu'une fois par étape ; rien ne le désigne dans le résultat.
+export interface PassageEnBoutique {
+  joueur: string;
+  etape: string;
+  formule?: string;
+  moyen?: string;
+}
+
+export interface ParcoursDAchat {
+  joueursParEtape: Record<string, number>;
+  formules: Record<string, number>;
+  moyens: Record<string, number>;
+}
+
+export function parcoursDAchat(passages: PassageEnBoutique[]): ParcoursDAchat {
+  const joueursPar = (choix: (passage: PassageEnBoutique) => string | undefined): Record<string, number> => {
+    const joueurs = new Map<string, Set<string>>();
+    for (const passage of passages) {
+      const valeur = choix(passage);
+      if (valeur !== undefined) joueurs.set(valeur, (joueurs.get(valeur) ?? new Set()).add(passage.joueur));
+    }
+    return Object.fromEntries([...joueurs].map(([valeur, qui]) => [valeur, qui.size]));
+  };
+  return { joueursParEtape: joueursPar((x) => x.etape), formules: joueursPar((x) => x.formule), moyens: joueursPar((x) => x.moyen) };
+}

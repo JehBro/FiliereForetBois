@@ -2,12 +2,14 @@
 
 import type { Centimes } from '../argent/argent';
 import { mensualite } from '../economie/dette';
+import { laBanque } from '../economie/preteurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
-import { lireListe, lireNombre, type Parametres } from '../parametres';
+import type { Parametres } from '../parametres';
 import { joursDuMois, premierJourDuMois } from '../temps/calendrier';
 import type { EtatDuJournal } from './bilan-du-mois';
 import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesPrets, lirePretDemande, prochaineEcheance, type EtatDesEmprunts } from './emprunts';
+import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { Monde } from './monde';
 import { rangDuMois, type MouvementDuMois } from './mouvements-du-joueur';
 import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
@@ -26,11 +28,15 @@ export interface PointDeLaCourbe<Date = number> {
 
 export interface PaiementAVenir<Date = number> {
   jour: Date;
+  // Plusieurs paiements du même poste dans le mois, jusqu'à ce jour ; null pour un seul.
+  jusquAu: Date | null;
   poste: Poste;
   unite: number | null;
   // Positif : le joueur encaisse.
   montantCentimes: Centimes;
 }
+
+type UnPaiement = Omit<PaiementAVenir, 'jusquAu'>;
 
 export interface ForetDuPatrimoine<Date = number> {
   unite: number;
@@ -53,6 +59,10 @@ export interface VueDesFinances<Date = number> {
   // Ventes conclues, pas encore payées, à toute échéance (U-0103).
   creancesCentimes: Centimes;
   patrimoine: ForetDuPatrimoine<Date>[];
+  scierie: { rang: number; acheteeLe: Date; prixDAchatCentimes: Centimes; valeurComptableCentimes: Centimes } | null;
+  // Bois acheté par sa scierie, au prix payé, et ce qu'elle en doit encore.
+  boisAcheteCentimes: Centimes;
+  boisAPayerCentimes: Centimes;
   emprunts: VueDesEmprunts<Date>;
   // S1 (D-0309 P11), en tonnes de CO2 gardées par les arbres sur pied.
   carboneTonnes: number;
@@ -91,7 +101,7 @@ export interface SimulationDePret {
 
 export interface VueDuJournal<Date = number> {
   // Les plus récents d'abord.
-  evenements: { jour: Date; rang: number; unite: number | null; nom: NomDeNouvelle; montant?: Centimes }[];
+  evenements: { jour: Date; rang: number; unite: number | null; scierie?: number; nom: NomDeNouvelle; montant?: Centimes }[];
   bilans: { annee: number; entreesCentimes: Centimes; sortiesCentimes: Centimes; evenements: Partial<Record<NomDeNouvelle, number>> }[];
 }
 
@@ -105,8 +115,19 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
 
   const achatsAvecPret = (promesses: Promesse[]) => promesses.filter((v) => v.acheteur === monde().joueur && v.pret !== null);
 
+  // Une scierie encaisse et paie presque chaque jour : une ligne par poste et par mois suffit.
+  function regrouper(paiements: UnPaiement[]): PaiementAVenir[] {
+    const lignes = new Map<string, PaiementAVenir>();
+    for (const paiement of [...paiements].sort((a, b) => a.jour - b.jour)) {
+      const cle = `${paiement.poste}|${paiement.unite}|${rangDuMois(paiement.jour)}`;
+      const deja = lignes.get(cle);
+      lignes.set(cle, deja === undefined ? { ...paiement, jusquAu: null } : { ...deja, jusquAu: paiement.jour === deja.jour ? deja.jusquAu : paiement.jour, montantCentimes: deja.montantCentimes + paiement.montantCentimes });
+    }
+    return [...lignes.values()];
+  }
+
   // Les deux prochaines échéances de chaque prêt suffisent à couvrir JOURS_A_VENIR.
-  function echeancesDesPrets(etat: EtatPartie): PaiementAVenir[] {
+  function echeancesDesPrets(etat: EtatPartie): UnPaiement[] {
     const { prets } = etat.modules.emprunts as EtatDesEmprunts;
     const jour = premierDuMoisSuivant(etat.jourCourant);
     return prets.flatMap((pret) => {
@@ -123,12 +144,13 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
     const programmes = echeances.filter((e) => e.de === joueur || e.vers === joueur).map(({ jour, de, montant, motif }) => ({
       jour, poste: motif!.poste, unite: motif!.unite ?? null, montantCentimes: de === joueur ? -montant : montant,
     }));
-    const achats = promesses.filter((v) => v.acheteur === joueur).flatMap(({ signatureLe: jour, unite, prix, frais }): PaiementAVenir[] => [
+    const achats = promesses.filter((v) => v.acheteur === joueur).flatMap(({ signatureLe: jour, unite, prix, frais }): UnPaiement[] => [
       { jour, poste: 'achat_de_foret', unite, montantCentimes: -prix },
       { jour, poste: 'frais_d_achat', unite, montantCentimes: -frais },
     ]);
-    const versements = achatsAvecPret(promesses).map(({ signatureLe: jour, unite, pret }): PaiementAVenir => ({ jour, poste: 'pret_recu', unite, montantCentimes: pret!.montant }));
-    return [...programmes, ...versements, ...achats, ...echeancesDesPrets(etat)].sort((a, b) => a.jour - b.jour);
+    const versements = achatsAvecPret(promesses).map(({ signatureLe: jour, unite, pret }): UnPaiement => ({ jour, poste: 'pret_recu', unite, montantCentimes: pret!.montant }));
+    const limite = etat.jourCourant + JOURS_A_VENIR;
+    return regrouper([...programmes, ...versements, ...achats, ...echeancesDesPrets(etat)].filter((a) => a.jour <= limite));
   }
 
   function parMois(mouvements: MouvementDuMois[], jour: number): VueDesFinances['mois'] {
@@ -154,12 +176,22 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
     });
   }
 
+  function scierie(etat: EtatPartie): VueDesFinances['scierie'] {
+    const { possedee } = etat.modules[MODULE_DE_LA_SCIERIE] as EtatDeLaScierieDuJoueur;
+    if (possedee === null) return null;
+    const { rang } = monde().scieries.find((s) => s.id === possedee.scierie)!;
+    return { rang, acheteeLe: possedee.acheteeLe, prixDAchatCentimes: possedee.prix, valeurComptableCentimes: biensDuJoueur.valeurDeLaScierie(lecteur(etat), etat.jourCourant) };
+  }
+
+  const tauxDUnNouveauPret = (etat: EtatPartie) => (etat.modules.emprunts as EtatDesEmprunts).tauxAnnuel + laBanque(p).ecart_taux;
+
   function emprunts(etat: EtatPartie): VueDesEmprunts {
-    const { tauxAnnuel, prets, impayeCentimes, saisieLe, choix } = etat.modules.emprunts as EtatDesEmprunts;
-    const [min, max] = lireListe(p, 'duree_emprunt_ans');
+    const { prets, impayeCentimes, saisieLe, choix } = etat.modules.emprunts as EtatDesEmprunts;
+    const tauxAnnuel = tauxDUnNouveauPret(etat);
+    const [min, max] = laBanque(p).duree_ans;
     return {
       tauxAnnuel,
-      partDesActifs: lireNombre(p, 'plafond_emprunt'),
+      partDesActifs: laBanque(p).plafond_part_actifs,
       capaciteCentimes: impayeCentimes > 0 ? 0 : biensDuJoueur.capaciteDEmprunt(lecteur(etat), etat.jourCourant),
       dureeAnnees: [min, max],
       prets: prets.map((pret) => ({
@@ -184,16 +216,18 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
       const { soldes, mouvements } = lire<EtatDeLEconomie>('economie');
       const tresorerieCentimes = soldes[rangDuCompte(monde(), monde().joueur)];
       const aujourdhui = { jour: etat.jourCourant, tresorerieCentimes, valeurNetteCentimes: biensDuJoueur.valeurNette(lire, etat.jourCourant) };
-      const aVenir = paiementsAVenir(etat);
       return {
         tresorerieCentimes,
         disponibleCentimes,
         valeurNetteCentimes: aujourdhui.valeurNetteCentimes,
         courbe: [...lire<EtatDuJournal>('journal').joueur, aujourdhui],
         mois: parMois(mouvements.parMois, etat.jourCourant),
-        aVenir: aVenir.filter((a) => a.jour <= etat.jourCourant + JOURS_A_VENIR),
+        aVenir: paiementsAVenir(etat),
         creancesCentimes: biensDuJoueur.creances(lire),
         patrimoine: patrimoine(etat),
+        scierie: scierie(etat),
+        boisAcheteCentimes: biensDuJoueur.valeurDuBoisAchete(lire),
+        boisAPayerCentimes: biensDuJoueur.boisAPayer(lire),
         carboneTonnes: biensDuJoueur.scoreCarbone(lire),
         emprunts: emprunts(etat),
       };
@@ -202,7 +236,7 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
     // D-0270 point 4 : ce que coûterait un prêt. null si la demande sort des bornes.
     simulerUnPret(etat: EtatPartie, montantCentimes: Centimes, dureeAnnees: number): SimulationDePret | null {
       if (lirePretDemande({ montant: montantCentimes, dureeAnnees }) === null || !dureePermise(dureeAnnees)) return null;
-      const { tauxAnnuel } = etat.modules.emprunts as EtatDesEmprunts;
+      const tauxAnnuel = tauxDUnNouveauPret(etat);
       const parMoisCentimes = mensualite(montantCentimes, tauxAnnuel, dureeAnnees);
       return { montantCentimes, dureeAnnees, tauxAnnuel, mensualiteCentimes: parMoisCentimes, coutCentimes: parMoisCentimes * dureeAnnees * MOIS_PAR_AN - montantCentimes };
     },
@@ -211,7 +245,7 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
       const { nouvelles, bilans } = etat.modules.forets as EtatDesForets;
       const { parAnnee } = (etat.modules.economie as EtatDeLEconomie).mouvements;
       return {
-        evenements: nouvelles.map(({ jour, unite, nom, montant }: Nouvelle, rang) => ({ jour, rang, unite, nom, montant })).reverse(),
+        evenements: nouvelles.map((nouvelle: Nouvelle, rang) => ({ ...nouvelle, rang })).reverse(),
         bilans: Object.entries(bilans).map(([annee, evenements]) => {
           const argent = parAnnee.find((a) => a.annee === Number(annee));
           return { annee: Number(annee), entreesCentimes: argent?.entrees ?? 0, sortiesCentimes: argent?.sorties ?? 0, evenements };

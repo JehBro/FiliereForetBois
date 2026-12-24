@@ -4,9 +4,9 @@ import type { CommandeDePret } from '../../../noyau/src/partie-assemblee/emprunt
 import type { PretDemande } from '../../../noyau/src/partie-assemblee/proprietes';
 import type { SimulationDePret } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import { dateEnClair, nombreHa } from '../vues/bassin';
-import { nomDeLaParcelle } from '../vues/evenements';
+import { nomDeLaParcelle, nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
-import { lignesDuPret, moisEnClair, nomDuPoste, phraseDuCarbone, phraseDuRetard, phraseDesCreances, phraseDesReserves, phraseDuPlafond, phraseDuPret, repereDeLaCourbe, type Finances } from '../vues/finances';
+import { dateDuPaiement, detailDeLaValeurNette, lignesDuPret, moisEnClair, nomDuPoste, phraseDuCarbone, phraseDuRetard, phraseDesCreances, phraseDesReserves, phraseDuPlafond, phraseDuPret, repereDeLaCourbe, type Finances } from '../vues/finances';
 import { ecart, montantExact } from '../vues/montants';
 import { niveauDAlerte } from './journal';
 import { choixDeLaDuree } from './champs';
@@ -56,7 +56,7 @@ function courbe(titre: string, finances: Finances, valeur: (point: Finances['cou
   })));
 }
 
-function table(entetes: string[], lignes: (string | HTMLElement)[][], chiffresDes: number): HTMLElement {
+export function table(entetes: string[], lignes: (string | HTMLElement)[][], chiffresDes: number): HTMLElement {
   const classe = (rang: number): Record<string, string> => (rang >= chiffresDes ? { class: 'chiffre' } : {});
   return element('table', { class: 'ventes' },
     element('thead', {}, element('tr', {}, ...entetes.map((t, rang) => element('th', { scope: 'col', ...classe(rang) }, t)))),
@@ -73,7 +73,7 @@ function tresorerie(finances: Finances, voir: (unite: number) => void): HTMLElem
   const mois = finances.mois.map(moisEnClair).map(({ titre, lignes, solde }) =>
     element('section', {}, element('h2', {}, titre), table(['Poste', 'Entrées', 'Sorties'], [...lignes.map((l) => [l.nom, l.entree, l.sortie]), [element('strong', {}, 'Solde du mois'), '', element('strong', {}, solde)]], 1)));
   const { aVenir } = finances;
-  const lignesAVenir = aVenir.map((a) => [dateEnClair(a.jour), nomDuPoste(a.poste), a.unite === null ? '' : lienVersLaParcelle(a.unite, voir), ecart(a.montantCentimes)]);
+  const lignesAVenir = aVenir.map((a) => [dateDuPaiement(a), nomDuPoste(a.poste), a.unite === null ? '' : lienVersLaParcelle(a.unite, voir), ecart(a.montantCentimes)]);
   return [
     grandNombre('En caisse', montantExact(finances.tresorerieCentimes), phraseDesReserves(finances)),
     courbe('Trésorerie sur douze mois', finances, (point) => point.tresorerieCentimes),
@@ -85,14 +85,16 @@ function tresorerie(finances: Finances, voir: (unite: number) => void): HTMLElem
   ];
 }
 
-function patrimoine({ patrimoine: biens }: Finances, voir: (unite: number) => void, acheter: () => void): HTMLElement[] {
+function patrimoine({ patrimoine: biens, scierie }: Finances, voir: (unite: number) => void, acheter: () => void): HTMLElement[] {
   const versLesForets = element('button', { class: 'bouton', type: 'button' }, 'Acheter une forêt');
   versLesForets.addEventListener('click', acheter);
-  if (biens.length === 0) return [element('p', {}, 'Vous ne possédez encore ni forêt ni usine.'), versLesForets];
+  const usine = scierie === null ? [] : [table(['Scierie', 'Achetée le', 'Prix d’achat', 'Valeur comptable'], [[nomDeLaScierie(scierie.rang), dateEnClair(scierie.acheteeLe), montantExact(scierie.prixDAchatCentimes), montantExact(scierie.valeurComptableCentimes)]], 2)];
+  if (biens.length === 0) return [...(scierie === null ? [element('p', {}, 'Vous ne possédez encore ni forêt ni usine.')] : usine), versLesForets];
   const lignes = biens.map((f) => [
     lienVersLaParcelle(f.unite, voir), nombreHa(f.surfaceHa), dateEnClair(f.acheteeLe), montantExact(f.prixDAchatCentimes), montantExact(f.valeurComptableCentimes), f.saisie ? `${montantExact(f.valeurDeMarcheCentimes)}, saisie` : montantExact(f.valeurDeMarcheCentimes),
   ]);
   return [
+    ...usine,
     table(['Forêt', 'Surface', 'Achetée le', 'Prix d’achat', 'Valeur comptable', 'Valeur de marché'], lignes, 3),
     element('p', { class: 'aide' }, 'La valeur de marché suit le prix moyen à l’hectare des forêts comparables vendues ces dernières années : même type, même classe d’âge, même difficulté d’exploitation. Sans vente comparable, c’est votre propre estimation. Seule une expertise mesure le bois de votre parcelle.'),
     versLesForets,
@@ -158,20 +160,14 @@ function demandeDePret({ emprunts: { dureeAnnees: [min, max] } }: Finances, simu
     signer.hidden = true;
     void demander({ type: 'signer_un_pret', ...simule }).then((refus) => (reponse.textContent = refus ?? 'Demande envoyée. L’argent arrive au prochain jour de jeu, dans quelques minutes.'));
   });
-  return [formulaire, reponse, signer, element('p', { class: 'aide' }, 'Une échéance par mois de jeu, à taux fixe. Si votre caisse ne peut pas la payer, la banque peut saisir une de vos forêts.')];
+  return [formulaire, reponse, signer, element('p', { class: 'aide' }, 'Une échéance par mois de jeu, à taux fixe. Si votre caisse ne peut pas la payer, la banque peut saisir un de vos biens.')];
 }
 
 function scores(finances: Finances): HTMLElement[] {
-  const forets = finances.patrimoine.reduce((s, f) => s + f.valeurDeMarcheCentimes, 0);
-  const { prets, impayeCentimes } = finances.emprunts;
-  const dette = prets.reduce((s, x) => s + x.restantDuCentimes, impayeCentimes);
-  const detail = [`${montantExact(finances.tresorerieCentimes)} en caisse`, `${montantExact(forets)} de forêts`];
-  if (finances.creancesCentimes > 0) detail.push(`${montantExact(finances.creancesCentimes)} de ventes à encaisser`);
-  if (dette > 0) detail.push(`moins ${montantExact(dette)} de dettes`);
   return [
-    grandNombre('Valeur nette', montantExact(finances.valeurNetteCentimes), detail.join(', ')),
+    grandNombre('Valeur nette', montantExact(finances.valeurNetteCentimes), detailDeLaValeurNette(finances)),
     courbe('Valeur nette sur douze mois', finances, (point) => point.valeurNetteCentimes),
-    element('p', { class: 'aide' }, 'Vos forêts comptent au prix moyen des forêts comparables vendues ces dernières années. Une vente de bois compte dès qu’elle est signée, une dette aussi.'),
+    element('p', { class: 'aide' }, 'Vos forêts comptent au prix moyen des forêts comparables vendues ces dernières années. Une scierie compte à sa valeur comptable, son bois au prix payé. Une vente compte dès qu’elle est signée, une dette aussi.'),
     grandNombre('Carbone gardé dans vos arbres', phraseDuCarbone(finances), 'une tonne de CO₂ par mètre cube de bois sur pied'),
     element('p', { class: 'aide' }, 'Ce score ne s’ajoute pas à la valeur nette. Sans expertise, il repose sur ce que vous avez jugé à l’œil en achetant.'),
   ];

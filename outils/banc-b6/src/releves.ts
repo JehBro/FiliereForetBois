@@ -14,6 +14,7 @@ import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du
 import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { creerValeurDesForets } from '../../../noyau/src/partie-assemblee/valeur-des-forets';
+import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import type { PartieAssemblee } from './partie-de-banc';
 
 export interface ReleveDuBanc {
@@ -24,7 +25,7 @@ export interface ReleveDuBanc {
 }
 
 const M2_PAR_HA = 10_000;
-const FORETS_ESTIMEES = 500;
+const CENTIMES_PAR_EURO = 100;
 const somme = (valeurs: Iterable<number>) => {
   let total = 0;
   for (const v of valeurs) total += v;
@@ -99,16 +100,11 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
     return [...(argent === null ? [] : [argent]), ...bois];
   }
 
-  // D-0303 P3 : ce que vaut en moyenne un hectare de forêt du bassin, à comparer au prix
-  // publié. Un échantillon régulier suffit : estimer une forêt déroule toute sa vie.
-  function prixMoyenDesForetsHa(etat: EtatPartie): number {
-    const { unites } = etat.modules.croissance as EtatDeLaForet;
-    const { indices } = etat.modules.marche as EtatDuMarche;
-    const pas = Math.ceil(unites.length / FORETS_ESTIMEES);
-    const rangs = unites.flatMap((_, rang) => (rang % pas === 0 ? [rang] : []));
-    const valeur = somme(rangs.map((rang) => valeurs.valeurDeLaForet(unites[rang], rang, indices, 'joueur')));
-    return (valeur / 100 / somme(rangs.map((rang) => unites[rang].surfaceM2))) * M2_PAR_HA;
+  // D-0313 P2 : le prix à l'hectare de chaque forêt vendue pendant la partie.
+  function prixDesForetsVenduesHa(etat: EtatPartie): number[] {
+    const { ventes } = etat.modules.forets as EtatDesForets;
+    return ventes.map(({ prix, unite }) => (prix / CENTIMES_PAR_EURO / partie.monde().unites[unite].surfaceM2) * M2_PAR_HA);
   }
 
-  return { relever, controler, prixMoyenDesForetsHa };
+  return { relever, controler, prixDesForetsVenduesHa };
 }

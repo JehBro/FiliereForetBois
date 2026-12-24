@@ -1,0 +1,157 @@
+// Les scieries du bassin et celle du joueur (V4, D-0271, U-0099) : textes et nombres, sans
+// dessin. Tout est calculé par le serveur.
+
+import type { Goulot, MaScierie as MaScierieDuNoyau, ScierieDuBassin as ScierieDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
+import { dateEnClair, nomDuMois, type DateDeJeu } from './bassin';
+import { nomDeLEssence, type Ligne } from './fiche-de-parcelle';
+import { ecart, montantExact } from './montants';
+
+export type ScierieDuBassin = ScierieDuNoyau<DateDeJeu>;
+export type MaScierie = MaScierieDuNoyau<DateDeJeu>;
+
+export interface Scieries {
+  scieries: ScierieDuBassin[];
+  mienne: MaScierie | null;
+  demandeEnAttente: boolean;
+}
+
+const LIGNES: Record<ScierieDuBassin['ligne'], string> = {
+  petite_ruban: 'Petite scierie à ruban',
+  moyenne: 'Scierie moyenne',
+  grande_canter: 'Grande scierie à canters',
+};
+
+export const nomDeLaLigne = (ligne: ScierieDuBassin['ligne']) => LIGNES[ligne];
+
+export const volume = (m3: number) => `${m3.toLocaleString('fr-FR', { maximumFractionDigits: m3 < 100 ? 1 : 0 })} m³`;
+const pourCent = (part: number) => `${Math.round(part * 100)} %`;
+
+// ---------------------------------------------------------------- une scierie à vendre
+
+export function lignesDeLOffre({ aVendre, ligne, capaciteM3ParJour, seuilDiametreCm }: ScierieDuBassin): Ligne[] {
+  return [
+    ['Taille', nomDeLaLigne(ligne)],
+    ['Sciage au plus', `${volume(capaciteM3ParJour)} de bois par jour`],
+    ['Diamètre des bois', `${seuilDiametreCm} cm au plus`],
+    ...(aVendre === null ? [] : [['Valeur comptable', montantExact(aVendre.valeurComptableCentimes)], ['Prix demandé', montantExact(aVendre.prixDemandeCentimes)]] as Ligne[]),
+  ];
+}
+
+type AVendre = NonNullable<ScierieDuBassin['aVendre']>;
+
+export function phraseDeLaReponse({ negociation }: AVendre): string | null {
+  if (negociation === null) return null;
+  const { jour, offreCentimes, contrePropositionCentimes: contre } = negociation;
+  const offre = `Votre offre de ${montantExact(offreCentimes)} le ${dateEnClair(jour)}`;
+  return contre === null ? `${offre} a été refusée.` : `${offre} : le vendeur demande ${montantExact(contre)}.`;
+}
+
+export function phraseDuPretPourLaScierie({ pretMaximumCentimes }: AVendre): string {
+  if (pretMaximumCentimes === 0) return 'La banque ne prête pas pour cet achat.';
+  return `La banque prête jusqu’à ${montantExact(pretMaximumCentimes)} : la scierie achetée sert de garantie. Sans remboursement, elle peut la saisir.`;
+}
+
+export const CE_QUI_VIENT_AVEC = 'Le vendeur part avec son bois et ses contrats : le parc est vide le premier jour. Gardez de quoi acheter du bois et payer les chantiers avant vos premières ventes.';
+
+// ---------------------------------------------------------------- la scierie du joueur
+
+export interface Etape {
+  goulot: Goulot;
+  nom: string;
+  valeur: string;
+  precision: string;
+  // Ce qui part vers l'étape suivante.
+  versLaSuite: string | null;
+}
+
+export function schemaDuFlux({ flux, parc }: MaScierie): Etape[] {
+  const { sciage } = flux;
+  return [
+    { goulot: 'achats', nom: 'Bois acheté', valeur: volume(flux.enForetM3), precision: 'encore en forêt', versLaSuite: 'abattage' },
+    { goulot: 'transport', nom: 'Bord de route', valeur: volume(flux.auBordDeLaRouteM3), precision: 'à transporter', versLaSuite: `${volume(flux.recuM3)} arrivés ce jour` },
+    { goulot: 'ligne', nom: 'Parc', valeur: volume(flux.auParcM3), precision: `sur ${volume(parc.capaciteM3)}, ${parc.joursDeSciage} jour${parc.joursDeSciage > 1 ? 's' : ''} de sciage`, versLaSuite: sciage === null ? 'rien encore' : `${volume(sciage.scieM3)} le ${dateEnClair(sciage.jour)}` },
+    { goulot: 'ligne', nom: 'Ligne de sciage', valeur: sciage === null ? 'À l’arrêt' : volume(sciage.scieM3), precision: sciage === null ? 'elle n’a pas encore scié pour vous' : `sur ${volume(sciage.prevuM3)} prévus`, versLaSuite: null },
+  ];
+}
+
+// Où va le bois scié le dernier jour.
+export function sortiesDeLaLigne({ flux: { sciage } }: MaScierie): { nom: string; valeur: string }[] {
+  return [
+    { nom: 'Sciages vendus', valeur: volume(sciage?.sciagesM3 ?? 0) },
+    { nom: 'Connexes vendus', valeur: volume(sciage?.connexesM3 ?? 0) },
+  ];
+}
+
+const GOULOTS: Record<Goulot, string> = {
+  achats: 'Ce qui limite votre scierie : les achats de bois. Le parc manque de bois, et rien n’attend au bord des routes ni en forêt.',
+  coupe: 'Ce qui limite votre scierie : les chantiers. Du bois est acheté, mais il est encore en forêt.',
+  transport: 'Ce qui limite votre scierie : le transport. Du bois attend au bord des routes et le parc manque.',
+  ligne: 'Ce qui limite votre scierie : la ligne. Le parc a de quoi la faire tourner à plein.',
+};
+
+export const phraseDuGoulot = ({ flux: { goulot } }: MaScierie) => GOULOTS[goulot];
+
+export function reglagesDeLaLigne({ ligne, reglages: r, prixDAchatCentimes, valeurComptableCentimes, acheteeLe }: MaScierie): Ligne[] {
+  return [
+    ['Taille', nomDeLaLigne(ligne)],
+    ['Sciage au plus', `${volume(r.capaciteM3ParJour)} de bois par jour`],
+    ['Diamètre des bois', `${r.seuilDiametreCm} cm au plus`],
+    ['Jours travaillés', `${r.joursTravaillesParAn} par an`],
+    ['Coût du sciage', `${montantExact(r.coutTransformationM3Centimes)} par m³ transformé, énergie comprise`],
+    ['Entretien', `${montantExact(r.entretienMensuelCentimes)} par mois`],
+    ['Achetée', `${montantExact(prixDAchatCentimes)} le ${dateEnClair(acheteeLe)}`],
+    ['Valeur comptable', montantExact(valeurComptableCentimes)],
+  ];
+}
+
+export const rendementsEnClair = ({ reglages }: MaScierie): Ligne[] => reglages.rendements.map(({ essence, part }) => [nomDeLEssence(essence), pourCent(part)]);
+
+export const boisAuParc = ({ parc }: MaScierie): string[][] =>
+  parc.bois.map((b) => [nomDeLEssence(b.essence), volume(b.volumeM3), `${b.plusVieuxJours} jours`, b.declasseM3 === 0 ? 'aucun' : volume(b.declasseM3)]);
+
+// Un bois déclassé se vend moins cher une fois scié.
+export function alerteDuParc({ parc }: MaScierie): string | null {
+  const declasse = parc.bois.reduce((s, b) => s + b.declasseM3, 0);
+  return declasse === 0 ? null : `${volume(declasse)} ont perdu en qualité en attendant : leurs sciages se vendent moins cher.`;
+}
+
+export const remplissageDuParc = ({ flux, parc }: MaScierie) => Math.min(1, flux.auParcM3 / parc.capaciteM3);
+
+export type BilanDuMois = MaScierie['mois'][number];
+
+export function moisDeProduction({ mois, scieM3, sciagesM3, coutM3Centimes: cout, prixDeVenteM3Centimes: prix }: BilanDuMois): string[] {
+  const debut = [`${nomDuMois(mois)}, année ${mois.annee}`, volume(scieM3), volume(sciagesM3)];
+  if (cout === null || prix === null) return [...debut, '', '', ''];
+  return [...debut, montantExact(cout.total), montantExact(prix), ecart(prix - cout.total)];
+}
+
+// Le mois le plus récent qui a vu scier du bois.
+export const dernierMoisDeSciage = ({ mois }: MaScierie): BilanDuMois | null => mois.find((m) => m.coutM3Centimes !== null) ?? null;
+
+export function detailDuCout({ coutM3Centimes: cout, prixDeVenteM3Centimes: prix }: BilanDuMois): Ligne[] {
+  if (cout === null || prix === null) return [];
+  return [
+    ['Bois, rendu à la scierie', montantExact(cout.bois)],
+    ['Sciage', montantExact(cout.transformation)],
+    ['Entretien', montantExact(cout.entretien)],
+    ['Connexes vendus', ecart(-cout.connexes)],
+    ['Coût de revient', montantExact(cout.total)],
+    ['Prix de vente moyen', montantExact(prix)],
+  ];
+}
+
+export function lignesDesAchats({ achats }: MaScierie): string[][] {
+  return (achats.lignes ?? []).map((l) => [nomDeLEssence(l.essence), `${l.classe} cm`, `${l.volumeM3ParSemaine} m³`, montantExact(l.prixMaximalCentimesM3), volume(Math.max(0, l.resteM3))]);
+}
+
+export function phraseDesAchats({ achats }: MaScierie): string {
+  return achats.lignes === null
+    ? 'Votre scierie achète seule : elle vise de quoi tourner et ne paie que ce que ses sciages rapportent. Pour choisir les bois et les prix, réglez la consigne « Achats de ma scierie ».'
+    : 'Votre scierie n’achète que les bois ci-dessous, sans dépasser vos prix. Dans un lot mélangé, le reste est payé au prix du bois d’industrie.';
+}
+
+export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';
+
+export function phraseDuBoisAPayer({ achats: { boisAPayerCentimes: du } }: MaScierie): string {
+  return du === 0 ? 'Vous ne devez rien à vos vendeurs de bois.' : `Vous devez encore ${montantExact(du)} à vos vendeurs de bois. Ces paiements partent à leur date.`;
+}

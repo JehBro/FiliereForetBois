@@ -25,6 +25,8 @@ export interface BoisDuChantier {
   acheteur: string;
   composants: Composant[];
   coutM3: Centimes;
+  // Bois du joueur : ce que lui coûte sur pied chaque m³ à scier.
+  prixDuBoisM3?: Centimes;
 }
 
 type Jour = number;
@@ -110,11 +112,11 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
 
   function payerLesTravaux(contexte: ContexteDePas, acheteur: string, equipe: number, montant: Centimes): void {
     if (estUnRenfort(equipe)) {
-      payer(contexte, { de: acheteur, vers: EXTERIEUR, montant: prixAvecRenfort(montant, lireNombre(p, 'surcout_renfort_etf')) });
+      payer(contexte, { de: acheteur, vers: EXTERIEUR, montant: prixAvecRenfort(montant, lireNombre(p, 'surcout_renfort_etf')), motif: { poste: 'travaux_en_foret' } });
       return;
     }
     const { etf } = monde().equipes[equipe - 1];
-    payer(contexte, { de: acheteur, vers: etf, montant });
+    payer(contexte, { de: acheteur, vers: etf, montant, motif: { poste: 'travaux_en_foret' } });
     payer(contexte, { de: etf, vers: EXTERIEUR, montant: appliquerTaux(montant, monde().tauxCvo.etf) });
     payer(contexte, { de: etf, vers: EXTERIEUR, montant: Math.round(monde().recolte.chargesAnnexesETF(montant)) });
   }
@@ -140,13 +142,13 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
         const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
         if (qualite !== 'rebut') {
-          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite });
+          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + bois.coutM3 }) });
           continue;
         }
         consommeParLIndustrie += c.volume;
         const prix = Math.round(versM3(c.volume) * monde().essences[c.essence].prixIndustrieM3);
         const industriel = monde().industriels[chantier % monde().industriels.length];
-        if (industriel !== bois.acheteur) payer(contexte, { de: industriel, vers: bois.acheteur, montant: prix });
+        if (industriel !== bois.acheteur) payer(contexte, { de: industriel, vers: bois.acheteur, montant: prix, motif: { poste: 'vente_de_bois_d_industrie' } });
       }
     }
     if (arrivages.length > 0) contexte.ordonner('stocks', { type: 'deposer_au_bord_de_route', arrivages });

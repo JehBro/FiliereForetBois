@@ -49,15 +49,16 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   return null;
 }
 
+// U-0036 : on ne dépense pas plus que sa trésorerie, achats déjà promis compris.
+export const disponibleDuJoueur = (lire: LireModule, monde: Monde): Centimes => lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde, monde.joueur)] - promisParLeJoueur(lire, monde);
+
+export const promisParLeJoueur = (lire: LireModule, { joueur }: Monde): Centimes =>
+  lire<EtatDesForets>('forets').promesses.filter((v) => v.acheteur === joueur).reduce((s, v) => s + v.prix + v.frais - (v.pret?.montant ?? 0), 0);
+
 export function creerVerification(monde: () => Monde, p: Parametres, expertises: ReturnType<typeof creerExpertises>, valeurs: ReturnType<typeof creerValeurDesForets>) {
   const prets = creerVerificationDesPrets(monde, p);
 
-  // U-0036 : on ne dépense pas plus que sa trésorerie, achats déjà promis compris.
-  function disponible(lire: LireModule): Centimes {
-    const { joueur } = monde();
-    const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), joueur)];
-    return solde - lire<EtatDesForets>('forets').promesses.filter((v) => v.acheteur === joueur).reduce((s, v) => s + v.prix + v.frais - (v.pret?.montant ?? 0), 0);
-  }
+  const disponible = (lire: LireModule) => disponibleDuJoueur(lire, monde());
 
   function refus(commande: CommandeDeForet, jour: number, lire: LireModule): RefusDeForet | null {
     const { unite } = commande;

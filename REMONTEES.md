@@ -6,33 +6,34 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-36 : une forêt vaut deux fois le prix publié, et ce que D-0307 à D-0310 laissent ouvert
-Où : D-0307 point 4, D-0303, D-0293 P3, D-0308, D-0309, D-0225, D-0302, `noyau/src/partie-assemblee/` (`marche-des-sciages.ts`, `bois-du-bassin.ts`, `patrimoine-du-joueur.ts`, `emprunts.ts`).
+### Remontée R-37 : posséder une scierie, ce que D-0256, D-0271 et D-0313 laissent ouvert
+Où : D-0256, D-0257, D-0271, D-0289 P2, D-0160 S7, D-0234, D-0313, U-0029, U-0036, U-0041, U-0099, `noyau/src/partie-assemblee/` (`scierie-du-joueur.ts`, `valeur-des-scieries.ts`, `achats-du-scieur.ts`, `bots.ts`).
 
-Constat, mesures : une graine, 20 000 ha, cinq ans, trois régions, après D-0307 points 1 à 3.
-1. **La récolte est revenue** : 82 à 114 % de la récolte de référence en Nouvelle-Aquitaine, 76 à 109 % en Auvergne-Rhône-Alpes, 95 à 103 % dans le Grand Est, contre 27 à 78 % avant.
-2. **Le prix des forêts reste hors de la tolérance** : 9 500, 12 400 et 11 600 €/ha au départ, 16 000, 15 800 et 17 300 €/ha après cinq ans, pour 4 850 publiés (±25 %). Les volumes n'expliquent pas l'écart : ce sont ceux des placettes de l'IGN, 174, 245 et 218 m³/ha. À 36 à 44 € le m³ sur pied en moyenne, le bois seul vaut déjà 6 200 à 9 900 €/ha. Avec 200 000 €, le joueur achète environ 18 ha au lieu de 40.
-3. **Des prix de sciages s'écartent** en cinq ans : la famille « divers » (chêne de basse qualité) monte à 2,1 à 2,4 fois son prix de départ dans deux régions, la construction descend à 0,5 en Auvergne-Rhône-Alpes. Le chêne sur pied passe de 190 à 450 à 560 €/m³. La demande est fixe et la récolte de chêne ne répond pas au prix : rien ne ramène l'indice vers 1.
+Constat, mesures : une graine, 20 000 ha, trois régions, élasticités sous leur forme constante.
+1. **Une petite scierie ne survit pas sans l'aide de départ.** Achetée au prix demandé avec le prêt maximal, elle laisse environ 40 000 € en caisse. Avec les deux mois d'achats de bois de D-0289 P2, réservés à qui a choisi le métier de scieur, elle tourne dans les trois régions, et la valeur nette passe en trois ans de 303 000 à 423 000 € dans le Grand Est, de 316 000 à 464 000 € en Nouvelle-Aquitaine, de 329 000 à 354 000 € en Auvergne-Rhône-Alpes. Sans cette aide, le joueur est saisi entre 12 et 18 mois, dans les trois régions : le bois et les chantiers se paient avant les premières ventes de sciages.
+2. **Le prix des forêts vendues** sur six ans : médiane de 6 400 €/ha en Nouvelle-Aquitaine, 3 300 en Auvergne-Rhône-Alpes, 6 500 dans le Grand Est. Part des ventes entre 720 et 14 400 €/ha : 80, 89 et 75 %, pour 90 % exigés. Le repère est manqué d'un point en Auvergne-Rhône-Alpes, nettement ailleurs : ce sont les forêts les plus riches en bois qui dépassent, jusqu'à 39 000 à 88 000 €/ha.
+3. **La récolte** tient entre 75 et 118 % de la référence. Les prix des sciages s'écartent moins, sauf en Auvergne-Rhône-Alpes : « emballage » à 0,41 fois son départ, « divers » à 2,26 fois.
 
 Lectures faites pour avancer, à confirmer :
-4. la « production de départ » de D-0293 P3 est celle que les scieries ont vraiment sortie pendant la première année, sans joueur ; le prix des sciages ne bouge pas cette année-là. Prise sur la capacité des scieries, la demande n'était jamais servie et les prix s'envolaient ;
-5. le cycle de demande de huit ans part de sa moyenne et va en ligne droite d'un extrême à l'autre ; les sciages d'extérieur ne sont pas distingués ;
-6. la limite d'un vendeur de coupe est ce qu'il accepterait pressé (estimation moins `remise_max_proprietaire`). Un vendeur sans urgence a pour limite son estimation : la baisse de 10 % n'aurait jamais joué ;
-7. l'écorce et la décroissance ne sont données que pour huit essences : les autres prennent celles d'une essence voisine. La hauteur de souche n'est pas donnée : la bille part du sol ;
-8. sans expertise, l'estimation d'une forêt du joueur et son score carbone reposent sur ce qu'il a jugé à l'œil en l'achetant, avec l'erreur d'un acteur sans expert, tirée une fois. Sur le bois vrai, ils livreraient le volume sans expertise (D-0302) ;
-9. un prêt garde le taux de sa signature ; première échéance le premier du mois suivant ; un impayé ne porte pas d'intérêts de retard ; la banque compte une forêt saisie à son prix d'achat moins `decote_saisie` ; sans choix du joueur, elle prend les forêts dans l'ordre d'achat ; une forêt saisie reste vendue même si l'argent rentre ensuite.
+4. D-0313 : le prix de référence d'une élasticité est celui du départ ; les coupes finales à venir se comptent aussi nettes de replantation ; la replantation est payée par le joueur sans l'aide de 40 % que l'estimation déduit, faute de dossier d'aide construit ;
+5. l'âge des scieries n'est pas donné : elles sont neuves au premier jour du bassin et s'amortissent en entier sur dix ans. Toutes sont à vendre à tout moment, sans motif ni urgence, et la signature est immédiate ;
+6. le vendeur part avec son bois, ses contrats, ses créances et ses dettes : le parc est vide le premier jour ;
+7. sans consigne C2, la scierie du joueur achète comme un bot (D-0160 S7), mais sans la réserve de trois mois de charges, qui l'empêcherait d'acheter avec 40 000 €. À la place, elle ne s'engage que sur ce qu'elle pourra payer : bois dû, travaux, transport, sciage, trois mois de prêt et d'entretien ;
+8. avec C2, le volume demandé s'ajoute chaque lundi à ce qu'il reste à acheter ; dans un lot mélangé, le bois non demandé compte au prix de l'industrie. Un prix maximal très bas laisse donc passer un lot fait surtout de bois d'industrie ;
+9. une scierie saisie est cédée aussitôt à la moitié de sa valeur comptable (D-0234 A3), et le bois du joueur part avec elle ; une seule scierie à la fois ;
+10. la relance est vérifiée le premier de chaque mois, sur la valeur nette, dettes éteintes.
 
-Pas construit :
-10. le réinvestissement des bots intégrés. Le budget est fixé (D-0308 point 8), mais D-0225 demande aussi le rendement d'une forêt sur cinq ans de recettes, des contrats longs et `cout_imprevus`, que la partie ne tient pas ;
-11. le filet de relance (U-0041) : un joueur sans argent ni forêt reste bloqué.
+Pas construit, et absent de l'écran V4 : séchoir, tri, boxes par classe, arrosage, tronçonnage, carnet de commandes, changement d'équipements (U-0070), revente (U-0045), livraison de ses propres coupes à sa scierie (U-0155). Le « goulot » n'a pas de seuil dans le registre : la ligne limite quand le parc couvre une journée pleine ; sinon le transport si du bois attend au bord des routes, les chantiers s'il est encore en forêt, les achats s'il n'y a rien.
 
-Ce qui est bloqué : aucun écran. Le calage de l'économie (points 2 et 3) l'est, donc l'équilibre du jeu.
+Ce qui est bloqué : aucun écran. Le point 1 bloque le jeu du scieur pour qui n'a pas choisi ce métier au départ.
 
-Options vues, point 2 : a) garder les prix du calcul et changer le repère : 4 850 €/ha est une moyenne de forêts réellement vendues, souvent petites et pauvres ; le joueur achète moins d'hectares ; b) appliquer une décote de marché unique au prix des forêts, pour retrouver le repère : le joueur achète 40 ha, mais couper aussitôt rapporte plus que le prix payé (c'était R-30) ; c) baisser les prix de départ du bois sur pied : toute la filière est touchée, scieries comprises.
-Options vues, point 3 : a) laisser les propriétaires couper davantage une essence chère ; b) faire baisser la demande d'une famille quand son prix monte ; c) borner l'indice.
-Recommandation du développeur : point 2, a, car b rouvre la faille de R-30 ; point 3, b, car c'est le seul rappel qui joue aussi quand la forêt manque de bois mûr ; garder 4 à 9, non décidée.
+Options vues, point 1 : a) verser l'aide à tout joueur, à l'achat de sa première scierie, quel que soit le métier choisi : la scierie devient jouable pour tous ; b) vendre la scierie avec le bois de son parc, payé à son prix de revient : plus réaliste, mais le joueur a peu de quoi le payer ; c) garder la règle, et avertir avant l'achat : la scierie reste un projet pour plus tard, après avoir gagné de l'argent en forêt.
+Recommandation du développeur : a, avec l'avertissement de c déjà écrit ; garder 4 à 10, non décidée.
 
 ## Closes
+
+### Remontée R-36 : une forêt vaut deux fois le prix publié, et ce que D-0307 à D-0310 laissent ouvert
+Close le 2026-12-24 par D-0313 (repère jugé sur la fourchette des prix, estimation nette de replantation et de frais, élasticités constantes de la demande de sciages et de l'offre de coupes, forêt saisie comptée à 70 %, filet de relance), avec D-0311 pour la fiche de prêteur. Construite dans `noyau/src/marche/`, `noyau/src/economie/preteurs.ts` et `noyau/src/partie-assemblee/`. Mesures et lectures restantes dans R-37 ; le réinvestissement des bots intégrés reste à construire.
 
 ### Remontée R-35 : retour, journal et finances, ce qui manque au registre
 Close le 2026-12-24 par D-0309 (forêt saisie vendue par la banque, reste dû ou surplus ; carbone à 1 t par m³ ; vente signée comptée dans la valeur nette ; lectures 6 à 8 gardées), construite dans `emprunts.ts` et `patrimoine-du-joueur.ts`. Le tableau de sécurisation (D-0165), les pertes évitées (U-0105) et la revente (U-0045) restent à construire.
