@@ -7,13 +7,15 @@ import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { appliquerTaux, depuisEuros, type Centimes } from '../argent/argent';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import type { EtatDeLaForet } from '../foret/module-croissance';
-import type { Volume, VolumeParHa } from '../foret/grandeurs';
+import { versM3, type Volume, type VolumeParHa } from '../foret/grandeurs';
 import { limiteProprietaire } from '../bots/limites';
 import { prixDemandeApresInvendus } from '../marche/invendus';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { composer, coutDeRenouvellement, estimer, partEgale, type Composant } from './coupes';
+import { composer, coutDeRenouvellement, estimer, partEgale, volumeTotal, type Composant } from './coupes';
+import { boisDuLot } from './achats-du-scieur';
+import { MODULE_DE_LA_SCIERIE } from './exploitants';
 import type { Monde } from './monde';
 import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
@@ -75,9 +77,9 @@ export type OrdreDuMarche =
   | { type: 'offrir'; offre: OffreSousPli }
   | { type: 'conclure'; lot: number; acheteur: string; prix: Centimes };
 
-// Les acheteurs ont un rang pour les séances : les scieries, puis les industriels.
+// Les acheteurs ont un rang pour les séances : les scieries, les industriels, puis le joueur.
 export function acheteurs(monde: Monde): string[] {
-  return [...monde.scieries.map((s) => s.id), ...monde.industriels];
+  return [...monde.scieries.map((s) => s.id), ...monde.industriels, monde.joueur];
 }
 
 export function estJourDeSeance(jour: number, monde: Monde, p: Parametres): boolean {
@@ -126,7 +128,13 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     // Des arbres ont pu grossir depuis la mise en vente : un industriel ne scie pas pour autant.
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = composer(prelevement, unites[lot.unite], monde()).map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
-    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3 } });
+    const auJoueur = acheteur === monde().joueur;
+    const prixDuBoisM3 = auJoueur ? prixDuBoisASciageM3(prix, composants, lot.exploitationM3) : undefined;
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3, ...(auJoueur ? { prixDuBoisM3 } : {}) } });
+    if (auJoueur) {
+      contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', bois: boisDuLot(lot, monde(), contexte.lire) });
+      annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
+    }
     const fin = payerEnEcheances(lot, acheteur, prix, contexte);
     // Le propriétaire paie sa plantation quand il a touché le prix de la coupe.
     if (coupeTerminee) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()), motif: { poste: 'replantation', unite: lot.unite } });
@@ -141,6 +149,15 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     };
   }
 
+  // Ce que coûte sur pied chaque m³ à scier : le prix du lot, moins ce que rapporte son bois
+  // d'industrie une fois sorti.
+  function prixDuBoisASciageM3(prix: Centimes, composants: Composant[], exploitationM3: Centimes): Centimes {
+    const m3 = (usage: Composant['usage']) => composants.filter((c) => c.usage === usage);
+    const aScier = versM3(volumeTotal(m3('sciage')));
+    const industrie = m3('industrie').reduce((s, c) => s + versM3(c.volume) * (monde().essences[c.essence].prixIndustrieM3 - exploitationM3), 0);
+    return aScier === 0 ? 0 : Math.round((prix - industrie) / aScier);
+  }
+
   // D-0290 P9 : une vente sur pied se paie en échéances égales ; la dernière porte les
   // centimes restants. Le vendeur verse ses contributions sur chaque encaissement (P6).
   // Rend le délai de la dernière, en jours.
@@ -151,7 +168,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     for (let rang = 1; rang <= nombre; rang++) {
       const montant = rang === nombre ? prix - part * (nombre - 1) : part;
       const delai = enJours(rang * intervalleMois);
-      payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: 'vente_de_bois', unite: lot.unite } });
+      payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: acheteur === monde().joueur ? 'achat_de_bois' : 'vente_de_bois', unite: lot.unite } });
       payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: appliquerTaux(montant, taux), motif: { poste: 'contributions', unite: lot.unite } });
     }
     return enJours(nombre * intervalleMois);

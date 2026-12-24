@@ -33,9 +33,13 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   replantation_payee: (m) => `replantation payée, ${m}.`,
   pret_signe: (m) => `prêt de ${m} signé.`,
   pret_rembourse: (m) => `prêt de ${m} entièrement remboursé.`,
-  echeance_impayee: (m) => `échéance de prêt impayée, ${m}. La banque saisira une forêt si vous ne payez pas à temps.`,
+  echeance_impayee: (m) => `échéance de prêt impayée, ${m}. La banque saisira un de vos biens si vous ne payez pas à temps.`,
   foret_saisie: () => 'forêt saisie par la banque, qui la met en vente.',
   foret_saisie_vendue: (m) => `forêt saisie vendue pour ${m}. La banque s’est remboursée, le surplus est à vous.`,
+  scierie_achetee: (m) => `scierie achetée pour ${m}.`,
+  scierie_saisie: (m) => `scierie saisie par la banque et revendue ${m}. La banque s’est remboursée, le surplus est à vous.`,
+  bois_achete: (m) => `coupe achetée par votre scierie pour ${m}.`,
+  relance_recue: (m) => `vous étiez presque à zéro : la partie vous donne ${m} pour repartir.`,
 };
 
 export function phraseDeLEvenement(nom: NomDEvenement, montant?: number): string {
@@ -62,6 +66,10 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   echeance_impayee: 'argent',
   foret_saisie: 'argent',
   foret_saisie_vendue: 'argent',
+  scierie_achetee: 'supply',
+  scierie_saisie: 'argent',
+  bois_achete: 'supply',
+  relance_recue: 'argent',
   coupe_autorisation_refusee: 'etat_et_aleas',
   commande_sans_effet: 'compte',
 };
@@ -78,8 +86,15 @@ const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 
 export const nomDeLaParcelle = (unite: number) => `Parcelle ${unite + 1}`;
+export const nomDeLaScierie = (rang: number) => `Scierie ${rang + 1}`;
+
+// Le bien dont parle un événement ; null pour un prêt ou une échéance.
+export function bienConcerne({ unite, scierie }: Pick<Evenement, 'unite' | 'scierie'>): string | null {
+  if (unite !== null) return nomDeLaParcelle(unite);
+  return scierie === undefined ? null : nomDeLaScierie(scierie);
+}

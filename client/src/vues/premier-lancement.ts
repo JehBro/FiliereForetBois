@@ -186,6 +186,8 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   echeance_impayee: 'La banque ne prête plus tant qu’une échéance est en retard.',
   pas_de_saisie: 'La banque ne prépare aucune saisie.',
   foret_saisie: 'La banque a saisi cette forêt.',
+  scierie_inconnue: 'Cette scierie n’existe pas dans votre bassin.',
+  deja_une_scierie: 'Vous avez déjà une scierie. Une seule à la fois pour l’instant.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

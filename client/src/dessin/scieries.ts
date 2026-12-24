@@ -1,0 +1,178 @@
+// Dessin de V4 (D-0271, U-0099) : les scieries du bassin, à acheter, puis la scierie du joueur.
+
+import goulot from 'lucide-static/icons/triangle-alert.svg';
+import type { PretDemande } from '../../../noyau/src/partie-assemblee/proprietes';
+import { nomDeLaScierie } from '../vues/evenements';
+import { lireMontant } from '../vues/fiche-de-parcelle';
+import { montantExact } from '../vues/montants';
+import {
+  alerteDuParc, boisAuParc, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaReponse,
+  phraseDesAchats, phraseDuBoisAPayer, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
+  type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
+} from '../vues/scieries';
+import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
+import { ouvrirEcran } from './ecran';
+import { dessin, element } from './elements';
+import { table } from './finances';
+import { onglets } from './onglets';
+
+export interface OffreDeScierie {
+  type: 'offrir_pour_une_scierie';
+  scierie: number;
+  prix: number;
+  pret: PretDemande | null;
+}
+
+export interface AccesAuxScieries {
+  lire(): Promise<Scieries>;
+  // Rend null si l'offre est reçue, sinon la phrase à montrer.
+  offrir(offre: OffreDeScierie): Promise<string | null>;
+}
+
+export interface LiensDesScieries {
+  voirSurLaCarte(rang: number): void;
+  voirLesConsignes(): void;
+}
+
+// `rang` : la scierie à montrer d'abord, si le joueur l'a choisie sur la carte.
+export function ouvrirLesScieries(acces: AccesAuxScieries, liens: LiensDesScieries, rang: number | null = null): Promise<void> {
+  return ouvrirEcran('Scieries', 'Chargement des scieries…', 'Les scieries n’ont pas pu être chargées.', acces.lire, (lues, fermer) => {
+    const puis = <A extends unknown[]>(action: (...a: A) => void) => (...a: A) => {
+      fermer();
+      action(...a);
+    };
+    const { mienne } = lues;
+    const voir = puis(liens.voirSurLaCarte);
+    if (mienne !== null && (rang === null || rang === mienne.rang)) return maScierie(mienne, voir, puis(liens.voirLesConsignes));
+    return lesScieries(lues, rang, acces.offrir, voir);
+  });
+}
+
+function bouton(texte: string, action: () => void): HTMLElement {
+  const b = element('button', { class: 'bouton-retour', type: 'button' }, texte);
+  b.addEventListener('click', action);
+  return b;
+}
+
+// ---------------------------------------------------------------- acheter
+
+function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | null, offrir: AccesAuxScieries['offrir'], voir: (rang: number) => void): HTMLElement[] {
+  const fiche = element('section', { class: 'scieries-fiche', 'aria-live': 'polite' });
+  const boutons = scieries.map((s) => {
+    const choisir = element('button', { class: 'scieries-choix', type: 'button' },
+      element('strong', {}, nomDeLaScierie(s.rang)), element('span', {}, nomDeLaLigne(s.ligne)), element('span', {}, s.aVendre === null ? '' : montantExact(s.aVendre.prixDemandeCentimes)));
+    choisir.addEventListener('click', () => montrer(s.rang));
+    return choisir;
+  });
+  montrer(rang ?? 0);
+  return [element('div', { class: 'scieries' }, element('nav', { class: 'scieries-liste', 'aria-label': 'Scieries du bassin' }, ...boutons), fiche)];
+
+  function montrer(choisie: number): void {
+    boutons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === choisie)));
+    const scierie = scieries[choisie];
+    fiche.replaceChildren(
+      element('h2', {}, nomDeLaScierie(choisie)),
+      lignes(lignesDeLOffre(scierie)),
+      ...(demandeEnAttente ? [aide(EN_ATTENTE)] : scierie.aVendre === null ? [aide('Vous avez déjà une scierie. Une seule à la fois pour l’instant.')] : [offre(scierie, scierie.aVendre)]),
+      bouton('Voir sur la carte', () => voir(choisie)));
+  }
+
+  function offre({ rang: scierie }: ScierieDuBassin, aVendre: NonNullable<ScierieDuBassin['aVendre']>): HTMLElement {
+    const { pretMaximumCentimes, prixDemandeCentimes, negociation, dureeDuPretAnnees: [min, max] } = aVendre;
+    const prix = champDeMontant('Votre offre', negociation?.contrePropositionCentimes ?? prixDemandeCentimes);
+    const pret = champDeMontant('Prêt de la banque', pretMaximumCentimes === 0 ? null : pretMaximumCentimes);
+    const duree = choixDeLaDuree(min, max);
+    duree.value = String(max);
+    const reponse = phraseDeLaReponse(aVendre);
+    return bloc<OffreDeScierie>('Faire une offre', [
+      ...(reponse === null ? [] : [element('p', { class: 'fiche-reponse' }, reponse)]),
+      element('div', { class: 'consigne-reglages' }, prix.bloc,
+        ...(pretMaximumCentimes === 0 ? [] : [pret.bloc, element('label', { class: 'consigne-champ' }, element('span', {}, 'Durée du prêt'), element('span', { class: 'consigne-saisie' }, duree))])),
+      aide(phraseDuPretPourLaScierie(aVendre)),
+      aide(CE_QUI_VIENT_AVEC),
+    ], 'Faire cette offre', async (demande) => {
+      const refus = await offrir(demande);
+      if (refus === null) fiche.replaceChildren(element('h2', {}, nomDeLaScierie(scierie)), aide(EN_ATTENTE));
+      return refus;
+    }, () => {
+      const montant = lireMontant(prix.saisie.value);
+      const sansPret = pret.saisie.value.trim() === '';
+      const emprunte = sansPret ? null : lireMontant(pret.saisie.value);
+      if (montant === null || (!sansPret && emprunte === null)) return null;
+      return { type: 'offrir_pour_une_scierie', scierie, prix: montant, pret: emprunte === null ? null : { montant: emprunte, dureeAnnees: Number(duree.value) } };
+    });
+  }
+}
+
+// ---------------------------------------------------------------- la sienne
+
+function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void): HTMLElement[] {
+  return [
+    element('p', { class: 'chapeau' }, `Votre scierie, ${nomDeLaScierie(scierie.rang).toLowerCase()} de la carte. `, bouton('Voir sur la carte', () => voir(scierie.rang))),
+    schema(scierie),
+    ...onglets('Ma scierie', 'scierie', [
+      { nom: 'Ligne', contenu: () => ligneDeSciage(scierie) },
+      { nom: 'Parc', contenu: () => parc(scierie) },
+      { nom: 'Production', contenu: () => production(scierie) },
+      { nom: 'Achats de bois', contenu: () => achats(scierie, consignes) },
+    ]),
+  ];
+}
+
+// D-0271 : le schéma en tête, le volume du jour sur les flèches, ce qui limite en orange.
+function schema(scierie: MaScierie): HTMLElement {
+  const { goulot: limite } = scierie.flux;
+  const rangQuiLimite = { achats: 0, coupe: 0, transport: 1, ligne: 3 }[limite];
+  const etape = ({ nom, valeur, precision, versLaSuite }: Etape, rang: number) => [
+    element('li', { class: rang === rangQuiLimite ? 'schema-etape schema-goulot' : 'schema-etape' },
+      element('span', {}, nom, ...(rang === rangQuiLimite ? [dessin(goulot, 'icone')] : [])), element('strong', {}, valeur), element('span', {}, precision)),
+    ...(versLaSuite === null ? [] : [element('li', { class: 'schema-fleche' }, versLaSuite)]),
+  ];
+  const sorties = element('li', { class: 'schema-etape schema-sorties' }, ...sortiesDeLaLigne(scierie).flatMap(({ nom, valeur }) => [element('span', {}, nom), element('strong', {}, valeur)]));
+  return element('figure', { class: 'schema' },
+    element('ol', {}, ...schemaDuFlux(scierie).flatMap(etape), element('li', { class: 'schema-fleche' }, ''), sorties),
+    element('figcaption', {}, phraseDuGoulot(scierie)));
+}
+
+function ligneDeSciage(scierie: MaScierie): HTMLElement[] {
+  return [
+    lignes(reglagesDeLaLigne(scierie)),
+    element('h2', {}, 'Ce qu’un mètre cube de bois donne en sciages'),
+    lignes(rendementsEnClair(scierie)),
+    aide('Le reste part en connexes : plaquettes, sciures et écorces, vendus aux industriels.'),
+  ];
+}
+
+function parc(scierie: MaScierie): HTMLElement[] {
+  const { flux, parc: { capaciteM3 } } = scierie;
+  const alerte = alerteDuParc(scierie);
+  const remplissage = `${volume(flux.auParcM3)} sur ${volume(capaciteM3)}`;
+  return [
+    element('p', {}, `Le parc contient ${remplissage}.`),
+    element('progress', { class: 'retour-barre', max: '1', value: String(remplissageDuParc(scierie)), 'aria-label': remplissage }),
+    ...(scierie.parc.bois.length === 0 ? [element('p', {}, 'Aucun bois au parc.')] : [table(['Essence', 'Volume', 'Le plus vieux, depuis l’abattage', 'Déclassé'], boisAuParc(scierie), 1)]),
+    ...(alerte === null ? [] : [element('p', { class: 'message' }, alerte)]),
+  ];
+}
+
+function production(scierie: MaScierie): HTMLElement[] {
+  const dernier = dernierMoisDeSciage(scierie);
+  if (dernier === null) return [element('p', {}, 'Votre scierie n’a encore rien scié pour vous. Le premier bois arrive après l’achat d’une coupe, le chantier et le transport.')];
+  return [
+    table(['Mois', 'Bois scié', 'Sciages', 'Coût par m³', 'Vente par m³', 'Marge par m³'], scierie.mois.map(moisDeProduction), 1),
+    element('h2', {}, `${moisDeProduction(dernier)[0]} : le détail par m³ de sciages`),
+    lignes(detailDuCout(dernier)),
+    aide('Un mois où la scierie tourne peu coûte plus cher au mètre cube : l’entretien se paie de toute façon. Les échéances de votre prêt n’entrent pas dans ce calcul.'),
+  ];
+}
+
+function achats(scierie: MaScierie, consignes: () => void): HTMLElement[] {
+  const demandes = lignesDesAchats(scierie);
+  return [
+    element('p', {}, phraseDesAchats(scierie)),
+    ...(demandes.length === 0 ? [] : [table(['Essence', 'Diamètre', 'Par semaine', 'Prix maximal par m³', 'Reste à acheter'], demandes, 2)]),
+    aide(CE_QUE_LA_SCIERIE_GARDE),
+    element('p', {}, phraseDuBoisAPayer(scierie)),
+    bouton('Régler les achats dans mes consignes', consignes),
+  ];
+}

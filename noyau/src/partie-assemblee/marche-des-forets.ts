@@ -22,7 +22,7 @@ import { resumerLesVieillesAnnees } from './journal-du-joueur';
 import { creerMiseEnVente } from './mise-en-vente';
 import type { Monde } from './monde';
 import { caractere, erreurDEstimation, EXTERIEUR, payer, tresorerie, uniformePour } from './ordres';
-import { proprietesActuelles, type Annonce, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
+import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -42,7 +42,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   function noter(etat: EtatDesForets, nouvelle: Nouvelle): EtatDesForets {
     const { nom } = nouvelle;
-    const premiere = (nom === 'foret_achetee' || nom === 'coupe_vendue') && !etat.reussites.includes(nom);
+    const premiere = nom in OBJECTIFS_ATTEINTS_PAR && !etat.reussites.includes(nom);
     return {
       ...etat,
       nouvelles: [...etat.nouvelles, nouvelle],

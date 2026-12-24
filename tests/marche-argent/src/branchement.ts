@@ -26,10 +26,12 @@ import { prixDemandeApresInvendus, prixMinimumParDefaut } from '../../../noyau/s
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import { creerCoupeNonExploitee } from '../../../noyau/src/marche/coupe-non-exploitee';
-import { creerPrixDesProduits, familleDeSciage } from '../../../noyau/src/marche/prix-des-produits';
+import { creerPrixDesProduits, demandeDeSciagesApresPrix, familleDeSciage, offreDeCoupesApresPrix } from '../../../noyau/src/marche/prix-des-produits';
 import * as tresorerie from '../../../noyau/src/economie/tresorerie';
 import * as valeur from '../../../noyau/src/economie/valeur';
 import * as patrimoine from '../../../noyau/src/economie/patrimoine';
+import * as preteurs from '../../../noyau/src/economie/preteurs';
+import { montantPourLeClassement, partsDuScore } from '../../../noyau/src/economie/parts-du-score';
 import * as dette from '../../../noyau/src/economie/dette';
 import * as taxes from '../../../noyau/src/etat/taxes';
 import * as reglementation from '../../../noyau/src/etat/reglementation';
@@ -79,6 +81,8 @@ export const Marche: ModuleMarche = {
   },
   dateDePublicationDuCatalogue: (seance) => enIso(new Date(Date.parse(seance) - ventes.joursDePublication * MS_PAR_JOUR)),
   familleDeSciage,
+  demandeDeSciagesApresPrix,
+  offreDeCoupesApresPrix,
   ...creerPrixDesProduits(PARAMETRES_DU_JEU),
   ...creerCoupeNonExploitee(PARAMETRES_DU_JEU),
 };
@@ -94,6 +98,11 @@ export const Economie: ModuleEconomie = {
   echeancesReservees: tresorerie.echeancesReservees,
   tresorerieDisponible: tresorerie.tresorerieDisponible,
   ...patrimoine,
+  ficheDuPreteur: preteurs.ficheDuPreteur,
+  emprunterAupres: preteurs.emprunterAupres,
+  dureeAcceptee: preteurs.dureeAcceptee,
+  partsDuScore,
+  montantPourLeClassement,
   ...dette.creerFinances(PARAMETRES_DU_JEU),
 };
 

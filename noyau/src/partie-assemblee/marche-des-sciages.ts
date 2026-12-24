@@ -1,12 +1,13 @@
 // Le prix des sciages (D-0289 P4, D-0293 P3) : une famille que les scieries du bassin
 // produisent trop peu pour la demande monte, une famille trop produite baisse.
 //
-// La demande vaut la production de départ, multipliée par un cycle de huit ans.
+// La demande vaut la production de départ, multipliée par un cycle de huit ans ; elle baisse
+// quand le prix monte (D-0313 P4).
 
-import { creerPrixDesProduits, type FamilleDeSciage } from '../marche/prix-des-produits';
+import { creerPrixDesProduits, demandeDeSciagesApresPrix, type FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3 } from '../foret/grandeurs';
-import { lireTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { composer, coupePossible } from './coupes';
 import type { BoisScie, Monde } from './monde';
 import type { QualiteSciable } from './valeurs';
@@ -41,6 +42,8 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   const { variationDeLIndiceDesSciages } = creerPrixDesProduits(p);
   const { periode_ans: periodeAns, amplitude } = lireTable(p, 'cycle_demande_sciages');
 
+  const elasticite = lireNombre(p, 'elasticite_demande_sciages');
+
   // Le cycle part de sa moyenne et monte d'abord. En ligne droite d'un extrême à l'autre.
   function cycle(jour: number): number {
     const phase = (jour / (periodeAns * JOURS_PAR_AN)) % 1;
@@ -60,9 +63,10 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
       const { indices, produitCeMois, demandeDuMois } = sciages;
       if (demandeDuMois === null) return mesurerLaDemande(sciages, jour);
       const suivants = Object.entries(demandeDuMois).map(([famille, base]) => {
-        const demande = base * cycle(jour);
+        const indice = indices[famille as FamilleDeSciage] ?? 1;
+        const demande = demandeDeSciagesApresPrix(base * cycle(jour), indice, 1, elasticite);
         const ecart = (demande - (produitCeMois[famille as FamilleDeSciage] ?? 0)) / demande;
-        return [famille, (indices[famille as FamilleDeSciage] ?? 1) * (1 + variationDeLIndiceDesSciages(ecart))];
+        return [famille, indice * (1 + variationDeLIndiceDesSciages(ecart))];
       });
       return { indices: Object.fromEntries(suivants), produitCeMois: {}, demandeDuMois };
     },

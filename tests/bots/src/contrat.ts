@@ -847,6 +847,7 @@ export type FamilleIntegree = 'scierie' | 'A4';
 
 export interface ModuleReinvestissement {
   /**
+   * Après janvier (D-0313 P6 : en janvier, les bots intégrés ne réinvestissent pas).
    * D-0308 P8 : budget de réinvestissement de l'année d'un bot intégré = résultat net de l'année précédente
    * + trésorerie au-delà de `seuil_alerte_tresorerie_mois` (6) mois de charges ; un bot non intégré ne réinvestit pas.
    * Budget = max(0, résultat + excédent) : une perte réduit d'abord l'excédent de trésorerie (précision de D-0308).
@@ -1061,4 +1062,6 @@ export interface ModuleBancB6 {
   estUneFaillite(evenement: 'depart_bot_faute_d_argent' | 'depart_bot_autre_motif' | 'saisie_joueur' | 'tresorerie_negative'): boolean;
   /** D-0305 P11 : une table varie en multipliant toutes ses valeurs ensemble. */
   varierUneTable(table: Record<string, number>, facteur: number): Record<string, number>;
+  /** D-0313 P2 (amende D-0303 P3) : 90 % des ventes de forêts doivent tomber dans `fourchette_prix_forets_ha` [720, 14 400] €/ha. */
+  repereDesPrixDeForets(prixHa: number[], fourchette: [number, number], partExigee: number): { partDansLaFourchette: number; respecte: boolean };
 }

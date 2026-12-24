@@ -37,6 +37,12 @@ export function valeurDeConsommation(lots: LotAEstimer[]): Centimes {
   return Math.round(lots.reduce((total, l) => total + l.volumeM3 * (l.sciable ? l.prixSciageM3 : l.prixIndustrieOuEnergieM3), 0));
 }
 
+// D-0313 P1 : couper tout oblige à replanter et coûte des frais de vente. `coutPlantationHa` :
+// moyenne des essences de la forêt ; `partAide` : part des travaux payée par l'aide.
+export function valeurDeConsommationNette(recettes: Centimes, surfaceHa: number, coutPlantationHa: Centimes, partAide: number, fraisVentePct: number): Centimes {
+  return recettes - Math.round(coutPlantationHa * surfaceHa * (1 - partAide)) - appliquerTaux(recettes, tauxEnDixMilliemes(fraisVentePct));
+}
+
 // D-0304 P7 : à 12 mois pile, elle part.
 export function annonceRetiree(moisSansAcheteur: number, delaiMois: number): boolean {
   return moisSansAcheteur >= delaiMois;

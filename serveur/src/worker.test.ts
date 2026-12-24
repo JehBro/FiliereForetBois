@@ -181,6 +181,24 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('POST', '/api/partie/resume-lu', session)).statut).toBe(200);
   }, 30_000);
 
+  it('V4 : les scieries à vendre se lisent, une offre se fait, et le bassin garde ses comptes pour lui', async () => {
+    const session = await connecter('ida@exemple.fr', 'Ida');
+    expect((await appeler('GET', '/api/scieries', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const avant = (await appeler('GET', '/api/scieries', session)).corps;
+    expect(avant).toMatchObject({ mienne: null, demandeEnAttente: false });
+    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'capaciteM3ParJour', 'ligne', 'rang', 'seuilDiametreCm']);
+    const { rang, aVendre } = avant.scieries.find((s: { ligne: string }) => s.ligne === 'petite_ruban');
+    const offre = { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre.prixDemandeCentimes };
+    const offrir = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await offrir({ ...offre, prix: 'cher' })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await offrir(offre)).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    const avecPret = { ...offre, pret: { montant: aVendre.pretMaximumCentimes, dureeAnnees: 15 } };
+    expect((await offrir(avecPret)).statut).toBe(202);
+    expect((await offrir(avecPret)).corps).toEqual({ erreur: 'demande_en_attente' });
+    expect((await appeler('GET', '/api/scieries', session)).corps.demandeEnAttente).toBe(true);
+  }, 30_000);
+
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');
     expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);

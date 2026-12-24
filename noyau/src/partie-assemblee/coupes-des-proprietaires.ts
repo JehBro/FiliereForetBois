@@ -4,10 +4,12 @@
 // forêts publiques suivent un plan. D-0289 P5 : les taux du fichier donnent l'écart entre
 // propriétaires ; le niveau est calé sur la récolte de référence du bassin.
 
+import { depuisEuros } from '../argent/argent';
 import { volumeAuCableMisEnVente } from '../bots/chantiers-etf';
 import { probabiliteMensuelleDeBase } from '../bots/coupes';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
+import { offreDeCoupesApresPrix } from '../marche/prix-des-produits';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { coupePossible, volumeDeLaCoupePossible } from './coupes';
@@ -19,8 +21,12 @@ import { proprietesActuelles, type EtatDesForets } from './proprietes';
 import type { Proprietaire } from './unites-du-monde';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
+const TOUTE_LA_SURFACE = 10_000; // constante : parts d'essence en dix-millièmes
 
 export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
+  const prixDeDepart = lireTable(p, 'prix_reference_sur_pied');
+  const elasticite = lireNombre(p, 'elasticite_offre_coupes');
+
   // D-0301 P5 : ce qui est trop escarpé n'est jamais mis en vente ; D-0300 P3 : au câble,
   // rien ne se vend sans équipe.
   const equipesAuCable = () => monde().equipes.filter((e) => e.chaine === 'cable').length;
@@ -61,16 +67,27 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     return (monde().recolteDeReferenceM3 * (1 + lireNombre(p, 'marge_offre_coupes'))) / offreAttendueM3;
   }
 
+  // D-0313 P4 : plus l'essence est chère par rapport au départ, plus on la met en vente. Le
+  // rythme de l'année n'en tient pas compte : c'est lui qui fixe la récolte aux prix de départ.
+  function attraitDuPrix(rang: number, contexte: ContexteDePas): number {
+    const { indices } = contexte.lire<EtatDuMarche>('marche');
+    return contexte.lire<EtatDeLaForet>('croissance').unites[rang].essences.reduce((total, { essence, dixMilliemes }) => {
+      const produit = monde().essences[essence].scie?.prixSurPied;
+      const part = dixMilliemes / TOUTE_LA_SURFACE;
+      return total + (produit === undefined ? part : offreDeCoupesApresPrix(part, indices[produit], depuisEuros(prixDeDepart[produit]), elasticite));
+    }, 0);
+  }
+
   function unitesACouper(proprietaire: Proprietaire, rythme: number, contexte: ContexteDePas): number[] {
     const { id } = proprietaire;
     const unites = proprietaire.unites.filter(vendable);
     if (unites.length === 0) return [];
     const chance = chanceDuMois(proprietaire) * rythme;
     if (decideLuiMeme(proprietaire)) {
-      if (uniformePour(contexte, `coupe:${id}`) >= chance) return [];
-      return [unites[contexte.tirerEntierPourObjet(`unite:${id}`, 0, unites.length - 1)]];
+      const unite = unites[contexte.tirerEntierPourObjet(`unite:${id}`, 0, unites.length - 1)];
+      return uniformePour(contexte, `coupe:${id}`) < chance * attraitDuPrix(unite, contexte) ? [unite] : [];
     }
-    return unites.filter((u) => uniformePour(contexte, `coupe:${id}:${u}`) < chance);
+    return unites.filter((u) => uniformePour(contexte, `coupe:${id}:${u}`) < chance * attraitDuPrix(u, contexte));
   }
 
   // partRestante : pour une coupe dont une partie des lots a déjà été vendue.

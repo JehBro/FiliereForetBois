@@ -11,7 +11,7 @@ import aSurveiller from 'lucide-static/icons/eye.svg';
 import information from 'lucide-static/icons/info.svg';
 import { dateEnClair } from '../vues/bassin';
 import { indicationDAlerte, type NiveauDAlerte } from '../vues/charte';
-import { categorieDe, niveauDe, nomDeLaParcelle, NOMS_DES_CATEGORIES, phraseDeLEvenement, type Categorie, type Evenement } from '../vues/evenements';
+import { bienConcerne, categorieDe, niveauDe, nomDeLaParcelle, NOMS_DES_CATEGORIES, phraseDeLEvenement, type Categorie, type Evenement } from '../vues/evenements';
 import { choixPossibles, filtrer, phraseDuBilan, SANS_FILTRE, type FiltreDuJournal, type Journal } from '../vues/journal';
 import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
@@ -49,7 +49,7 @@ function contenuDuJournal(journal: Journal, depuisLAbsence: boolean, choisir: (u
     visibles += LIGNES_PAR_PAGE;
     remplir();
   });
-  const table = element('table', { class: 'ventes' }, element('thead', {}, element('tr', {}, ...['Date', 'Catégorie', 'Parcelle', 'Événement', 'Niveau'].map((t) => element('th', { scope: 'col' }, t)))), corps);
+  const table = element('table', { class: 'ventes' }, element('thead', {}, element('tr', {}, ...['Date', 'Catégorie', 'Bien', 'Événement', 'Niveau'].map((t) => element('th', { scope: 'col' }, t)))), corps);
 
   const periodes: [string, string][] = [['', 'Toutes'], ...(journal.absence === null ? [] : [['absence', 'Depuis ma dernière visite'] as [string, string]]), ...annees.map((a): [string, string] => [String(a), `Année ${a}`])];
   const filtres = element('div', { class: 'consigne-reglages ventes-filtres' },
@@ -75,13 +75,13 @@ function contenuDuJournal(journal: Journal, depuisLAbsence: boolean, choisir: (u
     return voir;
   }
 
-  function ligne({ jour, unite, nom, montant }: Evenement): HTMLElement {
+  function ligne({ jour, unite, scierie, nom, montant }: Evenement): HTMLElement {
     const categorie = categorieDe(nom);
     const phrase = phraseDeLEvenement(nom, montant);
     return element('tr', {},
       element('td', { class: 'journal-date' }, dateEnClair(jour)),
       element('td', {}, element('span', { class: 'journal-niveau' }, dessin(ICONES[categorie], 'icone'), NOMS_DES_CATEGORIES[categorie])),
-      element('td', { class: 'journal-date' }, unite === null ? '' : lienVersLaParcelle(unite)),
+      element('td', { class: 'journal-date' }, unite === null ? (bienConcerne({ unite, scierie }) ?? '') : lienVersLaParcelle(unite)),
       element('td', {}, phrase.charAt(0).toUpperCase() + phrase.slice(1)),
       element('td', {}, niveauDAlerte(niveauDe(nom))));
   }

@@ -178,6 +178,13 @@ export interface ModuleMarche {
   prixDemandeApresInvendus(prixInitial: Centimes, seancesSansAcheteur: number, limiteDuVendeur: Centimes, baisse: number): Centimes;
   /** D-0308 P9 : prix minimum proposé par défaut au joueur = `prix_minimum_defaut` (70 %) de l'estimation. */
   prixMinimumParDefaut(estimation: Centimes, part: number): Centimes;
+  /**
+   * D-0313 P4 et sa précision : élasticité constante, sans borne.
+   * Demande d'une famille de sciages = demande de départ × (prix / prix de départ)^(−`elasticite_demande_sciages`).
+   */
+  demandeDeSciagesApresPrix(demandeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number;
+  /** D-0313 P4 : volume mis en vente = volume de départ × (prix sur pied / prix de départ)^(+`elasticite_offre_coupes`). */
+  offreDeCoupesApresPrix(volumeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -210,6 +217,18 @@ export interface SituationPourRelance {
 export interface ParametresRelance {
   seuilRelanceCentimes: Centimes;
   nbRelancesMax: number;
+}
+
+/** D-0311 : fiche d'un prêteur, lue dans `catalogue_preteurs`. En janvier, une seule fiche : « banque ». */
+export interface FicheDePreteur {
+  public: string;
+  objets: string;
+  ecart_taux: number;
+  plafond_part_actifs: number;
+  duree_ans: [number, number];
+  differe_mois: number;
+  garantie: string;
+  adossement: string | null;
 }
 
 export interface ModuleEconomie {
@@ -267,6 +286,19 @@ export interface ModuleEconomie {
   venteDeLaForetSaisie(prixDeVente: Centimes, dette: Centimes): { resteDu: Centimes; surplusAuJoueur: Centimes };
   /** D-0309 P11 : score S1 carbone en forêt = volume sur pied × `co2_par_m3_sur_pied` (1 t par m³). */
   scoreCarboneS1(volumeSurPiedM3: number, co2ParM3: number): number;
+  /** D-0311 : fiche du prêteur choisi dans le catalogue (`catalogue_preteurs`). */
+  ficheDuPreteur(catalogue: Record<string, FicheDePreteur>, preteur: string): FicheDePreteur;
+  /** D-0311 : prêtés au joueur pour acheter un actif, avec les conditions de la fiche du prêteur et non des constantes (plafond D-0256). */
+  emprunterAupres(fiche: FicheDePreteur, detteCentimes: Centimes, montantCentimes: Centimes, valeurActifsCentimes: Centimes, prixDeLActifCentimes: Centimes): Centimes;
+  /** D-0311 : une durée de prêt est acceptée si elle tient dans la fourchette `duree_ans` de la fiche. */
+  dureeAcceptee(fiche: FicheDePreteur, dureeAns: number): boolean;
+  /**
+   * D-0312 : parts de ce que le joueur a reçu, affichées au score : les trois de D-0115 (marché, primes, filet),
+   * plus une 4e part « achetee » seulement avec l'offre « avec_credits ».
+   */
+  partsDuScore(offre: 'sans_avantage' | 'avec_credits'): string[];
+  /** D-0312 : les crédits achetés sont exclus de tout classement : le montant classé ignore la part « achetee ». */
+  montantPourLeClassement(parts: Record<string, Centimes>): Centimes;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -406,6 +438,12 @@ export interface ModuleForets {
    */
   diametreMinDeSciage(ligne: string, produitDeLEmballage: boolean, essence: string): number;
   usageDuBoisPourLaValeur(diametreCm: number, qualiteAtteinte: boolean, lignes: { minCm: number; maxCm: number }[]): 'sciage' | 'gros_bois_decote' | 'industrie_ou_energie';
+  /**
+   * D-0313 P1 : valeur de consommation nette = recettes − coût de la reconstitution obligatoire
+   * (`cout_plantation_ha` × surface × (1 − aide de 40 %)) − frais de vente.
+   * Frais de vente = `frais_vente_pct` × recettes brutes (précision de D-0313).
+   */
+  valeurDeConsommationNette(recettes: Centimes, surfaceHa: number, coutPlantationHa: Centimes, partAide: number, fraisVentePct: number): Centimes;
 }
 
 export interface ModuleAssurance {

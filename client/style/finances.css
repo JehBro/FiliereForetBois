@@ -48,7 +48,8 @@
   margin: 0;
 }
 
-.ecran .fiche-page > .bouton {
+.ecran .fiche-page > .bouton,
+.ecran .fiche-page > .bouton-retour {
   justify-self: start;
 }
 

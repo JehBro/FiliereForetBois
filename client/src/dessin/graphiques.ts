@@ -41,6 +41,9 @@ function enY(valeur: number, { minimum, maximum }: Etendue, { hauteur }: Taille)
   return maximum === minimum ? base : base - ((valeur - minimum) / (maximum - minimum)) * (base - MARGES.haut);
 }
 
+// Sous le point s'il y a la place avant les repères de l'axe.
+const hauteurDuTexte = (y: number, dessous: boolean, base: number) => (dessous && y + 19 < base ? y + 19 : y - 7);
+
 // Cadre commun : axe, repères, zones de survol plus larges que les marques, tableau.
 function graphique(titre: string, axe: string, points: Point[], marques: (etendue: Etendue) => SVGElement[], ecrites: ReadonlySet<number>, taille = DANS_LA_FICHE, ecriteDessous = -1): HTMLElement {
   const { largeur: largeurTotale, hauteur: hauteurTotale } = taille;
@@ -54,7 +57,7 @@ function graphique(titre: string, axe: string, points: Point[], marques: (etendu
   points.forEach((p, rang) => {
     const x = enX(rang, points.length, taille);
     svg.append(trait('text', { x, y: base + 14, class: 'graphique-repere' }, p.repere));
-    if (ecrites.has(rang)) svg.append(trait('text', { x, y: enY(p.valeur, etendue, taille) + (rang === ecriteDessous ? 19 : -7), class: 'graphique-valeur' }, p.texte));
+    if (ecrites.has(rang)) svg.append(trait('text', { x, y: hauteurDuTexte(enY(p.valeur, etendue, taille), rang === ecriteDessous, base), class: 'graphique-valeur' }, p.texte));
     const largeur = (largeurTotale - MARGES.gauche - MARGES.droite) / points.length;
     const zone = trait('rect', { x: x - largeur / 2, y: 0, width: largeur, height: base, class: 'graphique-zone' });
     zone.addEventListener('pointerenter', () => {

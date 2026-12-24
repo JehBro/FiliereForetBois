@@ -369,4 +369,13 @@ export interface ModuleTelemetrie {
    * 25 mois (D-0170 M11). [CONTRAT PROPOSÉ] mois calendaires, en temps universel.
    */
   purger(mesures: Mesure[], maintenant: InstantReel, dureeConservationMois: number): Mesure[];
+  /**
+   * D-0312 : télémétrie agrégée du parcours d'achat : nombre de joueurs à chaque étape, offre et moyen de paiement choisis.
+   * Sans identifiant de joueur dans le résultat. [CONTRAT PROPOSÉ] forme des passages.
+   */
+  parcoursDAchat(passages: { joueur: string; etape: string; formule?: string; moyen?: string }[]): {
+    joueursParEtape: Record<string, number>;
+    formules: Record<string, number>;
+    moyens: Record<string, number>;
+  };
 }

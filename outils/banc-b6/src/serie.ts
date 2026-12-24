@@ -19,7 +19,7 @@ export interface PartieJouee extends PartieALancer {
   // Message d'erreur si la valeur essayée rend la partie impossible.
   echec: string | null;
   // Seulement pour les parties témoins, en euros (D-0303 P3).
-  prixMoyenDesForetsHa?: number;
+  prixDesForetsVenduesHa?: number[];
 }
 
 export interface ParametreAVarier {

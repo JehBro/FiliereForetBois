@@ -26,3 +26,15 @@ describe('Banc B6 [D-0305]', () => {
     expect(BancB6.varierUneTable({ a: 2, b: 4 }, 1.5)).toEqual({ a: 3, b: 6 });
   });
 });
+
+describe('Repère des prix de forêts au banc B6 [D-0313 P2]', () => {
+  it('90 % des ventes dans [720, 14 400] €/ha', () => {
+    const prix = [800, 1_500, 3_000, 4_850, 6_000, 7_500, 9_000, 12_000, 14_000, 20_000];
+    expect(BancB6.repereDesPrixDeForets(prix, [720, 14_400], 0.9)).toEqual({ partDansLaFourchette: 0.9, respecte: true });
+  });
+
+  it('moins de 90 % : repère manqué', () => {
+    const prix = [500, 600, 3_000, 4_850, 6_000, 7_500, 9_000, 12_000, 14_000, 20_000];
+    expect(BancB6.repereDesPrixDeForets(prix, [720, 14_400], 0.9).respecte).toBe(false);
+  });
+});

@@ -113,3 +113,10 @@ export function resumeDUnProfil(resultats: number[]): { mediane: number; ecartIn
     plusHaut: tries[tries.length - 1],
   };
 }
+
+// D-0313 P2 : le prix des forêts se juge sur l'ensemble des ventes, pas sur leur moyenne.
+export function repereDesPrixDeForets(prixHa: number[], [min, max]: [number, number], partExigee: number): { partDansLaFourchette: number; respecte: boolean } {
+  if (prixHa.length === 0) throw new RangeError('aucune vente de forêt à juger');
+  const partDansLaFourchette = prixHa.filter((prix) => prix >= min && prix <= max).length / prixHa.length;
+  return { partDansLaFourchette, respecte: partDansLaFourchette >= partExigee };
+}

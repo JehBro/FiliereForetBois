@@ -15,6 +15,18 @@ const POSTES: Record<Poste, string> = {
   frais_d_achat: 'Taxes et notaire',
   expertise: 'Expertises',
   impots: 'Impôts des forêts',
+  achat_de_scierie: 'Achat d’une scierie',
+  vente_de_scierie: 'Scierie revendue par la banque',
+  aide_au_depart: 'Aide au départ du scieur',
+  achat_de_bois: 'Achats de bois pour la scierie',
+  travaux_en_foret: 'Travaux en forêt',
+  transport: 'Transport',
+  sciage: 'Coûts de sciage',
+  entretien: 'Entretien de la scierie',
+  vente_de_sciages: 'Ventes de sciages',
+  vente_de_connexes: 'Ventes de connexes',
+  vente_de_bois_d_industrie: 'Ventes de bois d’industrie',
+  relance: 'Aide de relance',
   vente_de_foret: 'Ventes de forêts',
   frais_de_vente: 'Frais de vente de forêts',
   pret_recu: 'Prêts reçus',
@@ -51,7 +63,7 @@ export function phraseDesReserves({ tresorerieCentimes, disponibleCentimes }: Fi
 
 export function phraseDesCreances({ creancesCentimes }: Finances): string {
   if (creancesCentimes === 0) return 'Aucune vente en attente de paiement.';
-  return `Il vous reste ${montantExact(creancesCentimes)} à encaisser sur vos ventes de bois, à toute échéance.`;
+  return `Il vous reste ${montantExact(creancesCentimes)} à encaisser sur vos ventes, à toute échéance.`;
 }
 
 const enPourCent = (part: number, decimales = 0) => `${(part * 100).toLocaleString('fr-FR', { maximumFractionDigits: decimales })} %`;
@@ -59,7 +71,7 @@ const enPourCent = (part: number, decimales = 0) => `${(part * 100).toLocaleStri
 export function phraseDuPlafond({ emprunts: { partDesActifs, capaciteCentimes, impayeCentimes } }: Finances): string {
   if (impayeCentimes > 0) return 'La banque ne prête plus tant qu’une échéance est en retard.';
   const regle = `La banque prête au plus ${enPourCent(partDesActifs)} de la valeur de vos biens, dettes comprises.`;
-  const achat = 'Un prêt pour acheter une forêt se demande avec l’offre, sur la fiche de la parcelle : la forêt achetée compte alors dans vos biens.';
+  const achat = 'Un prêt pour acheter une forêt ou une scierie se demande avec l’offre : le bien acheté compte alors dans vos biens.';
   return capaciteCentimes === 0 ? `${regle} ${achat}` : `${regle} Elle vous prêterait encore ${montantExact(capaciteCentimes)}. ${achat}`;
 }
 
@@ -71,7 +83,24 @@ export function lignesDuPret({ signeLe, montantCentimes, restantDuCentimes, taux
 
 export function phraseDuRetard({ impayeCentimes, saisieLe }: Pick<Emprunts, 'impayeCentimes' | 'saisieLe'>): string {
   const retard = `Vous devez ${montantExact(impayeCentimes)} d’échéances en retard. La somme sera prise dès que votre caisse le permet.`;
-  return saisieLe === null ? retard : `${retard} Sinon, la banque saisira une forêt le ${dateEnClair(saisieLe)}.`;
+  return saisieLe === null ? retard : `${retard} Sinon, la banque saisira un de vos biens le ${dateEnClair(saisieLe)}.`;
+}
+
+export function dateDuPaiement({ jour, jusquAu }: Finances['aVenir'][number]): string {
+  return jusquAu === null ? dateEnClair(jour) : `${dateEnClair(jour)} au ${dateEnClair(jusquAu)}`;
+}
+
+// Ce qui compose la valeur nette, caisse comprise.
+export function detailDeLaValeurNette({ tresorerieCentimes, patrimoine, scierie, boisAcheteCentimes, creancesCentimes, boisAPayerCentimes, emprunts: { prets, impayeCentimes } }: Finances): string {
+  const forets = patrimoine.reduce((s, f) => s + f.valeurDeMarcheCentimes, 0);
+  const dettes = prets.reduce((s, x) => s + x.restantDuCentimes, impayeCentimes + boisAPayerCentimes);
+  const parts: [number, (montant: string) => string][] = [
+    [scierie?.valeurComptableCentimes ?? 0, (m) => `${m} de scierie`],
+    [boisAcheteCentimes, (m) => `${m} de bois acheté`],
+    [creancesCentimes, (m) => `${m} de ventes à encaisser`],
+    [dettes, (m) => `moins ${m} de dettes`],
+  ];
+  return [`${montantExact(tresorerieCentimes)} en caisse`, `${montantExact(forets)} de forêts`, ...parts.flatMap(([m, phrase]) => (m === 0 ? [] : [phrase(montantExact(m))]))].join(', ');
 }
 
 export const phraseDuCarbone = ({ carboneTonnes }: Finances) => `${carboneTonnes.toLocaleString('fr-FR')} tonnes de CO₂`;

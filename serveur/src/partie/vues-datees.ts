@@ -4,6 +4,7 @@ import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-ass
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 
 export interface DateDuJoueur {
   annee: number;
@@ -45,18 +46,34 @@ export function daterLaForetAVendre(foret: ForetAVendre, dater: Dater): ForetAVe
   return { ...foret, depuis: dater(foret.depuis) };
 }
 
+export function daterLaScierieDuBassin(scierie: ScierieDuBassin, dater: Dater): ScierieDuBassin<DateDuJoueur> {
+  const { aVendre } = scierie;
+  return { ...scierie, aVendre: aVendre && { ...aVendre, negociation: aVendre.negociation && { ...aVendre.negociation, jour: dater(aVendre.negociation.jour) } } };
+}
+
+export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<DateDuJoueur> {
+  const { flux } = scierie;
+  return {
+    ...scierie,
+    acheteeLe: dater(scierie.acheteeLe),
+    flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
+    mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
+  };
+}
+
 export function daterLesFinances(vue: VueDesFinances, dater: Dater): VueDesFinances<DateDuJoueur> {
   return {
     ...vue,
     courbe: vue.courbe.map((c) => ({ ...c, jour: dater(c.jour) })),
     mois: vue.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
-    aVenir: vue.aVenir.map((a) => ({ ...a, jour: dater(a.jour) })),
+    aVenir: vue.aVenir.map((a) => ({ ...a, jour: dater(a.jour), jusquAu: a.jusquAu === null ? null : dater(a.jusquAu) })),
     emprunts: {
       ...vue.emprunts,
       saisieLe: vue.emprunts.saisieLe === null ? null : dater(vue.emprunts.saisieLe),
       prets: vue.emprunts.prets.map((x) => ({ ...x, signeLe: dater(x.signeLe), prochaineEcheance: { ...x.prochaineEcheance, jour: dater(x.prochaineEcheance.jour) } })),
     },
     patrimoine: vue.patrimoine.map((f) => ({ ...f, acheteeLe: dater(f.acheteeLe) })),
+    scierie: vue.scierie && { ...vue.scierie, acheteeLe: dater(vue.scierie.acheteeLe) },
   };
 }
 

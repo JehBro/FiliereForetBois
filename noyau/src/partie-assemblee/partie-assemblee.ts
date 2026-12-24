@@ -17,6 +17,8 @@ import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
 import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
+import { disponibleDuJoueur } from './commandes-de-foret';
+import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScierie } from './scierie-du-joueur';
 import { creerExploitation, type EtatDeLExploitation } from './chantiers';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
@@ -24,6 +26,7 @@ import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
 import { creerVueDesFinances } from './vue-des-finances';
+import { creerVueDesScieries } from './vue-des-scieries';
 import { creerVueDesParcelles } from './vue-des-parcelles';
 import { positionDansLAnnee } from '../temps/calendrier';
 import { delaiAvantPerte } from '../supply/delai-avant-perte';
@@ -65,12 +68,14 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
 
   const finances = creerVueDesFinances(monde, parametres);
   const prets = creerVerificationDesPrets(monde, parametres);
+  const refusDeScierie = creerVerificationDesScieries(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
     creerAleasDeLaPartie(parametres),
+    creerScierieDuJoueur(monde, parametres, refusDeScierie),
     creerForets(monde, parametres),
     creerBots(monde, parametres),
     reglementation,
@@ -100,11 +105,13 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     valeurNette: (etat: EtatPartie) => finances.valeurNette(<T>(module: string) => etat.modules[module] as T, etat.jourCourant),
     finances: (etat: EtatPartie) => finances.vueDesFinances(etat, parcelles.situationDuJoueur(etat).disponibleCentimes),
     refusDuPret: (etat: EtatPartie, commande: CommandeDePret) => prets.refus(commande, etat.jourCourant, <T>(module: string) => etat.modules[module] as T),
+    refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, <T>(module: string) => etat.modules[module] as T),
+    ...creerVueDesScieries(monde, parametres),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
-    // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.
+    // Ni import ni export de bois rond, hors le bois du vendeur d'une scierie.
     bilanMatiere(etat: EtatPartie): BilanMatiere {
       const stocks = etat.modules.stocks as EtatDesStocks;
       const exploitation = etat.modules.exploitation as EtatDeLExploitation;
@@ -115,7 +122,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
         entre: 0,
         enStock: stocks.lots.reduce((s, l) => s + l.volume, 0),
         consomme: consomme + exploitation.consommeParLIndustrie,
-        sorti: 0,
+        sorti: stocks.sorti,
         perdu: stocks.perdu,
       };
     },
