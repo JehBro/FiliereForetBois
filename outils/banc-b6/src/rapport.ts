@@ -94,7 +94,9 @@ function capaciteEtChiffreDAffaires({ seuils: { capaciteDeSciage: [min, max], ca
     const mesurees = mesures.flatMap((m) => m.chiffreDAffairesParM3[ligne] ?? []);
     return mesurees.length === 0 ? [] : [[NOM_DE_LA_LIGNE[ligne], nombre(moyenne(mesurees)), nombre(caParM3Scie[REPERE_DE_LA_LIGNE[ligne]])]];
   });
-  return `${verdict} : les scieries peuvent scier ${nombre(capaciteM3)} m³ de sciages par an, ${nombre(capaciteM3 / productionRapporteeM3)} fois la production de la région rapportée au bassin (${nombre(min)} à ${nombre(max)} attendus). Sciages importés sur toute la partie : ${nombre(moyenne(mesures.map((m) => m.importesM3)))} m³ en moyenne.
+  return `${verdict} : les scieries peuvent scier ${nombre(capaciteM3)} m³ de sciages par an, ${nombre(capaciteM3 / productionRapporteeM3)} fois la production de la région rapportée au bassin (${nombre(min)} à ${nombre(max)} attendus). Sciages importés sur toute la partie : ${nombre(moyenne(mesures.map((m) => m.importesM3)))} m³ en moyenne ; vendus hors du bassin : ${nombre(moyenne(mesures.map((m) => m.exportesM3)))} m³.
+
+Bois scié venu de l'extérieur : ${nombre(moyenne(mesures.map((m) => m.partVenueDeLExterieur)) * 100)} % (D-0321 P6, montré, pas jugé).
 
 Chiffre d'affaires par m³ de sciages la dernière année jugée, en euros (repère montré, pas jugé) :
 

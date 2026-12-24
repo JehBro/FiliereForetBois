@@ -58,7 +58,8 @@ export function valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null
   return Math.round((prixDAchat * (dureeAnnees - ageAnnees)) / dureeAnnees);
 }
 
-// D-0317 P5 : une vieille scierie qui gagne de l'argent vaut ce qu'elle rapporte.
+// D-0317 P5, D-0320 P5 : une vieille scierie qui gagne de l'argent vaut ce qu'elle rapporte, dès sa
+// première vraie année.
 export function prixDemandePourUneScierie(valeurComptableComplete: Centimes, dernieresMarges: Centimes[], anneesValeurRendement: number): Centimes {
   if (dernieresMarges.length === 0) return valeurComptableComplete;
   const moyenne = dernieresMarges.reduce((s, m) => s + m, 0) / dernieresMarges.length;
@@ -99,6 +100,10 @@ export function ageDeDepartDUneLigne(tranches: TrancheDAge[], tirageTranche: num
   const [, ageMin, ageMax] = choisie;
   return ageMin + (ageMax - ageMin) * tirageAge;
 }
+
+// D-0320 P8 : des bâtiments ne sont jamais plus jeunes que la ligne qu'ils abritent.
+export const ageDeDepartDuSite = (tranches: TrancheDAge[], tirageTranche: number, tirageAge: number, ageDeLaLigneAnnees: number): number =>
+  Math.max(ageDeLaLigneAnnees, ageDeDepartDUneLigne(tranches, tirageTranche, tirageAge));
 
 // D-0258 : le cheval n'est pas ici, son entretien est un montant fixe par an.
 export type CategorieEntretenue = Exclude<CategorieDActif, 'foret' | 'foncier' | 'cheval'>;

@@ -127,6 +127,9 @@ export function alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRap
   return rapport < min || rapport > max;
 }
 
+// D-0321 P6 : affichée, jamais jugée.
+export const partDuBoisVenuDeLExterieur = (scieVenuDehorsM3: number, scieM3: number): number => (scieM3 === 0 ? 0 : scieVenuDehorsM3 / scieM3);
+
 // D-0316 P4 : signale, ne règle rien.
 export function alerteFermeturesDeScieries(fermeturesDansLAnnee: number, scieriesDuParc: number, [min, max]: [number, number]): boolean {
   const part = fermeturesDansLAnnee / scieriesDuParc;

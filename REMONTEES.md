@@ -6,56 +6,52 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-39 : la vie des scieries est branchée ; valeurs à donner et lectures à confirmer
-Où : D-0317, D-0318, D-0319, D-0280, D-0277, `noyau/src/partie-assemblee/` (`sciage.ts`, `parc-des-scieries.ts`, `valeur-des-scieries.ts`, `marche-des-sciages.ts`, `bots.ts`, `monde.ts`), banc B6.
+### Remontée R-40 : les échanges avec l'extérieur sont branchés ; un seul bois en profite, et la grande ligne du joueur reste à décrire
+Où : D-0320, D-0321, D-0244 P8, `noyau/src/marche/exterieur.ts`, `noyau/src/partie-assemblee/` (`exterieur-du-bassin.ts`, `parc-des-scieries.ts`, `sciage.ts`, `bots.ts`, `marche-du-bois.ts`), banc B6.
 
-Constat, mesures : bots seuls, sept ans, 100 000 ha, une graine dans chacune des six régions.
-1. **Le sur-mesure décide de la survie des petites scieries.** Scieries fermées en sept ans, sur 47 au départ, selon `demande_sur_mesure_m3_100000ha` (m³ par an) :
+Constat, mesures : bots seuls, sept ans, 100 000 ha, deux graines dans chacune des six régions.
+1. **Les fermetures sont étalées, mais leur nombre dépend beaucoup du hasard.** Sur 46 scieries de départ : 14 fermées avec la première graine (4,3 % par an), 1 seule avec la seconde (0,3 %). En moyenne 2,3 % par an, sous le repère de 3 à 5 %. Aucune ne ferme avant la quatrième année, et elles ne tombent plus le même jour. Les tirages dépendent de la graine et du rang de la scierie : d'une région à l'autre, ce sont souvent les mêmes qui ferment, donc ces chiffres valent deux essais plutôt que douze.
+2. **Les scieries n'achètent dehors qu'un seul bois : le plus beau chêne.** La règle les laisse choisir l'essence et la qualité, et la qualité 1 du chêne pédonculé est de loin celle qui laisse le plus. Elle fait plus de 98 % des volumes achetés dehors ; le reste est un peu de hêtre.
+3. **Part du bois scié venue de l'extérieur** (repère affiché de D-0321 P6), première puis seconde graine : Auvergne-Rhône-Alpes 16 et 18 %, Bourgogne-Franche-Comté 17 et 25 %, Occitanie 7,5 et 7,5 %, Grand Est 3 et 6 %, Nouvelle-Aquitaine 3 et 2 %, Centre-Val de Loire 1 et 1 %.
+4. **Ce chêne enrichit les petites scieries.** Marge moyenne de la dernière année jugée, par petite scierie, en milliers d'euros :
 
-   | Volume | AURA (13) | BFC (9) | Grand Est (9) | N.-Aquitaine (7) | Occitanie (5) | Centre (4) | Par an |
-   |---|---|---|---|---|---|---|---|
-   | aucun | 11 | 1 | 0 | 4 | 4 | 1 | 6,4 % |
-   | 1 000 | 8 | 0 | 0 | 0 | 1 | 1 | 3,0 % |
-   | 2 500 | 1 | 0 | 1 | 1 | 0 | 0 | 0,9 % |
+   | | AURA, graine 1 | AURA, graine 2 | BFC, graine 1 | BFC, graine 2 |
+   |---|---|---|---|---|
+   | sans achat dehors | 293 | 138 | 421 | 374 |
+   | avec D-0321 | 825 | 766 | 986 | 1 639 |
+   | avec D-0321 et environ 33 € par m³ de frais en plus | 599 | 687 | non mesuré | 847 |
 
-   Le repère est de 3 à 5 % par an. Avec 1 000, la moyenne y entre tout juste, mais elle cache deux mondes : huit scieries sur treize ferment en Auvergne-Rhône-Alpes, presque aucune ailleurs. Une seconde graine, dans deux régions, donne sans sur-mesure 7 fermetures en Auvergne-Rhône-Alpes et 1 en Nouvelle-Aquitaine ; avec 2 500, 2 et 1.
-2. **Les fermetures tombent le même jour.** Toutes les scieries sont jugées pour la première fois après trois ans pleins : les huit fermetures d'Auvergne-Rhône-Alpes arrivent ensemble, au quatrième 1er janvier. Rien n'est ensuite rouvert.
-3. **Le prix des sciages ne s'emballe plus** : il reste sous 1,3 fois son départ, grâce aux importations. En Auvergne-Rhône-Alpes, après les fermetures, trois familles sur quatre y restent collées. À l'inverse, l'emballage baisse partout ailleurs, et la construction tombe à 0,43 en Occitanie.
-4. **`marge_cible` n'est pas un bon réglage.** La doubler donne 10 fermetures sur 13 en Auvergne-Rhône-Alpes et aucune en Nouvelle-Aquitaine. Mesure faite avant la correction du coût du stock de départ, à prendre comme un ordre de grandeur.
-5. **Capacité de sciage rapportée à la production de la région** (repère de 1 à 1,2) : 1,04 en Auvergne-Rhône-Alpes, 1,15 en Bourgogne-Franche-Comté, 1,03 dans le Grand Est, 1,09 en Occitanie. Deux régions sortent du repère : Nouvelle-Aquitaine à 0,96, et Centre-Val de Loire à 1,44, car les quatre scieries de D-0280, même toutes petites, dépassent déjà la limite de D-0318. J'ai gardé leur nombre. Aucune grande ligne ne tient dans un bassin.
-6. **Chiffre d'affaires par m³ scié**, repère affiché et non jugé : avec 1 000 m³ de sur-mesure, 484 € pour les lignes moyennes (repère 580) et 583 € pour les petites (repère 960).
-7. **Le prix d'une petite scierie à l'arrivée du joueur** dépend lui aussi du sur-mesure. Avec 200 000 € et un prêt de 60 %, le joueur ne peut pas dépasser environ 500 000 €. Petites scieries à sa portée :
-
-   | Volume | AURA (12) | BFC (7) | Grand Est (8) | N.-Aquitaine (6) | Occitanie (5) | Centre (4) |
-   |---|---|---|---|---|---|---|
-   | aucun | 12 | 7 | 8 | 4 | 5 | 1 |
-   | 1 000 | 12 | 4 | 1 | 1 | 3 | 0 |
-
-   La cause : au premier jour, le prix demandé vaut cinq fois la marge d'une seule année, la première, et le sur-mesure est partagé en parts égales entre peu de scieries.
-   Sans sur-mesure, une scierie accessible n'est pas pour autant viable : dans un essai au navigateur (Auvergne-Rhône-Alpes), la moins chère, achetée 40 000 €, a perdu entre 52 et 200 € par m³ de sciages chacun des huit premiers mois, salaires compris.
-8. **Bassin de 300 000 ha (D-0318 P2), Auvergne-Rhône-Alpes** : comparé à 100 000 ha, sur la même machine : construction du bassin en 16 minutes contre 4 (une seule fois, hors du jeu ; machine chargée par d'autres calculs) ; fichier du bassin complet de 64 Mo contre 22 une fois compressé ; 55 000 unités de forêt contre 19 000 ; une année de jeu calculée en 41,2 puis 65,3 s contre 7,3 puis 9,4 ; état de la partie de 26,6 Mo contre 9,1 ; mémoire de 3,7 Go contre 0,8. Il contient 39 scieries, dont 4 moyennes, et toujours aucune grande. Le calcul croît donc plus vite que la surface, et la raison d'agrandir, loger une grande ligne, n'est pas remplie dans cette région. Je n'ai mesuré ni le navigateur ni Cloudflare à cette taille.
-
-Valeurs à donner :
-9. `demande_sur_mesure_m3_100000ha` : aujourd'hui sans valeur, donc le sur-mesure n'est pas vendu dans le jeu.
-10. `age_site_scierie_ans`, loi demandée par D-0317 P5. Proposition, sans source : petite, une moitié entre 20 et 40 ans et une moitié entre 40 et 80 ; moyenne, entre 15 et 45 ; grande, entre 5 et 30 ; jamais plus jeune que sa ligne. D'ici là, le site a l'âge de sa première ligne.
-11. `surface_forestiere_region_ha` (S-0341), nécessaire à D-0318, manque au fichier de paramètres. Je l'ai mise dans `parametres/complements.json` ; à faire entrer dans le registre, l'outil refusera alors le doublon.
+   En Auvergne-Rhône-Alpes, les achats dehors font aussi passer les fermetures de 7 à 5 et de 1 à 0.
+5. **Le prix extérieur est un prix de bois sur pied.** D-0244 P8 le fixe au prix de référence, qui ne compte ni l'abattage ni le débardage. Une scierie qui achète dehors ne paie donc que le bois et le transport, alors qu'elle paie aussi ces travaux dans le bassin. La dernière ligne du tableau montre l'effet approché de travaux payés en plus (simulés par un trajet plus long).
+6. **La grande ligne extérieure ne sert presque jamais.** Seconde graine, six régions, sept ans : une trentaine de petits lots repris, une centaine de m³ à scier sur plus de 500 000 vendus. Le vendeur refuse un prix trop bas, et un prix extérieur diminué de 300 km de transport l'est presque toujours.
+7. **Les sciages partent, mais rien ne s'emballe** : relevés en fin d'année, les prix restent entre 0,87 et 1,3 fois leur départ. Avec la vente dehors, l'emballage et la construction ne s'effondrent plus (la construction tombait à 0,43 en Occitanie avant ces règles).
+8. **Le prix demandé saute à la première date anniversaire.** Au premier jour, une petite scierie vaut au plus son prix neuf, à la portée du joueur partout. Mais dès que sa première année réelle est close, son prix passe à cinq fois cette marge. Dans un essai au navigateur (Auvergne-Rhône-Alpes, jour 479, quatre mois après l'arrivée), les petites scieries se partagent en deux groupes : quatre entre 2,5 et 4 millions d'euros, huit autour de 40 000 à 100 000 €. Dans un autre essai, au jour 636, onze petites scieries sur douze dépassent 850 000 €. Un joueur qui n'achète pas dans sa première année de jeu, soit une journée réelle, ne trouve donc presque plus de scierie à sa portée. Une seule bonne année, gonflée par le chêne du dehors, suffit à fixer ce prix.
 
 Lectures faites pour avancer, à confirmer :
-12. `cout_transformation_m3` contient déjà les salaires. Ceux des permanents en sont retirés et payés chaque mois, même à l'arrêt ; le saisonnier reste compté au m³ ;
-13. le stock comparé à la cible est le bois coupé, au bord de route et au parc. Au-dessus de la cible, les achats du mois sont plafonnés, et seules les coupes intactes au-delà de la prévision révisée sont remises en vente. Dans les mesures, les reventes sont rares, quelques-unes en sept ans : les chantiers partent trop vite ;
-14. pas de jugement avant trois ans pleins ; remplacer une ligne coûte la part « lignes » du prix neuf ;
-15. la hausse de cadence vaut pour toutes les scieries, celle du joueur comprise ;
-16. le sur-mesure est partagé en parts égales entre les petites et moyennes scieries ouvertes ;
-17. le vendeur descend jusqu'au prix demandé divisé par (1 + son écart d'espoir). La marge moyenne porte sur les années connues quand il y en a moins de trois ;
-18. le bois présent au premier jour est compté à son prix de référence, travaux compris. Sans cela, la première année paraissait trop belle ;
-19. la grande ligne restée hors du bassin n'achète pas encore de bois : aucun volume n'est donné, et les négociants ne sont pas branchés.
+9. **la « marge de départ »** (D-0320 P2) n'est pas définie. J'ai pris ce que la scierie a gagné dans l'année des bots seuls, avant l'arrivée du joueur. Une estimation aux prix du premier jour donnait des marges deux à trois fois trop belles ;
+10. l'« anniversaire » est celui de la mise en service de la ligne. Le morceau d'année qui précède le premier anniversaire n'est pas jugé. Le départ d'un dirigeant se tire le même jour ;
+11. une scierie n'achète dehors que si son stock passe sous le seuil qui la fait déjà acheter dans le bassin, après avoir cherché dans le bassin, et sans dépasser le prix qu'elle accepterait ici ;
+12. le bois du dehors arrive le jour même au parc, par camions pleins. Il se paie au délai du bois rond ;
+13. **avec une consigne d'achat, la scierie du joueur n'achète pas dehors** : la consigne vise des bois sur pied du bassin. Sans consigne, elle suit la règle des bots ;
+14. la grande ligne extérieure ne reprend que les lots dont tout le bois à scier est résineux, et le vendeur garde son prix de retrait ;
+15. une scierie vend ses sciages dehors dès que le prix du bassin passe sous 0,9 fois le prix de départ ; ces volumes ne pèsent plus sur le prix local ;
+16. `ecart_marges_passees` (0,5) est provisoire au registre.
 
-Ce qui est bloqué : le débouché sur mesure (D-0319 P1), l'âge des bâtiments, le client extérieur de D-0318. Aucun écran.
+À décrire avant de construire **la grande ligne du joueur** (D-0321 P5). Seule la condition est écrite (aucune autre dans le bassin, hors limite de capacité). Manquent :
+17. où elle se pose (zone d'activité, terrain du joueur, site d'une scierie fermée), et si le site s'achète à part ;
+18. combien de temps durent les travaux, et ce qui se paie quand ;
+19. si le joueur peut la posséder en plus d'une petite scierie : aujourd'hui, il n'en possède qu'une ;
+20. si la règle qui réserve les résineux à la grande ligne vaut aussi pour lui, dans une région surtout feuillue.
 
-Options vues. Point 1 : a) 1 000 m³ ; b) 2 500, petites scieries sûres mais chères ; c) rien, avec des fermetures au-dessus du repère. Point 2 : d) tirer pour chaque scierie des marges passées au départ, pour étaler les jugements ; e) laisser tel quel. Point 5 : f) garder le nombre de scieries de D-0280 ; g) garder la limite de capacité, et enlever des scieries en Centre-Val de Loire. Point 7 : h) partager le sur-mesure selon la taille ; i) juger le prix de départ sur la seule valeur comptable, faute de trois ans de marges ; j) garder.
-Recommandation du développeur : a, d, f et i, non décidée. Le point i rend une petite scierie accessible partout au premier jour, sans toucher aux parties déjà avancées.
+Ce qui est bloqué : l'installation d'une grande ligne par le joueur. Le reste est construit et suit la lettre de D-0321.
+
+Options vues. Points 2 à 4 : a) acheter dehors le mélange d'essences et de qualités du bassin, comme un vrai lot ; b) garder le libre choix, mais plafonner la qualité 1 à sa part dans la forêt ; c) laisser tel quel, et accepter des petites scieries très riches là où le bois manque. Point 5 : d) ajouter au prix extérieur les travaux moyens du bassin ; e) garder. Point 6 : f) laisser cet acheteur, presque inutile ; g) raccourcir sa distance, en faisant de lui une ligne voisine du bassin. Point 8 : i) n'appliquer la valeur de rendement qu'après trois années réelles, comme le jugement de fin de vie ; j) garder dès la première. Point 1 : h) attendre l'effet de a et d avant de toucher aux fermetures.
+Recommandation du développeur : a, d, g, h et i, non décidée. Le point a compte le plus : il rend les achats dehors utiles pour tenir, pas pour s'enrichir.
 
 ## Closes
+
+### Remontée R-39 : la vie des scieries est branchée ; valeurs à donner et lectures à confirmer
+Close le 2026-12-24 par D-0320 et D-0321 (sur-mesure à 4 % de la production de la région, trois années passées tirées au départ, jugement à la date de chaque scierie, trois scieries en Centre-Val de Loire, prix de départ à la valeur comptable, bassin gardé à 100 000 ha, âge des sites, échanges avec un extérieur ; lectures 12 à 19 gardées), construites dans `noyau/src/bots/`, `noyau/src/economie/`, `noyau/src/marche/exterieur.ts` et `noyau/src/partie-assemblee/`. `parametres/complements.json` est supprimé : la surface forestière des régions est au fichier du registre. Mesures et lectures restantes dans R-40.
 
 ### Remontée R-38 : les scieries ferment en chaîne, et une vieille scierie ne coûte rien
 Close le 2026-12-24 par D-0317, D-0318 et D-0319 (fin de vie jugée sur trois ans, sciages importés, cadence qui suit les prix, achats ralentis et coupes revendues quand le stock monte, valeur des lignes, des bâtiments et du terrain, taille des scieries calée sur la production de la région, salariés par ligne, sur-mesure local ; lectures 6 à 10 gardées), construites dans `noyau/src/bots/`, `noyau/src/economie/`, `noyau/src/marche/` et `noyau/src/partie-assemblee/`. Mesures, valeurs à donner et lectures restantes dans R-39. La diversification des scieries (D-0319 P3) reste pour après janvier.

@@ -7,6 +7,7 @@ import type { EtatDesEmprunts } from '../../../noyau/src/partie-assemblee/emprun
 import type { EtatDeLaScierieDuJoueur, EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { lireCommandeDeScierie, type CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
+import type { EtatDesBots } from '../../../noyau/src/partie-assemblee/bots';
 import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
 import type { EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
@@ -75,18 +76,19 @@ describe('acheter une petite scierie (D-0256)', () => {
     expect(partie.refusDeScierie(arrivee, { ...demande, scierie: 99 })).toBe('scierie_inconnue');
   });
 
-  it('le prix demandé : lignes, bâtiments et terrain, ou cinq ans de marge si c\'est plus (D-0317 P5)', () => {
+  it('le prix demandé le premier jour : lignes, bâtiments et terrain, rien de plus (D-0320 P5)', () => {
     const [jeune, vieille] = partie.scieriesDuBassin(arrivee);
     const neuf = 40_000_000;
     expect(jeune.ageDeLaLigneAnnees).toBeLessThan(10);
-    // Le site a l'âge de sa première ligne (R-39).
-    const attendue = (age: number) => neuf * (0.6 * Math.max(0, 1 - age / 10) + 0.3 * Math.max(0, 1 - age / 30) + 0.1);
-    const { annees } = arrivee.modules.scierie as EtatDesScieries;
+    const attendue = (age: number, ageDuSite: number) => neuf * (0.6 * Math.max(0, 1 - age / 10) + 0.3 * Math.max(0, 1 - ageDuSite / 30) + 0.1);
+    const { sitesBatisLe } = arrivee.modules.parc_des_scieries as EtatDuParc;
     for (const { rang, ageDeLaLigneAnnees, aVendre } of [jeune, vieille]) {
       const { valeurComptableCentimes: comptable, prixDemandeCentimes: prix } = aVendre!;
-      expect(Math.abs(comptable - attendue(ageDeLaLigneAnnees))).toBeLessThanOrEqual(1);
-      expect(annees[rang]).toHaveLength(1);
-      expect(Math.abs(prix - Math.max(comptable, annees[rang][0].marge * 5))).toBeLessThanOrEqual(100);
+      const ageDuSite = (ARRIVEE - sitesBatisLe[rang]) / 365;
+      expect(ageDuSite).toBeGreaterThanOrEqual(ageDeLaLigneAnnees);
+      expect(Math.abs(comptable - attendue(ageDeLaLigneAnnees, ageDuSite))).toBeLessThanOrEqual(1);
+      expect(prix - comptable).toBeGreaterThanOrEqual(0);
+      expect(prix - comptable).toBeLessThanOrEqual(100);
     }
     expect(vieille.ageDeLaLigneAnnees).toBeGreaterThan(10);
     expect(vieille.capaciteM3ParJour).toBeLessThan(jeune.capaciteM3ParJour);
@@ -284,12 +286,24 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
   it('avec bien trop de bois, une scierie revend des coupes intactes, et le chantier change de main', () => {
     // Une scierie riche achète des coupes en séance, reçoit tout le bois du bassin, coupé ou en
     // chantier, et ne vise presque plus de stock.
-    const riche = attendre(enCaisse(arrivee, 2_000_000_000, 'scierie-1'), 1);
+    let riche = attendre(enCaisse(arrivee, 2_000_000_000, 'scierie-1'), 1);
+    const aScier = (e: EtatDeLExploitation) => e.bois.filter((b) => b.composants.some((c) => c.usage === 'sciage')).length;
+    let chantiers = riche.modules.exploitation as EtatDeLExploitation;
+    for (let jour = 0; jour < 89; jour++) {
+      riche = attendre(riche, 1);
+      const duJour = riche.modules.exploitation as EtatDeLExploitation;
+      if (aScier(duJour) > aScier(chantiers)) chantiers = duJour;
+    }
+    // Elle trie ses coupes le premier du mois : le jour le plus chargé attend cette date, comme si
+    // aucune équipe n'y était encore passée.
     const stocks = riche.modules.stocks as EtatDesStocks;
-    const chantiers = riche.modules.exploitation as EtatDeLExploitation;
-    const exploitation = { ...chantiers, bois: chantiers.bois.map((b) => ({ ...b, acheteur: 'scierie-1' })) };
+    const exploitation = {
+      ...(riche.modules.exploitation as EtatDeLExploitation),
+      bois: chantiers.bois.map(({ entame: _, ...b }) => ({ ...b, acheteur: 'scierie-1' })),
+      chantiers: { ...chantiers.chantiers, chantiers: chantiers.chantiers.chantiers.map(({ equipe: _, ...c }) => c) },
+    };
     const pleine = { ...riche, modules: { ...riche.modules, exploitation, stocks: { ...stocks, lots: stocks.lots.map((l) => ({ ...l, proprietaire: 'scierie-1' })) } } };
-    const { etat: proposee } = jouer({ jours_stock_cible: { scierie: 0.5 } }, 40, pleine);
+    const { etat: proposee } = jouer({ jours_stock_cible: { scierie: 0.5 } }, 1, pleine);
     const marche = proposee.modules.marche as EtatDuMarche;
     const reventes = marche.lots.filter((l) => l.revente !== undefined);
     expect(reventes.length).toBeGreaterThan(0);
@@ -299,7 +313,7 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
 
     // Annoncées tout en bois de sciage et sans frais de travaux, face à une autre scierie riche, les
     // coupes trouvent preneur.
-    const tentante = (l: EtatDuMarche['lots'][number]) => ({ ...l, exploitationM3: 0, composants: l.composants.map((c) => ({ ...c, usage: 'sciage' as const })) });
+    const tentante = (l: EtatDuMarche['lots'][number]) => ({ ...l, exploitationM3: 0, composants: l.composants.map((c) => (partie.monde().essences[c.essence].scie === undefined ? c : { ...c, usage: 'sciage' as const })) });
     const facile = { ...proposee, modules: { ...proposee.modules, marche: { ...marche, lots: marche.lots.map((l) => (l.revente === undefined ? l : tentante(l))) } } };
     const { etat } = jouer({}, 60, enCaisse(facile, 2_000_000_000, 'scierie-2'));
     const vendues = (etat.modules.marche as EtatDuMarche).ventes.filter((v) => v.vendeur === 'scierie-1');
@@ -308,15 +322,39 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
     aucunBoisPerdu(etat);
   }, 60_000);
 
-  it('le sur-mesure local rapporte plus, et reste fermé tant que son volume n\'est pas donné', () => {
-    const ventesDe = (demande: number | null) => {
-      const { essai, etat } = jouer({ demande_sur_mesure_m3_100000ha: demande }, ARRIVEE);
+  it('le sur-mesure local rapporte plus (D-0320 P1)', () => {
+    const ventesDe = (part: number) => {
+      const { essai, etat } = jouer({ part_sur_mesure_production: part }, 2 * ARRIVEE);
       equilibre(essai, etat);
       const annees = Object.values((etat.modules.scierie as EtatDesScieries).annees).flat();
       return annees.reduce((s, a) => s + a.chiffreDAffaires, 0) / annees.reduce((s, a) => s + a.sciagesM3, 0);
     };
-    expect(PARAMETRES_DU_JEU.valeurs.demande_sur_mesure_m3_100000ha).toBeNull();
-    expect(ventesDe(4_000)).toBeGreaterThan(ventesDe(null) * 1.1);
+    expect(ventesDe(0.3)).toBeGreaterThan(ventesDe(0) * 1.1);
+  }, 60_000);
+
+  it('des marges passées tirées au premier jour du joueur ; chaque année se ferme à la date de la scierie (D-0320 P2)', () => {
+    const { margesPassees, lignes } = attendre(arrivee, 1).modules.parc_des_scieries as EtatDuParc;
+    expect((arrivee.modules.parc_des_scieries as EtatDuParc).margesPassees).toBeNull();
+    expect(margesPassees!.every((annees) => annees.length === 3)).toBe(true);
+    const joursRestants = lignes.map(({ enServiceLe }) => (((enServiceLe % 365) + 365) % 365));
+    const milieu = Math.floor((Math.min(...joursRestants) + Math.max(...joursRestants)) / 2);
+    const { annees } = attendre(arrivee, milieu).modules.scierie as EtatDesScieries;
+    joursRestants.forEach((jour, rang) => expect(annees[rang] ?? []).toHaveLength(jour <= milieu ? 1 : 0));
+  }, 60_000);
+
+  it('à court de bois, une scierie en fait venir de l\'extérieur, dans la limite de l\'année (D-0321 P2)', () => {
+    const { essai, etat } = jouer({}, ARRIVEE - 1);
+    equilibre(essai, etat);
+    const achete = Object.entries((etat.modules.bots as EtatDesBots).acheteDehorsM3);
+    expect(achete.length).toBeGreaterThan(0);
+    for (const [id, volume] of achete) {
+      const { consommationJour } = essai.monde().scieries.find((s) => s.id === id)!;
+      expect(volume).toBeLessThanOrEqual((consommationJour / 10_000) * 365 * 0.5);
+    }
+    expect((etat.modules.scierie as EtatDesScieries).dontVenuDehors).toBeGreaterThan(0);
+
+    const { essai: ferme, etat: enIle } = jouer({ part_max_appro_exterieur: 0 }, ARRIVEE - 1);
+    expect(ferme.bilanMatiere(enIle).entre).toBe(0);
   }, 60_000);
 
   it('aucun prix de sciages au-dessus des importations, et une cadence qui suit les prix', () => {

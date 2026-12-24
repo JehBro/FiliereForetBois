@@ -113,7 +113,6 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
-    // Ni import ni export de bois rond, hors le bois du vendeur d'une scierie.
     bilanMatiere(etat: EtatPartie): BilanMatiere {
       const stocks = etat.modules.stocks as EtatDesStocks;
       const exploitation = etat.modules.exploitation as EtatDeLExploitation;
@@ -121,7 +120,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
       return {
         stockInitial: stocks.stockInitial,
         abattu: exploitation.abattu,
-        entre: 0,
+        entre: stocks.entre,
         enStock: stocks.lots.reduce((s, l) => s + l.volume, 0),
         consomme: consomme + exploitation.consommeParLIndustrie,
         sorti: stocks.sorti,

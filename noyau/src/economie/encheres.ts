@@ -20,6 +20,9 @@ export interface VenteAuxEncheres {
 // D-0317 P6 : les bots n'investissent pas encore dans les scieries.
 export const peutEnchererSurUneScierie = (qui: 'joueur' | 'bot'): boolean => qui === 'joueur';
 
+// D-0321 P5 : la limite de capacité du bassin ne vaut que pour les scieries du premier jour.
+export const joueurPeutInstallerUneGrandeLigne = (dejaUneDansLeBassin: boolean): boolean => !dejaUneDansLeBassin;
+
 // D-0234 A3 : reprend une scierie dont personne n'a voulu.
 const ACHETEUR_D_OCCASION = 'acheteur_d_occasion';
 

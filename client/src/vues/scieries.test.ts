@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
-import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDesAchats, moisDeProduction, phraseDeLaReponse, phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuGoulot, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
+import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDesAchats, moisDeProduction, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuGoulot, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
 
 const espacesSimples = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 const date = (mois: number) => ({ annee: 1, mois, jourDuMois: 3 });
@@ -20,7 +20,7 @@ const SCIERIE: MaScierie = {
     { mois: date(6), scieM3: 0, sciagesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
     { mois: date(5), scieM3: 400, sciagesM3: 200, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
   ],
-  achats: { lignes: null, boisAPayerCentimes: 0 },
+  achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
 };
 
 describe('l\'écran de la scierie (V4, D-0271)', () => {
@@ -50,7 +50,9 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
 
   it('sans consigne la scierie achète seule ; avec, l\'écran dit ce qu\'il reste à acheter', () => {
     expect(phraseDesAchats(SCIERIE)).toContain('achète seule');
-    const reglee = { ...SCIERIE, achats: { boisAPayerCentimes: 0, lignes: [{ essence: 'pin_maritime', classe: '30', volumeM3ParSemaine: 40, prixMaximalCentimesM3: 9_000, resteM3: -5 }] } };
+    const reglee = { ...SCIERIE, achats: { ...SCIERIE.achats, lignes: [{ essence: 'pin_maritime', classe: '30', volumeM3ParSemaine: 40, prixMaximalCentimesM3: 9_000, resteM3: -5 }] } };
+    expect(espacesSimples(phraseDuBoisDuDehors(SCIERIE))).toContain('de l’extérieur, transport compris dans le prix. Depuis le 1er janvier : 120 m³, sur 4 000 m³ au plus');
+    expect(phraseDuBoisDuDehors(reglee)).toContain('que dans le bassin');
     expect(lignesDesAchats(reglee)[0].slice(1).map(espacesSimples)).toEqual(['30 cm', '40 m³', '90 €', '0 m³']);
   });
 

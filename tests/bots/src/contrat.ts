@@ -979,6 +979,8 @@ export interface ModuleDepartDuBassin {
   capaciteDeSciageMaxDuBassin(productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number, marge: number): number;
   /** D-0318 P1 : une grande ligne n'est placée dans le bassin que si elle tient dans cette capacité ; sinon elle reste client extérieur. */
   grandeLigneDansLeBassin(capaciteDejaPlaceeM3: number, capaciteDeLaGrandeLigneM3: number, capaciteMaxM3: number): boolean;
+  /** D-0320 P4 : si même les plus petites lignes dépassent la capacité de D-0318, le nombre de scieries de D-0280 est arrondi à l'entier inférieur. */
+  nombreDeScieriesDuBassin(nombreD0280: number, capaciteMaxM3: number, capaciteDUnePetiteLigneM3: number): number;
 }
 
 /** Acheteurs d'industrie et d'énergie, prix extérieur du négociant (D-0290 P1, P2). [CONTRAT PROPOSÉ] forme. */
@@ -1075,6 +1077,8 @@ export interface ModuleBancB6 {
   alerteFermeturesDeScieries(fermeturesDansLAnnee: number, scieriesDuParc: number, repere: [number, number]): boolean;
   /** D-0318 P3 : repère `repere_capacite_sciage_bassin` [1 ; 1,2] × production réelle rapportée au bassin : alerte hors de la fourchette. */
   alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRapporteeM3: number, repere: [number, number]): boolean;
+  /** D-0321 P6 : repère affiché, non jugé : part du bois scié dans le bassin venue de l'extérieur. */
+  partDuBoisVenuDeLExterieur(volumeScieVenuDehorsM3: number, volumeScieTotalM3: number): number;
 }
 
 /** Disparition des petites scieries bots (D-0316 P3, P4). */
@@ -1117,4 +1121,11 @@ export interface ModuleVieDesScieriesBots {
    * `part_saisonniere_petite` (0,3) des salariés d'une petite ruban sont saisonniers. null tant que la valeur manque.
    */
   salariesDUneLigne(ligne: LigneDeScierie, salaries: Record<LigneDeScierie, number | null>, partSaisonnierePetite: number): { permanents: number; saisonniers: number } | null;
+  /**
+   * D-0320 P2 : trois ans de marges passées tirées autour de la marge de départ, de la plus ancienne à la plus récente.
+   * D-0320 (précision) : chaque marge = marge de départ + (tirage − 0,5) × 2 × `ecart_marges_passees` (0,5, provisoire) × |marge de départ|.
+   */
+  margesPasseesDeDepart(margeDeDepart: Centimes, tirages: [number, number, number], ecart: number): Centimes[];
+  /** D-0320 P2 : chaque scierie est jugée (fin de vie, départ du dirigeant) à sa propre date anniversaire. */
+  estJourDeJugement(anniversaire: { mois: number; jour: number }, date: { mois: number; jour: number }): boolean;
 }

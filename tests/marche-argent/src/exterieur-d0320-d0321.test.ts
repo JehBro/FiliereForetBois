@@ -1,0 +1,63 @@
+/** Sur-mesure, âge des sites, prix de départ, échanges avec l'extérieur (D-0320, D-0321). Paramètres 2026-12-24.49. */
+import { describe, expect, it } from 'vitest';
+import { Actifs, Economie, Marche } from './branchement';
+import { euros } from './fixtures';
+
+describe('Volume du sur-mesure [D-0320 P1]', () => {
+  it('4 % de la production rapportée au bassin : 79 000 m³ → 3 160 m³', () => {
+    expect(Marche.volumeSurMesureDuBassin(79_000, 0.04)).toBeCloseTo(3_160, 6);
+  });
+});
+
+describe('Âge du site d’une scierie [D-0320 P8]', () => {
+  it('grande : entre 5 et 30 ans', () => {
+    expect(Actifs.ageDeDepartDuSite([[1, 5, 30]], 0.2, 0.4, 3)).toBeCloseTo(15, 9);
+  });
+
+  it('jamais plus jeune que sa ligne', () => {
+    expect(Actifs.ageDeDepartDuSite([[1, 5, 30]], 0.2, 0, 12)).toBe(12);
+  });
+});
+
+describe('Prix de départ d’une scierie [D-0320 P5]', () => {
+  it('sans marges réelles, la valeur comptable seule', () => {
+    expect(Actifs.prixDemandePourUneScierie(euros(300_000), [], 5)).toBe(euros(300_000));
+  });
+});
+
+describe('Bois rond acheté à l’extérieur [D-0321 P2]', () => {
+  it('prix extérieur + transport', () => {
+    expect(Marche.prixDAchatALExterieur(euros(70), euros(15))).toBe(euros(85));
+  });
+
+  it('au plus la moitié de la capacité dans l’année', () => {
+    expect(Marche.volumeAchetableALExterieur(10_000, 0, 0.5)).toBe(5_000);
+    expect(Marche.volumeAchetableALExterieur(10_000, 4_000, 0.5)).toBe(1_000);
+    expect(Marche.volumeAchetableALExterieur(10_000, 6_000, 0.5)).toBe(0);
+  });
+});
+
+describe('Sciages vendus à l’extérieur [D-0321 P3]', () => {
+  it('prix de départ × 0,9', () => {
+    expect(Marche.prixDeVenteDesSciagesALExterieur(euros(300), 0.9)).toBe(euros(270));
+  });
+});
+
+describe('Grande ligne extérieure, acheteur de dernier recours [D-0321 P4]', () => {
+  it('rachète un lot de résineux sciable invendu au prix extérieur moins le transport', () => {
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: true, invendu: true }, euros(70), euros(15))).toBe(euros(55));
+  });
+
+  it('ni feuillus, ni bois non sciable, ni lot encore en vente', () => {
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: false, sciable: true, invendu: true }, euros(70), euros(15))).toBeNull();
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: false, invendu: true }, euros(70), euros(15))).toBeNull();
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: true, invendu: false }, euros(70), euros(15))).toBeNull();
+  });
+});
+
+describe('Grande ligne du joueur [D-0321 P5]', () => {
+  it('possible s’il n’y en a pas déjà une dans le bassin', () => {
+    expect(Economie.joueurPeutInstallerUneGrandeLigne(false)).toBe(true);
+    expect(Economie.joueurPeutInstallerUneGrandeLigne(true)).toBe(false);
+  });
+});

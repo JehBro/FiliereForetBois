@@ -5,6 +5,9 @@ import { parametresAVarier, type LigneDuCatalogue } from '../../../noyau/src/ban
 import type { Parametres } from '../../../noyau/src/parametres';
 import { estUneTable, type ParametreAVarier } from './serie';
 
+// D-0320 P3 : gardée à sa valeur, ce n'est plus un réglage. Le catalogue la liste encore.
+const HORS_DES_REGLAGES = new Set(['marge_cible']);
+
 const nombreOuNull = (texte: string) => (texte === '' || Number.isNaN(Number(texte)) ? null : Number(texte));
 
 // Séparé par des points-virgules ; un champ entre guillemets peut en contenir.
@@ -21,7 +24,7 @@ export function lireLeCatalogue(csv: string): LigneDuCatalogue[] {
 }
 
 export function parametresNumeriques(catalogue: LigneDuCatalogue[], { valeurs }: Parametres, lus: ReadonlySet<string>) {
-  const aRegler = parametresAVarier(catalogue).filter((nom) => nom in valeurs);
+  const aRegler = parametresAVarier(catalogue).filter((nom) => nom in valeurs && !HORS_DES_REGLAGES.has(nom));
   const jamaisLus = aRegler.filter((nom) => !lus.has(nom));
   const essayes = aRegler.flatMap((nom): ParametreAVarier[] => {
     const valeur = valeurs[nom];

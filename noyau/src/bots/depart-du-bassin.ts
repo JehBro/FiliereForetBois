@@ -13,9 +13,12 @@ export const capaciteDeSciageMaxDuBassin = (productionRegionaleM3: number, surfa
 export const grandeLigneDansLeBassin = (capaciteDejaPlaceeM3: number, capaciteDeLaGrandeLigneM3: number, capaciteMaxM3: number): boolean =>
   capaciteDejaPlaceeM3 + capaciteDeLaGrandeLigneM3 <= capaciteMaxM3;
 
+// D-0320 P4 : pas plus de scieries que la capacité n'en porte, même toutes petites.
+export const nombreDeScieriesDuBassin = (nombrePrevu: number, capaciteMaxM3: number, capaciteDUnePetiteLigneM3: number): number =>
+  Math.min(nombrePrevu, Math.floor(capaciteMaxM3 / capaciteDUnePetiteLigneM3));
+
 // D-0318 P1 : le nombre de scieries est donné ; beaucoup de petites lignes, et de plus grosses tant
-// qu'elles tiennent dans la capacité. Quand les seules petites la dépassent déjà, elles restent
-// toutes (R-39).
+// qu'elles tiennent dans la capacité.
 export function taillesDesScieries(nombre: number, capaciteMaxM3: number, capaciteParTaille: Record<TailleDeScierie, number>, grandesAuPlus: number): TailleDeScierie[] {
   const { grande, moyenne, petite } = capaciteParTaille;
   const tailles: TailleDeScierie[] = Array.from({ length: nombre }, () => 'petite');

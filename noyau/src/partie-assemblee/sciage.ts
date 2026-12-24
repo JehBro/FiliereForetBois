@@ -8,13 +8,13 @@ import { appliquerTaux, type Centimes } from '../argent/argent';
 import { hausseDeCadence } from '../bots/vie-des-scieries';
 import { ecartEnCloche } from '../calcul/cloche';
 import { versM3, type Volume } from '../foret/grandeurs';
-import { prixSurMesure, volumeSurMesureVendu, type PrimesSurMesure } from '../marche/prix-des-produits';
+import { prixSurMesure, volumeSurMesureDuBassin, volumeSurMesureVendu, type PrimesSurMesure } from '../marche/prix-des-produits';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
-import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
-import { estPremierJourDeLAnnee, estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
-import { exploitantDe, scieriesOuvertes, type AnneeDeScierie, type MoisDeSciage } from './exploitants';
-import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, prixDuSciageM3, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
+import { estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
+import { aAccesAuSurMesure, estSonAnniversaire, exploitantDe, scieriesOuvertes, type AnneeDeScierie, type MoisDeSciage } from './exploitants';
+import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
 import type { Monde, Scierie } from './monde';
 import { EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -34,13 +34,17 @@ export interface EtatDesPlans {
 
 export interface EtatDesScieries {
   consomme: Volume; // bois rond scié depuis le début de la partie
+  dontVenuDehors: Volume; // acheté hors du bassin (D-0321 P6)
   sciages: EtatDesSciages;
   // La scierie du joueur : son dernier jour de sciage et ses derniers mois, du plus ancien au plus récent.
   duJoueur: { dernierJour: JourDeSciage | null; mois: MoisDeSciage[] };
   // Par rang de scierie, les dernières années finies, de la plus ancienne à la plus récente.
   annees: Record<number, AnneeDeScierie[]>;
-  // Par rang de scierie, depuis le 1er janvier.
+  // Par rang de scierie, depuis son dernier anniversaire.
   deLAnnee: Record<number, AnneeEnCours>;
+  // Par rang de scierie, ce que l'année des bots seuls a laissé avant charges fixes : ses années
+  // d'avant la partie sont tirées autour (D-0320 P2).
+  margeDeLaPremiereAnnee: Record<number, Centimes>;
   // Par rang de scierie, ce que valent les sciages du mois : à leur prix, et au prix de départ.
   ventesDuMois: Record<number, { auPrix: number; auDepart: number }>;
   // Par rang de scierie, ce qu'elle scie en plus ce mois-ci parce que ses prix ont monté (D-0317 P2 b).
@@ -99,15 +103,16 @@ type BilanDuSciage = Omit<MoisDeSciage, 'mois'> & { connexesM3: number };
 
 interface Sciage {
   scie: Volume;
+  venuDehors: Volume;
   annee: AnneeEnCours;
   auPrix: number;
   auDepart: number;
   produitCeMois: ParFamille;
+  exportes: ParFamille;
   bilan: BilanDuSciage;
 }
 
 const RIEN_SCIE: AnneeEnCours = { marge: 0, chiffreDAffaires: 0, sciagesM3: 0 };
-const aAccesAuSurMesure = ({ ligne }: Scierie) => ligne !== 'grande_canter';
 
 const MOIS_GARDES = 12; // constante : technique, un an de coûts de revient
 
@@ -128,20 +133,19 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const anneesDeJugement = lireNombre(p, 'annees_jugement_fin_de_vie');
   const hausseMax = lireNombre(p, 'hausse_cadence_max');
   const primes = lireTable(p, 'prime_sur_mesure') as unknown as PrimesSurMesure;
-  // Pas de valeur au registre : aucune vente sur mesure tant qu'elle manque (R-39).
-  const demandeSurMesure = lireValeur(p, 'demande_sur_mesure_m3_100000ha') as number | null;
+  const partSurMesure = lireNombre(p, 'part_sur_mesure_production');
 
   // Les commandes sur mesure d'un jour ouvré, en m³ de sciages, pour tout le bassin.
   function surMesureDuJour(): number {
-    if (demandeSurMesure === null) return 0;
-    const parAn = (demandeSurMesure * monde().surfaceHa) / lireNombre(p, 'surface_forestiere_bassin_ha');
+    const parAn = volumeSurMesureDuBassin(monde().productionDeSciagesRapporteeM3, partSurMesure);
     return (parAn * JOURS_PAR_SEMAINE) / (JOURS_PAR_AN * JOURS_OUVRES);
   }
 
   // Le bois du parc, du plus ancien au plus récent, jusqu'au volume du plan.
   function scier(scierie: Scierie, voulu: Volume, sciages: EtatDesSciages, surMesureM3: number, contexte: ContexteDePas): Sciage {
     const exploitant = exploitantDe(contexte.lire, monde(), scierie);
-    let { produitCeMois } = sciages;
+    let { produitCeMois, exportes } = sciages;
+    let venuDehors = 0;
     const prises: { lot: number; volume: Volume }[] = [];
     let reste = voulu;
     let auPrix = 0;
@@ -158,9 +162,12 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const scie = monde().essences[lot.essence].scie!;
       const qualite = lot.qualite as QualiteSciable;
       const sciagesM3 = versM3(volume) * scie.partSciee;
-      auPrix += sciagesM3 * prixDuSciageM3(scie, qualite, sciages);
+      if (lot.venuDehors) venuDehors += volume;
+      const { prixM3, horsDuBassin } = marche.debouche(scie, qualite, sciages);
+      auPrix += sciagesM3 * prixM3;
       auDepart += sciagesM3 * scie.prixSciagesM3[qualite];
-      produitCeMois = ajouterALaFamille(produitCeMois, scie.familles[qualite], sciagesM3);
+      if (horsDuBassin) exportes = ajouterALaFamille(exportes, scie.familles[qualite], sciagesM3);
+      else produitCeMois = ajouterALaFamille(produitCeMois, scie.familles[qualite], sciagesM3);
       connexes += versM3(volume) * scie.connexesM3;
       transforme += versM3(volume) * scie.partTransformee;
       sciagesM3Total += sciagesM3;
@@ -176,7 +183,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       scieM3, sciagesM3: sciagesM3Total, connexesM3: scieM3 - transforme,
       boisCentimes: Math.round(bois), transformationCentimes: transformation, ventesCentimes: Math.round(recette), connexesCentimes: Math.round(connexes),
     };
-    if (prises.length === 0) return { scie: 0, annee: RIEN_SCIE, auPrix, auDepart, produitCeMois, bilan };
+    if (prises.length === 0) return { scie: 0, venuDehors, annee: RIEN_SCIE, auPrix, auDepart, produitCeMois, exportes, bilan };
     contexte.ordonner('stocks', { type: 'scier', prises });
     payer(contexte, { de: exploitant, vers: EXTERIEUR, montant: transformation, motif: { poste: 'sciage' } });
     const delai = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'sciages_et_transformes', 'delai_paiement_jours');
@@ -186,7 +193,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const contributions = appliquerTaux(Math.round(recette + connexes), monde().tauxCvo.scierie);
     payerPlusTard(contexte, delai, { de: exploitant, vers: EXTERIEUR, montant: contributions, motif: { poste: 'contributions' } });
     const annee = { marge: Math.round(recette + connexes - bois) - transformation - contributions, chiffreDAffaires: Math.round(recette + connexes), sciagesM3: sciagesM3Total };
-    return { scie: voulu - reste, annee, auPrix, auDepart, produitCeMois, bilan };
+    return { scie: voulu - reste, venuDehors, annee, auPrix, auDepart, produitCeMois, exportes, bilan };
   }
 
   const haussesDuMois = (ventes: EtatDesScieries['ventesDuMois']): EtatDesScieries['hausses'] =>
@@ -196,16 +203,21 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     nom: 'scierie',
     rythme: 'jour',
     etape: 'scierie',
-    etatInitial: (): EtatDesScieries => ({ consomme: 0, sciages: AUCUN_SCIAGE, duJoueur: { dernierJour: null, mois: [] }, annees: {}, deLAnnee: {}, ventesDuMois: {}, hausses: {} }),
-    // Le soir du 31 décembre, l'année se ferme : le prix d'une scierie en dépend dès le lendemain.
+    etatInitial: (): EtatDesScieries => ({ consomme: 0, dontVenuDehors: 0, sciages: AUCUN_SCIAGE, duJoueur: { dernierJour: null, mois: [] }, annees: {}, deLAnnee: {}, margeDeLaPremiereAnnee: {}, ventesDuMois: {}, hausses: {} }),
+    // La veille de son anniversaire, l'année d'une scierie se ferme : elle est jugée le lendemain.
     agir(precedent, contexte) {
       const etat = sciageDuJour(precedent as EtatDesScieries, contexte);
-      if (!estPremierJourDeLAnnee(contexte.jourDeJeu + 1)) return etat;
+      const demain = contexte.jourDeJeu + 1;
+      const finissent = scieriesOuvertes(contexte.lire, monde()).filter((s) => estSonAnniversaire(contexte.lire, s, demain));
+      if (finissent.length === 0) return etat;
       const annees = { ...etat.annees };
-      for (const scierie of scieriesOuvertes(contexte.lire, monde())) {
-        annees[scierie.rang] = [...(annees[scierie.rang] ?? []), anneeFinie(scierie, etat.deLAnnee[scierie.rang] ?? RIEN_SCIE, contexte)].slice(-anneesDeJugement);
+      const deLAnnee = { ...etat.deLAnnee };
+      for (const scierie of finissent) {
+        // Un anniversaire avant la fin de la première année ne ferme qu'un morceau d'année.
+        if (demain >= JOURS_PAR_AN) annees[scierie.rang] = [...(annees[scierie.rang] ?? []), anneeFinie(scierie, deLAnnee[scierie.rang] ?? RIEN_SCIE, contexte)].slice(-anneesDeJugement);
+        deLAnnee[scierie.rang] = RIEN_SCIE;
       }
-      return { ...etat, annees, deLAnnee: {} };
+      return { ...etat, annees, deLAnnee };
     },
   };
 
@@ -215,7 +227,8 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   function sciageDuJour(etat: EtatDesScieries, contexte: ContexteDePas): EtatDesScieries {
     const { jourDeJeu } = contexte;
-    let { consomme, sciages, duJoueur, hausses } = etat;
+    let { consomme, dontVenuDehors, sciages, duJoueur, hausses } = etat;
+    const margeDeLaPremiereAnnee = { ...etat.margeDeLaPremiereAnnee };
     const deLAnnee = { ...etat.deLAnnee };
     let ventesDuMois = { ...etat.ventesDuMois };
     if (estPremierJourDuMois(jourDeJeu)) {
@@ -235,16 +248,18 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       if (aAccesAuSurMesure(scierie)) aServir -= 1;
       const plan = plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jourDeJeu && jourDeJeu <= pl.dernierJour);
       if (plan === undefined) continue;
-      const { scie, annee, auPrix, auDepart, produitCeMois, bilan } = scier(scierie, plan.volumeParJour, sciages, sienneM3, contexte);
+      const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, exportes, bilan } = scier(scierie, plan.volumeParJour, sciages, sienneM3, contexte);
       consomme += scie;
+      dontVenuDehors += venuDehors;
       surMesureM3 -= volumeSurMesureVendu(annee.sciagesM3, sienneM3);
+      if (jourDeJeu < JOURS_PAR_AN) margeDeLaPremiereAnnee[scierie.rang] = (margeDeLaPremiereAnnee[scierie.rang] ?? 0) + annee.marge;
       const avant = deLAnnee[scierie.rang] ?? RIEN_SCIE;
       deLAnnee[scierie.rang] = { marge: avant.marge + annee.marge, chiffreDAffaires: avant.chiffreDAffaires + annee.chiffreDAffaires, sciagesM3: avant.sciagesM3 + annee.sciagesM3 };
       const mois = ventesDuMois[scierie.rang] ?? { auPrix: 0, auDepart: 0 };
       ventesDuMois[scierie.rang] = { auPrix: mois.auPrix + auPrix, auDepart: mois.auDepart + auDepart };
-      sciages = { ...sciages, produitCeMois };
+      sciages = { ...sciages, produitCeMois, exportes };
       if (exploitantDe(contexte.lire, monde(), scierie) === monde().joueur) duJoueur = noter(duJoueur, bilan, versM3(plan.volumeParJour), jourDeJeu);
     }
-    return { ...etat, consomme, sciages, duJoueur, deLAnnee, ventesDuMois, hausses };
+    return { ...etat, consomme, dontVenuDehors, sciages, duJoueur, deLAnnee, margeDeLaPremiereAnnee, ventesDuMois, hausses };
   }
 }

@@ -2,8 +2,8 @@
 // (D-0314 P6, D-0315, D-0316, D-0317). Seul le joueur enchérit (D-0317 P6).
 
 import type { Centimes } from '../argent/argent';
-import { departSansRepreneur, issueDesEncheresApresDepart, ligneEnFinDeVie, margeMoyenne, racheterOuFermer, type LigneDeScierie } from '../bots/vie-des-scieries';
-import { ageDeDepartDUneLigne, type TrancheDAge } from '../economie/actifs';
+import { departSansRepreneur, issueDesEncheresApresDepart, ligneEnFinDeVie, margeMoyenne, margesPasseesDeDepart, racheterOuFermer, type LigneDeScierie } from '../bots/vie-des-scieries';
+import { ageDeDepartDuSite, ageDeDepartDUneLigne, type TrancheDAge } from '../economie/actifs';
 import { mensualite } from '../economie/dette';
 import { encheresDUneScierieSaisie } from '../economie/encheres';
 import { laBanque } from '../economie/preteurs';
@@ -11,9 +11,8 @@ import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, lireValeur, type Parametres } from '../parametres';
-import { estPremierJourDeLAnnee } from '../temps/calendrier';
 import type { EtatDesEmprunts } from './emprunts';
-import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scierieDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDuParc, type LigneInstallee } from './exploitants';
+import { estSonAnniversaire, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scierieDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDuParc, type LigneInstallee, type MargesDUneAnnee } from './exploitants';
 import type { Monde, Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import type { EtatDesScieries } from './sciage';
@@ -32,11 +31,24 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
   const decoteOccasion = lireNombre(p, 'decote_occasion');
   const banque = laBanque(p);
   const anneesDeJugement = lireNombre(p, 'annees_jugement_fin_de_vie');
+  const agesDesSites = lireValeur(p, 'age_site_scierie_ans') as Record<LigneDeScierie, TrancheDAge[]>;
+  const ecartDesMarges = lireNombre(p, 'ecart_marges_passees');
 
-  function ligneDeDepart({ id, ligne }: Scierie, jourDeDepart: number, graine: number): LigneInstallee {
+  // D-0315 P1, D-0320 P8 : jour de mise en service de la ligne, et jour où le site a été bâti.
+  function datesDeDepart({ id, ligne }: Scierie, jourDeDepart: number, graine: number): { ligne: number; site: number } {
     const uniforme = (tirage: string) => tirerEntier(creerHasard(deriverGraine(graine, `${tirage}:${id}`, 0)), 0, NOMBRE_DE_MOTS_32 - 1).valeur / NOMBRE_DE_MOTS_32;
     const age = ageDeDepartDUneLigne(ages[ligne], uniforme('tranche_d_age'), uniforme('age_de_la_ligne'));
-    return { enServiceLe: jourDeDepart - Math.round(age * JOURS_PAR_AN), rachat: null };
+    const ageDuSite = ageDeDepartDuSite(agesDesSites[ligne], uniforme('tranche_d_age_du_site'), uniforme('age_du_site'), age);
+    return { ligne: jourDeDepart - Math.round(age * JOURS_PAR_AN), site: jourDeDepart - Math.round(ageDuSite * JOURS_PAR_AN) };
+  }
+
+  // D-0320 P2 : tirées autour de ce que l'année des bots seuls lui a laissé.
+  function margesDAvantLaPartie(scierie: Scierie, { jourDeJeu, lire, graine }: ContexteDePas): MargesDUneAnnee[] {
+    const avantChargesFixes = lire<EtatDesScieries>('scierie').margeDeLaPremiereAnnee[scierie.rang] ?? 0;
+    const marge = avantChargesFixes - valeurs.chargesFixesDuMois(scierie, jourDeJeu, lire) * MOIS_PAR_AN;
+    const tirages = Array.from({ length: anneesDeJugement }, (_, annee) =>
+      tirerEntier(creerHasard(deriverGraine(graine, `marge_passee:${scierie.id}`, annee)), 0, NOMBRE_DE_MOTS_32 - 1).valeur / NOMBRE_DE_MOTS_32);
+    return margesPasseesDeDepart(marge, tirages, ecartDesMarges).map((tiree) => ({ marge: tiree, avantChargesFixes: tiree + avantChargesFixes - marge }));
   }
 
   // ---------------------------------------------------------------- la vie des scieries bots
@@ -57,7 +69,7 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     const { jourDeJeu: jour, lire } = contexte;
     // Une ligne qui n'a pas dépassé sa durée d'amortissement n'est pas usée.
     if (valeurs.age(scierie, jour, lire) <= valeurs.dureeDAmortissement) return etat;
-    const annees = lire<EtatDesScieries>('scierie').annees[scierie.rang] ?? [];
+    const annees = [...etat.margesPassees![scierie.rang], ...(lire<EtatDesScieries>('scierie').annees[scierie.rang] ?? [])];
     if (!ligneEnFinDeVie(annees.map((a) => a.marge), anneesDeJugement)) return etat;
     const avantCharges = margeMoyenne(annees.map((a) => a.avantChargesFixes), anneesDeJugement)!;
     const attendue = Math.round(avantCharges / valeurs.partDeCadence(scierie, jour, lire)) - (scierie.entretienMensuel + scierie.salairesMensuels) * MOIS_PAR_AN;
@@ -68,13 +80,14 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     return { ...etat, lignes: etat.lignes.map((l, rang) => (rang === scierie.rang ? neuve : l)) };
   }
 
-  function bilanDeLAnnee(etat: EtatDuParc, contexte: ContexteDePas): EtatDuParc {
+  // D-0320 P2 : chaque scierie à sa date. La première année, celle des bots seuls, ne juge personne.
+  function jugerLesScieries(etat: EtatDuParc, contexte: ContexteDePas): EtatDuParc {
     const { jourDeJeu: jour, lire } = contexte;
-    if (!estPremierJourDeLAnnee(jour) || jour < JOURS_PAR_AN) return etat;
+    if (jour < JOURS_PAR_AN) return etat;
     const duJoueur = scierieDuJoueur(lire, monde())?.id;
     const enVente = new Set(etat.encheres.map((e) => e.scierie));
     let suivant = etat;
-    for (const scierie of scieriesOuvertes(lire, monde()).filter((s) => s.id !== duJoueur && !enVente.has(s.id))) {
+    for (const scierie of scieriesOuvertes(lire, monde()).filter((s) => estSonAnniversaire(lire, s, jour) && s.id !== duJoueur && !enVente.has(s.id))) {
       suivant = deciderDeLaLigne(suivant, scierie, contexte);
       if (suivant.fermees.some((f) => f.scierie === scierie.id)) continue;
       if (departSansRepreneur(scierie.ligne, uniformePour(contexte, `depart:${scierie.id}`), chances)) suivant = ouvrirUneEnchere(suivant, scierie, 'depart_sans_repreneur', contexte);
@@ -127,14 +140,16 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     rythme: 'jour',
     // Avant que les bots décident : une scierie fermée ce matin n'achète plus.
     etape: 'bots',
-    // La loi d'âge des bâtiments n'a pas de valeur : ils ont l'âge de la première ligne (R-39).
     etatInitial(jourDeDepart, graine): EtatDuParc {
-      const lignes = monde().scieries.map((s) => ligneDeDepart(s, jourDeDepart, graine));
-      return { lignes, sitesBatisLe: lignes.map((l) => l.enServiceLe), fermees: [], encheres: [] };
+      const dates = monde().scieries.map((s) => datesDeDepart(s, jourDeDepart, graine));
+      return { lignes: dates.map((d) => ({ enServiceLe: d.ligne, rachat: null })), sitesBatisLe: dates.map((d) => d.site), margesPassees: null, fermees: [], encheres: [] };
     },
-    agir(etat, contexte) {
-      const finies = (etat as EtatDuParc).encheres.filter((e) => e.clotureLe <= contexte.jourDeJeu);
-      return bilanDeLAnnee(finies.reduce((suivant, enchere) => clore(suivant, enchere, contexte), etat as EtatDuParc), contexte);
+    agir(precedent, contexte) {
+      const recu = precedent as EtatDuParc;
+      const connues = recu.margesPassees !== null || contexte.jourDeJeu < JOURS_PAR_AN;
+      const etat = connues ? recu : { ...recu, margesPassees: monde().scieries.map((s) => margesDAvantLaPartie(s, contexte)) };
+      const finies = etat.encheres.filter((e) => e.clotureLe <= contexte.jourDeJeu);
+      return jugerLesScieries(finies.reduce((suivant, enchere) => clore(suivant, enchere, contexte), etat), contexte);
     },
     // Le contenu a été lu à la réception (lireCommandeDeScierie). La dernière offre remplace la précédente.
     appliquerCommande(recu, commande: CommandeDatee, contexte) {

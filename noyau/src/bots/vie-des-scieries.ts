@@ -18,6 +18,20 @@ export function ligneEnFinDeVie(margesAnnuelles: Centimes[], anneesDeJugement: n
   return moyenne !== null && moyenne < 0;
 }
 
+// D-0320 P2 : une scierie du premier jour a déjà un passé, tiré autour de sa marge de départ.
+export function margesPasseesDeDepart(margeDeDepart: Centimes, tirages: number[], ecart: number): Centimes[] {
+  const MILIEU = 0.5; // constante : centre d'un tirage entre 0 et 1
+  return tirages.map((tirage) => Math.round(margeDeDepart + ((tirage - MILIEU) / MILIEU) * ecart * Math.abs(margeDeDepart)));
+}
+
+export interface DateDansLAnnee {
+  mois: number;
+  jour: number;
+}
+
+// D-0320 P2 : chacune à sa date, pour que les fermetures ne tombent pas toutes ensemble.
+export const estJourDeJugement = (anniversaire: DateDansLAnnee, date: DateDansLAnnee): boolean => anniversaire.mois === date.mois && anniversaire.jour === date.jour;
+
 export const racheterOuFermer = (margeAnnuelleDUneLigneNeuve: Centimes, annuiteDuRachat: Centimes): 'racheter' | 'fermer' =>
   (margeAnnuelleDUneLigneNeuve > annuiteDuRachat ? 'racheter' : 'fermer');
 

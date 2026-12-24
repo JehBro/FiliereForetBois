@@ -2,7 +2,7 @@
 // l'argent ou du bois apparu ou disparu sans transaction. Les autres dérives ont un
 // seuil par repère (D-0305 P9), appliqué dans le rapport.
 
-import { alerteArgent, type AlerteDeDerive, type FamilleDeReleve } from '../../../noyau/src/bancs/banc-b6';
+import { alerteArgent, partDuBoisVenuDeLExterieur, type AlerteDeDerive, type FamilleDeReleve } from '../../../noyau/src/bancs/banc-b6';
 import { mediane } from '../../../noyau/src/bancs/rejouer-le-passe';
 import { versM3, versM3ParHa, type VolumeParHa } from '../../../noyau/src/foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../../../noyau/src/foret/module-croissance';
@@ -38,6 +38,9 @@ export interface MesureDesScieries {
   // Par ligne, en euros : ce que chaque m³ de sciages a rapporté la dernière année jugée.
   chiffreDAffairesParM3: Partial<Record<TailleDeLigne, number>>;
   importesM3: number;
+  exportesM3: number;
+  // D-0321 P6.
+  partVenueDeLExterieur: number;
 }
 
 const JOURS_PAR_AN = 365;
@@ -130,7 +133,7 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
   }
 
   function mesureDesScieries(etat: EtatPartie): MesureDesScieries {
-    const { annees, sciages } = etat.modules.scierie as EtatDesScieries;
+    const { annees, sciages, consomme, dontVenuDehors } = etat.modules.scierie as EtatDesScieries;
     const lignes = [...new Set(monde.scieries.map((s) => s.ligne))];
     const parM3 = lignes.flatMap((ligne) => {
       const siennes = monde.scieries.filter((s) => s.ligne === ligne).flatMap((s) => (annees[s.rang] ?? []).slice(-1));
@@ -142,6 +145,8 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
       productionRapporteeM3: monde.productionDeSciagesRapporteeM3,
       chiffreDAffairesParM3: Object.fromEntries(parM3),
       importesM3: somme(Object.values(sciages.importes)),
+      exportesM3: somme(Object.values(sciages.exportes)),
+      partVenueDeLExterieur: partDuBoisVenuDeLExterieur(versM3(dontVenuDehors), versM3(consomme)),
     };
   }
 

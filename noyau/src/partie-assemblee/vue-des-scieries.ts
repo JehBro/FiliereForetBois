@@ -8,10 +8,12 @@ import { versM3 } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { cleDuBois, lignesDAchat, type LigneDAchat } from './achats-du-scieur';
+import type { EtatDesBots } from './bots';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
 import { enchereDe, MODULE_DE_LA_SCIERIE, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
+import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import type { EtatDesPlans, EtatDesScieries } from './sciage';
@@ -83,7 +85,8 @@ export interface MaScierie<Date = number> {
     bois: { essence: string; volumeM3: number; plusVieuxJours: number; declasseM3: number }[];
   };
   mois: BilanDuMois<Date>[];
-  achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes };
+  // `horsDuBassin` : depuis le 1er janvier (D-0321 P2).
+  achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
 }
 
 // Du mois en cours au plus ancien ; les montants par m³ de sciages, null sans sciage.
@@ -99,6 +102,7 @@ const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 
 export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
+  const exterieur = creerExterieurDuBassin(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const seuil = ({ ligne }: Scierie) => (lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { seuil_diametre_scierie_cm: number }>)[ligne].seuil_diametre_scierie_cm;
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
@@ -144,6 +148,11 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     const entretien = parM3(valeurs.entretienDuMois(scierie, mois, lire));
     return { mois, scieM3, sciagesM3, coutM3Centimes: { bois, transformation, salaires, entretien, connexes, total: bois + transformation + salaires + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
   }
+
+  const achatsHorsDuBassin = (scierie: Scierie, jour: number, lire: LireModule) => ({
+    acheteM3: lire<EtatDesBots>('bots').acheteDehorsM3[scierie.id] ?? 0,
+    maximumM3: exterieur.maximumParAnM3(versM3(valeurs.consommationJour(scierie, jour, lire))),
+  });
 
   function maScierie(etat: EtatPartie): MaScierie | null {
     const lire = lecteur(etat);
@@ -197,7 +206,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       },
       parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3) },
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
-      achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: resteAAcheterM3[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire) },
+      achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: resteAAcheterM3[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
     };
   }
 
