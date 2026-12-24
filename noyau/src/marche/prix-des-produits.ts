@@ -31,6 +31,21 @@ export function familleDeSciage({ essence, groupe, choix, enExterieur }: VenteDe
 export const demandeDeSciagesApresPrix = (demandeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number => demandeDeDepart * puissance(prix / prixDeDepart, -elasticite);
 export const offreDeCoupesApresPrix = (volumeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number => volumeDeDepart * puissance(prix / prixDeDepart, elasticite);
 
+// D-0317 P2 a : quand une famille de sciages devient trop chère, des sciages importés couvrent ce que
+// les scieries du bassin ne servent pas, et le prix ne monte pas plus haut.
+export const prixAvecImportations = (prixDuMarche: Centimes, prixDeDepart: Centimes, ecartPrixImport: number): Centimes => Math.min(prixDuMarche, prixDeDepart * ecartPrixImport);
+export const sciagesImportes = (prixDuMarche: Centimes, prixDeDepart: Centimes, ecartPrixImport: number, demandeNonServieM3: number): number =>
+  (prixDuMarche > prixDeDepart * ecartPrixImport ? demandeNonServieM3 : 0);
+
+export type PrimesSurMesure = { petite_ruban: number; moyenne: number };
+
+// D-0319 P1 : le sur-mesure local paie mieux ; une grande ligne n'y a pas accès (null).
+export function prixSurMesure(prixCourant: Centimes, ligne: 'grande_canter' | 'moyenne' | 'petite_ruban', primes: PrimesSurMesure): Centimes | null {
+  return ligne === 'grande_canter' ? null : appliquerTaux(prixCourant, tauxEnDixMilliemes(primes[ligne]));
+}
+
+export const volumeSurMesureVendu = (volumeProposeM3: number, volumeRestantDuBassinM3: number): number => Math.min(volumeProposeM3, volumeRestantDuBassinM3);
+
 export function creerPrixDesProduits(parametres: Parametres) {
   const reaction = lireTable(parametres, 'reaction_prix_sciages');
   const valeur = (cle: string) => valeurDeLaTable(reaction, cle, 'reaction_prix_sciages');

@@ -185,6 +185,20 @@ export interface ModuleMarche {
   demandeDeSciagesApresPrix(demandeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number;
   /** D-0313 P4 : volume mis en vente = volume de départ × (prix sur pied / prix de départ)^(+`elasticite_offre_coupes`). */
   offreDeCoupesApresPrix(volumeDeDepart: number, prix: number, prixDeDepart: number, elasticite: number): number;
+  /**
+   * D-0317 P2 a : au-delà de prix de départ × `ecart_prix_import` (1,3) pour une famille de sciages, la demande non servie
+   * est couverte par des sciages importés. Rend le volume importé.
+   */
+  sciagesImportes(prixDuMarche: Centimes, prixDeDepart: Centimes, ecartPrixImport: number, demandeNonServieM3: number): number;
+  /** D-0317 P2 a : les importations plafonnent le prix à prix de départ × `ecart_prix_import`. */
+  prixAvecImportations(prixDuMarche: Centimes, prixDeDepart: Centimes, ecartPrixImport: number): Centimes;
+  /**
+   * D-0319 P1 : débouché « sur mesure local », réservé aux lignes petite_ruban et moyenne : prix courant × `prime_sur_mesure`
+   * (petite_ruban 2,5, moyenne 1,6). null pour une ligne qui n'y a pas accès.
+   */
+  prixSurMesure(prixCourant: Centimes, ligne: 'grande_canter' | 'moyenne' | 'petite_ruban', primes: { petite_ruban: number; moyenne: number }): Centimes | null;
+  /** D-0319 P1 : volume vendu sur mesure, dans la limite du volume restant du bassin (`demande_sur_mesure_m3_100000ha` rapportée au bassin). */
+  volumeSurMesureVendu(volumeProposeM3: number, volumeRestantDuBassinM3: number): number;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -322,6 +336,8 @@ export interface ModuleEconomie {
   ):
     | { issue: 'vendue'; acheteur: string; prix: Centimes; resteDu: Centimes; surplusAuProprietaire: Centimes }
     | { issue: 'marche_des_forets' };
+  /** D-0317 P6 : pour janvier, seul le joueur enchérit sur une scierie (le réinvestissement des bots n'est pas construit). */
+  peutEnchererSurUneScierie(qui: 'joueur' | 'bot'): boolean;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -669,6 +685,18 @@ export interface ModuleActifs {
    * de la durée d'amortissement, plafonnée à `plafond_baisse_cadence` (0,30). Rend la part de la cadence normale.
    */
   partDeCadenceAvecLAge(dureeAnnees: number, ageAnnees: number, baisseParAn: number, plafondBaisse: number): number;
+  /**
+   * D-0317 P5 : valeur comptable complète d'une scierie : prix neuf partagé par `part_prix_scierie` en lignes (0,6, amorties sur 10 ans),
+   * bâtiments et parc (0,3, amortis sur 30 ans, selon l'âge du site) et terrain (0,1, non amorti).
+   */
+  valeurComptableDUneScierie(
+    prixNeuf: Centimes,
+    ageDesLignesAnnees: number,
+    ageDuSiteAnnees: number,
+    parts: { lignes: number; batiments_parc: number; terrain: number },
+  ): Centimes;
+  /** D-0317 P5 : prix demandé par un bot vendeur = max(valeur comptable complète, marge moyenne des 3 dernières années × `annees_valeur_rendement` (5)). */
+  prixDemandePourUneScierie(valeurComptableComplete: Centimes, margesDesTroisDernieresAnnees: Centimes[], anneesValeurRendement: number): Centimes;
 }
 
 /** D-0246, D-0258 : catégories d'entretien en part du prix. */

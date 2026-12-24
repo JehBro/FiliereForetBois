@@ -972,6 +972,13 @@ export interface ModuleDepartDuBassin {
   stockDeDepartDeLaScierie(consommationJournaliereM3: number, capaciteDuParcM3: number): { parcM3: number; bordDeRouteM3: number };
   /** P6 : une grande ligne au plus, puis moyennes et petites jusqu'à la consommation du bassin. */
   scieriesBotsDeDepart(consommationDuBassinM3: number, capaciteParTaille: Record<TailleDeScierie, number>): TailleDeScierie[];
+  /**
+   * D-0318 P1 : capacité de sciage du bassin au plus = production réelle de sciages de la région ÷ sa surface forestière
+   * × surface forestière du bassin × `marge_capacite_sciage` (1,2).
+   */
+  capaciteDeSciageMaxDuBassin(productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number, marge: number): number;
+  /** D-0318 P1 : une grande ligne n'est placée dans le bassin que si elle tient dans cette capacité ; sinon elle reste client extérieur. */
+  grandeLigneDansLeBassin(capaciteDejaPlaceeM3: number, capaciteDeLaGrandeLigneM3: number, capaciteMaxM3: number): boolean;
 }
 
 /** Acheteurs d'industrie et d'énergie, prix extérieur du négociant (D-0290 P1, P2). [CONTRAT PROPOSÉ] forme. */
@@ -1066,16 +1073,19 @@ export interface ModuleBancB6 {
   repereDesPrixDeForets(prixHa: number[], fourchette: [number, number], partExigee: number): { partDansLaFourchette: number; respecte: boolean };
   /** D-0316 P4 : repère `repere_fermetures_scieries_an` [0,03 ; 0,05] du parc par an : alerte hors de la fourchette, ne règle rien. */
   alerteFermeturesDeScieries(fermeturesDansLAnnee: number, scieriesDuParc: number, repere: [number, number]): boolean;
+  /** D-0318 P3 : repère `repere_capacite_sciage_bassin` [1 ; 1,2] × production réelle rapportée au bassin : alerte hors de la fourchette. */
+  alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRapporteeM3: number, repere: [number, number]): boolean;
 }
 
 /** Disparition des petites scieries bots (D-0316 P3, P4). */
 export type LigneDeScierie = 'grande_canter' | 'moyenne' | 'petite_ruban';
 export interface ModuleVieDesScieriesBots {
   /**
-   * P3 a : une ligne est en fin de vie quand surcoût d'entretien et perte de cadence la rendent déficitaire.
-   * D-0316 (précision) : déficitaire = marge annuelle de la ligne (ventes − achats − charges, entretien et cadence vieillis compris) < 0.
+   * P3 a, amendé par D-0317 P1 : une ligne est en fin de vie quand la moyenne de ses marges annuelles
+   * (ventes − achats − charges, entretien et cadence vieillis compris) des `annees_jugement_fin_de_vie` (3) dernières années est négative.
+   * Les marges sont données de la plus ancienne à la plus récente.
    */
-  ligneEnFinDeVie(margeAnnuelleDeLaLigne: Centimes): boolean;
+  ligneEnFinDeVie(margesAnnuelles: Centimes[], anneesDeJugement: number): boolean;
   /**
    * P3 a : en fin de vie, le bot compare le rachat d'une ligne neuve à la fermeture.
    * D-0316 (précision) : il rachète si la marge annuelle attendue d'une ligne neuve dépasse l'annuité de son rachat ; sinon il ferme.
@@ -1085,4 +1095,26 @@ export interface ModuleVieDesScieriesBots {
   departSansRepreneur(ligne: LigneDeScierie, tirage: number, chances: Record<LigneDeScierie, number>): boolean;
   /** P3 b : après ce départ, la scierie est mise aux enchères ; sans acheteur, elle ferme. */
   issueDesEncheresApresDepart(nombreDOffres: number): 'reprise' | 'fermeture';
+  /**
+   * D-0317 P2 b : hausse de cadence d'une scierie restante quand son prix de vente dépasse le prix de départ, au plus `hausse_cadence_max` (0,25).
+   * D-0317 (précision) : hausse = min(max, prix de vente ÷ prix de départ − 1), nulle si le prix ne dépasse pas le départ.
+   */
+  hausseDeCadence(prixDeVente: Centimes, prixDeDepart: Centimes, hausseMax: number): number;
+  /**
+   * D-0317 P4 : stock au-dessus du stock cible : la scierie ralentit ses achats, révise sa prévision à 12 mois à la baisse,
+   * et peut remettre en vente ses coupes encore en forêt, jamais le bois arrivé au parc.
+   * D-0317 (précision) : achats et prévision multipliés par stock cible ÷ stock ; sous le stock cible, rien ne change.
+   */
+  reactionAuStock(
+    stockM3: number,
+    stockCibleM3: number,
+    achatsMensuelsPrevusM3: number,
+    previsionA12MoisM3: number,
+    lots: { id: string; ou: 'coupe_en_foret' | 'parc_a_grumes' }[],
+  ): { achatsMensuelsM3: number; previsionA12MoisM3: number; lotsRevendables: string[] };
+  /**
+   * D-0319 P2 : salariés d'une ligne (`salaries_par_ligne` : petite_ruban 3, moyenne 11, grande_canter non donné) ;
+   * `part_saisonniere_petite` (0,3) des salariés d'une petite ruban sont saisonniers. null tant que la valeur manque.
+   */
+  salariesDUneLigne(ligne: LigneDeScierie, salaries: Record<LigneDeScierie, number | null>, partSaisonnierePetite: number): { permanents: number; saisonniers: number } | null;
 }

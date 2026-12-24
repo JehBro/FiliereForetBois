@@ -121,6 +121,12 @@ export function repereDesPrixDeForets(prixHa: number[], [min, max]: [number, num
   return { partDansLaFourchette, respecte: partDansLaFourchette >= partExigee };
 }
 
+// D-0318 P3 : les scieries du bassin doivent pouvoir scier à peu près ce que scie leur région.
+export function alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRapporteeM3: number, [min, max]: [number, number]): boolean {
+  const rapport = capaciteDuBassinM3 / productionRapporteeM3;
+  return rapport < min || rapport > max;
+}
+
 // D-0316 P4 : signale, ne règle rien.
 export function alerteFermeturesDeScieries(fermeturesDansLAnnee: number, scieriesDuParc: number, [min, max]: [number, number]): boolean {
   const part = fermeturesDansLAnnee / scieriesDuParc;

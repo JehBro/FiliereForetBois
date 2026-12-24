@@ -17,6 +17,9 @@ export interface VenteAuxEncheres {
   surplusAuProprietaire: Centimes;
 }
 
+// D-0317 P6 : les bots n'investissent pas encore dans les scieries.
+export const peutEnchererSurUneScierie = (qui: 'joueur' | 'bot'): boolean => qui === 'joueur';
+
 // D-0234 A3 : reprend une scierie dont personne n'a voulu.
 const ACHETEUR_D_OCCASION = 'acheteur_d_occasion';
 

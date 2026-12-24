@@ -30,12 +30,24 @@ export function entretienDeLaPeriode(actifs: { entretienParPeriode: Centimes }[]
   return actifs.reduce((total, actif) => total + actif.entretienParPeriode, 0);
 }
 
+export interface PartsDUneScierie {
+  lignes: number;
+  batiments_parc: number;
+  terrain: number;
+}
+
 export function creerAmortissement(durees: DureesDAmortissement) {
   return {
     dureeDAmortissement(categorie: CategorieDActif): number | null {
       if (categorie === 'foret' || categorie === 'foncier') return null;
       return durees[categorie];
     },
+
+    // D-0317 P5 : les lignes s'usent vite, les bâtiments lentement, le terrain jamais.
+    valeurComptableDUneScierie: (prixNeuf: Centimes, ageDesLignesAnnees: number, ageDuSiteAnnees: number, parts: PartsDUneScierie): Centimes =>
+      valeurComptable(Math.round(prixNeuf * parts.lignes), durees.ligne_scierie, ageDesLignesAnnees)
+      + valeurComptable(Math.round(prixNeuf * parts.batiments_parc), durees.batiment, ageDuSiteAnnees)
+      + Math.round(prixNeuf * parts.terrain),
   };
 }
 
@@ -44,6 +56,13 @@ export function valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null
   if (dureeAnnees === null) return prixDAchat;
   if (ageAnnees >= dureeAnnees) return 0;
   return Math.round((prixDAchat * (dureeAnnees - ageAnnees)) / dureeAnnees);
+}
+
+// D-0317 P5 : une vieille scierie qui gagne de l'argent vaut ce qu'elle rapporte.
+export function prixDemandePourUneScierie(valeurComptableComplete: Centimes, dernieresMarges: Centimes[], anneesValeurRendement: number): Centimes {
+  if (dernieresMarges.length === 0) return valeurComptableComplete;
+  const moyenne = dernieresMarges.reduce((s, m) => s + m, 0) / dernieresMarges.length;
+  return Math.max(valeurComptableComplete, Math.round(moyenne * anneesValeurRendement));
 }
 
 // D-0234 A3 : l'acheteur d'occasion abstrait paie la valeur comptable × (1 − decote_occasion).

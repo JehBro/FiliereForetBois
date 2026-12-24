@@ -64,7 +64,7 @@ describe('rendement d’une grande ligne [D-0243 P1, P2]', () => {
     expect(Transformation.sciagesEtiquetesParAn(1_600, 220, { parc: 0.97, sciage: 0.62, tri: 0.95 })).toBeCloseTo(201_108.16, 6);
   });
 
-  it('ce volume tombe dans le repère Piveteau de 200 000 à 220 000 m³ (M06-2)', () => {
+  it('ce volume tombe dans le repère de 200 000 à 220 000 m³ (M06-2)', () => {
     const v = Transformation.sciagesEtiquetesParAn(1_600, 220, { parc: 0.97, sciage: 0.62, tri: 0.95 });
     expect(v).toBeGreaterThanOrEqual(200_000);
     expect(v).toBeLessThanOrEqual(220_000);

@@ -5,9 +5,9 @@ import { BancB6, VieDesScieriesBots } from './branchement';
 const chances = { petite_ruban: 0.04, moyenne: 0.02, grande_canter: 0.005 };
 
 describe('Fin de vie d’une ligne [D-0316 P3 a]', () => {
-  it('une ligne déficitaire est en fin de vie', () => {
-    expect(VieDesScieriesBots.ligneEnFinDeVie(-1)).toBe(true);
-    expect(VieDesScieriesBots.ligneEnFinDeVie(5_000_000)).toBe(false);
+  it('fin de vie quand la moyenne des marges des 3 dernières années est négative [D-0317 P1]', () => {
+    expect(VieDesScieriesBots.ligneEnFinDeVie([4_000_000, -1_000_000, -2_000_000, -3_000_000], 3)).toBe(true);
+    expect(VieDesScieriesBots.ligneEnFinDeVie([-9_000_000, 2_000_000, 2_000_000, -3_000_000], 3)).toBe(false);
   });
 
   it('le bot rachète une ligne neuve si elle rapporte plus que son rachat ne coûte, sinon il ferme', () => {

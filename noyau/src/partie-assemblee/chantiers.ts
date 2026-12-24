@@ -27,7 +27,16 @@ export interface BoisDuChantier {
   coutM3: Centimes;
   // Ce que coûte sur pied chaque m³ à scier ; absent quand l'industrie achète.
   prixDuBoisM3?: Centimes;
+  entame?: true;
+  // Remis en vente par son acheteur : le chantier attend de savoir pour qui il travaille.
+  enVente?: true;
 }
+
+export type OrdreDExploitation =
+  | { type: 'ouvrir_un_chantier'; chantier: BoisDuChantier }
+  | { type: 'remettre_en_vente'; id: number }
+  | { type: 'reprendre'; id: number }
+  | { type: 'ceder'; id: number; acheteur: string; prixDuBoisM3?: Centimes };
 
 type Jour = number;
 
@@ -61,7 +70,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
   function suspendus(etat: EtatDeLExploitation, contexte: ContexteDePas): Set<number> {
     const { recolte, unites } = monde();
     const humide = recolte.estEnPeriodeHumide(enRalentissement(contexte.jourDeJeu, contexte.lire<EtatDesAleas>('aleas').hiver));
-    return new Set(humide ? etat.bois.filter((b) => !recolte.chantierPossible(unites[b.unite].desserte, humide)).map((b) => b.id) : []);
+    return new Set(etat.bois.filter((b) => b.enVente || (humide && !recolte.chantierPossible(unites[b.unite].desserte, humide))).map((b) => b.id));
   }
 
   function qualiteTiree(essence: string, contexte: ContexteDePas): ClasseQualite {
@@ -134,7 +143,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     for (const { chantier, volume, equipe } of sorties) {
       const bois = parId.get(chantier)!;
       const { sorti, reste } = sortir(bois, volume);
-      parId.set(chantier, { ...bois, composants: reste });
+      parId.set(chantier, { ...bois, composants: reste, entame: true });
       abattu += volume;
       // Les travaux d'un bot sont payés à leur coût (D-0131 point 4).
       payerLesTravaux(contexte, bois.acheteur, equipe, Math.round(versM3(volume) * bois.coutM3));
@@ -164,6 +173,20 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     return { ...etat, chantiers: { ...etat.chantiers, chantiers: [...etat.chantiers.chantiers, chantier] }, bois: [...etat.bois, bois] };
   }
 
+  function executer(etat: EtatDeLExploitation, ordre: OrdreDExploitation, contexte: ContexteDePas): EtatDeLExploitation {
+    if (ordre.type === 'ouvrir_un_chantier') return ouvrir(etat, ordre.chantier, contexte);
+    const changer = (bois: BoisDuChantier): BoisDuChantier => {
+      if (bois.id !== ordre.id) return bois;
+      if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };
+      const { enVente: _, ...repris } = bois;
+      if (ordre.type === 'reprendre') return repris;
+      const { prixDuBoisM3: __, ...cede } = { ...repris, acheteur: ordre.acheteur };
+      // Un industriel ne scie pas.
+      return ordre.prixDuBoisM3 === undefined ? { ...cede, composants: cede.composants.map((c) => ({ ...c, usage: 'industrie' })) } : { ...cede, prixDuBoisM3: ordre.prixDuBoisM3 };
+    };
+    return { ...etat, bois: etat.bois.map(changer) };
+  }
+
   return {
     nom: 'exploitation',
     rythme: 'jour',
@@ -176,6 +199,6 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       consommeParLIndustrie: depuisM3(0),
     }),
     agir: (etat, contexte) => agir(etat as EtatDeLExploitation, contexte),
-    executerOrdre: (etat, ordre: Ordre, contexte) => ouvrir(etat as EtatDeLExploitation, ordre.chantier as BoisDuChantier, contexte),
+    executerOrdre: (etat, ordre: Ordre, contexte) => executer(etat as EtatDeLExploitation, ordre as unknown as OrdreDExploitation, contexte),
   };
 }

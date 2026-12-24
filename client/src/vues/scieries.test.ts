@@ -14,11 +14,11 @@ const SCIERIE: MaScierie = {
   prixDAchatCentimes: 39_600_000,
   valeurComptableCentimes: 35_000_000,
   flux: { enForetM3: 300, auBordDeLaRouteM3: 60, auParcM3: 12, recuM3: 9.5, sciage: { jour: date(6), prevuM3: 30, scieM3: 12, sciagesM3: 6, connexesM3: 5.5 }, goulot: 'transport' },
-  reglages: { seuilDiametreCm: 90, capaciteM3ParJour: 30, joursTravaillesParAn: 250, coutTransformationM3Centimes: 6_000, entretienMensuelCentimes: 166_667, rendements: [{ essence: 'pin_maritime', part: 0.5 }] },
+  reglages: { seuilDiametreCm: 90, capaciteM3ParJour: 30, joursTravaillesParAn: 250, coutTransformationM3Centimes: 6_000, salairesMensuelsCentimes: 500_000, entretienMensuelCentimes: 166_667, rendements: [{ essence: 'pin_maritime', part: 0.5 }] },
   parc: { capaciteM3: 600, joursDeSciage: 0, bois: [{ essence: 'pin_maritime', volumeM3: 12, plusVieuxJours: 40, declasseM3: 0 }] },
   mois: [
     { mois: date(6), scieM3: 0, sciagesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
-    { mois: date(5), scieM3: 400, sciagesM3: 200, coutM3Centimes: { bois: 14_000, transformation: 6_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
+    { mois: date(5), scieM3: 400, sciagesM3: 200, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
   ],
   achats: { lignes: null, boisAPayerCentimes: 0 },
 };
@@ -38,7 +38,7 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
   it('le coût de revient se compare au prix de vente ; un mois sans sciage n\'en a pas', () => {
     expect(moisDeProduction(SCIERIE.mois[0]).slice(3)).toEqual(['', '', '']);
     expect(moisDeProduction(SCIERIE.mois[1]).slice(3).map(espacesSimples)).toEqual(['190 €', '240 €', '+50 €']);
-    expect(detailDuCout(dernierMoisDeSciage(SCIERIE)!).map(([, v]) => espacesSimples(v))).toEqual(['140 €', '60 €', '8 €', '−18 €', '190 €', '240 €']);
+    expect(detailDuCout(dernierMoisDeSciage(SCIERIE)!).map(([, v]) => espacesSimples(v))).toEqual(['140 €', '50 €', '10 €', '8 €', '−18 €', '190 €', '240 €']);
   });
 
   it('un bois déclassé se signale, un parc trop plein reste à 100 %', () => {

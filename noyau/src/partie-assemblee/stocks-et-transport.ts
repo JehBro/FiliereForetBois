@@ -3,11 +3,10 @@
 // D-0215 J2 : les arrivées du jour, puis la dégradation, puis les camions. D-0014, D-0242
 // P3 : flotte limitée selon le jour de la semaine ; D-0037 C4 : les plus anciens d'abord.
 
-import type { Centimes } from '../argent/argent';
-import { appliquerTaux, tauxEnDixMilliemes } from '../argent/argent';
+import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
-import { lireNombre, type Parametres } from '../parametres';
+import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { parametresDeDegradation } from '../supply/degradation';
 import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDegradation } from '../supply/stocks';
 import { camionsDuJour, choisirLesEnlevements, voyagesParJour } from '../supply/transport';
@@ -16,11 +15,12 @@ import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { exploitantDe, scieriesOuvertes } from './exploitants';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { EXTERIEUR, payer, tirage } from './ordres';
+import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 
 export interface LotDeBois extends LotEnStock {
   proprietaire: string;
   unite: number;
-  // Ce qu'il a coûté jusqu'ici à la scierie, par m³ ; inconnu pour le stock de départ.
+  // Ce qu'il a coûté jusqu'ici à la scierie, par m³.
   coutM3?: Centimes;
 }
 
@@ -80,10 +80,16 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // D-0285 P5 : trente jours de bois au départ, le parc plein et le reste au bord des
   // routes les plus proches. Un lot par jour de consommation, dans les essences que la
-  // scierie peut scier, en proportion de leur volume dans le bassin.
+  // scierie peut scier, en proportion de leur volume dans le bassin. Il a coûté son prix de
+  // référence et ses travaux, sinon la première année paraîtrait trop belle (D-0317 P5).
   function stocksDeDepart(jourDeDepart: number): EtatDesStocks {
     const lots: LotDeBois[] = [];
     const joursDeStock = lireNombre(p, 'stock_depart_scierie_jours');
+    const prixSurPied = lireTable(p, 'prix_reference_sur_pied');
+    const coutAuBordDeLaRoute = (essence: string, unite: number): Centimes => {
+      const { terrain, desserte } = monde().unites[unite];
+      return depuisEuros(prixSurPied[monde().essences[essence].scie!.prixSurPied] + monde().recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte));
+    };
     for (const scierie of monde().scieries) {
       const { parcM3 } = creerDepartDuBassin(p).stockDeDepartDeLaScierie(versM3(scierie.consommationJour), versM3(scierie.capaciteParc));
       const proches = scierie.distancesM.map((metres, unite) => ({ metres, unite })).sort((a, b) => a.metres - b.metres || a.unite - b.unite);
@@ -94,7 +100,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       let auParc = 0;
       for (let jour = 0; jour < joursDeStock; jour++) {
         const essence = essences[jour % essences.length];
-        const lot = nouveauLot(lots.length + 1, { proprietaire: scierie.id, unite: proches[jour % proches.length].unite, essence, volume: scierie.consommationJour, qualite: 'Q2' }, jourDeDepart - jour);
+        const { unite } = proches[jour % proches.length];
+        const lot = nouveauLot(lots.length + 1, { proprietaire: scierie.id, unite, essence, volume: scierie.consommationJour, qualite: 'Q2', coutM3: coutAuBordDeLaRoute(essence, unite) }, jourDeDepart - jour);
         const tientAuParc = auParc + lot.volume <= depuisM3(parcM3);
         if (tientAuParc) auParc += lot.volume;
         lots.push(tientAuParc ? { ...lot, emplacement: { type: 'stock_entree', scierie: scierie.rang } } : lot);

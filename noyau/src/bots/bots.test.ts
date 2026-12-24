@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { taillesDesScieries } from './depart-du-bassin';
+import { margeMoyenne } from './vie-des-scieries';
 import { prixDuMoment, repondre, espoir } from './moule';
 import { urgenceStock, coutArretEvite, urgenceETF, urgenceTresorerie, valeurDUsage } from './limites';
 import { offreSousPli, choisirLots } from './seance';
@@ -122,5 +124,26 @@ describe('caractère à la création', () => {
     expect(() => caractereALaCreation(0, 2, tirageFixe)).toThrow(RangeError);
     expect(() => caractereALaCreation(2, 0.5, tirageFixe)).toThrow(RangeError);
     expect(caractereALaCreation(1, 1, tirageFixe)).toBe(1);
+  });
+});
+
+describe('taille des scieries du bassin (D-0318)', () => {
+  const capacites = { grande: 200, moyenne: 40, petite: 5 };
+
+  it('le nombre est tenu, et les plus grosses lignes prennent la place qui reste', () => {
+    expect(taillesDesScieries(4, 60, capacites, 1)).toEqual(['moyenne', 'petite', 'petite', 'petite']);
+    expect(taillesDesScieries(4, 90, capacites, 1)).toEqual(['moyenne', 'moyenne', 'petite', 'petite']);
+    expect(taillesDesScieries(2, 300, capacites, 1)).toEqual(['grande', 'moyenne']);
+  });
+
+  it('les petites restent toutes, même quand elles dépassent déjà la capacité', () => {
+    expect(taillesDesScieries(4, 12, capacites, 1)).toEqual(['petite', 'petite', 'petite', 'petite']);
+  });
+});
+
+describe('la marge moyenne (D-0317 P1)', () => {
+  it('ne se juge pas avant trois ans', () => {
+    expect(margeMoyenne([-10, -10], 3)).toBeNull();
+    expect(margeMoyenne([99, 3, 6, 9], 3)).toBe(6);
   });
 });

@@ -16,6 +16,7 @@ import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { creerValeurDesForets } from '../../../noyau/src/partie-assemblee/valeur-des-forets';
 import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
+import type { TailleDeLigne } from '../../../noyau/src/partie-assemblee/valeurs';
 import type { PartieAssemblee } from './partie-de-banc';
 
 export interface ReleveDuBanc {
@@ -28,6 +29,15 @@ export interface ReleveDuBanc {
 export interface FermeturesDeScieries {
   parAn: number;
   parc: number;
+}
+
+// Les scieries du bassin face à la réalité (D-0318 P3, D-0319 P4).
+export interface MesureDesScieries {
+  capaciteM3: number;
+  productionRapporteeM3: number;
+  // Par ligne, en euros : ce que chaque m³ de sciages a rapporté la dernière année jugée.
+  chiffreDAffairesParM3: Partial<Record<TailleDeLigne, number>>;
+  importesM3: number;
 }
 
 const JOURS_PAR_AN = 365;
@@ -119,5 +129,21 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
     return { parAn: fermees.length / (etat.jourCourant / JOURS_PAR_AN), parc: monde.scieries.length };
   }
 
-  return { relever, controler, prixDesForetsVenduesHa, fermeturesDeScieries };
+  function mesureDesScieries(etat: EtatPartie): MesureDesScieries {
+    const { annees, sciages } = etat.modules.scierie as EtatDesScieries;
+    const lignes = [...new Set(monde.scieries.map((s) => s.ligne))];
+    const parM3 = lignes.flatMap((ligne) => {
+      const siennes = monde.scieries.filter((s) => s.ligne === ligne).flatMap((s) => (annees[s.rang] ?? []).slice(-1));
+      const sciagesM3 = somme(siennes.map((a) => a.sciagesM3));
+      return sciagesM3 === 0 ? [] : [[ligne, somme(siennes.map((a) => a.chiffreDAffaires)) / CENTIMES_PAR_EURO / sciagesM3]];
+    });
+    return {
+      capaciteM3: somme(monde.scieries.map((s) => s.sciagesParAnM3)),
+      productionRapporteeM3: monde.productionDeSciagesRapporteeM3,
+      chiffreDAffairesParM3: Object.fromEntries(parM3),
+      importesM3: somme(Object.values(sciages.importes)),
+    };
+  }
+
+  return { relever, controler, prixDesForetsVenduesHa, fermeturesDeScieries, mesureDesScieries };
 }

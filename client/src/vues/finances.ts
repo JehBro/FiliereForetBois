@@ -23,6 +23,7 @@ const POSTES: Record<Poste, string> = {
   travaux_en_foret: 'Travaux en forêt',
   transport: 'Transport',
   sciage: 'Coûts de sciage',
+  salaires: 'Salaires de la scierie',
   entretien: 'Entretien de la scierie',
   vente_de_sciages: 'Ventes de sciages',
   vente_de_connexes: 'Ventes de connexes',
