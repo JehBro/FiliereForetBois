@@ -5,10 +5,11 @@ import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/comman
 import { dateEnClair } from '../vues/bassin';
 import {
   coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, phraseDeLaVente, phraseDeNegociation,
-  phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
+  phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
+import { choixDeLaDuree } from './champs';
 import { element } from './elements';
 
 // Rend null si la demande est reçue, sinon la phrase à montrer.
@@ -32,6 +33,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   if (p.demandeEnAttente !== null) return [aide(EN_ATTENTE)];
   if (p.achat !== null) return achatPromis(p.achat);
   if (p.aVendre !== null) return [faireUneOffre(p, p.aVendre, commander)];
+  if (p.saisie) return [aide('La banque a saisi cette forêt et cherche un acheteur. Le prix paiera votre dette ; ce qui dépasse sera à vous.')];
   if (p.proprietaire !== 'moi') return [aide('Cette forêt n’est ni à vous, ni à vendre. Vous pouvez seulement la faire expertiser.')];
   if (p.enVente !== null) {
     return [bloc('Votre coupe', [element('p', {}, phraseDeLaVente(p)!)], 'Retirer de la vente', commander, () => ({ type: 'retirer_la_coupe', unite: p.unite }))];
@@ -41,17 +43,20 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   return p.coupes.map((c) => vendreUneCoupe(p, c, commander));
 }
 
-function achatPromis({ prixCentimes, fraisCentimes, signatureLe }: NonNullable<VueDeParcelle['achat']>): HTMLElement[] {
+function achatPromis({ prixCentimes, fraisCentimes, pretCentimes, signatureLe }: NonNullable<VueDeParcelle['achat']>): HTMLElement[] {
   return [
     element('h3', {}, 'Achat en cours'),
-    lignes([['Prix accepté', montantExact(prixCentimes)], ['Taxes et notaire', montantExact(fraisCentimes)], ['Signature', dateEnClair(signatureLe)]]),
-    aide('Cette somme est réservée jusqu’à la signature.'),
+    lignes([['Prix accepté', montantExact(prixCentimes)], ['Taxes et notaire', montantExact(fraisCentimes)], ...(pretCentimes === 0 ? [] : [['Prêt accordé', montantExact(pretCentimes)] as Ligne]), ['Signature', dateEnClair(signatureLe)]]),
+    aide(pretCentimes === 0 ? 'Cette somme est réservée jusqu’à la signature.' : 'Ce que le prêt ne paie pas est réservé jusqu’à la signature.'),
   ];
 }
 
 function faireUneOffre(p: VueDeParcelle, vente: NonNullable<VueDeParcelle['aVendre']>, commander: Commander): HTMLElement {
   const depart = p.negociation?.contrePropositionCentimes ?? vente.prixDemandeCentimes;
   const champ = champDeMontant('Votre offre', depart);
+  const pret = champDeMontant('Prêt de la banque', null);
+  const [dureeMin, dureeMax] = vente.dureeDuPretAnnees;
+  const duree = choixDeLaDuree(dureeMin, dureeMax);
   const cout = element('div', {}, lignes(coutDeLAchat(p, depart)));
   champ.saisie.addEventListener('input', () => {
     const offre = lireMontant(champ.saisie.value);
@@ -66,16 +71,21 @@ function faireUneOffre(p: VueDeParcelle, vente: NonNullable<VueDeParcelle['aVend
     ...(reponse === null ? [] : [element('p', { class: 'fiche-reponse' }, reponse)]),
     champ.bloc,
     cout,
+    ...(vente.pretMaximumCentimes === 0 ? [] : [pret.bloc, element('label', { class: 'consigne-champ' }, element('span', {}, 'Durée du prêt'), element('span', { class: 'consigne-saisie' }, duree))]),
+    aide(phraseDuPretPourLAchat(vente)),
     ...(vente.droitDePriorite ? [aide('Moins de 4 ha : un voisin, la commune ou l’État peut prendre votre place au même prix. Vous ne payez alors rien.')] : []),
   ], 'Faire cette offre', commander, () => {
     const prix = lireMontant(champ.saisie.value);
-    return prix === null ? null : { type: 'faire_une_offre', unite: p.unite, prix };
+    const sansPret = pret.saisie.value.trim() === '';
+    const emprunte = sansPret ? null : lireMontant(pret.saisie.value);
+    if (prix === null || (!sansPret && emprunte === null)) return null;
+    return { type: 'faire_une_offre', unite: p.unite, prix, pret: emprunte === null ? null : { montant: emprunte, dureeAnnees: Number(duree.value) } };
   });
 }
 
 function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number], commander: Commander): HTMLElement {
   const canal = element('select', {}, element('option', { value: 'seance' }, 'En séance, aux enchères'), element('option', { value: 'gre' }, 'De gré à gré, dès que possible'));
-  const minimum = champDeMontant('Prix minimum', coupe.valeurCentimes);
+  const minimum = champDeMontant('Prix minimum', coupe.prixMinimumCentimes);
   return bloc(nomDeLaCoupe(coupe.sorte), [
     element('p', {}, effetDeLaCoupe(coupe.sorte)),
     lignes(lignesDeLaCoupe(coupe)),

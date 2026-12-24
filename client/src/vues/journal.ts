@@ -28,7 +28,7 @@ export function choixPossibles({ evenements }: Journal): { categories: Categorie
   const uniques = <T>(valeurs: T[]) => [...new Set(valeurs)];
   return {
     categories: uniques(evenements.map((e) => categorieDe(e.nom))),
-    unites: uniques(evenements.map((e) => e.unite)).sort((a, b) => a - b),
+    unites: uniques(evenements.flatMap((e) => (e.unite === null ? [] : [e.unite]))).sort((a, b) => a - b),
     annees: uniques(evenements.map((e) => e.jour.annee)),
   };
 }

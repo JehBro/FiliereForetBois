@@ -1,10 +1,10 @@
 // Tests du développeur : journal et retour en jeu (V9, V10, D-0268, D-0269).
 
 import { describe, expect, it } from 'vitest';
-import type { Evenement } from './evenements';
+import { niveauDe, type Evenement } from './evenements';
 import { choixPossibles, filtrer, phraseDuBilan, SANS_FILTRE, type Journal } from './journal';
 import { ecart, ecartEnPourCent } from './montants';
-import { lienVersLeJournal, parcelleQuiPresse, resumeDuRetour, type Retour } from './retour';
+import { ligneDUnEvenement, lienVersLeJournal, parcelleQuiPresse, resumeDuRetour, type Retour } from './retour';
 
 const evenement = (annee: number, unite: number, nom: Evenement['nom'], montant?: number): Evenement => ({ jour: { annee, mois: 3, jourDuMois: 1 }, rang: 0, unite, nom, montant });
 const EVENEMENTS = [
@@ -27,6 +27,16 @@ describe('le journal', () => {
     expect(phraseDuBilan({ annee: 3, entreesCentimes: 1_250_000, sortiesCentimes: 0, evenements: { coupe_vendue: 2, foret_achetee: 1, versement_recu: 8 } }).replace(/\s/g, ' '))
       .toBe('Année 3 : 1 forêt achetée, 2 coupes vendues, 12 500 € encaissés, 0 € dépensés.');
   });
+});
+
+it('une échéance impayée est urgente et ne désigne aucune parcelle', () => {
+  const impayee = { ...evenement(2, 0, 'echeance_impayee', 90_000), unite: null };
+  const evenements = [evenement(2, 9, 'coupe_invendue'), impayee, evenement(2, 7, 'foret_saisie')];
+  expect(niveauDe('echeance_impayee')).toBe('urgent');
+  expect(choixPossibles({ ...JOURNAL, evenements }).unites).toEqual([7, 9]);
+  expect(ligneDUnEvenement(impayee).replace(/\s/g, ' ')).toContain('année 2 : échéance de prêt impayée, 900 €');
+  // La carte va à la forêt saisie avant la coupe invendue (D-0253 P4).
+  expect(parcelleQuiPresse({ evenements } as Retour)).toBe(7);
 });
 
 describe('le retour en jeu', () => {

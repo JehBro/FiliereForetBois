@@ -60,7 +60,7 @@ export function estMure(unite: UniteForestiere, monde: Monde, p: Parametres): bo
   return gros && !diametresDUnJeunePeuplement(unite, peuplement.ageJours / JOURS_PAR_AN, p);
 }
 
-// R-34 : les relevés de l'IGN sur les peuplements les plus jeunes comptent aussi les vieux
+// D-0308 P5 : les relevés de l'IGN sur les peuplements les plus jeunes comptent aussi les vieux
 // arbres gardés à la coupe. Un semis d'un an paraît alors fait de gros bois : son diamètre ne
 // dit rien avant la deuxième tranche d'âge de repartition_diametres.
 function diametresDUnJeunePeuplement({ type }: UniteForestiere, ageAnnees: number, p: Parametres): boolean {
@@ -123,12 +123,11 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
   const taillis = unite.peuplement.traitement === 'taillis';
   const composants: Composant[] = [];
   for (const { essence, dixMilliemes } of unite.essences) {
-    const { scie, groupe } = monde.essences[essence];
-    const volumes: Record<Usage, number> = { sciage: 0, industrie: 0 };
-    prelevement.forEach((volume, classe) => {
-      const destination = monde.recolte.destinationDuBois(monde.diametresCm[classe], groupe, taillis, scie !== undefined);
-      volumes[destination === 'sciage' ? 'sciage' : 'industrie'] += volume;
-    });
+    // D-0288 P7 : un taillis et les essences sans débouché de sciage partent en industrie.
+    const seScie = !taillis && monde.essences[essence].scie !== undefined;
+    const total = prelevement.reduce((s, v) => s + v, 0);
+    const sciage = seScie ? prelevement.reduce((s, v, classe) => s + v * monde.partsSciables[essence][classe], 0) : 0;
+    const volumes: Record<Usage, number> = { sciage, industrie: total - sciage };
     for (const usage of ['sciage', 'industrie'] as const) {
       const volume = Math.round(((volumes[usage] * dixMilliemes) / TOUT_LE_VOLUME) * (unite.surfaceM2 / M2_PAR_HA));
       if (volume > 0) composants.push({ essence, usage, volume });
@@ -141,13 +140,13 @@ export function volumeTotal(composants: { volume: Volume }[]): Volume {
   return composants.reduce((total, c) => total + c.volume, 0);
 }
 
-// Valeur sur pied aux yeux du propriétaire. Le bois d'industrie n'a pas de cote sur pied
+// Valeur sur pied aux yeux du propriétaire. L'indice est le prix de la qualité Q2. Le bois d'industrie n'a pas de cote sur pied
 // (D-0288 P7) : il y compte pour ce qu'un industriel en paierait, exploitation déduite,
 // et pour rien quand l'exploitation coûte plus que le bois.
 export function estimer(lot: { composants: Composant[]; exploitationM3: Centimes }, indices: Record<string, Centimes>, monde: Monde): Centimes {
   const valeur = lot.composants.reduce((total, c) => {
-    const { scie, prixIndustrieM3 } = monde.essences[c.essence];
-    const prixM3 = c.usage === 'sciage' && scie !== undefined ? indices[scie.prixSurPied] : Math.max(0, prixIndustrieM3 - lot.exploitationM3);
+    const { scie, prixIndustrieM3, facteurDeQualite } = monde.essences[c.essence];
+    const prixM3 = c.usage === 'sciage' && scie !== undefined ? indices[scie.prixSurPied] * facteurDeQualite : Math.max(0, prixIndustrieM3 - lot.exploitationM3);
     return total + versM3(c.volume) * prixM3;
   }, 0);
   return Math.round(valeur);

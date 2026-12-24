@@ -38,7 +38,13 @@ export interface EtatDeDepart {
 
 export interface PaquetDeBassin {
   manifeste: ManifesteDeBassin;
-  relief: { pasM: number; altitudesM: number[][] };
+  // expositionsDeg : par maille, comme expositionDegres ; null sur une maille plate.
+  relief: { pasM: number; altitudesM: number[][]; expositionsDeg: (number | null)[][] };
+  // D-0296, D-0301 : cours d'eau de l'amont vers l'aval, et plans d'eau raccordés au réseau.
+  hydrographie: {
+    coursDEau: { id: string; points: [number, number][]; longueurM: number }[];
+    plansDEau: { id: string; polygone: [number, number][]; coursDEauRaccordes: string[] }[];
+  };
   zonage: { type: string; polygone: [number, number][] }[];
   reseau: {
     noeuds: { id: string; x: number; y: number }[];
@@ -64,7 +70,7 @@ export interface PaquetDeBassin {
 }
 
 const NOM_DU_MANIFESTE = 'bassin.json (manifeste)';
-const FICHIERS: (keyof PaquetDeBassin)[] = ['manifeste', 'relief', 'zonage', 'reseau', 'cadastre', 'unites', 'acteurs'];
+const FICHIERS: (keyof PaquetDeBassin)[] = ['manifeste', 'relief', 'hydrographie', 'zonage', 'reseau', 'cadastre', 'unites', 'acteurs'];
 
 type Objet = Record<string, unknown>;
 
@@ -102,7 +108,22 @@ function defautsDuManifeste(m: unknown): string[] {
 
 function defautsDuRelief(r: unknown): string[] {
   if (!estObjet(r) || !Number.isSafeInteger(r.pasM) || !Array.isArray(r.altitudesM)) return ['relief : pas de grille ou altitudes absents'];
-  return [];
+  const { expositionsDeg } = r;
+  const enDegresEntiers = Array.isArray(expositionsDeg) && expositionsDeg.every((ligne) => Array.isArray(ligne) && sontEntiers(ligne.filter((d) => d !== null)));
+  return enDegresEntiers ? [] : ['relief : expositions absentes ou à virgule'];
+}
+
+function defautsDeLHydrographie(h: unknown): string[] {
+  const coursDEau = estObjet(h) ? liste(h.coursDEau) : null;
+  const plansDEau = estObjet(h) ? liste(h.plansDEau) : null;
+  if (coursDEau === null || plansDEau === null) return ["hydrographie : cours d'eau ou plans d'eau absents"];
+  const defauts: string[] = [];
+  if (coursDEau.some((c) => !Number.isSafeInteger(c.longueurM))) defauts.push("hydrographie : longueur de cours d'eau à virgule");
+  if (coursDEau.some((c) => !polygoneEnEntiers(c.points)) || plansDEau.some((e) => !polygoneEnEntiers(e.polygone))) defauts.push('hydrographie : coordonnées à virgule');
+  const connus = new Set(coursDEau.map((c) => c.id));
+  const raccorde = (e: Objet) => Array.isArray(e.coursDEauRaccordes) && e.coursDEauRaccordes.length > 0 && e.coursDEauRaccordes.every((id) => connus.has(id));
+  if (!plansDEau.every(raccorde)) defauts.push("hydrographie : plan d'eau sans cours d'eau connu");
+  return defauts;
 }
 
 function defautsDuZonage(z: unknown): string[] {
@@ -160,6 +181,7 @@ function defautsDesActeurs(a: unknown): string[] {
 const VERIFICATIONS: Record<keyof PaquetDeBassin, (contenu: unknown) => string[]> = {
   manifeste: defautsDuManifeste,
   relief: defautsDuRelief,
+  hydrographie: defautsDeLHydrographie,
   zonage: defautsDuZonage,
   reseau: defautsDuReseau,
   cadastre: defautsDuCadastre,

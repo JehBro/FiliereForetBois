@@ -16,6 +16,7 @@ import { longueurDeLEchelle } from '../vues/carte';
 import { type VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import type { ForetAVendre } from '../vues/forets-a-vendre';
+import { phraseDuRetard } from '../vues/finances';
 import type { Journal } from '../vues/journal';
 import type { Retour } from '../vues/retour';
 import type { Commander } from './actions-de-parcelle';
@@ -24,7 +25,7 @@ import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
 import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
 import { ouvrirLesForetsAVendre } from './forets-a-vendre';
-import { ouvrirLeJournal } from './journal';
+import { niveauDAlerte, ouvrirLeJournal } from './journal';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { ouvrirLeRetour } from './retour';
 import { SceneDeLaCarte } from './scene-carte';
@@ -54,6 +55,7 @@ export interface Situation {
   valeurNetteCentimes: number;
   miennes: number[];
   objectifsAtteints: string[];
+  retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
 }
 
 export interface AccesAuxForets {
@@ -109,7 +111,9 @@ export function afficherCarte(
 
   const date = element('p', {});
   const argent = element('button', { class: 'carte-argent', type: 'button', title: 'Ouvrir mes finances' });
-  argent.addEventListener('click', versLesFinances);
+  argent.addEventListener('click', () => versLesFinances());
+  const alerte = element('button', { class: 'carte-alerte', type: 'button', hidden: '' });
+  alerte.addEventListener('click', () => versLesFinances(true));
   let redessinerLeRetour: ReturnType<typeof ouvrirLeRetour> | null = null;
   const mesActifs = element('div', {});
   const legende = element('ul', { class: 'carte-legende' });
@@ -171,20 +175,23 @@ export function afficherCarte(
     void ouvrirLeJournal(retour.journal, allerA, depuisLAbsence);
   }
 
-  function versLesFinances(): void {
-    void ouvrirLesFinances(finances, { voirLaParcelle: allerA, voirLesForetsAVendre });
+  function versLesFinances(surLesEmprunts = false): void {
+    void ouvrirLesFinances(finances, { voirLaParcelle: allerA, voirLesForetsAVendre }, surLesEmprunts);
   }
 
   function voirLesForetsAVendre(): void {
     void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA);
   }
 
-  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, objectifsAtteints }: Situation): void {
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, objectifsAtteints, retardDePret }: Situation): void {
     bassin.miennes = new Set(miennes);
     date.textContent = jour;
     const reserve = tresorerieCentimes - disponibleCentimes;
     const montant = (centimes: number, precision: string) => element('span', { class: 'carte-montant' }, element('strong', {}, montantExact(centimes)), ` ${precision}`);
     argent.replaceChildren(montant(tresorerieCentimes, reserve > 0 ? `en caisse, dont ${montantExact(reserve)} réservés` : 'en caisse'), montant(valeurNetteCentimes, 'de valeur nette'));
+    // D-0253 P3 : l'urgent s'affiche au bandeau.
+    alerte.hidden = retardDePret === null;
+    if (retardDePret !== null) alerte.replaceChildren(niveauDAlerte('urgent'), element('span', {}, phraseDuRetard(retardDePret)));
     mesActifs.replaceChildren(listeDeMesActifs());
     atteindre(objectifsAtteints);
   }
@@ -211,7 +218,7 @@ export function afficherCarte(
   // ------------------------------------------------------------ autour de la carte
 
   function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, argent);
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, argent, alerte);
   }
 
   // D-0253 P2 : la barre ne montre que les écrans déjà construits.
@@ -224,7 +231,7 @@ export function afficherCarte(
     return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
       acces(iconeAVendre, 'Forêts à vendre', voirLesForetsAVendre),
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
-      acces(iconeFinances, 'Finances', versLesFinances),
+      acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
       rouvrirLesObjectifs);
   }

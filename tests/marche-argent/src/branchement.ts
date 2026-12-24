@@ -22,16 +22,19 @@ import * as indice from '../../../noyau/src/marche/indice';
 import * as greAGre from '../../../noyau/src/marche/gre-a-gre';
 import { creerCalendrierDesVentes } from '../../../noyau/src/marche/calendrier-des-ventes';
 import { lotsDUneCoupe } from '../../../noyau/src/marche/lots-d-une-coupe';
+import { prixDemandeApresInvendus, prixMinimumParDefaut } from '../../../noyau/src/marche/invendus';
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import { creerCoupeNonExploitee } from '../../../noyau/src/marche/coupe-non-exploitee';
 import { creerPrixDesProduits, familleDeSciage } from '../../../noyau/src/marche/prix-des-produits';
 import * as tresorerie from '../../../noyau/src/economie/tresorerie';
 import * as valeur from '../../../noyau/src/economie/valeur';
+import * as patrimoine from '../../../noyau/src/economie/patrimoine';
 import * as dette from '../../../noyau/src/economie/dette';
 import * as taxes from '../../../noyau/src/etat/taxes';
 import * as reglementation from '../../../noyau/src/etat/reglementation';
 import * as forets from '../../../noyau/src/marche/forets';
+import { creerDiametreMinDeSciage, usageDuBoisPourLaValeur } from '../../../noyau/src/scierie/bois-sciable';
 import * as assurance from '../../../noyau/src/economie/assurance';
 import * as gestion from '../../../noyau/src/economie/gestion';
 import * as actifs from '../../../noyau/src/economie/actifs';
@@ -55,6 +58,8 @@ const ventes = creerCalendrierDesVentes(PARAMETRES_DU_JEU);
 export const Marche: ModuleMarche = {
   depouiller: seances.depouiller,
   lotsDUneCoupe,
+  prixDemandeApresInvendus,
+  prixMinimumParDefaut,
   ouvrirGreAGre: greAGre.ouvrirGreAGre,
   repondre: greAGre.repondre,
   indice: indice.indice,
@@ -88,6 +93,7 @@ export const Economie: ModuleEconomie = {
   jourDePaiement: dette.jourDePaiement,
   echeancesReservees: tresorerie.echeancesReservees,
   tresorerieDisponible: tresorerie.tresorerieDisponible,
+  ...patrimoine,
   ...dette.creerFinances(PARAMETRES_DU_JEU),
 };
 
@@ -100,7 +106,7 @@ export const Reglementation: ModuleReglementation = {
   titulaireTireAuSort: forets.titulaireTireAuSort,
 };
 
-export const Forets: ModuleForets = forets;
+export const Forets: ModuleForets = { ...forets, usageDuBoisPourLaValeur, diametreMinDeSciage: creerDiametreMinDeSciage(PARAMETRES_DU_JEU) };
 export const Assurance: ModuleAssurance = { ...assurance, ...assurance.creerPrimes(PARAMETRES_DU_JEU) };
 export const Gestion: ModuleGestion = { ...gestion, ...gestion.creerExpertise(PARAMETRES_DU_JEU) };
 

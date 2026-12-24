@@ -121,3 +121,30 @@
 .carte-montant {
   display: block;
 }
+
+/* D-0253 P3 : une échéance impayée, au bandeau de la carte et dans l'onglet Emprunts. */
+.carte-alerte {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border: 2px solid var(--refus);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+  color: var(--encre);
+  text-align: left;
+  cursor: pointer;
+}
+
+.carte-alerte[hidden] {
+  display: none;
+}
+
+.finances-alerte {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 2px solid var(--refus);
+  border-radius: var(--arrondi);
+}

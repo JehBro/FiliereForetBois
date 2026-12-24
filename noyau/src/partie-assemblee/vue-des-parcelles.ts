@@ -10,6 +10,7 @@ import { creerProjection } from '../foret/projection';
 import { volumeSurPied } from '../foret/croissance';
 import type { ClasseDExploitabilite } from '../geographie/station';
 import { droitsDePriorite } from '../marche/forets';
+import { prixMinimumParDefaut } from '../marche/invendus';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
@@ -19,9 +20,11 @@ import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, type LireModule, type RefusDeForet } from './commandes-de-foret';
 import { composer, coutDeRenouvellement, volumeTotal } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
+import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
+import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -50,6 +53,9 @@ export interface VueDeVente {
   delaiMois: [number, number];
   // Un voisin, la commune ou l'État peut prendre la vente (D-0163 J1).
   droitDePriorite: boolean;
+  // Le plus que la banque prêterait pour l'acheter au prix demandé (D-0256).
+  pretMaximumCentimes: Centimes;
+  dureeDuPretAnnees: [min: number, max: number];
 }
 
 export interface CoupeProposee {
@@ -60,6 +66,8 @@ export interface CoupeProposee {
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
   autorisationMois: number;
   renouvellementCentimes: Centimes;
+  // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
+  prixMinimumCentimes: Centimes | null;
 }
 
 export interface VueDeParcelle<Date = number> {
@@ -79,10 +87,12 @@ export interface VueDeParcelle<Date = number> {
   aVendre: VueDeVente | null;
   // Dernière réponse du vendeur au joueur.
   negociation: { offreCentimes: Centimes; contrePropositionCentimes: Centimes | null; relancePossibleLe: Date | null } | null;
-  achat: { prixCentimes: Centimes; fraisCentimes: Centimes; signatureLe: Date } | null;
+  achat: { prixCentimes: Centimes; fraisCentimes: Centimes; pretCentimes: Centimes; signatureLe: Date } | null;
   // Seulement chez le joueur.
   coupes: CoupeProposee[];
   empechement: RefusDeForet | null;
+  // La banque vend cette forêt du joueur (D-0309 P10).
+  saisie: boolean;
   // Ce qui se voit ou s'affiche publiquement.
   enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean } | null;
   chantier: boolean;
@@ -107,6 +117,8 @@ export interface SituationDuJoueur<Date = number> {
   miennes: number[];
   achats: { unite: number; signatureLe: Date }[];
   objectifsAtteints: string[];
+  // Alerte urgente (D-0253 P3) ; `saisieLe` : jour où la banque se servira.
+  retardDePret: { impayeCentimes: Centimes; saisieLe: Date | null } | null;
 }
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
@@ -118,6 +130,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const projection = creerProjection(p);
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
+  const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
@@ -172,26 +185,33 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       if (possible === null) return [];
       const estimee = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
       const { repartDeZero } = possible;
+      const valeurCentimes = estimee === null || connue === null ? null : valeurs.valeurDuBois(connue, rang, indices, estimee.prelevement);
       return [{
         sorte,
         volumeM3: estimee === null || connue === null ? null : versM3(volumeTotal(composer(estimee.prelevement, connue, monde()))),
-        valeurCentimes: estimee === null || connue === null ? null : valeurs.valeurDuBois(connue, rang, indices, estimee.prelevement),
+        valeurCentimes,
         autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) : 0,
+        prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
       }];
     });
   }
 
-  function vueDeVente(forets: EtatDesForets, rang: number): VueDeVente | null {
-    const annonce = forets.annonces.find((a) => a.unite === rang);
+  function vueDeVente(etat: EtatPartie, rang: number): VueDeVente | null {
+    const annonce = (etat.modules.forets as EtatDesForets).annonces.find((a) => a.unite === rang);
     if (annonce === undefined) return null;
     const prixDemandeCentimes = valeurs.prixDemande(annonce);
     const [min, max] = lireListe(p, 'delai_vente_foret_mois');
+    const [dureeMin, dureeMax] = lireListe(p, 'duree_emprunt_ans');
+    const cout = prixDemandeCentimes + valeurs.fraisDeLAcheteur(prixDemandeCentimes);
+    const enRetard = (etat.modules.emprunts as EtatDesEmprunts).impayeCentimes > 0;
     return {
       prixDemandeCentimes,
       tauxDeFrais: valeurs.fraisDeLAcheteur(TOUT_LE_VOLUME) / TOUT_LE_VOLUME,
       delaiMois: [min, max],
       droitDePriorite: droitsDePriorite(surfaceHa(rang), false).length > 0,
+      pretMaximumCentimes: enRetard ? 0 : Math.min(cout, patrimoine.capaciteDEmprunt(lecteur(etat), etat.jourCourant, prixDemandeCentimes)),
+      dureeDuPretAnnees: [dureeMin, dureeMax],
     };
   }
 
@@ -231,15 +251,16 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       expertiseRendueLe: forets.expertisesCommandees.find((e) => e.unite === rang)?.rendueLe ?? null,
       prixDUneExpertiseCentimes: expertises.prix(monde().unites[rang], connue !== null),
       delaiDUneExpertiseJours: lireNombre(p, 'delai_expertise_jours'),
-      aVendre: vueDeVente(forets, rang),
+      aVendre: aMoi ? null : vueDeVente(etat, rang),
       negociation: negociation === undefined ? null : {
         offreCentimes: negociation.offre,
         contrePropositionCentimes: negociation.contreProposition,
         relancePossibleLe: negociation.echanges === null ? negociation.jour + lireNombre(p, 'delai_relance_jours') : null,
       },
-      achat: achat === undefined ? null : { prixCentimes: achat.prix, fraisCentimes: achat.frais, signatureLe: achat.signatureLe },
+      achat: achat === undefined ? null : { prixCentimes: achat.prix, fraisCentimes: achat.frais, pretCentimes: achat.pret?.montant ?? 0, signatureLe: achat.signatureLe },
       coupes,
       empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
+      saisie: forets.saisies.includes(rang),
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
         enSeance: lots[0].enSeance,
@@ -273,7 +294,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const { joueur } = monde();
     const miennes = Object.keys(forets.acquises).filter((unite) => forets.acquises[unite] === joueur).map(Number);
     const promesses = forets.promesses.filter((v) => v.acheteur === joueur);
-    const promises = promesses.reduce((s, v) => s + v.prix + v.frais, 0);
+    const promises = promesses.reduce((s, v) => s + v.prix + v.frais - (v.pret?.montant ?? 0), 0);
+    const { impayeCentimes, saisieLe } = etat.modules.emprunts as EtatDesEmprunts;
     const disponibleCentimes = verification.disponible(lecteur(etat));
     return {
       tresorerieCentimes: disponibleCentimes + promises,
@@ -281,6 +303,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       miennes,
       achats: promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
       objectifsAtteints: forets.reussites.map((nom) => (nom === 'foret_achetee' ? 'acheter_foret' : 'vendre_premiere_coupe')),
+      retardDePret: impayeCentimes === 0 ? null : { impayeCentimes, saisieLe },
     };
   }
 

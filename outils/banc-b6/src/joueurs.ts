@@ -24,7 +24,7 @@ const prudent: Joueur = (partie, etat) => {
     const coupe = coupes.find((c) => c.sorte === 'entretien' && c.autorisationMois === 0);
     if (coupe === undefined) return [];
     if (expertise === null) return [{ type: 'commander_une_expertise', unite }];
-    return coupe.valeurCentimes! <= 0 ? [] : [{ type: 'vendre_une_coupe', unite, coupe: 'entretien', enSeance: true, prixMinimum: coupe.valeurCentimes! }];
+    return coupe.valeurCentimes! <= 0 ? [] : [{ type: 'vendre_une_coupe', unite, coupe: 'entretien', enSeance: true, prixMinimum: coupe.prixMinimumCentimes! }];
   });
   if (achats.length > 0) return permises(partie, etat, ventes);
   const abordables = plusCheresDAbord(partie, etat).filter((f) => f.prixDemandeCentimes < partie.situationDuJoueur(etat).disponibleCentimes / 2).slice(0, ANNONCES_EXAMINEES);
@@ -32,7 +32,7 @@ const prudent: Joueur = (partie, etat) => {
   const expertisee = vues.find((v) => v.expertise !== null);
   const achat: CommandeDeForet[] = expertisee === undefined
     ? vues.slice(0, 1).map((v) => ({ type: 'commander_une_expertise', unite: v.unite }))
-    : [{ type: 'faire_une_offre', unite: expertisee.unite, prix: Math.min(expertisee.expertise!.valeurDeLaForetCentimes, expertisee.aVendre!.prixDemandeCentimes) }];
+    : [{ type: 'faire_une_offre', unite: expertisee.unite, prix: Math.min(expertisee.expertise!.valeurDeLaForetCentimes, expertisee.aVendre!.prixDemandeCentimes), pret: null }];
   return permises(partie, etat, [...ventes, ...achat]);
 };
 
@@ -41,7 +41,7 @@ const destructeurDeForet: Joueur = (partie, etat) => {
   const { miennes, disponibleCentimes } = partie.situationDuJoueur(etat);
   const ventes = miennes.map((unite): CommandeDeForet => ({ type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: false, prixMinimum: UN_EURO }));
   const achat = plusCheresDAbord(partie, etat)
-    .map((f): CommandeDeForet => ({ type: 'faire_une_offre', unite: f.unite, prix: f.prixDemandeCentimes }))
+    .map((f): CommandeDeForet => ({ type: 'faire_une_offre', unite: f.unite, prix: f.prixDemandeCentimes, pret: null }))
     .find((c) => partie.refus(etat, c) === null);
   return [...permises(partie, etat, ventes), ...(disponibleCentimes > 0 && achat !== undefined ? [achat] : [])];
 };
@@ -54,9 +54,9 @@ const testeurDeLimites: Joueur = (partie, etat) => {
   return cibles.flatMap((unite): CommandeDeForet[] => [
     { type: 'commander_une_expertise', unite },
     { type: 'commander_une_expertise', unite },
-    { type: 'faire_une_offre', unite, prix: Number.MAX_SAFE_INTEGER },
-    { type: 'faire_une_offre', unite, prix: 1 },
-    { type: 'faire_une_offre', unite, prix: partie.situationDuJoueur(etat).disponibleCentimes },
+    { type: 'faire_une_offre', unite, prix: Number.MAX_SAFE_INTEGER, pret: null },
+    { type: 'faire_une_offre', unite, prix: 1, pret: null },
+    { type: 'faire_une_offre', unite, prix: partie.situationDuJoueur(etat).disponibleCentimes, pret: null },
     { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: false, prixMinimum: 1 },
     { type: 'vendre_une_coupe', unite, coupe: 'entretien', enSeance: true, prixMinimum: Number.MAX_SAFE_INTEGER },
     { type: 'retirer_la_coupe', unite },

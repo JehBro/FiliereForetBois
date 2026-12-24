@@ -399,3 +399,30 @@ export interface ModuleJournal {
 export interface ModuleProjection {
   projeter(vue: unknown, objet: string, horizonAnnees: number, hypotheses: Record<string, unknown>): number[];
 }
+
+/**
+ * [PROPOSITION ARCHITECTURE] (ARCHITECTURE, PR #49) et D-0302 : la vue d'une parcelle (connaissance.vue) ne transmet jamais
+ * le volume ni les diamètres courants, même au propriétaire ; seulement la dernière expertise, figée et datée,
+ * et des classes d'affichage calculées par le serveur. `projeter()` part de cette expertise.
+ */
+export interface EtatCourantDeParcelle {
+  id: string;
+  volumeM3: number;
+  volumesParClasseDeDiametre: Record<string, number>;
+}
+
+export interface ExpertiseFigee {
+  jour: number;
+  volumeM3: number;
+  volumesParClasseDeDiametre: Record<string, number>;
+}
+
+export interface VueDeParcelle {
+  id: string;
+  expertise: ExpertiseFigee | null;
+  classesDAffichage: Record<string, string>;
+}
+
+export interface ModuleConnaissance {
+  vueDeParcelle(etat: EtatCourantDeParcelle, derniereExpertise: ExpertiseFigee | null, demandeurEstProprietaire: boolean): VueDeParcelle;
+}

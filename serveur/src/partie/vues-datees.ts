@@ -33,7 +33,12 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
 }
 
 export function daterLaSituation(situation: SituationDuJoueur, dater: Dater): SituationDuJoueur<DateDuJoueur> {
-  return { ...situation, achats: situation.achats.map((a) => ({ ...a, signatureLe: dater(a.signatureLe) })) };
+  const { retardDePret: retard } = situation;
+  return {
+    ...situation,
+    achats: situation.achats.map((a) => ({ ...a, signatureLe: dater(a.signatureLe) })),
+    retardDePret: retard === null ? null : { ...retard, saisieLe: retard.saisieLe === null ? null : dater(retard.saisieLe) },
+  };
 }
 
 export function daterLaForetAVendre(foret: ForetAVendre, dater: Dater): ForetAVendre<DateDuJoueur> {
@@ -46,6 +51,11 @@ export function daterLesFinances(vue: VueDesFinances, dater: Dater): VueDesFinan
     courbe: vue.courbe.map((c) => ({ ...c, jour: dater(c.jour) })),
     mois: vue.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
     aVenir: vue.aVenir.map((a) => ({ ...a, jour: dater(a.jour) })),
+    emprunts: {
+      ...vue.emprunts,
+      saisieLe: vue.emprunts.saisieLe === null ? null : dater(vue.emprunts.saisieLe),
+      prets: vue.emprunts.prets.map((x) => ({ ...x, signeLe: dater(x.signeLe), prochaineEcheance: { ...x.prochaineEcheance, jour: dater(x.prochaineEcheance.jour) } })),
+    },
     patrimoine: vue.patrimoine.map((f) => ({ ...f, acheteeLe: dater(f.acheteeLe) })),
   };
 }

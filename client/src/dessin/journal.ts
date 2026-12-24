@@ -69,15 +69,19 @@ function contenuDuJournal(journal: Journal, depuisLAbsence: boolean, choisir: (u
     suite.hidden = gardes.length <= visibles;
   }
 
-  function ligne({ jour, unite, nom, montant }: Evenement): HTMLElement {
-    const categorie = categorieDe(nom);
+  function lienVersLaParcelle(unite: number): HTMLElement {
     const voir = element('button', { class: 'ventes-voir', type: 'button' }, nomDeLaParcelle(unite));
     voir.addEventListener('click', () => choisir(unite));
+    return voir;
+  }
+
+  function ligne({ jour, unite, nom, montant }: Evenement): HTMLElement {
+    const categorie = categorieDe(nom);
     const phrase = phraseDeLEvenement(nom, montant);
     return element('tr', {},
       element('td', { class: 'journal-date' }, dateEnClair(jour)),
       element('td', {}, element('span', { class: 'journal-niveau' }, dessin(ICONES[categorie], 'icone'), NOMS_DES_CATEGORIES[categorie])),
-      element('td', { class: 'journal-date' }, voir),
+      element('td', { class: 'journal-date' }, unite === null ? '' : lienVersLaParcelle(unite)),
       element('td', {}, phrase.charAt(0).toUpperCase() + phrase.slice(1)),
       element('td', {}, niveauDAlerte(niveauDe(nom))));
   }

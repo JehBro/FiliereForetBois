@@ -12,6 +12,7 @@
  */
 import type {
   ModuleArgent,
+  ModuleConnaissance,
   ModuleHasard,
   ModuleHorloge,
   ModuleJournal,
@@ -30,6 +31,8 @@ import * as ordonnanceur from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import * as partie from '../../../noyau/src/partie/partie';
 import * as journal from '../../../noyau/src/journal/journal';
 import { creerProjection, type HypothesesDeProjection, type VuePourProjection } from '../../../noyau/src/foret/projection';
+import { uniteExpertisee } from '../../../noyau/src/partie-assemblee/expertises';
+import type { UniteForestiere } from '../../../noyau/src/foret/module-croissance';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
 /** Dossier des sources du noyau, pour les tests qui lisent le code (noyau-pur). */
@@ -65,5 +68,23 @@ export const Projection: ModuleProjection = {
   projeter(vue, objet, horizonAnnees, hypotheses) {
     const parcelles = (vue as VueDuTest).parcelles.map((p) => ({ ...p, type: '4' as const }));
     return PROJECTION.projeter({ parcelles } satisfies VuePourProjection, objet, horizonAnnees, hypotheses as unknown as HypothesesDeProjection);
+  },
+};
+
+// Adaptation de forme seulement : le test décrit une parcelle par ses volumes en m³. Elle est
+// traduite en unité forestière, et ce qui en sort est lu dans l'unité que le jeu montre au
+// joueur (uniteExpertisee), d'où viennent tous les nombres de la fiche de parcelle.
+export const Connaissance: ModuleConnaissance = {
+  vueDeParcelle(etat, derniereExpertise) {
+    const vraie = {
+      id: etat.id, type: '4', surfaceM2: 10_000, essences: [], mortaliteDeLAnnee: 0,
+      peuplement: { traitement: 'regulier', ageJours: 0, volumeParClasse: Object.values(etat.volumesParClasseDeDiametre) },
+    } as unknown as UniteForestiere;
+    const expertises: Parameters<typeof uniteExpertisee>[1]['expertises'] = derniereExpertise === null ? {} : { 0: { jour: derniereExpertise.jour, ageJours: 0, volumeParClasse: Object.values(derniereExpertise.volumesParClasseDeDiametre) } };
+    const connue = uniteExpertisee(vraie, { expertises }, 0);
+    if (connue === null) return { id: etat.id, expertise: null, classesDAffichage: {} };
+    const volumes = connue.peuplement.volumeParClasse;
+    const parClasse = Object.fromEntries(Object.keys(etat.volumesParClasseDeDiametre).map((classe, rang) => [classe, volumes[rang]]));
+    return { id: etat.id, expertise: { jour: expertises[0]!.jour, volumeM3: volumes.reduce((s, v) => s + v, 0), volumesParClasseDeDiametre: parClasse }, classesDAffichage: {} };
   },
 };

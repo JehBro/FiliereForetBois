@@ -846,8 +846,14 @@ export interface CouvertureDuBesoin {
 export type FamilleIntegree = 'scierie' | 'A4';
 
 export interface ModuleReinvestissement {
-  /** Montant réinvesti cette année : `part_reinvestie` × résultat, pour un bot intégré au résultat positif ; sinon 0. */
-  montantAReinvestir(integre: boolean, resultatAnnee: Centimes, partReinvestie: number): Centimes;
+  /**
+   * D-0308 P8 : budget de réinvestissement de l'année d'un bot intégré = résultat net de l'année précédente
+   * + trésorerie au-delà de `seuil_alerte_tresorerie_mois` (6) mois de charges ; un bot non intégré ne réinvestit pas.
+   * Budget = max(0, résultat + excédent) : une perte réduit d'abord l'excédent de trésorerie (précision de D-0308).
+   */
+  montantAReinvestir(integre: boolean, resultatAnneePrecedente: Centimes, tresorerie: Centimes, chargesMensuelles: Centimes, moisDeReserve: number): Centimes;
+  /** D-0308 P8 : un achat se fait si son rendement dépasse `taux_rendement_cible` (3 %). */
+  achatRentable(rendement: number, tauxCible: number): boolean;
   /** Besoin à 5 ans d'une scierie : consommation couverte d'abord par ses forêts, puis par ses contrats longs, le reste au marché (D-0225 I1). */
   couvertureScierie(consommationM3: number, recolteDeSesForetsM3: number, contratsLongsM3: number): CouvertureDuBesoin;
   /** Besoin à 5 ans d'un A4 : ses coupes couvertes par ses contrats longs de vente, le reste au marché (D-0225 I1). */

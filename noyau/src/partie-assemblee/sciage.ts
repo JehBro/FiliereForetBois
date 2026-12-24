@@ -9,7 +9,8 @@ import { versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
-import { jourDeLaSemaine } from '../temps/calendrier';
+import { estPremierJourDuMois, jourDeLaSemaine } from '../temps/calendrier';
+import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, prixDuSciageM3, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
 import type { Monde, Scierie } from './monde';
 import { EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -28,6 +29,7 @@ export interface EtatDesPlans {
 
 export interface EtatDesScieries {
   consomme: Volume; // bois rond scié depuis le début de la partie
+  sciages: EtatDesSciages;
 }
 
 const JOURS_OUVRES = 5; // constante : du lundi au vendredi
@@ -59,8 +61,11 @@ export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 }
 
 export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau {
+  const marche = creerMarcheDesSciages(monde, p);
+
   // Le bois du parc, du plus ancien au plus récent, jusqu'au volume du plan.
-  function scier(scierie: Scierie, voulu: Volume, contexte: ContexteDePas): Volume {
+  function scier(scierie: Scierie, voulu: Volume, sciages: EtatDesSciages, contexte: ContexteDePas): { scie: Volume; produitCeMois: ParFamille } {
+    let { produitCeMois } = sciages;
     const prises: { lot: number; volume: Volume }[] = [];
     let reste = voulu;
     let recette = 0;
@@ -72,11 +77,14 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       reste -= volume;
       prises.push({ lot: lot.id, volume });
       const scie = monde().essences[lot.essence].scie!;
-      recette += versM3(volume) * scie.partSciee * scie.prixSciagesM3[lot.qualite as QualiteSciable];
+      const qualite = lot.qualite as QualiteSciable;
+      const sciagesM3 = versM3(volume) * scie.partSciee;
+      recette += sciagesM3 * prixDuSciageM3(scie, qualite, sciages);
+      produitCeMois = ajouterALaFamille(produitCeMois, scie.familles[qualite], sciagesM3);
       connexes += versM3(volume) * scie.connexesM3;
       transforme += versM3(volume) * scie.partTransformee;
     }
-    if (prises.length === 0) return 0;
+    if (prises.length === 0) return { scie: 0, produitCeMois };
     contexte.ordonner('stocks', { type: 'scier', prises });
     payer(contexte, { de: scierie.id, vers: EXTERIEUR, montant: Math.round(transforme * scierie.coutTransformationM3) });
     const delai = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'sciages_et_transformes', 'delai_paiement_jours');
@@ -84,24 +92,28 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     // D-0288 P7 : les acheteurs d'industrie prennent aussi les connexes.
     payerPlusTard(contexte, delai, { de: monde().industriels[scierie.rang % monde().industriels.length], vers: scierie.id, montant: Math.round(connexes) });
     payerPlusTard(contexte, delai, { de: scierie.id, vers: EXTERIEUR, montant: appliquerTaux(Math.round(recette + connexes), monde().tauxCvo.scierie) });
-    return voulu - reste;
+    return { scie: voulu - reste, produitCeMois };
   }
 
   return {
     nom: 'scierie',
     rythme: 'jour',
     etape: 'scierie',
-    etatInitial: (): EtatDesScieries => ({ consomme: 0 }),
+    etatInitial: (): EtatDesScieries => ({ consomme: 0, sciages: AUCUN_SCIAGE }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
-      if (jourDeLaSemaine(jourDeJeu, p) >= JOURS_OUVRES) return etat;
+      let { consomme, sciages } = etat as EtatDesScieries;
+      if (estPremierJourDuMois(jourDeJeu)) sciages = marche.cloreLeMois(sciages, jourDeJeu);
+      if (jourDeLaSemaine(jourDeJeu, p) >= JOURS_OUVRES) return { consomme, sciages };
       const { plans } = contexte.lire<EtatDesPlans>('plans');
-      let { consomme } = etat as EtatDesScieries;
       for (const scierie of monde().scieries) {
         const plan = plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jourDeJeu && jourDeJeu <= pl.dernierJour);
-        if (plan !== undefined) consomme += scier(scierie, plan.volumeParJour, contexte);
+        if (plan === undefined) continue;
+        const { scie, produitCeMois } = scier(scierie, plan.volumeParJour, sciages, contexte);
+        consomme += scie;
+        sciages = { ...sciages, produitCeMois };
       }
-      return { consomme };
+      return { consomme, sciages };
     },
   };
 }

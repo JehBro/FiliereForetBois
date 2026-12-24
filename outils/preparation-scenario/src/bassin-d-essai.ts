@@ -30,7 +30,7 @@ export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: numb
 // aucune scierie.
 const REMPLACENT_LES_VALEURS_PRIVEES = {
   profil_hebdomadaire: { '0': 1, '1': 1, '2': 1, '3': 1, '4': 1, '5': 0, '6': 0 },
-  catalogue_lignes: { grande_canter: { debit_ligne_m3_jour: 1000 }, moyenne: { debit_ligne_m3_jour: 200 }, petite_ruban: { debit_ligne_m3_jour: 50 } },
+  catalogue_lignes: { grande_canter: { debit_ligne_m3_jour: 1000, seuil_diametre_scierie_cm: 60 }, moyenne: { debit_ligne_m3_jour: 200, seuil_diametre_scierie_cm: 80 }, petite_ruban: { debit_ligne_m3_jour: 50, seuil_diametre_scierie_cm: 100 } },
   jours_travailles_an: 200,
   rendement_parc: 0.95,
   capacite_stock_entree_jours: 5,

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
   additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLExpertise,
-  phraseDeNegociation, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
+  phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
 } from './fiche-de-parcelle';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
 
@@ -19,7 +19,7 @@ const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
   proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
-  demandeEnAttente: null,
+  demandeEnAttente: null, saisie: false,
 };
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -54,9 +54,10 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une offre montre tout ce qui sera payé, et la dernière réponse du vendeur', () => {
-    const enVente: VueDeParcelle = { ...PARCELLE, aVendre: { prixDemandeCentimes: 2_000_000, tauxDeFrais: 0.068, delaiMois: [2, 6], droitDePriorite: false } };
+    const enVente: VueDeParcelle = { ...PARCELLE, aVendre: { prixDemandeCentimes: 2_000_000, tauxDeFrais: 0.068, delaiMois: [2, 6], droitDePriorite: false, pretMaximumCentimes: 1_200_000, dureeDuPretAnnees: [2, 15] } };
     expect(coutDeLAchat(enVente, 1_000_000).map(([, valeur]) => espacesSimples(valeur))).toEqual(['680 €', '10 680 €', '2 à 6 mois après l’accord']);
     expect(coutDeLAchat(PARCELLE, 1_000_000)).toEqual([]);
+    expect(espacesSimples(phraseDuPretPourLAchat(enVente.aVendre!))).toContain('jusqu’à 12 000 €');
     const reponse = (contrePropositionCentimes: number | null, relancePossibleLe: ReturnType<typeof date> | null) =>
       espacesSimples(phraseDeNegociation({ ...enVente, negociation: { offreCentimes: 1_000_000, contrePropositionCentimes, relancePossibleLe } })!);
     expect(reponse(1_500_000, null)).toContain('demande 15 000 €');
@@ -64,7 +65,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000 } as const;
+    const coupe = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null } as const;
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 
@@ -88,6 +89,7 @@ describe('la fiche d\'une parcelle', () => {
     const codes: Record<Exclude<RefusDeForet, 'parcelle_inconnue'>, true> = {
       tresorerie_insuffisante: true, expertise_en_cours: true, pas_a_vendre: true, achat_en_cours: true, vendeur_a_relancer: true, pas_a_vous: true,
       chantier_en_cours: true, deja_en_vente: true, inexploitable: true, rien_a_couper: true, pas_en_vente: true,
+      pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
     };
     for (const code of [...Object.keys(codes), 'demande_en_attente']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
   });

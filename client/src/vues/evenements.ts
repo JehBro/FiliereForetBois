@@ -31,6 +31,11 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   commande_sans_effet: () => 'votre demande est arrivée trop tard, la situation avait changé.',
   versement_recu: (m) => `versement de ${m} reçu pour la coupe.`,
   replantation_payee: (m) => `replantation payée, ${m}.`,
+  pret_signe: (m) => `prêt de ${m} signé.`,
+  pret_rembourse: (m) => `prêt de ${m} entièrement remboursé.`,
+  echeance_impayee: (m) => `échéance de prêt impayée, ${m}. La banque saisira une forêt si vous ne payez pas à temps.`,
+  foret_saisie: () => 'forêt saisie par la banque, qui la met en vente.',
+  foret_saisie_vendue: (m) => `forêt saisie vendue pour ${m}. La banque s’est remboursée, le surplus est à vous.`,
 };
 
 export function phraseDeLEvenement(nom: NomDEvenement, montant?: number): string {
@@ -52,20 +57,28 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   signature_impossible: 'argent',
   versement_recu: 'argent',
   replantation_payee: 'argent',
+  pret_signe: 'argent',
+  pret_rembourse: 'argent',
+  echeance_impayee: 'argent',
+  foret_saisie: 'argent',
+  foret_saisie_vendue: 'argent',
   coupe_autorisation_refusee: 'etat_et_aleas',
   commande_sans_effet: 'compte',
 };
 
 export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 
-// À surveiller : ce qui attend une décision du joueur (D-0254 P3). Aucun événement urgent
-// n'existe encore dans la partie : ni emprunt, ni contrôle, ni aléa (D-0253 P3).
+// Urgent : ce qui coûte une forêt si le joueur ne fait rien (D-0253 P3). Ni contrôle ni aléa
+// n'existent encore dans la partie.
+const URGENTS: ReadonlySet<NomDEvenement> = new Set(['echeance_impayee', 'foret_saisie']);
+
+// À surveiller : ce qui attend une décision du joueur (D-0309 P13).
 const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible']);
 
-export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
+export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...A_SURVEILLER, 'foret_achetee', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 
