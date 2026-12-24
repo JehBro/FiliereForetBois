@@ -109,18 +109,28 @@ describe('acheteurs du marché des forêts (I-0061 §10)', () => {
   });
 });
 
-describe('réinvestissement des bots intégrés (I-0061 §13)', () => {
-  it('un bot intégré au résultat positif réinvestit `part_reinvestie` de son résultat', () => {
-    expect(Reinvestissement.montantAReinvestir(true, 10_000_000, 0.3)).toBe(3_000_000);
+describe('réinvestissement des bots intégrés (I-0061 §13, D-0308 P8)', () => {
+  it('budget = résultat net de l’an passé + trésorerie au-delà de 6 mois de charges (D-0308 P8)', () => {
+    // 100 000 € + (900 000 − 6 × 100 000) = 400 000 €
+    expect(Reinvestissement.montantAReinvestir(true, 10_000_000, 90_000_000, 10_000_000, 6)).toBe(40_000_000);
+    // trésorerie sous la réserve : le résultat seul
+    expect(Reinvestissement.montantAReinvestir(true, 10_000_000, 50_000_000, 10_000_000, 6)).toBe(10_000_000);
   });
 
-  it('un résultat négatif ou nul : rien', () => {
-    expect(Reinvestissement.montantAReinvestir(true, -1_000_000, 0.3)).toBe(0);
-    expect(Reinvestissement.montantAReinvestir(true, 0, 0.3)).toBe(0);
+  it('une perte réduit d’abord l’excédent de trésorerie, et le budget n’est jamais négatif (précision de D-0308)', () => {
+    // −200 000 € + 300 000 € d'excédent = 100 000 €
+    expect(Reinvestissement.montantAReinvestir(true, -20_000_000, 90_000_000, 10_000_000, 6)).toBe(10_000_000);
+    // −500 000 € + 300 000 € : ramené à 0
+    expect(Reinvestissement.montantAReinvestir(true, -50_000_000, 90_000_000, 10_000_000, 6)).toBe(0);
   });
 
   it('un bot non intégré ne réinvestit jamais', () => {
-    expect(Reinvestissement.montantAReinvestir(false, 10_000_000, 0.3)).toBe(0);
+    expect(Reinvestissement.montantAReinvestir(false, 10_000_000, 90_000_000, 10_000_000, 6)).toBe(0);
+  });
+
+  it('un achat se fait si son rendement dépasse 3 % (D-0308 P8)', () => {
+    expect(Reinvestissement.achatRentable(0.035, 0.03)).toBe(true);
+    expect(Reinvestissement.achatRentable(0.025, 0.03)).toBe(false);
   });
 
   it('scierie : sa consommation est couverte d’abord par ses forêts, puis par ses contrats, le reste au marché (D-0225 I1)', () => {

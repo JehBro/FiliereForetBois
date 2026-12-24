@@ -6,60 +6,42 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-33 : le bois est trop cher pour les scieries, et la récolte baisse
-Où : D-0303, D-0304, D-0302, D-0290 point 3, `noyau/src/partie-assemblee/bots.ts`, `outils/banc-b6/`.
+### Remontée R-36 : une forêt vaut deux fois le prix publié, et ce que D-0307 à D-0310 laissent ouvert
+Où : D-0307 point 4, D-0303, D-0293 P3, D-0308, D-0309, D-0225, D-0302, `noyau/src/partie-assemblee/` (`marche-des-sciages.ts`, `bois-du-bassin.ts`, `patrimoine-du-joueur.ts`, `emprunts.ts`).
 
-Constat : une erreur de code enlevait 54 à 98 % du bois dans une partie des éclaircies, au lieu des 15 % demandés. Elle est corrigée, et c'est elle qui expliquait l'éclaircie de douglas à 14 700 €/ha. Une fois corrigée, trois mesures ne vont plus (40 000 ha, années 1 à 3) :
-1. la récolte vendue baisse : Nouvelle-Aquitaine 60, 57 et 27 % de la récolte de référence, Auvergne-Rhône-Alpes 78, 54 et 60 % (une graine). L'éclaircie trop forte cachait ce manque ;
-2. les scieries refusent le prix demandé, et ce n'est pas faute d'argent. Leur prix limite, calculé sur ce que rapportent les sciages, passe sous le prix estimé du bois sur pied. La troisième année en Nouvelle-Aquitaine, le chêne est estimé 168 €/m³ pour une limite moyenne de 146, le douglas 144 pour 134 ; une scierie accepte le prix dans moins de 1 cas sur 100 pour le chêne et 5 sur 100 pour le douglas. Les prix du bois montent parce que les scieries manquent de bois, alors que le prix des sciages ne suit pas (D-0293 P3 n'est pas encore branché) ;
-3. une forêt se vend 18 700 €/ha en moyenne, contre 4 850 €/ha publiés (D-0303 admet 25 % d'écart ; trois graines).
+Constat, mesures : une graine, 20 000 ha, cinq ans, trois régions, après D-0307 points 1 à 3.
+1. **La récolte est revenue** : 82 à 114 % de la récolte de référence en Nouvelle-Aquitaine, 76 à 109 % en Auvergne-Rhône-Alpes, 95 à 103 % dans le Grand Est, contre 27 à 78 % avant.
+2. **Le prix des forêts reste hors de la tolérance** : 9 500, 12 400 et 11 600 €/ha au départ, 16 000, 15 800 et 17 300 €/ha après cinq ans, pour 4 850 publiés (±25 %). Les volumes n'expliquent pas l'écart : ce sont ceux des placettes de l'IGN, 174, 245 et 218 m³/ha. À 36 à 44 € le m³ sur pied en moyenne, le bois seul vaut déjà 6 200 à 9 900 €/ha. Avec 200 000 €, le joueur achète environ 18 ha au lieu de 40.
+3. **Des prix de sciages s'écartent** en cinq ans : la famille « divers » (chêne de basse qualité) monte à 2,1 à 2,4 fois son prix de départ dans deux régions, la construction descend à 0,5 en Auvergne-Rhône-Alpes. Le chêne sur pied passe de 190 à 450 à 560 €/m³. La demande est fixe et la récolte de chêne ne répond pas au prix : rien ne ramène l'indice vers 1.
 
-Ce qui est bloqué : rien dans les écrans. Le calage de l'économie, donc l'équilibre du jeu, l'est.
+Lectures faites pour avancer, à confirmer :
+4. la « production de départ » de D-0293 P3 est celle que les scieries ont vraiment sortie pendant la première année, sans joueur ; le prix des sciages ne bouge pas cette année-là. Prise sur la capacité des scieries, la demande n'était jamais servie et les prix s'envolaient ;
+5. le cycle de demande de huit ans part de sa moyenne et va en ligne droite d'un extrême à l'autre ; les sciages d'extérieur ne sont pas distingués ;
+6. la limite d'un vendeur de coupe est ce qu'il accepterait pressé (estimation moins `remise_max_proprietaire`). Un vendeur sans urgence a pour limite son estimation : la baisse de 10 % n'aurait jamais joué ;
+7. l'écorce et la décroissance ne sont données que pour huit essences : les autres prennent celles d'une essence voisine. La hauteur de souche n'est pas donnée : la bille part du sol ;
+8. sans expertise, l'estimation d'une forêt du joueur et son score carbone reposent sur ce qu'il a jugé à l'œil en l'achetant, avec l'erreur d'un acteur sans expert, tirée une fois. Sur le bois vrai, ils livreraient le volume sans expertise (D-0302) ;
+9. un prêt garde le taux de sa signature ; première échéance le premier du mois suivant ; un impayé ne porte pas d'intérêts de retard ; la banque compte une forêt saisie à son prix d'achat moins `decote_saisie` ; sans choix du joueur, elle prend les forêts dans l'ordre d'achat ; une forêt saisie reste vendue même si l'argent rentre ensuite.
 
-Options vues :
-a) brancher d'abord le prix des sciages (D-0293 P3), déjà décidé, puis remesurer : si les sciages montent avec le bois, les scieries peuvent de nouveau payer ;
-b) faire baisser le prix demandé quand les coupes restent invendues : le marché se corrige seul, et la forêt perd de la valeur ;
-c) revoir les prix de départ du bois sur pied ou les volumes par hectare du bassin, pour approcher les 4 850 €/ha.
-Recommandation du développeur : a tout de suite, car c'est déjà décidé, puis b ou c selon la mesure, non décidée.
+Pas construit :
+10. le réinvestissement des bots intégrés. Le budget est fixé (D-0308 point 8), mais D-0225 demande aussi le rendement d'une forêt sur cinq ans de recettes, des contrats longs et `cout_imprevus`, que la partie ne tient pas ;
+11. le filet de relance (U-0041) : un joueur sans argent ni forêt reste bloqué.
 
-### Remontée R-34 : lectures faites en appliquant D-0303 et D-0304
-Où : D-0303, D-0304, D-0288 P7, D-0284, `noyau/src/partie-assemblee/valeur-d-avenir.ts`, `coupes.ts`.
+Ce qui est bloqué : aucun écran. Le calage de l'économie (points 2 et 3) l'est, donc l'équilibre du jeu.
 
-Constat : sept points ne sont pas complets dans le registre. Ce que fait le code en attendant :
-1. les relevés de l'IGN rangent dans la première tranche d'âge les vieux arbres gardés à la coupe. Un semis d'un an paraissait donc fait de gros bois et bon à couper. Le code ne juge plus un peuplement mûr avant la deuxième tranche d'âge de `repartition_diametres` ;
-2. « bois sciable » suit D-0288 P7 (diamètre minimal de sciage), pas le diamètre d'exploitabilité ; la qualité du bois ne joue pas sur le prix ;
-3. le calendrier des éclaircies futures vient du rythme de coupe des forêts privées de plus de 4 ha (une tous les 6 ans environ) ;
-4. le joueur et les propriétaires publics n'ont pas de taux d'actualisation : le code prend celui des investisseurs forestiers ;
-5. dans la valeur nette, une forêt vaut le prix moyen à l'hectare des forêts de sa catégorie vendues ces sept dernières années (D-0131 point 5 : type, classe d'âge, exploitabilité). Une forêt irrégulière n'a pas d'âge : sa classe est celle de son bois sur pied. Sans vente comparable, le code prend le prix publié, 4 850 €/ha ;
-6. le réinvestissement des bots intégrés n'est pas construit : il manque leur résultat annuel et leur taux ;
-7. le prix minimum proposé par défaut laisse souvent la coupe du joueur invendue. Sur 500 jours et une graine en Nouvelle-Aquitaine, avant la correction de R-33 : 7 coupes vendues sur 29 à 100 % de l'estimation, 18 sur 29 à 70 % comme sans minimum.
-
-Ce qui est bloqué : le point 6 seulement.
-
-Options vues : pour le point 7, a) proposer 70 % de l'estimation par défaut ; b) garder 100 % et afficher la chance de vente.
-Recommandation du développeur : garder 1 à 5 ; a pour le point 7, non décidée.
-
-### Remontée R-35 : retour, journal et finances, ce qui manque au registre
-Où : D-0268, D-0269, D-0270, D-0253 P3, D-0292 point 6, U-0049, U-0103, U-0105, `noyau/src/partie-assemblee/vue-des-finances.ts`, `client/src/vues/evenements.ts`.
-
-Constat : les écrans V10, V9 et V8 fonctionnent, mais quatre morceaux ne sont pas construits, et quatre lectures ont été faites.
-Pas construits :
-1. signer un prêt. En cas d'impayé, la banque saisit une forêt (D-0064), mais le registre ne dit pas à qui elle va ensuite, ni ce qui se passe si la saisie ne couvre pas la dette. L'écran calcule la mensualité et le plafond, sans signature ;
-2. le score S1, carbone en forêt (D-0128) : aucun coefficient ne figure dans le fichier de paramètres ;
-3. le tableau de sécurisation (D-0165) ;
-4. les pertes évitées par les consignes dans le résumé (U-0105) : le joueur n'a encore aucun stock à perdre. « Vendre » une forêt attend la revente (U-0045).
-Lectures faites :
-5. une vente de bois pas encore payée n'entre pas dans la valeur nette ; elle s'affiche à part (D-0026 dit « trésorerie et actifs »). Après une coupe finale, la valeur nette baisse donc d'un coup, puis remonte à chacun des quatre versements ;
-6. une forêt ne s'amortit pas : sa valeur comptable est son prix d'achat ;
-7. est « à surveiller » ce qui attend une décision du joueur : contre-proposition, coupe invendue, autorisation refusée, achat annulé faute d'argent. Le reste est une information ;
-8. « valeur nette lissée » : la moyenne sur sept ans des prix de vente la lisse déjà, le code n'ajoute rien.
-
-Ce qui est bloqué : la signature d'un prêt, donc l'entrée « scieur » (D-0256), et S1.
-
-Options vues : pour le point 1, a) la forêt saisie est mise en vente par la banque et le reste de la dette court toujours ; b) elle revient à un propriétaire du bassin tiré au sort et la dette restante est effacée. Pour le point 5, a) garder ; b) compter les ventes signées dès la signature : la valeur nette ne plonge plus après une coupe.
-Recommandation du développeur : a pour le point 1, car le joueur voit sa forêt sur le marché et la faute coûte vraiment ; b pour le point 5, car une créance est un bien ; garder 6 à 8, non décidée.
+Options vues, point 2 : a) garder les prix du calcul et changer le repère : 4 850 €/ha est une moyenne de forêts réellement vendues, souvent petites et pauvres ; le joueur achète moins d'hectares ; b) appliquer une décote de marché unique au prix des forêts, pour retrouver le repère : le joueur achète 40 ha, mais couper aussitôt rapporte plus que le prix payé (c'était R-30) ; c) baisser les prix de départ du bois sur pied : toute la filière est touchée, scieries comprises.
+Options vues, point 3 : a) laisser les propriétaires couper davantage une essence chère ; b) faire baisser la demande d'une famille quand son prix monte ; c) borner l'indice.
+Recommandation du développeur : point 2, a, car b rouvre la faille de R-30 ; point 3, b, car c'est le seul rappel qui joue aussi quand la forêt manque de bois mûr ; garder 4 à 9, non décidée.
 
 ## Closes
+
+### Remontée R-35 : retour, journal et finances, ce qui manque au registre
+Close le 2026-12-24 par D-0309 (forêt saisie vendue par la banque, reste dû ou surplus ; carbone à 1 t par m³ ; vente signée comptée dans la valeur nette ; lectures 6 à 8 gardées), construite dans `emprunts.ts` et `patrimoine-du-joueur.ts`. Le tableau de sécurisation (D-0165), les pertes évitées (U-0105) et la revente (U-0045) restent à construire.
+
+### Remontée R-34 : lectures faites en appliquant D-0303 et D-0304
+Close le 2026-12-24 par D-0307, D-0308 et D-0310 (lectures gardées, taux des investisseurs forestiers, bois sciable par ligne et par qualité, estimation propre sans vente comparable, prix minimum à 70 %). Le réinvestissement des bots intégrés passe dans R-36.
+
+### Remontée R-33 : le bois est trop cher pour les scieries, et la récolte baisse
+Close le 2026-12-24 par D-0307 (prix des sciages branché, coupe invendue 10 % moins chère, qualité dans le prix). La récolte est revenue ; le prix des forêts passe dans R-36.
 
 ### Remontée R-32 : banc B6, ce qu'il faut pour juger une dérive
 Close le 2026-12-23 par D-0305 (seuils repris du banc B2, sinon deux fois l'écart entre graines ; définition d'une faillite ; tables multipliées en bloc), construite dans `noyau/src/bancs/banc-b6.ts` et `outils/banc-b6/`.

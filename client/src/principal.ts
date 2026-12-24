@@ -12,6 +12,7 @@ import type { Piste } from './vues/objectifs';
 import type { CommandeDeForet } from '../../noyau/src/partie-assemblee/commandes-de-foret';
 import type { SituationDuJoueur } from '../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
+import type { CommandeDePret } from '../../noyau/src/partie-assemblee/emprunts';
 import type { SimulationDePret } from '../../noyau/src/partie-assemblee/vue-des-finances';
 import type { CarteOuverte } from './dessin/carte';
 import type { Finances } from './vues/finances';
@@ -116,6 +117,7 @@ async function afficherLeBassin(): Promise<void> {
       const refus = await essayer(async () => (pret = await appeler<SimulationDePret>('GET', `/api/finances/pret?montant=${montant}&annees=${annees}`)));
       return refus ?? pret!;
     },
+    demander: (commande: CommandeDePret) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
   const retour = {
     journal: () => appeler<Journal>('GET', '/api/journal'),

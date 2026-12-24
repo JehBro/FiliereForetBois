@@ -1,6 +1,6 @@
 // Réinvestissement des bots intégrés (I-0061 §13, D-0165 R7, D-0225).
 
-import { appliquerTaux, tauxEnDixMilliemes } from '../argent/argent';
+import type { Centimes } from '../argent/argent';
 import type { Cote } from './moule';
 
 export interface CouvertureDuBesoin {
@@ -19,10 +19,12 @@ const MAILLONS: Record<FamilleIntegree, string[]> = {
   A4: ['foret', 'contrat_vente', 'capacite_etf'],
 };
 
-// I-0061 §13 : part_reinvestie du résultat, pour un bot intégré au résultat positif.
-export function montantAReinvestir(integre: boolean, resultatAnnee: number, partReinvestie: number): number {
-  if (!integre || resultatAnnee <= 0) return 0;
-  return appliquerTaux(resultatAnnee, tauxEnDixMilliemes(partReinvestie));
+// D-0308 P8 : un bot intégré place le résultat de l'an passé et ce que sa trésorerie garde
+// au-delà de sa réserve. Une perte entame d'abord cet excédent.
+export function montantAReinvestir(integre: boolean, resultatAnneePrecedente: Centimes, tresorerie: Centimes, chargesMensuelles: Centimes, moisDeReserve: number): Centimes {
+  if (!integre) return 0;
+  const excedent = Math.max(0, tresorerie - chargesMensuelles * moisDeReserve);
+  return Math.max(0, Math.round(resultatAnneePrecedente + excedent));
 }
 
 // D-0225 I1 : le besoin est couvert d'abord par la source la plus sûre, le reste va au marché.
@@ -64,7 +66,7 @@ export function rendementAttendu(gainFinancierAnnuel: number, coutImprevus: numb
 }
 
 // D-0225 I3 : il investit si le rendement attendu dépasse taux_rendement_cible.
-export function investit(rendement: number, tauxRendementCible: number): boolean {
+export function achatRentable(rendement: number, tauxRendementCible: number): boolean {
   return rendement > tauxRendementCible;
 }
 

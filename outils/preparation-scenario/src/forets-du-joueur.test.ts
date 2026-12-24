@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import { lireCommandeDeForet, type CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { lireCommandeDePret, type CommandeDePret, type EtatDesEmprunts } from '../../../noyau/src/partie-assemblee/emprunts';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { proprietesActuelles, type EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
@@ -21,6 +22,10 @@ const forets = (etat: EtatPartie) => etat.modules.forets as EtatDesForets;
 const attendre = (etat: EtatPartie, jours: number) => avancer(partie.modules(), etat, [], etat.jourCourant + jours, P).etat;
 function demander(etat: EtatPartie, commande: CommandeDeForet): EtatPartie {
   const datee: CommandeDatee = { ...commande, module: 'forets', id: 1, jourDeJeu: etat.jourCourant };
+  return avancer(partie.modules(), etat, [datee], etat.jourCourant + 1, P).etat;
+}
+function demanderALaBanque(etat: EtatPartie, commande: CommandeDePret): EtatPartie {
+  const datee: CommandeDatee = { ...commande, module: 'emprunts', id: 1, jourDeJeu: etat.jourCourant };
   return avancer(partie.modules(), etat, [datee], etat.jourCourant + 1, P).etat;
 }
 const comptesJustes = (etat: EtatPartie) => {
@@ -44,7 +49,7 @@ function choisir(etat: EtatPartie) {
 // Achète au prix demandé, qu'un vendeur accepte toujours, et attend la signature.
 function acheter(etat: EtatPartie) {
   const { unite, prixDemandeCentimes: prix } = choisir(etat);
-  const promis = demander(etat, { type: 'faire_une_offre', unite, prix });
+  const promis = demander(etat, { type: 'faire_une_offre', unite, prix, pret: null });
   const { signatureLe } = partie.vueDeLaParcelle(promis, unite).achat!;
   return { unite, prix, promis, signatureLe, signe: attendre(promis, signatureLe - promis.jourCourant + 1) };
 }
@@ -100,11 +105,11 @@ describe('le marché des forêts', () => {
 
   it('une offre trop basse est refusée, une offre honnête reçoit une réponse chiffrée ou un accord', () => {
     const { unite, prixDemandeCentimes } = choisir(arrivee);
-    const refusee = demander(arrivee, { type: 'faire_une_offre', unite, prix: Math.round(prixDemandeCentimes / 3) });
+    const refusee = demander(arrivee, { type: 'faire_une_offre', unite, prix: Math.round(prixDemandeCentimes / 3), pret: null });
     expect(partie.vueDeLaParcelle(refusee, unite).negociation).toMatchObject({ contrePropositionCentimes: null });
-    expect(partie.refus(refusee, { type: 'faire_une_offre', unite, prix: prixDemandeCentimes })).toBe('vendeur_a_relancer');
-    expect(partie.refus(attendre(refusee, 7), { type: 'faire_une_offre', unite, prix: prixDemandeCentimes })).toBeNull();
-    const discutee = partie.vueDeLaParcelle(demander(arrivee, { type: 'faire_une_offre', unite, prix: Math.round(prixDemandeCentimes * 0.85) }), unite);
+    expect(partie.refus(refusee, { type: 'faire_une_offre', unite, prix: prixDemandeCentimes, pret: null })).toBe('vendeur_a_relancer');
+    expect(partie.refus(attendre(refusee, 7), { type: 'faire_une_offre', unite, prix: prixDemandeCentimes, pret: null })).toBeNull();
+    const discutee = partie.vueDeLaParcelle(demander(arrivee, { type: 'faire_une_offre', unite, prix: Math.round(prixDemandeCentimes * 0.85), pret: null }), unite);
     if (discutee.negociation === null) expect(discutee.achat).not.toBeNull();
     else expect(discutee.negociation.contrePropositionCentimes ?? 0).toBeLessThan(prixDemandeCentimes);
   });
@@ -112,7 +117,7 @@ describe('le marché des forêts', () => {
   it('on ne dépense pas plus que sa trésorerie, achats promis compris (U-0036)', () => {
     const { unite } = choisir(arrivee);
     const { disponibleCentimes } = partie.situationDuJoueur(arrivee);
-    for (const prix of [disponibleCentimes, Number.MAX_SAFE_INTEGER]) expect(partie.refus(arrivee, { type: 'faire_une_offre', unite, prix })).toBe('tresorerie_insuffisante');
+    for (const prix of [disponibleCentimes, Number.MAX_SAFE_INTEGER]) expect(partie.refus(arrivee, { type: 'faire_une_offre', unite, prix, pret: null })).toBe('tresorerie_insuffisante');
     const { promis, prix } = acheter(arrivee);
     const apres = partie.situationDuJoueur(promis);
     expect(apres.tresorerieCentimes).toBe(disponibleCentimes);
@@ -143,7 +148,7 @@ describe('le marché des forêts', () => {
       return partie.foretsAVendre(etat).filter((f) => f.surfaceHa < 4 && f.prixDemandeCentimes < disponibleCentimes * 0.9).map((f) => ({ etat, ...f }));
     });
     const preemptees = petites.flatMap(({ etat, unite, prixDemandeCentimes: prix }) => {
-      const promis = demander(etat, { type: 'faire_une_offre', unite, prix });
+      const promis = demander(etat, { type: 'faire_une_offre', unite, prix, pret: null });
       return forets(promis).promesses.find((v) => v.acheteur === 'joueur')!.priorite === null ? [] : [{ promis, unite }];
     });
     expect(preemptees.length).toBeGreaterThan(0);
@@ -229,7 +234,7 @@ describe('le journal et les finances du joueur (D-0268 à D-0270)', () => {
     const surface = (u: number) => partie.monde().unites[u].surfaceM2;
     const moyenneParM2 = pareilles.reduce((s, v) => s + v.prix / surface(v.unite), 0) / pareilles.length;
     expect(apres.patrimoine[0].valeurDeMarcheCentimes / (moyenneParM2 * surface(unite))).toBeCloseTo(1, 4);
-    expect(apres.emprunts.plafondCentimes).toBe(Math.round(apres.patrimoine[0].valeurDeMarcheCentimes * 0.6));
+    expect(apres.emprunts.capaciteCentimes).toBe(Math.round(apres.patrimoine[0].valeurDeMarcheCentimes * 0.6));
     expect(partie.journalDuJoueur(signe).evenements.map((e) => e.nom)).toEqual(['foret_achetee', 'offre_acceptee']);
   });
 
@@ -241,10 +246,121 @@ describe('le journal et les finances du joueur (D-0268 à D-0270)', () => {
   });
 
   it('un prêt se simule dans les durées permises seulement', () => {
-    const pret = partie.simulerUnPret(5_000_000, 10)!;
+    const pret = partie.simulerUnPret(arrivee, 5_000_000, 10)!;
     expect(pret.coutCentimes).toBe(pret.mensualiteCentimes * 120 - 5_000_000);
-    expect(partie.simulerUnPret(5_000_000, 1)).toBeNull();
-    expect(partie.simulerUnPret(-1, 10)).toBeNull();
+    expect(partie.simulerUnPret(arrivee, 5_000_000, 1)).toBeNull();
+    expect(partie.simulerUnPret(arrivee, -1, 10)).toBeNull();
+  });
+});
+
+describe('emprunter (U-0049, D-0064, D-0256, D-0309 P10)', () => {
+  const banque = (etat: EtatPartie) => etat.modules.emprunts as EtatDesEmprunts;
+  const dette = (etat: EtatPartie) => banque(etat).prets.reduce((s, x) => s + x.restantDu, banque(etat).impayeCentimes);
+  const ruiner = (etat: EtatPartie) => avecEnCaisse(etat, 0);
+  function avecEnCaisse(etat: EtatPartie, montant: number): EtatPartie {
+    const economie = etat.modules.economie as { soldes: number[] };
+    const rang = partie.monde().rangsDesComptes.get('joueur')!;
+    return { ...etat, modules: { ...etat.modules, economie: { ...economie, soldes: economie.soldes.map((x, r) => (r === rang ? montant : x)) } } };
+  }
+
+  it('sans bien à donner en gage, pas de prêt ; avec une forêt, jusqu\'à 60 % de sa valeur', () => {
+    const demande = { type: 'signer_un_pret', montant: 100_000, dureeAnnees: 10 } as const;
+    expect(partie.refusDuPret(arrivee, demande)).toBe('plafond_emprunt_depasse');
+    const { signe } = acheter(arrivee);
+    const { capaciteCentimes } = partie.finances(signe).emprunts;
+    expect(partie.refusDuPret(signe, { ...demande, montant: capaciteCentimes })).toBeNull();
+    expect(partie.refusDuPret(signe, { ...demande, montant: capaciteCentimes + 1 })).toBe('plafond_emprunt_depasse');
+    expect(partie.refusDuPret(signe, { ...demande, dureeAnnees: 16 })).toBe('pret_hors_bornes');
+  });
+
+  it('le prêt arrive en caisse, ne change pas la valeur nette, puis se rembourse chaque mois jusqu\'au dernier centime', () => {
+    const { signe } = acheter(arrivee);
+    const avant = partie.finances(signe);
+    const endette = demanderALaBanque(signe, { type: 'signer_un_pret', montant: 1_000_000, dureeAnnees: 2 });
+    const apres = partie.finances(endette);
+    expect(apres.tresorerieCentimes).toBe(avant.tresorerieCentimes + 1_000_000);
+    expect(apres.valeurNetteCentimes - apres.patrimoine[0].valeurDeMarcheCentimes).toBe(avant.valeurNetteCentimes - avant.patrimoine[0].valeurDeMarcheCentimes);
+    expect(apres.aVenir.filter((a) => a.poste === 'echeance_de_pret')).toHaveLength(2);
+    expect(dette(attendre(endette, 365))).toBeLessThan(1_000_000 * 0.52);
+    const fini = attendre(endette, 2 * 365 + 31);
+    expect(dette(fini)).toBe(0);
+    expect(partie.journalDuJoueur(fini).evenements.map((e) => e.nom)).toContain('pret_rembourse');
+    comptesJustes(fini);
+  }, 60_000);
+
+  it('un prêt sert à acheter une forêt plus chère que la caisse, gagé sur elle ; il n\'est versé qu\'à la signature', () => {
+    const { unite, prixDemandeCentimes: prix } = choisir(arrivee);
+    const pauvre = avecEnCaisse(arrivee, Math.round(prix / 2));
+    const { pretMaximumCentimes } = partie.vueDeLaParcelle(pauvre, unite).aVendre!;
+    expect(pretMaximumCentimes).toBe(Math.round(prix * 0.6));
+    const offre = { type: 'faire_une_offre', unite, prix, pret: { montant: pretMaximumCentimes, dureeAnnees: 15 } } as const;
+    expect(partie.refus(pauvre, { ...offre, pret: null })).toBe('tresorerie_insuffisante');
+    expect(partie.refus(pauvre, { ...offre, pret: { montant: pretMaximumCentimes + 1, dureeAnnees: 15 } })).toBe('plafond_emprunt_depasse');
+    const promis = demander(pauvre, offre);
+    expect(banque(promis).prets).toEqual([]);
+    const signe = attendre(promis, partie.vueDeLaParcelle(promis, unite).achat!.signatureLe - promis.jourCourant + 1);
+    expect(partie.situationDuJoueur(signe).miennes).toEqual([unite]);
+    expect(banque(signe).prets[0].montant).toBe(pretMaximumCentimes);
+  }, 60_000);
+
+  it('une échéance impayée : trente jours pour payer, puis la banque saisit la forêt et la vend ; le surplus reste au joueur', () => {
+    const { unite, signe } = acheter(arrivee);
+    const ruine = ruiner(demanderALaBanque(signe, { type: 'signer_un_pret', montant: 2_000_000, dureeAnnees: 2 }));
+    const enDefaut = attendre(ruine, 32);
+    expect(banque(enDefaut).impayeCentimes).toBeGreaterThan(0);
+    expect(partie.finances(enDefaut).emprunts.saisieLe).not.toBeNull();
+    expect(partie.refusDuPret(enDefaut, { type: 'choisir_la_saisie', unite })).toBeNull();
+    expect(partie.refusDuPret(enDefaut, { type: 'signer_un_pret', montant: 100, dureeAnnees: 5 })).toBe('echeance_impayee');
+    const saisie = attendre(enDefaut, 31);
+    expect(forets(saisie).saisies).toEqual([unite]);
+    expect(partie.refus(saisie, { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 1 })).toBe('foret_saisie');
+    // La banque attend un acheteur aussi longtemps qu'il le faut.
+    let vendue = saisie;
+    for (let mois = 0; mois < 48 && forets(vendue).saisies.length > 0; mois++) vendue = attendre(vendue, 30);
+    expect(partie.situationDuJoueur(vendue).miennes).toEqual([]);
+    expect(forets(vendue).ventes.find((v) => v.unite === unite && v.vendeur === 'joueur')!.prix).toBeGreaterThan(0);
+    expect(dette(vendue) === 0 || partie.situationDuJoueur(vendue).tresorerieCentimes <= 0).toBe(true);
+    expect(partie.finances(vendue).valeurNetteCentimes).toBe(partie.situationDuJoueur(vendue).tresorerieCentimes - dette(vendue));
+  }, 110_000);
+
+  it('l\'argent qui rentre à temps évite la saisie', () => {
+    const { signe } = acheter(arrivee);
+    const emprunteur = demanderALaBanque(signe, { type: 'signer_un_pret', montant: 2_000_000, dureeAnnees: 2 });
+    const enDefaut = attendre(ruiner(emprunteur), 32);
+    const renfloue = { ...enDefaut, modules: { ...enDefaut.modules, economie: signe.modules.economie } };
+    expect(banque(attendre(renfloue, 1))).toMatchObject({ impayeCentimes: 0, saisieLe: null });
+    expect(forets(attendre(renfloue, 35)).saisies).toEqual([]);
+  });
+
+  it('une demande de prêt illisible n\'atteint jamais la partie', () => {
+    for (const recu of [null, { type: 'signer_un_pret', montant: 1.5, dureeAnnees: 3 }, { type: 'signer_un_pret', montant: -5, dureeAnnees: 3 }, { type: 'choisir_la_saisie' }]) expect(lireCommandeDePret(recu)).toBeNull();
+  });
+});
+
+describe('le patrimoine (D-0308 P7, D-0309)', () => {
+  it('une coupe vendue compte dans la valeur nette avant d\'être payée', () => {
+    const { unite, signe } = acheter(arrivee);
+    const vendue = attendre(demander(signe, { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 100_000 }), 300);
+    const vue = partie.finances(vendue);
+    expect(vue.creancesCentimes).toBeGreaterThan(0);
+    expect(vue.valeurNetteCentimes).toBe(vue.tresorerieCentimes + vue.creancesCentimes + vue.patrimoine[0].valeurDeMarcheCentimes);
+  }, 60_000);
+
+  it('le score carbone et l\'estimation suivent ce que le joueur sait, pas le bois vrai (D-0302)', () => {
+    const { unite, signe } = acheter(arrivee);
+    const expertisee = attendre(demander(signe, { type: 'commander_une_expertise', unite }), 15);
+    expect(partie.finances(expertisee).carboneTonnes).toBe(Math.round(partie.vueDeLaParcelle(expertisee, unite).expertise!.volumeM3));
+    const vrai = ((signe.modules.croissance as EtatDeLaForet).unites[unite].peuplement.volumeParClasse.reduce((s, v) => s + v, 0) / 10_000) * partie.monde().unites[unite].surfaceM2 / 10_000;
+    const { erreur } = forets(signe).achetees[unite];
+    expect(erreur).not.toBe(1);
+    expect(partie.finances(signe).carboneTonnes / (vrai * erreur)).toBeCloseTo(1, 1);
+  });
+
+  it('le prix minimum proposé vaut 70 % de l\'estimation (D-0308 P9)', () => {
+    const { unite, signe } = acheter(arrivee);
+    const coupes = partie.vueDeLaParcelle(attendre(demander(signe, { type: 'commander_une_expertise', unite }), 15), unite).coupes;
+    expect(coupes.length).toBeGreaterThan(0);
+    for (const c of coupes) expect(c.prixMinimumCentimes).toBe(Math.round(Math.max(0, c.valeurCentimes!) * 0.7));
   });
 });
 

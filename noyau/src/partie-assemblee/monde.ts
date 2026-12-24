@@ -14,7 +14,9 @@ import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Par
 import { creerCalendrierDesVentes } from '../marche/calendrier-des-ventes';
 import type { NomDeChaine } from '../recolte/operations';
 import { creerRecolte, type RegleDeRecolte } from '../recolte/valeurs';
+import { familleDeSciage, type FamilleDeSciage } from '../marche/prix-des-produits';
 import type { ClasseQualite } from '../supply/stocks';
+import { facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
 import { lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
 import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
@@ -43,6 +45,7 @@ export interface BoisScie {
   partTransformee: number; // sciages sortis de la ligne par m³ rond, avant tri
   prixSciagesM3: Record<QualiteSciable, Centimes>;
   connexesM3: Centimes; // valeur des connexes par m³ rond scié
+  familles: Record<QualiteSciable, FamilleDeSciage>;
 }
 
 export interface EssenceDuMonde {
@@ -52,6 +55,8 @@ export interface EssenceDuMonde {
   // Prix du bois d'industrie bord de route, en centimes par m³.
   prixIndustrieM3: Centimes;
   qualites: Record<ClasseQualite, number>;
+  // Prix sur pied de son bois à scier, rapporté à la qualité Q2 (D-0307 P3).
+  facteurDeQualite: number;
   // Absent pour une essence qui n'est pas sciée.
   scie?: BoisScie;
 }
@@ -79,6 +84,8 @@ export interface Monde {
   // Nom de chaque classe de diamètre (10 à 70), et diamètre qu'elle représente, en cm.
   classesDeDiametre: string[];
   diametresCm: number[];
+  // Par essence, part de chaque classe de diamètre que les scieries du bassin acceptent.
+  partsSciables: PartsSciables;
   // CVO des scieries et des ETF, en dix-millièmes de leur chiffre d'affaires.
   tauxCvo: { scierie: number; etf: number };
   chargesMensuelles: Record<string, Centimes>;
@@ -114,10 +121,11 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
   const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, creerCable(p).equipesAuCable(region), p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
-  const essences = lesEssences(valeurs, recolte.prixBoisIndustrieParTonne(), qualites, p);
+  const essences = lesEssences(valeurs, recolte, qualites, p);
   const journeeDeCamion = journeeDeCamionDepuis(p);
   const camionsParJour = laFlotte(scieries, essences, journeeDeCamion, p);
   const cvo = lireTable(p, 'taux_cvo');
+  const diametresCm = classesDeDiametre.map((nom, rang) => diametreDeLaClasseCm(Number(nom), rang === classesDeDiametre.length - 1, lireNombre(p, 'diametre_classe_ouverte_cm')));
 
   const monde: Monde = {
     region,
@@ -145,7 +153,8 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     },
     essences,
     classesDeDiametre,
-    diametresCm: classesDeDiametre.map((nom, rang) => diametreDeLaClasseCm(Number(nom), rang === classesDeDiametre.length - 1, lireNombre(p, 'diametre_classe_ouverte_cm'))),
+    diametresCm,
+    partsSciables: partsSciables(Object.keys(essences), scieries.map((s) => s.ligne), diametresCm, p),
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
     tresoreriesDeDepart: {},
@@ -225,7 +234,7 @@ export function capaciteAnnuelleM3(chaine: NomDeChaine, p: Parametres): number {
   return valeurDeLaTable(lireTable(p, 'capacite_chantiers_mois'), chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN;
 }
 
-function lesEssences(valeurs: ValeursDeLaPartie, prixIndustrieT: number, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
+function lesEssences(valeurs: ValeursDeLaPartie, recolte: RegleDeRecolte, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
   const densites = lireTable(p, 'densite_verte');
   const camion = {
     ptraKg: lireNombre(p, 'ptra') * KG_PAR_TONNE,
@@ -241,25 +250,29 @@ function lesEssences(valeurs: ValeursDeLaPartie, prixIndustrieT: number, qualite
       correspondance,
       groupe: groupeDeLEssence(essence),
       chargeCamionM3: chargeParCamionM3(camion, densite),
-      prixIndustrieM3: Math.round(depuisEuros(prixIndustrieT * densite) / KG_PAR_TONNE),
+      prixIndustrieM3: Math.round(depuisEuros(recolte.prixBoisIndustrieParTonne() * densite) / KG_PAR_TONNE),
       qualites: parts,
-      scie: leSciage(correspondance, groupeDeLEssence(essence), densite, p),
+      facteurDeQualite: facteurDeQualite(essence, parts, recolte),
+      scie: leSciage(essence, correspondance, groupeDeLEssence(essence), densite, p),
     };
   }
   return essences;
 }
 
-function leSciage(c: CorrespondanceDEssence, groupe: 'feuillus' | 'resineux', densiteKgM3: number, p: Parametres): BoisScie | undefined {
+function leSciage(essence: string, c: CorrespondanceDEssence, groupe: 'feuillus' | 'resineux', densiteKgM3: number, p: Parametres): BoisScie | undefined {
   if (c.prix_sur_pied === null || c.sciages === null || c.rendement === null) return undefined;
   const prix = lireTable(p, 'prix_reference_sciages');
   const prixDe = (qualite: QualiteSciable) => depuisEuros(valeurDeLaTable(prix, c.sciages![qualite], 'prix_reference_sciages'));
   const partTransformee = lireNombre(p, 'rendement_parc') * valeurDeLaTable(lireTable(p, 'rendement_sciage'), c.rendement, 'rendement_sciage');
+  // R-36 : aucune vente en extérieur n'est encore distinguée des autres.
+  const famille = (choix: 1 | 2 | 3) => familleDeSciage({ essence, groupe: essence === 'peuplier' ? 'peuplier' : groupe, choix, enExterieur: false }); // constante : choix 1 à 3
   return {
     prixSurPied: c.prix_sur_pied,
     partTransformee,
     partSciee: partTransformee * lireNombre(p, 'rendement_tri'),
     connexesM3: Math.round((1 - partTransformee) * (densiteKgM3 / KG_PAR_TONNE) * prixDesConnexesT(groupe, p)),
     prixSciagesM3: { Q1: prixDe('Q1'), Q2: prixDe('Q2'), Q3: prixDe('Q3') },
+    familles: { Q1: famille(1), Q2: famille(2), Q3: famille(3) }, // constante : la qualité donne le rang du choix de sciage
   };
 }
 

@@ -8,6 +8,8 @@ import { appliquerTaux, depuisEuros, type Centimes } from '../argent/argent';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { Volume, VolumeParHa } from '../foret/grandeurs';
+import { limiteProprietaire } from '../bots/limites';
+import { prixDemandeApresInvendus } from '../marche/invendus';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
@@ -91,6 +93,14 @@ export function lotsDeLaSeance(marche: EtatDuMarche, jour: number, monde: Monde)
   });
 }
 
+// D-0307 P2 : sans acheteur, le vendeur demande moins à chaque séance. Il ne descend pas sous
+// ce qu'il accepterait s'il était pressé (I-0061 B1) : quand rien ne le presse, sa limite est son
+// estimation, et le prix ne baisserait jamais (R-36).
+export function prixDemande(estimation: Centimes, seancesSansAcheteur: number, p: Parametres): Centimes {
+  const limite = limiteProprietaire(estimation, lireNombre(p, 'remise_max_proprietaire'), 1);
+  return prixDemandeApresInvendus(estimation, seancesSansAcheteur, limite, lireNombre(p, 'baisse_prix_coupe_invendue'));
+}
+
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 
@@ -171,7 +181,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // Une offre doit dépasser le prix de retrait (D-0207 M6) : le minimum du joueur, lui, suffit.
   function prixDeRetrait(lot: LotSurPied, etat: EtatDuMarche): Centimes {
-    return lot.prixMinimum === undefined ? estimer(lot, etat.indices, monde()) : lot.prixMinimum - 1;
+    return lot.prixMinimum === undefined ? prixDemande(estimer(lot, etat.indices, monde()), lot.seancesPassees, p) : lot.prixMinimum - 1;
   }
 
   function tenirLaSeance(etat: EtatDuMarche, contexte: ContexteDePas): EtatDuMarche {

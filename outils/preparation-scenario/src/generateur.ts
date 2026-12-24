@@ -183,9 +183,42 @@ export function decilesDeTirage(p: ParametresDuGenerateur, graine: number): numb
   return tirage;
 }
 
+// Côté vers lequel descend chaque cellule, en degrés depuis le nord (D-0291) ; le haut de la
+// carte est au nord.
+function expositions(g: Grille): (number | null)[][] {
+  const { largeur, hauteur, altitudesM } = g;
+  const en = (x: number, y: number) => altitudesM[Math.min(hauteur - 1, Math.max(0, y)) * largeur + Math.min(largeur - 1, Math.max(0, x))];
+  return Array.from({ length: hauteur }, (_, y) => Array.from({ length: largeur }, (_, x) => {
+    const [versLEst, versLeSud] = [en(x - 1, y) - en(x + 1, y), en(x, y - 1) - en(x, y + 1)];
+    if (versLEst === 0 && versLeSud === 0) return null;
+    return (Math.round((Math.atan2(versLEst, -versLeSud) * 180) / Math.PI) + 360) % 360;
+  }));
+}
+
+function hydrographie({ grille: g, coursDEau }: BassinGenere): PaquetDeBassin['hydrographie'] {
+  const enMetres = ([x, y]: [number, number]): [number, number] => [Math.round(x * g.pasM), Math.round(y * g.pasM)];
+  const biefs = coursDEau.biefs.filter((b) => b.points.length > 1).map((b, rang) => {
+    const points = b.points.map(enMetres);
+    const longueurM = Math.round(points.reduce((s, [x, y], k) => (k === 0 ? 0 : s + Math.hypot(x - points[k - 1][0], y - points[k - 1][1])), 0));
+    return { id: `r-${rang}`, points, longueurM, cellules: b.points.map(([x, y]) => [Math.floor(x), Math.floor(y)]) };
+  });
+  const lacs = paquetsConnexes(g).filter((z) => z.type === 'eau');
+  return {
+    coursDEau: biefs.map(({ id, points, longueurM }) => ({ id, points, longueurM })),
+    plansDEau: lacs.map(({ cellules }, rang) => {
+      const lac = new Set(cellules);
+      // Un cours d'eau suit les côtés des cellules : il touche le lac par l'une ou l'autre rive.
+      const touche = ([x, y]: number[]) => [y * g.largeur + x, y * g.largeur + x - 1, (y - 1) * g.largeur + x, (y - 1) * g.largeur + x - 1].some((i) => lac.has(i));
+      return { id: `e-${rang}`, polygone: contour(g, cellules), coursDEauRaccordes: biefs.filter((b) => b.cellules.some(touche)).map((b) => b.id) };
+    }),
+  };
+}
+
 // Zonage : un polygone par paquet connexe d'une même occupation.
-function zonesDessinees(g: Grille): { type: string; polygone: [number, number][] }[] {
-  const zones: { type: string; polygone: [number, number][] }[] = [];
+const zonesDessinees = (g: Grille) => paquetsConnexes(g).map(({ type, cellules }) => ({ type, polygone: contour(g, cellules) }));
+
+function paquetsConnexes(g: Grille): { type: string; cellules: number[] }[] {
+  const zones: { type: string; cellules: number[] }[] = [];
   const vue = new Array<boolean>(g.occupation.length).fill(false);
   for (let depart = 0; depart < g.occupation.length; depart++) {
     if (vue[depart]) continue;
@@ -200,7 +233,7 @@ function zonesDessinees(g: Grille): { type: string; polygone: [number, number][]
         }
       }
     }
-    if (occupation !== 'hors_bassin') zones.push({ type: occupation, polygone: contour(g, paquet) });
+    if (occupation !== 'hors_bassin') zones.push({ type: occupation, cellules: paquet });
   }
   return zones;
 }
@@ -254,7 +287,8 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       graine: b.graine,
       emprise: { xMin: 0, yMin: 0, xMax: g.largeur * g.pasM, yMax: g.hauteur * g.pasM },
     },
-    relief: { pasM: g.pasM, altitudesM },
+    relief: { pasM: g.pasM, altitudesM, expositionsDeg: expositions(g) },
+    hydrographie: hydrographie(b),
     zonage: zonesDessinees(g),
     reseau: {
       noeuds: reseau.noeuds.map((n) => ({ id: n.id, x: n.x, y: n.y })),

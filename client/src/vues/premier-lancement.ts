@@ -170,7 +170,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   depart_deja_choisi: 'Votre partie a déjà commencé. Rechargez la page.',
   pret_hors_bornes: 'La banque ne prête pas dans ces conditions.',
   commande_refusee: 'Cette demande est impossible. Vérifiez les valeurs.',
-  demande_en_attente: 'Vous avez déjà fait une demande sur cette parcelle. Attendez le prochain jour de jeu.',
+  demande_en_attente: 'Votre demande précédente n’a pas encore reçu de réponse. Attendez le prochain jour de jeu.',
   tresorerie_insuffisante: 'Votre trésorerie ne suffit pas, une fois comptés les achats déjà promis.',
   expertise_en_cours: 'Une expertise est déjà commandée ici.',
   pas_a_vendre: 'Cette forêt n’est plus à vendre.',
@@ -182,6 +182,10 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   inexploitable: 'Aucune équipe du bassin ne peut sortir le bois d’ici.',
   rien_a_couper: 'Il n’y a rien à couper ainsi pour l’instant.',
   pas_en_vente: 'Aucune coupe n’est en vente ici.',
+  plafond_emprunt_depasse: 'La banque ne prête pas autant : vos biens ne garantissent pas ce montant.',
+  echeance_impayee: 'La banque ne prête plus tant qu’une échéance est en retard.',
+  pas_de_saisie: 'La banque ne prépare aucune saisie.',
+  foret_saisie: 'La banque a saisi cette forêt.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

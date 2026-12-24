@@ -1,0 +1,70 @@
+// Le prix des sciages (D-0289 P4, D-0293 P3) : une famille que les scieries du bassin
+// produisent trop peu pour la demande monte, une famille trop produite baisse.
+//
+// La demande vaut la production de départ, multipliée par un cycle de huit ans.
+
+import { creerPrixDesProduits, type FamilleDeSciage } from '../marche/prix-des-produits';
+import type { EtatDeLaForet } from '../foret/module-croissance';
+import { versM3 } from '../foret/grandeurs';
+import { lireTable, type Parametres } from '../parametres';
+import { composer, coupePossible } from './coupes';
+import type { BoisScie, Monde } from './monde';
+import type { QualiteSciable } from './valeurs';
+
+export type ParFamille = Partial<Record<FamilleDeSciage, number>>;
+
+export interface EtatDesSciages {
+  // Prix d'aujourd'hui rapporté au prix de référence de la famille.
+  indices: ParFamille;
+  // Sciages sortis des scieries depuis le début du mois, en m³.
+  produitCeMois: ParFamille;
+  // Ce que le marché prend chaque mois, hors cycle ; null tant que la première année, celle
+  // des bots seuls, n'est pas finie : c'est elle qui dit la production de départ.
+  demandeDuMois: ParFamille | null;
+}
+
+export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, produitCeMois: {}, demandeDuMois: null };
+
+const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+const MOIS_PAR_AN = 12; // constante : calendrier
+
+export function prixDuSciageM3(scie: BoisScie, qualite: QualiteSciable, { indices }: EtatDesSciages): number {
+  return scie.prixSciagesM3[qualite] * (indices[scie.familles[qualite]] ?? 1);
+}
+
+export function ajouterALaFamille(parFamille: ParFamille, famille: FamilleDeSciage, volumeM3: number): ParFamille {
+  return { ...parFamille, [famille]: (parFamille[famille] ?? 0) + volumeM3 };
+}
+
+export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
+  const { variationDeLIndiceDesSciages } = creerPrixDesProduits(p);
+  const { periode_ans: periodeAns, amplitude } = lireTable(p, 'cycle_demande_sciages');
+
+  // Le cycle part de sa moyenne et monte d'abord. En ligne droite d'un extrême à l'autre.
+  function cycle(jour: number): number {
+    const phase = (jour / (periodeAns * JOURS_PAR_AN)) % 1;
+    const QUART = 0.25; // constante : quart de cycle, de la moyenne au sommet
+    const ecart = phase < QUART ? phase / QUART : phase < 1 - QUART ? 2 - phase / QUART : phase / QUART - 1 / QUART; // constante : triangle entre -1 et 1
+    return 1 + amplitude * ecart;
+  }
+
+  function mesurerLaDemande(sciages: EtatDesSciages, jour: number): EtatDesSciages {
+    if (jour < JOURS_PAR_AN) return sciages;
+    const demandeDuMois = Object.fromEntries(Object.entries(sciages.produitCeMois).map(([famille, volume]) => [famille, volume / MOIS_PAR_AN]));
+    return { indices: {}, produitCeMois: {}, demandeDuMois };
+  }
+
+  return {
+    cloreLeMois(sciages: EtatDesSciages, jour: number): EtatDesSciages {
+      const { indices, produitCeMois, demandeDuMois } = sciages;
+      if (demandeDuMois === null) return mesurerLaDemande(sciages, jour);
+      const suivants = Object.entries(demandeDuMois).map(([famille, base]) => {
+        const demande = base * cycle(jour);
+        const ecart = (demande - (produitCeMois[famille as FamilleDeSciage] ?? 0)) / demande;
+        return [famille, (indices[famille as FamilleDeSciage] ?? 1) * (1 + variationDeLIndiceDesSciages(ecart))];
+      });
+      return { indices: Object.fromEntries(suivants), produitCeMois: {}, demandeDuMois };
+    },
+  };
+}

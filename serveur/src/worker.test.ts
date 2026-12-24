@@ -173,10 +173,11 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/partie', session)).corps.retour).toBeNull();
     expect((await appeler('GET', '/api/journal', session)).corps).toEqual({ evenements: [], bilans: [], absence: null });
     const finances = (await appeler('GET', '/api/finances', session)).corps;
-    expect(finances).toMatchObject({ aVenir: [], patrimoine: [], creancesCentimes: 0, emprunts: { plafondCentimes: 0 } });
+    expect(finances).toMatchObject({ aVenir: [], patrimoine: [], creancesCentimes: 0, emprunts: { capaciteCentimes: 0, prets: [] }, carboneTonnes: 0 });
     expect(finances.valeurNetteCentimes).toBe(finances.tresorerieCentimes);
     expect((await appeler('GET', '/api/finances/pret?montant=5000000&annees=10', session)).corps).toMatchObject({ dureeAnnees: 10, mensualiteCentimes: expect.any(Number) });
     expect(await appeler('GET', '/api/finances/pret?montant=5000000&annees=80', session)).toMatchObject({ statut: 400, corps: { erreur: 'pret_hors_bornes' } });
+    expect(await appeler('POST', '/api/partie/commandes', session, { type: 'signer_un_pret', montant: 5_000_000, dureeAnnees: 10 })).toMatchObject({ statut: 400, corps: { erreur: 'plafond_emprunt_depasse' } });
     expect((await appeler('POST', '/api/partie/resume-lu', session)).statut).toBe(200);
   }, 30_000);
 

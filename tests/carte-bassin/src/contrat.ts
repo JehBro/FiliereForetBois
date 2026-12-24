@@ -247,7 +247,13 @@ export interface ManifesteDeBassin {
 
 export interface PaquetDeBassin {
   manifeste: ManifesteDeBassin;
-  relief: { pasM: number; altitudesM: number[][] };
+  /** Exposition en degrés entiers par maille, null en plaine sans pente (D-0291) [PROPOSITION ARCHITECTURE §8.8]. */
+  relief: { pasM: number; altitudesM: number[][]; expositionsDeg: (number | null)[][] };
+  /** Couche hydrographie (D-0296, D-0301) [PROPOSITION ARCHITECTURE §8.8]. */
+  hydrographie: {
+    coursDEau: { id: string; points: [number, number][]; longueurM: number }[];
+    plansDEau: { id: string; polygone: [number, number][]; coursDEauRaccordes: string[] }[];
+  };
   zonage: { type: string; polygone: [number, number][] }[];
   reseau: {
     noeuds: { id: string; x: number; y: number }[];

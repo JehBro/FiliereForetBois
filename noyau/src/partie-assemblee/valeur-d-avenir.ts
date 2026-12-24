@@ -24,8 +24,8 @@ type Valoriser = (prelevement: VolumeParHa[]) => Centimes;
 export function creerValeurDAvenir(monde: () => Monde, p: Parametres) {
   const lois = lectureEnMemoire(p);
   const rotationJardinage = lireNombre(p, 'rotation_jardinage');
-  // Aucune rotation d'éclaircie dans le registre (R-33) : le rythme des propriétaires qui
-  // suivent un plan, « 80 % des unités coupées en 5 ans », en tient lieu.
+  // D-0308 P5 : le rythme des propriétaires qui suivent un plan, « 80 % des unités coupées
+  // en 5 ans », tient lieu de rotation d'éclaircie.
   const rotationEclaircie = ANNEES_DU_RYTHME / lireTable(p, 'rythme_coupe_unites_5_ans').A3;
 
   function uneAnneeMoyenne(unite: UniteForestiere): UniteForestiere {

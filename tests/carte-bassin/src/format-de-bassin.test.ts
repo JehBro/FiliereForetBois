@@ -10,7 +10,11 @@ import type { PaquetDeBassin } from './contrat';
 function paquet(): PaquetDeBassin {
   return {
     manifeste: { versionDuFormat: '1', origine: 'generee', graine: 42, emprise: { xMin: 400_000, yMin: 6_700_000, xMax: 410_000, yMax: 6_710_000 } },
-    relief: { pasM: 25, altitudesM: [[120, 125], [130, 128]] },
+    relief: { pasM: 25, altitudesM: [[120, 125], [130, 128]], expositionsDeg: [[270, null], [180, 90]] },
+    hydrographie: {
+      coursDEau: [{ id: 'r1', points: [[400_000, 6_700_500], [401_000, 6_700_400]], longueurM: 1_005 }],
+      plansDEau: [{ id: 'e1', polygone: [[400_500, 6_700_450], [400_600, 6_700_450], [400_600, 6_700_520]], coursDEauRaccordes: ['r1'] }],
+    },
     zonage: [{ type: 'foret', polygone: [[400_000, 6_700_000], [401_000, 6_700_000], [401_000, 6_701_000]] }],
     reseau: {
       noeuds: [{ id: 'n1', x: 400_100, y: 6_700_100 }, { id: 'n2', x: 400_900, y: 6_700_100 }],
@@ -68,5 +72,23 @@ describe('format commun de bassin [PROPOSITION §8.8]', () => {
     const p = paquet() as unknown as { manifeste: Record<string, unknown> };
     delete p.manifeste.versionDuFormat;
     expect(FormatDeBassin.defauts(p).join(' ')).toMatch(/manifeste|bassin\.json/);
+  });
+
+  it('la couche hydrographie est obligatoire (D-0296, D-0301)', () => {
+    const p: Partial<PaquetDeBassin> = paquet();
+    delete p.hydrographie;
+    expect(FormatDeBassin.defauts(p).join(' ')).toMatch(/hydrographie/);
+  });
+
+  it('une longueur de cours d’eau à virgule est refusée (mètres entiers)', () => {
+    const p = paquet();
+    p.hydrographie.coursDEau[0].longueurM = 1_005.5;
+    expect(FormatDeBassin.defauts(p).join(' ')).toMatch(/hydrographie/);
+  });
+
+  it('une exposition à virgule est refusée (degrés entiers, D-0291)', () => {
+    const p = paquet();
+    p.relief.expositionsDeg[0][0] = 270.5;
+    expect(FormatDeBassin.defauts(p).join(' ')).toMatch(/relief/);
   });
 });

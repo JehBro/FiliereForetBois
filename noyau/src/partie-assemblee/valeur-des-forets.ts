@@ -10,7 +10,7 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import { categorieDeForet } from './classe-de-foret';
 import { composer, estimer } from './coupes';
 import type { Monde } from './monde';
-import { valeurDUnActif } from '../economie/valeur';
+import { dansLaFenetre } from '../economie/valeur';
 import type { Annonce, VenteDeForet } from './proprietes';
 import type { Archetype } from './valeurs';
 import { creerValeurDAvenir } from './valeur-d-avenir';
@@ -33,10 +33,9 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
   const taux = lireTable(p, 'taux_actualisation');
   const valeurDAvenir = creerValeurDAvenir(monde, p);
 
-  // Le joueur et les forêts publiques n'ont pas de taux dans le registre (R-33) : le leur est
-  // celui de A3, le propriétaire qui suit un plan de gestion.
+  // D-0308 P5 : le joueur et les propriétaires publics comptent comme les investisseurs.
   const tauxDe = (archetype: Archetype | 'joueur') =>
-    valeurDeLaTable(taux, archetype === 'joueur' || archetype === 'publique' ? 'A3' : archetype, 'taux_actualisation');
+    valeurDeLaTable(taux, archetype === 'joueur' || archetype === 'publique' ? 'A4' : archetype, 'taux_actualisation');
 
   // D-0303 P2 : chaque produit à son prix, celui du sciage pour ce que D-0288 P7 destine au sciage.
   function valeurDuBois(unite: UniteForestiere, rang: number, indices: Record<string, Centimes>, volumes: VolumeParHa[] = unite.peuplement.volumeParClasse): Centimes {
@@ -45,9 +44,15 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
     return estimer({ composants: composer(volumes, unite, monde()), exploitationM3 }, indices, monde());
   }
 
-  // S-0160 : la seule région à part, l'Ouest, n'est pas une région du jeu.
-  const prixMoyenHa = depuisEuros(lireTable(p, 'prix_fonds_ha').france);
   const dureeMoyenneJours = lireNombre(p, 'duree_moyenne_valorisation_ans') * JOURS_PAR_AN;
+
+  // `erreur` : rapport entre ce que l'acteur croit voir et le bois vrai.
+  function valeurDeLaForet(unite: UniteForestiere, rang: number, indices: Record<string, Centimes>, acteur: Archetype | 'joueur', erreur = 1): Centimes {
+    const valoriser = (prelevement: VolumeParHa[]) => valeurDuBois(unite, rang, indices, prelevement);
+    const consommation = valoriser(unite.peuplement.volumeParClasse);
+    const avenir = valeurDAvenir(unite, tauxDe(acteur), valoriser);
+    return estimation(solNuHa, unite.surfaceM2 / M2_PAR_HA, Math.round(consommation * erreur), Math.round(avenir * erreur));
+  }
 
   return {
     valeurDuBois,
@@ -55,30 +60,16 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
 
     categorie: (unite: UniteForestiere, rang: number): string => categorieDeForet(unite, monde().unites[rang].classe, p),
 
-    // D-0063 et D-0131 point 5 : dans la valeur nette, un hectare vaut le prix moyen des forêts
-    // de sa catégorie vendues ces dernières années ; sans vente, le prix publié. Le bois de la
-    // parcelle n'y entre pas : le joueur n'apprend rien ici qu'une expertise lui vendrait.
-    valeurDeMarche(unite: UniteForestiere, rang: number, ventes: VenteDeForet[], jour: number): Centimes {
-      const { classe, surfaceM2 } = monde().unites[rang];
-      const categorie = categorieDeForet(unite, classe, p);
-      const parHa = ventes.filter((v) => v.categorie === categorie).map((v) => ({
-        categorie,
-        jour: v.jour,
-        prixCentimes: (v.prix * M2_PAR_HA) / monde().unites[v.unite].surfaceM2,
-        vendeur: 0,
-        acheteur: 1,
-      }));
-      const valeurHa = valeurDUnActif({ id: rang, categorie }, parHa, jour, dureeMoyenneJours, { [categorie]: prixMoyenHa });
-      return Math.round((valeurHa * surfaceM2) / M2_PAR_HA);
+    // D-0063 et D-0131 point 5 : le prix moyen à l'hectare des forêts de la même catégorie
+    // vendues ces dernières années. null sans vente comparable.
+    moyenneDesVentes(rang: number, categorie: string, ventes: VenteDeForet[], jour: number): Centimes | null {
+      const comparables = ventes.filter((v) => v.categorie === categorie && dansLaFenetre(v.jour, jour, dureeMoyenneJours));
+      if (comparables.length === 0) return null;
+      const prixParM2 = comparables.reduce((s, v) => s + v.prix / monde().unites[v.unite].surfaceM2, 0) / comparables.length;
+      return Math.round(prixParM2 * monde().unites[rang].surfaceM2);
     },
 
-    // `erreur` : rapport entre ce que l'acteur croit voir et le bois vrai.
-    valeurDeLaForet(unite: UniteForestiere, rang: number, indices: Record<string, Centimes>, acteur: Archetype | 'joueur', erreur = 1): Centimes {
-      const valoriser = (prelevement: VolumeParHa[]) => valeurDuBois(unite, rang, indices, prelevement);
-      const consommation = valoriser(unite.peuplement.volumeParClasse);
-      const avenir = valeurDAvenir(unite, tauxDe(acteur), valoriser);
-      return estimation(solNuHa, unite.surfaceM2 / M2_PAR_HA, Math.round(consommation * erreur), Math.round(avenir * erreur));
-    },
+    valeurDeLaForet,
 
     fraisDeLAcheteur: (prix: Centimes): Centimes => Object.values(frais).reduce((s, taux) => s + appliquerTaux(prix, tauxEnDixMilliemes(taux)), 0),
     fraisDuVendeur: (prix: Centimes): Centimes => appliquerTaux(prix, tauxEnDixMilliemes(lireNombre(p, 'frais_vente_pct'))),

@@ -16,11 +16,14 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
 import { estimer, volumeTotal } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
-import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
+import { acheteurs, estJourDeSeance, lotsDeLaSeance, prixDemande, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { caractere, tresorerie, tresorerieLibre } from './ordres';
 import type { EtatDeLExploitation } from './chantiers';
+import { prixDuSciageM3 } from './marche-des-sciages';
+import type { EtatDesScieries } from './sciage';
 import type { EtatDesStocks } from './stocks-et-transport';
+import type { QualiteSciable } from './valeurs';
 
 export interface EtatDesBots {
   // Jour du dernier échec, par « acheteur:lot » : on ne relance pas tout de suite.
@@ -39,16 +42,18 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const proprietaires = creerCoupesDesProprietaires(monde, p);
 
   // Valeur d'un m³ du lot une fois scié ou vendu à l'industrie, frais déduits.
-  function valeurDuLotM3(lot: LotSurPied, scierie: Scierie | null): number {
+  function valeurDuLotM3(lot: LotSurPied, scierie: Scierie | null, contexte: ContexteDePas): number {
+    const { sciages } = contexte.lire<EtatDesScieries>('scierie');
     const trajet = scierie === null ? 0 : coutDuTrajet(monde(), scierie.distancesM[lot.unite]);
     const valeur = lot.composants.reduce((total, c) => {
       const essence = monde().essences[c.essence];
       if (scierie === null || c.usage === 'industrie' || essence.scie === undefined) return total + versM3(c.volume) * essence.prixIndustrieM3;
       const { scie, qualites, chargeCamionM3 } = essence;
-      const sciables = qualites.Q1 + qualites.Q2 + qualites.Q3;
-      const prixMoyen = (qualites.Q1 * scie.prixSciagesM3.Q1 + qualites.Q2 * scie.prixSciagesM3.Q2 + qualites.Q3 * scie.prixSciagesM3.Q3) / sciables;
-      const net = scie.partSciee * prixMoyen + scie.connexesM3 - scie.partTransformee * scierie.coutTransformationM3 - trajet / chargeCamionM3;
-      return total + versM3(c.volume) * net;
+      const fraisM3 = scie.partTransformee * scierie.coutTransformationM3 + trajet / chargeCamionM3 - scie.connexesM3;
+      const netM3 = (q: QualiteSciable) => scie.partSciee * prixDuSciageM3(scie, q, sciages) - fraisM3;
+      // Le rebut ne se scie pas : il se revend au bord de la route.
+      const moyenM3 = qualites.Q1 * netM3('Q1') + qualites.Q2 * netM3('Q2') + qualites.Q3 * netM3('Q3') + qualites.rebut * essence.prixIndustrieM3;
+      return total + versM3(c.volume) * moyenM3;
     }, 0);
     return Math.round(valeur / versM3(volumeTotal(lot.composants))) - lot.exploitationM3;
   }
@@ -75,8 +80,8 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     });
   }
 
-  function limiteM3(lot: LotSurPied, scierie: Scierie, urgence: number): number {
-    const valeur = valeurDuLotM3(lot, scierie);
+  function limiteM3(lot: LotSurPied, scierie: Scierie, urgence: number, contexte: ContexteDePas): number {
+    const valeur = valeurDuLotM3(lot, scierie, contexte);
     const chargesFixesDuJour = (scierie.entretienMensuel * 12) / 365; // constante : mois et jours d'une année
     const arret = coutArretEvite(chargesFixesDuJour, versM3(scierie.consommationJour));
     // Seul le bois qu'elle sciera évite un arrêt : le bois d'industrie du lot n'y change rien.
@@ -115,7 +120,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       if (!peutAcheter(solde, plancher, urgence)) continue;
       const montants = new Map<number, Centimes>();
       const candidats = catalogue.filter((lot) => interesse(lot, scierie)).flatMap((lot) => {
-        const limite = limiteM3(lot, scierie, urgence);
+        const limite = limiteM3(lot, scierie, urgence, contexte);
         const offre = offreSousPli(limite, plancherObserveM3(lot, marche, contexte.jourDeJeu), nombre('concurrents_depart'));
         if (offre === null || offre <= 0) return [];
         montants.set(lot.id, auLot(offre, lot));
@@ -126,7 +131,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
     // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
     for (const lot of catalogue.filter(sansSciage)) {
-      const montant = auLot(valeurDuLotM3(lot, null), lot);
+      const montant = auLot(valeurDuLotM3(lot, null, contexte), lot);
       if (montant > 0) offrir(industrielDuLot(lot), lot.id, montant);
     }
   }
@@ -186,15 +191,16 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const candidats = lots
       .filter((lot) => lot.enGreAGre && lot.enVenteDepuis !== null && interesse(lot, scierie))
       .filter((lot) => echecs[cle(lot)] === undefined || peutRelancer(echecs[cle(lot)], contexte.jourDeJeu, nombre('delai_relance_jours')))
-      .map((lot) => ({ lot, limite: payable(lot, limiteM3(lot, scierie, urgence)), estimation: Math.round(estimationM3(lot, indices)) }))
+      .map((lot) => ({ lot, limite: payable(lot, limiteM3(lot, scierie, urgence, contexte)), estimation: Math.round(estimationM3(lot, indices)) }))
       .filter((c) => c.limite > 0)
       .sort((a, b) => b.limite - b.estimation - (a.limite - a.estimation) || a.lot.id - b.lot.id);
 
     for (const { lot, limite, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
       const presse = urgenceDuVendeur(lot, contexte);
+      const demande = prixDemande(estimation, lot.seancesPassees, p);
       const vendeur = lot.prixMinimum !== undefined ? positionDuJoueur(lot) : {
-        espoir: espoir('vendeur', estimation, estimation, nombre('ecart_espoir')),
-        limite: limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse),
+        espoir: espoir('vendeur', demande, demande, nombre('ecart_espoir')),
+        limite: Math.min(demande, limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse)),
         urgence: presse,
         caractere: caractere(lot.vendeur, contexte.graine, p),
       };
@@ -213,7 +219,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function vendreALIndustrie(contexte: ContexteDePas): void {
     const lots = contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.enGreAGre && l.enVenteDepuis !== null && sansSciage(l));
     for (const lot of lots) {
-      const prix = auLot(valeurDuLotM3(lot, null), lot);
+      const prix = auLot(valeurDuLotM3(lot, null, contexte), lot);
       if (prix > 0 && prix >= (lot.prixMinimum ?? 0)) contexte.ordonner('marche', { type: 'conclure', lot: lot.id, acheteur: industrielDuLot(lot), prix });
     }
   }

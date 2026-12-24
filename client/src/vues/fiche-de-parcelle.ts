@@ -132,6 +132,11 @@ export function coutDeLAchat(p: VueDeParcelle, offreCentimes: number): Ligne[] {
   ];
 }
 
+export function phraseDuPretPourLAchat({ pretMaximumCentimes }: NonNullable<VueDeParcelle['aVendre']>): string {
+  if (pretMaximumCentimes === 0) return 'La banque ne vous prêterait rien pour cet achat.';
+  return `Laissez vide pour payer sans prêt. Au prix demandé, la banque prête jusqu’à ${montantExact(pretMaximumCentimes)}. L’argent arrive le jour de la signature, et la forêt sert de garantie.`;
+}
+
 export function phraseDeNegociation({ negociation }: VueDeParcelle): string | null {
   if (negociation === null) return null;
   const { offreCentimes, contrePropositionCentimes, relancePossibleLe } = negociation;

@@ -7,6 +7,7 @@ import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
 import { lireCommandeDeForet, type CommandeDeForet, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { lireCommandeDePret, type CommandeDePret } from '../../../noyau/src/partie-assemblee/emprunts';
 import { rangDuMois } from '../../../noyau/src/partie-assemblee/mouvements-du-joueur';
 import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
@@ -283,7 +284,7 @@ export class Partie extends DurableObject<Env> {
   simulerUnPret(montantCentimes: number, dureeAnnees: number): Promise<{ pret: SimulationDePret | null } | null> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
-      return ouverte === null ? null : { pret: ouverte.jeu.simulerUnPret(montantCentimes, dureeAnnees) };
+      return ouverte === null ? null : { pret: ouverte.jeu.simulerUnPret(ouverte.partie.etat, montantCentimes, dureeAnnees) };
     });
   }
 
@@ -339,7 +340,7 @@ export class Partie extends DurableObject<Env> {
       if (ouverte === null) return null;
       const { partie, jeu } = ouverte;
       const contenu = lireCommande(recu, jeu.boisDuBassin());
-      const refus = contenu === null ? 'commande_refusee' : 'consigne' in contenu ? null : refusDeForet(ouverte, acteur, contenu);
+      const refus = contenu === null ? 'commande_refusee' : 'consigne' in contenu ? null : refusDuJeu(ouverte, acteur, contenu);
       if (refus !== null) {
         await this.consigner({ sorte: 'commande_refusee', motif: refus });
         return { refus };
@@ -401,7 +402,7 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
   return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu };
 }
 
-type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' });
+type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin): CommandeLue | null {
@@ -410,12 +411,18 @@ function lireCommande(recu: unknown, bois: BoisDuBassin): CommandeLue | null {
     const lue = lireConsigne(consigne, bois);
     return lue === null ? null : { ...COMMANDE_DE_CONSIGNE, consigne: lue };
   }
+  const pret = lireCommandeDePret(recu);
+  if (pret !== null) return { ...pret, module: 'emprunts' };
   const commande = lireCommandeDeForet(recu);
   return commande === null ? null : { ...commande, module: 'forets' };
 }
 
-// Une seule demande par forêt et par jour de jeu : la suivante dépend de la réponse.
-function refusDeForet({ partie, jeu }: PartieOuverte, acteur: string, commande: CommandeDeForet): RefusDeCommande | null {
+// Une seule demande par forêt et par jour de jeu, et un seul prêt : la suivante dépend de la réponse.
+function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Exclude<CommandeLue, { consigne: Consigne }>): RefusDeCommande | null {
+  if (commande.module === 'emprunts') {
+    const dejaDemande = (contenusEnAttente(partie, acteur) as CommandeLue[]).some((c) => c.type === 'signer_un_pret');
+    return commande.type === 'signer_un_pret' && dejaDemande ? 'demande_en_attente' : jeu.refusDuPret(partie.etat, commande);
+  }
   if (commandesDeForetEnAttente(partie, acteur).some((c) => c.unite === commande.unite)) return 'demande_en_attente';
   return jeu.refus(partie.etat, commande);
 }
@@ -426,5 +433,5 @@ function contenusEnAttente({ journal, jourCalcule }: PartieDeJeu<EtatPartie>, ac
 }
 
 function commandesDeForetEnAttente(partie: PartieDeJeu<EtatPartie>, acteur: string): CommandeDeForet[] {
-  return (contenusEnAttente(partie, acteur) as CommandeLue[]).filter((c) => c.module === 'forets');
+  return (contenusEnAttente(partie, acteur) as CommandeLue[]).flatMap((c) => (c.module === 'forets' ? [c] : []));
 }

@@ -16,6 +16,7 @@ import { creerReglementation } from './autorisations';
 import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
 import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
+import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
 import { creerExploitation, type EtatDeLExploitation } from './chantiers';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
@@ -63,6 +64,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   };
 
   const finances = creerVueDesFinances(monde, parametres);
+  const prets = creerVerificationDesPrets(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
@@ -78,6 +80,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerStocks(monde, parametres),
     creerScieries(monde, parametres),
     creerEconomie(monde, parametres),
+    creerEmprunts(monde, parametres),
     creerJournalDuMois(monde, finances.valeurNette),
   ];
 
@@ -96,6 +99,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     ...parcelles,
     valeurNette: (etat: EtatPartie) => finances.valeurNette(<T>(module: string) => etat.modules[module] as T, etat.jourCourant),
     finances: (etat: EtatPartie) => finances.vueDesFinances(etat, parcelles.situationDuJoueur(etat).disponibleCentimes),
+    refusDuPret: (etat: EtatPartie, commande: CommandeDePret) => prets.refus(commande, etat.jourCourant, <T>(module: string) => etat.modules[module] as T),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),

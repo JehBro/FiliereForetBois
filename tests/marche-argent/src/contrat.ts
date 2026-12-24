@@ -171,6 +171,13 @@ export interface ModuleMarche {
    * Composition : volume par clé « essence/qualité ». Le moins de lots possible, tous du même volume (précision de D-0295).
    */
   lotsDUneCoupe(composition: Record<string, number>, volumeMaxLotM3: number): Record<string, number>[];
+  /**
+   * D-0307 P2 : une coupe invendue est représentée à un prix demandé plus bas de `baisse_prix_coupe_invendue` (10 %) par séance sans acheteur,
+   * jamais sous la limite du vendeur. Baisse composée : 90 %, 81 %, 72,9 %… (précision de D-0307).
+   */
+  prixDemandeApresInvendus(prixInitial: Centimes, seancesSansAcheteur: number, limiteDuVendeur: Centimes, baisse: number): Centimes;
+  /** D-0308 P9 : prix minimum proposé par défaut au joueur = `prix_minimum_defaut` (70 %) de l'estimation. */
+  prixMinimumParDefaut(estimation: Centimes, part: number): Centimes;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -252,6 +259,14 @@ export interface ModuleEconomie {
   echeancesReservees(echeances: { dueDansMois: number; montant: Centimes }[], horizonMois: number): Centimes;
   /** D-0293 P1 : trésorerie disponible = trésorerie + sciages déjà facturés − échéances réservées. [CONTRAT PROPOSÉ] */
   tresorerieDisponible(tresorerie: Centimes, sciagesFactures: Centimes, echeancesReservees: Centimes): Centimes;
+  /** D-0308 P7 : sans vente comparable sur sept ans, une forêt compte dans la valeur nette pour sa propre estimation. */
+  valeurDUneForet(moyenneDesVentesComparables: Centimes | null, estimation: Centimes): Centimes;
+  /** D-0309 P12 : une vente signée et pas encore payée compte comme une créance dès la signature. */
+  creancesDeVentes(ventes: { montant: Centimes; signee: boolean; payee: boolean }[]): Centimes;
+  /** D-0309 P10 : vente de la forêt saisie : le reste de la dette est toujours dû ; un surplus revient au joueur. */
+  venteDeLaForetSaisie(prixDeVente: Centimes, dette: Centimes): { resteDu: Centimes; surplusAuJoueur: Centimes };
+  /** D-0309 P11 : score S1 carbone en forêt = volume sur pied × `co2_par_m3_sur_pied` (1 t par m³). */
+  scoreCarboneS1(volumeSurPiedM3: number, co2ParM3: number): number;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -375,6 +390,22 @@ export interface ModuleForets {
   emporteLaVente(droits: DroitDePriorite[], exercent: TitulaireDePriorite[], acheteur: IdActeur): IdActeur | TitulaireDePriorite;
   /** Revente : mêmes règles qu'à l'achat, plus une décote (D-0163 J5). */
   valeurDeRevente(prixDeReference: Centimes, decote: number): Centimes;
+  /**
+   * D-0308 P6 : pour la valeur d'une forêt, un bois est sciable s'il entre dans la fourchette [min, max] d'au moins une ligne du bassin
+   * et atteint la qualité requise ; au-dessus de toutes les fourchettes, gros bois décoté ; en dessous, industrie ou énergie.
+   * D-0310 : `diametreCm` est le diamètre SOUS ÉCORCE AU FIN BOUT de la bille, obtenu depuis le diamètre IGN à 1,30 m
+   * par la décroissance et l'écorce de D-0008 (Conversions.diametreFinBoutSousEcorce), jamais la classe de diamètre brute.
+   * Pas de ligne bois rond avant février (`diametres_bois_rond_cm` 15 à 25 cm, billons bien droits) : ces bois vont en industrie s'ils ne sont pas sciables.
+   */
+  /**
+   * D-0310 et sa précision : diamètre minimal de sciage, sous écorce au fin bout (`diametre_min_sciage_par_ligne_cm`) :
+   * grande canter : douglas 17, autres résineux 20, feuillus 30 ;
+   * toute ligne qui produit la famille emballage (D-0293) : pins (pin_maritime, pin_sylvestre, pin_laricio, autres_pins) 15,
+   * clé « famille_emballage » qui prime sur celle de la ligne pour les pins ;
+   * ailleurs `diametre_min_sciage_cm` (résineux 20, feuillus 30).
+   */
+  diametreMinDeSciage(ligne: string, produitDeLEmballage: boolean, essence: string): number;
+  usageDuBoisPourLaValeur(diametreCm: number, qualiteAtteinte: boolean, lignes: { minCm: number; maxCm: number }[]): 'sciage' | 'gros_bois_decote' | 'industrie_ou_energie';
 }
 
 export interface ModuleAssurance {

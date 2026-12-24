@@ -15,6 +15,12 @@ export interface Annonce {
   estimation: Centimes;
 }
 
+// Un prêt demandé à la banque : pour lui-même, ou pour payer une forêt (D-0256).
+export interface PretDemande {
+  montant: Centimes;
+  dureeAnnees: number;
+}
+
 export interface Promesse {
   unite: number;
   vendeur: string;
@@ -23,6 +29,8 @@ export interface Promesse {
   prix: Centimes;
   frais: Centimes;
   signatureLe: number;
+  // Versé le jour de la signature ; toujours null pour un bot.
+  pret: PretDemande | null;
   // Un titulaire d'un droit de priorité prendra la vente ce jour-là (D-0163 J1). L'acheteur
   // ne le sait pas d'avance.
   priorite: { acheteur: string; jour: number } | null;
@@ -49,12 +57,14 @@ export type NomDeNouvelle =
   | 'expertise_rendue' | 'offre_acceptee' | 'offre_refusee' | 'contre_proposition' | 'foret_achetee'
   | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
   | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
-  | 'versement_recu' | 'replantation_payee';
+  | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
+  | 'foret_saisie_vendue';
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.
 export interface Nouvelle {
   jour: number;
-  unite: number;
+  // null : la nouvelle ne parle pas d'une parcelle (un prêt, une échéance).
+  unite: number | null;
   nom: NomDeNouvelle;
   montant?: Centimes;
 }
@@ -81,7 +91,10 @@ export interface EtatDesForets {
   // Années trop anciennes pour garder le détail : combien de fois chaque chose est arrivée (D-0269).
   bilans: Record<string, Partial<Record<NomDeNouvelle, number>>>;
   // Ce que le joueur a payé ses forêts, frais non compris.
-  achetees: Record<string, { jour: number; prix: Centimes }>;
+  // `erreur` : rapport entre le bois que le joueur a cru voir ce jour-là et le bois vrai.
+  achetees: Record<string, { jour: number; prix: Centimes; erreur: number }>;
+  // Forêts du joueur saisies par la banque, jusqu'à leur vente (D-0309 P10).
+  saisies: number[];
   // Ce que le joueur a déjà réussi au moins une fois (objectifs de D-0261).
   reussites: NomDeNouvelle[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).

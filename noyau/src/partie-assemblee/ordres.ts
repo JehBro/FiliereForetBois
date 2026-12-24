@@ -19,7 +19,8 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 export const EXTERIEUR = 'exterieur';
 
 // Pourquoi le joueur paie ou encaisse (V8, D-0270 point 2).
-export type Poste = 'vente_de_bois' | 'contributions' | 'replantation' | 'achat_de_foret' | 'frais_d_achat' | 'expertise' | 'impots';
+export type Poste = 'vente_de_bois' | 'contributions' | 'replantation' | 'achat_de_foret' | 'frais_d_achat' | 'expertise' | 'impots'
+  | 'vente_de_foret' | 'frais_de_vente' | 'pret_recu' | 'echeance_de_pret' | 'remboursement_de_pret';
 
 export interface Motif {
   poste: Poste;
