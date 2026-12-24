@@ -168,6 +168,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   pseudonyme_invalide: 'Écrivez un pseudonyme court, d’au moins une lettre.',
   lien_invalide_ou_expire: 'Ce lien a déjà servi ou n’est plus valable. Demandez-en un nouveau.',
   depart_deja_choisi: 'Votre partie a déjà commencé. Rechargez la page.',
+  pret_hors_bornes: 'La banque ne prête pas dans ces conditions.',
   commande_refusee: 'Cette demande est impossible. Vérifiez les valeurs.',
   demande_en_attente: 'Vous avez déjà fait une demande sur cette parcelle. Attendez le prochain jour de jeu.',
   tresorerie_insuffisante: 'Votre trésorerie ne suffit pas, une fois comptés les achats déjà promis.',

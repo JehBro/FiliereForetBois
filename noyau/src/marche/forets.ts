@@ -1,6 +1,6 @@
 // Marché des forêts et joueur investisseur (D-0061, D-0163 J1 et J5).
 //
-// Le prix de référence suit la valeur du bois (D-0290) ; le prix payé est majoré de
+// Le prix de référence : le sol nu et le peuplement (D-0303) ; le prix payé est majoré de
 // `frais_acquisition_foret` ; la revente suit les mêmes règles, plus une décote.
 // Sous 4 ha, trois acteurs bots ont un droit de priorité, l'État en premier
 // lorsqu'il en a un (S-0205, code forestier).
@@ -19,18 +19,27 @@ const SURFACE_MAX_AVEC_PRIORITE_HA = 4; // constante : seuil légal (D-0163 J1, 
 const DELAI_ETAT_MOIS = 3; // constante : délai légal de l'État (D-0163 J1, S-0205)
 const DELAI_COMMUNE_ET_VOISINS_MOIS = 2; // constante : délai légal (D-0163 J1, S-0205)
 
-// D-0290 P3 : prix_fonds_ha est déjà le prix moyen de forêts entières. Une forêt vaut plus
-// ou moins selon son bois, comparé au bois moyen du bassin, et jamais moins que le sol nu.
-export function prixDeReference(
-  prixFondsHa: Centimes,
-  surfaceHa: number,
-  valeurDuBoisHa: Centimes,
-  valeurMoyenneDuBoisHaDuBassin: Centimes,
-  plancherHa: Centimes,
-): Centimes {
-  if (!(valeurMoyenneDuBoisHaDuBassin > 0)) throw new RangeError(`valeur moyenne du bois refusée : ${valeurMoyenneDuBoisHaDuBassin}`);
-  const prixHa = Math.max(plancherHa, (prixFondsHa * valeurDuBoisHa) / valeurMoyenneDuBoisHaDuBassin);
-  return Math.round(prixHa * surfaceHa);
+// D-0303 P1 : le sol nu, plus le peuplement au plus grand de ce qu'il vaut coupé aujourd'hui
+// et de ce que vaudront ses coupes futures. Ces deux valeurs portent sur toute la forêt.
+export function prixDeReference(solNuHa: Centimes, surfaceHa: number, valeurDeConsommation: Centimes, valeurDAvenir: Centimes): Centimes {
+  return Math.round(solNuHa * surfaceHa) + Math.max(valeurDeConsommation, valeurDAvenir);
+}
+
+export interface LotAEstimer {
+  volumeM3: number;
+  sciable: boolean;
+  prixSciageM3: Centimes;
+  prixIndustrieOuEnergieM3: Centimes;
+}
+
+// D-0303 P2 : le prix du sciage pour ce qui se scie, celui de l'industrie pour le reste.
+export function valeurDeConsommation(lots: LotAEstimer[]): Centimes {
+  return Math.round(lots.reduce((total, l) => total + l.volumeM3 * (l.sciable ? l.prixSciageM3 : l.prixIndustrieOuEnergieM3), 0));
+}
+
+// D-0304 P7 : à 12 mois pile, elle part.
+export function annonceRetiree(moisSansAcheteur: number, delaiMois: number): boolean {
+  return moisSansAcheteur >= delaiMois;
 }
 
 export function prixDAchat(prixDeReference: Centimes, fraisAcquisition: number): Centimes {
@@ -46,6 +55,15 @@ export function droitsDePriorite(surfaceHa: number, jouxteUneForetDomaniale: boo
   droits.push({ titulaire: 'commune', delaiMois: DELAI_COMMUNE_ET_VOISINS_MOIS });
   droits.push({ titulaire: 'voisins', delaiMois: DELAI_COMMUNE_ET_VOISINS_MOIS });
   return droits;
+}
+
+// D-0304 P5 : celui qui prend la vente est tiré au sort à parts égales, parmi ceux qui le
+// peuvent (l'État n'a parfois aucun droit). `tirage` est dans [0, 1[.
+const TITULAIRES: TitulaireDePriorite[] = ['voisins', 'commune', 'etat'];
+
+export function titulaireTireAuSort(tirage: number, possibles: TitulaireDePriorite[] = TITULAIRES): TitulaireDePriorite {
+  if (!(tirage >= 0 && tirage < 1) || possibles.length === 0) throw new RangeError(`tirage refusé : ${tirage} parmi ${possibles.length} titulaires`);
+  return possibles[Math.floor(tirage * possibles.length)];
 }
 
 // Les droits sont rangés par ordre de passage : le premier titulaire qui exerce l'emporte.

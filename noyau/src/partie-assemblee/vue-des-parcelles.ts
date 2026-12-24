@@ -5,7 +5,6 @@
 
 import type { Centimes } from '../argent/argent';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
-import { lireLoisDePeuplement } from '../foret/lois-du-fichier';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { creerProjection } from '../foret/projection';
 import { volumeSurPied } from '../foret/croissance';
@@ -16,6 +15,7 @@ import { lireListe, lireNombre, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
 import type { creerReglementation } from './autorisations';
 import type { EtatDeLExploitation } from './chantiers';
+import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, type LireModule, type RefusDeForet } from './commandes-de-foret';
 import { composer, coutDeRenouvellement, volumeTotal } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
@@ -24,13 +24,6 @@ import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
 import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerValeurDesForets } from './valeur-des-forets';
-
-export interface ClasseDuPeuplement {
-  // Années pour un âge, m³/ha pour un capital ; max null pour la dernière classe.
-  sorte: 'age' | 'capital';
-  min: number;
-  max: number | null;
-}
 
 // Les vues sont datées en jours de jeu ; le serveur les rend dans le calendrier du joueur.
 export interface VueDExpertise<Date = number> {
@@ -137,16 +130,6 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
 
   const essencePrincipale = ({ essences }: UniteForestiere) => essences.reduce((plus, e) => (e.dixMilliemes > plus.dixMilliemes ? e : plus)).essence;
 
-  // Les classes sont celles de repartition_diametres : 20 ans, ou 100 m³/ha en irrégulier.
-  function classeDe({ type, peuplement }: UniteForestiere): ClasseDuPeuplement {
-    const parCapital = peuplement.traitement === 'irregulier';
-    const loi = lireLoisDePeuplement(p, type, parCapital);
-    const bornes = (loi.traitement === 'irregulier' ? loi.tranches : loi.lois.repartitionCroissance).map((t) => t.reference);
-    const valeur = parCapital ? versM3ParHa(volumeSurPied(peuplement)) : peuplement.ageJours / JOURS_PAR_AN;
-    const min = Math.max(bornes[0], ...bornes.filter((b) => b <= valeur));
-    return { sorte: parCapital ? 'capital' : 'age', min, max: bornes.find((b) => b > min) ?? null };
-  }
-
   function projeter({ id, type, peuplement }: UniteForestiere, volumeM3ParHa: number): VueDExpertise['projection'] {
     const age = peuplement.traitement === 'irregulier' ? undefined : peuplement.ageJours / JOURS_PAR_AN;
     const horizons = [0, ...expertises.horizonsDeProjection()];
@@ -159,7 +142,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const { jour, ageJours } = forets.expertises[rang];
     const { peuplement, essences } = connue;
     const volumeM3Ha = versM3ParHa(volumeSurPied(peuplement));
-    const valeurDuBoisCentimes = valeurs.valeurDuBois(connue, rang, (etat.modules.marche as EtatDuMarche).indices);
+    const { indices } = etat.modules.marche as EtatDuMarche;
+    const valeurDuBoisCentimes = valeurs.valeurDuBois(connue, rang, indices);
     const qualite = (classe: ClasseQualite) =>
       essences.reduce((somme, e) => somme + (monde().essences[e.essence].qualites[classe] * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
     return {
@@ -175,7 +159,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       qualites: Object.fromEntries(CLASSES.map((classe) => [classe, qualite(classe)])) as Record<ClasseQualite, number>,
       projection: projeter(connue, volumeM3Ha),
       valeurDuBoisCentimes,
-      valeurDeLaForetCentimes: valeurs.valeurDeLaForet(valeurDuBoisCentimes, connue.surfaceM2, forets.valeurMoyenneDuBoisHa),
+      valeurDeLaForetCentimes: valeurs.valeurDeLaForet(connue, rang, indices, 'joueur'),
     };
   }
 
@@ -229,7 +213,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     // Une grosse coupe se vend en plusieurs lots, tous par le même canal (D-0295 P1).
     const lots = marche.lots.filter((l) => l.unite === rang && (aMoi || l.enVenteDepuis !== null));
     const negociation = forets.negociations.find((n) => n.unite === rang);
-    const achat = forets.promesses.find((v) => v.unite === rang);
+    const achat = forets.promesses.find((v) => v.unite === rang && v.acheteur === monde().joueur);
     const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 } as const;
     const coupes = aMoi ? coupesProposees(etat, rang, connue) : [];
 
@@ -238,7 +222,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       surfaceHa: surfaceHa(rang),
       type: unite.type,
       essencePrincipale: essencePrincipale(unite),
-      classe: classeDe(unite),
+      classe: classeDuPeuplement(unite, p),
       exploitabilite,
       proprietaire: aMoi ? 'moi' : archetype === 'publique' ? 'public' : 'prive',
       desserte,
@@ -276,7 +260,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         surfaceHa: surfaceHa(annonce.unite),
         type: unite.type,
         essencePrincipale: essencePrincipale(unite),
-        classe: classeDe(unite),
+        classe: classeDuPeuplement(unite, p),
         exploitabilite: monde().unites[annonce.unite].classe,
         prixDemandeCentimes: valeurs.prixDemande(annonce),
         depuis: annonce.depuis,
@@ -288,13 +272,14 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const forets = etat.modules.forets as EtatDesForets;
     const { joueur } = monde();
     const miennes = Object.keys(forets.acquises).filter((unite) => forets.acquises[unite] === joueur).map(Number);
-    const promises = forets.promesses.reduce((s, v) => s + v.prix + v.frais, 0);
+    const promesses = forets.promesses.filter((v) => v.acheteur === joueur);
+    const promises = promesses.reduce((s, v) => s + v.prix + v.frais, 0);
     const disponibleCentimes = verification.disponible(lecteur(etat));
     return {
       tresorerieCentimes: disponibleCentimes + promises,
       disponibleCentimes,
       miennes,
-      achats: forets.promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
+      achats: promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
       objectifsAtteints: forets.reussites.map((nom) => (nom === 'foret_achetee' ? 'acheter_foret' : 'vendre_premiere_coupe')),
     };
   }

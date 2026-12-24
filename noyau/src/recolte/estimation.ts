@@ -5,6 +5,7 @@
 
 import { ecartEnCloche } from '../calcul/cloche';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
+import { lireNombre, type Parametres } from '../parametres';
 
 export interface Tirage {
   uniforme(): number;
@@ -16,9 +17,11 @@ export function volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tir
   return depuisM3(versM3(volumeVrai) * (1 + erreur));
 }
 
-// D-0302 : sans expertise, un acheteur part du niveau succinct et se trompe davantage. Le
-// registre ne fixe que l'ordre (R-31). Faute de chiffre : deux erreurs indépendantes de même
-// taille, celle de l'expert et celle de qui déduit le bois de ce qui se voit du chemin.
-export function ecartTypeDEstimation(ecartTypeDeBase: number, avecExpertise: boolean): number {
-  return avecExpertise ? ecartTypeDeBase : ecartTypeDeBase * Math.sqrt(1 + 1);
+// D-0302, D-0304 P4 : sans expertise, un acheteur part du niveau succinct et se trompe davantage.
+export function creerEstimation(p: Parametres) {
+  const facteur = lireNombre(p, 'facteur_erreur_sans_expertise');
+  return {
+    facteurErreurSansExpertise: (): number => facteur,
+    ecartTypeDEstimation: (ecartTypeDeBase: number, avecExpertise: boolean): number => (avecExpertise ? ecartTypeDeBase : ecartTypeDeBase * facteur),
+  };
 }

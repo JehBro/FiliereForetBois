@@ -7,7 +7,8 @@ describe('Estimation sans expertise [D-0302]', () => {
     expect(Estimation.ecartTypeDEstimation(0.1, true)).toBe(0.1);
   });
 
-  it('sans expertise, une erreur plus large', () => {
-    expect(Estimation.ecartTypeDEstimation(0.1, false)).toBeGreaterThan(0.1);
+  it('sans expertise, une erreur 1,5 fois plus large (D-0304 P4)', () => {
+    expect(Estimation.facteurErreurSansExpertise()).toBe(1.5);
+    expect(Estimation.ecartTypeDEstimation(0.1, false)).toBeCloseTo(0.15, 12);
   });
 });

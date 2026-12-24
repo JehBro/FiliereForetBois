@@ -4,9 +4,10 @@
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, montantExact, nomDeLaCoupe, phraseDeLaVente, phraseDeNegociation,
+  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, phraseDeLaVente, phraseDeNegociation,
   phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
+import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
 import { element } from './elements';
 

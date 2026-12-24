@@ -12,7 +12,12 @@ import type { Piste } from './vues/objectifs';
 import type { CommandeDeForet } from '../../noyau/src/partie-assemblee/commandes-de-foret';
 import type { SituationDuJoueur } from '../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
+import type { SimulationDePret } from '../../noyau/src/partie-assemblee/vue-des-finances';
+import type { CarteOuverte } from './dessin/carte';
+import type { Finances } from './vues/finances';
 import type { ForetAVendre } from './vues/forets-a-vendre';
+import type { Journal } from './vues/journal';
+import type { Retour } from './vues/retour';
 import { messageDAttente, messageDeRefus, nomDeRegion, type PropositionDeDepart } from './vues/premier-lancement';
 
 // Un jour de jeu dure environ quatre minutes : la carte suit sans qu'on recharge la page.
@@ -62,22 +67,29 @@ interface ReponseDePartie {
   termine: boolean;
   resteAvantLArrivee: number;
   piste: Piste;
-  situation: SituationDuJoueur<DateDeJeu>;
+  situation: SituationDuJoueur<DateDeJeu> & { valeurNetteCentimes: number };
+  // Ce qui s'est passé pendant une absence, tant que le joueur n'en a pas lu le résumé.
+  retour: Retour | null;
 }
 
-// Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
-async function rejoindreLaPartie(): Promise<ReponseDePartie> {
-  for (;;) {
-    const reponse = await appeler<ReponseDePartie>('GET', '/api/partie');
-    if (reponse.termine) return reponse;
-    avis(...messageDAttente(reponse.resteAvantLArrivee, dateEnClair(reponse.date)));
-  }
-}
+const lireLaPartie = () => appeler<ReponseDePartie>('GET', '/api/partie');
 
 const situationAffichee = ({ date, situation }: ReponseDePartie) => ({ ...situation, date: dateEnClair(date) });
 
+// Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
+async function rattraper(partie: ReponseDePartie, montrer: (partie: ReponseDePartie) => void): Promise<ReponseDePartie> {
+  let atteinte = partie;
+  while (!atteinte.termine) {
+    montrer(atteinte);
+    atteinte = await lireLaPartie();
+  }
+  return atteinte;
+}
+
 async function afficherLeBassin(): Promise<void> {
-  const partie = await rejoindreLaPartie();
+  let partie = await lireLaPartie();
+  // Sans visite passée, pas de carte à griser : une page d'attente.
+  if (partie.retour === null) partie = await rattraper(partie, ({ resteAvantLArrivee, date }) => avis(...messageDAttente(resteAvantLArrivee, dateEnClair(date))));
   const { region, piste, situation } = partie;
   const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
   const bassin = new Bassin(fond, new Set(situation.miennes));
@@ -97,21 +109,54 @@ async function afficherLeBassin(): Promise<void> {
     aVendre: async () => (await appeler<{ forets: ForetAVendre[] }>('GET', '/api/forets')).forets,
     commander: (commande: CommandeDeForet) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
-  const actualiser = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets);
-  suivreLaPartie(partie, actualiser);
+  const finances = {
+    lire: () => appeler<Finances>('GET', '/api/finances'),
+    async simuler(montant: number, annees: number): Promise<SimulationDePret | string> {
+      let pret: SimulationDePret | null = null;
+      const refus = await essayer(async () => (pret = await appeler<SimulationDePret>('GET', `/api/finances/pret?montant=${montant}&annees=${annees}`)));
+      return refus ?? pret!;
+    },
+  };
+  const retour = {
+    journal: () => appeler<Journal>('GET', '/api/journal'),
+    // S'il se perd, le même résumé reviendra à la prochaine visite.
+    resumeLu: () => void essayer(() => appeler('POST', '/api/partie/resume-lu')),
+  };
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour);
+  await raconter(partie, carte);
 }
 
-// Onglet caché, rien n'est demandé : le joueur compte comme absent (U-0125).
-function suivreLaPartie(depart: ReponseDePartie, actualiser: (situation: ReturnType<typeof situationAffichee>) => void): void {
-  let { jour } = depart;
-  setInterval(() => {
+// V10 : l'absence se raconte par-dessus la carte, puis la partie se suit d'elle-même.
+async function raconter(partie: ReponseDePartie, carte: CarteOuverte): Promise<void> {
+  const montrer = ({ retour, termine }: ReponseDePartie) => {
+    if (retour !== null) carte.montrerLeRetour(retour, termine);
+  };
+  const atteinte = await rattraper(partie, montrer);
+  if (atteinte !== partie) carte.actualiser(situationAffichee(atteinte));
+  montrer(atteinte);
+  suivreLaPartie(atteinte.jour, carte);
+}
+
+// Onglet caché, rien n'est demandé : le joueur compte comme absent (U-0125). À son retour
+// dans l'onglet, son absence se raconte comme s'il rouvrait le jeu.
+function suivreLaPartie(jourAffiche: number, carte: CarteOuverte): void {
+  const attente = setTimeout(suivre, MS_ENTRE_DEUX_LECTURES);
+  document.addEventListener('visibilitychange', auRetour);
+
+  function auRetour(): void {
     if (document.hidden) return;
-    void appeler<ReponseDePartie>('GET', '/api/partie').then((partie) => {
-      if (partie.jour === jour) return;
-      jour = partie.jour;
-      actualiser(situationAffichee(partie));
-    }, () => undefined); // une coupure de réseau : on réessaie au tour suivant
-  }, MS_ENTRE_DEUX_LECTURES);
+    clearTimeout(attente);
+    suivre();
+  }
+
+  function suivre(): void {
+    document.removeEventListener('visibilitychange', auRetour);
+    if (document.hidden) return suivreLaPartie(jourAffiche, carte);
+    void lireLaPartie().then((partie) => {
+      if (partie.jour !== jourAffiche) carte.actualiser(situationAffichee(partie));
+      return partie.retour === null ? suivreLaPartie(partie.jour, carte) : raconter(partie, carte);
+    }).catch(() => suivreLaPartie(jourAffiche, carte)); // une coupure de réseau : on réessaie au tour suivant
+  }
 }
 
 function avis(titre: string, texte: string): void {

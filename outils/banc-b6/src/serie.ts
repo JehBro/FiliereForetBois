@@ -1,12 +1,13 @@
 // Les parties à lancer, et ce qu'on en retient (D-0294 P1).
 
-import { valeursEssayees, type AlerteDeDerive, type ProfilDuBanc } from '../../../noyau/src/bancs/banc-b6';
+import { valeursEssayees, varierUneTable, type AlerteDeDerive, type ProfilDuBanc } from '../../../noyau/src/bancs/banc-b6';
 import type { Parametres } from '../../../noyau/src/parametres';
 import type { ReleveDuBanc } from './releves';
 
 export interface PartieALancer {
   id: string;
   graine: number;
+  // Pour une table, `valeur` est le facteur qui multiplie toutes ses valeurs (D-0305 P11).
   variante: { nom: string; valeur: number } | null;
   profil: ProfilDuBanc | null;
 }
@@ -17,17 +18,20 @@ export interface PartieJouee extends PartieALancer {
   valeurNetteDuJoueur: number;
   // Message d'erreur si la valeur essayée rend la partie impossible.
   echec: string | null;
+  // Seulement pour les parties témoins, en euros (D-0303 P3).
+  prixMoyenDesForetsHa?: number;
 }
 
 export interface ParametreAVarier {
   nom: string;
-  valeur: number;
+  // null : une table, qui varie d'un bloc.
+  valeur: number | null;
   bornes: { min: number; max: number } | null;
 }
 
-// Un nombre entier (jours, séances, échanges) reste entier. Les tables et les listes
-// attendent : le registre ne dit pas comment les faire varier (R-32).
+// Un nombre entier (jours, séances, échanges) reste entier.
 export function valeursDuParametre({ valeur, bornes }: ParametreAVarier): number[] {
+  if (valeur === null) return valeursEssayees(1, null);
   const essayees = valeursEssayees(valeur, bornes).map((v) => (Number.isInteger(valeur) && Math.abs(valeur) > 1 ? Math.round(v) : v));
   return [...new Set(essayees)].filter((v) => v !== valeur);
 }
@@ -40,8 +44,14 @@ export function partiesALancer(graines: number[], parametres: ParametreAVarier[]
   return [...temoins, ...joueurs, ...variantes];
 }
 
+export const estUneTable = (valeur: unknown): valeur is Record<string, number> =>
+  typeof valeur === 'object' && valeur !== null && !Array.isArray(valeur) && Object.values(valeur).every((v) => typeof v === 'number');
+
 export function parametresDeLaPartie(p: Parametres, { variante }: PartieALancer): Parametres {
-  return variante === null ? p : { ...p, valeurs: { ...p.valeurs, [variante.nom]: variante.valeur } };
+  if (variante === null) return p;
+  const { nom, valeur } = variante;
+  const deBase = p.valeurs[nom];
+  return { ...p, valeurs: { ...p.valeurs, [nom]: estUneTable(deBase) ? varierUneTable(deBase, valeur) : valeur } };
 }
 
 const MOIS_PAR_AN = 12;

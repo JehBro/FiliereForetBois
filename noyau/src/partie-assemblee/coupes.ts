@@ -45,18 +45,27 @@ export function coupePossible(unite: UniteForestiere, monde: Monde, p: Parametre
   const surPied = volumeSurPied(peuplement);
   if (surPied === 0) return null;
   if (peuplement.traitement === 'irregulier') return coupeJardinee(unite.type, peuplement, p);
-  if (peuplement.traitement === 'taillis') {
-    const mur = taillisACouper(peuplement.ageJours / JOURS_PAR_AN, monde.valeurs.ageCoupeTaillisAnnees);
-    return mur ? { prelevement: [...peuplement.volumeParClasse], repartDeZero: true } : null;
-  }
-  if (estMur(unite, peuplement, monde)) return { prelevement: [...peuplement.volumeParClasse], repartDeZero: true };
-  return eclaircie(unite, peuplement, monde, p);
+  if (estMure(unite, monde, p)) return { prelevement: [...peuplement.volumeParClasse], repartDeZero: true };
+  return peuplement.traitement === 'taillis' ? null : eclaircie(unite, peuplement, monde, p);
 }
 
-// D-0288 P2 : diamètre moyen, pondéré par le volume, au diamètre d'exploitabilité.
-function estMur(unite: UniteForestiere, peuplement: EtatParcelleReguliere, monde: Monde): boolean {
+// D-0288 P2 : prête pour sa coupe finale, ou taillis assez vieux. Un taillis se juge à son
+// âge ; une futaie, à son diamètre moyen pondéré par le volume.
+export function estMure(unite: UniteForestiere, monde: Monde, p: Parametres): boolean {
+  const { peuplement } = unite;
+  if (peuplement.traitement === 'irregulier' || volumeSurPied(peuplement) === 0) return false;
+  if (peuplement.traitement === 'taillis') return taillisACouper(peuplement.ageJours / JOURS_PAR_AN, monde.valeurs.ageCoupeTaillisAnnees);
   const seuil = valeurDeLaTable(monde.valeurs.diametreExploitabiliteCm, essencePrincipale(unite), 'diametre_exploitabilite_cm');
-  return exploitable(diametreMoyen(peuplement.volumeParClasse.map((volume, classe) => ({ volume, diametreCm: monde.diametresCm[classe] }))), seuil);
+  const gros = exploitable(diametreMoyen(peuplement.volumeParClasse.map((volume, classe) => ({ volume, diametreCm: monde.diametresCm[classe] }))), seuil);
+  return gros && !diametresDUnJeunePeuplement(unite, peuplement.ageJours / JOURS_PAR_AN, p);
+}
+
+// R-34 : les relevés de l'IGN sur les peuplements les plus jeunes comptent aussi les vieux
+// arbres gardés à la coupe. Un semis d'un an paraît alors fait de gros bois : son diamètre ne
+// dit rien avant la deuxième tranche d'âge de repartition_diametres.
+function diametresDUnJeunePeuplement({ type }: UniteForestiere, ageAnnees: number, p: Parametres): boolean {
+  const loi = lireLoisDePeuplement(p, type, false);
+  return loi.traitement === 'par_age' && ageAnnees < loi.lois.repartitionCroissance[1].reference;
 }
 
 function volumeDEclaircie(peuplement: EtatParcelleReguliere, p: Parametres): VolumeParHa {
@@ -68,7 +77,7 @@ function volumeDEclaircie(peuplement: EtatParcelleReguliere, p: Parametres): Vol
 export function volumeDeLaCoupePossible(unite: UniteForestiere, monde: Monde, p: Parametres): Volume {
   const { peuplement } = unite;
   if (volumeSurPied(peuplement) === 0) return 0;
-  const parEclaircie = peuplement.traitement === 'regulier' && !estMur(unite, peuplement, monde);
+  const parEclaircie = peuplement.traitement === 'regulier' && !estMure(unite, monde, p);
   const parHa = parEclaircie
     ? volumeDEclaircie(peuplement, p)
     : (coupePossible(unite, monde, p)?.prelevement ?? []).reduce((somme, v) => somme + v, 0);

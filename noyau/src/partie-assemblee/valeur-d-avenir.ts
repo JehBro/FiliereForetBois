@@ -1,0 +1,66 @@
+// Ce que vaudront les coupes futures d'une forêt (D-0224 V1, D-0303, D-0304 P6).
+//
+// Le traitement par défaut se déroule sur des années moyennes : climat neutre, mortalité de
+// fond, éclaircies et coupe finale aux règles des bots. Chaque coupe se compte aux prix
+// d'aujourd'hui, puis s'actualise au taux de l'acteur.
+
+import type { Centimes } from '../argent/argent';
+import { HORIZON_IRREGULIER_ANNEES, valeurDAvenir, type CoupeAVenir } from '../bots/marche-des-forets';
+import { mortaliteDeFond } from '../foret/croissance';
+import type { VolumeParHa } from '../foret/grandeurs';
+import { lectureEnMemoire, pousser, type UniteForestiere } from '../foret/module-croissance';
+import { lireNombre, lireTable, type Parametres } from '../parametres';
+import { longueurDuMois } from '../temps/calendrier';
+import { coupePossible, estMure } from './coupes';
+import type { Monde } from './monde';
+
+const ANNEES_DU_RYTHME = 5; // constante : rythme_coupe_unites_5_ans est une part sur cinq ans
+const HORIZON_MAX_ANNEES = 150; // constante : technique, un peuplement qui ne mûrit jamais
+
+const MOIS = Array.from({ length: 12 }, (_, i) => i + 1); // constante : calendrier
+
+type Valoriser = (prelevement: VolumeParHa[]) => Centimes;
+
+export function creerValeurDAvenir(monde: () => Monde, p: Parametres) {
+  const lois = lectureEnMemoire(p);
+  const rotationJardinage = lireNombre(p, 'rotation_jardinage');
+  // Aucune rotation d'éclaircie dans le registre (R-33) : le rythme des propriétaires qui
+  // suivent un plan, « 80 % des unités coupées en 5 ans », en tient lieu.
+  const rotationEclaircie = ANNEES_DU_RYTHME / lireTable(p, 'rythme_coupe_unites_5_ans').A3;
+
+  function uneAnneeMoyenne(unite: UniteForestiere): UniteForestiere {
+    const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
+    let { peuplement } = unite;
+    let morts = 0;
+    for (const mois of MOIS) {
+      const pas = pousser(peuplement, loi, { joursDuMois: longueurDuMois(mois), effetAnnee: 1 });
+      peuplement = pas.etat;
+      morts += pas.mortalite;
+    }
+    return { ...unite, peuplement: mortaliteDeFond(peuplement, loi.tauxDeMortalite, morts).etat };
+  }
+
+  function coupesAVenir(depart: UniteForestiere, valoriser: Valoriser): CoupeAVenir[] {
+    const irregulier = depart.peuplement.traitement === 'irregulier';
+    const horizon = irregulier ? HORIZON_IRREGULIER_ANNEES : HORIZON_MAX_ANNEES;
+    const rotation = irregulier ? rotationJardinage : rotationEclaircie;
+    const coupes: CoupeAVenir[] = [];
+    let unite = depart;
+    let prochaine = rotation;
+    for (let dansAnnees = 0; dansAnnees <= horizon; dansAnnees++) {
+      const { peuplement } = unite;
+      const tour = dansAnnees >= prochaine;
+      // Chercher les arbres d'une éclaircie coûte cher : seulement quand c'est son tour.
+      const coupe = tour || estMure(unite, monde(), p) ? coupePossible(unite, monde(), p) : null;
+      if (coupe !== null) coupes.push({ dansAnnees, montant: valoriser(coupe.prelevement) });
+      if (coupe?.repartDeZero) return coupes;
+      if (tour) prochaine += rotation;
+      if (coupe !== null) unite = { ...unite, peuplement: { ...peuplement, volumeParClasse: peuplement.volumeParClasse.map((v, classe) => v - coupe.prelevement[classe]) } };
+      unite = uneAnneeMoyenne(unite);
+    }
+    return coupes;
+  }
+
+  return (unite: UniteForestiere, taux: number, valoriser: Valoriser): Centimes =>
+    valeurDAvenir(coupesAVenir(unite, valoriser), taux, unite.peuplement.traitement === 'irregulier');
+}

@@ -22,7 +22,7 @@ export interface ParametresMarcheDesForets {
   tauxRendementCibleA4: number; // taux_rendement_cible_A4 (S-0288)
 }
 
-const HORIZON_IRREGULIER_ANNEES = 30; // constante : D-0224 V1, valeur d'avenir sur 30 ans en irrégulier
+export const HORIZON_IRREGULIER_ANNEES = 30; // constante : D-0224 V1, valeur d'avenir sur 30 ans en irrégulier
 const ANNEES_SOUS_LA_CIBLE_POUR_VENDRE = 2; // constante : D-0224 V5, deux ans de suite
 
 // I-0061 §10 : A1 et A2 vendent sur un événement de vie, tiré chaque année.
@@ -56,8 +56,7 @@ export function valeurDAvenir(coupes: CoupeAVenir[], tauxActualisation: number, 
   return auCentime(somme);
 }
 
-// D-0290 P3 : un bot estime une forêt comme le prix de référence, avec la valeur de bois
-// qu'il a calculée (consommation ou avenir, D-0224 V1).
+// D-0303 : un bot estime une forêt comme le prix de référence, avec sa valeur d'avenir à lui.
 export const estimation = prixDeReference;
 
 // D-0224 V2, V4 : l'acheteur paie au plus un prix tel que prix + droits + notaire = estimation.

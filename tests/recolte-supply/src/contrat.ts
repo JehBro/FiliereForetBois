@@ -235,9 +235,11 @@ export interface ModuleEstimation {
   volumeAnnonce(volumeVrai: Volume, ecartType: number, tirage: Tirage): Volume;
   /**
    * D-0302 : écart-type d'estimation d'un bot acheteur : celui de D-0205 avec expertise ; plus large sans expertise
-   * (offre sur le niveau succinct). La largeur n'est pas fixée : seul l'ordre est testé.
+   * (offre sur le niveau succinct) : × `facteur_erreur_sans_expertise` (1,5, D-0304 P4).
    */
   ecartTypeDEstimation(ecartTypeDeBase: number, avecExpertise: boolean): number;
+  /** D-0304 P4 : `facteur_erreur_sans_expertise` = 1,5. */
+  facteurErreurSansExpertise(): number;
 }
 
 // ---------------------------------------------------------------- stocks (D-0015, D-0206 ; D-0103 à D-0105 amendées)

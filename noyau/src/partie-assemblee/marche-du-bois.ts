@@ -119,7 +119,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3 } });
     const fin = payerEnEcheances(lot, acheteur, prix, contexte);
     // Le propriétaire paie sa plantation quand il a touché le prix de la coupe.
-    if (coupeTerminee) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()) });
+    if (coupeTerminee) payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: coutDeRenouvellement(unites[lot.unite], monde()), motif: { poste: 'replantation', unite: lot.unite } });
     if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     const cotations = coter(etat, lot, acheteur, prix, contexte.jourDeJeu);
     return {
@@ -141,8 +141,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     for (let rang = 1; rang <= nombre; rang++) {
       const montant = rang === nombre ? prix - part * (nombre - 1) : part;
       const delai = enJours(rang * intervalleMois);
-      payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant });
-      payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: appliquerTaux(montant, taux) });
+      payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: 'vente_de_bois', unite: lot.unite } });
+      payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: appliquerTaux(montant, taux), motif: { poste: 'contributions', unite: lot.unite } });
     }
     return enJours(nombre * intervalleMois);
   }

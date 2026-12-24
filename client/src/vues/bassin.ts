@@ -329,6 +329,10 @@ export interface DateDeJeu {
   jourDuMois: number;
 }
 
+export function nomDuMois({ mois }: Pick<DateDeJeu, 'mois'>): string {
+  return majuscule(MOIS[mois - 1]);
+}
+
 export function dateEnClair({ annee, mois, jourDuMois }: DateDeJeu): string {
   return `${jourDuMois === 1 ? '1er' : jourDuMois} ${MOIS[mois - 1]}, année ${annee}`;
 }

@@ -97,6 +97,7 @@ export const Reglementation: ModuleReglementation = {
   verifierCoupe: (coupe, seuils) => reglementation.verifierCoupe(coupe, seuils, valeursDeLEtat.amendeDepuis(PARAMETRES_DU_JEU)),
   obligeDeReconstituer: reglementation.obligeDeReconstituer,
   controlerReconstitution: reglementation.controlerReconstitution,
+  titulaireTireAuSort: forets.titulaireTireAuSort,
 };
 
 export const Forets: ModuleForets = forets;

@@ -57,24 +57,23 @@ function rapportVeV(avant: number[], preleve: number[], volumeMoyenArbreM3: numb
 // Prélèvement (non arrondi) de chaque classe pour une pondération q^n :
 // part de la classe n = min(1, c × q^n), avec c réglé pour que le total
 // prélevé vaille le volume demandé.
+// Calcul exact : les classes se vident de la plus pesante à la moins pesante, et c se déduit
+// de ce qui reste à prendre dans les autres.
 function prelevementPondere(volumes: number[], volume: number, logQ: number): number[] {
   const poids = volumes.map((_, classe) => exponentielle(logQ * classe));
-  const preleveAvec = (c: number) => volumes.map((v, classe) => v * Math.min(1, c * poids[classe]));
-  // Appelé des milliers de fois par coupe : une boucle simple, sans liste intermédiaire.
-  const totalAvec = (c: number) => {
-    let total = 0;
-    for (let classe = 0; classe < volumes.length; classe++) total += volumes[classe] * Math.min(1, c * poids[classe]);
-    return total;
-  };
-  let bas = 0;
-  let haut = 1 / Math.min(...poids.filter((_, classe) => volumes[classe] > 0));
-  for (let i = 0; i < ETAPES_DE_DICHOTOMIE; i++) {
-    const milieu = (bas + haut) / 2; // constante : dichotomie
-    if (milieu === bas || milieu === haut) break; // plus aucun nombre entre les deux
-    if (totalAvec(milieu) < volume) bas = milieu;
-    else haut = milieu;
+  const parPoids = volumes.map((_, classe) => classe).filter((classe) => volumes[classe] > 0).sort((a, b) => poids[b] - poids[a] || a - b);
+  let resteAPrendre = volume;
+  let vides = 0;
+  let c = 0;
+  for (; vides < parPoids.length; vides++) {
+    let pese = 0;
+    for (let i = vides; i < parPoids.length; i++) pese += volumes[parPoids[i]] * poids[parPoids[i]];
+    c = resteAPrendre / pese;
+    if (c * poids[parPoids[vides]] <= 1) break;
+    resteAPrendre -= volumes[parPoids[vides]];
   }
-  return preleveAvec(haut);
+  const entieres = new Set(parPoids.slice(0, vides));
+  return volumes.map((v, classe) => (entieres.has(classe) ? v : v * Math.min(1, c * poids[classe])));
 }
 
 // Arrondit les prélèvements à l'unité en gardant le total exact et sans

@@ -53,6 +53,25 @@ export function valeursEssayees(valeur: number, bornes: { min: number; max: numb
   return bornes === null ? [valeur * (1 - ECART_D_ESSAI), valeur * (1 + ECART_D_ESSAI)] : [bornes.min, bornes.max];
 }
 
+// D-0305 P11 : une table varie d'un bloc, pour que ses valeurs gardent leurs rapports.
+export function varierUneTable(table: Record<string, number>, facteur: number): Record<string, number> {
+  return Object.fromEntries(Object.entries(table).map(([cle, valeur]) => [cle, valeur * facteur]));
+}
+
+const ECARTS_ENTRE_GRAINES = 2; // constante : D-0305 P9, deux fois l'écart entre deux graines
+
+// D-0305 P9 : la tolérance que le banc B2 donne à ce repère, sinon ce que le hasard explique.
+export function seuilDAlerte(toleranceB2: number | null, ecartEntreDeuxGraines: number): number {
+  return toleranceB2 ?? ECARTS_ENTRE_GRAINES * ecartEntreDeuxGraines;
+}
+
+export type EvenementDArgent = 'depart_bot_faute_d_argent' | 'depart_bot_autre_motif' | 'saisie_joueur' | 'tresorerie_negative';
+
+// D-0305 P10 : un compte à découvert n'est pas encore une faillite.
+export function estUneFaillite(evenement: EvenementDArgent): boolean {
+  return evenement === 'depart_bot_faute_d_argent' || evenement === 'saisie_joueur';
+}
+
 // Le plus influent en tête, que l'effet soit en hausse ou en baisse.
 export function classerParEffet(effets: { nom: string; effet: number }[]): { nom: string; effet: number }[] {
   return [...effets].sort((a, b) => Math.abs(b.effet) - Math.abs(a.effet));

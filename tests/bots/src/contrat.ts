@@ -178,6 +178,8 @@ export interface ModuleGreAGreBot {
   limiteContrat(limite: Centimes, primeSecurite: number): Centimes;
   /** Rompt si ce qu'il gagne ailleurs dépasse la pénalité. */
   rompreLeContrat(gainAilleurs: Centimes, penalite: Centimes): boolean;
+  /** D-0304 P8 : de gré à gré, une scierie offre ce qu'elle peut payer, dans la limite de sa trésorerie disponible, au lieu de renoncer. */
+  offreDeLaScierie(limite: Centimes, tresorerieDisponible: Centimes): Centimes;
 }
 
 // ---------------------------------------------------------------- coupes, production, importation (I-0061 §8, §9)
@@ -813,11 +815,11 @@ export interface ModuleMarcheDesForetsBot {
   /** Valeur d'avenir : coupes du traitement par défaut actualisées ; en irrégulier, sur 30 ans seulement (D-0224 V1). */
   valeurDAvenir(coupes: CoupeAVenir[], tauxActualisation: number, irregulier: boolean): Centimes;
   /**
-   * Estimation (D-0290 P3, amende D-0224 V1) = surface × max(`plancher_sol_nu_ha`,
-   * `prix_fonds_ha` × valeur de son bois à l'hectare / valeur moyenne du bois du bassin à l'hectare) ; la valeur du bois ne s'ajoute plus.
-   * [CONTRAT PROPOSÉ] la valeur du bois reste celle que le bot calcule (consommation ou avenir, D-0224 V1).
+   * Estimation (D-0303, retour à D-0224 V1) = `plancher_sol_nu_ha` × surface + max(valeur de consommation, valeur d'avenir).
+   * Une jeune plantation vaut donc plus que le sol nu (D-0304 P6).
+   * Les deux valeurs sont des montants totaux pour la forêt, pas à l'hectare (précision de D-0304).
    */
-  estimation(prixFondsHa: Centimes, surfaceHa: number, valeurDuBoisHa: Centimes, valeurMoyenneDuBoisHaDuBassin: Centimes, plancherHa: Centimes): Centimes;
+  estimation(solNuHa: Centimes, surfaceHa: number, valeurDeConsommation: Centimes, valeurDAvenir: Centimes): Centimes;
   /** Limite de l'acheteur : estimation diminuée des droits de mutation et des frais de notaire (D-0224 V2). */
   limiteAcheteur(estimation: Centimes, p: ParametresMarcheDesForets): Centimes;
   /** Ce que paie l'acheteur : prix + droits + notaire, proportionnels au prix (D-0224 V4). */
@@ -1047,4 +1049,10 @@ export interface ModuleBancB6 {
    * Quartiles par interpolation linéaire entre les valeurs triées, méthode par défaut des tableurs (précision de D-0294).
    */
   resumeDUnProfil(resultats: number[]): { mediane: number; ecartInterquartile: number; plusBas: number; plusHaut: number };
+  /** D-0305 P9 : seuil d'alerte : la tolérance du repère au banc B2 s'il en a une, sinon deux fois l'écart observé entre deux graines. */
+  seuilDAlerte(toleranceB2: number | null, ecartEntreDeuxGraines: number): number;
+  /** D-0305 P10 : faillite comptée : départ d'un bot faute d'argent, ou saisie du joueur après défaut sur un emprunt. */
+  estUneFaillite(evenement: 'depart_bot_faute_d_argent' | 'depart_bot_autre_motif' | 'saisie_joueur' | 'tresorerie_negative'): boolean;
+  /** D-0305 P11 : une table varie en multipliant toutes ses valeurs ensemble. */
+  varierUneTable(table: Record<string, number>, facteur: number): Record<string, number>;
 }

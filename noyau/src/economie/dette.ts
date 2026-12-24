@@ -5,6 +5,7 @@
 // couvrir l'impayé. La relance n'est possible ni sous dette, ni s'il reste de quoi vendre.
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { puissance } from '../calcul/fonctions';
 import { lireEntier, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 
 export interface ActifSaisissable {
@@ -47,6 +48,16 @@ export function emprunterPourAcheter(
     throw new RangeError(`prix de l'actif refusé : ${prixDeLActifCentimes}`);
   }
   return emprunter(detteCentimes, montantCentimes, valeurActifsCentimes + prixDeLActifCentimes, plafondEmprunt);
+}
+
+const MOIS_PAR_AN = 12; // constante : calendrier
+
+// U-0049 : échéances constantes, une par mois ; le taux du mois est le douzième du taux annuel.
+export function mensualite(montantCentimes: Centimes, tauxAnnuel: number, dureeAnnees: number): Centimes {
+  const nombre = dureeAnnees * MOIS_PAR_AN;
+  const taux = tauxAnnuel / MOIS_PAR_AN;
+  if (taux === 0) return Math.round(montantCentimes / nombre);
+  return Math.round((montantCentimes * taux) / (1 - puissance(1 + taux, -nombre)));
 }
 
 // L'ordre et la décote de saisie sont des PARAMÈTRES « à proposer » (D-0064).

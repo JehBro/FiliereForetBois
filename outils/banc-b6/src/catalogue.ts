@@ -3,7 +3,7 @@
 
 import { parametresAVarier, type LigneDuCatalogue } from '../../../noyau/src/bancs/banc-b6';
 import type { Parametres } from '../../../noyau/src/parametres';
-import type { ParametreAVarier } from './serie';
+import { estUneTable, type ParametreAVarier } from './serie';
 
 const nombreOuNull = (texte: string) => (texte === '' || Number.isNaN(Number(texte)) ? null : Number(texte));
 
@@ -25,11 +25,13 @@ export function parametresNumeriques(catalogue: LigneDuCatalogue[], { valeurs }:
   const jamaisLus = aRegler.filter((nom) => !lus.has(nom));
   const essayes = aRegler.flatMap((nom): ParametreAVarier[] => {
     const valeur = valeurs[nom];
-    if (!lus.has(nom) || typeof valeur !== 'number') return [];
+    if (!lus.has(nom)) return [];
+    if (estUneTable(valeur)) return [{ nom, valeur: null, bornes: null }];
+    if (typeof valeur !== 'number') return [];
     const { min, max } = catalogue.find((l) => l.nom === nom)!;
     // Une seule valeur au catalogue : min et max la répètent, ce ne sont pas des bornes.
     return [{ nom, valeur, bornes: min === null || max === null || min === max ? null : { min, max } }];
   });
-  const nonScalaires = aRegler.filter((nom) => lus.has(nom) && typeof valeurs[nom] !== 'number');
+  const nonScalaires = aRegler.filter((nom) => lus.has(nom) && typeof valeurs[nom] !== 'number' && !estUneTable(valeurs[nom]));
   return { essayes, jamaisLus, nonScalaires };
 }

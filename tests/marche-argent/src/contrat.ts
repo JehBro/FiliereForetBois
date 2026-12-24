@@ -331,6 +331,8 @@ export interface ModuleReglementation {
     parametres: ParametresReconstitution,
     tirage: Tirage,
   ): { amendeCentimes: Centimes; obligationDemeure: boolean };
+  /** D-0304 P5 : sous 4 ha, le titulaire qui prend la vente est tiré au sort à parts égales entre voisin, commune et État ; `tirage` dans [0, 1[. */
+  titulaireTireAuSort(tirage: number): TitulaireDePriorite;
 }
 
 // ---------------------------------------------------------------- forêts, assurance, gestion, garderie (D-0061, D-0065, D-0101, D-0163)
@@ -353,11 +355,18 @@ export interface ParametresGarderie {
 
 export interface ModuleForets {
   /**
-   * Prix de référence d'une forêt (D-0290 P3, amende D-0061 et R07-14) :
-   * surface × max(`plancher_sol_nu_ha`, `prix_fonds_ha` × valeur de son bois à l'hectare / valeur moyenne du bois du bassin à l'hectare).
-   * La valeur du bois ne s'ajoute plus.
+   * Prix de référence d'une forêt (D-0303, retour à D-0224 V1 ; D-0290 P3 annulée) :
+   * `plancher_sol_nu_ha` × surface + peuplement, le peuplement valant le plus grand de sa valeur de consommation et de sa valeur d'avenir.
+   * Les deux valeurs sont des montants totaux pour la forêt, pas à l'hectare (précision de D-0304).
    */
-  prixDeReference(prixFondsHa: Centimes, surfaceHa: number, valeurDuBoisHa: Centimes, valeurMoyenneDuBoisHaDuBassin: Centimes, plancherHa: Centimes): Centimes;
+  prixDeReference(solNuHa: Centimes, surfaceHa: number, valeurDeConsommation: Centimes, valeurDAvenir: Centimes): Centimes;
+  /**
+   * D-0303 P2 : valeur de consommation : prix du sciage pour les bois sciables (diamètre d'exploitabilité et qualité requise atteints),
+   * prix du bois d'industrie ou d'énergie pour le reste.
+   */
+  valeurDeConsommation(lots: { volumeM3: number; sciable: boolean; prixSciageM3: Centimes; prixIndustrieOuEnergieM3: Centimes }[]): Centimes;
+  /** D-0304 P7 : une annonce sans acheteur est retirée après `delai_retrait_annonce_foret_mois` (12) mois : retirée à 12 mois et plus (précision de D-0304). */
+  annonceRetiree(moisSansAcheteur: number, delaiMois: number): boolean;
   /** Prix payé : prix de référence majoré de `frais_acquisition_foret` (D-0163 J1). */
   prixDAchat(prixDeReference: Centimes, fraisAcquisition: number): Centimes;
   /** Droits de priorité sur une forêt de moins de 4 ha, l'État d'abord, lui seulement si le bien jouxte une forêt domaniale (D-0163 J1, S-0205). */

@@ -8,6 +8,7 @@ import { lireCommandeDeForet, type CommandeDeForet } from '../../../noyau/src/pa
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { proprietesActuelles, type EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
+import { creerValeurDesForets } from '../../../noyau/src/partie-assemblee/valeur-des-forets';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
@@ -135,10 +136,15 @@ describe('le marché des forêts', () => {
   });
 
   it('sous 4 ha, des titulaires d\'un droit de priorité prennent une partie des ventes (D-0163 J1)', () => {
-    const petites = partie.foretsAVendre(arrivee).filter((f) => f.surfaceHa < 4 && f.prixDemandeCentimes < 3_000_000).slice(0, 40);
-    const preemptees = petites.flatMap(({ unite, prixDemandeCentimes: prix }) => {
-      const promis = demander(arrivee, { type: 'faire_une_offre', unite, prix });
-      return forets(promis).promesses[0].priorite === null ? [] : [{ promis, unite }];
+    const { disponibleCentimes } = partie.situationDuJoueur(arrivee);
+    // Plusieurs dates : un petit bassin n'a que quelques petites forêts à vendre à la fois.
+    const petites = [0, 31, 62, 93, 124].flatMap((attente) => {
+      const etat = attendre(arrivee, attente);
+      return partie.foretsAVendre(etat).filter((f) => f.surfaceHa < 4 && f.prixDemandeCentimes < disponibleCentimes * 0.9).map((f) => ({ etat, ...f }));
+    });
+    const preemptees = petites.flatMap(({ etat, unite, prixDemandeCentimes: prix }) => {
+      const promis = demander(etat, { type: 'faire_une_offre', unite, prix });
+      return forets(promis).promesses.find((v) => v.acheteur === 'joueur')!.priorite === null ? [] : [{ promis, unite }];
     });
     expect(preemptees.length).toBeGreaterThan(0);
     expect(preemptees.length).toBeLessThan(petites.length / 2);
@@ -153,14 +159,14 @@ describe('le marché des forêts', () => {
 describe('vendre une coupe chez soi (U-0018)', () => {
   it('chez un autre, c\'est refusé ; chez soi, la coupe se vend à une scierie et se paie en quatre fois', () => {
     const { unite, signe } = acheter(arrivee);
-    const vente: CommandeDeForet = { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: false, prixMinimum: 100_000 };
+    const vente: CommandeDeForet = { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 100_000 };
     expect(partie.refus(arrivee, vente)).toBe('pas_a_vous');
     expect(partie.refus(signe, vente)).toBeNull();
     const { coupes } = partie.vueDeLaParcelle(signe, unite);
     expect(coupes.find((c) => c.sorte === 'finale')).toMatchObject({ volumeM3: null, valeurCentimes: null, autorisationMois: 4 });
 
     const enVente = demander(signe, vente);
-    expect(partie.vueDeLaParcelle(enVente, unite).enVente).toMatchObject({ enSeance: false, autorisee: false });
+    expect(partie.vueDeLaParcelle(enVente, unite).enVente).toMatchObject({ enSeance: true, autorisee: false });
     expect(partie.refus(enVente, vente)).toBe('deja_en_vente');
     const vendue = attendre(enVente, 300);
     const noms = partie.vueDeLaParcelle(vendue, unite).nouvelles.map((n) => n.nom);
@@ -180,6 +186,66 @@ describe('vendre une coupe chez soi (U-0018)', () => {
     expect(() => attendre(retiree, 130)).not.toThrow();
     expect(partie.vueDeLaParcelle(attendre(enVente, 300), unite).nouvelles.some((n) => n.nom === 'coupe_vendue')).toBe(false);
   }, 60_000);
+});
+
+it('des bots achètent des forêts ; une annonce part au bout de douze mois (D-0304 P7)', () => {
+  const plusTard = attendre(arrivee, 365);
+  const { ventes, annonces, acquises } = forets(plusTard);
+  const investisseurs = ventes.filter((v) => partie.monde().proprietaires.find((pr) => pr.id === v.acheteur)?.archetype === 'A4');
+  expect(investisseurs.length).toBeGreaterThan(0);
+  for (const { unite, acheteur } of investisseurs) expect(acquises[unite]).toBe(acheteur);
+  expect(annonces.every((a) => plusTard.jourCourant - a.depuis <= 365 + 31)).toBe(true);
+  expect(partie.situationDuJoueur(plusTard)).toMatchObject({ miennes: [], achats: [] });
+  comptesJustes(plusTard);
+}, 60_000);
+
+it('une forêt se paie au moins son bois et son sol, à l\'erreur du vendeur près (D-0303)', () => {
+  const { unites } = arrivee.modules.croissance as EtatDeLaForet;
+  const valeurs = creerValeurDesForets(partie.monde, P);
+  const { indices } = arrivee.modules.marche as EtatDuMarche;
+  const rapports = forets(arrivee).annonces.map((a) => a.estimation / (valeurs.valeurDuBois(unites[a.unite], a.unite, indices) + (unites[a.unite].surfaceM2 / 10_000) * 100_000));
+  expect(rapports.reduce((s, r) => s + r, 0) / rapports.length).toBeGreaterThanOrEqual(1);
+  // Une jeune plantation vaut plus que son sol (D-0304 P6).
+  const jeune = unites.findIndex((u) => u.peuplement.traitement === 'regulier' && u.peuplement.ageJours < 5 * 365);
+  const nue = unites[jeune];
+  expect(valeurs.valeurDeLaForet(nue, jeune, indices, 'A4')).toBeGreaterThan((nue.surfaceM2 / 10_000) * 100_000 * 1.2);
+});
+
+describe('le journal et les finances du joueur (D-0268 à D-0270)', () => {
+  const total = (m: { mouvements: { montantCentimes: number }[] }[]) => m.flatMap((x) => x.mouvements).reduce((s, x) => s + x.montantCentimes, 0);
+
+  it('un achat se lit dans les paiements à venir, puis dans le mois, le patrimoine et le journal', () => {
+    const { unite, prix, promis, signe, signatureLe } = acheter(arrivee);
+    const promise = partie.finances(promis);
+    if (signatureLe <= promis.jourCourant + 60) expect(promise.aVenir.map((a) => a.poste)).toEqual(['achat_de_foret', 'frais_d_achat']);
+    expect(promise.patrimoine).toEqual([]);
+
+    const apres = partie.finances(signe);
+    expect(total(apres.mois)).toBe(apres.tresorerieCentimes - partie.situationDuJoueur(arrivee).tresorerieCentimes);
+    expect(apres.patrimoine).toMatchObject([{ unite, prixDAchatCentimes: prix, valeurComptableCentimes: prix }]);
+    expect(apres.valeurNetteCentimes).toBe(apres.tresorerieCentimes + apres.patrimoine[0].valeurDeMarcheCentimes);
+    // D-0131 point 5 : la moyenne ne compte que les forêts de la même catégorie, dont celle-ci.
+    const pareilles = forets(signe).ventes.filter((v) => v.categorie === forets(signe).ventes.find((x) => x.unite === unite)!.categorie);
+    const surface = (u: number) => partie.monde().unites[u].surfaceM2;
+    const moyenneParM2 = pareilles.reduce((s, v) => s + v.prix / surface(v.unite), 0) / pareilles.length;
+    expect(apres.patrimoine[0].valeurDeMarcheCentimes / (moyenneParM2 * surface(unite))).toBeCloseTo(1, 4);
+    expect(apres.emprunts.plafondCentimes).toBe(Math.round(apres.patrimoine[0].valeurDeMarcheCentimes * 0.6));
+    expect(partie.journalDuJoueur(signe).evenements.map((e) => e.nom)).toEqual(['foret_achetee', 'offre_acceptee']);
+  });
+
+  it('la courbe garde douze premiers du mois et finit aujourd\'hui', () => {
+    const { courbe } = partie.finances(arrivee);
+    expect(courbe).toHaveLength(13);
+    expect(courbe.at(-1)!.jour).toBe(arrivee.jourCourant);
+    expect(courbe.every((point) => point.tresorerieCentimes === courbe[0].tresorerieCentimes)).toBe(true);
+  });
+
+  it('un prêt se simule dans les durées permises seulement', () => {
+    const pret = partie.simulerUnPret(5_000_000, 10)!;
+    expect(pret.coutCentimes).toBe(pret.mensualiteCentimes * 120 - 5_000_000);
+    expect(partie.simulerUnPret(5_000_000, 1)).toBeNull();
+    expect(partie.simulerUnPret(-1, 10)).toBeNull();
+  });
 });
 
 it('une demande illisible n\'atteint jamais la partie', () => {

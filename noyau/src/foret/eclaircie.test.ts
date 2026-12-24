@@ -19,6 +19,15 @@ describe('éclaircie [D-0203]', () => {
     preleveParClasse.forEach((retire, classe) => expect(retire).toBeLessThanOrEqual(etat.volumeParClasse[classe]));
   });
 
+  it('une cible hors d\'atteinte ne fait pas enlever plus que le volume demandé', () => {
+    const etat = parcelle([50_000, 880_000, 200_000, 30_000, 10_000, 10_000, 1_000]);
+    for (const [mode, rapport] of [['par_le_bas', 0.01], ['par_le_haut', 50]] as const) {
+      const { preleveParClasse, avertissement } = eclaircir(etat, 177_150, mode, options(rapport));
+      expect(preleveParClasse.reduce((a, b) => a + b, 0)).toBe(177_150);
+      expect(avertissement).toBeTruthy();
+    }
+  });
+
   it('retirer tout le sur-pied est possible, au rapport 1', () => {
     const etat = parcelle([100_000, 200_000, 0, 0, 0, 0, 0]);
     const resultat = eclaircir(etat, 300_000, 'par_le_haut', options(1.1));

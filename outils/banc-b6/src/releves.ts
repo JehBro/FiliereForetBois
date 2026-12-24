@@ -1,6 +1,6 @@
 // Ce que le banc relève chaque mois, par famille (D-0294 P2), et les fautes certaines : de
-// l'argent ou du bois apparu ou disparu sans transaction. Le registre ne donne pas encore de
-// seuil pour les autres dérives (R-32) : elles se lisent dans le rapport.
+// l'argent ou du bois apparu ou disparu sans transaction. Les autres dérives ont un
+// seuil par repère (D-0305 P9), appliqué dans le rapport.
 
 import { alerteArgent, type AlerteDeDerive, type FamilleDeReleve } from '../../../noyau/src/bancs/banc-b6';
 import { mediane } from '../../../noyau/src/bancs/rejouer-le-passe';
@@ -11,7 +11,6 @@ import type { Parametres } from '../../../noyau/src/parametres';
 import type { EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import { volumeTotal } from '../../../noyau/src/partie-assemblee/coupes';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
-import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { creerValeurDesForets } from '../../../noyau/src/partie-assemblee/valeur-des-forets';
@@ -25,6 +24,7 @@ export interface ReleveDuBanc {
 }
 
 const M2_PAR_HA = 10_000;
+const FORETS_ESTIMEES = 500;
 const somme = (valeurs: Iterable<number>) => {
   let total = 0;
   for (const v of valeurs) total += v;
@@ -69,7 +69,8 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
         stocks: { sur_chantier_m3: surChantier, en_stock_m3: versM3(somme(stocks.lots.map((l) => l.volume))), aux_scieries_m3: parProprietaire('scierie-'), perdu_cumul_m3: versM3(stocks.perdu) },
         prix_et_indices: Object.fromEntries(Object.entries(marche.indices).map(([produit, centimes]) => [produit, centimes / 100])),
         tresoreries: Object.fromEntries(Object.entries(groupes).map(([nom, rangs]) => [`mediane_${nom}`, mediane(rangs.map((r) => soldes[r])) / 100])),
-        // Le registre ne dit pas encore quand un acteur fait faillite (R-32) : on compte les comptes à découvert.
+        // Un compte à découvert n'est pas une faillite (D-0305 P10). Les vraies attendent le
+        // départ des bots et les emprunts du joueur, que la partie n'a pas encore.
         faillites: Object.fromEntries(Object.entries(groupes).map(([nom, rangs]) => [`a_decouvert_${nom}`, rangs.filter((r) => soldes[r] < 0).length])),
         achats_et_ventes_des_bots: { ventes_du_mois: recentes.length, montant_du_mois: somme(recentes.map((v) => v.prix)) / 100, lots_en_vente: marche.lots.length },
         argent_sans_transaction: { ecart: ecartDArgent(etat) },
@@ -80,8 +81,7 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
 
   function valeurNette(etat: EtatPartie, unites: UniteForestiere[], indices: Record<string, number>): number {
     const { tresorerieCentimes, miennes } = partie.situationDuJoueur(etat);
-    const { valeurMoyenneDuBoisHa } = etat.modules.forets as EtatDesForets;
-    return tresorerieCentimes + somme(miennes.map((rang) => valeurs.valeurDeLaForet(valeurs.valeurDuBois(unites[rang], rang, indices), unites[rang].surfaceM2, valeurMoyenneDuBoisHa)));
+    return tresorerieCentimes + somme(miennes.map((rang) => valeurs.valeurDeLaForet(unites[rang], rang, indices, 'joueur')));
   }
 
   function ecartDArgent(etat: EtatPartie): number {
@@ -99,5 +99,16 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
     return [...(argent === null ? [] : [argent]), ...bois];
   }
 
-  return { relever, controler };
+  // D-0303 P3 : ce que vaut en moyenne un hectare de forêt du bassin, à comparer au prix
+  // publié. Un échantillon régulier suffit : estimer une forêt déroule toute sa vie.
+  function prixMoyenDesForetsHa(etat: EtatPartie): number {
+    const { unites } = etat.modules.croissance as EtatDeLaForet;
+    const { indices } = etat.modules.marche as EtatDuMarche;
+    const pas = Math.ceil(unites.length / FORETS_ESTIMEES);
+    const rangs = unites.flatMap((_, rang) => (rang % pas === 0 ? [rang] : []));
+    const valeur = somme(rangs.map((rang) => valeurs.valeurDeLaForet(unites[rang], rang, indices, 'joueur')));
+    return (valeur / 100 / somme(rangs.map((rang) => unites[rang].surfaceM2))) * M2_PAR_HA;
+  }
+
+  return { relever, controler, prixMoyenDesForetsHa };
 }

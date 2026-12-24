@@ -1,11 +1,19 @@
 // Les vues du noyau comptent en jours de jeu ; le joueur les lit dans son calendrier.
 
+import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
+import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
+import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 
 export interface DateDuJoueur {
   annee: number;
   mois: number;
   jourDuMois: number;
+}
+
+// L'année des bots seuls est « l'année 0 » : le joueur arrive pendant l'année 1.
+export function dateDuJoueur(jour: number, parametres: Parametres): DateDuJoueur {
+  return { annee: anneeAffichee(jour, parametres) - 1, ...positionDansLAnnee(jour) };
 }
 
 type Dater = (jour: number) => DateDuJoueur;
@@ -30,4 +38,22 @@ export function daterLaSituation(situation: SituationDuJoueur, dater: Dater): Si
 
 export function daterLaForetAVendre(foret: ForetAVendre, dater: Dater): ForetAVendre<DateDuJoueur> {
   return { ...foret, depuis: dater(foret.depuis) };
+}
+
+export function daterLesFinances(vue: VueDesFinances, dater: Dater): VueDesFinances<DateDuJoueur> {
+  return {
+    ...vue,
+    courbe: vue.courbe.map((c) => ({ ...c, jour: dater(c.jour) })),
+    mois: vue.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
+    aVenir: vue.aVenir.map((a) => ({ ...a, jour: dater(a.jour) })),
+    patrimoine: vue.patrimoine.map((f) => ({ ...f, acheteeLe: dater(f.acheteeLe) })),
+  };
+}
+
+export function daterLeJournal(vue: VueDuJournal, dater: Dater): VueDuJournal<DateDuJoueur> {
+  return {
+    evenements: vue.evenements.map((e) => ({ ...e, jour: dater(e.jour) })),
+    // Le noyau compte les années de la partie à partir de 1.
+    bilans: vue.bilans.map((b) => ({ ...b, annee: dater((b.annee - 1) * joursParAnnee()).annee })),
+  };
 }

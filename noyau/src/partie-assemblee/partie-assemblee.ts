@@ -22,6 +22,7 @@ import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
+import { creerVueDesFinances } from './vue-des-finances';
 import { creerVueDesParcelles } from './vue-des-parcelles';
 import { positionDansLAnnee } from '../temps/calendrier';
 import { delaiAvantPerte } from '../supply/delai-avant-perte';
@@ -61,6 +62,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     return construit;
   };
 
+  const finances = creerVueDesFinances(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
@@ -76,8 +78,10 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerStocks(monde, parametres),
     creerScieries(monde, parametres),
     creerEconomie(monde, parametres),
-    creerJournalDuMois(),
+    creerJournalDuMois(monde, finances.valeurNette),
   ];
+
+  const parcelles = creerVueDesParcelles(monde, parametres, reglementation);
 
   return {
     monde,
@@ -89,7 +93,11 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
       const lois = degradationDuMonde(monde(), parametres);
       return Object.fromEntries(Object.keys(monde().essences).map((essence) => [essence, delaiAvantPerte(essence, positionDansLAnnee(etat.jourCourant).mois, lois)]));
     },
-    ...creerVueDesParcelles(monde, parametres, reglementation),
+    ...parcelles,
+    valeurNette: (etat: EtatPartie) => finances.valeurNette(<T>(module: string) => etat.modules[module] as T, etat.jourCourant),
+    finances: (etat: EtatPartie) => finances.vueDesFinances(etat, parcelles.situationDuJoueur(etat).disponibleCentimes),
+    simulerUnPret: finances.simulerUnPret,
+    journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),
 
     // Ni import ni export de bois rond pour l'instant : le marché extérieur n'est pas branché.
