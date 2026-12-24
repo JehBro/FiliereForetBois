@@ -22,6 +22,7 @@ const attendre = (etat: EtatPartie, jours: number) => avancer(partie.modules(), 
 const demander = (etat: EtatPartie, module: string, commande: Record<string, unknown> & { type: string }) =>
   avancer(partie.modules(), etat, [{ ...commande, module, id: 1, acteur: 'joueur', jourDeJeu: etat.jourCourant } as CommandeDatee], etat.jourCourant + 1, P).etat;
 const caisse = (etat: EtatPartie) => partie.situationDuJoueur(etat).tresorerieCentimes;
+const mouvement = (etat: EtatPartie, poste: string) => partie.finances(etat).mois[0].mouvements.find((m) => m.poste === poste)?.montantCentimes;
 const suivi = (etat: EtatPartie) => etat.modules.scierie_du_joueur as EtatDeLaScierieDuJoueur;
 const noms = (etat: EtatPartie) => partie.journalDuJoueur(etat).evenements.map((e) => e.nom);
 const enCaisse = (etat: EtatPartie, montant: number): EtatPartie => {
@@ -106,7 +107,7 @@ describe('acheter une petite scierie (D-0256)', () => {
     expect(caisse(sansAide)).toBe(CREDIT_INITIAL + mouvements.reduce((s, m) => s + m.montantCentimes, 0));
     const { ventes } = arrivee.modules.marche as EtatDuMarche;
     const achats = ventes.filter((v) => v.acheteur === `scierie-${scierie + 1}`).reduce((s, v) => s + v.prix, 0);
-    expect(caisse(scieur) - caisse(sansAide)).toBeCloseTo(achats / 6, -4);
+    expect(mouvement(scieur, 'aide_au_depart')).toBeCloseTo(achats / 6, -1);
     expect(partie.refusDeScierie(scieur, offre(arrivee))).toBe('deja_une_scierie');
     expect(partie.maScierie(scieur)).toMatchObject({ rang: scierie, flux: { auParcM3: 0 } });
   });
@@ -196,7 +197,7 @@ describe('le crédit de trésorerie (D-0314 P1)', () => {
     const { achatsDeBoisMensuelsCentimes, creditDeTresorerie } = partie.scieriesDuBassin(arrivee)[JEUNE].aVendre!;
     expect(creditDeTresorerie).toEqual({ montantCentimes: achatsDeBoisMensuelsCentimes * 2, mois: 12 });
     const avec = demander(arrivee, 'scierie_du_joueur', { ...demande, credit: true });
-    expect(caisse(avec) - caisse(acheter(arrivee, false))).toBe(creditDeTresorerie.montantCentimes);
+    expect(mouvement(avec, 'pret_recu')).toBe(demande.pret!.montant + creditDeTresorerie.montantCentimes);
     expect(partie.finances(avec).emprunts.prets.map((x) => x.nature)).toEqual(['pret', 'credit_de_tresorerie']);
     const natures = (etat: EtatPartie) => partie.finances(etat).emprunts.prets.map((x) => x.nature);
     expect(natures(attendre(enCaisse(avec, 100_000_000), 330))).toContain('credit_de_tresorerie');
