@@ -3,8 +3,11 @@
 //
 // La demande vaut la production de départ, multipliée par un cycle de huit ans ; elle baisse
 // quand le prix monte (D-0313 P4). Des sciages importés empêchent le prix de monter sans fin
-// (D-0317 P2 a).
+// (D-0317 P2 a), et l'extérieur du bassin en prend autant qu'on lui en offre, un peu moins cher
+// (D-0321 P3).
 
+import type { Centimes } from '../argent/argent';
+import { prixDeVenteDesSciagesALExterieur } from '../marche/exterieur';
 import { creerPrixDesProduits, demandeDeSciagesApresPrix, prixAvecImportations, sciagesImportes, type FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3 } from '../foret/grandeurs';
@@ -25,16 +28,19 @@ export interface EtatDesSciages {
   demandeDuMois: ParFamille | null;
   // Sciages venus d'ailleurs depuis le début de la partie, en m³.
   importes: ParFamille;
+  // Sciages vendus hors du bassin depuis le début de la partie, en m³.
+  exportes: ParFamille;
 }
 
-export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, produitCeMois: {}, demandeDuMois: null, importes: {} };
+export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, produitCeMois: {}, demandeDuMois: null, importes: {}, exportes: {} };
 
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 
-export function prixDuSciageM3(scie: BoisScie, qualite: QualiteSciable, { indices }: EtatDesSciages): number {
-  return scie.prixSciagesM3[qualite] * (indices[scie.familles[qualite]] ?? 1);
+export interface DeboucheDuSciage {
+  prixM3: Centimes;
+  horsDuBassin: boolean;
 }
 
 export function ajouterALaFamille(parFamille: ParFamille, famille: FamilleDeSciage, volumeM3: number): ParFamille {
@@ -47,6 +53,7 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
 
   const elasticite = lireNombre(p, 'elasticite_demande_sciages');
   const ecartPrixImport = lireNombre(p, 'ecart_prix_import');
+  const ecartExport = lireNombre(p, 'ecart_prix_export_sciages');
 
   // Le cycle part de sa moyenne et monte d'abord. En ligne droite d'un extrême à l'autre.
   function cycle(jour: number): number {
@@ -63,6 +70,13 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   }
 
   return {
+    // Une scierie vend là où le sciage se paie le mieux ; à prix égal, dans le bassin.
+    debouche(scie: BoisScie, qualite: QualiteSciable, { indices }: EtatDesSciages): DeboucheDuSciage {
+      const dansLeBassin = scie.prixSciagesM3[qualite] * (indices[scie.familles[qualite]] ?? 1);
+      const dehors = prixDeVenteDesSciagesALExterieur(scie.prixSciagesM3[qualite], ecartExport);
+      return dehors > dansLeBassin ? { prixM3: dehors, horsDuBassin: true } : { prixM3: dansLeBassin, horsDuBassin: false };
+    },
+
     cloreLeMois(sciages: EtatDesSciages, jour: number): EtatDesSciages {
       const { indices, produitCeMois, demandeDuMois } = sciages;
       if (demandeDuMois === null) return mesurerLaDemande(sciages, jour);
@@ -76,7 +90,7 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
         importes = ajouterALaFamille(importes, famille, sciagesImportes(sansImportations, 1, ecartPrixImport, Math.max(0, nonServie)));
         return [famille, prixAvecImportations(sansImportations, 1, ecartPrixImport)];
       });
-      return { indices: Object.fromEntries(suivants), produitCeMois: {}, demandeDuMois, importes };
+      return { ...sciages, indices: Object.fromEntries(suivants), produitCeMois: {}, importes };
     },
   };
 }

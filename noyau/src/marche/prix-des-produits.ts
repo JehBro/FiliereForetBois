@@ -46,6 +46,9 @@ export function prixSurMesure(prixCourant: Centimes, ligne: 'grande_canter' | 'm
 
 export const volumeSurMesureVendu = (volumeProposeM3: number, volumeRestantDuBassinM3: number): number => Math.min(volumeProposeM3, volumeRestantDuBassinM3);
 
+// D-0320 P1 : le sur-mesure suit la production de la région.
+export const volumeSurMesureDuBassin = (productionRapporteeAuBassinM3: number, part: number): number => productionRapporteeAuBassinM3 * part;
+
 export function creerPrixDesProduits(parametres: Parametres) {
   const reaction = lireTable(parametres, 'reaction_prix_sciages');
   const valeur = (cle: string) => valeurDeLaTable(reaction, cle, 'reaction_prix_sciages');

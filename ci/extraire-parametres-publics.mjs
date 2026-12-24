@@ -2,9 +2,6 @@
 // tirées de témoignages d'usage interne (choix du fondateur du 2026-12-23). Celles-ci
 // restent privées : le serveur les reçoit au déploiement (PARAMETRES_PRIVES).
 //
-// Y ajoute parametres/complements.json : les valeurs sourcées qu'une décision cite et que le fichier du
-// registre ne porte pas encore (R-39). Une valeur arrivée au registre doit quitter les compléments.
-//
 // Usage : node ci/extraire-parametres-publics.mjs <fichier du registre> <dossier de sortie>
 // Écrit parametres-foretbois.json (public) et parametres-prives.json (à ne jamais versionner).
 
@@ -22,13 +19,7 @@ if (!entree || !sortie) {
 const fichier = JSON.parse(readFileSync(entree, 'utf8'));
 // Un témoignage peut n'être cité que dans l'unité, ou pour une seule valeur d'une table.
 const estPrivee = (e) => SOURCES_PRIVEES.some((s) => JSON.stringify(e).includes(s));
-const { entrees: complements } = JSON.parse(readFileSync(new URL('../parametres/complements.json', import.meta.url), 'utf8'));
-const enDouble = complements.filter((c) => fichier.entrees.some((e) => e.nom === c.nom)).map((c) => c.nom);
-if (enDouble.length > 0) {
-  console.error(`à retirer de parametres/complements.json, le registre les porte maintenant : ${enDouble.join(', ')}`);
-  process.exit(1);
-}
-const publique = { version: fichier.version, entrees: [...fichier.entrees.filter((e) => !estPrivee(e)), ...complements] };
+const publique = { version: fichier.version, entrees: fichier.entrees.filter((e) => !estPrivee(e)) };
 const privee = { version: fichier.version, entrees: fichier.entrees.filter(estPrivee) };
 writeFileSync(join(sortie, 'parametres-foretbois.json'), JSON.stringify(publique, null, 1) + '\n');
 writeFileSync(join(sortie, 'parametres-prives.json'), JSON.stringify(privee, null, 1) + '\n');

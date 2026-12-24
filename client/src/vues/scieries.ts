@@ -182,6 +182,14 @@ export function phraseDesAchats({ achats }: MaScierie): string {
     : 'Votre scierie n’achète que les bois ci-dessous, sans dépasser vos prix. Dans un lot mélangé, le reste est payé au prix du bois d’industrie.';
 }
 
+// D-0321 P2.
+export function phraseDuBoisDuDehors({ achats: { lignes, horsDuBassin: { acheteM3, maximumM3 } } }: MaScierie): string {
+  const bilan = `Depuis le 1er janvier : ${volume(acheteM3)}, sur ${volume(maximumM3)} au plus dans l’année.`;
+  return lignes === null
+    ? `Quand le bassin ne lui fournit pas assez de bois, elle en fait venir de l’extérieur, transport compris dans le prix. ${bilan}`
+    : `Avec votre consigne, elle n’achète que dans le bassin. ${bilan}`;
+}
+
 export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt, de salaires et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';
 
 export function phraseDuBoisAPayer({ achats: { boisAPayerCentimes: du } }: MaScierie): string {

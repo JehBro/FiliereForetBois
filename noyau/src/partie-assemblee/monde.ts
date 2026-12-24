@@ -4,7 +4,7 @@
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
-import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, nombreDeScieriesDuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
 import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
@@ -91,6 +91,8 @@ export interface Monde {
   // Nom de chaque classe de diamètre (10 à 70), et diamètre qu'elle représente, en cm.
   classesDeDiametre: string[];
   diametresCm: number[];
+  // Part de chaque essence dans la surface des forêts du premier jour.
+  partsDesEssences: Record<string, number>;
   // Par essence, part de chaque classe de diamètre que les scieries du bassin acceptent.
   partsSciables: PartsSciables;
   // CVO des scieries et des ETF, en dix-millièmes de leur chiffre d'affaires.
@@ -125,9 +127,9 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
   const essences = lesEssences(valeurs, recolte, qualites, p);
   const productionRegionale = valeurDeLaTable(lireTable(p, 'production_sciages_region_m3'), region, 'production_sciages_region_m3');
   const foretsDeLaRegionHa = valeurDeLaTable(lireTable(p, 'surface_forestiere_region_ha'), region, 'surface_forestiere_region_ha');
-  const nombreDeScieries = Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'scieries_bots_par_bassin'), region, 'scieries_bots_par_bassin') * echelle));
+  const nombrePrevu = Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'scieries_bots_par_bassin'), region, 'scieries_bots_par_bassin') * echelle));
   const capaciteMaxM3 = capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, lireNombre(p, 'marge_capacite_sciage'));
-  const scieries = lesScieries(bassin, nombreDeScieries, capaciteMaxM3, essences, valeurs, p);
+  const scieries = lesScieries(bassin, nombrePrevu, capaciteMaxM3, essences, valeurs, p);
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
   const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, creerCable(p).equipesAuCable(region), p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
@@ -164,6 +166,7 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     essences,
     classesDeDiametre,
     diametresCm,
+    partsDesEssences: lesPartsDesEssences(bassin, unites),
     partsSciables: partsSciables(Object.keys(essences), scieries.map((s) => s.ligne), diametresCm, p),
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
@@ -174,6 +177,15 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
   monde.tresoreriesDeDepart = lesTresoreries(monde, p);
   monde.rangsDesComptes = new Map(Object.keys(monde.tresoreriesDeDepart).map((acteur, rang) => [acteur, rang]));
   return monde;
+}
+
+function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Record<string, number> {
+  const surfaces: Record<string, number> = {};
+  bassin.unites.forEach(({ depart }, rang) => {
+    for (const { essence, dixMilliemes } of depart?.essences ?? []) surfaces[essence] = (surfaces[essence] ?? 0) + dixMilliemes * unites[rang].surfaceM2;
+  });
+  const total = Object.values(surfaces).reduce((s, x) => s + x, 0);
+  return Object.fromEntries(Object.entries(surfaces).map(([essence, surface]) => [essence, surface / total]));
 }
 
 export function enKm(metres: number): number {
@@ -196,7 +208,7 @@ function rendementMoyen(essences: Record<string, EssenceDuMonde>, part: 'partSci
 }
 
 // D-0318 P1 : autant de scieries que dans la région, à la taille de ce qu'elle scie.
-function lesScieries(bassin: PaquetDeBassin, nombre: number, capaciteMaxM3: number, essences: Record<string, EssenceDuMonde>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
+function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3: number, essences: Record<string, EssenceDuMonde>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
   const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { debit_ligne_m3_jour: number }>;
   const joursParAn = lireNombre(p, 'jours_travailles_an');
   const joursDeParc = lireNombre(p, 'capacite_stock_entree_jours') + lireNombre(p, 'capacite_boxes_jours');
@@ -207,6 +219,8 @@ function lesScieries(bassin: PaquetDeBassin, nombre: number, capaciteMaxM3: numb
   const boisSciePar = (ligne: TailleDeLigne) => catalogue[ligne].debit_ligne_m3_jour * joursParAn;
   const sciagesParAn = (taille: TailleDeScierie) => boisSciePar(LIGNE_DE_LA_TAILLE[taille]) * rendementMoyen(essences, 'partSciee');
   const capacites = { grande: sciagesParAn('grande'), moyenne: sciagesParAn('moyenne'), petite: sciagesParAn('petite') };
+  // Un petit bassin d'essai garde toujours une scierie.
+  const nombre = Math.max(1, nombreDeScieriesDuBassin(nombrePrevu, capaciteMaxM3, capacites.petite));
   const tailles = taillesDesScieries(nombre, capaciteMaxM3, capacites, lireNombre(p, 'grandes_lignes_max_par_bassin'));
   const { noeuds, troncons, usines } = bassin.reseau;
   if (usines === undefined || usines.length === 0) throw new Error('bassin sans emplacement d\'usine');

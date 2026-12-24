@@ -17,6 +17,7 @@ import { composer, coutDeRenouvellement, estimer, partEgale, volumeTotal, type C
 import { boisDuLot } from './achats-du-scieur';
 import type { BoisDuChantier } from './chantiers';
 import { MODULE_DE_LA_SCIERIE } from './exploitants';
+import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde } from './monde';
 import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
@@ -120,6 +121,7 @@ function enJours(mois: number): number {
 export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const partDeLAide = tauxEnDixMilliemes(lireNombre(p, 'taux_aide_renouvellement'));
   const fenetre = () => lireNombre(p, 'fenetre_indice');
+  const exterieur = creerExterieurDuBassin(monde, p);
 
   // Le bois est prélevé en forêt et le chantier s'ouvre dès la vente conclue. L'offre
   // porte sur le lot entier : le prix ne change pas si le volume vrai diffère de l'annonce.
@@ -210,7 +212,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // valeur estimée, pour que chacune garde son indice (D-0207 M1, par produit fin).
   function coter(etat: EtatDuMarche, lot: LotSurPied, acheteur: string, prix: Centimes, jour: number): Cotation[] {
     const estimation = estimer(lot, etat.indices, monde());
-    if (estimation === 0) return [];
+    // L'indice est celui du bassin : un rachat de dernier recours n'y entre pas.
+    if (estimation === 0 || acheteur === EXTERIEUR) return [];
     const rangs = acheteurs(monde());
     return lot.composants.flatMap((c, i): Cotation[] => {
       const scie = monde().essences[c.essence].scie;
@@ -241,6 +244,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const rangs = acheteurs(monde());
     let suivant: EtatDuMarche = { ...etat, offres: [] };
     for (const a of attributions) suivant = conclure(suivant, a.lot, rangs[a.acheteur], a.prixCentimes, contexte);
+    // D-0321 P4 : la grande ligne restée hors du bassin reprend ce qu'elle peut payer au vendeur.
+    for (const lot of catalogue.filter((l) => invendus.includes(l.id))) {
+      const offre = exterieur.offreDeLaGrandeLigne(lot);
+      if (offre !== null && offre > prixDeRetrait(lot, etat)) suivant = conclure(suivant, lot.id, EXTERIEUR, offre, contexte);
+    }
     const lotsRestants = suivant.lots.map((l) => (invendus.includes(l.id) ? { ...l, enGreAGre: true } : l));
     return retirerLesInvendus({ ...suivant, lots: lotsRestants }, contexte);
   }

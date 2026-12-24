@@ -197,8 +197,21 @@ export interface ModuleMarche {
    * (petite_ruban 2,5, moyenne 1,6). null pour une ligne qui n'y a pas accès.
    */
   prixSurMesure(prixCourant: Centimes, ligne: 'grande_canter' | 'moyenne' | 'petite_ruban', primes: { petite_ruban: number; moyenne: number }): Centimes | null;
-  /** D-0319 P1 : volume vendu sur mesure, dans la limite du volume restant du bassin (`demande_sur_mesure_m3_100000ha` rapportée au bassin). */
+  /** D-0319 P1 : volume vendu sur mesure, dans la limite du volume restant du bassin (D-0320 P1). */
   volumeSurMesureVendu(volumeProposeM3: number, volumeRestantDuBassinM3: number): number;
+  /** D-0320 P1 : volume annuel du sur-mesure du bassin = `part_sur_mesure_production` (0,04) × production réelle de sciages rapportée au bassin. */
+  volumeSurMesureDuBassin(productionRapporteeAuBassinM3: number, partSurMesure: number): number;
+  /** D-0321 P2 : prix du bois rond acheté à l'extérieur = prix extérieur + transport extérieur (par essence et qualité). */
+  prixDAchatALExterieur(prixExterieur: Centimes, transportExterieur: Centimes): Centimes;
+  /** D-0321 P2 : volume encore achetable à l'extérieur dans l'année : `part_max_appro_exterieur` (0,5) de la capacité, moins ce qui est déjà acheté dehors. */
+  volumeAchetableALExterieur(capaciteAnnuelleM3: number, dejaAcheteDehorsM3: number, partMax: number): number;
+  /** D-0321 P3 : prix des sciages vendus à l'extérieur = prix de départ de la famille × `ecart_prix_export_sciages` (0,9), transport déduit, sans limite de volume. */
+  prixDeVenteDesSciagesALExterieur(prixDeDepartDeLaFamille: Centimes, ecartExport: number): Centimes;
+  /**
+   * D-0321 P4 : la grande ligne bot extérieure rachète, en dernier recours, les lots de résineux sciables restés invendus
+   * à la fin d'une vente, au prix extérieur moins le transport. null pour un autre lot.
+   */
+  rachatParLaGrandeLigneExterieure(lot: { resineux: boolean; sciable: boolean; invendu: boolean }, prixExterieur: Centimes, transportExterieur: Centimes): Centimes | null;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -338,6 +351,8 @@ export interface ModuleEconomie {
     | { issue: 'marche_des_forets' };
   /** D-0317 P6 : pour janvier, seul le joueur enchérit sur une scierie (le réinvestissement des bots n'est pas construit). */
   peutEnchererSurUneScierie(qui: 'joueur' | 'bot'): boolean;
+  /** D-0321 P5 : le joueur peut installer une grande ligne dans le bassin s'il n'y en a pas déjà une, hors de la limite de capacité de D-0318. */
+  joueurPeutInstallerUneGrandeLigne(grandeLigneDejaDansLeBassin: boolean): boolean;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -695,8 +710,13 @@ export interface ModuleActifs {
     ageDuSiteAnnees: number,
     parts: { lignes: number; batiments_parc: number; terrain: number },
   ): Centimes;
-  /** D-0317 P5 : prix demandé par un bot vendeur = max(valeur comptable complète, marge moyenne des 3 dernières années × `annees_valeur_rendement` (5)). */
+  /**
+   * D-0317 P5 : prix demandé par un bot vendeur = max(valeur comptable complète, marge moyenne des 3 dernières années × `annees_valeur_rendement` (5)).
+   * D-0320 P5 : sans marges réelles (premier jour, marges passées tirées non comprises), la valeur comptable seule.
+   */
   prixDemandePourUneScierie(valeurComptableComplete: Centimes, margesDesTroisDernieresAnnees: Centimes[], anneesValeurRendement: number): Centimes;
+  /** D-0320 P8 : âge du site d'une scierie, tiré dans `age_site_scierie_ans` comme l'âge des lignes, jamais plus jeune que sa ligne. */
+  ageDeDepartDuSite(tranches: [number, number, number][], tirageTranche: number, tirageAge: number, ageDeLaLigneAnnees: number): number;
 }
 
 /** D-0246, D-0258 : catégories d'entretien en part du prix. */

@@ -7,7 +7,7 @@ import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import {
   alerteDeSaisie, alerteDuParc, boisAuParc, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaReponse,
-  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
+  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
   type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
@@ -181,6 +181,7 @@ function achats(scierie: MaScierie, consignes: () => void): HTMLElement[] {
   return [
     element('p', {}, phraseDesAchats(scierie)),
     ...(demandes.length === 0 ? [] : [table(['Essence', 'Diamètre', 'Par semaine', 'Prix maximal par m³', 'Reste à acheter'], demandes, 2)]),
+    element('p', {}, phraseDuBoisDuDehors(scierie)),
     aide(CE_QUE_LA_SCIERIE_GARDE),
     element('p', {}, phraseDuBoisAPayer(scierie)),
     bouton('Régler les achats dans mes consignes', consignes),

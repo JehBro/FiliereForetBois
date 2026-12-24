@@ -22,6 +22,8 @@ export interface LotDeBois extends LotEnStock {
   unite: number;
   // Ce qu'il a coûté jusqu'ici à la scierie, par m³.
   coutM3?: Centimes;
+  // Acheté hors du bassin (D-0321 P2) ; son unité ne dit alors rien.
+  venuDehors?: true;
 }
 
 export interface EtatDesStocks {
@@ -32,6 +34,8 @@ export interface EtatDesStocks {
   perdu: Volume;
   // Bois parti du bassin avec le vendeur d'une scierie.
   sorti: Volume;
+  // Bois rond venu d'ailleurs depuis le début de la partie.
+  entre: Volume;
   // Livré aujourd'hui à la scierie du joueur.
   recuParLeJoueur: Volume;
 }
@@ -47,9 +51,11 @@ export interface Arrivage {
 
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
+  | { type: 'livrer_de_l_exterieur'; scierie: number; arrivage: Omit<Arrivage, 'unite'> }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; de: string; vers: string };
 
+const HORS_DU_BASSIN = -1; // constante : rang d'une unité qui n'existe pas
 const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
 
 export function lotsDuParc(etat: EtatDesStocks, exploitant: string): LotDeBois[] {
@@ -107,7 +113,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         lots.push(tientAuParc ? { ...lot, emplacement: { type: 'stock_entree', scierie: scierie.rang } } : lot);
       }
     }
-    return { prochainLot: lots.length + 1, lots, stockInitial: lots.reduce((s, l) => s + l.volume, 0), perdu: 0, sorti: 0, recuParLeJoueur: 0 };
+    return { prochainLot: lots.length + 1, lots, stockInitial: lots.reduce((s, l) => s + l.volume, 0), perdu: 0, sorti: 0, entre: 0, recuParLeJoueur: 0 };
   }
 
   function degrader(etat: EtatDesStocks, contexte: ContexteDePas): EtatDesStocks {
@@ -166,6 +172,11 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (ordre.type === 'deposer_au_bord_de_route') {
       const nouveaux = ordre.arrivages.map((a, i) => nouveauLot(etat.prochainLot + i, a, contexte.jourDeJeu));
       return { ...etat, prochainLot: etat.prochainLot + nouveaux.length, lots: [...etat.lots, ...nouveaux] };
+    }
+    // Le camion vient de loin et va droit au parc ; la flotte du bassin n'y est pour rien.
+    if (ordre.type === 'livrer_de_l_exterieur') {
+      const lot: LotDeBois = { ...nouveauLot(etat.prochainLot, { ...ordre.arrivage, unite: HORS_DU_BASSIN }, contexte.jourDeJeu), emplacement: { type: 'stock_entree', scierie: ordre.scierie }, venuDehors: true };
+      return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, lot], entre: etat.entre + lot.volume };
     }
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.proprietaire === ordre.de && l.emplacement.type === 'stock_entree' ? { ...l, proprietaire: ordre.vers } : l)) };

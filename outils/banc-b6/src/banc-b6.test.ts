@@ -52,11 +52,12 @@ describe('la série', () => {
   });
 
   it('le catalogue dit lesquels régler ; ceux que la partie ne lit pas sont mis à part', () => {
+    // marge_cible n'est plus un réglage (D-0320 P3).
     const aRegler = 'à régler au banc B6';
-    const csv = ['nom;fiabilite;verification;loi;min;max', `marge_cible;sans source;${aRegler};"fixe ; ou non";0.1;0.1`, `ecart_espoir;sans source;${aRegler};;0.05;0.2`, 'taux_refus;sourcée;calée sur des données;;0.1;0.1', `prix_reference_sur_pied;sans source;${aRegler};;;`, `delai_expertise_jours;sans source;${aRegler};;15;15`].join('\n');
-    const lus = new Set(['marge_cible', 'ecart_espoir', 'taux_refus', 'prix_reference_sur_pied']);
+    const csv = ['nom;fiabilite;verification;loi;min;max', `marge_cible;sans source;${aRegler};"fixe ; ou non";0.1;0.1`, `part_sur_mesure_production;sans source;${aRegler};;0.04;0.04`, `ecart_espoir;sans source;${aRegler};;0.05;0.2`, 'taux_refus;sourcée;calée sur des données;;0.1;0.1', `prix_reference_sur_pied;sans source;${aRegler};;;`, `delai_expertise_jours;sans source;${aRegler};;15;15`].join('\n');
+    const lus = new Set(['marge_cible', 'part_sur_mesure_production', 'ecart_espoir', 'taux_refus', 'prix_reference_sur_pied']);
     expect(parametresNumeriques(lireLeCatalogue(csv), P, lus)).toEqual({
-      essayes: [{ nom: 'marge_cible', valeur: 0.1, bornes: null }, { nom: 'ecart_espoir', valeur: 0.1, bornes: { min: 0.05, max: 0.2 } }, { nom: 'prix_reference_sur_pied', valeur: null, bornes: null }],
+      essayes: [{ nom: 'part_sur_mesure_production', valeur: 0.04, bornes: null }, { nom: 'ecart_espoir', valeur: 0.1, bornes: { min: 0.05, max: 0.2 } }, { nom: 'prix_reference_sur_pied', valeur: null, bornes: null }],
       jamaisLus: ['delai_expertise_jours'],
       nonScalaires: [],
     });
@@ -86,11 +87,12 @@ describe('le rapport', () => {
   });
 
   it('dit aussi les parties impossibles', () => {
-    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, fourchetteDesPrixHa: [720, 14_400], fermeturesDeScieries: [0.03, 0.05], capaciteDeSciage: [1, 1.2], caParM3Scie: { semi_industrielle: 1, petite_moyenne: 2, tres_petite: 3 } } }, parties.map((p) => ({ ...p, prixDesForetsVenduesHa: [9_700, 20_000], fermetures: { parAn: 0.5, parc: 5 }, scieries: { capaciteM3: 150, productionRapporteeM3: 100, chiffreDAffairesParM3: { petite_ruban: 7 }, importesM3: 0 } })));
+    const texte = rapport({ region: 'essai', surfaceHa: 10, annees: 1, graines: [1, 2], version: 'v', jamaisLus: [], nonScalaires: [], seuils: { toleranceB2: 0.25, fourchetteDesPrixHa: [720, 14_400], fermeturesDeScieries: [0.03, 0.05], capaciteDeSciage: [1, 1.2], caParM3Scie: { semi_industrielle: 1, petite_moyenne: 2, tres_petite: 3 } } }, parties.map((p) => ({ ...p, prixDesForetsVenduesHa: [9_700, 20_000], fermetures: { parAn: 0.5, parc: 5 }, scieries: { capaciteM3: 150, productionRapporteeM3: 100, chiffreDAffairesParM3: { petite_ruban: 7 }, importesM3: 0, exportesM3: 0, partVenueDeLExterieur: 0.1 } })));
     expect(texte).toContain('valeur impossible');
     expect(texte).toContain('**Alerte** : 50 %');
     expect(texte).toContain('**Alerte** : 10 % des 5 scieries ferment par an');
     expect(texte).toContain('**Alerte** : les scieries peuvent scier 150 m³ de sciages par an, 1,5 fois');
+    expect(texte).toContain('venu de l\'extérieur : 10 %');
     expect(texte).toContain('| petite | 7 | 3 |');
     expect(texte.indexOf('`fort`')).toBeLessThan(texte.indexOf('`faible`'));
   });
