@@ -342,7 +342,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };
       const { enVente: _, ...repris } = bois;
       if (ordre.type === 'reprendre') return repris;
-      const { prixDuBoisM3: __, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { ...repris.vente, jour: contexte.jourDeJeu, prix: ordre.prix } }, contexte.lire);
+      const { prixDuBoisM3: __, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
       // Un industriel ne scie pas.
       return ordre.prixDuBoisM3 === undefined ? { ...cede, composants: cede.composants.map((c) => ({ ...c, usage: 'industrie' })) } : { ...cede, prixDuBoisM3: ordre.prixDuBoisM3 };
     };
