@@ -57,7 +57,7 @@ beforeAll(async () => {
       PARAMETRES_DU_JEU: fichierDuJeu(),
       VERSION_DES_CONDITIONS: 'v1',
       VERSION_DES_REGLES: 'essai',
-      ADMINISTRATEURS: '',
+      ADMINISTRATEURS: 'chef@exemple.fr',
       ADRESSE_DU_SITE: SITE,
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
@@ -293,7 +293,7 @@ describe('premier lancement (V16), de bout en bout', () => {
 
   it('V14 : le compte se lit, la partie se recommence, puis tout se supprime', async () => {
     const session = await connecter('zelie@exemple.fr', 'Zélie');
-    expect((await appeler('GET', '/api/compte', session)).corps).toEqual({ email: 'zelie@exemple.fr', pseudonyme: 'Zélie', joursAvantEffacement: 7 });
+    expect((await appeler('GET', '/api/compte', session)).corps).toEqual({ email: 'zelie@exemple.fr', pseudonyme: 'Zélie', administrateur: false, joursAvantEffacement: 7 });
     const depart = { entree: 'carte_libre', metier: null, region: 'grand_est' };
     await appeler('POST', '/api/depart', session, depart);
     expect((await appeler('POST', '/api/partie/recommencer', session)).statut).toBe(200);
@@ -312,5 +312,37 @@ describe('premier lancement (V16), de bout en bout', () => {
     const seconde = cookie!.split(';')[0];
     expect((await appeler('POST', '/api/deconnexion/partout', seconde)).statut).toBe(200);
     for (const session of [premiere, seconde]) expect((await appeler('GET', '/api/compte', session)).statut).toBe(401);
+  });
+
+  it('V15 : le monde d\'essai est à part, ses réglages ne touchent pas la partie de l\'administrateur', async () => {
+    const depart = { entree: 'carte_libre', metier: null, region: 'grand_est' };
+    const joueur = await connecter('eve@exemple.fr', 'Eve');
+    expect((await appeler('GET', '/api/essai', joueur)).statut).toBe(403);
+    expect((await appeler('POST', '/api/essai/entrer', joueur, { dedans: true })).statut).toBe(403);
+    // Le témoin posé à la main par un joueur ne change rien.
+    await appeler('POST', '/api/depart', `${joueur}; monde=essai`, depart);
+    expect((await appeler('GET', '/api/partie', joueur)).corps.essai).toBe(false);
+
+    const chef = await connecter('chef@exemple.fr', 'Chef');
+    expect((await appeler('GET', '/api/compte', chef)).corps.administrateur).toBe(true);
+    const { cookie } = await appeler('POST', '/api/essai/entrer', chef, { dedans: true });
+    const dedans = `${chef}; ${cookie!.split(';')[0]}`;
+    expect((await appeler('GET', '/api/essai', dedans)).statut).toBe(409);
+    await appeler('POST', '/api/depart', dedans, depart);
+    expect((await appeler('GET', '/api/depart', chef)).corps.aChoisir).toBe(true);
+
+    const regler = (nom: string, valeur: unknown) => appeler('POST', '/api/essai/parametre', dedans, { nom, valeur });
+    for (const [nom, valeur] of [['inconnu', 1], ['vitesse_max', 'vite'], ['vitesse_max', { a: 1 }]] as const) expect((await regler(nom, valeur)).corps).toEqual({ erreur: 'reglage_impossible' });
+    expect((await regler('vitesse_max', 100)).statut).toBe(200);
+    expect((await appeler('POST', '/api/partie/vitesses', dedans, { connecte: 50, absence: 1 })).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', dedans)).corps).toMatchObject({ essai: true, vitesses: { connecte: 50, maximum: 100 } });
+
+    const { reglages, parametres, vitesses } = (await appeler('GET', '/api/essai', dedans)).corps;
+    expect(reglages).toMatchObject([{ nom: 'vitesse_max', ancienneValeur: 10, valeur: 100 }]);
+    expect(parametres.find((x: { nom: string }) => x.nom === 'vitesse_max')).toMatchObject({ valeur: 100, valeurDuFichier: 10 });
+    expect(vitesses.at(-1)).toMatchObject({ nouvelleVitesse: 50 });
+
+    await appeler('POST', '/api/depart', chef, depart);
+    expect((await appeler('GET', '/api/partie', chef)).corps).toMatchObject({ essai: false, vitesses: { maximum: 10 } });
   });
 });

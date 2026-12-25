@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { creerHorloge, dateCible, noterRequete, reglerVitesses, type CommandeDeVitesse, type Horloge } from '../../../noyau/src/horloge/horloge';
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
+import { parametresEffectifs } from '../../../noyau/src/parametres/fichier';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
 import { lireCommandeDeForet, type CommandeDeForet, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
@@ -27,9 +28,10 @@ import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC } from '../../../noyau/src/partie-
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
 import { joursParAnnee } from '../../../noyau/src/temps/calendrier';
-import { dureeConservationJournalMs, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
+import { dureeConservationJournalMs, fichierDuJeu, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
 import type { Depart, Piste } from '../partie/depart';
+import { memeForme, parametresDuMonde, type ParametreDuJeu, type ReglageDEssai } from '../partie/essai';
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
@@ -64,6 +66,8 @@ interface Entete {
   journal: Commande[];
   // Changements de vitesse (U-0125) : ils règlent l'horloge, aucun module du noyau ne les applique.
   journalDesVitesses: CommandeDeVitesse[];
+  // Les réglages d'un monde d'essai (D-0139) ; absent d'une partie de joueur.
+  essai?: ReglageDEssai[];
   visites: Visites;
   etat: Casier;
   photos: { jour: number; casier: Casier }[];
@@ -75,6 +79,7 @@ interface PartieOuverte {
   partie: PartieDeJeu<EtatPartie>;
   noyau: Noyau<EtatPartie, VueDuJoueur>;
   jeu: ReturnType<typeof assemblerLaPartie>;
+  parametres: Parametres;
 }
 
 // Une parcelle vue par le joueur, et ce qu'il y a demandé depuis le dernier jour calculé.
@@ -95,6 +100,16 @@ export interface ScieriesDuJoueur {
 // V18 : ses équipes et ses chantiers.
 export type EquipesDuJoueur = VueDesEquipes<DateDuJoueur> & { demandeEnAttente: boolean };
 export type FlotteDuJoueur = VueDeLaFlotte<DateDuJoueur> & { demandeEnAttente: boolean };
+
+// V15 : ce que l'administrateur lit et exporte.
+export interface MondeDEssai {
+  version: string;
+  region: string;
+  jourDeJeu: number;
+  parametres: ParametreDuJeu[];
+  reglages: ReglageDEssai[];
+  vitesses: CommandeDeVitesse[];
+}
 
 // U-0125 : en années de jeu par jour réel ; zéro, c'est la pause (D-0149).
 export interface VitessesDuTemps {
@@ -154,6 +169,10 @@ export class Partie extends DurableObject<Env> {
     return (await this.ctx.storage.get(CLE_ENTETE)) !== undefined;
   }
 
+  private parametresDe({ essai }: Pick<Entete, 'essai'>): Parametres {
+    return essai === undefined ? parametresDuJeu(this.env) : parametresEffectifs(fichierDuJeu(this.env), 'essai', essai);
+  }
+
   private async assembler(region: string, parametres: Parametres) {
     const reponse = await this.env.FICHIERS.fetch(`https://fichiers/bassins/${region}.json.gz`);
     if (!reponse.ok || reponse.body === null) throw new Error(`bassin « ${region} » absent du serveur`);
@@ -166,10 +185,10 @@ export class Partie extends DurableObject<Env> {
     if (this.ouverte !== null) return this.ouverte;
     const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
     if (entete === undefined) return null;
-    const parametres = parametresDuJeu(this.env);
+    const parametres = this.parametresDe(entete);
     const [assemblee, etat] = await Promise.all([this.assembler(entete.depart.region, parametres), lireLeCasier<EtatPartie>(this.ctx.storage, entete.etat)]);
     const { jourCalcule, journal } = entete;
-    const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule, journal, photos: [], essai: false };
+    const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule, journal, photos: [], essai: entete.essai !== undefined };
     this.ouverte = { entete, partie, ...jeuDeLaPartie(assemblee, parametres) };
     return this.ouverte;
   }
@@ -196,7 +215,7 @@ export class Partie extends DurableObject<Env> {
 
   // L'horloge de la partie part du choix du joueur, pas de sa connexion.
   // Rend false si la partie existe déjà : le départ ne se choisit qu'une fois.
-  commencer(depart: Depart): Promise<boolean> {
+  commencer(depart: Depart, estUnEssai = false): Promise<boolean> {
     return this.chacunSonTour(async () => {
       if (await this.estCommencee()) return false;
       const parametres = parametresDuJeu(this.env);
@@ -207,8 +226,8 @@ export class Partie extends DurableObject<Env> {
       // La graine vient de l'aléa du serveur, une fois pour toutes : ensuite tout est déterministe (D-0136).
       const graine = crypto.getRandomValues(new Uint32Array(1))[0];
       const etat = assemblee.nouvellePartie(graine, jour);
-      const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: false };
-      const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, etat: { nom: '', morceaux: 0 }, photos: [] };
+      const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: estUnEssai };
+      const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, etat: { nom: '', morceaux: 0 }, photos: [], ...(estUnEssai ? { essai: [] } : {}) };
       await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee, parametres) });
       return true;
     });
@@ -234,7 +253,7 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       const { entete, noyau } = ouverte;
       const { horloge, commandes } = noterRequete(entete.horloge, Date.now(), parametres);
       const cible = dateCible(horloge, Date.now());
@@ -251,7 +270,7 @@ export class Partie extends DurableObject<Env> {
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, vitesses: vitessesDuTemps(horloge, parametres), situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, vitesses: vitessesDuTemps(horloge, parametres), essai: entete.essai !== undefined, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
     });
   }
 
@@ -261,7 +280,7 @@ export class Partie extends DurableObject<Env> {
     await this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       const maintenant = Date.now();
       const { horloge } = noterRequete(ouverte.entete.horloge, maintenant, parametres);
       const cible = dateCible(horloge, maintenant);
@@ -291,7 +310,7 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
       if (entete === undefined) return null;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = this.parametresDe(entete);
       const bornes = vitessesDuTemps(entete.horloge, parametres);
       const permise = (vitesse: number, minimum: number) => Number.isFinite(vitesse) && vitesse >= minimum && vitesse <= bornes.maximum;
       if (!permise(connecte, 0) || !permise(absence, bornes.minimumAbsence)) return false;
@@ -304,6 +323,38 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
+  // V15 (U-0109) : le monde d'essai de l'administrateur ; null si ce n'en est pas un.
+  mondeDEssai(): Promise<MondeDEssai | null> {
+    return this.chacunSonTour(async () => {
+      const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
+      if (entete?.essai === undefined) return null;
+      const { essai, depart, jourCalcule, journalDesVitesses } = entete;
+      const fichier = fichierDuJeu(this.env);
+      return { version: fichier.version, region: depart.region, jourDeJeu: jourCalcule, parametres: parametresDuMonde(fichier, essai), reglages: essai, vitesses: journalDesVitesses };
+    });
+  }
+
+  // Le réglage vaut à partir du prochain jour calculé. Il est essayé avant d'être gardé : le
+  // bassin doit pouvoir s'assembler avec lui.
+  reglerUnParametre(auteur: string, nom: string, valeur: unknown): Promise<'reglage_impossible' | null> {
+    return this.chacunSonTour(async () => {
+      const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
+      if (entete?.essai === undefined) return 'reglage_impossible';
+      const { essai, depart, jourCalcule } = entete;
+      const actuel = parametresDuMonde(fichierDuJeu(this.env), essai).find((x) => x.nom === nom);
+      if (actuel === undefined || !memeForme(actuel.valeurDuFichier, valeur)) return 'reglage_impossible';
+      const suivant: Entete = { ...entete, essai: [...essai, { nom, ancienneValeur: actuel.valeur, valeur, auteur, instantReelMs: Date.now(), jourDeJeu: jourCalcule + 1 }] };
+      try {
+        (await this.assembler(depart.region, this.parametresDe(suivant))).monde();
+      } catch {
+        return 'reglage_impossible';
+      }
+      await this.ctx.storage.put(CLE_ENTETE, suivant);
+      this.ouverte = null; // tout se réassemble avec les nouvelles valeurs
+      return null;
+    });
+  }
+
   // V11 (U-0095).
   avantDePartir(): Promise<AvantDePartir | null> {
     return this.chacunSonTour(async () => {
@@ -311,7 +362,7 @@ export class Partie extends DurableObject<Env> {
       if (ouverte === null) return null;
       const { jeu, partie, entete } = ouverte;
       return {
-        vitesses: vitessesDuTemps(entete.horloge, parametresDuJeu(this.env)),
+        vitesses: vitessesDuTemps(entete.horloge, ouverte.parametres),
         bois: jeu.boisExposes(partie.etat),
         joursDeSciage: jeu.maScierie(partie.etat)?.parc.joursDeSciage ?? null,
       };
@@ -335,7 +386,7 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       const dater = (jour: number) => dateDuJoueur(jour, parametres);
       const vue = ouverte.jeu.journalDuJoueur(ouverte.partie.etat);
       const depuis = ouverte.entete.visites.absentDepuis;
@@ -349,7 +400,7 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       return daterLesFinances(ouverte.jeu.finances(ouverte.partie.etat), (jour) => dateDuJoueur(jour, parametres));
     });
   }
@@ -367,7 +418,7 @@ export class Partie extends DurableObject<Env> {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       if (unites.some((unite) => unite >= jeu.monde().unites.length)) return { parcelles: [] };
       const enAttente = commandesDeForetEnAttente(partie, joueur);
       const parcelles = unites.map((unite) => ({
@@ -383,7 +434,7 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       return { forets: ouverte.jeu.foretsAVendre(ouverte.partie.etat).map((f) => daterLaForetAVendre(f, (jour) => dateDuJoueur(jour, parametres))) };
     });
   }
@@ -393,7 +444,7 @@ export class Partie extends DurableObject<Env> {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       const dater = (jour: number) => dateDuJoueur(jour, parametres);
       const mienne = jeu.maScierie(partie.etat);
       return {
@@ -410,7 +461,7 @@ export class Partie extends DurableObject<Env> {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       return {
         ...daterLesEquipes(jeu.vueDesEquipes(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
         demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DU_MATERIEL || c.module === 'exploitation'),
@@ -424,7 +475,7 @@ export class Partie extends DurableObject<Env> {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       return {
         ...daterLaFlotte(jeu.vueDeLaFlotte(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
         offre: offreDeLaConsigne(consignesReglees(ouverte, joueur)),
@@ -439,7 +490,7 @@ export class Partie extends DurableObject<Env> {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       return {
         ...daterLeMarche(jeu.vueDuMarche(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
         lotsEnAttente: commandesEnAttente(partie, joueur).flatMap((c) => (c.module === MODULE_DES_OFFRES ? [c.lot] : [])),
@@ -458,7 +509,7 @@ export class Partie extends DurableObject<Env> {
       const consignes = consignesReglees(ouverte, joueur);
       const { miennes, scierie } = jeu.situationDuJoueur(etat);
       const metiers = [...(miennes.length > 0 ? ['forestier'] : []), ...(jeu.vueDesEquipes(etat).equipes.length > 0 ? ['exploitant'] : []), ...(jeu.vueDeLaFlotte(etat).camions.length > 0 ? ['transporteur'] : []), ...(scierie !== null ? ['scieur'] : [])];
-      const parametres = parametresDuJeu(this.env);
+      const parametres = ouverte.parametres;
       return { consignes, parDefaut: consignesParDefaut(parametres), delaisDeVente: jeu.delaisDeVente(etat), bois: jeu.boisDuBassin(), metiers, pertesMaximalesParSemaine: lireNombre(parametres, 'plafond_perte_absence') };
     });
   }
@@ -546,8 +597,8 @@ function retourDuJoueur({ retourDepuis }: Visites, vue: Visite, cible: number, j
   };
 }
 
-function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Pick<PartieOuverte, 'noyau' | 'jeu'> {
-  return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu };
+function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Pick<PartieOuverte, 'noyau' | 'jeu' | 'parametres'> {
+  return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu, parametres };
 }
 
 type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })

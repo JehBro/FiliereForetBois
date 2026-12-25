@@ -78,3 +78,52 @@
 .carte-temps .bouton-retour {
   padding: 0.25rem 0;
 }
+
+.carte-bandeau .carte-essai {
+  color: var(--refus);
+  font-weight: 700;
+}
+
+.essai-recherche {
+  display: grid;
+  gap: 0.25rem;
+  max-width: 28rem;
+  font-weight: 700;
+}
+
+.essai-recherche input,
+.essai-parametre input,
+.essai-parametre textarea {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--contour);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+  font: inherit;
+}
+
+.essai-liste {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.essai-parametre {
+  display: grid;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--lointain);
+}
+
+.essai-parametre .aide {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.essai-parametre div {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.essai-parametre textarea {
+  flex: 1;
+}

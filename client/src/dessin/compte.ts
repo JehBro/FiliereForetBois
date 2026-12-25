@@ -1,8 +1,10 @@
 // Dessin de V14 et V20 : mon compte, mes données, et les réglages d'affichage.
 
-import { choixDeLaTaille, CE_QUE_NOUS_GARDONS, nomDuFichierDExport, PHRASE_DU_RECOMMENCEMENT, phraseDeLaSuppression, type Compte } from '../vues/compte';
+import { choixDeLaTaille, CE_QUE_NOUS_GARDONS, nomDuFichier, PHRASE_DU_RECOMMENCEMENT, phraseDeLaSuppression, type Compte } from '../vues/compte';
 import { ouvrirEcran } from './ecran';
 import { element } from './elements';
+import { enregistrer } from './enregistrer';
+import { ongletDuModeTest, type AccesAuModeTest } from './mode-test';
 import { onglets } from './onglets';
 import { choisirLaTailleDuTexte, tailleDuTexte } from './taille-du-texte';
 
@@ -16,15 +18,17 @@ export interface AccesAuCompte {
   seDeconnecter(partout: boolean): Promise<string | null>;
   recommencer(): Promise<string | null>;
   supprimer(): Promise<string | null>;
+  modeTest: AccesAuModeTest;
 }
 
 export function ouvrirLeCompte(acces: AccesAuCompte): Promise<void> {
-  return ouvrirEcran('Mon compte', 'Chargement de votre compte…', 'Votre compte n’a pas pu être chargé.', acces.lire, (compte) =>
+  return ouvrirEcran('Mon compte', 'Chargement de votre compte…', 'Votre compte n’a pas pu être chargé.', acces.lire, (compte, fermer) =>
     onglets('Mon compte', 'compte', [
       { nom: 'Compte', contenu: () => identite(compte, acces) },
       { nom: 'Mes données', contenu: () => donnees(compte, acces) },
       { nom: 'Ma partie', contenu: () => partie(acces) },
       { nom: 'Affichage', contenu: () => [reglageDuTexte()] },
+      ...(compte.administrateur ? [{ nom: 'Mode test', contenu: () => ongletDuModeTest(acces.modeTest, fermer) }] : []),
     ]));
 }
 
@@ -76,7 +80,7 @@ function donnees(compte: Compte, acces: AccesAuCompte): HTMLElement[] {
   const telecharger = async () => {
     try {
       message.textContent = '';
-      enregistrer(await acces.donnees());
+      enregistrer(await acces.donnees(), nomDuFichier('mes-donnees', new Date()));
     } catch {
       message.textContent = 'Vos données n’ont pas pu être préparées. Réessayez dans un instant.';
     }
@@ -86,12 +90,6 @@ function donnees(compte: Compte, acces: AccesAuCompte): HTMLElement[] {
     section('Récupérer mes données', element('p', {}, 'Un fichier avec votre adresse, votre pseudonyme, votre partie et vos décisions.'), bouton('Télécharger mes données', 'bouton', () => void telecharger()), message),
     aConfirmer('Supprimer mon compte', phraseDeLaSuppression(compte), 'Supprimer mon compte pour toujours', acces.supprimer),
   ];
-}
-
-function enregistrer(contenu: unknown): void {
-  const adresse = URL.createObjectURL(new Blob([JSON.stringify(contenu, null, 2)], { type: 'application/json' }));
-  element('a', { href: adresse, download: nomDuFichierDExport(new Date()) }).click();
-  URL.revokeObjectURL(adresse);
 }
 
 const partie = (acces: AccesAuCompte): HTMLElement[] => [aConfirmer('Recommencer la partie', PHRASE_DU_RECOMMENCEMENT, 'Effacer ma partie et recommencer', acces.recommencer)];

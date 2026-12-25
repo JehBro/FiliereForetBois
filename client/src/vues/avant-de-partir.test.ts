@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { consignesParDefaut } from '../../../noyau/src/supply/consignes';
 import { consignesActives, risquesDeLAbsence, type AvantDePartir } from './avant-de-partir';
-import { nomDuFichierDExport, phraseDeLaSuppression, tailleRangee } from './compte';
+import { nomDuFichier, phraseDeLaSuppression, tailleRangee } from './compte';
 import type { ConsignesDuJoueur } from './consignes';
 import type { Finances } from './finances';
 import { phraseDeLAbsence, phraseDuTemps, vitesseEnClair, vitessesProposees } from './temps';
@@ -62,8 +62,8 @@ describe('vitesse du temps (U-0125)', () => {
 
 describe('compte et affichage (V14, V20)', () => {
   it('la suppression dit le délai d\'effacement de l\'adresse', () => {
-    expect(phraseDeLaSuppression({ email: '', pseudonyme: '', joursAvantEffacement: 7 })).toContain('7 jours');
-    expect(nomDuFichierDExport(new Date('2026-12-25T10:00:00Z'))).toBe('foretbois-mes-donnees-2026-12-25.json');
+    expect(phraseDeLaSuppression({ email: '', pseudonyme: '', joursAvantEffacement: 7, administrateur: false })).toContain('7 jours');
+    expect(nomDuFichier('mes-donnees', new Date('2026-12-25T10:00:00Z'))).toBe('foretbois-mes-donnees-2026-12-25.json');
   });
 
   it('une taille de texte inconnue redevient normale', () => {

@@ -8,6 +8,7 @@ export interface Compte {
   pseudonyme: string;
   // Délai avant que l'adresse d'un compte supprimé soit effacée.
   joursAvantEffacement: number;
+  administrateur: boolean;
 }
 
 export const CE_QUE_NOUS_GARDONS = [
@@ -23,8 +24,8 @@ export function phraseDeLaSuppression({ joursAvantEffacement }: Compte): string 
 
 export const PHRASE_DU_RECOMMENCEMENT = 'Votre partie actuelle est effacée : argent, forêts, scierie, objectifs. Vous choisissez ensuite un nouveau départ. On ne peut pas revenir en arrière.';
 
-export function nomDuFichierDExport(aujourdhui: Date): string {
-  return `foretbois-mes-donnees-${aujourdhui.toISOString().slice(0, 10)}.json`;
+export function nomDuFichier(contenu: string, aujourdhui: Date): string {
+  return `foretbois-${contenu}-${aujourdhui.toISOString().slice(0, 10)}.json`;
 }
 
 const NOMS_DES_TAILLES = ['Normale', 'Grande', 'Très grande'];

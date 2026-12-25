@@ -19,6 +19,7 @@ import type { SimulationDePret } from '../../noyau/src/partie-assemblee/vue-des-
 import type { AccesAuCompte } from './dessin/compte';
 import type { AccesAuDepart } from './dessin/avant-de-partir';
 import type { AvantDePartir } from './vues/avant-de-partir';
+import type { MondeDEssai } from './vues/mode-test';
 import type { Compte } from './vues/compte';
 import type { VitessesDuTemps } from './vues/temps';
 import type { CarteOuverte } from './dessin/carte';
@@ -85,6 +86,7 @@ interface ReponseDePartie {
   resteAvantLArrivee: number;
   piste: Piste;
   vitesses: VitessesDuTemps;
+  essai: boolean;
   situation: SituationDuJoueur<DateDeJeu> & { valeurNetteCentimes: number };
   // Ce qui s'est passé pendant une absence, tant que le joueur n'en a pas lu le résumé.
   retour: Retour | null;
@@ -92,7 +94,7 @@ interface ReponseDePartie {
 
 const lireLaPartie = () => appeler<ReponseDePartie>('GET', '/api/partie');
 
-const situationAffichee = ({ date, situation }: ReponseDePartie) => ({ ...situation, date: dateEnClair(date) });
+const situationAffichee = ({ date, situation, essai }: ReponseDePartie) => ({ ...situation, essai, date: dateEnClair(date) });
 
 // Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
 async function rattraper(partie: ReponseDePartie, montrer: (partie: ReponseDePartie) => void): Promise<ReponseDePartie> {
@@ -177,9 +179,9 @@ async function afficherLeBassin(): Promise<void> {
 }
 
 // Le joueur quitte la partie : la page repart de l'accueil.
-const puisRepartir = (route: string) =>
+const puisRepartir = (route: string, contenu?: unknown) =>
   essayer(async () => {
-    await appeler('POST', route);
+    await appeler('POST', route, contenu);
     location.assign('/');
   });
 
@@ -191,6 +193,14 @@ const compte: AccesAuCompte = {
   seDeconnecter: (partout) => puisRepartir(partout ? '/api/deconnexion/partout' : '/api/deconnexion'),
   recommencer: () => puisRepartir('/api/partie/recommencer'),
   supprimer: () => puisRepartir('/api/compte/suppression'),
+  modeTest: {
+    async lire() {
+      const { essai } = await lireLaPartie();
+      return essai ? appeler<MondeDEssai>('GET', '/api/essai') : null;
+    },
+    entrer: (dedans) => puisRepartir('/api/essai/entrer', { dedans }),
+    regler: (nom, valeur) => essayer(() => appeler('POST', '/api/essai/parametre', { nom, valeur })),
+  },
 };
 
 // V10 : l'absence se raconte par-dessus la carte, puis la partie se suit d'elle-même.

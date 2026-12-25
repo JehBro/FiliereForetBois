@@ -31,10 +31,14 @@ const MS_PAR_MINUTE = 60_000; // constante : unité de temps
 export const MS_PAR_JOUR = 86_400_000; // constante : unité de temps
 const OCTETS_PAR_KO = 1_000; // constante : taille_max_capture_ko est donnée en Ko (D-0209 R2)
 
-export function parametresDuJeu(env: Env): Parametres {
+export function fichierDuJeu(env: Env): FichierParametres {
   const publique = JSON.parse(env.PARAMETRES_DU_JEU) as FichierParametres;
   const privee = env.PARAMETRES_PRIVES ? (JSON.parse(env.PARAMETRES_PRIVES) as FichierParametres) : null;
-  return parametresEffectifs(completerFichier(publique, privee), 'publique', []);
+  return completerFichier(publique, privee);
+}
+
+export function parametresDuJeu(env: Env): Parametres {
+  return parametresEffectifs(fichierDuJeu(env), 'publique', []);
 }
 
 // Durée en millisecondes de « N mois avant maintenant », au calendrier : les durées

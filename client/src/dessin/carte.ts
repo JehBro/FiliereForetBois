@@ -67,6 +67,8 @@ export interface Situation {
   valeurNetteCentimes: number;
   miennes: number[];
   objectifsAtteints: string[];
+  // Un monde d'essai d'administrateur (D-0139).
+  essai: boolean;
   // Rang de la scierie du joueur.
   scierie: number | null;
   retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
@@ -254,7 +256,7 @@ export function afficherCarte(
   // ------------------------------------------------------------ autour de la carte
 
   function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, controleDuTemps(), argent, alerte);
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), ...(situation.essai ? [element('p', { class: 'carte-essai' }, 'Monde d’essai')] : []), date, controleDuTemps(), argent, alerte);
   }
 
   // D-0148, D-0149 : toujours sous la main. « Je pars » n'est jamais obligatoire (D-0274).
