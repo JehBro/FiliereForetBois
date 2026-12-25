@@ -3,6 +3,7 @@
 // unités qui ont changé de main.
 
 import type { Centimes } from '../argent/argent';
+import type { Chablis } from '../foret/chablis';
 import type { VolumeParHa } from '../foret/grandeurs';
 import { proprietaireDuJoueur, type Proprietaire } from './unites-du-monde';
 import type { Monde } from './monde';
@@ -51,6 +52,8 @@ export interface Expertise {
   ageJours: number | null;
   // Avec l'erreur d'estimation de D-0205.
   volumeParClasse: VolumeParHa[];
+  // Arbres au sol ou morts ce jour-là.
+  chablis?: Chablis[];
 }
 
 export type NomDeNouvelle =
@@ -61,6 +64,7 @@ export type NomDeNouvelle =
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
+  | 'tempete' | 'scolytes' | 'incendie' | 'vol_decouvert' | 'vol_au_bord_de_la_route'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans

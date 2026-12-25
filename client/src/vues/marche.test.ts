@@ -6,7 +6,7 @@ import { MESSAGES_DE_REFUS } from './premier-lancement';
 
 const jour = (mois: number, jourDuMois = 1, annee = 2) => ({ annee, mois, jourDuMois });
 const COUPE: Coupe = {
-  lot: 1, unite: 11, essencePrincipale: 'douglas', volumeM3: 200, bois: [{ essence: 'douglas', aScierM3: 150, industrieM3: 50 }], foretPublique: false,
+  lot: 1, unite: 11, essencePrincipale: 'douglas', volumeM3: 200, bois: [{ essence: 'douglas', aScierM3: 150, industrieM3: 50 }], foretPublique: false, mortsLe: null,
   exploitationM3Centimes: 2_000, transportM3Centimes: 900, distanceKm: 12.4, valeurAuCoursCentimes: 1_234_500, seanceLe: null, prixDemandeCentimes: 1_300_000, offreCentimes: null, negociation: null, empechement: null,
 };
 const enSeance = { ...COUPE, lot: 2, prixDemandeCentimes: null, seanceLe: jour(3, 5), essencePrincipale: 'hetre', volumeM3: 80 };

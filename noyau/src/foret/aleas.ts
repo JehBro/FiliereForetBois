@@ -92,6 +92,13 @@ function moisDeLHiver(): number[] {
   return mois;
 }
 
+// sensibilite_vent nomme des groupes d'essences ; les pins et les chênes y sont réunis.
+// `autres_resineux` suit l'épicéa, comme dans correspondance_essences.
+const GROUPE_AU_VENT: Record<string, string> = {
+  autres_resineux: 'epicea', peuplier: 'peupliers', pin_sylvestre: 'autres_pins', pin_laricio: 'autres_pins',
+  chene_rouvre: 'chenes', chene_pedoncule: 'chenes', chene_pubescent: 'chenes', chataignier: 'autres_feuillus',
+};
+
 export function creerAleas(p: ParametresAleas) {
   return {
     parametres: (): ParametresAleas => p,
@@ -149,6 +156,9 @@ export function creerAleas(p: ParametresAleas) {
       if (hauteurDominanteM <= HAUTEUR_DU_DERNIER_PALIER_M) return parts.jusquA25M;
       return parts.auDela25M;
     },
+
+    // D-0230 T3 : par essence du jeu.
+    sensibiliteAuVent: (essence: string): number => valeurDe(p.sensibiliteVent, GROUPE_AU_VENT[essence] ?? essence, 'sensibilité au vent'),
 
     // D-0230 T3 : part_abattue[hauteur] × sensibilite_vent[essence] × facteur_sol, au plus tout le peuplement.
     partAbattue(partSelonHauteur: number, sensibiliteVent: number, facteurSol: number): number {

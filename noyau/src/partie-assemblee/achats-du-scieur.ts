@@ -4,6 +4,7 @@
 
 import type { Centimes } from '../argent/argent';
 import { versM3 } from '../foret/grandeurs';
+import { chablisAVendre } from '../foret/chablis';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
@@ -29,8 +30,13 @@ export function lignesDAchat(lire: LireModule, joueur: string, p: Parametres): L
 }
 
 export function boisDuLot(lot: LotSurPied, monde: Monde, lire: LireModule): Record<string, number> {
-  const parClasse = sciagesParClasse(lot.prelevement, lire<EtatDeLaForet>('croissance').unites[lot.unite], monde);
-  return Object.fromEntries(parClasse.map(({ essence, classe, volume }) => [cleDuBois({ essence, classe }), versM3(volume)]));
+  const unite = lire<EtatDeLaForet>('croissance').unites[lot.unite];
+  const parClasse = lot.chablis
+    ? chablisAVendre(unite).flatMap(({ volumeParClasse, essences }) => sciagesParClasse(volumeParClasse.map((v) => Math.round(v * lot.partDeLaCoupe)), { ...unite, essences }, monde))
+    : sciagesParClasse(lot.prelevement, unite, monde);
+  const bois: Record<string, number> = {};
+  for (const b of parClasse) bois[cleDuBois(b)] = (bois[cleDuBois(b)] ?? 0) + versM3(b.volume);
+  return bois;
 }
 
 // Le plus que la consigne permette de payer pour ce lot, par m³ ; 0 s'il ne contient rien de ce

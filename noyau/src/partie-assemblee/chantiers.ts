@@ -236,7 +236,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
         const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
         if (qualite !== 'rebut') {
-          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
+          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
           continue;
         }
         consommeParLIndustrie += c.volume;

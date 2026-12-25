@@ -1,5 +1,5 @@
 {
- "version": "2026-12-25.2",
+ "version": "2026-12-25.3",
  "entrees": [
   {
    "nom": "taux_mortalite_fond",
@@ -15,7 +15,7 @@
    },
    "unite": "part du volume par an",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0152"
@@ -44,7 +44,7 @@
    },
    "unite": "m3 par tige, par classe de diamètre",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0180"
@@ -95,7 +95,7 @@
    },
    "unite": "écart-type, par grande région écologique et par groupe",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0152"
@@ -545,7 +545,7 @@
    },
    "unite": "part du volume par classe de 10 cm",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0180"
@@ -576,7 +576,7 @@
    },
    "unite": "part du capital par an, par tranche de m3/ha",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0201"
@@ -617,7 +617,7 @@
    },
    "unite": "m3/ha, âge total en années",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0109"
@@ -658,7 +658,7 @@
    },
    "unite": "m3/ha, âge total en années",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0110, D-0282"
@@ -675,7 +675,7 @@
    },
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0109"
@@ -692,7 +692,7 @@
    },
    "unite": "rapport au volume V(âge)",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0121"
@@ -702,7 +702,7 @@
    "valeur": 0.5,
    "unite": "rapport au volume V(âge)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0121"
@@ -712,7 +712,7 @@
    "valeur": 1.16,
    "unite": "multiplicateur",
    "source": "S-0176",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0152"
@@ -722,7 +722,7 @@
    "valeur": 0.7,
    "unite": "densité relative",
    "source": "S-0176",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0152"
@@ -742,7 +742,7 @@
    },
    "unite": "écart-type propre à l'essence",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -757,7 +757,7 @@
    },
    "unite": "rapport",
    "source": "S-0254",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0203"
@@ -767,7 +767,7 @@
    "valeur": 0.5,
    "unite": "coefficient de variation",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -777,7 +777,7 @@
    "valeur": 0.5,
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -787,7 +787,7 @@
    "valeur": 0.1,
    "unite": "part par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -804,7 +804,7 @@
    },
    "unite": "k par an (exponentielle)",
    "source": "S-0235",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -817,7 +817,7 @@
    },
    "unite": "m3/ha",
    "source": "S-0164",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -827,7 +827,7 @@
    "valeur": 10,
    "unite": "années (8 à 15)",
    "source": "S-0291",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -837,7 +837,7 @@
    "valeur": 0.25,
    "unite": "part du volume par passage",
    "source": "S-0291",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0227"
@@ -847,7 +847,7 @@
    "valeur": 0.2,
    "unite": "écart à la répartition cible",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0233"
@@ -857,7 +857,7 @@
    "valeur": 0.05,
    "unite": "par région et par hiver",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0230"
@@ -877,7 +877,7 @@
    },
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0230"
@@ -892,7 +892,7 @@
    },
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0230"
@@ -906,7 +906,7 @@
    ],
    "unite": "part de l'épicéa tuée par an, ensuite 0,09",
    "source": "S-0230",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -916,7 +916,7 @@
    "valeur": 500,
    "unite": "m (80 % des foyers)",
    "source": "S-0297",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0231"
@@ -926,7 +926,7 @@
    "valeur": 0.8,
    "unite": "part des arbres attaqués",
    "source": "S-0297",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0231"
@@ -936,7 +936,7 @@
    "valeur": 1.5,
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0231"
@@ -950,7 +950,7 @@
    },
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -965,7 +965,7 @@
    },
    "unite": "probabilité",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -975,7 +975,7 @@
    "valeur": 2.5,
    "unite": "€/ha/an",
    "source": "S-0100",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0084"
@@ -985,7 +985,7 @@
    "valeur": 50,
    "unite": "€/m2 non débroussaillé",
    "source": "S-0099",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0232"
@@ -999,7 +999,7 @@
    },
    "unite": "€/ha",
    "source": "S-0304",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -1013,7 +1013,7 @@
    },
    "unite": "€/ha",
    "source": "S-0304",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -1027,7 +1027,7 @@
    },
    "unite": "part par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0239"
@@ -1040,7 +1040,7 @@
    },
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0239"
@@ -1050,7 +1050,7 @@
    "valeur": 0.005,
    "unite": "par parcelle et par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -1060,7 +1060,7 @@
    "valeur": 0.001,
    "unite": "par semaine de stockage",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -1070,7 +1070,7 @@
    "valeur": 0.1,
    "unite": "part du lot",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0238"
@@ -1080,7 +1080,7 @@
    "valeur": 48,
    "unite": "t",
    "source": "S-0025",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1090,7 +1090,7 @@
    "valeur": 14,
    "unite": "t (semi-remorque à grue)",
    "source": "S-0136",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1100,7 +1100,7 @@
    "valeur": 9,
    "unite": "t",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1119,7 +1119,7 @@
    },
    "unite": "kg/m3 sur écorce",
    "source": "S-0135",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0242"
@@ -1129,7 +1129,7 @@
    "valeur": 90,
    "unite": "€ par voyage",
    "source": "S-0031",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1139,7 +1139,7 @@
    "valeur": 5.4,
    "unite": "€ par km de distance, retour compris, jusqu'au palier",
    "source": "S-0031",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1149,7 +1149,7 @@
    "valeur": 150,
    "unite": "km",
    "source": "S-0031",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1159,7 +1159,7 @@
    "valeur": 2.7,
    "unite": "€ par km au-delà du palier",
    "source": "S-0031",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1169,7 +1169,7 @@
    "valeur": 0.2,
    "unite": "part au-dessus de la consommation des scieries",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1179,7 +1179,7 @@
    "valeur": 0.05,
    "unite": "par jour, facteur de chaleur 1",
    "source": "S-0259",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1202,7 +1202,7 @@
    },
    "unite": "multiplicateur par mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1212,7 +1212,7 @@
    "valeur": 0.134,
    "unite": "points de section par jour",
    "source": "S-0266",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1222,7 +1222,7 @@
    "valeur": 0.29,
    "unite": "par point d'intensité",
    "source": "S-0266",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1238,7 +1238,7 @@
    },
    "unite": "multiplicateur de la coloration ; hetre_peuplier : pas de coloration, pourriture seulement",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1253,7 +1253,7 @@
    ],
    "unite": "mois actifs",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1263,7 +1263,7 @@
    "valeur": 0.1,
    "unite": "rapport à la coloration",
    "source": "S-0261",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1273,7 +1273,7 @@
    "valeur": 0.0274,
    "unite": "points de perte de masse par jour (10 % en un an)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1283,7 +1283,7 @@
    "valeur": 3,
    "unite": "en saison de sève",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1293,7 +1293,7 @@
    "valeur": 3,
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1303,7 +1303,7 @@
    "valeur": 90,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1317,7 +1317,7 @@
    ],
    "unite": "part de la section",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0206"
@@ -1331,7 +1331,7 @@
    ],
    "unite": "part de masse perdue",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0206"
@@ -1341,7 +1341,7 @@
    "valeur": "Q3",
    "unite": "classe de qualité",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0206"
@@ -1351,7 +1351,7 @@
    "valeur": 0.25,
    "unite": "écart-type relatif",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0208"
@@ -1361,7 +1361,7 @@
    "valeur": 4,
    "unite": "années",
    "source": "S-0029",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0206"
@@ -1375,7 +1375,7 @@
    },
    "unite": "€/m3",
    "source": "S-0029",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1385,7 +1385,7 @@
    "valeur": 0.5,
    "unite": "€/m3 par an",
    "source": "S-0030",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1395,7 +1395,7 @@
    "valeur": 9,
    "unite": "mois",
    "source": "S-0027",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1405,7 +1405,7 @@
    "valeur": 0.02,
    "unite": "part du rendement",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1415,7 +1415,7 @@
    "valeur": 20000,
    "unite": "m3",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1425,7 +1425,7 @@
    "valeur": 0.2,
    "unite": "€/m3 par mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1435,7 +1435,7 @@
    "valeur": 12,
    "unite": "semaines",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1445,7 +1445,7 @@
    "valeur": 0.25,
    "unite": "par annulation retenue",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0222"
@@ -1455,7 +1455,7 @@
    "valeur": 24,
    "unite": "heures",
    "source": "S-0305",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1465,7 +1465,7 @@
    "valeur": 1,
    "unite": "part du prix du voyage",
    "source": "S-0305",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1475,7 +1475,7 @@
    "valeur": 0.3,
    "unite": "part du prix",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0242"
@@ -1485,7 +1485,7 @@
    "valeur": 1,
    "unite": "jour de la semaine, 0 = lundi",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0215"
@@ -1500,7 +1500,7 @@
    },
    "unite": "part du volume de billons",
    "source": "S-0163",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1510,7 +1510,7 @@
    "valeur": 0.95,
    "unite": "part des sciages étiquetés",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1520,7 +1520,7 @@
    "valeur": 1,
    "unite": "€/m3",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1530,7 +1530,7 @@
    "valeur": 0.5,
    "unite": "part du prix du lot",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1543,7 +1543,7 @@
    ],
    "unite": "semaines, tirage uniforme",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1556,7 +1556,7 @@
    },
    "unite": "part du volume non scié hors écorce",
    "source": "S-0306",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1572,7 +1572,7 @@
    },
    "unite": "€/t départ scierie, 2015",
    "source": "S-0307",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1582,7 +1582,7 @@
    "valeur": 250,
    "unite": "m3 par cellule",
    "source": "S-0311",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1595,7 +1595,7 @@
    },
    "unite": "jours",
    "source": "S-0311",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1605,7 +1605,7 @@
    "valeur": 0.25,
    "unite": "t par m3",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1615,7 +1615,7 @@
    "valeur": 15,
    "unite": "€/m3 sans chaudière à connexes",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1630,7 +1630,7 @@
    },
    "unite": "semaines",
    "source": "S-0187",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1640,7 +1640,7 @@
    "valeur": 5000,
    "unite": "€ par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1653,7 +1653,7 @@
    },
    "unite": "kW cumulés",
    "source": "S-0185",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1667,7 +1667,7 @@
    },
    "unite": "mois",
    "source": "S-0308",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1677,7 +1677,7 @@
    "valeur": 0.25,
    "unite": "probabilité",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1690,7 +1690,7 @@
    },
    "unite": "kW",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1700,7 +1700,7 @@
    "valeur": 0.7,
    "unite": "part des commandes prévisionnelles",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1710,7 +1710,7 @@
    "valeur": 0.1,
    "unite": "part de la valeur de la commande",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1720,7 +1720,7 @@
    "valeur": 0.1,
    "unite": "part du prix du marché",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1735,7 +1735,7 @@
    },
    "unite": "part du volume par longueur en m (provisoire, D-0011)",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0243"
@@ -1745,7 +1745,7 @@
    "valeur": 0.5,
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0208"
@@ -1755,7 +1755,7 @@
    "valeur": 2,
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0208"
@@ -1765,7 +1765,7 @@
    "valeur": 365,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0207"
@@ -1775,7 +1775,7 @@
    "valeur": 0.5,
    "unite": "écart relatif à l'indice précédent",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -1785,7 +1785,7 @@
    "valeur": 0.05,
    "unite": "part du prix de la forêt",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0224"
@@ -1795,7 +1795,7 @@
    "valeur": 10,
    "unite": "conteneurs de 40 pieds",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0220"
@@ -1805,7 +1805,7 @@
    "valeur": 30,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0220"
@@ -1815,7 +1815,7 @@
    "valeur": 2,
    "unite": "départs",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0221"
@@ -1825,7 +1825,7 @@
    "valeur": 0.6,
    "unite": "part du volume du conteneur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0220"
@@ -1835,7 +1835,7 @@
    "valeur": 6,
    "unite": "mois",
    "source": "S-0152",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0144"
@@ -1848,7 +1848,7 @@
    },
    "unite": "€/ha, 2024",
    "source": "S-0160",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0176"
@@ -1863,7 +1863,7 @@
    },
    "unite": "part de la surface privée",
    "source": "S-0081",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0080"
@@ -1885,7 +1885,7 @@
    },
    "unite": "€/m3, 2025",
    "source": "S-0151",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0244"
@@ -1893,33 +1893,33 @@
   {
    "nom": "prix_reference_sciages",
    "valeur": {
-    "sapin_epicea_choix_2": 239,
-    "sapin_epicea_choix_4": 163,
-    "pin_maritime_choix_1": 265,
-    "pin_maritime_choix_2": 289,
-    "douglas_choix_1": 362,
-    "douglas_choix_2": 314,
-    "chene_plots_qba": 1716,
-    "chene_plateaux_qs2": 799,
-    "hetre_plots": 375,
-    "peuplier_choix_1": 345
+    "sapin_epicea_choix_2": 262,
+    "sapin_epicea_choix_4": 177,
+    "pin_maritime_choix_1": 311,
+    "pin_maritime_choix_2": 303,
+    "douglas_choix_1": 404,
+    "douglas_choix_2": 343,
+    "chene_plots_qba": 1683,
+    "chene_plateaux_qs2": 824,
+    "hetre_plots": 374,
+    "peuplier_choix_1": 336
    },
-   "unite": "€/m3, 2025-T3",
+   "unite": "€/m3, 2025-T3 (corrigé le 2026-12-25 par D-0328 : les anciennes valeurs étaient celles de 2024-T3)",
    "source": "S-0153",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
-   "decision": "D-0244"
+   "decision": "D-0244, D-0328"
   },
   {
    "nom": "prix_reference_chutes_scierie",
-   "valeur": 28.1,
-   "unite": "€/t, 2025-T3",
+   "valeur": 37,
+   "unite": "€/t, 2025-T3 (corrigé le 2026-12-25 par D-0328 : 28,1 était la valeur de 2024-T3)",
    "source": "S-0153",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
-   "decision": "D-0244"
+   "decision": "D-0244, D-0328"
   },
   {
    "nom": "cout_certification_gestion",
@@ -1929,7 +1929,7 @@
    },
    "unite": "€",
    "source": "S-0312",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -1939,7 +1939,7 @@
    "valeur": 0.2,
    "unite": "part des forêts privées des bots",
    "source": "S-0313",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -1949,7 +1949,7 @@
    "valeur": 0.05,
    "unite": "par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -1959,7 +1959,7 @@
    "valeur": 1500,
    "unite": "€ par an, en plus du barème PEFC",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -1975,7 +1975,7 @@
    },
    "unite": "part de la demande",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244, D-0292"
@@ -1985,7 +1985,7 @@
    "valeur": 0.5,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -1995,7 +1995,7 @@
    "valeur": 0.3,
    "unite": "indice de 0 à 1",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2005,7 +2005,7 @@
    "valeur": 0.05,
    "unite": "par mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2018,7 +2018,7 @@
    ],
    "unite": "mois, tirage uniforme",
    "source": "S-0205",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2028,7 +2028,7 @@
    "valeur": 3,
    "unite": "par région",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2038,7 +2038,7 @@
    "valeur": 3,
    "unite": "mois de charges",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2048,7 +2048,7 @@
    "valeur": 300,
    "unite": "km",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2058,7 +2058,7 @@
    "valeur": 1000,
    "unite": "€ par conteneur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0244"
@@ -2068,7 +2068,7 @@
    "valeur": 0.0384,
    "unite": "par an",
    "source": "S-0207",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0246"
@@ -2078,7 +2078,7 @@
    "valeur": 5,
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0065"
@@ -2088,7 +2088,7 @@
    "valeur": 6,
    "unite": "mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0065"
@@ -2098,7 +2098,7 @@
    "valeur": 0.5,
    "unite": "part de la valeur comptable",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0234"
@@ -2108,7 +2108,7 @@
    "valeur": 2,
    "unite": "ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2118,7 +2118,7 @@
    "valeur": 20,
    "unite": "ha",
    "source": "S-0250",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0246"
@@ -2128,7 +2128,7 @@
    "valeur": 1,
    "unite": "ha",
    "source": "S-0101",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0189"
@@ -2138,7 +2138,7 @@
    "valeur": 1200,
    "unite": "€/ha",
    "source": "S-0233",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0189"
@@ -2148,7 +2148,7 @@
    "valeur": 200000,
    "unite": "€",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2161,7 +2161,7 @@
    },
    "unite": "part du prix",
    "source": "S-0315",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2171,7 +2171,7 @@
    "valeur": 10,
    "unite": "€/ha par an, impôt et taxe foncière",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2185,7 +2185,7 @@
    },
    "unite": "années après plantation",
    "source": "S-0199",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0246"
@@ -2206,7 +2206,7 @@
    },
    "unite": "€/ha par an selon le capital garanti en €/ha",
    "source": "S-0206",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0246"
@@ -2216,7 +2216,7 @@
    "valeur": 0.4,
    "unite": "part des travaux",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2226,7 +2226,7 @@
    "valeur": 0.1,
    "unite": "points d'aide en plus",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2236,7 +2236,7 @@
    "valeur": 0.08,
    "unite": "part des ventes",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2249,7 +2249,7 @@
    },
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2268,7 +2268,7 @@
    },
    "unite": "part du prix d'achat par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246, D-0258"
@@ -2278,7 +2278,7 @@
    "valeur": 0.6,
    "unite": "part de la valeur des actifs",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2292,7 +2292,7 @@
    },
    "unite": "marche aléatoire",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2308,7 +2308,7 @@
    ],
    "unite": "ordre",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246, D-0326"
@@ -2318,7 +2318,7 @@
    "valeur": 0.7,
    "unite": "part de la valeur comptable",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2328,7 +2328,7 @@
    "valeur": 0.1,
    "unite": "part du crédit initial, sans dette",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2338,7 +2338,7 @@
    "valeur": 0.5,
    "unite": "part du crédit initial",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2348,7 +2348,7 @@
    "valeur": 3,
    "unite": "relances",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2361,7 +2361,7 @@
    },
    "unite": "par chantier",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2374,7 +2374,7 @@
    },
    "unite": "sur la part orniérée",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2384,7 +2384,7 @@
    "valeur": 5,
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2394,7 +2394,7 @@
    "valeur": 7,
    "unite": "années de jeu",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0246"
@@ -2413,7 +2413,7 @@
    },
    "unite": "€/m3, tirage uniforme",
    "source": "S-0156",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2423,7 +2423,7 @@
    "valeur": 4,
    "unite": "€/m3",
    "source": "S-0157",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2436,7 +2436,7 @@
    },
    "unite": "écart-type relatif",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2455,7 +2455,7 @@
    },
    "unite": "cm par m, sur écorce",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0247"
@@ -2474,7 +2474,7 @@
    },
    "unite": "mm à 1,30 m, épaisseur simple",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2484,7 +2484,7 @@
    "valeur": 0.5,
    "unite": "part de la capacité qui reste",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2499,7 +2499,7 @@
    },
    "unite": "m3 par équipe et par mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247, D-0258 (cheval)"
@@ -2509,7 +2509,7 @@
    "valeur": 2700,
    "unite": "€ par mois, charges comprises",
    "source": "S-0317",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2519,7 +2519,7 @@
    "valeur": 0.3,
    "unite": "chance par mois de pourvoir un poste",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2529,7 +2529,7 @@
    "valeur": 2,
    "unite": "mois de travail en file",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2539,7 +2539,7 @@
    "valeur": 14,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2554,7 +2554,7 @@
    },
    "unite": "rapport au prix de Q2, au départ",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2567,7 +2567,7 @@
    },
    "unite": "chance d'une classe d'écart",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2580,7 +2580,7 @@
    },
    "unite": "élagage : gain d'une classe",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2606,7 +2606,7 @@
    },
    "unite": "€ par mètre linéaire",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2616,7 +2616,7 @@
    "valeur": 0.02,
    "unite": "part du coût par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0247"
@@ -2629,7 +2629,7 @@
    },
    "unite": "€/ha parcouru",
    "source": "S-0231",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0248"
@@ -2639,7 +2639,7 @@
    "valeur": 150,
    "unite": "€/m²",
    "source": "S-0234",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0248"
@@ -2649,7 +2649,7 @@
    "valeur": 5,
    "unite": "années",
    "source": "S-0233",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0248"
@@ -2659,7 +2659,7 @@
    "valeur": 4,
    "unite": "mois au plus, silence vaut accord",
    "source": "S-0180",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "calé",
    "portee": "global",
    "decision": "D-0248"
@@ -2669,7 +2669,7 @@
    "valeur": 4,
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0154"
@@ -2683,7 +2683,7 @@
    },
    "unite": "part du volume, avant essence et sol",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2696,7 +2696,7 @@
    },
    "unite": "m",
    "source": "S-0296",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2712,7 +2712,7 @@
    },
    "unite": "part des départs, avant calage B5",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2725,7 +2725,7 @@
    },
    "unite": "€/m²",
    "source": "S-0318",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2735,7 +2735,7 @@
    "valeur": 15,
    "unite": "années",
    "source": "S-0319",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2748,7 +2748,7 @@
    },
    "unite": "€",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2758,7 +2758,7 @@
    "valeur": 6,
    "unite": "mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2773,7 +2773,7 @@
    },
    "unite": "par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2783,7 +2783,7 @@
    "valeur": 0.1,
    "unite": "part des demandes d'autorisation de coupe",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2793,7 +2793,7 @@
    "valeur": 20,
    "unite": "€/ha par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0248"
@@ -2803,7 +2803,7 @@
    "valeur": 0.5,
    "unite": "ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2813,7 +2813,7 @@
    "valeur": 60,
    "unite": "ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2827,7 +2827,7 @@
    },
    "unite": "part du volume",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0021"
@@ -2842,7 +2842,7 @@
    },
    "unite": "part du volume restant qui gagne une classe",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2852,7 +2852,7 @@
    "valeur": 1,
    "unite": "cartes",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2862,7 +2862,7 @@
    "valeur": 12,
    "unite": "cartes",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2876,7 +2876,7 @@
    },
    "unite": "part des tirages",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2889,7 +2889,7 @@
    },
    "unite": "part des joueurs",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2899,7 +2899,7 @@
    "valeur": 15,
    "unite": "minutes",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2909,7 +2909,7 @@
    "valeur": 10,
    "unite": "retours par joueur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2919,7 +2919,7 @@
    "valeur": 6,
    "unite": "mois",
    "source": "S-0273",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2929,7 +2929,7 @@
    "valeur": 12,
    "unite": "mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2939,7 +2939,7 @@
    "valeur": 300,
    "unite": "Ko",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0249"
@@ -2949,7 +2949,7 @@
    "valeur": 30,
    "unite": "jours, prolongée à chaque visite",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0250"
@@ -2959,7 +2959,7 @@
    "valeur": 5,
    "unite": "demandes par adresse",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0250"
@@ -2969,7 +2969,7 @@
    "valeur": 60,
    "unite": "minutes",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0250"
@@ -2979,7 +2979,7 @@
    "valeur": 7,
    "unite": "jours après confirmation",
    "source": "S-0323",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0250"
@@ -2989,7 +2989,7 @@
    "valeur": 0.7,
    "unite": "part du peuplement brûlé",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -2999,7 +2999,7 @@
    "valeur": 0.5,
    "unite": "multiplicateur",
    "source": "S-0216",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0239"
@@ -3023,7 +3023,7 @@
    },
    "unite": "€",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0257, D-0258"
@@ -3033,7 +3033,7 @@
    "valeur": 15,
    "unite": "€ par m3 de capacité",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0257"
@@ -3064,7 +3064,7 @@
    },
    "unite": "nombre par équipe",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0258"
@@ -3074,7 +3074,7 @@
    "valeur": 3000,
    "unite": "€ par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0258"
@@ -3088,7 +3088,7 @@
    },
    "unite": "part du prix d'achat",
    "source": "S-0331",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0258"
@@ -3098,7 +3098,7 @@
    "valeur": 0.67,
    "unite": "part du tarif transporteur (voyage et km)",
    "source": "S-0333",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0259"
@@ -3108,7 +3108,7 @@
    "valeur": 10,
    "unite": "années de jeu",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0269"
@@ -3125,7 +3125,7 @@
    ],
    "unite": "identifiants",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0278, D-0279"
@@ -3135,7 +3135,7 @@
    "valeur": 100000,
    "unite": "ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0280"
@@ -3152,7 +3152,7 @@
    },
    "unite": "part du territoire",
    "source": "S-0339",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0280"
@@ -3193,7 +3193,7 @@
    },
    "unite": "part du territoire",
    "source": "S-0339",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0280"
@@ -3210,7 +3210,7 @@
    },
    "unite": "nombre",
    "source": "S-0340",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0280"
@@ -3227,7 +3227,7 @@
    },
    "unite": "m3 de sciages par an (2023)",
    "source": "S-0340",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0280"
@@ -3268,7 +3268,7 @@
    },
    "unite": "part du bassin",
    "source": "à dire d'expert",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0281"
@@ -3283,7 +3283,7 @@
    },
    "unite": "part du territoire ni forestier ni agricole",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0281, D-0283"
@@ -3300,7 +3300,7 @@
    },
    "unite": "nombre",
    "source": "S-0340",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0281"
@@ -3317,7 +3317,7 @@
    },
    "unite": "m3 ronds par an",
    "source": "S-0340",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0281"
@@ -3330,7 +3330,7 @@
    },
    "unite": "nombre",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0281"
@@ -3344,7 +3344,7 @@
    },
    "unite": "part de la forêt",
    "source": "S-0249",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0197, D-0279"
@@ -3385,7 +3385,7 @@
    },
    "unite": "m/ha",
    "source": "à dire d'expert",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0197, D-0283"
@@ -3395,7 +3395,7 @@
    "valeur": 25000,
    "unite": "ha de territoire par ville",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0283"
@@ -3408,7 +3408,7 @@
    ],
    "unite": "ha",
    "source": "S-0243",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0197"
@@ -3428,7 +3428,7 @@
    },
    "unite": "voir clés",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0219"
@@ -3438,7 +3438,7 @@
    "valeur": 20,
    "unite": "graines",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0219"
@@ -3448,7 +3448,7 @@
    "valeur": 35,
    "unite": "cm (PROF2)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0284"
@@ -3458,7 +3458,7 @@
    "valeur": 50,
    "unite": "cm (PGLEY ou PPSEUDO)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0284"
@@ -3481,7 +3481,7 @@
    },
    "unite": "points par borne basse de classe",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0284"
@@ -3508,7 +3508,7 @@
    },
    "unite": "points",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0284"
@@ -3526,7 +3526,7 @@
    },
    "unite": "exposant de l'indice de fertilité",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0284, D-0285"
@@ -3536,7 +3536,7 @@
    "valeur": 1.62,
    "unite": "exposant de l'indice de fertilité",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3571,7 +3571,7 @@
    },
    "unite": "écart-type",
    "source": "S-0007",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3590,7 +3590,7 @@
    },
    "unite": "écart-type propre à l'essence",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3600,7 +3600,7 @@
    "valeur": 0.1,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3610,7 +3610,7 @@
    "valeur": 4,
    "unite": "semaines de jeu",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3620,7 +3620,7 @@
    "valeur": 0.3,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3630,7 +3630,7 @@
    "valeur": 0.2,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3640,7 +3640,7 @@
    "valeur": 0.1,
    "unite": "part de la valeur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3652,7 +3652,7 @@
    },
    "unite": "jours de consommation",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3662,7 +3662,7 @@
    "valeur": 0,
    "unite": "€/t",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3672,7 +3672,7 @@
    "valeur": 0.05,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3682,7 +3682,7 @@
    "valeur": 0.05,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3692,7 +3692,7 @@
    "valeur": 8,
    "unite": "semaines",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3702,7 +3702,7 @@
    "valeur": 4.18,
    "unite": "nombre moyen",
    "source": "S-0174",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3712,7 +3712,7 @@
    "valeur": 0.3,
    "unite": "probabilité",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3722,7 +3722,7 @@
    "valeur": 3,
    "unite": "nombre",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3732,7 +3732,7 @@
    "valeur": 3,
    "unite": "tours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3742,7 +3742,7 @@
    "valeur": 2,
    "unite": "nombre",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0144, D-0285"
@@ -3752,7 +3752,7 @@
    "valeur": 7,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3762,7 +3762,7 @@
    "valeur": 0.333,
    "unite": "part des achats",
    "source": "S-0172",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3772,7 +3772,7 @@
    "valeur": 0.03,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3787,7 +3787,7 @@
    },
    "unite": "part qui coupe en 5 ans",
    "source": "S-0081",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3803,7 +3803,7 @@
    },
    "unite": "neutres avant calage B3",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3813,7 +3813,7 @@
    "valeur": 0.2,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3823,7 +3823,7 @@
    "valeur": 0.15,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3833,7 +3833,7 @@
    "valeur": 3,
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3843,7 +3843,7 @@
    "valeur": 8,
    "unite": "semaines",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3853,7 +3853,7 @@
    "valeur": 0.02,
    "unite": "part par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3868,7 +3868,7 @@
    },
    "unite": "par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3878,7 +3878,7 @@
    "valeur": 30,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3888,7 +3888,7 @@
    "valeur": 0.25,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3901,7 +3901,7 @@
    },
    "unite": "part diffusée en un délai",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3914,7 +3914,7 @@
    },
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3924,7 +3924,7 @@
    "valeur": 0.2,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3934,7 +3934,7 @@
    "valeur": 0.03,
    "unite": "par an",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3944,7 +3944,7 @@
    "valeur": 0.5,
    "unite": "multiplicateur de départ",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0224, D-0285"
@@ -3954,7 +3954,7 @@
    "valeur": 2,
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0224, D-0285"
@@ -3964,7 +3964,7 @@
    "valeur": 0.02,
    "unite": "par an",
    "source": "S-0288",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0224, D-0285"
@@ -3974,7 +3974,7 @@
    "valeur": 30,
    "unite": "jours de consommation (parc plein, reste en bord de route ; dépôts vides)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3984,7 +3984,7 @@
    "valeur": 6,
    "unite": "mois de charges",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -3994,7 +3994,7 @@
    "valeur": 1,
    "unite": "nombre",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285"
@@ -4008,7 +4008,7 @@
    },
    "unite": "€ par m3 scié",
    "source": "S-0343",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0101, D-0288"
@@ -4037,7 +4037,7 @@
    },
    "unite": "cm, diamètre moyen pondéré par le volume",
    "source": "S-0344",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4047,7 +4047,7 @@
    "valeur": 30,
    "unite": "années",
    "source": "S-0344",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4062,7 +4062,7 @@
    },
    "unite": "€ par ha (feuillus : régénération naturelle)",
    "source": "S-0346",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0066, D-0288"
@@ -4076,7 +4076,7 @@
    },
    "unite": "part des unités coupées en 5 ans",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4092,7 +4092,7 @@
    },
    "unite": "part des lots",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0142, D-0288"
@@ -4109,7 +4109,7 @@
    },
    "unite": "mois, jour (0 = lundi), jours avant",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0144, D-0288"
@@ -4306,7 +4306,7 @@
    },
    "unite": "clés des tables par essence",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4319,27 +4319,27 @@
    },
    "unite": "cm",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
   },
   {
    "nom": "prix_bois_industrie_t",
-   "valeur": 41.7,
-   "unite": "€ par tonne bord de route",
+   "valeur": 48.7,
+   "unite": "€ par tonne bord de route, 2025-T3 (corrigé le 2026-12-25 par D-0328 : 41,7 était la valeur de 2024-T3)",
    "source": "S-0345",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
-   "decision": "D-0288"
+   "decision": "D-0288, D-0328"
   },
   {
    "nom": "marge_equipes_etf",
    "valeur": 0.2,
    "unite": "part au-dessus de la récolte de référence",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4349,7 +4349,7 @@
    "valeur": 30,
    "unite": "% de pente",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4364,7 +4364,7 @@
    },
    "unite": "niveau de desserte",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0288"
@@ -4374,7 +4374,7 @@
    "valeur": "bourgogne_franche_comte",
    "unite": "identifiant de région",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0286, D-0288"
@@ -4391,7 +4391,7 @@
    },
    "unite": "part de la récolte",
    "source": "S-0340",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0285, D-0288"
@@ -4401,7 +4401,7 @@
    "valeur": 9,
    "unite": "heures de conduite par jour",
    "source": "S-0196",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4411,7 +4411,7 @@
    "valeur": 50,
    "unite": "km/h",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4421,7 +4421,7 @@
    "valeur": 1.5,
    "unite": "heures par voyage",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4436,7 +4436,7 @@
    },
    "unite": "rapport au prix de Q2 ; ecarts_prix_qualite vaut pour les feuillus",
    "source": "à dire d'expert",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4446,7 +4446,7 @@
    "valeur": 2,
    "unite": "mois d'achats de bois, en plus de l'emprunt",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4456,7 +4456,7 @@
    "valeur": 0.5,
    "unite": "part du prix d'abattage-débardage",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4469,7 +4469,7 @@
    },
    "unite": "demande = production de départ du bassin × cycle",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4479,7 +4479,7 @@
    "valeur": 0.2,
    "unite": "volume mis en vente = récolte de référence × (1 + marge)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4489,7 +4489,7 @@
    "valeur": 3,
    "unite": "séances sans vente",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4499,7 +4499,7 @@
    "valeur": 12,
    "unite": "mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4509,7 +4509,7 @@
    "valeur": 1.5,
    "unite": "multiplicateur de la chance d'arrêt du feu (plafond 1)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241, D-0289"
@@ -4519,7 +4519,7 @@
    "valeur": 0.7,
    "unite": "probabilité",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4534,7 +4534,7 @@
    },
    "unite": "essence ou occupation de rattachement",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289"
@@ -4544,7 +4544,7 @@
    "valeur": 0.1,
    "unite": "capacité = part non sciable de la récolte de référence / nombre d'acheteurs × (1 + marge)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4557,7 +4557,7 @@
    },
    "unite": "multiplicateur de la demande d'énergie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4567,7 +4567,7 @@
    "valeur": 1.25,
    "unite": "multiplicateur du prix extérieur du chêne",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4577,7 +4577,7 @@
    "valeur": 1000,
    "unite": "€/ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4587,7 +4587,7 @@
    "valeur": 1,
    "unite": "années jouées par les bots seuls avant le joueur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4597,7 +4597,7 @@
    "valeur": 6,
    "unite": "mois de charges",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4607,7 +4607,7 @@
    "valeur": 0.02,
    "unite": "par an, propriétaires A1 et A2",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4624,7 +4624,7 @@
    },
    "unite": "part du chiffre d'affaires",
    "source": "S-0197",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4638,7 +4638,7 @@
    },
    "unite": "part du bénéfice ; € pour le plafond",
    "source": "S-0202",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4652,7 +4652,7 @@
    },
    "unite": "part des recettes ; € par ha",
    "source": "S-0116",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4665,7 +4665,7 @@
    ],
    "unite": "années, minimum et maximum",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4675,7 +4675,7 @@
    "valeur": 30,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4688,7 +4688,7 @@
    },
    "unite": "échéances",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4698,7 +4698,7 @@
    "valeur": 18,
    "unite": "mois après la vente sur pied",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0290"
@@ -4708,7 +4708,7 @@
    "valeur": 0.5,
    "unite": "part de la destruction évitée par une préparation complète",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241, D-0290"
@@ -4718,7 +4718,7 @@
    "valeur": 1.3,
    "unite": "multiplicateur des dégâts de tempête",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0291"
@@ -4728,7 +4728,7 @@
    "valeur": 5,
    "unite": "m3/ha de chablis non sortis dans le massif",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0291"
@@ -4738,7 +4738,7 @@
    "valeur": -1,
    "unite": "effet année de la région, en écarts-types",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0291"
@@ -4748,7 +4748,7 @@
    "valeur": 600,
    "unite": "€/ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4758,7 +4758,7 @@
    "valeur": 5,
    "unite": "années de retard de la régénération",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4768,7 +4768,7 @@
    "valeur": 1,
    "unite": "€ par m3 marqué",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4778,7 +4778,7 @@
    "valeur": 3,
    "unite": "années de retard sur une plantation",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4788,7 +4788,7 @@
    "valeur": 0.1,
    "unite": "part des ventes de forêts de moins de 4 ha",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4798,7 +4798,7 @@
    "valeur": 0.1,
    "unite": "sur une échelle de 0 à 1",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4808,7 +4808,7 @@
    "valeur": 0.1,
    "unite": "part de la valeur restant à livrer",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4818,7 +4818,7 @@
    "valeur": 500,
    "unite": "€ par avenant",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4828,7 +4828,7 @@
    "valeur": 0.2,
    "unite": "part du prix",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4838,7 +4838,7 @@
    "valeur": 75,
    "unite": "cm, centre compté pour la classe 70 et plus",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0292"
@@ -4848,7 +4848,7 @@
    "valeur": 3,
    "unite": "mois d'échéances réservés sur la trésorerie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4858,7 +4858,7 @@
    "valeur": 0.12,
    "unite": "part du prix du chantier (gazole, assurance, transferts)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0289, D-0293"
@@ -4872,7 +4872,7 @@
    },
    "unite": "parts",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4888,7 +4888,7 @@
    },
    "unite": "rattachement des produits",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4898,7 +4898,7 @@
    "valeur": 1.1,
    "unite": "multiplicateur de l'indice courant",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4921,7 +4921,7 @@
    },
    "unite": "poids relatif par mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0291, D-0293"
@@ -4939,7 +4939,7 @@
    },
    "unite": "multiplicateur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4956,7 +4956,7 @@
    },
    "unite": "part de la forêt touchée par an (chance de base)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4966,7 +4966,7 @@
    "valeur": 0.1,
    "unite": "part du prix de vente",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4976,7 +4976,7 @@
    "valeur": 6,
    "unite": "mois, une seule fois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0293"
@@ -4986,7 +4986,7 @@
    "valeur": 1000,
    "unite": "m3 par lot ; une coupe plus grosse se vend en plusieurs lots la même année",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0295"
@@ -5000,7 +5000,7 @@
    },
    "unite": "ha de forêt par îlot bordé de chemins",
    "source": "S-0242",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0188, D-0219, D-0296"
@@ -5010,7 +5010,7 @@
    "valeur": 0.76,
    "unite": "km de cours d'eau par km2",
    "source": "S-0347",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0296"
@@ -5020,7 +5020,7 @@
    "valeur": 0.2,
    "unite": "écart relatif admis au banc B5, bassin entier",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0296"
@@ -5030,7 +5030,7 @@
    "valeur": 1,
    "unite": "mois de travail en file sous lesquels les renforts repartent",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0297"
@@ -5040,7 +5040,7 @@
    "valeur": 4,
    "unite": "semaines de consommation de la scierie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0299"
@@ -5050,7 +5050,7 @@
    "valeur": 11,
    "unite": "mois (1 = janvier)",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0299"
@@ -5060,7 +5060,7 @@
    "valeur": 1,
    "unite": "équipes de débardage par câble au plus, par bassin",
    "source": "S-0348",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0300"
@@ -5074,7 +5074,7 @@
    ],
    "unite": "régions dont le bassin peut avoir une équipe au câble",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0300"
@@ -5088,7 +5088,7 @@
    },
    "unite": "m d'altitude au-dessus desquels il n'y a plus de forêt",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0301"
@@ -5098,7 +5098,7 @@
    "valeur": 400,
    "unite": "€ par expertise",
    "source": "S-0351",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0302"
@@ -5108,7 +5108,7 @@
    "valeur": 40,
    "unite": "€ par ha, première expertise",
    "source": "S-0351",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0302"
@@ -5118,7 +5118,7 @@
    "valeur": 15,
    "unite": "€ par ha, mise à jour",
    "source": "S-0351",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0302"
@@ -5128,7 +5128,7 @@
    "valeur": 15,
    "unite": "jours",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0302"
@@ -5144,7 +5144,7 @@
    ],
    "unite": "ans",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0302"
@@ -5154,7 +5154,7 @@
    "valeur": 1.5,
    "unite": "multiplie l'erreur d'estimation d'une expertise",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0304"
@@ -5164,7 +5164,7 @@
    "valeur": 12,
    "unite": "mois",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0304"
@@ -5174,7 +5174,7 @@
    "valeur": 0.1,
    "unite": "baisse du prix demandé par séance sans acheteur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0307"
@@ -5184,7 +5184,7 @@
    "valeur": 0.7,
    "unite": "part de l'estimation",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0308"
@@ -5194,7 +5194,7 @@
    "valeur": 1,
    "unite": "t de CO2 par m3 de volume sur pied",
    "source": "S-0352",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0309"
@@ -5216,7 +5216,7 @@
    },
    "unite": "cm sous écorce, au fin bout de la bille",
    "source": "à dire d'expert",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0310"
@@ -5229,7 +5229,7 @@
    ],
    "unite": "cm fin bout sous écorce, billons résineux bien droits fraisés (après janvier)",
    "source": "à dire d'expert",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0310"
@@ -5253,7 +5253,7 @@
    },
    "unite": "une fiche par prêteur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0311"
@@ -5263,7 +5263,7 @@
    "valeur": "sans_avantage",
    "unite": "sans_avantage (D-0106) ou avec_credits",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0312"
@@ -5280,7 +5280,7 @@
    },
    "unite": "€ TTC, à régler avant l'ouverture",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0312"
@@ -5290,7 +5290,7 @@
    "valeur": null,
    "unite": "adresse de la page de soutien, à fournir par le fondateur",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0312"
@@ -5303,7 +5303,7 @@
    ],
    "unite": "€/ha, 5e et 95e centiles SAFER 2019 ×1,16 ; 90 % des ventes du bassin dedans (banc B6)",
    "source": "S-0359",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0313"
@@ -5313,7 +5313,7 @@
    "valeur": 0.5,
    "unite": "baisse relative de la demande pour une hausse relative du prix",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0313"
@@ -5323,7 +5323,7 @@
    "valeur": 0.5,
    "unite": "hausse relative du volume mis en vente pour une hausse relative du prix sur pied",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0313"
@@ -5333,7 +5333,7 @@
    "valeur": 2,
    "unite": "mois d'achats de bois prêtés en trésorerie à tout acheteur de scierie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0314"
@@ -5343,7 +5343,7 @@
    "valeur": 12,
    "unite": "mois de remboursement du crédit de trésorerie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0314"
@@ -5380,7 +5380,7 @@
    },
    "unite": "années au premier jour : liste de [part, âge min, âge max], tirage uniforme",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0315"
@@ -5390,7 +5390,7 @@
    "valeur": 1,
    "unite": "hausse maximale de l'entretien des vieilles lignes, en part de l'entretien normal",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0315"
@@ -5400,7 +5400,7 @@
    "valeur": 4,
    "unite": "semaines d'enchères d'une scierie saisie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0315"
@@ -5410,7 +5410,7 @@
    "valeur": 0.01,
    "unite": "baisse de cadence par an au-delà de la durée d'amortissement",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0316"
@@ -5420,7 +5420,7 @@
    "valeur": 0.3,
    "unite": "baisse de cadence maximale d'une vieille ligne",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0316"
@@ -5434,7 +5434,7 @@
    },
    "unite": "probabilité annuelle qu'un dirigeant de scierie bot parte sans repreneur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0316"
@@ -5447,7 +5447,7 @@
    ],
    "unite": "part du parc de scieries fermée par an (banc B6, alerte)",
    "source": "S-0387",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0316"
@@ -5457,7 +5457,7 @@
    "valeur": 3,
    "unite": "années de marge moyennées pour juger la fin de vie d'une ligne",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0317"
@@ -5467,7 +5467,7 @@
    "valeur": 1.3,
    "unite": "prix des sciages importés en part du prix de départ de la famille",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0317"
@@ -5477,7 +5477,7 @@
    "valeur": 0.25,
    "unite": "hausse maximale de cadence d'une scierie quand ses prix montent",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0317"
@@ -5491,7 +5491,7 @@
    },
    "unite": "parts du prix neuf d'une scierie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0317"
@@ -5501,7 +5501,7 @@
    "valeur": 5,
    "unite": "années de marge moyenne pour la valeur de rendement d'une scierie",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0317"
@@ -5538,7 +5538,7 @@
    },
    "unite": "années au premier jour : liste de [part, âge min, âge max], tirage uniforme ; jamais plus jeune que la ligne",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0320"
@@ -5548,7 +5548,7 @@
    "valeur": 1.2,
    "unite": "capacité de sciage du bassin au plus égale à la production réelle rapportée au bassin × cette valeur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0318"
@@ -5561,7 +5561,7 @@
    ],
    "unite": "capacité de sciage ÷ production réelle de sciages rapportée au bassin (banc B6, alerte)",
    "source": "S-0340",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0318"
@@ -5574,7 +5574,7 @@
    },
    "unite": "prix du débouché sur mesure local en part du prix courant",
    "source": "S-0390",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0319"
@@ -5584,7 +5584,7 @@
    "valeur": 0.04,
    "unite": "volume annuel du débouché sur mesure en part de la production réelle de sciages rapportée au bassin",
    "source": "S-0392",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0320"
@@ -5601,7 +5601,7 @@
    },
    "unite": "ha de forêt par région",
    "source": "S-0341",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0320"
@@ -5611,7 +5611,7 @@
    "valeur": 0.3,
    "unite": "part des salariés d'une petite ligne employés à la saison",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0319"
@@ -5625,7 +5625,7 @@
    },
    "unite": "€ de chiffre d'affaires par m3 scié (banc B6, affiché, non jugé)",
    "source": "S-0390",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0319"
@@ -5635,7 +5635,7 @@
    "valeur": 0.5,
    "unite": "part maximale de la capacité d'une scierie achetée en bois rond à l'extérieur",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0321"
@@ -5645,7 +5645,7 @@
    "valeur": 0.9,
    "unite": "prix de vente des sciages à l'extérieur en part du prix de départ, transport déduit",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0321"
@@ -5655,7 +5655,7 @@
    "valeur": 0.5,
    "unite": "écart relatif du tirage uniforme des marges passées d'une scierie de départ, autour de sa marge de départ",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0322"
@@ -5665,7 +5665,7 @@
    "valeur": 100,
    "unite": "km entre le bassin et la grande ligne bot extérieure",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0322"
@@ -5675,7 +5675,7 @@
    "valeur": 18,
    "unite": "mois de travaux pour installer une grande ligne",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0322"
@@ -5689,7 +5689,7 @@
    ],
    "unite": "parts payées à la commande, à mi-parcours et à la mise en service",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0322"
@@ -5699,7 +5699,7 @@
    "valeur": 3,
    "unite": "années pour passer de la valeur comptable à la valeur de rendement, à partir de la 3e année réelle",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0326"
@@ -5713,7 +5713,7 @@
    },
    "unite": "mois de salaire brut par année d'ancienneté",
    "source": "S-0403",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0326"
@@ -5723,7 +5723,7 @@
    "valeur": 1,
    "unite": "mois de salaire payés",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0326"
@@ -5733,7 +5733,7 @@
    "valeur": 4,
    "unite": "semaines à l'avance",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0326"
@@ -5748,7 +5748,7 @@
    },
    "unite": "années",
    "source": "S-0302",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0234"
@@ -5764,7 +5764,7 @@
    },
    "unite": "années",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0258"
@@ -5774,7 +5774,7 @@
    "valeur": 0.1,
    "unite": "part par an au-delà de la durée d'amortissement",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0241"
@@ -5784,7 +5784,7 @@
    "valeur": 0.5,
    "unite": "part de la valeur comptable",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0234"
@@ -5798,7 +5798,7 @@
    },
    "unite": "€ du jeu",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0237"
@@ -5808,7 +5808,7 @@
    "valeur": 1,
    "unite": "années de jeu par jour réel",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0112"
@@ -5818,7 +5818,7 @@
    "valeur": false,
    "unite": "booléen (UTC+1 fixe)",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0228"
@@ -5828,7 +5828,7 @@
    "valeur": 0,
    "unite": "années de jeu par jour réel (0 = pause)",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0149"
@@ -5838,7 +5838,7 @@
    "valeur": 10,
    "unite": "années de jeu par jour réel ; valeur technique à caler par mesure en mode test",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0148"
@@ -5848,7 +5848,7 @@
    "valeur": 15,
    "unite": "minutes réelles sans requête du joueur ; valeur technique",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0148"
@@ -5858,7 +5858,7 @@
    "valeur": 30,
    "unite": "jours de jeu entre deux photos de l'état ; valeur technique",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0138"
@@ -5868,7 +5868,7 @@
    "valeur": 0,
    "unite": "0 = lundi",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "scenario",
    "decision": "D-0183"
@@ -5878,7 +5878,7 @@
    "valeur": 1,
    "unite": "année",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "scenario",
    "decision": "D-0183"
@@ -5888,7 +5888,7 @@
    "valeur": 2,
    "unite": "heure (UTC+1 fixe)",
    "source": "provisoire",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0228"
@@ -5898,7 +5898,7 @@
    "valeur": 0.02,
    "unite": "part de la valeur nette par semaine",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0240"
@@ -5908,7 +5908,7 @@
    "valeur": 0.25,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0240"
@@ -5918,7 +5918,7 @@
    "valeur": 20,
    "unite": "parties",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0240"
@@ -5928,7 +5928,7 @@
    "valeur": 20,
    "unite": "parties",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0211"
@@ -5938,7 +5938,7 @@
    "valeur": 0.8,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0211"
@@ -5948,7 +5948,7 @@
    "valeur": 0.2,
    "unite": "part",
    "source": "sans source",
-   "version": "2026-12-25.2",
+   "version": "2026-12-25.3",
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0240"

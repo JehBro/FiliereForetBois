@@ -4,7 +4,6 @@
 // Le monde ne se construit qu'au premier besoin : la liste des modules se lit sans bassin.
 
 import type { Centimes } from '../argent/argent';
-import type { PaquetDeBassin } from '../bassin/format';
 import type { Volume } from '../foret/grandeurs';
 import type { BoisDuBassin, Consigne } from '../supply/consignes';
 import { creerCroissance, foretDeDepart } from '../foret/module-croissance';
@@ -28,7 +27,7 @@ import { creerVueDesBoisExposes } from './vue-de-l-absence';
 import { creerVueDuMarche } from './vue-du-marche';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
-import { creerMonde, JOUEUR, type Monde, type QualiteParEssence } from './monde';
+import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
@@ -42,11 +41,7 @@ import { creerStocks, degradationDuMonde, type EtatDesStocks } from './stocks-et
 
 export type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from './vue-des-parcelles';
 
-export interface BassinDeLaPartie {
-  paquet: PaquetDeBassin;
-  region: string;
-  qualites: QualiteParEssence;
-}
+export type { BassinDeLaPartie } from './monde';
 
 export interface BilanMatiere {
   stockInitial: Volume;
@@ -68,8 +63,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   let construit: Monde | undefined;
   const monde = (): Monde => {
     if (construit === undefined) {
-      const { paquet, region, qualites } = bassin();
-      construit = creerMonde(paquet, region, qualites, parametres);
+      construit = creerMonde(bassin(), parametres);
     }
     return construit;
   };
@@ -85,7 +79,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerConsignes(parametres),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
-    creerAleasDeLaPartie(parametres),
+    creerAleasDeLaPartie(monde, parametres),
     creerParcDesScieries(monde, parametres, refusDeScierie),
     creerScierieDuJoueur(monde, parametres, refusDeScierie),
     creerEquipesDuJoueur(monde, parametres, refusDEquipe),

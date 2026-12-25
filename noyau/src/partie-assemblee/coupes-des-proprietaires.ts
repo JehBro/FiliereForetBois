@@ -7,12 +7,13 @@
 import { depuisEuros } from '../argent/argent';
 import { volumeAuCableMisEnVente } from '../bots/chantiers-etf';
 import { probabiliteMensuelleDeBase } from '../bots/coupes';
+import { chablisAVendre } from '../foret/chablis';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { offreDeCoupesApresPrix } from '../marche/prix-des-produits';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { coupePossible, volumeDeLaCoupePossible } from './coupes';
+import { composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche } from './marche-du-bois';
 import { capaciteAnnuelleM3, type Monde } from './monde';
 import { creerMiseEnVente } from './mise-en-vente';
@@ -92,7 +93,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
 
   // partRestante : pour une coupe dont une partie des lots a déjà été vendue.
   function vendre(rang: number, partRestante: number, contexte: ContexteDePas): void {
-    const coupe = coupePossible(contexte.lire<EtatDeLaForet>('croissance').unites[rang], monde(), p);
+    const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
+    const coupe = chablisAVendre(unite).length > 0 ? COUPE_DES_CHABLIS : coupePossible(unite, monde(), p);
     if (coupe === null) return;
     const { id, archetype } = proprietes(contexte).de(rang);
     // Le joueur vend lui-même ses coupes ; la suite d'un lot retiré avant son achat s'arrête là.
@@ -113,16 +115,22 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     // Une forêt à vendre se garde en l'état jusqu'à la signature.
     const { annonces, promesses } = contexte.lire<EtatDesForets>('forets');
     const occupees = new Set([...lots, ...retires, ...annonces, ...promesses].map((l) => l.unite));
-    for (const proprietaire of bots(contexte)) {
-      for (const rang of unitesACouper(proprietaire, rythme, contexte)) {
-        if (occupees.has(rang)) continue;
-        if (monde().unites[rang].terrain === 'cable') {
-          const volume = volumeDeLaCoupePossible(unites[rang], monde(), p);
-          if (volume > resteDuCable()) continue;
-          auCable += volume;
-        }
-        vendre(rang, 1, contexte);
+    const vendreSiPossible = (rang: number, volumeDeLaCoupe: () => Volume) => {
+      if (occupees.has(rang)) return;
+      if (monde().unites[rang].terrain === 'cable') {
+        const volume = volumeDeLaCoupe();
+        if (volume > resteDuCable()) return;
+        auCable += volume;
       }
+      occupees.add(rang);
+      vendre(rang, 1, contexte);
+    };
+    // Un bois menacé presse son propriétaire (I-0061 B1) : il n'attend ni son plan ni un bon prix.
+    unites.forEach((unite, rang) => {
+      if (chablisAVendre(unite).length > 0 && vendable(rang)) vendreSiPossible(rang, () => volumeTotal(composerLesChablis(unite, monde())));
+    });
+    for (const proprietaire of bots(contexte)) {
+      for (const rang of unitesACouper(proprietaire, rythme, contexte)) vendreSiPossible(rang, () => volumeDeLaCoupePossible(unites[rang], monde(), p));
     }
     return auCable;
   }

@@ -570,7 +570,7 @@ export interface ModuleRecolte {
   // D-0288 P7, P9
   /** P7 : bois d'industrie et d'énergie sous 20 cm (résineux) ou 30 cm (feuillus), taillis et essences non sciées ; sinon sciage. */
   destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): 'sciage' | 'industrie_energie';
-  /** P7 : prix du bois d'industrie bord de route, € par tonne (41,7). */
+  /** P7 : prix du bois d'industrie bord de route, € par tonne (48,7). */
   prixBoisIndustrieParTonne(): number;
   /**
    * P9 corrigé par D-0301 : au-delà de 30 % de pente, exploitation mécanisée depuis une piste ou une route proche ;

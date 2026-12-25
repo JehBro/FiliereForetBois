@@ -30,13 +30,14 @@ export function creerExpertises(p: Parametres) {
     },
 
     visiter(unite: number, contexte: ContexteDePas): Expertise {
-      const { peuplement } = contexte.lire<EtatDeLaForet>('croissance').unites[unite];
+      const { peuplement, chablis } = contexte.lire<EtatDeLaForet>('croissance').unites[unite];
       // L'expert se trompe d'un même rapport sur toutes les classes (D-0205 G2).
       const rapport = versM3(volumeAnnonce(depuisM3(1), margeDUneExpertise(p), tirage(contexte)));
       return {
         jour: contexte.jourDeJeu,
         ageJours: peuplement.traitement === 'irregulier' ? null : peuplement.ageJours,
         volumeParClasse: peuplement.volumeParClasse.map((v) => Math.round(v * rapport)),
+        ...(chablis === undefined ? {} : { chablis: chablis.map((c) => ({ ...c, volumeParClasse: c.volumeParClasse.map((v) => Math.round(v * rapport)) })) }),
       };
     },
   };
@@ -44,11 +45,12 @@ export function creerExpertises(p: Parametres) {
 
 // L'unité telle que l'expertise la décrit : tout ce que le joueur calcule part d'elle, jamais
 // de l'état vrai. null sans expertise.
-export function uniteExpertisee(unite: UniteForestiere, { expertises }: Pick<EtatDesForets, 'expertises'>, rang: number): UniteForestiere | null {
+export function uniteExpertisee({ chablis: _aujourdhui, ...unite }: UniteForestiere, { expertises }: Pick<EtatDesForets, 'expertises'>, rang: number): UniteForestiere | null {
   const expertise = expertises[rang];
   if (expertise === undefined) return null;
   const { peuplement } = unite;
-  const { ageJours, volumeParClasse } = expertise;
-  if (peuplement.traitement === 'irregulier') return { ...unite, peuplement: { ...peuplement, volumeParClasse } };
-  return { ...unite, peuplement: { ...peuplement, volumeParClasse, ageJours: ageJours ?? peuplement.ageJours } };
+  const { ageJours, volumeParClasse, chablis } = expertise;
+  const releves = chablis === undefined ? {} : { chablis };
+  if (peuplement.traitement === 'irregulier') return { ...unite, ...releves, peuplement: { ...peuplement, volumeParClasse } };
+  return { ...unite, ...releves, peuplement: { ...peuplement, volumeParClasse, ageJours: ageJours ?? peuplement.ageJours } };
 }

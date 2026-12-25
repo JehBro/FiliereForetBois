@@ -2,7 +2,7 @@
 
 import type { Centimes } from '../argent/argent';
 import { a1AccepteLaSollicitation } from '../bots/coupes';
-import { limiteProprietaire, urgenceTresorerie } from '../bots/limites';
+import { limiteProprietaire, urgenceProprietaire, urgenceTresorerie } from '../bots/limites';
 import { espoir, repondre, type Position, type Reponse } from '../bots/moule';
 import { versM3 } from '../foret/grandeurs';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
@@ -20,11 +20,11 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   const estimationM3 = (lot: LotSurPied, indices: Record<string, Centimes>) => estimer(lot, indices, monde()) / versM3(volumeTotal(lot.composants));
 
   // D-0184 (B15) : un propriétaire dont la trésorerie passe sous le seuil d'alerte est
-  // pressé de vendre. Rien d'autre ne le presse encore : aucun aléa personnel n'est chiffré
-  // (k_besoin vaut 0, D-0285) et le bois sur pied ne se dégrade pas.
+  // pressé de vendre ; des arbres au sol ou morts, qui se dégradent, le pressent au maximum.
   function urgence(lot: LotSurPied, lire: VueDUnVendeur['lire']): number {
     const seuil = monde().chargesMensuelles[lot.vendeur] * nombre('plancher_tresorerie_bot_mois');
-    return seuil > 0 ? urgenceTresorerie(tresorerie({ lire }, monde(), lot.vendeur), seuil) : 0;
+    const besoinArgent = seuil > 0 ? urgenceTresorerie(tresorerie({ lire }, monde(), lot.vendeur), seuil) : 0;
+    return urgenceProprietaire({ besoinArgent, boisMenace: lot.chablis === true, degradation: 0 });
   }
 
   // Le joueur a fixé son prix d'avance : il n'en bouge pas.

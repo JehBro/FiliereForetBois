@@ -29,6 +29,8 @@ export interface CoupeEnVente<Date = number> {
   volumeM3: number;
   bois: { essence: string; aScierM3: number; industrieM3: number }[];
   foretPublique: boolean;
+  // Arbres déjà morts, par une tempête ou des scolytes : le jour des plus anciens. null : arbres vivants.
+  mortsLe: Date | null;
   // Ce qu'il faudra payer pour la couper et l'amener au bord de la route, puis à la scierie du joueur.
   exploitationM3Centimes: Centimes;
   transportM3Centimes: Centimes | null;
@@ -125,6 +127,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
         volumeM3: m3,
         bois: boisAnnonce(lot),
         foretPublique: estPublic(lot, monde()),
+        mortsLe: lot.chablis ? Math.min(...lot.composants.map((c) => c.mortLe!)) : null,
         exploitationM3Centimes: lot.exploitationM3,
         transportM3Centimes: distanceM === null ? null : transportM3(lot, distanceM),
         distanceKm: distanceM === null ? null : distanceM / METRES_PAR_KM,

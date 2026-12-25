@@ -150,6 +150,7 @@ export function phraseDeNegociation({ negociation }: VueDeParcelle): string | nu
 type CoupeProposee = VueDeParcelle['coupes'][number];
 
 const COUPES: Record<CoupeProposee['sorte'], { nom: string; effet: string }> = {
+  chablis: { nom: 'Arbres tombés ou morts', effet: 'Le bois au sol ou mort part. Les arbres vivants restent.' },
   entretien: { nom: 'Coupe d’entretien', effet: 'Une partie des arbres part, le reste continue de pousser.' },
   finale: { nom: 'Coupe finale', effet: 'Tous les arbres partent, puis la parcelle est replantée.' },
 };

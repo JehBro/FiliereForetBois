@@ -8,6 +8,7 @@ import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, nombreDeScieriesDuBas
 import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
+import type { HauteursMedianes } from '../foret/hauteur';
 import { depuisM3, type Volume } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
 import { distancesDepuis } from '../geographie/reseau';
@@ -68,6 +69,7 @@ export interface EssenceDuMonde {
 
 export interface Monde {
   region: string;
+  hauteurs: HauteursMedianes;
   valeurs: ValeursDeLaPartie;
   recolte: RegleDeRecolte;
   ventes: ReturnType<typeof creerCalendrierDesVentes>;
@@ -106,6 +108,14 @@ export interface Monde {
 // Une partie n'a qu'un joueur : le noyau ne connaît pas son compte.
 export const JOUEUR = 'joueur';
 
+// Le bassin préparé hors du jeu, avec ce que l'IGN mesure par essence et par type.
+export interface BassinDeLaPartie {
+  paquet: PaquetDeBassin;
+  region: string;
+  qualites: QualiteParEssence;
+  hauteurs: HauteursMedianes;
+}
+
 export type QualiteParEssence = Record<string, Record<ClasseQualite, number>>;
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
@@ -116,7 +126,7 @@ const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const KG_PAR_TONNE = 1000; // constante : unité de masse
 const LIGNE_DE_LA_TAILLE: Record<TailleDeScierie, TailleDeLigne> = { grande: 'grande_canter', moyenne: 'moyenne', petite: 'petite_ruban' };
 
-export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: QualiteParEssence, p: Parametres): Monde {
+export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: BassinDeLaPartie, p: Parametres): Monde {
   const valeurs = lireValeursDeLaPartie(p);
   const recolte = creerRecolte(p);
   const classesDeDiametre = lesClasses(p);
@@ -143,6 +153,7 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
 
   const monde: Monde = {
     region,
+    hauteurs,
     valeurs,
     recolte,
     ventes: creerCalendrierDesVentes(p),

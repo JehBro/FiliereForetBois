@@ -19,7 +19,7 @@ import type { creerReglementation } from './autorisations';
 import type { EtatDeLExploitation } from './chantiers';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
-import { composer, coutDeRenouvellement, volumeTotal } from './coupes';
+import { boisDeLaCoupe, coutDeRenouvellement, volumeTotal } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
@@ -191,10 +191,11 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       if (possible === null) return [];
       const estimee = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
       const { repartDeZero } = possible;
-      const valeurCentimes = estimee === null || connue === null ? null : valeurs.valeurDuBois(connue, rang, indices, estimee.prelevement);
+      const bois = estimee === null || connue === null ? null : boisDeLaCoupe(estimee, connue, monde());
+      const valeurCentimes = bois === null ? null : valeurs.valeurDesComposants(bois, rang, indices);
       return [{
         sorte,
-        volumeM3: estimee === null || connue === null ? null : versM3(volumeTotal(composer(estimee.prelevement, connue, monde()))),
+        volumeM3: bois === null ? null : versM3(volumeTotal(bois)),
         valeurCentimes,
         autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         renouvellementCentimes: repartDeZero ? appliquerTaux(coutDeRenouvellement(vraie, monde()), partApresAide) : 0,

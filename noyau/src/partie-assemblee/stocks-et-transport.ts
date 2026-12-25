@@ -33,7 +33,7 @@ export interface EtatDesStocks {
   stockInitial: Volume;
   // Bois trop dégradé pour servir, depuis le début de la partie.
   perdu: Volume;
-  // Bois parti du bassin avec le vendeur d'une scierie.
+  // Bois parti du bassin avec le vendeur d'une scierie, ou volé.
   sorti: Volume;
   // Bois rond venu d'ailleurs depuis le début de la partie.
   entre: Volume;
@@ -48,13 +48,18 @@ export interface Arrivage {
   volume: Volume;
   qualite: ClasseQualite;
   coutM3?: Centimes;
+  // Arbre mort avant la coupe : son bois se dégrade depuis ce jour.
+  mortLe?: number;
+  attaque?: true;
 }
 
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
   | { type: 'livrer_de_l_exterieur'; scierie: number; arrivages: Omit<Arrivage, 'unite'>[] }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
-  | { type: 'ceder_le_parc'; de: string; vers: string };
+  | { type: 'ceder_le_parc'; de: string; vers: string }
+  // D-0238 V3 : de quoi remplir un camion, au plus, dans chaque lot.
+  | { type: 'voler'; lots: number[] };
 
 const HORS_DU_BASSIN = -1; // constante : rang d'une unité qui n'existe pas
 const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
@@ -79,10 +84,20 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       id, proprietaire, unite, essence, volume, qualite, qualiteALAbattage: qualite, jourAbattage,
       emplacement: { type: 'bord_de_route', parcelle: unite },
       degats: { coloration: SANS_DEGAT, pourriture: SANS_DEGAT },
-      attaque: false,
+      attaque: arrivage.attaque === true,
       sec: false,
       ...(coutM3 === undefined ? {} : { coutM3 }),
     };
+  }
+
+  // Le bois d'un arbre mort arrive déjà abîmé par le temps passé en forêt.
+  function lotArrive(id: number, arrivage: Arrivage, contexte: ContexteDePas): LotDeBois {
+    const { jourDeJeu } = contexte;
+    let lots: LotEnStock[] = [nouveauLot(id, arrivage, arrivage.mortLe ?? jourDeJeu)];
+    for (let jour = arrivage.mortLe ?? jourDeJeu; jour < jourDeJeu; jour++) {
+      ({ lots } = degraderUnJour({ lots, depots: [], arrosages: [] }, jour, positionDansLAnnee(jour).mois - 1, degradation(), tirage(contexte)));
+    }
+    return lots[0] as LotDeBois;
   }
 
   // D-0285 P5 : trente jours de bois au départ, le parc plein et le reste au bord des
@@ -196,7 +211,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   function executer(etat: EtatDesStocks, ordre: OrdreDesStocks, contexte: ContexteDePas): EtatDesStocks {
     if (ordre.type === 'deposer_au_bord_de_route') {
-      const nouveaux = ordre.arrivages.map((a, i) => nouveauLot(etat.prochainLot + i, a, contexte.jourDeJeu));
+      const nouveaux = ordre.arrivages.map((a, i) => lotArrive(etat.prochainLot + i, a, contexte));
       return { ...etat, prochainLot: etat.prochainLot + nouveaux.length, lots: [...etat.lots, ...nouveaux] };
     }
     // Le camion vient de loin et va droit au parc ; la flotte du bassin n'y est pour rien.
@@ -208,6 +223,12 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.proprietaire === ordre.de && l.emplacement.type === 'stock_entree' ? { ...l, proprietaire: ordre.vers } : l)) };
+    }
+    if (ordre.type === 'voler') {
+      const vises = new Set(ordre.lots);
+      const vole = (l: LotDeBois) => (vises.has(l.id) ? Math.min(l.volume, depuisM3(monde().essences[l.essence].chargeCamionM3)) : 0);
+      const sorti = etat.sorti + etat.lots.reduce((s, l) => s + vole(l), 0);
+      return { ...etat, sorti, lots: etat.lots.map((l) => (vises.has(l.id) ? { ...l, volume: l.volume - vole(l) } : l)).filter((l) => l.volume > 0) };
     }
     const pris = new Map(ordre.prises.map((prise) => [prise.lot, prise.volume]));
     const lots = etat.lots.map((l) => ({ ...l, volume: l.volume - (pris.get(l.id) ?? 0) }));

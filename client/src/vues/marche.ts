@@ -108,6 +108,7 @@ export function detailDeLaCoupe(c: Coupe): Ligne[] {
   return [
     ['Vente', canalDe(c)],
     ['Vendeur', c.foretPublique ? 'Forêt publique' : 'Propriétaire privé'],
+    ...(c.mortsLe === null ? [] : [['État du bois', `arbres tombés ou morts depuis le ${dateEnClair(c.mortsLe)}, leur bois se dégrade`]] as Ligne[]),
     ['Volume annoncé', metresCubes(c.volumeM3)],
     ['Valeur au cours du jour', montantEstime(c.valeurAuCoursCentimes)],
     ...(c.prixDemandeCentimes === null ? [] : [['Prix demandé', `${montantExact(c.prixDemandeCentimes)}, soit ${parM3(c.prixDemandeCentimes, c.volumeM3)} par m³`]] as Ligne[]),

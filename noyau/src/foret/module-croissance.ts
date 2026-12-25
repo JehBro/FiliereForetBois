@@ -12,6 +12,7 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDeLAnnee, joursDuMois } from '../temps/calendrier';
 import { uneAnnee, type BoisMort } from './bois-mort';
+import { abattre, perdreLesVieuxChablis, sortirLesChablis, type CauseDeChablis, type Chablis } from './chablis';
 import { effetAnnee, effetAnneeDeLEssence } from './climat';
 import {
   mortaliteDeFond,
@@ -41,6 +42,8 @@ export interface UniteForestiere {
   peuplement: EtatParcelleReguliere | EtatParcelleIrreguliere;
   essences: EtatDeDepart['essences'];
   boisMort: BoisMort;
+  // Tombés ou tués d'un coup, pas encore vendus ; absent quand il n'y en a pas.
+  chablis?: Chablis[];
   // Morts depuis le 1er janvier, versés au bois mort à la fin de l'année.
   mortaliteDeLAnnee: VolumeParHa;
 }
@@ -51,6 +54,8 @@ export interface EtatDeLaForet {
 }
 
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+const MOIS_PAR_AN = 12; // constante : calendrier
 const MILLIEMES = 1000; // constante : indice de hauteur en millièmes (format de bassin)
 
 // ---------------------------------------------------------------- état de départ
@@ -99,7 +104,7 @@ export function creerCroissance(depart: () => EtatDeLaForet): ModuleDuNoyau {
     rythme: 'mois',
     etatInitial: depart,
     agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte),
-    executerOrdre: (etat, ordre) => prelever(etat as EtatDeLaForet, ordre as unknown as OrdreDePrelever),
+    executerOrdre: (etat, ordre, contexte) => executer(etat as EtatDeLaForet, ordre as unknown as OrdreALaForet, contexte.jourDeJeu),
   };
 }
 
@@ -110,6 +115,20 @@ export interface OrdreDePrelever {
   prelevement: VolumeParHa[];
   // Coupe finale ou coupe de taillis : le peuplement repart de l'âge zéro.
   repartDeZero: boolean;
+}
+
+export type OrdreALaForet =
+  | OrdreDePrelever
+  // Une tempête touche des milliers d'unités : un seul ordre pour toutes.
+  | { type: 'abattre'; cause: CauseDeChablis; coups: { unite: number; parts: Record<string, number> }[] }
+  | { type: 'sortir_les_chablis'; unite: number; part: number };
+
+function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, jour: number): EtatDeLaForet {
+  if (ordre.type === 'prelever') return prelever(foret, ordre);
+  const unites = [...foret.unites];
+  if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
+  else for (const { unite, parts } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour);
+  return { ...foret, unites };
 }
 
 function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever): EtatDeLaForet {
@@ -158,11 +177,14 @@ function bilanDeLAnnee(foret: EtatDeLaForet, contexte: ContexteDePas, lois: Lect
   const zRegion = effetAnnee(graine, foret.region, annee, 1) - 1;
   const tauxChute = lireNombre(parametres, 'taux_chute_bois_mort');
   const decomposition = enMemoire((essence: string) => lireDecomposition(parametres, essence));
-  return foret.unites.map((unite) => {
+  // Le bois d'une coupe se sort dans ce délai ; au-delà, des chablis ne trouvent plus preneur.
+  const delaiDesChablis = (lireNombre(parametres, 'delai_exploitation_mois') * JOURS_PAR_AN) / MOIS_PAR_AN;
+  return foret.unites.map((avecChablis) => {
+    const { unite, perdu: chablisNonExploites } = perdreLesVieuxChablis(avecChablis, contexte.jourDeJeu, delaiDesChablis);
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
     const taux = tauxDeMortaliteDeLAnnee(loi.tauxDeMortalite, zDeLUnite(graine, unite.id, annee), zRegion, reglages);
     const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux), unite.mortaliteDeLAnnee);
-    const apports = { mortalite: unite.mortaliteDeLAnnee + mortalite, chablisNonExploites: 0, remanents: 0 };
+    const apports = { mortalite: unite.mortaliteDeLAnnee + mortalite, chablisNonExploites, remanents: 0 };
     const k = moyenneParEssence(unite.essences, decomposition);
     return { ...unite, peuplement: etat, mortaliteDeLAnnee: 0, boisMort: uneAnnee(unite.boisMort, apports, { tauxChute, k }) };
   });
