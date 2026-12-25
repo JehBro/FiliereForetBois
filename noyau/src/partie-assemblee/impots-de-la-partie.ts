@@ -24,7 +24,7 @@ export interface EtatDesImpots {
   interetsDus: Centimes;
 }
 
-const RECETTES: Poste[] = ['vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'aide_aux_machines'];
+const RECETTES: Poste[] = ['vente_de_bois_abattu', 'vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'aide_aux_machines'];
 const DEPENSES: Poste[] = ['cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard'];
 // Un achat de matériel se déduit sur sa durée, par l'amortissement.
 const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion'];

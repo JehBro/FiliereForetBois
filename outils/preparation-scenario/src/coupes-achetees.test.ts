@@ -49,9 +49,9 @@ const aPrixDemande = (c: CoupeEnVente) => c.prixDemandeCentimes !== null;
 const jusquaLaSeance = (etat: EtatPartie, lot: CoupeEnVente) => attendre(etat, lot.seanceLe! - etat.jourCourant + 1);
 
 describe('faire une offre sur une coupe', () => {
-  it('sans scierie, ou pour une demande illisible, elle est refusée', () => {
+  it('elle est permise même sans scierie ; une demande illisible ou trop tardive est refusée', () => {
     const { lot } = marche(arrivee).coupes[0];
-    expect(partie.refusDeCoupe(arrivee, { type: 'offrir_pour_une_coupe', lot, prix: 100 })).toBe('pas_de_scierie');
+    expect(partie.refusDeCoupe(arrivee, { type: 'offrir_pour_une_coupe', lot, prix: 100 })).toBeNull();
     expect(partie.refusDeCoupe(scieur, { type: 'offrir_pour_une_coupe', lot: 999_999, prix: 100 })).toBe('coupe_plus_a_vendre');
     expect(lireCommandeDeCoupe({ type: 'offrir_pour_une_coupe', lot: 3, prix: -5 })).toBeNull();
     expect(lireCommandeDeCoupe({ type: 'offrir_pour_une_coupe', lot: 3, prix: 5, acheteur: 'autre' })).toEqual({ type: 'offrir_pour_une_coupe', lot: 3, prix: 5 });

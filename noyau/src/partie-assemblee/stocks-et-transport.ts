@@ -58,6 +58,9 @@ export type OrdreDesStocks =
   | { type: 'livrer_de_l_exterieur'; scierie: number; arrivages: Omit<Arrivage, 'unite'>[] }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; de: string; vers: string }
+  // Un joueur exploitant vend son bois au bord de la route (D-0326 P4).
+  | { type: 'vendre'; lot: number; vers: string; coutM3: Centimes }
+  | { type: 'retirer'; lots: number[] }
   // D-0238 V3 : de quoi remplir un camion, au plus, dans chaque lot.
   | { type: 'voler'; lots: number[] };
 
@@ -141,11 +144,12 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   // D-0314 P6 : qui vend ou ferme sa scierie part avec son bois, celui du parc comme celui qui arrive encore
-  // de ses coupes. Il le revend hors du bassin.
+  // de ses coupes. Il le revend hors du bassin. Le joueur, lui, garde ce qui est au bord de la route (D-0326 P4).
   function sortirLeBoisSansScierie(etat: EtatDesStocks, exploitants: Set<string>): EtatDesStocks {
-    const partent = etat.lots.filter((l) => !exploitants.has(l.proprietaire));
+    const reste = (l: LotDeBois) => exploitants.has(l.proprietaire) || (l.proprietaire === monde().joueur && l.emplacement.type === 'bord_de_route');
+    const partent = etat.lots.filter((l) => !reste(l));
     if (partent.length === 0) return etat;
-    return { ...etat, lots: etat.lots.filter((l) => exploitants.has(l.proprietaire)), sorti: etat.sorti + partent.reduce((s, l) => s + l.volume, 0) };
+    return { ...etat, lots: etat.lots.filter(reste), sorti: etat.sorti + partent.reduce((s, l) => s + l.volume, 0) };
   }
 
   let flotte: ReturnType<typeof creerJourneeDeLaFlotte> | undefined;
@@ -162,7 +166,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const place = new Map([...scieries].map(([exploitant, s]) => [exploitant, s.capaciteParc - lotsDuParc(etat, exploitant).reduce((v, l) => v + l.volume, 0)]));
     const parId = new Map(etat.lots.map((l) => [l.id, l]));
     const attente = etat.lots
-      .filter((l) => l.emplacement.type === 'bord_de_route')
+      .filter((l) => l.emplacement.type === 'bord_de_route' && scieries.has(l.proprietaire))
       .map((l) => ({ id: l.id, jourAbattage: l.jourAbattage, distanceKm: 0 }));
     const factures = new Map<string, Centimes>();
     let recuParLeJoueur = 0;
@@ -224,6 +228,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.proprietaire === ordre.de && l.emplacement.type === 'stock_entree' ? { ...l, proprietaire: ordre.vers } : l)) };
     }
+    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, proprietaire: ordre.vers, coutM3: ordre.coutM3 } : l)) };
+    if (ordre.type === 'retirer') return { ...etat, lots: etat.lots.filter((l) => !ordre.lots.includes(l.id)) };
     if (ordre.type === 'voler') {
       const vises = new Set(ordre.lots);
       const vole = (l: LotDeBois) => (vises.has(l.id) ? Math.min(l.volume, depuisM3(monde().essences[l.essence].chargeCamionM3)) : 0);

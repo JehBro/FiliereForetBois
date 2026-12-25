@@ -23,8 +23,11 @@ import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe
 import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
 import { creerVueDeLaFlotte } from './vue-de-la-flotte';
 import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
-import { creerVueDesBoisExposes } from './vue-de-l-absence';
+import { parcellesAvecDuBoisAuSol, creerVueDesBoisExposes } from './vue-de-l-absence';
 import { creerVueDuMarche } from './vue-du-marche';
+import { creerVentesAuBordDeLaRoute, type CommandeDeVente } from './ventes-au-bord-de-la-route';
+import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
+import type { EtatDesForets } from './proprietes';
 import { creerImpots } from './impots-de-la-partie';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
@@ -120,6 +123,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
     refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
+    refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde).refus(commande, lecteur(etat)),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),
     ...creerVueDesScieries(monde, parametres),
@@ -127,6 +131,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     vueDesEquipes: (etat: EtatPartie) => creerVueDesEquipes(monde, parametres)(etat),
     vueDeLaFlotte: (etat: EtatPartie) => creerVueDeLaFlotte(monde, parametres)(etat),
     boisExposes: (etat: EtatPartie) => creerVueDesBoisExposes(monde, parametres)(etat),
+    parcellesAvecDuBoisAuSol: (etat: EtatPartie) => parcellesAvecDuBoisAuSol(etat, creerPatrimoineDuJoueur(monde, parametres).foretsDuJoueur(etat.modules.forets as EtatDesForets)),
     vueDuMarche: (etat: EtatPartie) => creerVueDuMarche(monde, parametres)(etat),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,

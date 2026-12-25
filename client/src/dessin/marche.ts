@@ -1,13 +1,14 @@
 // Dessin de V7 (D-0273 point 6) : prix, coupes à vendre, séances, forêts à vendre.
 
 import type { CommandeDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
+import type { CommandeDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import { dateEnClair, type Bassin } from '../vues/bassin';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant, nomDeLEssence } from '../vues/fiche-de-parcelle';
 import { repereDeLaCourbe } from '../vues/finances';
 import type { ForetAVendre } from '../vues/forets-a-vendre';
 import {
-  boisDeLaCoupe, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
+  AUCUN_BOIS_COUPE, boisDeLaCoupe, COMMENT_SE_VEND_MON_BOIS, ligneDeMonBois, nomDeMonBois, type MonBois, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
   lignesDesSeances, nomDeLaCoupe, phraseDesSeances, phraseDuResultat, prixDeLIndustrie, reponseDuVendeur, type Coupe, type CoursDUnProduit, type FiltreDeCoupes, type Marche, type TriDeCoupes,
 } from '../vues/marche';
 import { montantExact } from '../vues/montants';
@@ -23,7 +24,7 @@ import { onglets } from './onglets';
 export interface AccesAuMarche {
   lire(): Promise<Marche>;
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
-  offrir(offre: CommandeDeCoupe): Promise<string | null>;
+  offrir(demande: CommandeDeCoupe | CommandeDeVente): Promise<string | null>;
 }
 
 const LIGNES_AFFICHEES_MAX = 100;
@@ -37,6 +38,7 @@ export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promis
     return onglets('Marché', 'marche', [
       { nom: 'Prix', contenu: () => prix(marche) },
       { nom: 'Coupes à vendre', contenu: () => [coupes(marche, acces.offrir, voir)] },
+      ...(marche.monBois === null ? [] : [{ nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois!, acces.offrir) }]),
       { nom: 'Séances', contenu: () => seances(marche, voir) },
       { nom: 'Forêts à vendre', contenu: () => listeDesForetsAVendre(forets, bassin, voir) },
     ]);
@@ -92,7 +94,8 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
     champListe('Vente', [['', 'Toutes'], ['seance', 'En séance'], ['gre_a_gre', 'De gré à gré']], (v) => (filtre.canal = v === '' ? null : (v as FiltreDeCoupes['canal']))),
     champListe('Essence principale', [['', 'Toutes'], ...essences.map((e): [string, string] => [e, nomDeLEssence(e)])], (v) => (filtre.essence = v === '' ? null : v)),
     champListe('Trier par', [['date', 'Date de vente'], ['volume', 'Volume, les grandes d’abord'], ['essence', 'Essence'], ...(possedeUneScierie ? [['distance', 'Distance de ma scierie'] as [string, string]] : [])], (v) => (tri = v as TriDeCoupes)),
-    ...(possedeUneScierie ? [caseACocher('Que ma scierie peut scier', (c) => (filtre.pourMaScierie = c)), caseACocher('Avec une offre de moi', (c) => (filtre.mesOffres = c))] : []));
+    ...(possedeUneScierie ? [caseACocher('Que ma scierie peut scier', (c) => (filtre.pourMaScierie = c))] : []),
+    caseACocher('Avec une offre de moi', (c) => (filtre.mesOffres = c)));
   montrerLaListe();
   return page;
 
@@ -161,6 +164,27 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
       remplir();
     });
     return element('label', { class: 'case-a-cocher' }, saisie, element('span', {}, intitule));
+  }
+}
+
+// ---------------------------------------------------------------- mon bois coupé
+
+function monBois(lots: MonBois[], vendre: AccesAuMarche['offrir']): HTMLElement[] {
+  if (lots.length === 0) return [element('p', {}, AUCUN_BOIS_COUPE)];
+  return [element('section', {},
+    aide(COMMENT_SE_VEND_MON_BOIS),
+    table(['Bois', 'Volume', 'Aux scieries, au prix du jour', 'À l’industrie', ''], lots.map((lot) => [nomDeMonBois(lot), ...ligneDeMonBois(lot), boutonsDeVente(lot)]), 1))];
+
+  function boutonsDeVente({ essence, qualite }: MonBois): HTMLElement {
+    const cadre = element('div', { class: 'boutons-de-vente' });
+    const message = element('p', { class: 'message', role: 'alert' });
+    const demander = async (acheteurs: CommandeDeVente['acheteurs']) => {
+      const refus = await vendre({ type: 'vendre_au_bord_de_la_route', essence, qualite, acheteurs });
+      if (refus === null) cadre.replaceChildren(aide(EN_ATTENTE));
+      else message.textContent = refus;
+    };
+    cadre.append(bouton('Vendre aux scieries', 'bouton', () => void demander('scieries')), bouton('Vendre à l’industrie', 'bouton-retour', () => void demander('industrie')), message);
+    return cadre;
   }
 }
 

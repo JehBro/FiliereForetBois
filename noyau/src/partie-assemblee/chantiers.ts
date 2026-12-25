@@ -47,6 +47,7 @@ export type OrdreDExploitation =
   | { type: 'ouvrir_un_chantier'; chantier: BoisDuChantier }
   | { type: 'remettre_en_vente'; id: number }
   | { type: 'reprendre'; id: number }
+  | { type: 'proposer_a_l_industrie'; bois: BoisEnAttente[] }
   | { type: 'ceder'; id: number; acheteur: string; prix: Centimes; prixDuBoisM3?: Centimes };
 
 // Du bois d'industrie déjà sorti, que personne ne prend encore.
@@ -306,6 +307,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       const { sorti, reste } = sortir(bois, volume);
       parId.set(chantier, { ...bois, composants: reste, entame: true });
       abattu += volume;
+      if (reste.length === 0 && bois.acheteur === monde().joueur && !bois.enPropre) annoncer(contexte, { unite: bois.unite, nom: 'coupe_exploitee' });
       // Les travaux d'un bot sont payés à leur coût (D-0131 point 4).
       payerLesTravaux(contexte, bois, equipe, Math.round(versM3(volume) * bois.coutM3));
       for (const c of sorti) {
@@ -334,6 +336,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
 
   function executer(etat: EtatDeLExploitation, ordre: OrdreDExploitation, contexte: ContexteDePas): EtatDeLExploitation {
     if (ordre.type === 'ouvrir_un_chantier') return ouvrir(etat, ordre.chantier, contexte);
+    if (ordre.type === 'proposer_a_l_industrie') return { ...etat, enAttente: [...etat.enAttente, ...ordre.bois] };
     const changer = (bois: BoisDuChantier): BoisDuChantier => {
       if (bois.id !== ordre.id) return bois;
       if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };

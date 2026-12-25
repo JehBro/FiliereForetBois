@@ -23,7 +23,7 @@ export type Poste = 'vente_de_bois' | 'contributions' | 'replantation' | 'aide_a
   | 'achat_de_scierie' | 'vente_de_scierie' | 'aide_au_depart' | 'achat_de_bois' | 'travaux_en_foret' | 'transport' | 'sciage' | 'salaires' | 'entretien'
   | 'achat_de_machines' | 'vente_de_machines' | 'vente_de_camion' | 'licenciements' | 'aide_aux_machines' | 'achat_de_camion' | 'vente_de_voyages' | 'frais_des_camions'
   | 'vente_de_sciages' | 'vente_de_connexes' | 'vente_de_bois_d_industrie' | 'relance'
-  | 'cvo_de_la_scierie' | 'impot_sur_les_societes' | 'degagement' | 'penalite_de_retard'
+  | 'vente_de_bois_abattu' | 'cvo_de_la_scierie' | 'impot_sur_les_societes' | 'degagement' | 'penalite_de_retard'
   | 'vente_de_foret' | 'frais_de_vente' | 'pret_recu' | 'echeance_de_pret' | 'remboursement_de_pret';
 
 export interface Motif {

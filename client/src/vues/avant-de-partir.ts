@@ -4,6 +4,7 @@ import type { BoisExpose } from '../../../noyau/src/partie-assemblee/vue-de-l-ab
 import type { CodeConsigne } from '../../../noyau/src/supply/consignes';
 import { dateEnClair } from './bassin';
 import { consignesDuMetier, protectionsEnPlace, TEXTES, type ConsignesDuJoueur } from './consignes';
+import { nomDeLaParcelle } from './evenements';
 import { nomDeLEssence } from './fiche-de-parcelle';
 import { phraseDuRetard, type Finances } from './finances';
 import { montantExact } from './montants';
@@ -12,6 +13,7 @@ import type { VitessesDuTemps } from './temps';
 export interface AvantDePartir {
   vitesses: VitessesDuTemps;
   bois: BoisExpose[];
+  parcellesAvecDuBoisAuSol: number[];
   // Jours de travail que couvre le parc de sa scierie ; null sans scierie.
   joursDeSciage: number | null;
 }
@@ -27,8 +29,8 @@ const JOURS_A_VENIR = 60; // ce que le serveur annonce des paiements (D-0270)
 const volume = (m3: number) => `${m3.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} m³`;
 const jours = (nombre: number) => `${nombre} jour${nombre > 1 ? 's' : ''}`;
 
-export function risquesDeLAbsence({ bois, joursDeSciage }: AvantDePartir, finances: Finances): Risque[] {
-  return [...paiements(finances), ...bois.map(boisQuiAttend), ...rupture(joursDeSciage)];
+export function risquesDeLAbsence({ bois, parcellesAvecDuBoisAuSol, joursDeSciage }: AvantDePartir, finances: Finances): Risque[] {
+  return [...paiements(finances), ...parcellesAvecDuBoisAuSol.map(boisAuSol), ...bois.map(boisQuiAttend), ...rupture(joursDeSciage)];
 }
 
 function paiements({ aVenir, disponibleCentimes, emprunts }: Finances): Risque[] {
@@ -47,11 +49,13 @@ function paiements({ aVenir, disponibleCentimes, emprunts }: Finances): Risque[]
   return risques;
 }
 
+const boisAuSol = (unite: number): Risque => ({ titre: `Arbres au sol, ${nomDeLaParcelle(unite)}`, texte: 'Ces arbres tombés ou morts perdent de leur valeur chaque mois, jusqu’à ne plus rien valoir. Vendez-les avant de partir.', consigne: null });
+
 function boisQuiAttend({ essence, lieu, volumeM3, declasseM3, joursAvantPerte }: BoisExpose): Risque {
   const ou = lieu === 'parc' ? 'au parc de votre scierie' : 'au bord de la route';
   const deja = declasseM3 > 0 ? ` ${volume(declasseM3)} ont déjà perdu de leur qualité.` : '';
   const delai = joursAvantPerte === null ? '' : joursAvantPerte === 0 ? ' Le plus ancien peut perdre de sa qualité dès maintenant.' : ` Le plus ancien peut perdre de sa qualité dans ${jours(joursAvantPerte)} de jeu.`;
-  return { titre: `${nomDeLEssence(essence)} ${ou}`, texte: `${volume(volumeM3)} attendent.${delai}${deja}`, consigne: lieu === 'parc' ? null : 'C4' };
+  return { titre: `${nomDeLEssence(essence)} ${ou}`, texte: `${volume(volumeM3)} attendent.${delai}${deja}${lieu === 'parc' ? '' : ' Un vol est rare, mais possible.'}`, consigne: lieu === 'parc' ? null : 'C4' };
 }
 
 function rupture(joursDeSciage: number | null): Risque[] {

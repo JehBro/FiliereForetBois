@@ -36,6 +36,7 @@ const POSTES: Record<Poste, string> = {
   vente_de_sciages: 'Ventes de sciages',
   vente_de_connexes: 'Ventes de connexes',
   vente_de_bois_d_industrie: 'Ventes de bois d’industrie',
+  vente_de_bois_abattu: 'Ventes de bois coupé',
   cvo_de_la_scierie: 'Contribution de la scierie (CVO)',
   impot_sur_les_societes: 'Impôt sur les bénéfices',
   degagement: 'Dégagement des jeunes plants',

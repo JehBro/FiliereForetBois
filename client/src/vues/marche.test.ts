@@ -12,7 +12,7 @@ const COUPE: Coupe = {
 const enSeance = { ...COUPE, lot: 2, prixDemandeCentimes: null, seanceLe: jour(3, 5), essencePrincipale: 'hetre', volumeM3: 80 };
 const TOUTES: FiltreDeCoupes = { canal: null, essence: null, pourMaScierie: false, mesOffres: false };
 const marche = (change: Partial<Marche>): Marche => ({
-  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], derniereSeance: null, lotsEnAttente: [], ...change,
+  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, derniereSeance: null, lotsEnAttente: [], ...change,
 });
 const brut = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 
@@ -76,7 +76,7 @@ describe('les coupes à vendre', () => {
   });
 
   it('chaque refus a sa phrase', () => {
-    for (const code of ['coupe_plus_a_vendre', 'pas_de_scierie', 'scierie_saisie', 'bois_inadapte']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
+    for (const code of ['coupe_plus_a_vendre', 'rien_a_vendre', 'scierie_saisie', 'bois_inadapte']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
   });
 });
 

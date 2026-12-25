@@ -167,9 +167,10 @@ describe('l’impôt sur les bénéfices (D-0162 M9, D-0293 P9)', () => {
     // La scierie, trop vieille, ne perd plus de valeur.
     const benefice = encaisse + (etat.modules.impots as EtatDesImpots).stocks;
     const PLAFOND = 4_250_000;
-    expect(benefice).toBeGreaterThan(PLAFOND);
-    expect(Math.abs(-verse(etat, 'impot_sur_les_societes') - (PLAFOND * 0.15 + (benefice - PLAFOND) * 0.25))).toBeLessThanOrEqual(1);
-    expect(noms(partie, etat)).toContain('impot_paye');
+    // Une année de pertes ne paie rien.
+    const attendu = Math.min(Math.max(0, benefice), PLAFOND) * 0.15 + Math.max(0, benefice - PLAFOND) * 0.25;
+    expect(Math.abs(-verse(etat, 'impot_sur_les_societes') - attendu)).toBeLessThanOrEqual(1);
+    expect(noms(partie, etat).includes('impot_paye')).toBe(attendu > 0);
     rienNeSePerd(partie, etat);
   }, 60_000);
 

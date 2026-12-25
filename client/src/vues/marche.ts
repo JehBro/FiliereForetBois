@@ -5,6 +5,7 @@ import type { CoupeEnVente, LotJuge, VueDuMarche } from '../../../noyau/src/part
 import { dateEnClair, type DateDeJeu } from './bassin';
 import { nomDeLaParcelle } from './evenements';
 import { montantEstime, nomDeLEssence, type Ligne } from './fiche-de-parcelle';
+import { indicationDeClasseDeQualite } from './charte';
 import { ecartEnPourCent, montantExact } from './montants';
 
 export type Marche = VueDuMarche<DateDeJeu> & { lotsEnAttente: number[] };
@@ -134,7 +135,18 @@ export function reponseDuVendeur({ negociation, offreCentimes }: Coupe): string 
   return `${debut} a été refusée.${relancePossibleLe === null ? '' : ` Vous pourrez en refaire une le ${dateEnClair(relancePossibleLe)}.`}`;
 }
 
-export const CE_QUI_SE_PAIE_PLUS_TARD = 'Le prix se paie en plusieurs fois, la coupe et le transport en plus. Le bois va à votre scierie.';
+export const CE_QUI_SE_PAIE_PLUS_TARD = 'Le prix se paie en plusieurs fois, la coupe et le transport en plus. Le bois va à votre scierie. Si vous n’en avez pas, il attend au bord de la route, et vous le vendez dans l’onglet « Mon bois coupé ».';
+
+// ---------------------------------------------------------------- le bois coupé du joueur sans scierie
+
+export type MonBois = NonNullable<Marche['monBois']>[number];
+
+export const nomDeMonBois = ({ essence, qualite }: MonBois): string => `${nomDeLEssence(essence)}, ${indicationDeClasseDeQualite(qualite).libelle.toLowerCase()}`;
+export const ligneDeMonBois = ({ volumeM3, prixAuxScieriesCentimes: scieries, prixALIndustrieCentimes: industrie }: MonBois): string[] =>
+  [metresCubes(volumeM3), `${montantExact(scieries)}, soit ${parM3(scieries, volumeM3)} par m³`, `${montantExact(industrie)}, soit ${parM3(industrie, volumeM3)} par m³`];
+
+export const AUCUN_BOIS_COUPE = 'Aucun bois à vendre au bord de la route. Achetez une coupe : une entreprise de travaux la fera, puis votre bois apparaîtra ici.';
+export const COMMENT_SE_VEND_MON_BOIS = 'Une scierie qui a déjà trop de bois n’en prend pas : ce qui reste attend au bord de la route et s’abîme avec le temps. Les acheteurs d’industrie paient moins, mais prennent toutes les qualités. Le bois trop petit pour être scié leur est vendu sans que vous ayez à le faire.';
 
 // ---------------------------------------------------------------- les séances
 
