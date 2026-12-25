@@ -6,6 +6,7 @@ import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
 import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
 import iconeMarche from 'lucide-static/icons/chart-line.svg';
+import iconeDepot from 'lucide-static/icons/warehouse.svg';
 import iconeFlotte from 'lucide-static/icons/truck.svg';
 import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
@@ -31,6 +32,8 @@ import { ouvrirLeCompte, type AccesAuCompte } from './compte';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
 import { ouvrirLEncyclopedie } from './encyclopedie';
 import type { Encyclopedie } from '../vues/encyclopedie';
+import { ouvrirLeDepot, type AccesAuDepot } from './depot';
+import { emplacementLePlusProche, OU_POSER_LE_DEPOT } from '../vues/depot';
 import { ouvrirLaFlotte, type AccesALaFlotte } from './flotte';
 import { ouvrirLesEquipes, type AccesAuxEquipes } from './equipes';
 import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
@@ -58,6 +61,7 @@ const MINI_CARTE = { largeurPx: 208, pasCellules: 4 };
 const PARCELLES_DETAILLEES_MAX = 200; // au-delà, seules les surfaces s'additionnent
 const ETIQUETTE_PX = { largeur: 110, hauteur: 34 }; // en dessous, deux étiquettes se recouvrent
 
+type Lieu = { x: number; y: number };
 interface Pixel {
   px: number;
   py: number;
@@ -118,6 +122,7 @@ export function afficherCarte(
   scieries: AccesAuxScieries,
   equipes: AccesAuxEquipes,
   flotte: AccesALaFlotte,
+  depot: AccesAuDepot,
   marche: AccesAuMarche,
   temps: AccesAuTemps,
   depart: AccesAuDepart,
@@ -125,6 +130,8 @@ export function afficherCarte(
   encyclopedie: Encyclopedie,
 ): CarteOuverte {
   let selection = new Set<number>();
+  // Le joueur cherche où construire son dépôt : la carte ne sert plus qu'à cela.
+  let placement: { emplacements: Lieu[]; choisi: (site: number | null) => void; survole: number | null } | null = null;
   let scierieSaturee: number | null = null;
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
   const ongletOuvert = { rang: 0 };
@@ -155,10 +162,14 @@ export function afficherCarte(
   const mesActifs = element('div', {});
   const legende = element('ul', { class: 'carte-legende' });
   const { encart, rouvrir, atteindre, rejouerLeTutoriel } = encartDesObjectifs(objectifs);
+  const consigneDePlacement = element('div', { class: 'carte-placement', hidden: '' });
   const colonne = element('div', { class: 'carte-colonne' }, bandeau(), reglages(), encart);
   page.replaceChildren(
-    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom()),
+    element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom(), consigneDePlacement),
   );
+
+  const repereDuProjet = element('div', { class: 'carte-repere carte-projet', hidden: '' }, dessin(iconeDepot, 'icone'), element('span', {}, 'Mon dépôt ici'));
+  etiquettes.append(repereDuProjet);
 
   const reperes = bassin.scieries().map((s, rang) => {
     const nom = element('span', {}, s.nom);
@@ -305,6 +316,7 @@ export function afficherCarte(
       acces(iconeScierie, 'Scieries', () => versLesScieries()),
       acces(iconeEquipes, 'Exploitation', () => void ouvrirLesEquipes(equipes, allerA)),
       acces(iconeFlotte, 'Flotte', () => void ouvrirLaFlotte(flotte)),
+      acces(iconeDepot, 'Dépôt', () => void ouvrirLeDepot(depot, choisirUnePlace)),
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
@@ -422,6 +434,7 @@ export function afficherCarte(
   // Les repères suivent la carte ; celui qui en sort est caché. Des usines voisines à
   // l'écran partagent un seul repère, qui dit combien elles sont.
   function placerLesReperes(): void {
+    placerLeProjet();
     const places: (Pixel & { nombre: number; repere: (typeof reperes)[number] })[] = [];
     for (const repere of reperes) {
       const { px, py } = scene.aLEcran(repere.scierie);
@@ -520,7 +533,7 @@ export function afficherCarte(
     });
     toile.addEventListener('pointermove', (e) => {
       const ici = ou(e);
-      if (depart === null) return montrerLaBulle(ici);
+      if (depart === null) return placement === null ? montrerLaBulle(ici) : survolerUnePlace(ici);
       bulle.hidden = true;
       aBouge ||= Math.hypot(ici.px - depart.px, ici.py - depart.py) > CLIC_JUSQU_A_PX;
       if (!aBouge) return;
@@ -554,7 +567,44 @@ export function afficherCarte(
     );
   }
 
+  // ------------------------------------------------------------ poser un dépôt
+
+  function choisirUnePlace(emplacements: Lieu[], choisi: (site: number | null) => void): void {
+    placement = { emplacements, choisi, survole: null };
+    choisir(new Set());
+    const renoncer = element('button', { class: 'bouton-retour', type: 'button' }, 'Renoncer');
+    renoncer.addEventListener('click', () => finirLePlacement(null));
+    consigneDePlacement.replaceChildren(element('p', { role: 'status' }, OU_POSER_LE_DEPOT), renoncer);
+    consigneDePlacement.hidden = false;
+  }
+
+  function finirLePlacement(site: number | null): void {
+    const { choisi } = placement!;
+    placement = null;
+    consigneDePlacement.hidden = true;
+    placerLeProjet();
+    choisi(site);
+  }
+
+  // Le repère du futur dépôt suit la souris, d'un emplacement possible à l'autre.
+  function survolerUnePlace(ici: Pixel): void {
+    placement!.survole = emplacementLePlusProche(placement!.emplacements, scene.terrainSous(ici.px, ici.py));
+    placerLeProjet();
+  }
+
+  function placerLeProjet(): void {
+    const lieu = placement === null || placement.survole === null ? null : placement.emplacements[placement.survole];
+    repereDuProjet.hidden = lieu === null;
+    if (lieu === null) return;
+    const { px, py } = scene.aLEcran(lieu);
+    repereDuProjet.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
+  }
+
   function cliquer(ici: Pixel, ajouter: boolean): void {
+    if (placement !== null) {
+      survolerUnePlace(ici);
+      return finirLePlacement(placement.survole);
+    }
     const { x, y } = scene.terrainSous(ici.px, ici.py);
     const unite = bassin.uniteEn(x, y);
     if (unite === null) return ajouter ? undefined : choisir(new Set());

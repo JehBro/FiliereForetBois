@@ -136,6 +136,11 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     const vue = await partie.equipes(compte);
     return vue === null ? departAChoisir() : json(vue);
   }
+  // V5 (D-0330).
+  if (methode === 'GET' && chemin === '/api/depot') {
+    const vue = await partie.depot(compte);
+    return vue === null ? departAChoisir() : json(vue);
+  }
   // V19 (D-0272).
   if (methode === 'GET' && chemin === '/api/flotte') {
     const vue = await partie.flotte(compte);

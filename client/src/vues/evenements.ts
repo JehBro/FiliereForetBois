@@ -71,6 +71,8 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   scolytes: () => 'des scolytes ont tué des arbres. Leur bois perd de sa valeur chaque mois : vendez-le.',
   incendie: () => 'un feu a détruit une partie des arbres.',
   vol_au_bord_de_la_route: () => 'un camion de bois a été volé au bord de la route.',
+  depot_a_autoriser: (m) => `dépôt payé, ${m}. L’administration étudie votre demande : il ouvrira une fois autorisé.`,
+  depot_ouvert: () => 'votre dépôt est ouvert, il peut recevoir du bois.',
   camion_achete: (m) => `camion acheté pour ${m}.`,
   deuxieme_camion_achete: (m) => `deuxième camion acheté pour ${m}.`,
   premier_voyage_vendu: (m) => `premier voyage vendu, pour ${m}.`,
@@ -121,6 +123,8 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   equipe_saisie: 'argent',
   camion_revendu: 'supply',
   camion_saisi: 'argent',
+  depot_a_autoriser: 'supply',
+  depot_ouvert: 'supply',
   camion_achete: 'supply',
   deuxieme_camion_achete: 'supply',
   premier_voyage_vendu: 'supply',
@@ -156,7 +160,7 @@ const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_ache
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

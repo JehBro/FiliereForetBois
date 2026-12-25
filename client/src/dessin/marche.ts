@@ -1,7 +1,7 @@
 // Dessin de V7 (D-0273 point 6) : prix, coupes à vendre, séances, forêts à vendre.
 
 import type { CommandeDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
-import type { CommandeDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
+import type { CommandeDeVente, LieuDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import { dateEnClair, type Bassin } from '../vues/bassin';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant, nomDeLEssence } from '../vues/fiche-de-parcelle';
@@ -171,15 +171,17 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
 
 function monBois(lots: MonBois[], vendre: AccesAuMarche['offrir']): HTMLElement[] {
   if (lots.length === 0) return [element('p', {}, AUCUN_BOIS_COUPE)];
-  return [element('section', {},
-    aide(COMMENT_SE_VEND_MON_BOIS),
-    table(['Bois', 'Volume', 'Aux scieries, au prix du jour', 'À l’industrie', ''], lots.map((lot) => [nomDeMonBois(lot), ...ligneDeMonBois(lot), boutonsDeVente(lot)]), 1))];
+  return [element('section', {}, aide(COMMENT_SE_VEND_MON_BOIS), tableDeMonBois(lots, 'bord_de_route', vendre))];
+}
+
+export function tableDeMonBois(lots: MonBois[], lieu: LieuDeVente, vendre: (commande: CommandeDeVente) => Promise<string | null>): HTMLElement {
+  return table(['Bois', 'Volume', 'Aux scieries, au prix du jour', 'À l’industrie', ''], lots.map((lot) => [nomDeMonBois(lot), ...ligneDeMonBois(lot), boutonsDeVente(lot)]), 1);
 
   function boutonsDeVente({ essence, qualite }: MonBois): HTMLElement {
     const cadre = element('div', { class: 'boutons-de-vente' });
     const message = element('p', { class: 'message', role: 'alert' });
     const demander = async (acheteurs: CommandeDeVente['acheteurs']) => {
-      const refus = await vendre({ type: 'vendre_au_bord_de_la_route', essence, qualite, acheteurs });
+      const refus = await vendre({ type: 'vendre_au_bord_de_la_route', essence, qualite, acheteurs, lieu });
       if (refus === null) cadre.replaceChildren(aide(EN_ATTENTE));
       else message.textContent = refus;
     };

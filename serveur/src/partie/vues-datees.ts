@@ -3,6 +3,7 @@
 import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
+import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
@@ -73,6 +74,11 @@ export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes
     equipes: vue.equipes.map((e) => ({ ...e, materiel: e.materiel.map((m) => ({ ...m, acheteLe: dater(m.acheteLe) })) })),
     chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe) })),
   };
+}
+
+export function daterLeDepot(vue: VueDuDepot, dater: Dater): VueDuDepot<DateDuJoueur> {
+  const { depot } = vue;
+  return { ...vue, depot: depot && { ...depot, ouvreLe: depot.ouvreLe === null ? null : dater(depot.ouvreLe) } };
 }
 
 export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<DateDuJoueur> {

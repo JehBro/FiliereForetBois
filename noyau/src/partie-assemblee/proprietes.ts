@@ -67,6 +67,7 @@ export type NomDeNouvelle =
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
   | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'vol_au_bord_de_la_route'
+  | 'depot_a_autoriser' | 'depot_ouvert'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans

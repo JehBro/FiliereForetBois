@@ -228,8 +228,8 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await commander({ type: 'offrir_pour_une_coupe', lot: 999_999, prix: 5_000 })).corps).toEqual({ erreur: 'coupe_plus_a_vendre' });
     if (corps.coupes.length > 0) expect((await commander({ type: 'offrir_pour_une_coupe', lot: corps.coupes[0].lot, prix: 5_000 })).corps).not.toHaveProperty('erreur');
     expect(corps.monBois).toEqual([]);
-    expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'Q2', acheteurs: 'scieries' })).corps).toEqual({ erreur: 'rien_a_vendre' });
-    expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'rebut', acheteurs: 'scieries' })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'Q2', acheteurs: 'scieries', lieu: 'bord_de_route' })).corps).toEqual({ erreur: 'rien_a_vendre' });
+    expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'rebut', acheteurs: 'scieries', lieu: 'bord_de_route' })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
   it('V19 : un camion s\'achète avec un prêt, la part offerte se voit tout de suite', async () => {
@@ -244,6 +244,22 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/flotte', session)).corps).toMatchObject({ offre: { partPourCent: 80, serviceSiManque: false }, demandeEnAttente: true });
   }, 30_000);
 
+  it('V5 : un dépôt se construit, et les camions y vont dès que le joueur le demande', async () => {
+    const session = await connecter('yves@exemple.fr', 'Yves');
+    expect((await appeler('GET', '/api/depot', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    const vue = (await appeler('GET', '/api/depot', session)).corps;
+    expect(vue).toMatchObject({ depot: null, demandeEnAttente: false, enlevements: { destination: 'scierie' }, autorisation: { auDelaDeM3: 1000, mois: 9 } });
+    expect(vue.emplacements.length).toBeGreaterThan(0);
+    const projet = { type: 'construire_un_depot', sorte: 'sec', capaciteM3: 20_000, site: 0 };
+    expect((await commander({ ...projet, capaciteM3: 20_001 })).corps).toEqual({ erreur: 'capacite_hors_bornes' });
+    expect((await commander(projet)).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await commander({ ...projet, capaciteM3: 100 })).statut).toBe(202);
+    expect((await commander({ type: 'regler_consigne', consigne: { code: 'C4', active: true, parametres: { priorite: 'plus_anciens', destination: 'depot' } } })).statut).toBe(202);
+    expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true });
+  }, 30_000);
+
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');
     expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);
@@ -253,9 +269,9 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(avant).toMatchObject({ metiers: [], pertesMaximalesParSemaine: 0.02 });
 
     const regler = (consigne: unknown) => appeler('POST', '/api/partie/commandes', session, { type: 'regler_consigne', consigne });
-    expect(await regler({ code: 'C4', active: true, parametres: { priorite: 'au_hasard' } })).toMatchObject({ statut: 400, corps: { erreur: 'commande_refusee' } });
+    expect(await regler({ code: 'C4', active: true, parametres: { priorite: 'au_hasard', destination: 'scierie' } })).toMatchObject({ statut: 400, corps: { erreur: 'commande_refusee' } });
     expect((await appeler('POST', '/api/partie/commandes', session, { type: 'devenir_riche' })).statut).toBe(400);
-    const reglee = { code: 'C4', active: true, parametres: { priorite: 'plus_proches' } };
+    const reglee = { code: 'C4', active: true, parametres: { priorite: 'plus_proches', destination: 'scierie' } };
     expect((await regler(reglee)).statut).toBe(202);
 
     // Visible tout de suite, puis toujours là une fois les jours calculés.

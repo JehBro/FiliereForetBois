@@ -6,6 +6,7 @@ import { versM3 } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import type { Parametres } from '../parametres';
+import { depotDuJoueur, estAuDepot } from './depot-du-joueur';
 import { delaiAvantPerte } from '../supply/delai-avant-perte';
 import { positionDansLAnnee } from '../temps/calendrier';
 import type { EtatDuMarche } from './marche-du-bois';
@@ -14,7 +15,7 @@ import { degradationDuMonde, type EtatDesStocks, type LotDeBois } from './stocks
 
 export interface BoisExpose {
   essence: string;
-  lieu: 'bord_de_route' | 'parc';
+  lieu: 'bord_de_route' | 'parc' | 'depot';
   volumeM3: number;
   // Déjà passé dans une classe inférieure.
   declasseM3: number;
@@ -31,6 +32,8 @@ export function parcellesAvecDuBoisAuSol(etat: EtatPartie, sesForets: number[]):
   return sesForets.filter((unite) => !enVente.has(unite) && chablisAVendre(unites[unite]).length > 0);
 }
 
+const LIEUX = { bord_de_route: 'bord_de_route', depot: 'depot', stock_entree: 'parc' } as const;
+
 export function creerVueDesBoisExposes(monde: () => Monde, p: Parametres) {
   return function boisExposes(etat: EtatPartie): BoisExpose[] {
     const lois = degradationDuMonde(monde(), p);
@@ -41,18 +44,20 @@ export function creerVueDesBoisExposes(monde: () => Monde, p: Parametres) {
       const cle = `${lot.essence}:${lot.emplacement.type}`;
       groupes.set(cle, [...(groupes.get(cle) ?? []), lot]);
     }
+    // Tenu mouillé, le bois du dépôt ne perd rien (D-0105).
+    const arrose = depotDuJoueur((module) => etat.modules[module] as never)?.sorte === 'arrose';
     const joursRestants = (lot: LotDeBois) =>
       Math.max(0, lot.jourAbattage + delaiAvantPerte(lot.essence, positionDansLAnnee(lot.jourAbattage).mois, lois) - etat.jourCourant);
     const total = (choisis: LotDeBois[]) => versM3(choisis.reduce((s, l) => s + l.volume, 0));
 
     const exposes = [...groupes.values()].map((groupe): BoisExpose => {
       const estDeclasse = (l: LotDeBois) => l.qualite !== l.qualiteALAbattage;
-      const intacts = groupe.filter((l) => !estDeclasse(l)).map((lot) => ({ lot, jours: joursRestants(lot) })).sort((a, b) => a.jours - b.jours || a.lot.id - b.lot.id);
+      const intacts = groupe.filter((l) => !estDeclasse(l) && !(arrose && estAuDepot(l))).map((lot) => ({ lot, jours: joursRestants(lot) })).sort((a, b) => a.jours - b.jours || a.lot.id - b.lot.id);
       const [presse] = intacts;
       const auBord = groupe[0].emplacement.type === 'bord_de_route';
       return {
         essence: groupe[0].essence,
-        lieu: auBord ? 'bord_de_route' : 'parc',
+        lieu: LIEUX[groupe[0].emplacement.type as keyof typeof LIEUX],
         volumeM3: total(groupe),
         declasseM3: total(groupe.filter(estDeclasse)),
         joursAvantPerte: presse?.jours ?? null,

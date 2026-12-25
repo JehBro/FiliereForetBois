@@ -285,6 +285,18 @@ function distancesAuBati({ largeur, hauteur, occupation, pasM }: Grille): (lieu:
   };
 }
 
+// D-0330 P2, U-0170 : les carrefours d'une route publique qui touchent une zone d'activité ou
+// agricole. Les nœuds des villes et des usines sont déjà pris.
+function sitesDeDepot({ grille: g, reseau }: BassinGenere): string[] {
+  const surLaRoute = new Set(reseau.troncons.filter((t) => t.sorte === 'route_publique').flatMap((t) => [t.de, t.a]));
+  const occupes = new Set([...reseau.usines, ...reseau.villes]);
+  const constructible = ({ x, y }: { x: number; y: number }) => {
+    const [cx, cy] = [Math.floor(x / g.pasM), Math.floor(y / g.pasM)];
+    return [[cx, cy], [cx - 1, cy], [cx, cy - 1], [cx - 1, cy - 1]].some(([a, b]) => a >= 0 && b >= 0 && a < g.largeur && b < g.hauteur && ['activite', 'agricole'].includes(g.occupation[b * g.largeur + a]));
+  };
+  return reseau.noeuds.filter((n) => surLaRoute.has(n.id) && !occupes.has(n.id) && constructible(n)).map((n) => n.id);
+}
+
 // Les cellules du cadastre que traverse une voie ; une route l'emporte sur une piste.
 function voiesParCellule({ foncier: { grilleDuCadastre: gc }, reseau }: BassinGenere): Voie[] {
   const voies = new Array<Voie>(gc.largeur * gc.hauteur).fill(null);
@@ -368,6 +380,7 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       troncons: reseau.troncons.map((t) => ({ de: t.de, a: t.a, type: t.sorte, longueurM: t.longueurM, tonnageMax: null, barriereDeDegel: false })),
       placesDeDepot: reseau.placesDeDepot,
       usines: reseau.usines,
+      sitesDeDepot: sitesDeDepot(b),
     },
     cadastre: foncier.parcelles.map((pa) => ({
       id: `p-${pa.id}`,

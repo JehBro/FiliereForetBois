@@ -18,6 +18,7 @@ import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
 import type { EtatDesForets } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
+import { depotDuJoueur } from './depot-du-joueur';
 import { estSaisie, scierieDuJoueur } from './exploitants';
 import type { EtatDesStocks } from './stocks-et-transport';
 import { creerValeurDesScieries } from './valeur-des-scieries';
@@ -78,6 +79,9 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   // Machines et camions.
   const valeurDuMateriel = (lire: LireModule, jour: number): Centimes => camionsDuJoueur(lire).reduce((s, c) => s + materiel.comptable(c, jour), materiel.valeurComptable(equipesDuJoueur(lire), jour));
 
+  // Au prix payé : le registre ne dit pas en combien d'années un dépôt perd sa valeur (R-45).
+  const valeurDuDepot = (lire: LireModule): Centimes => depotDuJoueur(lire)?.achete.prix ?? 0;
+
   // Une scierie saisie ne garantit plus rien.
   function gageDeLaScierie(lire: LireModule, jour: number): Centimes {
     const scierie = scierieDuJoueur(lire, monde());
@@ -101,6 +105,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     foretsDuJoueur,
     valeurDeLaScierie,
     valeurDuMateriel,
+    valeurDuDepot,
     valeurDuBoisAchete,
     boisAPayer,
     valeurDeMarche,
@@ -109,7 +114,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     valeurNette(lire: LireModule, jour: number): Centimes {
       const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), monde().joueur)];
       const siennes = foretsDuJoueur(lire<EtatDesForets>('forets'));
-      return solde + valeurDesForets(lire, siennes, jour) + creances(lire) + valeurDeLaScierie(lire, jour) + valeurDuMateriel(lire, jour) + valeurDuBoisAchete(lire) - boisAPayer(lire) - detteTotale(lire<EtatDesEmprunts>('emprunts'));
+      return solde + valeurDesForets(lire, siennes, jour) + creances(lire) + valeurDeLaScierie(lire, jour) + valeurDuMateriel(lire, jour) + valeurDuDepot(lire) + valeurDuBoisAchete(lire) - boisAPayer(lire) - detteTotale(lire<EtatDesEmprunts>('emprunts'));
     },
 
     // Ce que la banque prêterait encore. Une forêt achetée avec le prêt demandé compte dans le

@@ -52,6 +52,9 @@ export interface PaquetDeBassin {
     placesDeDepot: string[];
     // Nœuds où s'installent les usines du bassin (scieries d'abord, D-0281 points 6 et 7).
     usines?: string[];
+    // Nœuds où un joueur peut poser un dépôt : au bord d'une route publique, en zone
+    // d'activité ou agricole (D-0330 P2, U-0170).
+    sitesDeDepot?: string[];
   };
   cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
   unites: {

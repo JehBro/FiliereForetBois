@@ -21,7 +21,7 @@ export function consignesParDefaut(p: Parametres): Consigne[] {
     { code: 'C1', active: true, parametres: { vente: 'avant_degradation' } },
     { code: 'C2', active: false, parametres: {} },
     { code: 'C3', active: false, parametres: {} },
-    { code: 'C4', active: true, parametres: { priorite: 'plus_anciens' } },
+    { code: 'C4', active: true, parametres: { priorite: 'plus_anciens', destination: 'scierie' } },
     { code: 'C5', active: false, parametres: {} },
     { code: 'C6', active: true, parametres: { semaines: lireNombre(p, 'stock_hiver_defaut_semaines'), moisDeDebut: lireNombre(p, 'mois_debut_stock_hiver') } },
   ];
@@ -88,7 +88,12 @@ export function formeDeLaConsigne(code: CodeConsigne, bois: BoisDuBassin): Forme
       },
     },
     // D-0245 : les commandes du carnet ont remplacé les commandes primées.
-    C4: { champs: [{ nom: 'priorite', sorte: 'choix', valeurs: ['plus_anciens', 'plus_proches', 'commandes_du_carnet'] }] },
+    C4: {
+      champs: [
+        { nom: 'priorite', sorte: 'choix', valeurs: ['plus_anciens', 'plus_proches', 'commandes_du_carnet'] },
+        { nom: 'destination', sorte: 'choix', valeurs: destinationsDeC4() },
+      ],
+    },
     C5: {
       champs: [
         { nom: 'partOffertePourCent', sorte: 'entier', min: 0, max: TOUTE_LA_CAPACITE },

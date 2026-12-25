@@ -81,6 +81,10 @@ export interface Monde {
   recolteDeReferenceM3: number; // par an, à l'échelle du bassin
   proprietaires: Proprietaire[];
   unites: UniteDuMonde[];
+  // Où un joueur peut poser un dépôt, en mètres (D-0330 P2).
+  sitesDeDepot: { x: number; y: number }[];
+  // Par la route, d'un de ces emplacements à chaque unité et à chaque scierie.
+  distancesDuSite(site: number): DistancesDuSite;
   // Rangs des unités de chaque massif.
   massifs: Map<number, number[]>;
   scieries: Scierie[];
@@ -108,6 +112,11 @@ export interface Monde {
   tresoreriesDeDepart: Record<string, Centimes>;
   // Place de chaque acteur dans la liste des soldes de l'économie.
   rangsDesComptes: Map<string, number>;
+}
+
+export interface DistancesDuSite {
+  unitesM: number[];
+  scieriesM: number[];
 }
 
 // Une partie n'a qu'un joueur : le noyau ne connaît pas son compte.
@@ -169,6 +178,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     proprietaires,
     unites,
     massifs: lesMassifs(unites),
+    ...lesSitesDeDepot(bassin, scieries.length),
     scieries,
     industriels,
     etfs,
@@ -198,6 +208,33 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
   monde.tresoreriesDeDepart = lesTresoreries(monde, p);
   monde.rangsDesComptes = new Map(Object.keys(monde.tresoreriesDeDepart).map((acteur, rang) => [acteur, rang]));
   return monde;
+}
+
+// Les distances d'un emplacement ne se calculent qu'au premier besoin : il y en a des milliers.
+function lesSitesDeDepot({ reseau, unites }: PaquetDeBassin, nombreDeScieries: number): Pick<Monde, 'sitesDeDepot' | 'distancesDuSite'> {
+  const { usines = [], sitesDeDepot = [] } = reseau;
+  const lieux = new Map(reseau.noeuds.map(({ id, x, y }) => [id, { x, y }]));
+  const connues = new Map<number, DistancesDuSite>();
+
+  function calculer(site: number): DistancesDuSite {
+    const routes = reseau.troncons.filter((t) => t.type !== 'piste');
+    const distances = distancesDepuis(sitesDeDepot[site], routes, routes.map((t) => t.longueurM));
+    const vers = (noeud: string) => {
+      const metres = distances.get(noeud);
+      if (metres === undefined) throw new Error(`dépôt non relié à ${noeud}`);
+      return metres;
+    };
+    return { unitesM: unites.map((u) => vers(u.placeDeDepot!)), scieriesM: Array.from({ length: nombreDeScieries }, (_, rang) => vers(usines[rang % usines.length])) };
+  }
+
+  return {
+    sitesDeDepot: sitesDeDepot.map((id) => lieux.get(id)!),
+    distancesDuSite(site) {
+      const deja = connues.get(site) ?? calculer(site);
+      connues.set(site, deja);
+      return deja;
+    },
+  };
 }
 
 function lesMassifs(unites: UniteDuMonde[]): Map<number, number[]> {
