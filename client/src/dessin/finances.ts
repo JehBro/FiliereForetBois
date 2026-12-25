@@ -167,7 +167,7 @@ function scores(finances: Finances): HTMLElement[] {
   return [
     grandNombre('Valeur nette', montantExact(finances.valeurNetteCentimes), detailDeLaValeurNette(finances)),
     courbe('Valeur nette sur douze mois', finances, (point) => point.valeurNetteCentimes),
-    element('p', { class: 'aide' }, 'Vos forêts comptent au prix moyen des forêts comparables vendues ces dernières années. Une scierie compte à sa valeur comptable, son bois au prix payé. Une vente compte dès qu’elle est signée, une dette aussi.'),
+    element('p', { class: 'aide' }, 'Vos forêts comptent au prix moyen des forêts comparables vendues ces dernières années. Une scierie et des machines comptent à leur valeur comptable, le bois acheté au prix payé. Une vente compte dès qu’elle est signée, une dette aussi.'),
     grandNombre('Carbone gardé dans vos arbres', phraseDuCarbone(finances), 'une tonne de CO₂ par mètre cube de bois sur pied'),
     element('p', { class: 'aide' }, 'Ce score ne s’ajoute pas à la valeur nette. Sans expertise, il repose sur ce que vous avez jugé à l’œil en achetant.'),
   ];

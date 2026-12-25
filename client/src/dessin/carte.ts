@@ -6,6 +6,7 @@ import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
 import iconeAVendre from 'lucide-static/icons/trees.svg';
 import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
+import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
 import iconeJournal from 'lucide-static/icons/scroll-text.svg';
 import plus from 'lucide-static/icons/plus.svg';
@@ -23,6 +24,7 @@ import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
+import { ouvrirLesEquipes, type AccesAuxEquipes } from './equipes';
 import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
 import { ouvrirLesForetsAVendre } from './forets-a-vendre';
 import { niveauDAlerte, ouvrirLeJournal } from './journal';
@@ -92,6 +94,7 @@ export function afficherCarte(
   finances: AccesAuxFinances,
   retour: AccesAuRetour,
   scieries: AccesAuxScieries,
+  equipes: AccesAuxEquipes,
 ): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
@@ -245,6 +248,7 @@ export function afficherCarte(
     return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
       acces(iconeAVendre, 'Forêts à vendre', voirLesForetsAVendre),
       acces(iconeScierie, 'Scieries', () => versLesScieries()),
+      acces(iconeEquipes, 'Exploitation', () => void ouvrirLesEquipes(equipes, allerA)),
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),

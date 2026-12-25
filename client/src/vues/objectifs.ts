@@ -20,6 +20,7 @@ const FLOTTE = 'le panneau de la flotte';
 const CHEMINS: Record<string, string> = {
   acheter_foret: 'Ouvrez « Forêts à vendre », en haut de l’écran. Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
   acheter_petite_scierie: 'Ouvrez « Scieries », en haut de l’écran. Choisissez une petite scierie et faites une offre, avec un prêt de la banque.',
+  monter_son_equipe: 'Ouvrez « Exploitation », en haut de l’écran, puis « Monter une équipe ». L’objectif est atteint quand tous les salariés sont là.',
   vendre_premiere_coupe: 'Cliquez sur une de vos parcelles, sur la carte ou dans « Mes actifs ». L’onglet Actions de sa fiche permet d’y vendre une coupe.',
 };
 

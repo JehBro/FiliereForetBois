@@ -3,6 +3,7 @@
 import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
+import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 
@@ -59,6 +60,15 @@ export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<Date
     saisieVendueLe: scierie.saisieVendueLe === null ? null : dater(scierie.saisieVendueLe),
     flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
+  };
+}
+
+export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes<DateDuJoueur> {
+  const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
+  return {
+    ...vue,
+    equipes: vue.equipes.map((e) => ({ ...e, materiel: e.materiel.map((m) => ({ ...m, acheteLe: dater(m.acheteLe) })) })),
+    chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe) })),
   };
 }
 

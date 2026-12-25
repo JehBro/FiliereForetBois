@@ -1,0 +1,181 @@
+// Ce que le joueur voit de ses équipes de chantier et de ses chantiers (V18, D-0272).
+
+import type { Centimes } from '../argent/argent';
+import { laBanque } from '../economie/preteurs';
+import { versM3 } from '../foret/grandeurs';
+import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import type { TypeDEquipe } from '../recolte/equipes';
+import { creerReglesDeChantier, type EtatDeLExploitation } from './chantiers';
+import type { LireModule } from './commandes-de-foret';
+import type { EtatDesEmprunts } from './emprunts';
+import { CHAINES_DU_JOUEUR, creerMateriel, equipesDuJoueur, type Machine } from './materiel-du-joueur';
+import type { Monde } from './monde';
+import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
+
+export interface EquipeVue<Date = number> {
+  id: number;
+  chaine: TypeDEquipe;
+  materiel: { actif: Machine; nombre: number; acheteLe: Date; prixUnitaireCentimes: Centimes; valeurComptableCentimes: Centimes }[];
+  salaries: number;
+  salariesVoulus: number;
+  etat: 'au_travail' | 'libre' | 'incomplete';
+  // Parcelle où elle travaille.
+  unite: number | null;
+  capaciteM3ParMois: number;
+  entretienMensuelCentimes: Centimes;
+  salairesMensuelsCentimes: Centimes;
+}
+
+export interface ModeleDEquipe {
+  chaine: TypeDEquipe;
+  machines: { actif: Machine; nombre: number; prixUnitaireCentimes: Centimes }[];
+  prixCentimes: Centimes;
+  aideCentimes: Centimes;
+  pretMaximumCentimes: Centimes;
+  salaries: number;
+  capaciteM3ParMois: number;
+  entretienMensuelCentimes: Centimes;
+  salairesMensuelsCentimes: Centimes;
+}
+
+export interface ChantierDuJoueur<Date = number> {
+  id: number;
+  unite: number;
+  volumeM3: number;
+  aMesEquipes: boolean;
+  etat: 'au_travail' | 'en_attente' | 'sol_humide' | 'en_vente';
+  // Au rythme d'aujourd'hui ; null au-delà de l'horizon, ou quand le chantier est arrêté.
+  debutPrevuLe: Date | null;
+  finPrevueLe: Date | null;
+  // Ce que le ralentissement d'hiver ajoute à l'attente, s'il dure.
+  retardDHiverJours: number;
+  // Il peut passer des ETF à ses équipes, ou l'inverse.
+  peutChangerDeMains: boolean;
+}
+
+export interface VueDesEquipes<Date = number> {
+  equipes: EquipeVue<Date>[];
+  modeles: ModeleDEquipe[];
+  dureeDuPretAnnees: [min: number, max: number];
+  chanceDeRecruterParMois: number;
+  chantiers: ChantierDuJoueur<Date>[];
+  hiver: boolean;
+}
+
+const HORIZON_JOURS = 365; // constante : une prévision plus lointaine ne vaudrait rien
+const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
+
+interface Prevision {
+  debut: number;
+  fin: number | null;
+}
+
+export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
+  const materiel = creerMateriel(p);
+  const regles = creerReglesDeChantier(monde, p);
+  const patrimoine = creerPatrimoineDuJoueur(monde, p);
+  const capacites = lireTable(p, 'capacite_chantiers_mois');
+  const capaciteDe = (chaine: TypeDEquipe) => valeurDeLaTable(capacites, chaine, 'capacite_chantiers_mois');
+
+  // Fait avancer la file telle qu'elle est aujourd'hui, sans nouveau chantier.
+  function prevoir(lire: LireModule, aujourdhui: number, capacite: number, suivis: Set<number>): Map<number, Prevision> {
+    const exploitation = lire<EtatDeLExploitation>('exploitation');
+    const arretes = regles.suspendus(exploitation, lire, aujourdhui);
+    const bois = new Map(exploitation.bois.map((b) => [b.id, b]));
+    const previsions = new Map<number, Prevision>();
+    let etat = { ...exploitation.chantiers, chantiers: exploitation.chantiers.chantiers.filter((c) => !arretes.has(c.id)) };
+    const attendus = etat.chantiers.filter((c) => suivis.has(c.id)).length;
+    let finis = 0;
+    for (let jour = aujourdhui + 1; jour <= aujourdhui + HORIZON_JOURS && finis < attendus; jour++) {
+      const journee = regles.journee(etat, bois, lire, jour, capacite);
+      const restants = new Set(journee.etat.chantiers.map((c) => c.id));
+      for (const { chantier } of journee.sorties.filter((s) => suivis.has(s.chantier))) {
+        const fin = restants.has(chantier) ? null : jour;
+        previsions.set(chantier, { debut: previsions.get(chantier)?.debut ?? jour, fin });
+        if (fin !== null) finis++;
+      }
+      etat = journee.etat;
+    }
+    return previsions;
+  }
+
+  function chantiersDuJoueur(lire: LireModule, jour: number): ChantierDuJoueur[] {
+    const exploitation = lire<EtatDeLExploitation>('exploitation');
+    const siens = exploitation.bois.filter((b) => b.acheteur === monde().joueur);
+    if (siens.length === 0) return [];
+    const suivis = new Set(siens.map((b) => b.id));
+    const capacite = regles.capaciteDuJour(lire, jour);
+    const previsions = prevoir(lire, jour, capacite, suivis);
+    const sansHiver = capacite < 1 ? prevoir(lire, jour, 1, suivis) : previsions;
+    const arretes = regles.suspendus(exploitation, lire, jour);
+    return siens.map((b): ChantierDuJoueur => {
+      const chantier = exploitation.chantiers.chantiers.find((c) => c.id === b.id)!;
+      const prevision = previsions.get(b.id);
+      const enCours = chantier.equipe !== undefined;
+      const aMesEquipes = b.enPropre === true;
+      return {
+        id: b.id,
+        unite: b.unite,
+        volumeM3: versM3(chantier.volumeRestant),
+        aMesEquipes,
+        etat: b.enVente ? 'en_vente' : arretes.has(b.id) ? 'sol_humide' : enCours ? 'au_travail' : 'en_attente',
+        debutPrevuLe: enCours ? null : (prevision?.debut ?? null),
+        finPrevueLe: prevision?.fin ?? null,
+        retardDHiverJours: enCours || prevision === undefined ? 0 : prevision.debut - sansHiver.get(b.id)!.debut,
+        peutChangerDeMains: regles.refus({ type: 'confier_un_chantier', chantier: b.id, aMesEquipes: !aMesEquipes }, lire) === null,
+      };
+    });
+  }
+
+  function equipes(lire: LireModule, jour: number): EquipeVue[] {
+    const { chantiers: { chantiers }, bois } = lire<EtatDeLExploitation>('exploitation');
+    return equipesDuJoueur(lire).map((equipe) => {
+      const enCours = chantiers.find((c) => c.equipe === -equipe.id);
+      return {
+        id: equipe.id,
+        chaine: equipe.chaine,
+        materiel: equipe.materiel.map((bien) => ({ actif: bien.actif, nombre: bien.nombre, acheteLe: bien.acheteLe, prixUnitaireCentimes: bien.prixUnitaire, valeurComptableCentimes: materiel.comptable(bien, jour) })),
+        salaries: equipe.embauches.length,
+        salariesVoulus: materiel.salariesVoulus(equipe.chaine),
+        etat: !materiel.estComplete(equipe) ? 'incomplete' : enCours === undefined ? 'libre' : 'au_travail',
+        unite: enCours === undefined ? null : bois.find((b) => b.id === enCours.id)!.unite,
+        capaciteM3ParMois: capaciteDe(equipe.chaine),
+        entretienMensuelCentimes: materiel.entretienDuMois(equipe, jour),
+        salairesMensuelsCentimes: equipe.embauches.length * materiel.salaireMensuel,
+      };
+    });
+  }
+
+  function modele(chaine: TypeDEquipe, lire: LireModule, jour: number): ModeleDEquipe {
+    const { prix, aide } = materiel.devis(chaine);
+    const machines = materiel.machinesDe(chaine);
+    const salaries = materiel.salariesVoulus(chaine);
+    const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
+    const pretMaximum = enRetard ? 0 : Math.min(prix - aide, patrimoine.capaciteDEmprunt(lire, jour, prix));
+    return {
+      chaine,
+      machines: machines.map(({ actif, nombre, prixUnitaire }) => ({ actif, nombre, prixUnitaireCentimes: prixUnitaire })),
+      prixCentimes: prix,
+      aideCentimes: aide,
+      pretMaximumCentimes: Math.floor(pretMaximum / CENTIMES_PAR_EURO) * CENTIMES_PAR_EURO,
+      salaries,
+      capaciteM3ParMois: capaciteDe(chaine),
+      entretienMensuelCentimes: materiel.entretienDuMois({ id: 0, chaine, embauches: [], materiel: machines.map((m) => ({ ...m, acheteLe: jour })) }, jour),
+      salairesMensuelsCentimes: salaries * materiel.salaireMensuel,
+    };
+  }
+
+  return function vueDesEquipes(etat: EtatPartie): VueDesEquipes {
+    const lire: LireModule = <T>(module: string) => etat.modules[module] as T;
+    const jour = etat.jourCourant;
+    return {
+      equipes: equipes(lire, jour),
+      modeles: CHAINES_DU_JOUEUR.map((chaine) => modele(chaine, lire, jour)),
+      dureeDuPretAnnees: laBanque(p).duree_ans,
+      chanceDeRecruterParMois: lireNombre(p, 'difficulte_recrutement'),
+      chantiers: chantiersDuJoueur(lire, jour),
+      hiver: regles.capaciteDuJour(lire, jour) < 1,
+    };
+  };
+}

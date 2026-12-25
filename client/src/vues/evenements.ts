@@ -4,6 +4,7 @@
 import type { VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import type { DateDeJeu } from './bassin';
 import type { NiveauDAlerte } from './charte';
+import { nomDeLEquipe } from './equipes';
 import { montantExact } from './montants';
 
 export type Evenement = VueDuJournal<DateDeJeu>['evenements'][number];
@@ -44,6 +45,9 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   encheres_sans_offre: () => 'personne n’a fait d’offre aux enchères, la banque met la forêt en vente.',
   scierie_fermee: () => 'la scierie a fermé.',
   bois_achete: (m) => `coupe achetée par votre scierie pour ${m}.`,
+  equipe_achetee: (m) => `machines achetées pour ${m}, aide déduite. Il reste à recruter.`,
+  salarie_embauche: () => 'un salarié embauché. Il en manque encore.',
+  equipe_complete: () => 'au complet, elle peut travailler.',
   relance_recue: (m) => `vous étiez presque à zéro : la partie vous donne ${m} pour repartir.`,
 };
 
@@ -79,6 +83,9 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   enchere_deposee: 'marche',
   scierie_fermee: 'marche',
   bois_achete: 'supply',
+  equipe_achetee: 'supply',
+  salarie_embauche: 'supply',
+  equipe_complete: 'supply',
   relance_recue: 'argent',
   coupe_autorisation_refusee: 'etat_et_aleas',
   commande_sans_effet: 'compte',
@@ -96,7 +103,7 @@ const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'equipe_complete', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 
@@ -104,7 +111,8 @@ export const nomDeLaParcelle = (unite: number) => `Parcelle ${unite + 1}`;
 export const nomDeLaScierie = (rang: number) => `Scierie ${rang + 1}`;
 
 // Le bien dont parle un événement ; null pour un prêt ou une échéance.
-export function bienConcerne({ unite, scierie }: Pick<Evenement, 'unite' | 'scierie'>): string | null {
+export function bienConcerne({ unite, scierie, equipe }: Pick<Evenement, 'unite' | 'scierie' | 'equipe'>): string | null {
   if (unite !== null) return nomDeLaParcelle(unite);
+  if (equipe !== undefined) return nomDeLEquipe(equipe);
   return scierie === undefined ? null : nomDeLaScierie(scierie);
 }

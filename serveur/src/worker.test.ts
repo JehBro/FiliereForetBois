@@ -201,6 +201,20 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/scieries', session)).corps.demandeEnAttente).toBe(true);
   }, 30_000);
 
+  it('V18 : une équipe se monte, une demande impossible est refusée', async () => {
+    const session = await connecter('lou@exemple.fr', 'Lou');
+    expect((await appeler('GET', '/api/equipes', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/equipes', session)).corps).toMatchObject({ equipes: [], chantiers: [], demandeEnAttente: false });
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'fusee' })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'mecanisee' })).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await commander({ type: 'confier_un_chantier', chantier: 3, aMesEquipes: true })).corps).toEqual({ erreur: 'chantier_inconnu' });
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'cheval' })).statut).toBe(202);
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'cheval' })).corps).toEqual({ erreur: 'demande_en_attente' });
+    expect((await appeler('GET', '/api/equipes', session)).corps.demandeEnAttente).toBe(true);
+  }, 30_000);
+
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');
     expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);

@@ -366,9 +366,12 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
     expect(new Set(lot.bois.map((b) => b.qualite))).toEqual(new Set(['Q1', 'Q2', 'Q3']));
     expect(lot.bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(lot.volumeM3, 6);
     expect(lot.volumeM3).toBeLessThanOrEqual(500);
-    // Le pin maritime domine en Nouvelle-Aquitaine : il domine aussi le lot.
-    const pin = lot.bois.filter((b) => b.essence === 'pin_maritime').reduce((s, b) => s + b.volumeM3, 0);
-    expect(pin / lot.volumeM3).toBeGreaterThan(0.3);
+    // Deux essences y entrent comme dans les forêts du bassin, rebuts écartés.
+    const { partsDesEssences, essences } = partie.monde();
+    const partDansLeLot = (essence: string) => lot.bois.filter((b) => b.essence === essence).reduce((s, b) => s + b.volumeM3, 0);
+    const partEnForet = (essence: string) => partsDesEssences[essence] * (['Q1', 'Q2', 'Q3'] as const).reduce((s, q) => s + essences[essence].qualites[q], 0);
+    const [une, autre] = [...new Set(lot.bois.map((b) => b.essence))];
+    expect(partDansLeLot(une) / partDansLeLot(autre)).toBeCloseTo(partEnForet(une) / partEnForet(autre), 6);
     expect(lotDuDehors(petite, 500, () => 0)).toBeNull();
     expect(lotDuDehors(petite, 1, () => 1_000_000)).toBeNull();
   });

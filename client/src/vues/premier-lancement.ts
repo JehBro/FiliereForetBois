@@ -191,6 +191,10 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   aux_encheres: 'Cette scierie est maintenant aux enchères.',
   pas_aux_encheres: 'Les enchères sont closes.',
   deja_une_scierie: 'Vous avez déjà une scierie. Une seule à la fois pour l’instant.',
+  chantier_inconnu: 'Ce chantier est terminé, ou n’est plus à vous.',
+  chantier_commence: 'Ce chantier a déjà commencé : l’équipe en place le termine.',
+  chantier_en_vente: 'Cette coupe est remise en vente.',
+  pas_d_equipe: 'Aucune de vos équipes au complet ne sait faire ce chantier.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

@@ -117,6 +117,11 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     const vue = await partieDu(env, compte).scieries(compte);
     return vue === null ? departAChoisir() : json(vue);
   }
+  // V18 (D-0272).
+  if (methode === 'GET' && chemin === '/api/equipes') {
+    const vue = await partieDu(env, compte).equipes(compte);
+    return vue === null ? departAChoisir() : json(vue);
+  }
   // V9, V8 et V10 (D-0268 à D-0270).
   if (methode === 'GET' && chemin === '/api/journal') {
     const vue = await partieDu(env, compte).journal();

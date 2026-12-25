@@ -75,13 +75,13 @@ function contenuDuJournal(journal: Journal, depuisLAbsence: boolean, choisir: (u
     return voir;
   }
 
-  function ligne({ jour, unite, scierie, nom, montant }: Evenement): HTMLElement {
+  function ligne({ jour, unite, scierie, equipe, nom, montant }: Evenement): HTMLElement {
     const categorie = categorieDe(nom);
     const phrase = phraseDeLEvenement(nom, montant);
     return element('tr', {},
       element('td', { class: 'journal-date' }, dateEnClair(jour)),
       element('td', {}, element('span', { class: 'journal-niveau' }, dessin(ICONES[categorie], 'icone'), NOMS_DES_CATEGORIES[categorie])),
-      element('td', { class: 'journal-date' }, unite === null ? (bienConcerne({ unite, scierie }) ?? '') : lienVersLaParcelle(unite)),
+      element('td', { class: 'journal-date' }, unite === null ? (bienConcerne({ unite, scierie, equipe }) ?? '') : lienVersLaParcelle(unite)),
       element('td', {}, phrase.charAt(0).toUpperCase() + phrase.slice(1)),
       element('td', {}, niveauDAlerte(niveauDe(nom))));
   }

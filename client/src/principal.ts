@@ -15,6 +15,9 @@ import type { VueDeParcelle } from './vues/fiche-de-parcelle';
 import type { CommandeDePret } from '../../noyau/src/partie-assemblee/emprunts';
 import type { SimulationDePret } from '../../noyau/src/partie-assemblee/vue-des-finances';
 import type { CarteOuverte } from './dessin/carte';
+import type { CommandeDeChantier } from '../../noyau/src/partie-assemblee/chantiers';
+import type { CommandeDEquipe } from '../../noyau/src/partie-assemblee/equipes-du-joueur';
+import type { Equipes } from './vues/equipes';
 import type { Finances } from './vues/finances';
 import type { ForetAVendre } from './vues/forets-a-vendre';
 import type { Journal } from './vues/journal';
@@ -130,7 +133,11 @@ async function afficherLeBassin(): Promise<void> {
     lire: () => appeler<Scieries>('GET', '/api/scieries'),
     offrir: (offre: OffreDeScierie) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries);
+  const equipes = {
+    lire: () => appeler<Equipes>('GET', '/api/equipes'),
+    commander: (commande: CommandeDEquipe | CommandeDeChantier) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes);
   await raconter(partie, carte);
 }
 
