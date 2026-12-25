@@ -6,6 +6,61 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
+### Remontée R-42 : le dépôt du joueur (V5) n'a pas assez de règles pour être construit
+Où : D-0273 points 4 et 5 (V5), D-0015, D-0105, D-0206, D-0257 ; U-0025, U-0100, U-0170.
+
+Constat. L'écran est décrit (jauge, stocks par essence, jours avant dégradation, coût mensuel, bouton « Agrandir » à 15 €/m³), mais le dépôt lui-même ne l'est pas :
+1. **Où il est.** U-0170 le met en zone d'activité ou agricole, sous autorisation. Rien ne dit comment le joueur choisit l'endroit, s'il paie le terrain, ni ce qui change entre les deux zones. La distance au dépôt décide pourtant du coût des deux voyages.
+2. **Ce qui y entre et en sort.** Aucune règle ne dit quel bois passe par le dépôt, quand il en repart, ni qui commande ces voyages. D-0015 parle de différer l'enlèvement, sans dire comment.
+3. **Pourquoi en avoir un.** Au bord de la route, le bois reste gratuitement, sans limite de volume ni de durée, et s'y dégrade comme dans un dépôt sec (D-0206). L'arrosage est permis aux deux endroits. Un dépôt coûte donc toujours plus cher que de ne rien faire.
+4. **Une valeur manque.** `cout_manutention_depot`, demandé par D-0015 et U-0025, n'est pas au fichier de paramètres. Les autres y sont : construction, stockage à sec, arrosage, surveillance, capacité maximale, autorisation au-delà de 1 000 m³.
+
+Ce qui est bloqué : l'écran V5, l'objectif « écouler un stock avant qu'il se dégrade » et les autres objectifs du négociant.
+
+Options vues :
+- (a) Le bord de route a une limite (volume, durée, ou perte par vol et dégâts) : le dépôt devient utile avant l'hiver et après une tempête. Il se place sur la carte ; le joueur y envoie ses bois par une consigne. Une règle de plus à calibrer.
+- (b) Le dépôt sert seulement au négociant : il achète au bord de route, trie et revend par qualité. Plus simple à justifier, mais demande les règles de vente du bois abattu (R-41, point 16).
+- (c) Pas de dépôt en janvier : V5 est retiré, et la piste « négociant » avec lui.
+
+Recommandation du développeur : (a), avec la limite au bord de route, parce qu'elle donne aussi du poids au transport et à la saison. Non décidée.
+
+### Remontée R-41 : D-0322 est branchée ; équipes, camions et marché du joueur, ce que les écrans V18, V19 et V7 ont demandé de lire
+Où : D-0322, D-0321, D-0320 ; D-0272 (V18, V19), D-0273 point 6 (V7), D-0235, D-0247, D-0258, D-0222, D-0259, D-0142 à D-0144, D-0315 P1 ; U-0027, U-0047, U-0102.
+
+Constat, mesures. Bots seuls, 7 ans, 100 000 ha, graines 1 et 2 (Nouvelle-Aquitaine graine 2 : 6 ans).
+1. **Fermetures de scieries (équilibre).** 17 scieries sur 46 ferment avec la graine 1, 1 sur 46 avec la graine 2. En moyenne 2,8 % par an, pour une cible de 3 à 5 %. L'écart entre les deux graines est bien plus grand que l'écart à la cible : deux parties peuvent être l'une sinistre, l'autre immobile.
+2. **Prix demandé d'une scierie (équilibre).** À la valeur comptable pendant trois ans, puis de 0,3 à 4 millions d'euros dès la quatrième année, quand la valeur de rendement s'applique. Le saut n'est plus au premier anniversaire, mais il reste brutal.
+3. **Part du bois venue du dehors (équilibre).** Graine 1 puis graine 2 : Auvergne-Rhône-Alpes 7 et 1 %, Bourgogne-Franche-Comté 18 et 23 %, Centre-Val de Loire 0,3 et 0,5 %, Grand Est 2 et 4 %, Nouvelle-Aquitaine 2 et 0,1 %, Occitanie 5 et 3 %.
+4. **Grande ligne extérieure de dernier recours (mécanisme).** Elle ne prend presque rien : 2 à 56 m³ sur 30 000 à 155 000 m³. La règle est branchée, son effet est nul.
+5. **Prix des sciages (équilibre).** Les indices de construction et de menuiserie touchent souvent leur plafond de 1,30, et jusqu'à 72 000 m³ de sciages sont importés en Auvergne-Rhône-Alpes.
+6. **Séances (équilibre).** Une séance vue en Nouvelle-Aquitaine : 28 coupes vendues sur 77, 1,8 offre par coupe. D-0144 vise 84 % de coupes vendues et 4 offres par coupe. Une seule séance d'une seule partie : à confirmer.
+
+Constat, lectures faites pour avancer (à confirmer) :
+7. Équipe du joueur : elle prend d'office ses chantiers, les plus anciens d'abord ; il peut en rendre un à l'entreprise de travaux tant qu'il n'a pas commencé. Elle paie aussi les 12 % de carburant, d'assurances et de transferts.
+8. Équipe du joueur : manuelle, mécanisée ou à cheval, elle travaille sur tout terrain qui n'exige pas le câble ; l'équipe au câble, seulement sur ces pentes. Un tirage par poste à pourvoir le premier du mois, salaire à partir du premier suivant.
+9. Vente de voyages : consigne C5 désactivée, rien n'est offert et le transporteur du bassin prend le relais. La part offerte se compte sur la semaine et un lot part entier, elle peut donc être dépassée d'un lot. À tarif égal, le client prend le transporteur qui a la plus grande part de camions libres. Un lot trop gros pour une journée de toute la flotte va au transporteur du bassin. Rien ne roule le week-end.
+10. Offre sur une coupe en séance : l'argent est réservé jusqu'au résultat. De gré à gré, le joueur voit un prix demandé, celui d'où part le vendeur. Un petit propriétaire sans gestion n'affiche pas de prix : il accepte ou refuse, sans contre-proposition.
+11. Prix de retrait : il est caché, mais l'écran donne la valeur de la coupe au cours du jour, calculée sur le volume annoncé. Or le vendeur part de la même estimation : un joueur attentif devine à peu près le prix de retrait.
+12. La scierie du joueur n'achète pas d'elle-même une coupe sur laquelle il a une offre.
+
+Constat, règles absentes (rien n'est construit) :
+13. Revendre une machine ou un camion, licencier : aucune règle.
+14. Machines et camions d'occasion : `decote_occasion` existe, mais pas de vendeur.
+15. Saisie : `ordre_saisie` commence par le camion, mais rien ne dit qui rachète un camion saisi, et les machines d'exploitation n'y figurent pas.
+16. Exploitant sans scierie : il ne peut pas revendre le bois coupé. L'objectif « acheter une coupe sur pied » de sa piste (D-0261) oblige donc à acheter d'abord une scierie ; « vendre les lots par qualité » n'a pas de règle.
+17. Réserver un voyage à l'avance ou l'annuler : aucune règle. La mémoire de relation de D-0222 n'a donc pas encore d'effet sur le joueur.
+18. Marché : l'onglet « Carnet et contrats », les commandes primées (D-0033) et les contrats d'approvisionnement (I-0043 P4 et P8) n'existent pas dans la partie complète. L'onglet n'est pas dessiné. La consigne d'offres pendant l'absence (I-0043 P1) se limite à la consigne d'achat C2.
+
+Ce qui est bloqué : la fin de la piste « exploitant » (16) et l'onglet « Carnet et contrats » (18). Le reste marche avec les lectures ci-dessus.
+
+Options vues :
+- Point 1 : (a) allonger la mesure à plus de graines avant de toucher aux valeurs ; (b) amortir les fermetures, par exemple en limitant leur nombre par an. (a) ne change pas le jeu, (b) ajoute une règle.
+- Point 2 : (a) passer peu à peu de la valeur comptable à la valeur de rendement entre la troisième et la sixième année ; (b) garder le saut, en l'annonçant au joueur.
+- Points 13 à 15 : (a) un acheteur d'occasion abstrait paie la valeur comptable moins `decote_occasion`, comme pour une scierie (D-0315 P3), pour la revente comme pour la saisie ; (b) pas de revente en janvier, et la banque ne saisit ni camion ni machine.
+- Point 16 : (a) l'exploitant vend son bois au bord de la route, aux scieries et par qualité ; (b) sa piste passe par une scierie, et le texte de l'objectif le dit (c'est l'affichage actuel).
+
+Recommandation du développeur : 1a, 2a, 13 à 15 en (a), 16a. Le point 16 est le plus pressé : c'est un des cinq métiers proposés au départ. Non décidée.
+
 ## Closes
 
 ### Remontée R-40 : les échanges avec l'extérieur sont branchés ; un seul bois en profite, et la grande ligne du joueur reste à décrire
