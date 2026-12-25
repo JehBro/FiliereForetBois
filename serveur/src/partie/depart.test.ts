@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parametresEffectifs, type FichierParametres } from '../../../noyau/src/parametres/fichier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
-import { lireDepart, propositionDeDepart } from './depart';
+import { lireDepart, pisteDeDepart, propositionDeDepart } from './depart';
 
 const EURO = 100;
 const fichier = JSON.parse(readFileSync(new URL('../../../parametres/parametres-foretbois.json', import.meta.url), 'utf8')) as FichierParametres;
@@ -30,6 +30,13 @@ describe('départ d\'une partie (V16)', () => {
   it('un choix complet est gardé ; le métier est oublié hors de l\'entrée par métier', () => {
     expect(lireDepart({ entree: 'metier', metier: 'scieur', region: 'grand_est' }, P)).toEqual({ entree: 'metier', metier: 'scieur', region: 'grand_est' });
     expect(lireDepart({ entree: 'carte_libre', metier: 'scieur', region: 'occitanie' }, P)).toEqual({ entree: 'carte_libre', metier: null, region: 'occitanie' });
+  });
+
+  it('chaque entrée a ses objectifs (D-0252, D-0266)', () => {
+    const piste = (recu: object) => pisteDeDepart(lireDepart(recu, P)!);
+    expect(piste({ entree: 'tutoriel' })).toBe('tutoriel');
+    expect(piste({ entree: 'metier', metier: 'scieur', region: 'occitanie' })).toBe('scieur');
+    expect(piste({ entree: 'carte_libre', region: 'occitanie' })).toBe('commune');
   });
 
   it('le tutoriel ne laisse pas choisir la région (D-0286)', () => {

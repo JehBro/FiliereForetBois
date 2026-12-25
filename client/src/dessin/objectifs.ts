@@ -21,8 +21,17 @@ export interface SuiviDesObjectifs {
   suivre(piste: Piste): Promise<string | null>;
 }
 
+export interface EncartDesObjectifs {
+  encart: HTMLElement;
+  // Le rouvre quand le joueur l'a masqué.
+  rouvrir: HTMLElement;
+  atteindre(ids: string[]): void;
+  // V20 : revenir à la première étape du tutoriel guidé.
+  rejouerLeTutoriel(): void;
+}
+
 // Rend l'encart, le bouton qui le rouvre quand le joueur l'a masqué, et de quoi le tenir à jour.
-export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElement; rouvrir: HTMLElement; atteindre: (ids: string[]) => void } {
+export function encartDesObjectifs(suivi: SuiviDesObjectifs): EncartDesObjectifs {
   let { piste, atteints } = suivi;
   const entete = element('button', { class: 'objectifs-entete', type: 'button', 'aria-expanded': 'false', 'aria-controls': 'objectifs-detail' });
   const detail = element('div', { id: 'objectifs-detail', class: 'objectifs-detail', hidden: '' });
@@ -31,9 +40,12 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
   const rouvrir = element('button', { type: 'button', hidden: '' }, dessin(drapeau, 'icone'), 'Objectifs');
 
   entete.addEventListener('click', () => {
-    detail.hidden = !detail.hidden;
-    entete.setAttribute('aria-expanded', String(!detail.hidden));
+    ouvrirLeDetail(detail.hidden);
   });
+  const ouvrirLeDetail = (ouvert: boolean) => {
+    detail.hidden = !ouvert;
+    entete.setAttribute('aria-expanded', String(ouvert));
+  };
   const montrer = (visible: boolean) => {
     encart.hidden = !visible;
     rouvrir.hidden = visible;
@@ -45,8 +57,16 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
   const message = element('p', { class: 'message', role: 'status' });
   const contenu = element('div', {});
   detail.append(contenu, choixDeLaPiste(), message);
+  const liste = detail.querySelector('select')!;
   remplir();
+  if (piste === 'tutoriel') ouvrirLeDetail(true);
   return {
+    rejouerLeTutoriel: () => {
+      montrer(true);
+      ouvrirLeDetail(true);
+      liste.value = 'tutoriel';
+      liste.dispatchEvent(new Event('change'));
+    },
     encart,
     rouvrir,
     atteindre: (ids) => {
@@ -63,7 +83,7 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
     contenu.replaceChildren(
       suivis.length === 0
         ? element('p', { class: 'aide' }, 'La carte libre n’impose aucun objectif. Vous pouvez suivre ceux d’un métier.')
-        : element('ol', { class: 'objectifs-liste' }, ...suivis.map(ligne)),
+        : element('ol', { class: 'objectifs-liste' }, ...suivis.map((o) => ligne(o, piste === 'tutoriel' && o.etat === 'en_cours'))),
     );
   }
 
@@ -86,9 +106,10 @@ export function encartDesObjectifs(suivi: SuiviDesObjectifs): { encart: HTMLElem
   }
 }
 
-function ligne(objectif: ObjectifSuivi): HTMLElement {
+// Pendant le tutoriel, l'étape en cours s'explique sans qu'on le demande.
+function ligne(objectif: ObjectifSuivi, dejaExplique: boolean): HTMLElement {
   const { icone, mot } = MARQUES[objectif.etat];
-  const reponse = element('p', { class: 'aide', role: 'status' });
+  const reponse = element('p', { class: 'aide', role: 'status' }, dejaExplique ? objectif.ou : '');
   const montreMoi = element('button', { class: 'objectifs-montrer', type: 'button', 'aria-label': `Montre-moi : ${objectif.texte}` }, 'Montre-moi');
   montreMoi.addEventListener('click', () => (reponse.textContent = reponse.textContent === '' ? objectif.ou : ''));
   return element('li', { class: `objectif-${objectif.etat}` },

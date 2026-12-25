@@ -21,13 +21,18 @@ export interface AccesAuCompte {
   modeTest: AccesAuModeTest;
 }
 
-export function ouvrirLeCompte(acces: AccesAuCompte): Promise<void> {
+export interface TutorielsDuJeu {
+  rejouerLeTutoriel(): void;
+  revoirLesTutoriels(): void;
+}
+
+export function ouvrirLeCompte(acces: AccesAuCompte, tutoriels: TutorielsDuJeu): Promise<void> {
   return ouvrirEcran('Mon compte', 'Chargement de votre compte…', 'Votre compte n’a pas pu être chargé.', acces.lire, (compte, fermer) =>
     onglets('Mon compte', 'compte', [
       { nom: 'Compte', contenu: () => identite(compte, acces) },
       { nom: 'Mes données', contenu: () => donnees(compte, acces) },
       { nom: 'Ma partie', contenu: () => partie(acces) },
-      { nom: 'Affichage', contenu: () => [reglageDuTexte()] },
+      { nom: 'Réglages', contenu: () => [reglageDuTexte(), reglagesDesTutoriels(tutoriels, fermer)] },
       ...(compte.administrateur ? [{ nom: 'Mode test', contenu: () => ongletDuModeTest(acces.modeTest, fermer) }] : []),
     ]));
 }
@@ -111,6 +116,16 @@ function aConfirmer(titre: string, consequences: string, confirmer: string, agir
   const demander = () => zone.replaceChildren(bouton(`${titre}…`, 'bouton-retour', montrer));
   demander();
   return section(titre, zone);
+}
+
+function reglagesDesTutoriels({ rejouerLeTutoriel, revoirLesTutoriels }: TutorielsDuJeu, fermer: () => void): HTMLElement {
+  const puisFermer = (action: () => void) => () => {
+    fermer();
+    action();
+  };
+  return section('Tutoriels',
+    element('p', {}, 'Le tutoriel guidé vous fait acheter une forêt, commander une coupe et vendre le bois. Les tutoriels courts expliquent chaque écran à sa première ouverture.'),
+    element('div', { class: 'actions' }, bouton('Rejouer le tutoriel guidé', 'bouton-retour', puisFermer(rejouerLeTutoriel)), bouton('Revoir les tutoriels courts', 'bouton-retour', puisFermer(revoirLesTutoriels))));
 }
 
 function reglageDuTexte(): HTMLElement {

@@ -30,7 +30,7 @@ import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } fr
 import { joursParAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, fichierDuJeu, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
-import type { Depart, Piste } from '../partie/depart';
+import { pisteDeDepart, type Depart, type Piste } from '../partie/depart';
 import { memeForme, parametresDuMonde, type ParametreDuJeu, type ReglageDEssai } from '../partie/essai';
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
@@ -227,7 +227,7 @@ export class Partie extends DurableObject<Env> {
       const graine = crypto.getRandomValues(new Uint32Array(1))[0];
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: estUnEssai };
-      const entete: Entete = { depart, piste: depart.metier ?? 'commune', arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, etat: { nom: '', morceaux: 0 }, photos: [], ...(estUnEssai ? { essai: [] } : {}) };
+      const entete: Entete = { depart, piste: pisteDeDepart(depart), arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, etat: { nom: '', morceaux: 0 }, photos: [], ...(estUnEssai ? { essai: [] } : {}) };
       await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee, parametres) });
       return true;
     });

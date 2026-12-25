@@ -123,3 +123,45 @@
   font: inherit;
   font-size: 1rem;
 }
+
+/* Tutoriels courts, au premier usage d'un écran. */
+.tutoriel {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--foret);
+  border-radius: var(--arrondi);
+  background: var(--surface);
+}
+
+.tutoriel p,
+.tutoriel .aide {
+  margin: 0;
+}
+
+.tutoriel-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.tutoriel-actions .bouton {
+  padding: 0.375rem 1rem;
+}
+
+.tutoriel-actions .bouton-retour {
+  padding: 0;
+}
+
+.tutoriel-actions [hidden] {
+  display: none;
+}
+
+.carte-ecran > .tutoriel {
+  position: absolute;
+  top: 7rem;
+  left: 50%;
+  width: min(28rem, 100vw - 40rem);
+  margin: 0;
+  box-shadow: 0 2px 10px rgb(32 38 42 / 12%);
+}

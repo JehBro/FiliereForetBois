@@ -43,6 +43,7 @@ import { ouvrirLesScieries, type AccesAuxScieries } from './scieries';
 import { nomDeLaScierie } from '../vues/evenements';
 import { phraseDuTemps, type VitessesDuTemps } from '../vues/temps';
 import { choixDeLaVitesse } from './temps';
+import { revoirLesTutoriels, tutorielDe } from './tutoriel';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -150,7 +151,7 @@ export function afficherCarte(
   let redessinerLeRetour: ReturnType<typeof ouvrirLeRetour> | null = null;
   const mesActifs = element('div', {});
   const legende = element('ul', { class: 'carte-legende' });
-  const { encart, rouvrir, atteindre } = encartDesObjectifs(objectifs);
+  const { encart, rouvrir, atteindre, rejouerLeTutoriel } = encartDesObjectifs(objectifs);
   const colonne = element('div', { class: 'carte-colonne' }, bandeau(), reglages(), encart);
   page.replaceChildren(
     element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom()),
@@ -176,7 +177,14 @@ export function afficherCarte(
   brancherLaSouris();
   brancherLeClavier();
   new ResizeObserver(() => scene.redimensionner()).observe(toile);
+  expliquerLaCarte();
   return { actualiser, montrerLeRetour };
+
+  function expliquerLaCarte(): void {
+    page.querySelector('.carte-ecran > .tutoriel')?.remove();
+    const tutoriel = tutorielDe('Carte');
+    if (tutoriel !== null) page.querySelector('.carte-ecran')!.append(tutoriel);
+  }
 
   function actualiser(suivante: Situation): void {
     const { miennes } = bassin;
@@ -295,7 +303,7 @@ export function afficherCarte(
       acces(iconeJournal, 'Journal', () => versLeJournal()),
       // Sans fiche publiée, il n'y a rien à ouvrir.
       ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie))]),
-      acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte)),
+      acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte, { rejouerLeTutoriel, revoirLesTutoriels: () => { revoirLesTutoriels(); expliquerLaCarte(); } })),
       rouvrirLesObjectifs);
   }
 

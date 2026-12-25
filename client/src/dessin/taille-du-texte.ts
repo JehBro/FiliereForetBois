@@ -1,16 +1,11 @@
 // La taille du texte, rangée dans ce navigateur : elle dépend de l'écran, pas du compte.
 
 import { tailleRangee } from '../vues/compte';
+import { lireLeRangement, ranger } from './rangement';
 
 const CLE = 'taille_du_texte';
 
-export function tailleDuTexte(): number {
-  try {
-    return tailleRangee(localStorage.getItem(CLE));
-  } catch {
-    return 1; // rangement refusé par le navigateur
-  }
-}
+export const tailleDuTexte = (): number => tailleRangee(lireLeRangement(CLE));
 
 // Toutes les tailles de la feuille de style sont en rem : elles suivent celle de la page.
 export function appliquerLaTailleDuTexte(taille = tailleDuTexte()): void {
@@ -19,9 +14,5 @@ export function appliquerLaTailleDuTexte(taille = tailleDuTexte()): void {
 
 export function choisirLaTailleDuTexte(taille: number): void {
   appliquerLaTailleDuTexte(taille);
-  try {
-    localStorage.setItem(CLE, String(taille));
-  } catch {
-    // le choix vaut alors jusqu'au rechargement de la page
-  }
+  ranger(CLE, String(taille));
 }

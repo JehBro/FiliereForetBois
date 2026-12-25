@@ -67,6 +67,7 @@ export type NomDeNouvelle =
 // à venir, ou une consigne que le joueur règle lui-même.
 export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string[]>> = {
   foret_achetee: ['acheter_foret'],
+  coupe_mise_en_vente: ['commander_coupe'],
   coupe_vendue: ['vendre_premiere_coupe'],
   scierie_achetee: ['acheter_petite_scierie'],
   equipe_complete: ['monter_son_equipe'],
