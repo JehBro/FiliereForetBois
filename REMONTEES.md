@@ -12,6 +12,7 @@ Où : D-0330 point 1, D-0293 P8, `desserte_par_exploitabilite` ; scieries, trans
 Constat. La règle est construite telle que décidée : tant que dure la période humide, aucun grumier ne passe sur une piste ou un chemin. Mais presque toute la forêt du jeu est desservie par des pistes :
 - Le fichier donne une route empierrée aux seules forêts d'exploitabilité « facile » : 5 % de la forêt en Auvergne-Rhône-Alpes, 16 % en Nouvelle-Aquitaine.
 - Mesure en Auvergne-Rhône-Alpes (100 000 ha, 3 ans, une seule graine, la même partie avec et sans la règle) : les scieries du bassin scient environ 5 % de moins la deuxième année et 15 % de moins la troisième.
+- Dans un essai à la main sur 100 000 ha, cinq coupes mises en vente par le joueur, à un prix minimum bas, sont toutes restées invendues. Des invendus existaient déjà avant cette règle : le lien n'est pas établi, il se mesurera sur 20 graines.
 - La cause est leur conduite. Leur bois est acheté et coupé, il attend au bord des pistes. Elles le comptent comme disponible, donc elles n'achètent rien ailleurs. Aucune règle ne leur dit de faire du stock avant la période humide, et elles n'ont pas de dépôt.
 
 Ce qui est bloqué : rien pour construire. Les mesures d'équilibre sur 20 graines donneraient un bassin trop pauvre en sciages tant que ce point n'est pas tranché.
