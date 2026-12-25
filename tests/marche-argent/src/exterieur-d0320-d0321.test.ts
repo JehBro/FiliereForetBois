@@ -25,9 +25,16 @@ describe('Prix de départ d’une scierie [D-0320 P5]', () => {
   });
 });
 
-describe('Bois rond acheté à l’extérieur [D-0321 P2]', () => {
-  it('prix extérieur + transport', () => {
-    expect(Marche.prixDAchatALExterieur(euros(70), euros(15))).toBe(euros(85));
+describe('Bois rond acheté à l’extérieur [D-0321 P2] [EN ATTENTE Q-0334]', () => {
+  it('prix extérieur + abattage et débardage moyens du bassin + transport [D-0322 P2]', () => {
+    expect(Marche.prixDAchatALExterieur(euros(70), euros(20), euros(15))).toBe(euros(105));
+  });
+
+  it('suit le mélange d’essences et de qualités des lots du bassin [D-0322 P1]', () => {
+    const lots = Marche.lotsAchetesDehors(1_000, { 'epicea_sapin/B': 0.6, 'epicea_sapin/C': 0.3, 'douglas/B': 0.1 });
+    expect(lots['epicea_sapin/B']).toBeCloseTo(600, 9);
+    expect(lots['epicea_sapin/C']).toBeCloseTo(300, 9);
+    expect(lots['douglas/B']).toBeCloseTo(100, 9);
   });
 
   it('au plus la moitié de la capacité dans l’année', () => {
@@ -37,13 +44,13 @@ describe('Bois rond acheté à l’extérieur [D-0321 P2]', () => {
   });
 });
 
-describe('Sciages vendus à l’extérieur [D-0321 P3]', () => {
+describe('Sciages vendus à l’extérieur [D-0321 P3] [EN ATTENTE Q-0334]', () => {
   it('prix de départ × 0,9', () => {
     expect(Marche.prixDeVenteDesSciagesALExterieur(euros(300), 0.9)).toBe(euros(270));
   });
 });
 
-describe('Grande ligne extérieure, acheteur de dernier recours [D-0321 P4]', () => {
+describe('Grande ligne extérieure, acheteur de dernier recours [D-0321 P4] [EN ATTENTE Q-0334]', () => {
   it('rachète un lot de résineux sciable invendu au prix extérieur moins le transport', () => {
     expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: true, invendu: true }, euros(70), euros(15))).toBe(euros(55));
   });

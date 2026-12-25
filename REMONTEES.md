@@ -6,49 +6,10 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-40 : les échanges avec l'extérieur sont branchés ; un seul bois en profite, et la grande ligne du joueur reste à décrire
-Où : D-0320, D-0321, D-0244 P8, `noyau/src/marche/exterieur.ts`, `noyau/src/partie-assemblee/` (`exterieur-du-bassin.ts`, `parc-des-scieries.ts`, `sciage.ts`, `bots.ts`, `marche-du-bois.ts`), banc B6.
-
-Constat, mesures : bots seuls, sept ans, 100 000 ha, deux graines dans chacune des six régions.
-1. **Les fermetures sont étalées, mais leur nombre dépend beaucoup du hasard.** Sur 46 scieries de départ : 14 fermées avec la première graine (4,3 % par an), 1 seule avec la seconde (0,3 %). En moyenne 2,3 % par an, sous le repère de 3 à 5 %. Aucune ne ferme avant la quatrième année, et elles ne tombent plus le même jour. Les tirages dépendent de la graine et du rang de la scierie : d'une région à l'autre, ce sont souvent les mêmes qui ferment, donc ces chiffres valent deux essais plutôt que douze.
-2. **Les scieries n'achètent dehors qu'un seul bois : le plus beau chêne.** La règle les laisse choisir l'essence et la qualité, et la qualité 1 du chêne pédonculé est de loin celle qui laisse le plus. Elle fait plus de 98 % des volumes achetés dehors ; le reste est un peu de hêtre.
-3. **Part du bois scié venue de l'extérieur** (repère affiché de D-0321 P6), première puis seconde graine : Auvergne-Rhône-Alpes 16 et 18 %, Bourgogne-Franche-Comté 17 et 25 %, Occitanie 7,5 et 7,5 %, Grand Est 3 et 6 %, Nouvelle-Aquitaine 3 et 2 %, Centre-Val de Loire 1 et 1 %.
-4. **Ce chêne enrichit les petites scieries.** Marge moyenne de la dernière année jugée, par petite scierie, en milliers d'euros :
-
-   | | AURA, graine 1 | AURA, graine 2 | BFC, graine 1 | BFC, graine 2 |
-   |---|---|---|---|---|
-   | sans achat dehors | 293 | 138 | 421 | 374 |
-   | avec D-0321 | 825 | 766 | 986 | 1 639 |
-   | avec D-0321 et environ 33 € par m³ de frais en plus | 599 | 687 | non mesuré | 847 |
-
-   En Auvergne-Rhône-Alpes, les achats dehors font aussi passer les fermetures de 7 à 5 et de 1 à 0.
-5. **Le prix extérieur est un prix de bois sur pied.** D-0244 P8 le fixe au prix de référence, qui ne compte ni l'abattage ni le débardage. Une scierie qui achète dehors ne paie donc que le bois et le transport, alors qu'elle paie aussi ces travaux dans le bassin. La dernière ligne du tableau montre l'effet approché de travaux payés en plus (simulés par un trajet plus long).
-6. **La grande ligne extérieure ne sert presque jamais.** Seconde graine, six régions, sept ans : une trentaine de petits lots repris, une centaine de m³ à scier sur plus de 500 000 vendus. Le vendeur refuse un prix trop bas, et un prix extérieur diminué de 300 km de transport l'est presque toujours.
-7. **Les sciages partent, mais rien ne s'emballe** : relevés en fin d'année, les prix restent entre 0,87 et 1,3 fois leur départ. Avec la vente dehors, l'emballage et la construction ne s'effondrent plus (la construction tombait à 0,43 en Occitanie avant ces règles).
-8. **Le prix demandé saute à la première date anniversaire.** Au premier jour, une petite scierie vaut au plus son prix neuf, à la portée du joueur partout. Mais dès que sa première année réelle est close, son prix passe à cinq fois cette marge. Dans un essai au navigateur (Auvergne-Rhône-Alpes, jour 479, quatre mois après l'arrivée), les petites scieries se partagent en deux groupes : quatre entre 2,5 et 4 millions d'euros, huit autour de 40 000 à 100 000 €. Dans un autre essai, au jour 636, onze petites scieries sur douze dépassent 850 000 €. Un joueur qui n'achète pas dans sa première année de jeu, soit une journée réelle, ne trouve donc presque plus de scierie à sa portée. Une seule bonne année, gonflée par le chêne du dehors, suffit à fixer ce prix.
-
-Lectures faites pour avancer, à confirmer :
-9. **la « marge de départ »** (D-0320 P2) n'est pas définie. J'ai pris ce que la scierie a gagné dans l'année des bots seuls, avant l'arrivée du joueur. Une estimation aux prix du premier jour donnait des marges deux à trois fois trop belles ;
-10. l'« anniversaire » est celui de la mise en service de la ligne. Le morceau d'année qui précède le premier anniversaire n'est pas jugé. Le départ d'un dirigeant se tire le même jour ;
-11. une scierie n'achète dehors que si son stock passe sous le seuil qui la fait déjà acheter dans le bassin, après avoir cherché dans le bassin, et sans dépasser le prix qu'elle accepterait ici ;
-12. le bois du dehors arrive le jour même au parc, par camions pleins. Il se paie au délai du bois rond ;
-13. **avec une consigne d'achat, la scierie du joueur n'achète pas dehors** : la consigne vise des bois sur pied du bassin. Sans consigne, elle suit la règle des bots ;
-14. la grande ligne extérieure ne reprend que les lots dont tout le bois à scier est résineux, et le vendeur garde son prix de retrait ;
-15. une scierie vend ses sciages dehors dès que le prix du bassin passe sous 0,9 fois le prix de départ ; ces volumes ne pèsent plus sur le prix local ;
-16. `ecart_marges_passees` (0,5) est provisoire au registre.
-
-À décrire avant de construire **la grande ligne du joueur** (D-0321 P5). Seule la condition est écrite (aucune autre dans le bassin, hors limite de capacité). Manquent :
-17. où elle se pose (zone d'activité, terrain du joueur, site d'une scierie fermée), et si le site s'achète à part ;
-18. combien de temps durent les travaux, et ce qui se paie quand ;
-19. si le joueur peut la posséder en plus d'une petite scierie : aujourd'hui, il n'en possède qu'une ;
-20. si la règle qui réserve les résineux à la grande ligne vaut aussi pour lui, dans une région surtout feuillue.
-
-Ce qui est bloqué : l'installation d'une grande ligne par le joueur. Le reste est construit et suit la lettre de D-0321.
-
-Options vues. Points 2 à 4 : a) acheter dehors le mélange d'essences et de qualités du bassin, comme un vrai lot ; b) garder le libre choix, mais plafonner la qualité 1 à sa part dans la forêt ; c) laisser tel quel, et accepter des petites scieries très riches là où le bois manque. Point 5 : d) ajouter au prix extérieur les travaux moyens du bassin ; e) garder. Point 6 : f) laisser cet acheteur, presque inutile ; g) raccourcir sa distance, en faisant de lui une ligne voisine du bassin. Point 8 : i) n'appliquer la valeur de rendement qu'après trois années réelles, comme le jugement de fin de vie ; j) garder dès la première. Point 1 : h) attendre l'effet de a et d avant de toucher aux fermetures.
-Recommandation du développeur : a, d, g, h et i, non décidée. Le point a compte le plus : il rend les achats dehors utiles pour tenir, pas pour s'enrichir.
-
 ## Closes
+
+### Remontée R-40 : les échanges avec l'extérieur sont branchés ; un seul bois en profite, et la grande ligne du joueur reste à décrire
+Close le 2026-12-24 par D-0322 (achats dehors en vrais lots au mélange du bassin, prix extérieur avec les travaux et la route, acheteur extérieur à 100 km, valeur de rendement après trois années réelles, lectures 9 à 16 gardées), construite dans `noyau/src/marche/exterieur.ts`, `noyau/src/economie/actifs.ts` et `noyau/src/partie-assemblee/exterieur-du-bassin.ts`. La grande ligne du joueur (point 7 de D-0322) a ses calculs, pas encore sa commande ni son écran. Le scénario du dehors (D-0324) attend Q-0334. Mesures dans R-41.
 
 ### Remontée R-39 : la vie des scieries est branchée ; valeurs à donner et lectures à confirmer
 Close le 2026-12-24 par D-0320 et D-0321 (sur-mesure à 4 % de la production de la région, trois années passées tirées au départ, jugement à la date de chaque scierie, trois scieries en Centre-Val de Loire, prix de départ à la valeur comptable, bassin gardé à 100 000 ha, âge des sites, échanges avec un extérieur ; lectures 12 à 19 gardées), construites dans `noyau/src/bots/`, `noyau/src/economie/`, `noyau/src/marche/exterieur.ts` et `noyau/src/partie-assemblee/`. `parametres/complements.json` est supprimé : la surface forestière des régions est au fichier du registre. Mesures et lectures restantes dans R-40.

@@ -1,7 +1,7 @@
 // Les enchères d'un bien saisi (D-0315 P3, D-0316 P2) : pas de mise à prix, la meilleure offre
 // gagne. Le produit rembourse la dette, le reste de la dette court, le surplus revient au saisi.
 
-import type { Centimes } from '../argent/argent';
+import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { prixDOccasion } from './actifs';
 import { venteDeLaForetSaisie } from './patrimoine';
 
@@ -22,6 +22,19 @@ export const peutEnchererSurUneScierie = (qui: 'joueur' | 'bot'): boolean => qui
 
 // D-0321 P5 : la limite de capacité du bassin ne vaut que pour les scieries du premier jour.
 export const joueurPeutInstallerUneGrandeLigne = (dejaUneDansLeBassin: boolean): boolean => !dejaUneDansLeBassin;
+
+// D-0322 P7 a : le terrain s'achète à part, à sa part du prix neuf.
+export const prixDuTerrainDUneGrandeLigne = (prixNeuf: Centimes, partTerrain: number): Centimes => appliquerTaux(prixNeuf, tauxEnDixMilliemes(partTerrain));
+
+// D-0322 P7 b : à la commande, à mi-parcours et à la mise en service ; le dernier versement solde le prix.
+export function paiementsDesTravauxDUneGrandeLigne(prix: Centimes, [commande, miParcours]: [number, number, number], dureeMois: number): { mois: number; montant: Centimes }[] {
+  const [premier, deuxieme] = [commande, miParcours].map((part) => appliquerTaux(prix, tauxEnDixMilliemes(part)));
+  const milieu = Math.round(dureeMois / 2); // constante : la moitié du chantier
+  return [{ mois: 0, montant: premier }, { mois: milieu, montant: deuxieme }, { mois: dureeMois, montant: prix - premier - deuxieme }];
+}
+
+// D-0322 P7 c : seule la trésorerie le limite.
+export const joueurPeutAcheterUneAutreScierie = (_dejaPossedees: number): boolean => true;
 
 // D-0234 A3 : reprend une scierie dont personne n'a voulu.
 const ACHETEUR_D_OCCASION = 'acheteur_d_occasion';

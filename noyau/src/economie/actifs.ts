@@ -58,10 +58,12 @@ export function valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null
   return Math.round((prixDAchat * (dureeAnnees - ageAnnees)) / dureeAnnees);
 }
 
-// D-0317 P5, D-0320 P5 : une vieille scierie qui gagne de l'argent vaut ce qu'elle rapporte, dès sa
-// première vraie année.
+const ANNEES_REELLES_EXIGEES = 3; // constante : D-0322 P4, la durée du jugement de fin de vie
+
+// D-0317 P5, D-0322 P4 : une vieille scierie qui gagne de l'argent vaut ce qu'elle rapporte, une fois
+// trois vraies années connues.
 export function prixDemandePourUneScierie(valeurComptableComplete: Centimes, dernieresMarges: Centimes[], anneesValeurRendement: number): Centimes {
-  if (dernieresMarges.length === 0) return valeurComptableComplete;
+  if (dernieresMarges.length < ANNEES_REELLES_EXIGEES) return valeurComptableComplete;
   const moyenne = dernieresMarges.reduce((s, m) => s + m, 0) / dernieresMarges.length;
   return Math.max(valeurComptableComplete, Math.round(moyenne * anneesValeurRendement));
 }

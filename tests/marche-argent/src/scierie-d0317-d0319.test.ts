@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Actifs, Economie, Marche } from './branchement';
 import { euros } from './fixtures';
 
-describe('Importations de sciages [D-0317 P2 a]', () => {
+describe('Importations de sciages [D-0317 P2 a] [EN ATTENTE Q-0334]', () => {
   it('au-delà de 1,3 × le prix de départ, la demande non servie est importée', () => {
     expect(Marche.sciagesImportes(euros(400), euros(300), 1.3, 2_000)).toBe(2_000);
     expect(Marche.sciagesImportes(euros(380), euros(300), 1.3, 2_000)).toBe(0);

@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { EtatDesEmprunts } from '../../../noyau/src/partie-assemblee/emprunts';
 import type { EtatDeLaScierieDuJoueur, EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
+import { creerExterieurDuBassin } from '../../../noyau/src/partie-assemblee/exterieur-du-bassin';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { lireCommandeDeScierie, type CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { EtatDesBots } from '../../../noyau/src/partie-assemblee/bots';
@@ -356,6 +357,21 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
     const { essai: ferme, etat: enIle } = jouer({ part_max_appro_exterieur: 0 }, ARRIVEE - 1);
     expect(ferme.bilanMatiere(enIle).entre).toBe(0);
   }, 60_000);
+
+  it('le bois du dehors est un vrai lot : le mélange du bassin, en camions pleins, travaux et route compris (D-0322 P1, P2)', () => {
+    const { lotDuDehors } = creerExterieurDuBassin(partie.monde, P);
+    const [petite] = partie.monde().scieries;
+    const lot = lotDuDehors(petite, 500, () => 1_000_000)!;
+    expect(lot.bois.length).toBeGreaterThan(3);
+    expect(new Set(lot.bois.map((b) => b.qualite))).toEqual(new Set(['Q1', 'Q2', 'Q3']));
+    expect(lot.bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(lot.volumeM3, 6);
+    expect(lot.volumeM3).toBeLessThanOrEqual(500);
+    // Le pin maritime domine en Nouvelle-Aquitaine : il domine aussi le lot.
+    const pin = lot.bois.filter((b) => b.essence === 'pin_maritime').reduce((s, b) => s + b.volumeM3, 0);
+    expect(pin / lot.volumeM3).toBeGreaterThan(0.3);
+    expect(lotDuDehors(petite, 500, () => 0)).toBeNull();
+    expect(lotDuDehors(petite, 1, () => 1_000_000)).toBeNull();
+  });
 
   it('aucun prix de sciages au-dessus des importations, et une cadence qui suit les prix', () => {
     const { etat } = jouer({}, 1_100);

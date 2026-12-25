@@ -1100,7 +1100,7 @@ export interface ModuleVieDesScieriesBots {
   /** P3 b : après ce départ, la scierie est mise aux enchères ; sans acheteur, elle ferme. */
   issueDesEncheresApresDepart(nombreDOffres: number): 'reprise' | 'fermeture';
   /**
-   * D-0317 P2 b : hausse de cadence d'une scierie restante quand son prix de vente dépasse le prix de départ, au plus `hausse_cadence_max` (0,25).
+   * D-0317 P2 b [EN ATTENTE Q-0334] : hausse de cadence d'une scierie restante quand son prix de vente dépasse le prix de départ, au plus `hausse_cadence_max` (0,25).
    * D-0317 (précision) : hausse = min(max, prix de vente ÷ prix de départ − 1), nulle si le prix ne dépasse pas le départ.
    */
   hausseDeCadence(prixDeVente: Centimes, prixDeDepart: Centimes, hausseMax: number): number;

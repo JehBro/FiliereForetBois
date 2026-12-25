@@ -344,16 +344,15 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const placeM3 = versM3(scierie.capaciteParc - lotsDuParc(lire<EtatDesStocks>('stocks'), acheteur).reduce((s, l) => s + l.volume, 0));
     const volumeM3 = Math.min(manqueM3, placeM3, exterieur.resteAchetableM3(besoins.consommationJourM3, dejaAcheteM3));
     const arret = coutDUnArretM3(scierie, contexte);
-    const achat = exterieur.meilleurAchat(scierie, volumeM3, (essence, qualite) => {
+    const achat = exterieur.lotDuDehors(scierie, volumeM3, (essence, qualite) => {
       const valeur = Math.round(valeurAuParcM3(essence, qualite, scierie, contexte));
       return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret, urgence);
     });
     if (achat === null) return 0;
-    const { essence, qualite, prixM3 } = achat;
-    const montant = Math.round(achat.volumeM3 * prixM3);
-    const sciage = acheteur === monde().joueur ? achat.volumeM3 * coutDeSciageM3(essence, scierie) : 0;
+    const { montant, bois } = achat;
+    const sciage = acheteur === monde().joueur ? bois.reduce((s, b) => s + b.volumeM3 * coutDeSciageM3(b.essence, scierie), 0) : 0;
     if (montant + sciage > disponible(tresorerieLibre(contexte, monde(), acheteur, horizonDesEngagements(acheteur)), plancher, 0)) return 0;
-    contexte.ordonner('stocks', { type: 'livrer_de_l_exterieur', scierie: scierie.rang, arrivage: { proprietaire: acheteur, essence, qualite, volume: depuisM3(achat.volumeM3), coutM3: prixM3 } });
+    contexte.ordonner('stocks', { type: 'livrer_de_l_exterieur', scierie: scierie.rang, arrivages: bois.map(({ essence, qualite, volumeM3: m3, prixM3 }) => ({ proprietaire: acheteur, essence, qualite, volume: depuisM3(m3), coutM3: prixM3 })) });
     payerPlusTard(contexte, valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'bois_rond', 'delai_paiement_jours'), { de: acheteur, vers: EXTERIEUR, montant, motif: { poste: 'achat_de_bois' } });
     return achat.volumeM3;
   }

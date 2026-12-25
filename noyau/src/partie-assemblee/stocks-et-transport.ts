@@ -51,7 +51,7 @@ export interface Arrivage {
 
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
-  | { type: 'livrer_de_l_exterieur'; scierie: number; arrivage: Omit<Arrivage, 'unite'> }
+  | { type: 'livrer_de_l_exterieur'; scierie: number; arrivages: Omit<Arrivage, 'unite'>[] }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; de: string; vers: string };
 
@@ -175,8 +175,10 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
     // Le camion vient de loin et va droit au parc ; la flotte du bassin n'y est pour rien.
     if (ordre.type === 'livrer_de_l_exterieur') {
-      const lot: LotDeBois = { ...nouveauLot(etat.prochainLot, { ...ordre.arrivage, unite: HORS_DU_BASSIN }, contexte.jourDeJeu), emplacement: { type: 'stock_entree', scierie: ordre.scierie }, venuDehors: true };
-      return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, lot], entre: etat.entre + lot.volume };
+      const lots = ordre.arrivages.map((arrivage, i): LotDeBois => ({
+        ...nouveauLot(etat.prochainLot + i, { ...arrivage, unite: HORS_DU_BASSIN }, contexte.jourDeJeu), emplacement: { type: 'stock_entree', scierie: ordre.scierie }, venuDehors: true,
+      }));
+      return { ...etat, prochainLot: etat.prochainLot + lots.length, lots: [...etat.lots, ...lots], entre: etat.entre + lots.reduce((s, l) => s + l.volume, 0) };
     }
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.proprietaire === ordre.de && l.emplacement.type === 'stock_entree' ? { ...l, proprietaire: ordre.vers } : l)) };
