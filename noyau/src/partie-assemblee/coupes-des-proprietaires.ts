@@ -135,5 +135,12 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     return auCable;
   }
 
-  return { rythmeDeLAnnee, deciderLesCoupes };
+  // D-0290 P5 : chaque année, quelques petits propriétaires ont un besoin d'argent personnel. Rend
+  // le jour où leur besoin commence.
+  function besoinsDArgent(contexte: ContexteDePas): Record<string, number> {
+    const chance = lireNombre(p, 'probabilite_besoin_argent_an');
+    return Object.fromEntries(bots(contexte).filter((pr) => decideLuiMeme(pr) && uniformePour(contexte, `besoin:${pr.id}`) < chance).map((pr) => [pr.id, contexte.jourDeJeu]));
+  }
+
+  return { rythmeDeLAnnee, deciderLesCoupes, besoinsDArgent };
 }

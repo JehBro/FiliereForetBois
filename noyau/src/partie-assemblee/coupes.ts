@@ -124,6 +124,10 @@ export function coutDeRenouvellement(unite: UniteForestiere, monde: Monde): Cent
   return depuisEuros(parHa * (unite.surfaceM2 / M2_PAR_HA));
 }
 
+// D-0292 P1 : dégager les jeunes plants de la végétation qui les étouffe.
+export const coutDuDegagement = (unite: UniteForestiere, monde: Monde): Centimes =>
+  (unite.peuplement.traitement === 'taillis' ? 0 : Math.round(monde.valeurs.coutDeDegagementHa * (unite.surfaceM2 / M2_PAR_HA)));
+
 // Ce que le prélèvement devient : bois de sciage ou bois d'industrie, par essence. Les
 // essences ont la même part dans chaque classe de diamètre (D-0188).
 export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, monde: Monde): Composant[] {

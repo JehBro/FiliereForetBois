@@ -6,6 +6,8 @@
 import { appliquerTaux, type Centimes } from '../argent/argent';
 import { equipesDeRenfort, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
+import { creerCoupeNonExploitee } from '../marche/coupe-non-exploitee';
+import { estPremierJourDuMois } from '../temps/calendrier';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { affecterMesEquipes, avancerUnJour, type Chantier, type Equipe, type EtatExploitation, type SortieDuJour } from '../recolte/exploitation';
@@ -15,6 +17,7 @@ import type { ClasseQualite } from '../supply/stocks';
 import type { EtatDesAleas } from './aleas-de-la-partie';
 import type { LireModule } from './commandes-de-foret';
 import { volumeTotal, type Composant } from './coupes';
+import { AUCUNE_LIMITE, creerDebouchesDeLIndustrie, type EtatDesDebouches } from './debouches-de-l-industrie';
 import { creerMateriel, equipesDuJoueur, peutTravailler } from './materiel-du-joueur';
 import { capaciteAnnuelleM3, type Monde } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
@@ -32,6 +35,10 @@ export interface BoisDuChantier {
   entame?: true;
   // Confié aux équipes du joueur, et non aux ETF.
   enPropre?: true;
+  // La vente qui l'a ouvert : une coupe jamais commencée finit par revenir à son vendeur (D-0293 P7).
+  vente: { jour: number; vendeur: string; prix: Centimes };
+  // Le délai a été prolongé, pénalité payée.
+  prolonge?: true;
   // Remis en vente par son acheteur : le chantier attend de savoir pour qui il travaille.
   enVente?: true;
 }
@@ -40,7 +47,14 @@ export type OrdreDExploitation =
   | { type: 'ouvrir_un_chantier'; chantier: BoisDuChantier }
   | { type: 'remettre_en_vente'; id: number }
   | { type: 'reprendre'; id: number }
-  | { type: 'ceder'; id: number; acheteur: string; prixDuBoisM3?: Centimes };
+  | { type: 'ceder'; id: number; acheteur: string; prix: Centimes; prixDuBoisM3?: Centimes };
+
+// Du bois d'industrie déjà sorti, que personne ne prend encore.
+export interface BoisEnAttente {
+  proprietaire: string;
+  essence: string;
+  volume: Volume;
+}
 
 // Le joueur choisit qui fait un de ses chantiers, tant qu'il n'a pas commencé (D-0272 point 3).
 export interface CommandeDeChantier {
@@ -61,6 +75,9 @@ export interface EtatDeLExploitation {
   // Cumuls depuis le début de la partie.
   abattu: Volume;
   consommeParLIndustrie: Volume;
+  debouches: EtatDesDebouches;
+  // Au bord des routes, du plus ancien au plus récent.
+  enAttente: BoisEnAttente[];
 }
 
 const MOIS_PAR_AN = 12; // constante : calendrier
@@ -142,6 +159,8 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
 
 export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const regles = creerReglesDeChantier(monde, p);
+  const nonExploitee = creerCoupeNonExploitee(p);
+  const industrie = creerDebouchesDeLIndustrie(monde, p);
 
   // Un chantier du joueur va d'abord à ses équipes, si l'une d'elles sait le faire.
   function confier({ enPropre: _, ...bois }: BoisDuChantier, lire: LireModule): BoisDuChantier {
@@ -214,17 +233,74 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     payer(contexte, { de: etf, vers: EXTERIEUR, montant: annexes(montant) });
   }
 
-  function agir(precedent: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
+  // Rend ce qui a trouvé un acheteur, et ce qui attend encore.
+  function vendreALIndustrie(aVendre: (BoisEnAttente & { prefere: number })[], debouches: EtatDesDebouches, contexte: ContexteDePas): { pris: Volume; debouches: EtatDesDebouches; enAttente: BoisEnAttente[] } {
+    let suivants = debouches;
+    let pris = 0;
+    const enAttente: BoisEnAttente[] = [];
+    for (const { prefere, ...bois } of aVendre) {
+      const rang = industrie.acheteur(suivants, prefere);
+      if (rang === null) {
+        enAttente.push(bois);
+        continue;
+      }
+      suivants = industrie.livrer(suivants, rang, bois.volume);
+      pris += bois.volume;
+      const industriel = monde().industriels[rang];
+      const prix = Math.round(versM3(bois.volume) * monde().essences[bois.essence].prixIndustrieM3);
+      if (!monde().industriels.includes(bois.proprietaire)) payer(contexte, { de: industriel, vers: bois.proprietaire, montant: prix, motif: { poste: 'vente_de_bois_d_industrie' } });
+    }
+    return { pris, debouches: suivants, enAttente };
+  }
+
+  function debouchesDuJour({ debouches, consommeParLIndustrie, abattu }: EtatDeLExploitation, jour: Jour): EtatDesDebouches {
+    if (!estPremierJourDuMois(jour)) return debouches;
+    const partDeLIndustrie = jour < JOURS_PAR_AN ? null : (debouches.partDeLIndustrie ?? industrie.mesurer(consommeParLIndustrie, abattu));
+    return industrie.debutDuMois({ ...debouches, partDeLIndustrie }, jour);
+  }
+
+  // D-0293 P7 : dix-huit mois pour commencer ; ensuite une pénalité et six mois de plus, puis la
+  // coupe revient à son vendeur, qui la remet en vente. L'argent versé est perdu.
+  function reprendreLesCoupesOubliees(etat: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
+    const { jourDeJeu: jour } = contexte;
+    if (!estPremierJourDuMois(jour)) return etat;
+    const enCours = new Set(etat.chantiers.chantiers.filter((c) => c.equipe !== undefined).map((c) => c.id));
+    const bois = etat.bois.map((b): BoisDuChantier => {
+      if (b.entame || b.enVente || enCours.has(b.id)) return b;
+      const { vendeur, prix } = b.vente;
+      const sort = nonExploitee.sortDUneCoupeNonExploitee(((jour - b.vente.jour) * MOIS_PAR_AN) / JOURS_PAR_AN);
+      if (sort === 'dans_les_delais' || (sort === 'prolongee_avec_penalite' && b.prolonge)) return b;
+      const { joueur } = monde();
+      if (sort === 'prolongee_avec_penalite') {
+        const montant = nonExploitee.penaliteDeProlongation(prix);
+        payer(contexte, { de: b.acheteur, vers: vendeur, montant, motif: { poste: 'penalite_de_retard', unite: b.unite } });
+        if (b.acheteur === joueur) annoncer(contexte, { unite: b.unite, nom: 'coupe_en_retard', montant });
+        return { ...b, prolonge: true };
+      }
+      if (b.acheteur === joueur) annoncer(contexte, { unite: b.unite, nom: 'coupe_perdue' });
+      if (vendeur === joueur) annoncer(contexte, { unite: b.unite, nom: 'coupe_rendue' });
+      const { enPropre: _, prolonge: __, prixDuBoisM3: ___, ...reste } = b;
+      const rendu: BoisDuChantier = { ...reste, acheteur: vendeur, enVente: true };
+      contexte.ordonner('marche', { type: 'remettre_en_vente', bois: rendu, rendu: true });
+      return rendu;
+    });
+    return { ...etat, bois };
+  }
+
+  function agir(recu: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
+    const precedent = reprendreLesCoupesOubliees(recu, contexte);
     const ajuste = ajusterLesRenforts(precedent, contexte.jourDeJeu);
     const etat = { ...ajuste, bois: regles.rendreAuxETF(ajuste.bois, contexte.lire) };
     const parId = new Map(etat.bois.map((b) => [b.id, b]));
-    const enAttente = regles.suspendus(etat, contexte.lire, contexte.jourDeJeu);
-    const ouverts = etat.chantiers.chantiers.filter((c) => !enAttente.has(c.id));
+    const suspendus = regles.suspendus(etat, contexte.lire, contexte.jourDeJeu);
+    const ouverts = etat.chantiers.chantiers.filter((c) => !suspendus.has(c.id));
     const { etat: avances, sorties } = regles.journee({ ...etat.chantiers, chantiers: ouverts }, parId, contexte.lire, contexte.jourDeJeu, regles.capaciteDuJour(contexte.lire, contexte.jourDeJeu));
-    const arretes = etat.chantiers.chantiers.filter((c) => enAttente.has(c.id)).map(({ equipe: _, ...chantier }) => chantier);
+    const arretes = etat.chantiers.chantiers.filter((c) => suspendus.has(c.id)).map(({ equipe: _, ...chantier }) => chantier);
     const chantiers = { ...avances, chantiers: [...avances.chantiers, ...arretes] };
     const arrivages: Arrivage[] = [];
-    let { abattu, consommeParLIndustrie } = etat;
+    let { abattu } = etat;
+    const { industriels } = monde();
+    const pourLIndustrie: (BoisEnAttente & { prefere: number })[] = etat.enAttente.map((b) => ({ ...b, prefere: 0 }));
     for (const { chantier, volume, equipe } of sorties) {
       const bois = parId.get(chantier)!;
       const { sorti, reste } = sortir(bois, volume);
@@ -239,14 +315,13 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
           arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
           continue;
         }
-        consommeParLIndustrie += c.volume;
-        const prix = Math.round(versM3(c.volume) * monde().essences[c.essence].prixIndustrieM3);
-        const industriel = monde().industriels[chantier % monde().industriels.length];
-        if (industriel !== bois.acheteur) payer(contexte, { de: industriel, vers: bois.acheteur, montant: prix, motif: { poste: 'vente_de_bois_d_industrie' } });
+        const sien = industriels.indexOf(bois.acheteur);
+        pourLIndustrie.push({ proprietaire: bois.acheteur, essence: c.essence, volume: c.volume, prefere: sien >= 0 ? sien : chantier % industriels.length });
       }
     }
     if (arrivages.length > 0) contexte.ordonner('stocks', { type: 'deposer_au_bord_de_route', arrivages });
-    return { ...etat, chantiers, bois: [...parId.values()].filter((b) => b.composants.length > 0), abattu, consommeParLIndustrie };
+    const { pris, debouches, enAttente } = vendreALIndustrie(pourLIndustrie, debouchesDuJour(etat, contexte.jourDeJeu), contexte);
+    return { ...etat, chantiers, bois: [...parId.values()].filter((b) => b.composants.length > 0), abattu, consommeParLIndustrie: etat.consommeParLIndustrie + pris, debouches, enAttente };
   }
 
   function ouvrir(etat: EtatDeLExploitation, bois: BoisDuChantier, contexte: ContexteDePas): EtatDeLExploitation {
@@ -264,7 +339,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };
       const { enVente: _, ...repris } = bois;
       if (ordre.type === 'reprendre') return repris;
-      const { prixDuBoisM3: __, ...cede } = confier({ ...repris, acheteur: ordre.acheteur }, contexte.lire);
+      const { prixDuBoisM3: __, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { ...repris.vente, jour: contexte.jourDeJeu, prix: ordre.prix } }, contexte.lire);
       // Un industriel ne scie pas.
       return ordre.prixDuBoisM3 === undefined ? { ...cede, composants: cede.composants.map((c) => ({ ...c, usage: 'industrie' })) } : { ...cede, prixDuBoisM3: ordre.prixDuBoisM3 };
     };
@@ -286,6 +361,8 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       fileLongueDepuis: null,
       abattu: depuisM3(0),
       consommeParLIndustrie: depuisM3(0),
+      debouches: AUCUNE_LIMITE,
+      enAttente: [],
     }),
     agir: (etat, contexte) => agir(etat as EtatDeLExploitation, contexte),
     // Le contenu a été lu à la réception (lireCommandeDeChantier).

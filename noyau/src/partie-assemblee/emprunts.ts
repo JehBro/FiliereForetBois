@@ -48,6 +48,8 @@ export interface EtatDesEmprunts {
   saisieLe: number | null;
   // Forêts que le joueur cède en premier.
   choix: number[];
+  // Intérêts de toutes les échéances appelées depuis le début de la partie.
+  interetsDus: Centimes;
   // Relances déjà reçues (U-0041).
   relances: number;
 }
@@ -131,6 +133,7 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function appelerLesEcheances(etat: EtatDesEmprunts, contexte: ContexteDePas): EtatDesEmprunts {
     let { impayeCentimes } = etat;
     let manquees = 0;
+    const interets = etat.prets.filter((pret) => pret.signeLe !== contexte.jourDeJeu).reduce((s, pret) => s + interetsDuMois(pret), 0);
     const prets = etat.prets.map((pret): Pret => {
       if (pret.signeLe === contexte.jourDeJeu) return pret;
       const montant = prochaineEcheance(pret);
@@ -141,7 +144,7 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     if (manquees > 0) annoncer(contexte, { unite: null, nom: 'echeance_impayee', montant: manquees });
     impayeCentimes += manquees;
     const saisieLe = manquees > 0 && etat.saisieLe === null ? contexte.jourDeJeu + delaiDeChoix : etat.saisieLe;
-    return { ...etat, prets: solder(prets, contexte), impayeCentimes, saisieLe };
+    return { ...etat, prets: solder(prets, contexte), impayeCentimes, saisieLe, interetsDus: etat.interetsDus + interets };
   }
 
   function solder(prets: Pret[], contexte: ContexteDePas): Pret[] {
@@ -238,7 +241,7 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     rythme: 'jour',
     // Après le module « economie » : les impôts du mois passent avant les échéances.
     etape: 'economie',
-    etatInitial: (): EtatDesEmprunts => ({ tauxAnnuel: lireNombre(p, 'taux_interet_depart'), prets: [], impayeCentimes: 0, saisieLe: null, choix: [], relances: 0 }),
+    etatInitial: (): EtatDesEmprunts => ({ tauxAnnuel: lireNombre(p, 'taux_interet_depart'), prets: [], impayeCentimes: 0, saisieLe: null, choix: [], relances: 0, interetsDus: 0 }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       let suivant = etat as EtatDesEmprunts;

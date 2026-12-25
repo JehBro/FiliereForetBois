@@ -19,7 +19,7 @@ import type { creerReglementation } from './autorisations';
 import type { EtatDeLExploitation } from './chantiers';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
-import { boisDeLaCoupe, coutDeRenouvellement, volumeTotal } from './coupes';
+import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
@@ -67,7 +67,7 @@ export interface CoupeProposee {
   valeurCentimes: Centimes | null;
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
   autorisationMois: number;
-  // Aide déduite (D-0314 P5).
+  // Plantation, aide déduite (D-0314 P5), et dégagement des jeunes plants (D-0292 P1).
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
   prixMinimumCentimes: Centimes | null;
@@ -198,7 +198,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         volumeM3: bois === null ? null : versM3(volumeTotal(bois)),
         valeurCentimes,
         autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
-        renouvellementCentimes: repartDeZero ? appliquerTaux(coutDeRenouvellement(vraie, monde()), partApresAide) : 0,
+        renouvellementCentimes: repartDeZero ? appliquerTaux(coutDeRenouvellement(vraie, monde()), partApresAide) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
       }];
     });

@@ -42,6 +42,8 @@ export interface UniteForestiere {
   peuplement: EtatParcelleReguliere | EtatParcelleIrreguliere;
   essences: EtatDeDepart['essences'];
   boisMort: BoisMort;
+  // Étouffés par la végétation, les jeunes arbres ne poussent pas avant ce jour (D-0292 P1).
+  repriseLe?: number;
   // Tombés ou tués d'un coup, pas encore vendus ; absent quand il n'y en a pas.
   chablis?: Chablis[];
   // Morts depuis le 1er janvier, versés au bois mort à la fin de l'année.
@@ -115,6 +117,8 @@ export interface OrdreDePrelever {
   prelevement: VolumeParHa[];
   // Coupe finale ou coupe de taillis : le peuplement repart de l'âge zéro.
   repartDeZero: boolean;
+  // Jour où les jeunes arbres se mettent vraiment à pousser, quand personne ne les dégage.
+  repriseLe?: number;
 }
 
 export type OrdreALaForet =
@@ -134,7 +138,8 @@ function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, jour: number): Eta
 function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever): EtatDeLaForet {
   const unites = [...foret.unites];
   const unite = unites[ordre.unite];
-  unites[ordre.unite] = { ...unite, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  const retard = ordre.repartDeZero && ordre.repriseLe !== undefined ? { repriseLe: ordre.repriseLe } : {};
+  unites[ordre.unite] = { ...unite, ...retard, peuplement: apresLaCoupe(unite.peuplement, ordre) };
   return { ...foret, unites };
 }
 
@@ -155,6 +160,7 @@ function pasDuMois(foret: EtatDeLaForet, contexte: ContexteDePas): EtatDeLaForet
   const effets = effetsDeLAnnee(foret.region, contexte);
   const jours = joursDuMois(jourDeJeu);
   const unites = anneeFinie.map((unite) => {
+    if (unite.repriseLe !== undefined && unite.repriseLe > jourDeJeu) return unite;
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
     const { etat, mortalite } = pousser(unite.peuplement, loi, { joursDuMois: jours, effetAnnee: effets(unite.essences) });
     return { ...unite, peuplement: etat, mortaliteDeLAnnee: unite.mortaliteDeLAnnee + mortalite };

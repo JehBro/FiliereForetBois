@@ -40,6 +40,8 @@ export interface EtatDesBots {
   rythmeDesCoupes: number | null;
   // Bois au câble mis en vente depuis le début de l'année (D-0300 P3).
   vendueAuCable: Volume;
+  // Petits propriétaires qui ont besoin d'argent, et depuis quel jour (D-0290 P5).
+  besoinsDArgent: Record<string, number>;
   // Bois rond acheté hors du bassin depuis le 1er janvier, par scierie, en m³ (D-0321 P2).
   acheteDehorsM3: Record<string, number>;
 }
@@ -245,7 +247,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       }
     }
     // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
-    for (const lot of catalogue.filter(sansSciage)) {
+    for (const lot of industriePleine(contexte) ? [] : catalogue.filter(sansSciage)) {
       const montant = auLot(valeurDuLotM3(lot, null, contexte), lot);
       if (montant > 0) offrir(industrielDuLot(lot), lot.id, montant);
     }
@@ -340,7 +342,11 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return achat.volumeM3;
   }
 
+  // D-0293 P4 : pleins, les acheteurs d'industrie laissent déjà du bois au bord des routes.
+  const industriePleine = ({ lire }: ContexteDePas) => lire<EtatDeLExploitation>('exploitation').enAttente.length > 0;
+
   function vendreALIndustrie(contexte: ContexteDePas): void {
+    if (industriePleine(contexte)) return;
     const lots = contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.enGreAGre && l.enVenteDepuis !== null && sansSciage(l));
     for (const lot of lots) {
       const prix = auLot(valeurDuLotM3(lot, null, contexte), lot);
@@ -352,15 +358,19 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     nom: 'bots',
     rythme: 'jour',
     etape: 'bots',
-    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null, vendueAuCable: 0, acheteDehorsM3: {} }),
+    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null, vendueAuCable: 0, besoinsDArgent: {}, acheteDehorsM3: {} }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const delai = nombre('delai_relance_jours');
       // Un échec plus vieux que le délai de relance ne sert plus à rien.
       const echecs = Object.fromEntries(Object.entries((etat as EtatDesBots).echecs).filter(([, jour]) => !peutRelancer(jour, jourDeJeu, delai)));
-      let { rythmeDesCoupes, vendueAuCable } = etat as EtatDesBots;
+      let { rythmeDesCoupes, vendueAuCable, besoinsDArgent } = etat as EtatDesBots;
       if (rythmeDesCoupes === null || estPremierJourDeLAnnee(jourDeJeu)) rythmeDesCoupes = proprietaires.rythmeDeLAnnee(contexte);
-      if (estPremierJourDeLAnnee(jourDeJeu)) vendueAuCable = 0;
+      if (estPremierJourDeLAnnee(jourDeJeu)) {
+        vendueAuCable = 0;
+        // Un besoin qui n'a pas trouvé d'acheteur continue.
+        besoinsDArgent = { ...proprietaires.besoinsDArgent(contexte), ...vendeurs.besoinsSansVente(besoinsDArgent, contexte.lire) };
+      }
       const acheteDehorsM3 = estPremierJourDeLAnnee(jourDeJeu) ? {} : { ...(etat as EtatDesBots).acheteDehorsM3 };
       if (estPremierJourDuMois(jourDeJeu)) {
         vendueAuCable = proprietaires.deciderLesCoupes(rythmeDesCoupes, vendueAuCable, contexte);
@@ -374,7 +384,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         if (achetesM3 > 0) acheteDehorsM3[scierie.id] = dejaM3 + achetesM3;
       }
       vendreALIndustrie(contexte);
-      return { echecs, rythmeDesCoupes, vendueAuCable, acheteDehorsM3 };
+      return { echecs, rythmeDesCoupes, vendueAuCable, besoinsDArgent, acheteDehorsM3 };
     },
   };
 }

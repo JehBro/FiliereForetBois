@@ -32,6 +32,7 @@ export interface ValeursDeLaPartie {
   // A3, A4 et forêts publiques : part des unités coupées en 5 ans.
   rythmeCoupeUnites: Record<string, number>;
   margeEquipes: number;
+  coutDeDegagementHa: Centimes;
 }
 
 export function lireValeursDeLaPartie(p: Parametres): ValeursDeLaPartie {
@@ -44,5 +45,6 @@ export function lireValeursDeLaPartie(p: Parametres): ValeursDeLaPartie {
     ageCoupeTaillisAnnees: lireNombre(p, 'age_coupe_taillis_ans'),
     rythmeCoupeUnites: lireTable(p, 'rythme_coupe_unites_5_ans'),
     margeEquipes: lireNombre(p, 'marge_equipes_etf'),
+    coutDeDegagementHa: depuisEuros(lireNombre(p, 'cout_degagement_ha')),
   };
 }

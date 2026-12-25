@@ -25,6 +25,7 @@ import { creerVueDeLaFlotte } from './vue-de-la-flotte';
 import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
 import { creerVueDesBoisExposes } from './vue-de-l-absence';
 import { creerVueDuMarche } from './vue-du-marche';
+import { creerImpots } from './impots-de-la-partie';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
@@ -95,6 +96,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerScieries(monde, parametres),
     creerEconomie(monde, parametres),
     creerEmprunts(monde, parametres),
+    creerImpots(monde, parametres),
     creerJournalDuMois(monde, finances.valeurNette),
   ];
 
@@ -138,7 +140,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
         stockInitial: stocks.stockInitial,
         abattu: exploitation.abattu,
         entre: stocks.entre,
-        enStock: stocks.lots.reduce((s, l) => s + l.volume, 0),
+        enStock: [...stocks.lots, ...exploitation.enAttente].reduce((s, l) => s + l.volume, 0),
         consomme: consomme + exploitation.consommeParLIndustrie,
         sorti: stocks.sorti,
         perdu: stocks.perdu,

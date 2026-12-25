@@ -162,7 +162,7 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
   return [
     ['Volume estimé', c.volumeM3 === null ? 'Inconnu sans expertise' : volumeEstime(c.volumeM3)],
     ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
-    ...(c.renouvellementCentimes > 0 ? [['Replantation à votre charge, aide déduite', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
+    ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants, aide déduite', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
     ['Autorisation', c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }

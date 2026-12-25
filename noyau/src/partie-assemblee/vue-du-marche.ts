@@ -133,7 +133,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
         distanceKm: distanceM === null ? null : distanceM / METRES_PAR_KM,
         valeurAuCoursCentimes: Math.round((estimer(lot, marche.indices, monde()) * lot.volumeAnnonce) / volumeTotal(lot.composants)),
         seanceLe: lot.enGreAGre ? null : seanceDe(lot),
-        prixDemandeCentimes: sansPrix ? null : enEurosPleins(vendeurs.position(lot, { lire, graine: etat.graine }).espoir * m3),
+        prixDemandeCentimes: sansPrix ? null : enEurosPleins(vendeurs.position(lot, { lire, graine: etat.graine, jourDeJeu: jour }).espoir * m3),
         offreCentimes: offres.find((o) => o.lot === lot.id)?.prix ?? null,
         negociation: negociation === undefined ? null : {
           jour: negociation.jour,
