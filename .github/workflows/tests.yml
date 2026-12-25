@@ -237,6 +237,11 @@ jobs:
 
   outil-preparation-scenario:
     runs-on: ubuntu-latest
+    # Le lot le plus long : deux machines se partagent ses fichiers d'essai.
+    strategy:
+      fail-fast: false
+      matrix:
+        moitie: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -248,7 +253,7 @@ jobs:
         working-directory: outils/preparation-scenario
       - run: npm run verifier-types
         working-directory: outils/preparation-scenario
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.moitie }}/2
         working-directory: outils/preparation-scenario
 
   outil-banc-b6:

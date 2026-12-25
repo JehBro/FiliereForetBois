@@ -1,23 +1,12 @@
 // Réglages par région (D-0278 à D-0281), lus dans le fichier de paramètres du jeu.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { regionsJouables } from '../../../noyau/src/preparation/calage';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { cellulesPourHa, composantes } from './grille';
-import { defautsB5, genererBassin, genererBassinCale } from './generateur';
-import { maximumPourLaMoyenne, reglagesDeLaRegion, type CadastreIgn, type ReglagesTechniques, type TypesIgn } from './region';
+import { maximumPourLaMoyenne, reglagesDeLaRegion } from './region';
+import { CADASTRE_IGN, TECHNIQUES, TYPES_IGN } from './region-d-essai';
 import { genererTerritoire } from './territoire';
 import { Tireur } from './tirage';
-
-const TYPES_IGN = JSON.parse(readFileSync(new URL('../donnees/types-ign.json', import.meta.url), 'utf8')) as TypesIgn;
-const CADASTRE_IGN = JSON.parse(readFileSync(new URL('../donnees/cadastre-massifs-ign.json', import.meta.url), 'utf8')) as CadastreIgn;
-const SURFACE_D_ESSAI_HA = 20_000; // assez pour que chaque relief ait de la forêt, même en Centre-Val de Loire
-
-const TECHNIQUES: ReglagesTechniques = {
-  pasM: 36,
-  pasCadastreM: 9,
-  mailleReliefM: 9000,
-};
 
 describe('réglages par région', () => {
   it.each(regionsJouables(PARAMETRES_DU_JEU))('%s : 100 000 ha de forêt au taux de boisement de la région (D-0280)', (region) => {
@@ -48,23 +37,6 @@ describe('réglages par région', () => {
   it('une région hors de la liste est refusée', () => {
     expect(() => reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, 'bretagne', TECHNIQUES)).toThrow(/bretagne/);
   });
-
-  // Le cadastre est à part : ses déciles demandent la correction du tirage (genererBassinCale).
-  it.each(regionsJouables(PARAMETRES_DU_JEU))('%s : un petit bassin passe le banc B5, cadastre à part', (region) => {
-    const r = reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, region, TECHNIQUES, SURFACE_D_ESSAI_HA);
-    const defautsAvec = (graine: number) =>
-      defautsB5(genererBassin(r.generateur, graine), r.reperes, r.tolerances, r.generateur.decilesCadastreHa).filter((d) => d !== 'parcelles_cadastrales_deciles');
-    // Un bassin refusé laisse la place à la graine suivante (D-0197 C9) : en Centre-Val de
-    // Loire, un petit bassin peut ne pas avoir de forêt en colline.
-    const premier = defautsAvec(1);
-    expect(premier.length === 0 ? premier : defautsAvec(2)).toEqual([]);
-  }, 90_000);
-
-  it('avec la correction du tirage, le banc B5 passe en entier, déciles du vrai cadastre compris (D-0229 C2)', () => {
-    const r = reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, 'occitanie', TECHNIQUES, SURFACE_D_ESSAI_HA);
-    const essai = genererBassinCale(r.generateur, r.reperes, r.tolerances, 1, 3);
-    expect(defautsB5(essai.bassin, r.reperes, r.tolerances, r.generateur.decilesCadastreHa)).toEqual([]);
-  }, 240_000);
 
   it('des massifs de toutes les tailles, comme le masque réel : des grands et beaucoup de petits (D-0197 C6)', () => {
     const { generateur } = reglagesDeLaRegion(PARAMETRES_DU_JEU, TYPES_IGN, CADASTRE_IGN, 'nouvelle_aquitaine', TECHNIQUES);
