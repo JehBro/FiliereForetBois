@@ -39,6 +39,9 @@ const SEUIL_PETIT_PROPRIETAIRE_HA = 4; // D-0229 C3, D-0240 B8 : propriétaires 
 const TYPES_DE_PEUPLEMENT = ['1', '2', '3', '4', '5', '6', '7']; // D-0003, D-0107, D-0095
 const PASSES_DE_CORRECTION = 3; // technique : la correction converge en deux ou trois passes
 
+// Ce qui peut séparer deux unités voisines.
+type Voie = 'route' | 'piste' | null;
+
 export interface BassinGenere {
   graine: number;
   grille: Grille;
@@ -282,28 +285,72 @@ function distancesAuBati({ largeur, hauteur, occupation, pasM }: Grille): (lieu:
   };
 }
 
-// Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
-// entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
-// Unités qui se touchent, dans l'ordre des rangs.
-function unitesVoisines({ unites, parcelles, grilleDuCadastre }: Foncier): number[][] {
-  const uniteDe = new Int32Array(grilleDuCadastre.largeur * grilleDuCadastre.hauteur).fill(AUCUN);
+// Les cellules du cadastre que traverse une voie ; une route l'emporte sur une piste.
+function voiesParCellule({ foncier: { grilleDuCadastre: gc }, reseau }: BassinGenere): Voie[] {
+  const voies = new Array<Voie>(gc.largeur * gc.hauteur).fill(null);
+  for (const { sorte, points } of reseau.troncons) {
+    const voie = sorte === 'piste' ? 'piste' : 'route';
+    for (let k = 1; k < points.length; k++) {
+      const [[x1, y1], [x2, y2]] = [points[k - 1], points[k]];
+      const pas = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (gc.pasM / 2)));
+      for (let t = 0; t <= pas; t++) {
+        const x = Math.floor((x1 + ((x2 - x1) * t) / pas) / gc.pasM);
+        const y = Math.floor((y1 + ((y2 - y1) * t) / pas) / gc.pasM);
+        const cellule = y * gc.largeur + x;
+        if (x < 0 || y < 0 || x >= gc.largeur || y >= gc.hauteur || voies[cellule] === 'route') continue;
+        voies[cellule] = voie;
+      }
+    }
+  }
+  return voies;
+}
+
+// Autour de chaque unité : celles qui la touchent, dans l'ordre des rangs, et la voie qui les
+// sépare sur plus de la moitié de leur limite. Le feu s'arrête parfois à cette voie (D-0232 I2).
+function alentoursDesUnites(b: BassinGenere): { voisines: number[]; separations: Voie[]; bordeUneRoute: boolean }[] {
+  const { unites, parcelles, grilleDuCadastre: gc } = b.foncier;
+  const uniteDe = new Int32Array(gc.largeur * gc.hauteur).fill(AUCUN);
   for (const u of unites) for (const pa of u.parcelles) for (const i of parcelles[pa].cellules) uniteDe[i] = u.id;
-  const autour = unites.map(() => new Set<number>());
+  const voies = voiesParCellule(b);
+  const autour = unites.map(() => new Map<number, { total: number; route: number; piste: number }>());
+  const bordeUneRoute = unites.map(() => false);
   uniteDe.forEach((unite, i) => {
-    for (const autre of [i % grilleDuCadastre.largeur === grilleDuCadastre.largeur - 1 ? AUCUN : (uniteDe[i + 1] ?? AUCUN), uniteDe[i + grilleDuCadastre.largeur] ?? AUCUN]) {
-      if (unite === AUCUN || autre === AUCUN || autre === unite) continue;
-      autour[unite].add(autre);
-      autour[autre].add(unite);
+    if (unite !== AUCUN && voies[i] === 'route') bordeUneRoute[unite] = true;
+    for (const v of [i % gc.largeur === gc.largeur - 1 ? AUCUN : i + 1, i + gc.largeur]) {
+      const autre = v === AUCUN ? AUCUN : (uniteDe[v] ?? AUCUN);
+      if (unite === autre || (unite === AUCUN && autre === AUCUN)) continue;
+      const voie = [voies[i], voies[v]].includes('route') ? 'route' : (voies[i] ?? voies[v]);
+      if (voie === 'route') for (const u of [unite, autre]) if (u !== AUCUN) bordeUneRoute[u] = true;
+      if (unite === AUCUN || autre === AUCUN) continue;
+      const limite = autour[unite].get(autre) ?? { total: 0, route: 0, piste: 0 };
+      limite.total++;
+      if (voie !== null) limite[voie]++;
+      autour[unite].set(autre, limite);
+      autour[autre].set(unite, limite);
     }
   });
-  return autour.map((voisines) => [...voisines].sort((a, b) => a - b));
+  const separation = ({ total, route, piste }: { total: number; route: number; piste: number }): Voie => (2 * route > total ? 'route' : 2 * (route + piste) > total ? 'piste' : null);
+  return autour.map((limites, unite) => {
+    const rangees = [...limites].sort(([a], [z]) => a - z);
+    return { voisines: rangees.map(([autre]) => autre), separations: rangees.map(([, limite]) => separation(limite)), bordeUneRoute: bordeUneRoute[unite] };
+  });
 }
+
+// Le milieu des cellules d'une unité, en mètres entiers.
+function centreDe({ parcelles, grilleDuCadastre: gc }: Foncier, unite: Unite): { x: number; y: number } {
+  const cellules = unite.parcelles.flatMap((pa) => parcelles[pa].cellules);
+  const moyenne = (coordonnee: (i: number) => number) => Math.round((cellules.reduce((s, i) => s + coordonnee(i) + 0.5, 0) / cellules.length) * gc.pasM);
+  return { x: moyenne((i) => i % gc.largeur), y: moyenne((i) => Math.floor(i / gc.largeur)) };
+}
+
+// Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
+// entiers ; le noyau ne lit que les surfaces et les couvertures (ARCHITECTURE §8.8).
 
 export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): PaquetDeBassin {
   const { grille: g, foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
   const altitudesM: number[][] = [];
-  const voisinesDesUnites = unitesVoisines(foncier);
+  const alentours = alentoursDesUnites(b);
   const distanceAuBati = distancesAuBati(g);
   for (let y = 0; y < g.hauteur; y++) altitudesM.push(g.altitudesM.slice(y * g.largeur, (y + 1) * g.largeur));
   return {
@@ -336,7 +383,8 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       propriete: `pr-${u.propriete}`,
       ...placeDeDepotDe(b, u, distanceAuBati),
       enMontagne: u.relief === 'montagne',
-      voisines: voisinesDesUnites[u.id],
+      ...alentours[u.id],
+      centre: centreDe(foncier, u),
       ...(departs === undefined ? {} : { depart: departs[u.id] }),
     })),
     acteurs: foncier.proprietes.map((pr) => ({ id: `pr-${pr.id}`, nom: pr.archetype === null ? pr.statut : `${pr.statut} ${pr.archetype}`, ...(pr.archetype === null ? { statut: pr.statut === 'domaniale' ? 'domaniale' : 'communale' } : { archetype: pr.archetype }) })),

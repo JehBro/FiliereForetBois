@@ -216,6 +216,19 @@
   cursor: pointer;
 }
 
+.carte-repere.a-decider {
+  border-color: var(--refus);
+  animation: pulsation var(--duree-d-une-pulsation, 0s) ease-in-out infinite;
+}
+
+@keyframes pulsation {
+  50% { box-shadow: 0 0 0 0.375rem color-mix(in srgb, var(--refus) 35%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carte-repere.a-decider { animation: none; }
+}
+
 .carte-repere[hidden] {
   display: none;
 }

@@ -6,7 +6,7 @@ import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterieure, volumeAchetableALExterieur } from '../marche/exterieur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
-import type { Composant } from './coupes';
+import { qualiteDuComposant, type Composant } from './coupes';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import type { ClasseQualite } from '../supply/stocks';
 import type { QualiteSciable } from './valeurs';
@@ -91,13 +91,14 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
       const aScier = composants.filter((c) => c.usage === 'sciage');
       const lot = { resineux: aScier.every((c) => monde().essences[c.essence].groupe === 'resineux'), sciable: aScier.length > 0, invendu: true };
       let total = 0;
-      for (const { essence, usage, volume } of composants) {
-        const { prixIndustrieM3, scie, facteurDeQualite } = monde().essences[essence];
+      for (const composant of composants) {
+        const { essence, usage, volume } = composant;
+        const { prixIndustrieM3, scie } = monde().essences[essence];
         if (usage === 'industrie') {
           total += versM3(volume) * Math.max(0, prixIndustrieM3 - exploitationM3);
           continue;
         }
-        const prixMoyen = prixExterieur(appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(facteurDeQualite)), scie!.prixSurPied);
+        const prixMoyen = prixExterieur(appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(qualiteDuComposant(composant, monde()))), scie!.prixSurPied);
         const prixM3 = rachatParLaGrandeLigneExterieure(lot, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
         if (prixM3 === null) return null;
         total += versM3(volume) * Math.max(0, prixM3);

@@ -14,6 +14,19 @@ export function gainALaConnexion(dernierJourDeGain: number | null, jourReel: num
   return cartesParJour;
 }
 
+export type NiveauDeFiche = 'sensibilisation' | 'college' | 'bts' | 'master';
+
+// D-0329 P3 : plus une fiche va loin, plus sa carte est rare.
+export function rareteDUneCarte({ niveaux }: { notionDuLexique: boolean; niveaux: NiveauDeFiche[] }): Rarete {
+  if (niveaux.includes('master')) return 'tres_rare';
+  return niveaux.includes('bts') ? 'rare' : 'commune';
+}
+
+export const collectionDUneCarte = ({ theme }: { theme: string }): string => theme;
+
+// D-0329 P3 : une seule carte par fiche, à la première des deux occasions.
+export const carteGagnee = (_evenement: 'lecture_jusqu_au_bout' | 'action_de_la_fiche', carteDejaGagneeParCetteFiche: boolean): boolean => !carteDejaGagneeParCetteFiche;
+
 export function creerCartes(prix: PrixDesCartes) {
   return {
     prixCarte(rarete: Rarete): Centimes {

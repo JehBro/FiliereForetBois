@@ -17,6 +17,8 @@ import { creerCalendrierDesVentes } from '../marche/calendrier-des-ventes';
 import type { NomDeChaine } from '../recolte/operations';
 import { creerRecolte, type RegleDeRecolte } from '../recolte/valeurs';
 import { familleDeSciage, type FamilleDeSciage } from '../marche/prix-des-produits';
+import { creerAttenteEnForet, type AttenteEnForet } from '../supply/attente-en-foret';
+import { degradationDesEssences } from '../supply/degradation';
 import type { ClasseQualite } from '../supply/stocks';
 import { facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
@@ -71,6 +73,7 @@ export interface Monde {
   region: string;
   hauteurs: HauteursMedianes;
   valeurs: ValeursDeLaPartie;
+  attente: AttenteEnForet;
   recolte: RegleDeRecolte;
   ventes: ReturnType<typeof creerCalendrierDesVentes>;
   plantation: ReturnType<typeof creerPlantation>;
@@ -78,6 +81,8 @@ export interface Monde {
   recolteDeReferenceM3: number; // par an, à l'échelle du bassin
   proprietaires: Proprietaire[];
   unites: UniteDuMonde[];
+  // Rangs des unités de chaque massif.
+  massifs: Map<number, number[]>;
   scieries: Scierie[];
   industriels: string[];
   etfs: string[];
@@ -155,6 +160,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     region,
     hauteurs,
     valeurs,
+    attente: creerAttenteEnForet(degradationDesEssences(p)),
     recolte,
     ventes: creerCalendrierDesVentes(p),
     plantation: creerPlantation(p),
@@ -162,6 +168,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     recolteDeReferenceM3: recolteAnnuelleM3,
     proprietaires,
     unites,
+    massifs: lesMassifs(unites),
     scieries,
     industriels,
     etfs,
@@ -191,6 +198,16 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
   monde.tresoreriesDeDepart = lesTresoreries(monde, p);
   monde.rangsDesComptes = new Map(Object.keys(monde.tresoreriesDeDepart).map((acteur, rang) => [acteur, rang]));
   return monde;
+}
+
+function lesMassifs(unites: UniteDuMonde[]): Map<number, number[]> {
+  const massifs = new Map<number, number[]>();
+  for (const [rang, { massif }] of unites.entries()) {
+    const rangs = massifs.get(massif);
+    if (rangs === undefined) massifs.set(massif, [rang]);
+    else rangs.push(rang);
+  }
+  return massifs;
 }
 
 function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Record<string, number> {

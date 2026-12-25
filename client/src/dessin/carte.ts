@@ -75,6 +75,8 @@ export interface Situation {
   essai: boolean;
   // Rang de la scierie du joueur.
   scierie: number | null;
+  // Le parc de sa scierie est plein.
+  parcSature: boolean;
   retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
 }
 
@@ -123,6 +125,7 @@ export function afficherCarte(
   encyclopedie: Encyclopedie,
 ): CarteOuverte {
   let selection = new Set<number>();
+  let scierieSaturee: number | null = null;
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
   const ongletOuvert = { rang: 0 };
 
@@ -233,7 +236,7 @@ export function afficherCarte(
     void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA);
   }
 
-  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, scierie, objectifsAtteints, retardDePret }: Situation): void {
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, scierie, parcSature, objectifsAtteints, retardDePret }: Situation): void {
     bassin.miennes = new Set(miennes);
     date.textContent = jour;
     const reserve = tresorerieCentimes - disponibleCentimes;
@@ -243,6 +246,10 @@ export function afficherCarte(
     alerte.hidden = retardDePret === null;
     if (retardDePret !== null) alerte.replaceChildren(niveauDAlerte('urgent'), element('span', {}, phraseDuRetard(retardDePret)));
     mesActifs.replaceChildren(listeDeMesActifs(scierie));
+    // D-0254 P3 bis : l'état d'un objet qui demande une action se voit sur la carte.
+    scierieSaturee = parcSature ? scierie : null;
+    reperes.forEach(({ bouton }, rang) => bouton.classList.toggle('a-decider', rang === scierieSaturee));
+    placerLesReperes();
     atteindre(objectifsAtteints);
   }
 
@@ -428,7 +435,8 @@ export function afficherCarte(
     for (const { px, py, nombre, repere } of places) {
       const { bouton, nom, scierie } = repere;
       nom.textContent = nombre === 1 ? scierie.nom : `${nombre} scieries`;
-      bouton.title = nombre === 1 ? `${scierie.nom}, taille ${scierie.detail}` : 'Zoomer pour les séparer';
+      const sature = reperes.indexOf(repere) === scierieSaturee ? ', parc plein : elle ne reçoit plus de bois' : '';
+      bouton.title = nombre === 1 ? `${scierie.nom}, taille ${scierie.detail}${sature}` : 'Zoomer pour les séparer';
       bouton.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
     }
   }

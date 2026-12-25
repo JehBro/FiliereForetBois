@@ -24,13 +24,14 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat } = vue;
+  const { expertise, negociation, achat, degagement } = vue;
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
     expertiseRendueLe: siConnu(vue.expertiseRendueLe),
     negociation: negociation && { ...negociation, relancePossibleLe: siConnu(negociation.relancePossibleLe) },
     achat: achat && { ...achat, signatureLe: dater(achat.signatureLe) },
+    degagement: degagement && { ...degagement, jusquAu: dater(degagement.jusquAu) },
     ventes: vue.ventes.map((v) => ({ jour: dater(v.jour) })),
     nouvelles: vue.nouvelles.map((n) => ({ ...n, jour: dater(n.jour) })),
   };

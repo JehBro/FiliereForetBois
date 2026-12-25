@@ -24,9 +24,10 @@ import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-j
 import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
-import type { Monde } from './monde';
+import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { scierieDuJoueur } from './exploitants';
+import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -94,6 +95,8 @@ export interface VueDeParcelle<Date = number> {
   // Seulement chez le joueur.
   coupes: CoupeProposee[];
   empechement: RefusDeForet | null;
+  // Sa jeune plantation attend sa réponse (D-0331 P7).
+  degagement: { coutCentimes: Centimes; jusquAu: Date; retardAns: number } | null;
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
   // Ce qui se voit ou s'affiche publiquement.
@@ -121,6 +124,8 @@ export interface SituationDuJoueur<Date = number> {
   achats: { unite: number; signatureLe: Date }[];
   // Rang de sa scierie.
   scierie: number | null;
+  // Le parc de sa scierie est plein : elle ne reçoit plus de bois.
+  parcSature: boolean;
   objectifsAtteints: string[];
   // Alerte urgente (D-0253 P3) ; `saisieLe` : jour où la banque se servira.
   retardDePret: { impayeCentimes: Centimes; saisieLe: Date | null } | null;
@@ -243,6 +248,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const achat = forets.promesses.find((v) => v.unite === rang && v.acheteur === monde().joueur);
     const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 } as const;
     const coupes = aMoi ? coupesProposees(etat, rang, connue) : [];
+    const degagement = aMoi ? forets.degagements.find((d) => d.unite === rang) : undefined;
 
     return {
       unite: rang,
@@ -267,6 +273,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       achat: achat === undefined ? null : { prixCentimes: achat.prix, fraisCentimes: achat.frais, pretCentimes: achat.pret?.montant ?? 0, signatureLe: achat.signatureLe },
       coupes,
       empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
+      degagement: degagement === undefined ? null : { coutCentimes: degagement.cout, jusquAu: degagement.jusquAu, retardAns: lireNombre(p, 'retard_sans_degagement_ans') },
       saisie: forets.saisies.includes(rang),
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
@@ -296,6 +303,10 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     });
   }
 
+  // Plein, le parc n'a plus la place d'un camion.
+  const placeAuParcM3 = (etat: EtatPartie, scierie: Scierie) =>
+    versM3(scierie.capaciteParc - lotsDuParc(etat.modules.stocks as EtatDesStocks, monde().joueur).reduce((v, l) => v + l.volume, 0));
+
   function situationDuJoueur(etat: EtatPartie): SituationDuJoueur {
     const forets = etat.modules.forets as EtatDesForets;
     const { joueur } = monde();
@@ -303,12 +314,14 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const promesses = forets.promesses.filter((v) => v.acheteur === joueur);
     const { impayeCentimes, saisieLe } = etat.modules.emprunts as EtatDesEmprunts;
     const disponibleCentimes = verification.disponible(lecteur(etat));
+    const scierie = scierieDuJoueur((module) => etat.modules[module] as never, monde());
     return {
       tresorerieCentimes: disponibleCentimes + promisParLeJoueur(lecteur(etat), monde()),
       disponibleCentimes,
       miennes,
       achats: promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
-      scierie: scierieDuJoueur((module) => etat.modules[module] as never, monde())?.rang ?? null,
+      scierie: scierie?.rang ?? null,
+      parcSature: scierie !== null && placeAuParcM3(etat, scierie) < Math.min(...Object.values(monde().essences).map((e) => e.chargeCamionM3)),
       objectifsAtteints: forets.reussites.flatMap((nom) => OBJECTIFS_ATTEINTS_PAR[nom]!),
       retardDePret: impayeCentimes === 0 ? null : { impayeCentimes, saisieLe },
     };

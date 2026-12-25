@@ -1,10 +1,11 @@
-// Les scolytes de l'épicéa, massif par massif (D-0231, D-0291 P1).
+// Les scolytes, massif par massif (D-0231, D-0291 P1). L'épicéa est leur premier hôte ; le sapin
+// n'est attaqué que les années sèches ; un pin, seulement quand il est déjà au sol.
 //
 // Le 1er mai, on relève les épicéas au sol ou morts que personne n'a sortis avant l'envol. À la
-// fin de l'été, une épidémie commence, dure ou retombe, et tue sa part des épicéas du massif.
+// fin de l'été, une épidémie commence, dure ou retombe, et tue sa part des arbres hôtes du massif.
 
 import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
-import { chablisAVendre, type Chablis } from '../foret/chablis';
+import { chablisAVendre, estUnPin, type Chablis } from '../foret/chablis';
 import { effetAnnee } from '../foret/climat';
 import { volumeSurPied } from '../foret/croissance';
 import { versM3ParHa } from '../foret/grandeurs';
@@ -12,7 +13,7 @@ import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance'
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDuMois, positionDansLAnnee } from '../temps/calendrier';
-import { abattreDesArbres, type Coup } from './degats-en-foret';
+import { creerDegatsEnForet, type Coup } from './degats-en-foret';
 import type { Monde } from './monde';
 import { uniformePour } from './ordres';
 
@@ -32,37 +33,42 @@ const M2_PAR_HA = 10_000; // constante : unité de surface
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
 const PART_PRES_DES_ANCIENS = 0.8; // constante : D-0231 S3 (S-0297), 80 % des nouveaux foyers…
 const DISTANCE_D_ENVOL_M = 500; // constante : …à moins de 500 m
-const HOTE = 'epicea';
+const PINS_AU_SOL_ATTAQUES = { min: 0.05, max: 0.1 }; // constante : D-0231 S1 (S-0295), 5 à 10 % des chablis de pin en 1999
+const EPICEA = ['epicea'];
+const EPICEA_ET_SAPIN = ['epicea', 'sapin'];
 
 export function creerScolytes(monde: () => Monde, p: Parametres) {
   const regles = creerAleas(parametresAleasDepuis(p));
+  const abattreDesArbres = creerDegatsEnForet(monde, p);
   const seuilDeChablis = lireNombre(p, 'seuil_chablis_scolytes_m3_ha');
   const seuilDeSecheresse = lireNombre(p, 'seuil_annee_seche_z');
 
-  let parMassif: Map<number, number[]> | undefined;
-  function unitesParMassif(): Map<number, number[]> {
-    if (parMassif === undefined) {
-      parMassif = new Map();
-      for (const [rang, { massif }] of monde().unites.entries()) parMassif.set(massif, [...(parMassif.get(massif) ?? []), rang]);
-    }
-    return parMassif;
-  }
-
-  const partDeLHote = (essences: UniteForestiere['essences']) => (essences.find((e) => e.essence === HOTE)?.dixMilliemes ?? 0) / TOUT_LE_VOLUME;
-  const m3De = ({ volumeParClasse, essences }: Pick<Chablis, 'volumeParClasse' | 'essences'>, rang: number) =>
-    versM3ParHa(volumeSurPied({ volumeParClasse })) * partDeLHote(essences) * (monde().unites[rang].surfaceM2 / M2_PAR_HA);
+  const partDesHotes = (essences: UniteForestiere['essences'], hotes = EPICEA) => essences.filter((e) => hotes.includes(e.essence)).reduce((s, e) => s + e.dixMilliemes, 0) / TOUT_LE_VOLUME;
+  const m3De = ({ volumeParClasse, essences }: Pick<Chablis, 'volumeParClasse' | 'essences'>, rang: number, hotes = EPICEA) =>
+    versM3ParHa(volumeSurPied({ volumeParClasse })) * partDesHotes(essences, hotes) * (monde().unites[rang].surfaceM2 / M2_PAR_HA);
 
   function releverLePrintemps(etat: EtatDesScolytes, contexte: ContexteDePas): EtatDesScolytes {
+    attaquerLesPinsAuSol(contexte);
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     const ilYAUnAn = contexte.jourDeJeu - JOURS_PAR_AN;
     const auSol = (rang: number, choisir: (c: Chablis) => boolean) => chablisAVendre(unites[rang]).filter(choisir).reduce((s, c) => s + m3De(c, rang), 0);
     const sources = unites.flatMap((_, rang) => (auSol(rang, () => true) > 0 ? [rang] : []));
     // Deuxième printemps : la tempête date d'avant le 1er mai de l'an dernier.
-    const massifsCharges = [...unitesParMassif()].filter(([, rangs]) => {
+    const massifsCharges = [...monde().massifs].filter(([, rangs]) => {
       const m3 = rangs.reduce((s, rang) => s + auSol(rang, (c) => c.cause === 'tempete' && c.depuis <= ilYAUnAn), 0);
       return m3 > seuilDeChablis * surfaceHa(rangs);
     }).map(([massif]) => massif);
     return { ...etat, sources, massifsCharges };
+  }
+
+  // Les pins tombés l'hiver dernier : leur bois se dégrade plus vite (D-0231 S1 et S6).
+  function attaquerLesPinsAuSol(contexte: ContexteDePas): void {
+    const { unites } = contexte.lire<EtatDeLaForet>('croissance');
+    const { min, max } = PINS_AU_SOL_ATTAQUES;
+    const part = min + (max - min) * uniformePour(contexte, 'pins_attaques');
+    const auSol = unites.flatMap((unite, rang) => (chablisAVendre(unite).some((c) => c.cause === 'tempete' && contexte.jourDeJeu - c.depuis < JOURS_PAR_AN && c.essences.some((e) => estUnPin(e.essence))) ? [rang] : []));
+    const attaquees = auSol.filter((rang) => uniformePour(contexte, `pins_attaques:${rang}`) < part);
+    if (attaquees.length > 0) contexte.ordonner('croissance', { type: 'attaquer_les_pins_au_sol', unites: attaquees });
   }
 
   const surfaceHa = (rangs: number[]) => rangs.reduce((s, rang) => s + monde().unites[rang].surfaceM2, 0) / M2_PAR_HA;
@@ -83,12 +89,12 @@ export function creerScolytes(monde: () => Monde, p: Parametres) {
     return (rang) => VOISINS.some((dx) => VOISINS.some((dy) => (parCarre.get(carre(rang, dx, dy)) ?? []).some((source) => aPortee(rang, source))));
   }
 
-  // Les foyers d'un massif, jusqu'à la part d'épicéa que l'épidémie tue cette année. Un foyer
-  // prend tous les épicéas de son unité ; le dernier, ce qu'il en reste à tuer.
-  function foyers(rangs: number[], part: number, pres: (rang: number) => boolean, contexte: ContexteDePas): Coup[] {
+  // Les foyers d'un massif, jusqu'à la part que l'épidémie tue cette année. Un foyer prend tous les
+  // arbres hôtes de son unité ; le dernier, ce qu'il en reste à tuer.
+  function foyers(rangs: number[], hotes: string[], part: number, pres: (rang: number) => boolean, contexte: ContexteDePas): Coup[] {
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     const candidats = rangs
-      .map((rang) => ({ rang, m3: m3De({ volumeParClasse: unites[rang].peuplement.volumeParClasse, essences: unites[rang].essences }, rang) }))
+      .map((rang) => ({ rang, m3: m3De({ volumeParClasse: unites[rang].peuplement.volumeParClasse, essences: unites[rang].essences }, rang, hotes) }))
       .filter((c) => c.m3 > 0)
       .map((c) => ({ ...c, ordre: uniformePour(contexte, `foyer:${c.rang}`) }))
       .sort((a, b) => a.ordre - b.ordre || a.rang - b.rang);
@@ -100,7 +106,7 @@ export function creerScolytes(monde: () => Monde, p: Parametres) {
       const prefere = uniformePour(contexte, `envol:${rangs[0]}:${coups.length}`) < PART_PRES_DES_ANCIENS ? [proches, lointains] : [lointains, proches];
       const foyer = prefere[0].shift() ?? prefere[1].shift();
       if (foyer === undefined) break;
-      coups.push({ unite: foyer.rang, parts: { [HOTE]: Math.min(1, resteM3 / foyer.m3) } });
+      coups.push({ unite: foyer.rang, parts: Object.fromEntries(hotes.map((hote) => [hote, Math.min(1, resteM3 / foyer.m3)])) });
       resteM3 -= foyer.m3;
     }
     return coups;
@@ -112,23 +118,23 @@ export function creerScolytes(monde: () => Monde, p: Parametres) {
     // D-0291 P1 : année sèche et été chaud ne font qu'un, l'effet année de la région.
     const anneeSeche = effetAnnee(graine, monde().region, anneeDe(jourDeJeu), 1) - 1 < seuilDeSecheresse;
     const charges = new Set(etat.massifsCharges);
-    const chablisFrais = (rang: number) => chablisAVendre(unites[rang]).some((c) => c.cause === 'tempete' && jourDeJeu - c.depuis < JOURS_PAR_AN && partDeLHote(c.essences) > 0);
+    const chablisFrais = (rang: number) => chablisAVendre(unites[rang]).some((c) => c.cause === 'tempete' && jourDeJeu - c.depuis < JOURS_PAR_AN && partDesHotes(c.essences) > 0);
     const pres = voisinageDes(etat.sources);
     const epidemies: EtatDesScolytes['epidemies'] = {};
     const coups: Coup[] = [];
-    for (const [massif, rangs] of unitesParMassif()) {
+    for (const [massif, rangs] of monde().massifs) {
       const enCours = etat.epidemies[massif];
       if (enCours === undefined && !anneeSeche && !charges.has(massif)) continue;
       const calme = !anneeSeche && !charges.has(massif) && !rangs.some(chablisFrais);
       const { annee, etesCalmes } = { annee: (enCours?.annee ?? 0) + 1, etesCalmes: calme ? enCours!.etesCalmes + 1 : 0 };
       if (regles.epidemieRetombe(etesCalmes)) continue;
-      const siens = foyers(rangs, regles.partEpiceaTuee(annee, anneeSeche, regles.parametres()), pres, contexte);
+      const siens = foyers(rangs, anneeSeche ? EPICEA_ET_SAPIN : EPICEA, regles.partEpiceaTuee(annee, anneeSeche, regles.parametres()), pres, contexte);
       // Un massif sans épicéa n'a pas d'épidémie.
       if (siens.length === 0) continue;
       epidemies[massif] = { annee, etesCalmes };
       coups.push(...siens);
     }
-    abattreDesArbres('scolytes', coups, monde(), contexte);
+    abattreDesArbres('scolytes', coups, contexte);
     return { ...etat, epidemies };
   }
 

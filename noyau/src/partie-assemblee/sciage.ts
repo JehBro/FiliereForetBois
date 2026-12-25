@@ -41,6 +41,8 @@ export interface EtatDesScieries {
   duJoueur: { dernierJour: JourDeSciage | null; mois: MoisDeSciage[] };
   // Par rang de scierie, les dernières années finies, de la plus ancienne à la plus récente.
   annees: Record<number, AnneeDeScierie[]>;
+  // Par rang de scierie, ses pertes pas encore déduites de son impôt (D-0331 P6).
+  deficits: Record<number, Centimes>;
   // Par rang de scierie, depuis son dernier anniversaire.
   deLAnnee: Record<number, AnneeEnCours>;
   // Par rang de scierie, ce que l'année des bots seuls a laissé avant charges fixes : ses années
@@ -205,7 +207,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     nom: 'scierie',
     rythme: 'jour',
     etape: 'scierie',
-    etatInitial: (): EtatDesScieries => ({ consomme: 0, dontVenuDehors: 0, sciages: AUCUN_SCIAGE, duJoueur: { dernierJour: null, mois: [] }, annees: {}, deLAnnee: {}, margeDeLaPremiereAnnee: {}, ventesDuMois: {}, hausses: {} }),
+    etatInitial: (): EtatDesScieries => ({ deficits: {}, consomme: 0, dontVenuDehors: 0, sciages: AUCUN_SCIAGE, duJoueur: { dernierJour: null, mois: [] }, annees: {}, deLAnnee: {}, margeDeLaPremiereAnnee: {}, ventesDuMois: {}, hausses: {} }),
     // La veille de son anniversaire, l'année d'une scierie se ferme : elle est jugée le lendemain.
     agir(precedent, contexte) {
       const etat = sciageDuJour(precedent as EtatDesScieries, contexte);
@@ -214,30 +216,34 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       if (finissent.length === 0) return etat;
       const annees = { ...etat.annees };
       const deLAnnee = { ...etat.deLAnnee };
+      const deficits = { ...etat.deficits };
       for (const scierie of finissent) {
         // Un anniversaire avant la fin de la première année ne ferme qu'un morceau d'année.
         if (demain >= JOURS_PAR_AN) {
           const finie = anneeFinie(scierie, deLAnnee[scierie.rang] ?? RIEN_SCIE, contexte);
           annees[scierie.rang] = [...(annees[scierie.rang] ?? []), finie].slice(-anneesDeJugement);
-          payerLImpot(scierie, finie, contexte);
+          deficits[scierie.rang] = payerLImpot(scierie, finie, deficits[scierie.rang] ?? 0, contexte);
         }
         deLAnnee[scierie.rang] = RIEN_SCIE;
       }
-      return { ...etat, annees, deLAnnee };
+      return { ...etat, annees, deLAnnee, deficits };
     },
   };
 
   // D-0293 P9. Le bois d'une année ne compte qu'une fois scié : la variation des stocks est déjà
   // dans la marge. Le joueur, lui, déclare tout ensemble (impots-de-la-partie.ts).
-  function payerLImpot(scierie: Scierie, { marge }: AnneeDeScierie, contexte: ContexteDePas): void {
+  // Rend les pertes qu'elle pourra déduire l'an prochain.
+  function payerLImpot(scierie: Scierie, { marge }: AnneeDeScierie, deficits: Centimes, contexte: ContexteDePas): Centimes {
     const { jourDeJeu: jour, lire } = contexte;
-    if (exploitantDe(lire, monde(), scierie) !== scierie.id) return;
+    if (exploitantDe(lire, monde(), scierie) !== scierie.id) return 0;
     const { rachat, enServiceLe } = lire<EtatDuParc>(MODULE_DU_PARC).lignes[scierie.rang];
     const debut = Math.max(jour - JOURS_PAR_AN, enServiceLe);
     const amortissements = valeurs.comptable(scierie, debut, lire) - valeurs.comptable(scierie, jour, lire);
     // Les intérêts d'une ligne rachetée à crédit, à parts égales sur la durée du prêt.
     const interets = rachat === null || jour >= rachat.jusquAu ? 0 : rachat.mensualite * MOIS_PAR_AN - Math.round(valeurs.prixDesLignesNeuves(scierie) / valeurs.dureeDAmortissement);
-    payer(contexte, { de: scierie.id, vers: EXTERIEUR, montant: impot(marge - amortissements - interets) });
+    const annee = impot(marge - amortissements - interets, deficits);
+    payer(contexte, { de: scierie.id, vers: EXTERIEUR, montant: annee.impot });
+    return annee.deficits;
   }
 
   function anneeFinie(scierie: Scierie, { marge, chiffreDAffaires, sciagesM3 }: AnneeEnCours, { jourDeJeu, lire }: ContexteDePas): AnneeDeScierie {

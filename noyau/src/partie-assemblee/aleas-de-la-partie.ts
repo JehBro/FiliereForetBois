@@ -10,15 +10,13 @@ import { periodeDHiver, type Monde } from './monde';
 import { tirage } from './ordres';
 import { creerScolytes, type EtatDesScolytes } from './scolytes-de-la-partie';
 import { creerTempetes } from './tempetes-de-la-partie';
-import { creerVols, type VolCache } from './vols-de-la-partie';
+import { creerVols } from './vols-de-la-partie';
 
 export interface EtatDesAleas {
   hiver: PeriodeDeRalentissement | null;
   // Tirée au début de l'hiver ; null quand il n'y en a pas.
   tempeteLe: number | null;
   scolytes: EtatDesScolytes;
-  // Vols chez le joueur, qu'il n'a pas encore vus (D-0238 V4).
-  volsCaches: VolCache[];
 }
 
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
@@ -39,7 +37,7 @@ export function creerAleasDeLaPartie(monde: () => Monde, p: Parametres): ModuleD
 
   function agir(etat: EtatDesAleas, contexte: ContexteDePas): EtatDesAleas {
     const { jourDeJeu } = contexte;
-    let { hiver, tempeteLe, volsCaches } = etat;
+    let { hiver, tempeteLe } = etat;
     if (estPremierJourDeLAnnee(jourDeJeu)) hiver = hiverDeLAnnee(contexte);
     const debutDeMois = estPremierJourDuMois(jourDeJeu);
     if (debutDeMois && tempetes.debutDeLHiver(positionDansLAnnee(jourDeJeu).mois)) tempeteLe = tempetes.jourDeLaTempete(contexte);
@@ -47,18 +45,15 @@ export function creerAleasDeLaPartie(monde: () => Monde, p: Parametres): ModuleD
       tempetes.frapper(contexte);
       tempeteLe = null;
     }
-    if (debutDeMois) {
-      feux.bruler(contexte);
-      volsCaches = [...volsCaches, ...vols.volerSurPied(contexte)];
-    }
+    if (debutDeMois) feux.bruler(contexte);
     if (jourDeJeu % JOURS_PAR_SEMAINE === 0) vols.volerAuBordDesRoutes(contexte);
-    return { hiver, tempeteLe, scolytes: scolytes.suivre(etat.scolytes, contexte), volsCaches: vols.decouvrir(volsCaches, contexte) };
+    return { hiver, tempeteLe, scolytes: scolytes.suivre(etat.scolytes, contexte) };
   }
 
   return {
     nom: 'aleas',
     rythme: 'alea',
-    etatInitial: (): EtatDesAleas => ({ hiver: null, tempeteLe: null, scolytes: { epidemies: {}, sources: [], massifsCharges: [] }, volsCaches: [] }),
+    etatInitial: (): EtatDesAleas => ({ hiver: null, tempeteLe: null, scolytes: { epidemies: {}, sources: [], massifsCharges: [] } }),
     agir: (etat, contexte) => agir(etat as EtatDesAleas, contexte),
   };
 }

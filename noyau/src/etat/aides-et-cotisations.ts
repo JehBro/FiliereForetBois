@@ -21,6 +21,9 @@ export function aideAuRenouvellement(
   return appliquerTaux(coutTravaux, tauxEnDixMilliemes(taux));
 }
 
+// D-0066, D-0331 P5 : une forêt détruite se reconstitue comme une forêt coupée, avec la même aide.
+export const reconstitutionApres = (_cause: 'coupe_finale' | 'tempete' | 'feu'): { obligatoire: boolean; aideAutomatique: boolean } => ({ obligatoire: true, aideAutomatique: true });
+
 // R09-04, D-0084 : cotisation par hectare et par an, en zone à risque d'incendie seulement.
 export function cotisationDFCI(surfaceHa: number, enZoneARisque: boolean, cotisationParHa: Centimes): Centimes {
   return enZoneARisque ? Math.round(surfaceHa * cotisationParHa) : 0;

@@ -65,6 +65,11 @@ export interface PaquetDeBassin {
     massif?: number; // ensemble de forêts d'un seul tenant (D-0291)
     distanceAuBatiM?: number; // de sa place de dépôt à la zone habitée la plus proche (D-0241 R8)
     voisines?: number[]; // rangs des unités qui la touchent (droits de priorité, D-0163 J1)
+    // Pour le feu (D-0232) : ce qui la sépare de chaque voisine, dans le même ordre, si elle
+    // borde une route, et son milieu en mètres.
+    separations?: ('route' | 'piste' | null)[];
+    bordeUneRoute?: boolean;
+    centre?: { x: number; y: number };
     depart?: EtatDeDepart;
   }[];
   // archetype : A1 à A4 en forêt privée (D-0080) ; statut : seulement en forêt publique.

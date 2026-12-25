@@ -145,6 +145,17 @@ function lireLesLignes(forme: NonNullable<Forme['lignes']>, recu: unknown): Reco
 
 // Ce que le joueur envoie, vérifié ; null si le réglage est incomplet ou impossible.
 // Une consigne éteinte n'a rien à remplir.
+// Où C4 envoie le bois (D-0330 P4).
+export function destinationsDeC4(): ('scierie' | 'depot')[] {
+  return ['scierie', 'depot'];
+}
+
+// D-0329 P5 : chaque scierie du joueur a ses propres consignes.
+export function reglerUneConsigneDeScierie(consignesParScierie: Record<string, Consigne[]>, scierie: string, consigne: Consigne): Record<string, Consigne[]> {
+  const autres = (consignesParScierie[scierie] ?? []).filter((c) => c.code !== consigne.code);
+  return { ...consignesParScierie, [scierie]: [...autres, consigne] };
+}
+
 export function lireConsigne(recu: unknown, bois: BoisDuBassin): Consigne | null {
   if (!estUnObjet(recu) || typeof recu.active !== 'boolean' || !estUnObjet(recu.parametres)) return null;
   const code = CODES.find((c) => c === recu.code);

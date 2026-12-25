@@ -9,7 +9,10 @@ import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonn
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { parametresDeDegradation } from '../supply/degradation';
 import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDegradation } from '../supply/stocks';
-import { camionsDuJour, choisirLesEnlevements, voyagesParJour } from '../supply/transport';
+import { enRalentissement } from '../recolte/hiver';
+import type { NiveauDeDesserte } from '../recolte/valeurs';
+import { camionsDuJour, choisirLesEnlevements, enlevementParGrumierPossible, voyagesParJour, type AccesDuCamion } from '../supply/transport';
+import type { EtatDesAleas } from './aleas-de-la-partie';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { exploitantDe, scieriesOuvertes } from './exploitants';
@@ -65,6 +68,7 @@ export type OrdreDesStocks =
   | { type: 'voler'; lots: number[] };
 
 const HORS_DU_BASSIN = -1; // constante : rang d'une unité qui n'existe pas
+const ACCES: Record<NiveauDeDesserte, AccesDuCamion> = { route_empierree: 'route_empierree', piste: 'piste', sans_desserte: 'aucune' };
 const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
 
 export function lotsDuParc(etat: EtatDesStocks, exploitant: string): LotDeBois[] {
@@ -168,6 +172,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const attente = etat.lots
       .filter((l) => l.emplacement.type === 'bord_de_route' && scieries.has(l.proprietaire))
       .map((l) => ({ id: l.id, jourAbattage: l.jourAbattage, distanceKm: 0 }));
+    const humide = monde().recolte.estEnPeriodeHumide(enRalentissement(contexte.jourDeJeu, contexte.lire<EtatDesAleas>('aleas').hiver));
     const factures = new Map<string, Centimes>();
     let recuParLeJoueur = 0;
     for (const id of choisirLesEnlevements(attente, 'plus_anciens', attente.length)) {
@@ -175,6 +180,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const lot = parId.get(id)!;
       const { proprietaire } = lot;
       const scierie = scieries.get(proprietaire)!;
+      // D-0330 P1 : une piste ou un terrain sans desserte ne porte pas un grumier quand le sol est mouillé.
+      if (!enlevementParGrumierPossible(ACCES[monde().unites[lot.unite].desserte], humide)) continue;
       const voyages = Math.ceil(versM3(lot.volume) / monde().essences[lot.essence].chargeCamionM3);
       const toursParJour = voyagesParJour(enKm(scierie.distancesM[lot.unite]), monde().journeeDeCamion);
       const tarifDuVoyage = coutDuTrajet(monde(), scierie.distancesM[lot.unite]);

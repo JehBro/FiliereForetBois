@@ -230,4 +230,11 @@ export interface ModuleInterface {
   fenetreDeRemerciement(lienSoutien: string): { texte: string; lien: string };
   /** D-0312 : réglage `offre_boutique`, « sans_avantage » par défaut. */
   offreBoutiqueParDefaut(): 'sans_avantage' | 'avec_credits';
+  /** D-0329 P4 : réglages de V20 : « animations » se construit (D-0276) ; pas de son en janvier. */
+  reglagesDeV20(): string[];
+  /**
+   * D-0329 P5 : avec plusieurs scieries, le joueur choisit la scierie à l'achat d'une coupe ou d'un lot.
+   * D-0329 (précision) : avec une seule scierie, elle est prise sans question ; sans scierie, aucune.
+   */
+  scierieALAchat(scieriesDuJoueur: string[]): { aChoisir: string[] } | { scierie: string } | null;
 }

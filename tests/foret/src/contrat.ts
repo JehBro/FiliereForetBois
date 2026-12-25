@@ -254,6 +254,8 @@ export interface ModuleAleas {
   partSelonLaHauteur(hauteurDominanteM: number, groupe: 'resineux' | 'feuillus'): number;
   /** T3 : part abattue = part_abattue[hauteur] × sensibilite_vent[essence] × facteur_sol, au plus 1. */
   partAbattue(partSelonHauteur: number, sensibiliteVent: number, facteurSol: number): number;
+  /** D-0331 P4 (complète D-0230 T2) : sur les bords du couloir, part abattue = `part_abattue_bords` (0,3) × celle du cœur. */
+  partAbattueSurLesBords(partAbattueAuCoeur: number, partBords: number): number;
 
   // Scolytes (D-0231)
   /** S1 : une tige de cette essence peut-elle être attaquée ? */

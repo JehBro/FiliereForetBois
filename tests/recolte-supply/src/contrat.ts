@@ -339,6 +339,12 @@ export interface ModuleStocks {
     parametres: ParametresDegradation,
     tirage: Tirage,
   ): EtatStocks;
+  /** D-0330 P4 : manutention au dépôt : `cout_manutention_depot` (2 €/m³) à chaque entrée et à chaque sortie. Rend le coût d'un mouvement, en euros. */
+  coutDeManutentionAuDepot(volumeM3: number, coutParM3: number): number;
+  /** D-0330 P2 : au-delà de `seuil_autorisation_depot_m3` (1 000 m³), un dépôt attend `delai_autorisation_depot` (9 mois) ; sinon aucun délai. Rend des mois. */
+  delaiDAutorisationDuDepot(capaciteM3: number, seuilM3: number, delaiMois: number): number;
+  /** D-0330 P3 : le bois sort du dépôt vers une scierie du joueur (priorités de C4) ou par la vente au prix du jour en lots (D-0326 P4). */
+  sortiesDuDepot(): ('scierie_du_joueur' | 'vente_en_lots')[];
 }
 
 // ---------------------------------------------------------------- transport (D-0014, D-0102, D-0155, D-0192)
@@ -410,6 +416,11 @@ export interface ModuleTransport {
   voyagesParJour(distanceAllerKm: number): number;
   /** D-0326 P6 : un voyage se réserve au plus `reservation_voyage_max_semaines` (4) semaines à l'avance. */
   peutReserverUnVoyage(joursAvantLeVoyage: number, maxSemaines: number): boolean;
+  /**
+   * D-0330 P1 : un grumier peut enlever des lots sur une route empierrée toute l'année ; sur une piste ou sans desserte
+   * (`desserte_par_exploitabilite`), jamais pendant la période humide (jours du ralentissement d'hiver, D-0293 P8). Le dépôt est toujours accessible.
+   */
+  enlevementParGrumierPossible(acces: 'route_empierree' | 'piste' | 'aucune' | 'depot', enPeriodeHumide: boolean): boolean;
 }
 
 // ---------------------------------------------------------------- consignes (D-0037, D-0122)
@@ -427,6 +438,14 @@ export interface ModuleConsignes {
   consignesParDefaut(): Consigne[];
   /** D-0299 : C1 par défaut : délai calculé depuis la dégradation de l'essence à la saison, affiché « automatique » avec les jours. */
   delaiC1ParDefaut(essence: string, saison: 'hiver' | 'printemps' | 'ete' | 'automne'): { automatique: true; jours: number };
+  /** D-0329 P5 : chaque scierie a ses propres consignes : régler celles d'une scierie ne change pas celles des autres. */
+  reglerUneConsigneDeScierie(
+    consignesParScierie: Record<string, Consigne[]>,
+    scierie: string,
+    consigne: Consigne,
+  ): Record<string, Consigne[]>;
+  /** D-0330 P3 : la consigne C4 reçoit une destination : scierie ou dépôt. */
+  destinationsDeC4(): ('scierie' | 'depot')[];
 }
 
 // ---------------------------------------------------------------- transformation à la scierie (D-0157, lot FOR-13)

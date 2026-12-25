@@ -65,8 +65,8 @@ export type NomDeNouvelle =
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
-  | 'coupe_exploitee' | 'impot_paye' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
-  | 'tempete' | 'scolytes' | 'incendie' | 'vol_decouvert' | 'vol_au_bord_de_la_route'
+  | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
+  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'vol_au_bord_de_la_route'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans
@@ -97,6 +97,13 @@ export interface Nouvelle {
   equipe?: number;
   nom: NomDeNouvelle;
   montant?: Centimes;
+}
+
+export interface DegagementADecider {
+  unite: number;
+  cout: Centimes;
+  // Jour où la plantation se paie : passé ce jour, sans réponse, personne ne dégage.
+  jusquAu: number;
 }
 
 export interface VenteDeForet {
@@ -130,6 +137,8 @@ export interface EtatDesForets {
   sansOffre: number[];
   // Ce que le joueur a déjà réussi au moins une fois (objectifs de D-0261).
   reussites: NomDeNouvelle[];
+  // Jeunes plantations du joueur dont il n'a pas encore dit s'il les fait dégager (D-0331 P7).
+  degagements: DegagementADecider[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

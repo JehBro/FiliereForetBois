@@ -6,10 +6,12 @@ import * as avertissements from '../../../client/src/vues/avertissements';
 import * as boutique from '../../../client/src/vues/boutique';
 import * as carte from '../../../client/src/vues/carte';
 import * as charte from '../../../client/src/vues/charte';
+import * as compte from '../../../client/src/vues/compte';
 import * as objectifs from '../../../client/src/vues/objectifs';
 import * as parcelle from '../../../client/src/vues/parcelle';
 import * as pilotage from '../../../client/src/vues/pilotage';
 import * as premierLancement from '../../../client/src/vues/premier-lancement';
+import * as scieries from '../../../client/src/vues/scieries';
 import * as visite from '../../../client/src/vues/visite';
 import { consignesParDefaut } from '../../../noyau/src/supply/consignes';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
@@ -30,6 +32,8 @@ export const Interface: ModuleInterface = {
   ...parcelle,
   ...pilotage,
   ...visite,
+  reglagesDeV20: compte.reglagesDeV20,
+  scierieALAchat: scieries.scierieALAchat,
   parametresDuPilotage: (role, reglages) => pilotage.parametresDuPilotage(role, reglages, consignesParDefaut(PARAMETRES_DU_JEU)),
   etapesDuPremierLancement: (entree) => premierLancement.etapesDuParcours(ENTREE_DU_JEU[entree]),
   indicationDeClasseDeQualite: (classe) => charte.indicationDeClasseDeQualite(CLASSE_DU_JEU[classe]),

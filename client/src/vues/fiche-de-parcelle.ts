@@ -115,6 +115,8 @@ export function phraseDeLExpertise(e: VueDExpertise): string {
   return `Expertise du ${dateEnClair(e.jour)}, ${depuis(e.ageJours)}. Volumes à ${enPourCent(e.marge)} près environ. Les chiffres ne bougent plus jusqu’à la prochaine expertise.`;
 }
 
+export const phraseDuDegagement = (retardAns: number) => `Les herbes et les ronces étouffent les jeunes plants. Sans dégagement, la forêt repart avec ${retardAns} ans de retard.`;
+
 export function phraseDuPrixDUneExpertise(p: VueDeParcelle): string {
   return `Un expert visite la parcelle et rend son rapport en ${p.delaiDUneExpertiseJours} jours de jeu : volumes, diamètres, qualité, valeur et évolution sur 25 ans.`;
 }

@@ -14,7 +14,14 @@ export interface Chablis {
   depuis: number;
   volumeParClasse: VolumeParHa[];
   essences: EtatDeDepart['essences'];
+  // Des scolytes se sont mis dans les pins au sol (D-0231 S1).
+  pinsAttaques?: true;
 }
+
+export const estUnPin = (essence: string): boolean => essence.startsWith('pin_') || essence === 'autres_pins';
+
+// D-0231 S6 : un bois attaqué se dégrade plus vite.
+export const estAttaque = ({ cause, pinsAttaques }: Chablis, essence: string): boolean => cause === 'scolytes' || (pinsAttaques === true && estUnPin(essence));
 
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
 
@@ -32,8 +39,11 @@ function enDixMilliemes(poids: { essence: string; poids: number }[]): EtatDeDepa
   }).filter((e) => e.dixMilliemes > 0);
 }
 
+// Tout est tombé : la forêt est à refaire.
+export const aRefaire = ({ peuplement }: UniteForestiere): boolean => peuplement.traitement !== 'irregulier' && volumeSurPied(peuplement) === 0;
+
 // `parts` : part de chaque essence abattue, la même dans toutes les classes (D-0188).
-export function abattre(unite: UniteForestiere, parts: Record<string, number>, cause: CauseDeChablis, jour: number): UniteForestiere {
+export function abattre(unite: UniteForestiere, parts: Record<string, number>, cause: CauseDeChablis, jour: number, repriseLe?: number): UniteForestiere {
   const { peuplement, essences } = unite;
   const partDe = (essence: string) => Math.min(1, parts[essence] ?? 0);
   const tombees = essences.map(({ essence, dixMilliemes }) => ({ essence, poids: dixMilliemes * partDe(essence) }));
@@ -50,7 +60,7 @@ export function abattre(unite: UniteForestiere, parts: Record<string, number>, c
   if (peuplement.traitement !== 'irregulier' && toutEstTombe) {
     // Le peuplement suivant repart de l'âge zéro, avec les mêmes essences.
     const { volumeDeDepart: _tombe, ...reste } = peuplement;
-    return { ...unite, chablis, peuplement: { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse } };
+    return { ...unite, ...(repriseLe === undefined ? {} : { repriseLe }), chablis, peuplement: { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse } };
   }
   return { ...unite, chablis, peuplement: { ...peuplement, volumeParClasse }, essences: partTotale === 1 ? essences : enDixMilliemes(debout) };
 }
@@ -69,10 +79,10 @@ export const seVend = ({ cause }: Chablis): boolean => cause !== 'feu';
 
 export const chablisAVendre = ({ chablis }: Pick<UniteForestiere, 'chablis'>): Chablis[] => (chablis ?? []).filter(seVend);
 
-// Chaque 1er janvier, ce qui a trop attendu rejoint le bois mort au sol (D-0227 F2).
-export function perdreLesVieuxChablis({ chablis: tous, ...unite }: UniteForestiere, jour: number, delaiJours: number): { unite: UniteForestiere; perdu: VolumeParHa } {
+// Chaque 1er janvier, le bois devenu inutilisable rejoint le bois mort au sol (D-0227 F2, D-0331 P2).
+export function perdreLesVieuxChablis({ chablis: tous, ...unite }: UniteForestiere, estPerdu: (chablis: Chablis) => boolean): { unite: UniteForestiere; perdu: VolumeParHa } {
   if (tous === undefined) return { unite, perdu: 0 };
-  const restants = tous.filter((c) => seVend(c) && jour - c.depuis < delaiJours);
+  const restants = tous.filter((c) => seVend(c) && !estPerdu(c));
   const perdu = tous.filter((c) => !restants.includes(c)).reduce((s, c) => s + volumeSurPied(c), 0);
   return { unite: restants.length === 0 ? unite : { ...unite, chablis: restants }, perdu };
 }

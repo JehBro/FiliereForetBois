@@ -180,6 +180,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   chantier_en_cours: 'Une coupe est déjà en cours sur cette parcelle.',
   deja_en_vente: 'Une coupe est déjà en vente sur cette parcelle.',
   inexploitable: 'Aucune équipe du bassin ne peut sortir le bois d’ici.',
+  rien_a_degager: 'Aucune jeune plantation n’attend votre réponse ici.',
   rien_a_couper: 'Il n’y a rien à couper ainsi pour l’instant.',
   pas_en_vente: 'Aucune coupe n’est en vente ici.',
   plafond_emprunt_depasse: 'La banque ne prête pas autant : vos biens ne garantissent pas ce montant.',

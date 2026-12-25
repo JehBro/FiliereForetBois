@@ -17,7 +17,7 @@ import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 const UN_AN = 365;
 const PREMIER_OCTOBRE = 273;
 const COMPLETS = parametresComplets(PARAMETRES_DU_JEU);
-const SANS_ALEA = { probabilite_tempete_majeure: 0, probabilite_vol_reseau: 0, chance_vol_bord_route: 0, seuil_annee_seche_z: -100, part_foret_brulee_an: { auvergne_rhone_alpes: 0 } };
+const SANS_ALEA = { probabilite_tempete_majeure: 0, chance_vol_bord_route: 0, seuil_annee_seche_z: -100, part_foret_brulee_an: { auvergne_rhone_alpes: 0 } };
 const avec = (valeurs: object) => ({ ...COMPLETS, valeurs: { ...COMPLETS.valeurs, ...SANS_ALEA, ...valeurs } });
 const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'auvergne_rhone_alpes', 10_000);
 
@@ -115,24 +115,28 @@ describe('une tempête', () => {
   });
 });
 
-it('après 18 mois, le bois au sol que personne n\'a pris devient du bois mort', () => {
+it('le bois au sol que personne n\'a pris perd de sa valeur, puis devient du bois mort', () => {
   const { partie, jusquA } = monter({ probabilite_tempete_majeure: 1 });
   const etat = jusquA(partie.nouvellePartie(1), 3 * UN_AN + 1);
-  for (const u of foret(etat)) for (const c of u.chablis ?? []) expect(etat.jourCourant - c.depuis).toBeLessThan(548);
+  const { attente } = partie.monde();
+  const auSolDepuis = (jours: number) => foret(etat).flatMap((u) => chablisAVendre(u)).filter((c) => etat.jourCourant - c.depuis >= jours);
+  expect(auSolDepuis(UN_AN).length).toBeGreaterThan(0);
+  for (const c of auSolDepuis(31)) expect(c.essences.every((e) => attente.plusBonARien(e.essence, c.depuis, etat.jourCourant - 31, false))).toBe(false);
   rienNeSePerd(partie, etat);
 }, 90_000);
 
-it('un été sec lance une épidémie de scolytes, qui tue 3 % des épicéas la première année', () => {
+it('un été sec lance une épidémie de scolytes, qui tue 3 % des épicéas et des sapins la première année', () => {
   const { partie, jusquA } = monter({ seuil_annee_seche_z: 100 });
   const veille = jusquA(partie.nouvellePartie(1), 243);
   const apres = jusquA(veille, 244);
-  const epicea = (volume: number, u: Pick<UniteForestiere, 'essences'>, rang: number) =>
-    volume * ((u.essences.find((e) => e.essence === 'epicea')?.dixMilliemes ?? 0) / 10_000) * partie.monde().unites[rang].surfaceM2;
-  const debout = foret(veille).reduce((s, u, rang) => s + epicea(volumeSurPied(u.peuplement), u, rang), 0);
-  const tues = foret(apres).reduce((s, u, rang) => s + chablisAVendre(u).reduce((t, c) => t + epicea(volumeSurPied(c), c, rang), 0), 0);
+  // L'année est sèche : le sapin est attaqué comme l'épicéa (D-0231 S1).
+  const hotes = (volume: number, u: Pick<UniteForestiere, 'essences'>, rang: number) =>
+    volume * (u.essences.filter((e) => ['epicea', 'sapin'].includes(e.essence)).reduce((s, e) => s + e.dixMilliemes, 0) / 10_000) * partie.monde().unites[rang].surfaceM2;
+  const debout = foret(veille).reduce((s, u, rang) => s + hotes(volumeSurPied(u.peuplement), u, rang), 0);
+  const tues = foret(apres).reduce((s, u, rang) => s + chablisAVendre(u).reduce((t, c) => t + hotes(volumeSurPied(c), c, rang), 0), 0);
   expect(tues / debout).toBeGreaterThan(0.025);
   expect(tues / debout).toBeLessThan(0.035);
-  expect(foret(apres).every((u) => chablisAVendre(u).every((c) => c.essences.every((e) => e.essence === 'epicea')))).toBe(true);
+  expect(new Set(foret(apres).flatMap((u) => chablisAVendre(u).flatMap((c) => c.essences.map((e) => e.essence))))).toEqual(new Set(['epicea', 'sapin']));
   expect(Object.keys(aleas(apres).scolytes.epidemies).length).toBeGreaterThan(0);
 }, 60_000);
 
@@ -150,15 +154,36 @@ it('un feu détruit 70 % des arbres de la parcelle ; le bois brûlé ne se vend 
   }
 }, 60_000);
 
-it('un vol sur pied ne se voit qu\'à la visite suivante ; un vol au bord de la route se compte', () => {
-  const { partie, jusquA, demander } = monter({ probabilite_vol_reseau: 12, chance_vol_bord_route: 1 });
-  const { unites } = partie.monde();
-  const rang = unites.findIndex((u) => u.exploitable && u.distanceARouteM < 200 && u.terrain === 'mecanisable');
-  let etat = jusquA(donnerAuJoueur(partie.nouvellePartie(1), rang), 32);
-  expect(aleas(etat).volsCaches.some((v) => v.unite === rang)).toBe(true);
-  expect(partie.journalDuJoueur(etat).evenements.map((e) => e.nom)).not.toContain('vol_decouvert');
-  etat = jusquA(demander(etat, 'forets', { type: 'commander_une_expertise', unite: rang }), 90);
-  expect(partie.journalDuJoueur(etat).evenements.map((e) => e.nom)).toContain('vol_decouvert');
+it('un vol au bord de la route se compte', () => {
+  const { partie, jusquA } = monter({ chance_vol_bord_route: 1 });
+  const etat = jusquA(partie.nouvellePartie(1), 90);
   expect((etat.modules.stocks as EtatDesStocks).sorti).toBeGreaterThan(0);
   rienNeSePerd(partie, etat);
 }, 60_000);
+
+describe('la propagation d\'un feu', () => {
+  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: 0.03 } });
+  let depart: EtatPartie;
+  let fin: EtatPartie;
+  beforeAll(() => {
+    depart = partie.nouvellePartie(1);
+    fin = jusquA(depart, 2 * UN_AN);
+  }, 90_000);
+  const brulees = () => foret(fin).flatMap((u, rang) => ((u.chablis ?? []).filter((c) => c.cause === 'feu').map((c) => ({ rang, jour: c.depuis }))));
+
+  it('passe d\'une unité à sa voisine', () => {
+    const { unites } = partie.monde();
+    const parJour = new Map<number, Set<number>>();
+    for (const { rang, jour } of brulees()) parJour.set(jour, (parJour.get(jour) ?? new Set()).add(rang));
+    expect(parJour.size).toBeLessThanOrEqual(24);
+    const avecUneVoisine = [...parJour.values()].flatMap((rangs) => [...rangs].filter((rang) => unites[rang].voisines.some((v) => rangs.has(v))));
+    expect(avecUneVoisine.length).toBeGreaterThan(0);
+  });
+
+  it('brûle en moyenne la part de forêt du fichier, selon la végétation', () => {
+    const { unites } = partie.monde();
+    const surface = brulees().reduce((s, { rang }) => s + unites[rang].surfaceM2, 0) / unites.reduce((s, u) => s + u.surfaceM2, 0);
+    expect(surface).toBeGreaterThan(0.01);
+    expect(surface).toBeLessThan(0.1);
+  });
+});

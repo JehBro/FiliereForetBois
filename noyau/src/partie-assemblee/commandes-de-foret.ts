@@ -23,11 +23,13 @@ export type CommandeDeForet =
   // `pret` : versé à la signature, gagé sur la forêt achetée (D-0256).
   | { type: 'faire_une_offre'; unite: number; prix: Centimes; pret: PretDemande | null }
   | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes }
-  | { type: 'retirer_la_coupe'; unite: number };
+  | { type: 'retirer_la_coupe'; unite: number }
+  // D-0331 P7 : dégager ou non les jeunes plants de sa plantation.
+  | { type: 'decider_du_degagement'; unite: number; accepte: boolean };
 
 export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
-  | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente'
+  | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager'
   | RefusDePret;
 
 export type LireModule = <T>(module: string) => T;
@@ -36,10 +38,11 @@ const montantPermis = (v: unknown): v is Centimes => Number.isSafeInteger(v) && 
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, accepte } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
   if (type === 'commander_une_expertise' || type === 'retirer_la_coupe') return { type, unite: rang };
+  if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
   if (type === 'faire_une_offre' && montantPermis(prix)) {
     const demande = pret === undefined || pret === null ? null : lirePretDemande(pret);
     return demande === null && pret ? null : { type, unite: rang, prix, pret: demande };
@@ -96,6 +99,10 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (!uniteDuMonde.exploitable || auCable) return 'inexploitable';
         return coupeDuJoueur(commande.coupe, lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null ? 'rien_a_couper' : null;
       }
+      // Payé avec la plantation, plus tard : la trésorerie d'aujourd'hui n'y change rien.
+      case 'decider_du_degagement':
+        if (!estAMoi) return 'pas_a_vous';
+        return forets.degagements.some((d) => d.unite === unite) ? null : 'rien_a_degager';
       case 'retirer_la_coupe':
         if (!estAMoi) return 'pas_a_vous';
         return lots.some((l) => l.unite === unite) ? null : 'pas_en_vente';

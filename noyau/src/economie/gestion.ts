@@ -76,6 +76,9 @@ export function reprisALaFin(proprietaire: number, _gestionnaire: number): { lot
   return { lotsInvendus: proprietaire, obligations: proprietaire };
 }
 
+// D-0331 P7 : de jeunes plants que personne ne dégage poussent plus tard. En années.
+export const retardDeRegeneration = (degagementAccepte: boolean, retardSansDegagementAns: number): number => (degagementAccepte ? 0 : retardSansDegagementAns);
+
 // D-0302 : l'expertise d'une parcelle, payée à un prestataire et rendue après un délai.
 export function creerExpertise(p: Parametres) {
   const fixe = depuisEuros(lireNombre(p, 'cout_expertise_fixe'));

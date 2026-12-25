@@ -86,7 +86,8 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const valeur = lot.composants.reduce((total, c) => {
       const essence = monde().essences[c.essence];
       if (scierie === null || c.usage === 'industrie' || essence.scie === undefined) return total + versM3(c.volume) * essence.prixIndustrieM3;
-      const { qualites, chargeCamionM3 } = essence;
+      const { chargeCamionM3 } = essence;
+      const qualites = c.qualites ?? essence.qualites;
       const netM3 = (q: QualiteSciable) => valeurAuParcM3(c.essence, q, scierie, contexte) - trajet / chargeCamionM3;
       // Le rebut ne se scie pas : il se revend au bord de la route.
       const moyenM3 = qualites.Q1 * netM3('Q1') + qualites.Q2 * netM3('Q2') + qualites.Q3 * netM3('Q3') + qualites.rebut * essence.prixIndustrieM3;

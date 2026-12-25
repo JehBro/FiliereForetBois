@@ -1,6 +1,6 @@
 // Ce qu'une unité donne si on la coupe aujourd'hui, et ce que ce bois vaut.
 
-import { chablisAVendre } from '../foret/chablis';
+import { chablisAVendre, estAttaque } from '../foret/chablis';
 import { diametreMoyen, exploitable, groupeDePlantation, taillisACouper } from '../foret/coupe-finale';
 import { eclaircir } from '../foret/eclaircie';
 import { couperEnJardinant } from '../foret/jardinage';
@@ -10,6 +10,8 @@ import { lireLoisDePeuplement, type GroupeDEssences, type TypeDePeuplement } fro
 import type { UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { depuisEuros, type Centimes } from '../argent/argent';
+import type { ClasseQualite } from '../supply/stocks';
+import { facteurDeQualite } from './bois-du-bassin';
 import type { Monde } from './monde';
 
 export interface Coupe {
@@ -33,6 +35,8 @@ export interface Composant {
   volume: Volume;
   // Arbres morts avant la coupe : leur bois se dégrade depuis ce jour (D-0206).
   mortLe?: number;
+  // Ce qu'il en restera à l'arrivée, classe par classe, tel qu'on l'estime avant de l'acheter (D-0331 P2).
+  qualites?: Record<ClasseQualite, number>;
   // Tués par les scolytes (D-0231 S6).
   attaque?: true;
 }
@@ -147,12 +151,22 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
   return composants;
 }
 
-// Les arbres tombés ou tués, encore bons à vendre ; `part` quand ils font plusieurs lots.
-export function composerLesChablis(unite: UniteForestiere, monde: Monde, part = 1): Composant[] {
-  return chablisAVendre(unite).flatMap(({ volumeParClasse, essences, depuis, cause }) =>
-    composer(volumeParClasse.map((v) => Math.round(v * part)), { ...unite, essences }, monde)
-      .map((c): Composant => ({ ...c, mortLe: depuis, ...(cause === 'scolytes' ? { attaque: true } : {}) })));
+// Les arbres tombés ou tués, encore bons à vendre ; `part` quand ils font plusieurs lots. Leur
+// qualité s'estime pour le jour où le bois sortirait de la forêt.
+export function composerLesChablis(unite: UniteForestiere, monde: Monde, part = 1, sortieLe?: number): Composant[] {
+  return chablisAVendre(unite).flatMap((chablis) => {
+    const { volumeParClasse, essences, depuis } = chablis;
+    return composer(volumeParClasse.map((v) => Math.round(v * part)), { ...unite, essences }, monde).map((c): Composant => {
+      const attaque = estAttaque(chablis, c.essence);
+      const estimee = sortieLe !== undefined && c.usage === 'sciage' ? { qualites: monde.attente.qualitesApres(monde.essences[c.essence].qualites, c.essence, depuis, sortieLe, attaque) } : {};
+      return { ...c, mortLe: depuis, ...(attaque ? { attaque: true } : {}), ...estimee };
+    });
+  });
 }
+
+// Prix sur pied de ce bois à scier, rapporté à la qualité Q2.
+export const qualiteDuComposant = ({ essence, qualites }: Composant, monde: Monde): number =>
+  (qualites === undefined ? monde.essences[essence].facteurDeQualite : facteurDeQualite(essence, qualites, monde.recolte));
 
 export const COUPE_DES_CHABLIS: Coupe = { prelevement: [], repartDeZero: false, chablis: true };
 
@@ -184,8 +198,8 @@ export function volumeTotal(composants: { volume: Volume }[]): Volume {
 // et pour rien quand l'exploitation coûte plus que le bois.
 export function estimer(lot: { composants: Composant[]; exploitationM3: Centimes }, indices: Record<string, Centimes>, monde: Monde): Centimes {
   const valeur = lot.composants.reduce((total, c) => {
-    const { scie, prixIndustrieM3, facteurDeQualite } = monde.essences[c.essence];
-    const prixM3 = c.usage === 'sciage' && scie !== undefined ? indices[scie.prixSurPied] * facteurDeQualite : Math.max(0, prixIndustrieM3 - lot.exploitationM3);
+    const { scie, prixIndustrieM3 } = monde.essences[c.essence];
+    const prixM3 = c.usage === 'sciage' && scie !== undefined ? indices[scie.prixSurPied] * qualiteDuComposant(c, monde) : Math.max(0, prixIndustrieM3 - lot.exploitationM3);
     return total + versM3(c.volume) * prixM3;
   }, 0);
   return Math.round(valeur);

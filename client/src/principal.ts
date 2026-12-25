@@ -8,6 +8,7 @@ import { afficherLaConnexion } from './dessin/connexion';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { rendreLesMotsCliquables } from './dessin/encyclopedie';
 import { Encyclopedie, type ContenuDeLEncyclopedie } from './vues/encyclopedie';
+import { appliquerLesAnimations } from './dessin/animations';
 import { appliquerLaTailleDuTexte } from './dessin/taille-du-texte';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
@@ -249,6 +250,7 @@ function avis(titre: string, texte: string): void {
 const demanderUnLien = (email: string) => essayer(() => appeler('POST', '/api/connexion', { email }));
 
 appliquerLaTailleDuTexte();
+appliquerLesAnimations();
 try {
   await ouvrirLaSession();
   await afficher();
