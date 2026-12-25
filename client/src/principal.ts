@@ -6,6 +6,8 @@ import type { Consigne } from '../../noyau/src/supply/consignes';
 import { element } from './dessin/elements';
 import { afficherLaConnexion } from './dessin/connexion';
 import { afficherPremierLancement } from './dessin/premier-lancement';
+import { rendreLesMotsCliquables } from './dessin/encyclopedie';
+import { Encyclopedie, type ContenuDeLEncyclopedie } from './vues/encyclopedie';
 import { appliquerLaTailleDuTexte } from './dessin/taille-du-texte';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
@@ -111,7 +113,8 @@ async function afficherLeBassin(): Promise<void> {
   // Sans visite passée, pas de carte à griser : une page d'attente.
   if (partie.retour === null) partie = await rattraper(partie, ({ resteAvantLArrivee, date }) => avis(...messageDAttente(resteAvantLArrivee, dateEnClair(date))));
   const { region, piste, situation } = partie;
-  const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
+  const [fond, contenu] = await Promise.all([appeler<FondDeCarte>('GET', `/cartes/${region}.json`), appeler<ContenuDeLEncyclopedie>('GET', '/encyclopedie.json')]);
+  const encyclopedie = new Encyclopedie(contenu);
   const bassin = new Bassin(fond, new Set(situation.miennes));
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
   const { afficherCarte } = await import('./dessin/carte');
@@ -174,7 +177,8 @@ async function afficherLeBassin(): Promise<void> {
     },
     reglerLAbsence: (absence) => reglerLeTemps({ absence }),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, marche, temps, depart, compte);
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, marche, temps, depart, compte, encyclopedie);
+  if (!encyclopedie.estVide()) rendreLesMotsCliquables(encyclopedie);
   await raconter(partie, carte);
 }
 

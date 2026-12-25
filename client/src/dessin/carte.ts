@@ -10,6 +10,7 @@ import iconeFlotte from 'lucide-static/icons/truck.svg';
 import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
 import iconeCompte from 'lucide-static/icons/circle-user-round.svg';
+import iconeEncyclopedie from 'lucide-static/icons/book-open.svg';
 import iconeJournal from 'lucide-static/icons/scroll-text.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
@@ -28,6 +29,8 @@ import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirAvantDePartir, type AccesAuDepart } from './avant-de-partir';
 import { ouvrirLeCompte, type AccesAuCompte } from './compte';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
+import { ouvrirLEncyclopedie } from './encyclopedie';
+import type { Encyclopedie } from '../vues/encyclopedie';
 import { ouvrirLaFlotte, type AccesALaFlotte } from './flotte';
 import { ouvrirLesEquipes, type AccesAuxEquipes } from './equipes';
 import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
@@ -116,6 +119,7 @@ export function afficherCarte(
   temps: AccesAuTemps,
   depart: AccesAuDepart,
   compte: AccesAuCompte,
+  encyclopedie: Encyclopedie,
 ): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
@@ -289,6 +293,8 @@ export function afficherCarte(
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
+      // Sans fiche publiée, il n'y a rien à ouvrir.
+      ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie))]),
       acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte)),
       rouvrirLesObjectifs);
   }
