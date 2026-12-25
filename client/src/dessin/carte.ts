@@ -9,6 +9,7 @@ import iconeMarche from 'lucide-static/icons/chart-line.svg';
 import iconeFlotte from 'lucide-static/icons/truck.svg';
 import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
+import iconeCompte from 'lucide-static/icons/circle-user-round.svg';
 import iconeJournal from 'lucide-static/icons/scroll-text.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
@@ -24,6 +25,8 @@ import type { Retour } from '../vues/retour';
 import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
+import { ouvrirAvantDePartir, type AccesAuDepart } from './avant-de-partir';
+import { ouvrirLeCompte, type AccesAuCompte } from './compte';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
 import { ouvrirLaFlotte, type AccesALaFlotte } from './flotte';
 import { ouvrirLesEquipes, type AccesAuxEquipes } from './equipes';
@@ -35,6 +38,8 @@ import { ouvrirLeRetour } from './retour';
 import { ouvrirLeMarche, type AccesAuMarche } from './marche';
 import { ouvrirLesScieries, type AccesAuxScieries } from './scieries';
 import { nomDeLaScierie } from '../vues/evenements';
+import { phraseDuTemps, type VitessesDuTemps } from '../vues/temps';
+import { choixDeLaVitesse } from './temps';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -73,6 +78,12 @@ export interface AccesAuxForets {
   commander: Commander;
 }
 
+export interface AccesAuTemps {
+  vitesses: VitessesDuTemps;
+  // Rend null si c'est réglé, sinon la phrase à montrer.
+  regler(vitesse: number): Promise<string | null>;
+}
+
 export interface AccesAuRetour {
   journal(): Promise<Journal>;
   // Le joueur a lu le résumé de son absence.
@@ -100,6 +111,9 @@ export function afficherCarte(
   equipes: AccesAuxEquipes,
   flotte: AccesALaFlotte,
   marche: AccesAuMarche,
+  temps: AccesAuTemps,
+  depart: AccesAuDepart,
+  compte: AccesAuCompte,
 ): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
@@ -240,7 +254,22 @@ export function afficherCarte(
   // ------------------------------------------------------------ autour de la carte
 
   function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, argent, alerte);
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, controleDuTemps(), argent, alerte);
+  }
+
+  // D-0148, D-0149 : toujours sous la main. « Je pars » n'est jamais obligatoire (D-0274).
+  function controleDuTemps(): HTMLElement {
+    const { connecte, maximum } = temps.vitesses;
+    const liste = choixDeLaVitesse(connecte, 0, maximum, async (vitesse) => {
+      const refus = await temps.regler(vitesse);
+      liste.title = refus ?? phraseDuTemps(vitesse);
+      return refus;
+    });
+    liste.title = phraseDuTemps(connecte);
+    liste.setAttribute('aria-label', 'Vitesse du temps');
+    const partir = element('button', { class: 'bouton-retour', type: 'button' }, 'Je pars');
+    partir.addEventListener('click', () => void ouvrirAvantDePartir(depart, () => void ouvrirLesConsignes(consignes)));
+    return element('div', { class: 'carte-temps' }, liste, partir);
   }
 
   // D-0253 P2 : la barre ne montre que les écrans déjà construits.
@@ -258,6 +287,7 @@ export function afficherCarte(
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
+      acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte)),
       rouvrirLesObjectifs);
   }
 

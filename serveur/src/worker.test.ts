@@ -272,4 +272,45 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('POST', '/api/compte/pseudonyme', session, { pseudonyme: 'Paulo' })).statut).toBe(200);
     expect((await appeler('GET', '/api/depart', session)).corps.pseudonyme).toBe('Paulo');
   });
+
+  it('U-0125 : la vitesse et la pause se règlent dans leurs bornes', async () => {
+    const session = await connecter('rose@exemple.fr', 'Rosé');
+    expect((await appeler('POST', '/api/partie/vitesses', session, { connecte: 0, absence: 0 })).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', metier: null, region: 'grand_est' });
+    const regler = (connecte: unknown, absence: unknown) => appeler('POST', '/api/partie/vitesses', session, { connecte, absence });
+    for (const [connecte, absence] of [[11, 1], [-1, 1], [1, 11], ['1', 1], [1, null]]) expect((await regler(connecte, absence)).corps).toEqual({ erreur: 'vitesse_refusee' });
+    expect((await regler(0, 2)).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', session)).corps.vitesses).toEqual({ connecte: 0, absence: 2, minimumAbsence: 0, maximum: 10 });
+    expect((await appeler('GET', '/api/compte/export', session)).corps.journal).toContainEqual(expect.objectContaining({ type: 'changement_de_vitesse', nouvelleVitesse: 0 }));
+  });
+
+  it('V11 : avant de partir, un joueur sans affaire n\'a rien à craindre', async () => {
+    const session = await connecter('marc@exemple.fr', 'Marc');
+    expect((await appeler('GET', '/api/avant-de-partir', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', metier: null, region: 'grand_est' });
+    expect((await appeler('GET', '/api/avant-de-partir', session)).corps).toMatchObject({ bois: [], joursDeSciage: null, vitesses: { absence: 1 } });
+  });
+
+  it('V14 : le compte se lit, la partie se recommence, puis tout se supprime', async () => {
+    const session = await connecter('zelie@exemple.fr', 'Zélie');
+    expect((await appeler('GET', '/api/compte', session)).corps).toEqual({ email: 'zelie@exemple.fr', pseudonyme: 'Zélie', joursAvantEffacement: 7 });
+    const depart = { entree: 'carte_libre', metier: null, region: 'grand_est' };
+    await appeler('POST', '/api/depart', session, depart);
+    expect((await appeler('POST', '/api/partie/recommencer', session)).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', session)).statut).toBe(409);
+    expect((await appeler('GET', '/api/depart', session)).corps.aChoisir).toBe(true);
+    expect((await appeler('POST', '/api/depart', session, depart)).statut).toBe(201);
+
+    expect((await appeler('POST', '/api/compte/suppression', session)).statut).toBe(200);
+    expect((await appeler('GET', '/api/compte', session)).statut).toBe(401);
+  });
+
+  it('U-0008 : se déconnecter partout ferme aussi les autres sessions', async () => {
+    const premiere = await connecter('tom@exemple.fr', 'Tom');
+    await appeler('POST', '/api/connexion', '', { email: 'tom@exemple.fr' });
+    const { cookie } = await appeler('POST', '/api/connexion/lien', '', { jeton: /connexion#(\S+)/.exec(dernierCourriel)?.[1] });
+    const seconde = cookie!.split(';')[0];
+    expect((await appeler('POST', '/api/deconnexion/partout', seconde)).statut).toBe(200);
+    for (const session of [premiere, seconde]) expect((await appeler('GET', '/api/compte', session)).statut).toBe(401);
+  });
 });

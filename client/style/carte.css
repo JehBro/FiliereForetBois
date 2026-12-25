@@ -80,7 +80,11 @@
   position: absolute;
   top: 1rem;
   left: 19rem;
+  right: 1rem;
+  /* En grand texte, la barre passe sur deux lignes. */
   display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
   overflow: hidden;
 }
 

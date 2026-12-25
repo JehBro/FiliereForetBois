@@ -199,6 +199,9 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   chantier_commence: 'Ce chantier a déjà commencé : l’équipe en place le termine.',
   chantier_en_vente: 'Cette coupe est remise en vente.',
   pas_d_equipe: 'Aucune de vos équipes au complet ne sait faire ce chantier.',
+  vitesse_refusee: 'Cette vitesse n’est pas permise.',
+  adresse_invalide: 'Cette adresse n’a pas la forme d’une adresse e-mail.',
+  adresse_prise: 'Un autre compte utilise déjà cette adresse.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

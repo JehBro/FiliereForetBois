@@ -43,7 +43,8 @@ h1:focus {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }

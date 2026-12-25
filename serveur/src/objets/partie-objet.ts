@@ -2,7 +2,7 @@
 // à la demande (D-0119) et tient le journal des échecs de la partie (D-0209 R6).
 
 import { DurableObject } from 'cloudflare:workers';
-import { creerHorloge, dateCible, noterRequete, type CommandeDeVitesse, type Horloge } from '../../../noyau/src/horloge/horloge';
+import { creerHorloge, dateCible, noterRequete, reglerVitesses, type CommandeDeVitesse, type Horloge } from '../../../noyau/src/horloge/horloge';
 import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
@@ -16,6 +16,7 @@ import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '..
 import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
 import { lireCommandeDeCoupe, type CommandeDeCoupe, type RefusDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
 import { MODULE_DES_OFFRES } from '../../../noyau/src/partie-assemblee/offres-de-coupe';
+import type { BoisExpose } from '../../../noyau/src/partie-assemblee/vue-de-l-absence';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import { MODULE_DU_MATERIEL } from '../../../noyau/src/partie-assemblee/materiel-du-joueur';
@@ -94,6 +95,21 @@ export interface ScieriesDuJoueur {
 // V18 : ses équipes et ses chantiers.
 export type EquipesDuJoueur = VueDesEquipes<DateDuJoueur> & { demandeEnAttente: boolean };
 export type FlotteDuJoueur = VueDeLaFlotte<DateDuJoueur> & { demandeEnAttente: boolean };
+
+// U-0125 : en années de jeu par jour réel ; zéro, c'est la pause (D-0149).
+export interface VitessesDuTemps {
+  connecte: number;
+  absence: number;
+  minimumAbsence: number;
+  maximum: number;
+}
+
+// V11 (D-0274 point 1) : avec les finances et les consignes, ce qu'il faut savoir avant de partir.
+export interface AvantDePartir {
+  vitesses: VitessesDuTemps;
+  bois: BoisExpose[];
+  joursDeSciage: number | null;
+}
 
 // V10 : ce qui s'est passé pendant l'absence du joueur, et où en est le rattrapage.
 export interface Retour {
@@ -235,7 +251,7 @@ export class Partie extends DurableObject<Env> {
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, vitesses: vitessesDuTemps(horloge, parametres), situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
     });
   }
 
@@ -267,6 +283,38 @@ export class Partie extends DurableObject<Env> {
       await this.ctx.storage.put(CLE_ENTETE, suivant);
       if (this.ouverte !== null) this.ouverte = { ...this.ouverte, entete: { ...this.ouverte.entete, piste } };
       return true;
+    });
+  }
+
+  // U-0125. Rend null si la partie n'a pas commencé, false si une vitesse sort des bornes.
+  reglerLeTemps(connecte: number, absence: number): Promise<boolean | null> {
+    return this.chacunSonTour(async () => {
+      const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
+      if (entete === undefined) return null;
+      const parametres = parametresDuJeu(this.env);
+      const bornes = vitessesDuTemps(entete.horloge, parametres);
+      const permise = (vitesse: number, minimum: number) => Number.isFinite(vitesse) && vitesse >= minimum && vitesse <= bornes.maximum;
+      if (!permise(connecte, 0) || !permise(absence, bornes.minimumAbsence)) return false;
+      const constat = noterRequete(entete.horloge, Date.now(), parametres);
+      const reglage = reglerVitesses(constat.horloge, Date.now(), { vitesseConnecte: connecte, vitesseAbsence: absence }, parametres);
+      const suivant = { ...entete, horloge: reglage.horloge, journalDesVitesses: [...entete.journalDesVitesses, ...constat.commandes, ...reglage.commandes] };
+      await this.ctx.storage.put(CLE_ENTETE, suivant);
+      if (this.ouverte !== null) this.ouverte = { ...this.ouverte, entete: suivant };
+      return true;
+    });
+  }
+
+  // V11 (U-0095).
+  avantDePartir(): Promise<AvantDePartir | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const { jeu, partie, entete } = ouverte;
+      return {
+        vitesses: vitessesDuTemps(entete.horloge, parametresDuJeu(this.env)),
+        bois: jeu.boisExposes(partie.etat),
+        joursDeSciage: jeu.maScierie(partie.etat)?.parc.joursDeSciage ?? null,
+      };
     });
   }
 
@@ -458,12 +506,28 @@ export class Partie extends DurableObject<Env> {
   }
 
   supprimer(): Promise<void> {
+    return this.chacunSonTour(() => this.toutEffacer());
+  }
+
+  // D-0263 point 6 : la partie disparaît, le joueur choisit un nouveau départ. Le journal des
+  // échecs reste : il sert à corriger le jeu (D-0209 R6).
+  recommencer(): Promise<void> {
     return this.chacunSonTour(async () => {
-      this.ouverte = null;
-      await this.ctx.storage.deleteAlarm();
-      await this.ctx.storage.deleteAll();
+      const journal = await this.ctx.storage.get<EntreeTechnique[]>(CLE_JOURNAL);
+      await this.toutEffacer();
+      if (journal !== undefined) await this.ctx.storage.put(CLE_JOURNAL, journal);
     });
   }
+
+  private async toutEffacer(): Promise<void> {
+    this.ouverte = null;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
+  }
+}
+
+function vitessesDuTemps({ vitesseConnecte, vitesseAbsence }: Horloge, parametres: Parametres): VitessesDuTemps {
+  return { connecte: vitesseConnecte, absence: vitesseAbsence, minimumAbsence: lireNombre(parametres, 'vitesse_min_absence'), maximum: lireNombre(parametres, 'vitesse_max') };
 }
 
 // Un événement du jour de la dernière lecture a pu arriver après elle : mieux vaut le redire.

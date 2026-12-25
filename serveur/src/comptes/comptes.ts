@@ -253,6 +253,11 @@ export function deconnecter(etat: EtatComptes, session: string): EtatComptes {
   return { ...etat, sessions };
 }
 
+// U-0008 : sur tous les appareils ; les liens de connexion en attente ne valent plus rien non plus.
+export function deconnecterPartout(etat: EtatComptes, compte: IdCompte): EtatComptes {
+  return retirerAccesDuCompte(etat, compte);
+}
+
 // ---------------------------------------------------------------- conditions d'utilisation (U-0004)
 
 export function doitAccepterLesConditions(etat: EtatComptes, compte: IdCompte, versionEnVigueur: string): boolean {

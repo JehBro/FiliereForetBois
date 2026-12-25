@@ -24,6 +24,7 @@ import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe
 import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
 import { creerVueDeLaFlotte } from './vue-de-la-flotte';
 import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
+import { creerVueDesBoisExposes } from './vue-de-l-absence';
 import { creerVueDuMarche } from './vue-du-marche';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
@@ -129,6 +130,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     // Le monde se construit au premier appel.
     vueDesEquipes: (etat: EtatPartie) => creerVueDesEquipes(monde, parametres)(etat),
     vueDeLaFlotte: (etat: EtatPartie) => creerVueDeLaFlotte(monde, parametres)(etat),
+    boisExposes: (etat: EtatPartie) => creerVueDesBoisExposes(monde, parametres)(etat),
     vueDuMarche: (etat: EtatPartie) => creerVueDuMarche(monde, parametres)(etat),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,

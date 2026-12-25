@@ -5,7 +5,7 @@
 // Le navigateur n'envoie que des commandes et ne reçoit que sa vue (D-0051, D-0134 R1).
 
 import * as comptes from './comptes/comptes';
-import { parametresComptes, parametresDuJeu, type Env } from './configuration';
+import { MS_PAR_JOUR, parametresComptes, parametresDuJeu, type Env } from './configuration';
 import { expediteurBrevo } from './courriel/courriel';
 import type { SorteDeDifficulte } from './journal/journal-technique';
 import { Comptes, type Session } from './objets/comptes-objet';
@@ -133,6 +133,21 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     return vue === null ? departAChoisir() : json(vue);
   }
   // V9, V8 et V10 (D-0268 à D-0270).
+  if (methode === 'GET' && chemin === '/api/avant-de-partir') {
+    const vue = await partieDu(env, compte).avantDePartir();
+    return vue === null ? departAChoisir() : json(vue);
+  }
+  if (methode === 'POST' && chemin === '/api/partie/vitesses') {
+    const { connecte, absence } = await corps<{ connecte: number; absence: number }>(requete);
+    const reglees = await partieDu(env, compte).reglerLeTemps(connecte, absence);
+    if (reglees === null) return departAChoisir();
+    return reglees ? json({ reglees }) : json({ erreur: 'vitesse_refusee' }, 400);
+  }
+  // V14 : la confirmation se fait à l'écran (D-0263 point 6).
+  if (methode === 'POST' && chemin === '/api/partie/recommencer') {
+    await partieDu(env, compte).recommencer();
+    return json({ effacee: true });
+  }
   if (methode === 'GET' && chemin === '/api/journal') {
     const vue = await partieDu(env, compte).journal();
     return vue === null ? departAChoisir() : json(vue);
@@ -167,6 +182,14 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     await objetDesComptes(env).deconnecter(jeton);
     await partieDu(env, compte).consigner({ sorte: 'deconnexion' });
     return json({ deconnecte: true });
+  }
+  if (methode === 'POST' && chemin === '/api/deconnexion/partout') {
+    await objetDesComptes(env).deconnecterPartout(compte);
+    return json({ deconnecte: true });
+  }
+  if (methode === 'GET' && chemin === '/api/compte') {
+    const { email, pseudonyme } = await objetDesComptes(env).identite(compte);
+    return json({ email, pseudonyme, joursAvantEffacement: parametresComptes(env).delaiEffacementMs / MS_PAR_JOUR });
   }
   if (methode === 'POST' && chemin === '/api/compte/pseudonyme') {
     const { pseudonyme } = await corps<{ pseudonyme: unknown }>(requete);

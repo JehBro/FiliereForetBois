@@ -6,6 +6,7 @@ import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src
 import type { EtatDesEmprunts } from '../../../noyau/src/partie-assemblee/emprunts';
 import type { EtatDeLaScierieDuJoueur, EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
 import { creerExterieurDuBassin } from '../../../noyau/src/partie-assemblee/exterieur-du-bassin';
+import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { lireCommandeDeScierie, type CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { EtatDesBots } from '../../../noyau/src/partie-assemblee/bots';
@@ -406,5 +407,19 @@ describe('le filet de relance (U-0041, D-0246 P8, D-0313 P7)', () => {
   it('jamais au-dessus du seuil, ni avec une dette', () => {
     expect(relances(attendre(enCaisse(arrivee, SEUIL), 31))).toBe(0);
     expect(relances(attendre(enCaisse(scieur, SEUIL / 2), 31))).toBe(0);
+  });
+});
+
+describe('avant de partir (V11, U-0095)', () => {
+  it('les bois du joueur qui attendent se disent par essence et par lieu, le plus pressé d\'abord', () => {
+    expect(partie.boisExposes(arrivee)).toEqual([]);
+    const bois = partie.boisExposes(scieur);
+    const lots = (scieur.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur');
+    const volume = lots.reduce((s, l) => s + l.volume, 0);
+    expect(bois.length).toBeGreaterThan(0);
+    expect(bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(versM3(volume), 3);
+    const delais = bois.map((b) => b.joursAvantPerte ?? Infinity);
+    expect(delais).toEqual([...delais].sort((a, b) => a - b));
+    for (const b of bois) expect(b.unite === null).toBe(b.lieu === 'parc' || b.joursAvantPerte === null);
   });
 });

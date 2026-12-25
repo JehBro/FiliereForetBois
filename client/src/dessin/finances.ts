@@ -158,7 +158,7 @@ function demandeDePret({ emprunts: { dureeAnnees: [min, max] } }: Finances, simu
   signer.addEventListener('click', () => {
     if (simule === null) return;
     signer.hidden = true;
-    void demander({ type: 'signer_un_pret', ...simule }).then((refus) => (reponse.textContent = refus ?? 'Demande envoyée. L’argent arrive au prochain jour de jeu, dans quelques minutes.'));
+    void demander({ type: 'signer_un_pret', ...simule }).then((refus) => (reponse.textContent = refus ?? 'Demande envoyée. L’argent arrive au prochain jour de jeu.'));
   });
   return [formulaire, reponse, signer, element('p', { class: 'aide' }, 'Une échéance par mois de jeu, à taux fixe. Si votre caisse ne peut pas la payer, la banque peut saisir un de vos biens.')];
 }
