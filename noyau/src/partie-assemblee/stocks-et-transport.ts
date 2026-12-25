@@ -13,6 +13,7 @@ import { camionsDuJour, choisirLesEnlevements, voyagesParJour } from '../supply/
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { exploitantDe, scieriesOuvertes } from './exploitants';
+import { creerJourneeDeLaFlotte, MODULE_DE_LA_FLOTTE, type Course } from './flotte-du-joueur';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { EXTERIEUR, payer, tirage } from './ordres';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
@@ -132,10 +133,17 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return { ...etat, lots: etat.lots.filter((l) => exploitants.has(l.proprietaire)), sorti: etat.sorti + partent.reduce((s, l) => s + l.volume, 0) };
   }
 
+  let flotte: ReturnType<typeof creerJourneeDeLaFlotte> | undefined;
+
+  // Un lot part avec les camions du joueur ou avec ceux du transporteur du bassin. Le tarif est le même :
+  // un client va chez qui a la plus grande part de camions libres. Le joueur se sert d'abord des siens.
   function livrer(tous: EtatDesStocks, contexte: ContexteDePas): EtatDesStocks {
     const scieries = new Map(scieriesOuvertes(contexte.lire, monde()).map((s) => [exploitantDe(contexte.lire, monde(), s), s]));
     const etat = sortirLeBoisSansScierie(tous, new Set(scieries.keys()));
-    let camions = camionsDuJour(jourDeLaSemaine(contexte.jourDeJeu, p), { camionsParJour: monde().camionsParJour, profilHebdomadaire: profilHebdomadaire(p) });
+    const { joueur } = monde();
+    const flotteDuJoueur = (flotte ??= creerJourneeDeLaFlotte(monde, p))(contexte.lire, contexte.jourDeJeu);
+    const camionsLeMatin = camionsDuJour(jourDeLaSemaine(contexte.jourDeJeu, p), { camionsParJour: monde().camionsParJour, profilHebdomadaire: profilHebdomadaire(p) });
+    let camions = camionsLeMatin;
     const place = new Map([...scieries].map(([exploitant, s]) => [exploitant, s.capaciteParc - lotsDuParc(etat, exploitant).reduce((v, l) => v + l.volume, 0)]));
     const parId = new Map(etat.lots.map((l) => [l.id, l]));
     const attente = etat.lots
@@ -144,28 +152,46 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const factures = new Map<string, Centimes>();
     let recuParLeJoueur = 0;
     for (const id of choisirLesEnlevements(attente, 'plus_anciens', attente.length)) {
-      if (camions <= 0) break;
+      if (camions <= 0 && flotteDuJoueur.partLibre() === 0) break;
       const lot = parId.get(id)!;
       const { proprietaire } = lot;
       const scierie = scieries.get(proprietaire)!;
       const voyages = Math.ceil(versM3(lot.volume) / monde().essences[lot.essence].chargeCamionM3);
-      const joursDeCamion = voyages / voyagesParJour(enKm(scierie.distancesM[lot.unite]), monde().journeeDeCamion);
+      const toursParJour = voyagesParJour(enKm(scierie.distancesM[lot.unite]), monde().journeeDeCamion);
+      const tarifDuVoyage = coutDuTrajet(monde(), scierie.distancesM[lot.unite]);
+      const joursDeCamion = voyages / toursParJour;
       // Un lot voyage entier (A-0003) : il attend s'il manque de la place ou des camions.
-      if (joursDeCamion > camions || lot.volume > place.get(proprietaire)!) continue;
-      camions -= joursDeCamion;
+      if (lot.volume > place.get(proprietaire)!) continue;
+      const aTransporter = { client: proprietaire, voyages, toursParJour, tarifDuVoyage };
+      const parLeService = joursDeCamion <= camions && !(proprietaire === joueur && flotteDuJoueur.attendSesCamions(aTransporter));
+      const chezLeJoueur = proprietaire === joueur || !parLeService || flotteDuJoueur.partLibre() > camions / camionsLeMatin;
+      const courses = chezLeJoueur ? flotteDuJoueur.prendre(aTransporter) : null;
+      if (courses === null && !parLeService) continue;
+      if (courses === null) camions -= joursDeCamion;
       place.set(proprietaire, place.get(proprietaire)! - lot.volume);
-      const montant = voyages * coutDuTrajet(monde(), scierie.distancesM[lot.unite]);
+      const aSesFrais = courses !== null && proprietaire === joueur;
+      const montant = aSesFrais ? courses.reduce((s, c) => s + c.cout, 0) : voyages * tarifDuVoyage;
       const cout = lot.coutM3 === undefined ? {} : { coutM3: lot.coutM3 + Math.round(montant / versM3(lot.volume)) };
-      if (proprietaire === monde().joueur) recuParLeJoueur += lot.volume;
+      if (proprietaire === joueur) recuParLeJoueur += lot.volume;
       parId.set(id, { ...lot, ...cout, emplacement: { type: 'stock_entree', scierie: scierie.rang } });
-      factures.set(proprietaire, (factures.get(proprietaire) ?? 0) + montant);
+      if (courses === null) factures.set(proprietaire, (factures.get(proprietaire) ?? 0) + montant);
     }
     for (const [exploitant, montant] of factures) {
       payer(contexte, { de: exploitant, vers: monde().transporteur, montant, motif: { poste: 'transport' } });
       // Carburant, conducteur et péages (part variable du tarif, D-0259).
       payer(contexte, { de: monde().transporteur, vers: EXTERIEUR, montant: appliquerTaux(montant, tauxEnDixMilliemes(lireNombre(p, 'part_variable_camion_propre'))) });
     }
+    payerLesCourses(flotteDuJoueur.courses, contexte);
     return { ...etat, recuParLeJoueur, lots: [...parId.values()] };
+  }
+
+  // Le client paie au tarif du service (U-0047) ; les frais de route sont au joueur (D-0259).
+  function payerLesCourses(courses: Course[], contexte: ContexteDePas): void {
+    if (courses.length === 0) return;
+    const { joueur } = monde();
+    for (const { client, recette } of courses) payer(contexte, { de: client, vers: joueur, montant: recette, motif: { poste: 'vente_de_voyages' } });
+    payer(contexte, { de: joueur, vers: EXTERIEUR, montant: courses.reduce((s, c) => s + c.cout, 0), motif: { poste: 'frais_des_camions' } });
+    contexte.ordonner(MODULE_DE_LA_FLOTTE, { type: 'rouler', courses });
   }
 
   function executer(etat: EtatDesStocks, ordre: OrdreDesStocks, contexte: ContexteDePas): EtatDesStocks {

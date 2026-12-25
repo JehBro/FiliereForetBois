@@ -103,6 +103,9 @@ export interface Monde {
   rangsDesComptes: Map<string, number>;
 }
 
+// Une partie n'a qu'un joueur : le noyau ne connaît pas son compte.
+export const JOUEUR = 'joueur';
+
 export type QualiteParEssence = Record<string, Record<ClasseQualite, number>>;
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
@@ -154,7 +157,7 @@ export function creerMonde(bassin: PaquetDeBassin, region: string, qualites: Qua
     equipes,
     transporteur: 'transporteur-1',
     productionDeSciagesRapporteeM3: capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, 1),
-    joueur: 'joueur',
+    joueur: JOUEUR,
     camionsParJour,
     journeeDeCamion,
     coutVoyage: {

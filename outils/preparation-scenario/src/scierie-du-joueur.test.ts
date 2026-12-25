@@ -344,7 +344,8 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
   }, 60_000);
 
   it('à court de bois, une scierie en fait venir de l\'extérieur, dans la limite de l\'année (D-0321 P2)', () => {
-    const { essai, etat } = jouer({}, ARRIVEE - 1);
+    // Sans la route, ce bois vaut son prix quelles que soient les scieries : leurs vraies valeurs sont privées.
+    const { essai, etat } = jouer({ distance_exterieur_km: 0 }, ARRIVEE - 1);
     equilibre(essai, etat);
     const achete = Object.entries((etat.modules.bots as EtatDesBots).acheteDehorsM3);
     expect(achete.length).toBeGreaterThan(0);

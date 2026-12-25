@@ -3,6 +3,7 @@
 import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
+import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
@@ -69,6 +70,17 @@ export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes
     ...vue,
     equipes: vue.equipes.map((e) => ({ ...e, materiel: e.materiel.map((m) => ({ ...m, acheteLe: dater(m.acheteLe) })) })),
     chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe) })),
+  };
+}
+
+export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<DateDuJoueur> {
+  return {
+    ...vue,
+    jour: dater(vue.jour),
+    camions: vue.camions.map((c) => ({ ...c, acheteLe: dater(c.acheteLe) })),
+    semaines: vue.semaines.map((s) => ({ lundi: dater(s.lundi), jours: s.jours.map((j) => ({ ...j, jour: dater(j.jour) })) })),
+    clients: vue.clients.map((c) => ({ ...c, dernierLe: dater(c.dernierLe) })),
+    bilans: vue.bilans.map((b) => ({ ...b, mois: dater(b.mois) })),
   };
 }
 

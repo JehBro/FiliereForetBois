@@ -10,9 +10,10 @@ import type { TerrainDeRecolte } from '../recolte/valeurs';
 import type { LireModule } from './commandes-de-foret';
 
 export type Machine = Exclude<MembreDEquipe, 'salaries'>;
+export type Materiel = Machine | 'camion';
 
 export interface Bien {
-  actif: Machine;
+  actif: Materiel;
   nombre: number;
   acheteLe: number;
   prixUnitaire: Centimes;
@@ -21,7 +22,7 @@ export interface Bien {
 export interface EquipeDuJoueur {
   id: number;
   chaine: TypeDEquipe;
-  materiel: Bien[];
+  materiel: (Bien & { actif: Machine })[];
   // Jour d'embauche de chaque salarié.
   embauches: number[];
 }
@@ -51,7 +52,7 @@ export function creerMateriel(p: Parametres) {
   const plafondHausse = lireNombre(p, 'plafond_hausse_entretien');
   const salaireMensuel = depuisEuros(lireNombre(p, 'cout_salarial'));
 
-  const categorieDe = (actif: Machine) => (actif === 'cheval' || actif === 'equipement_bucheron' ? actif : 'machine_chantier');
+  const categorieDe = (actif: Materiel) => (actif === 'cheval' || actif === 'equipement_bucheron' || actif === 'camion' ? actif : 'machine_chantier');
   const age = ({ acheteLe }: Bien, jour: number) => (jour - acheteLe) / JOURS_PAR_AN;
 
   function entretienDuBien(bien: Bien, jour: number): Centimes {
@@ -71,6 +72,8 @@ export function creerMateriel(p: Parametres) {
     salaireMensuel,
     machinesDe,
     comptable,
+    // Pour un mois.
+    entretienDuBien,
     salariesVoulus: (chaine: TypeDEquipe): number => compositions[chaine].salaries ?? 0,
 
     // D-0258 : l'aide se déduit du prix des machines neuves.

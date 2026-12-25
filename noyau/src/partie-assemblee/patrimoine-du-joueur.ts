@@ -13,6 +13,7 @@ import type { EtatDesEmprunts } from './emprunts';
 import { uniteExpertisee } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
+import { camionsDuJoueur } from './flotte-du-joueur';
 import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
 import type { EtatDesForets } from './proprietes';
@@ -74,7 +75,8 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     return scierie === null ? 0 : scieries.comptable(scierie, jour, lire);
   }
 
-  const valeurDuMateriel = (lire: LireModule, jour: number): Centimes => materiel.valeurComptable(equipesDuJoueur(lire), jour);
+  // Machines et camions.
+  const valeurDuMateriel = (lire: LireModule, jour: number): Centimes => camionsDuJoueur(lire).reduce((s, c) => s + materiel.comptable(c, jour), materiel.valeurComptable(equipesDuJoueur(lire), jour));
 
   // Une scierie saisie ne garantit plus rien.
   function gageDeLaScierie(lire: LireModule, jour: number): Centimes {

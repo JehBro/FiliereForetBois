@@ -13,6 +13,8 @@ import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/par
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
+import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
+import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import { MODULE_DU_MATERIEL } from '../../../noyau/src/partie-assemblee/materiel-du-joueur';
 import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import type { ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
@@ -28,7 +30,7 @@ import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
-import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
+import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -75,7 +77,7 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion;
 
 // V4 (D-0271) : les scieries du bassin, et celle du joueur s'il en a une.
 export interface ScieriesDuJoueur {
@@ -86,6 +88,7 @@ export interface ScieriesDuJoueur {
 
 // V18 : ses équipes et ses chantiers.
 export type EquipesDuJoueur = VueDesEquipes<DateDuJoueur> & { demandeEnAttente: boolean };
+export type FlotteDuJoueur = VueDeLaFlotte<DateDuJoueur> & { demandeEnAttente: boolean };
 
 // V10 : ce qui s'est passé pendant l'absence du joueur, et où en est le rattrapage.
 export interface Retour {
@@ -362,6 +365,21 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
+  // V19 (D-0272). La part offerte est celle que le joueur vient de régler, même si le jour n'est pas encore passé.
+  flotte(joueur: string): Promise<FlotteDuJoueur | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const { jeu, partie } = ouverte;
+      const parametres = parametresDuJeu(this.env);
+      return {
+        ...daterLaFlotte(jeu.vueDeLaFlotte(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
+        offre: offreDeLaConsigne(consignesReglees(ouverte, joueur)),
+        demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DE_LA_FLOTTE),
+      };
+    });
+  }
+
   // V6 : les consignes telles que le joueur les a laissées, y compris les changements qui
   // attendent le prochain jour de jeu.
   consignes(joueur: string): Promise<ConsignesDuJoueur | null> {
@@ -370,10 +388,9 @@ export class Partie extends DurableObject<Env> {
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
       const { etat } = partie;
-      const enAttente = contenusEnAttente(partie, joueur) as { type: string; consigne: Consigne }[];
-      const consignes = enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), jeu.consignes(etat, joueur));
+      const consignes = consignesReglees(ouverte, joueur);
       const { miennes, scierie } = jeu.situationDuJoueur(etat);
-      const metiers = [...(miennes.length > 0 ? ['forestier'] : []), ...(jeu.vueDesEquipes(etat).equipes.length > 0 ? ['exploitant'] : []), ...(scierie !== null ? ['scieur'] : [])];
+      const metiers = [...(miennes.length > 0 ? ['forestier'] : []), ...(jeu.vueDesEquipes(etat).equipes.length > 0 ? ['exploitant'] : []), ...(jeu.vueDeLaFlotte(etat).camions.length > 0 ? ['transporteur'] : []), ...(scierie !== null ? ['scieur'] : [])];
       const parametres = parametresDuJeu(this.env);
       return { consignes, parDefaut: consignesParDefaut(parametres), delaisDeVente: jeu.delaisDeVente(etat), bois: jeu.boisDuBassin(), metiers, pertesMaximalesParSemaine: lireNombre(parametres, 'plafond_perte_absence') };
     });
@@ -451,7 +468,8 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
 }
 
 type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
-  | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' });
+  | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
+  | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -466,6 +484,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (scierie !== null) return { ...scierie, module: moduleDeLaCommande(scierie) };
   const equipe = lireCommandeDEquipe(recu);
   if (equipe !== null) return { ...equipe, module: MODULE_DU_MATERIEL };
+  const camion = lireCommandeDeCamion(recu);
+  if (camion !== null) return { ...camion, module: MODULE_DE_LA_FLOTTE };
   const chantier = lireCommandeDeChantier(recu);
   if (chantier !== null) return { ...chantier, module: 'exploitation' };
   const commande = lireCommandeDeForet(recu);
@@ -484,8 +504,15 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   }
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);
   // Un prêt ou une offre du même jour changerait la réponse : tout ce qui engage la caisse attend.
-  return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente'
-    : commande.type === 'monter_une_equipe' ? jeu.refusDEquipe(partie.etat, commande) : jeu.refusDeScierie(partie.etat, commande);
+  if (commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type)) return 'demande_en_attente';
+  if (commande.type === 'monter_une_equipe') return jeu.refusDEquipe(partie.etat, commande);
+  return commande.type === 'acheter_un_camion' ? jeu.refusDeCamion(partie.etat, commande) : jeu.refusDeScierie(partie.etat, commande);
+}
+
+// Les consignes du joueur, avec les changements qui attendent le prochain jour de jeu.
+function consignesReglees({ partie, jeu }: PartieOuverte, joueur: string): Consigne[] {
+  const enAttente = contenusEnAttente(partie, joueur) as { type: string; consigne: Consigne }[];
+  return enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), jeu.consignes(partie.etat));
 }
 
 // Reçues, mais le jour où elles s'appliquent n'est pas encore calculé.

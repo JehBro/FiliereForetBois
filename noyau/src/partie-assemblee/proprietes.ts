@@ -59,7 +59,8 @@ export type NomDeNouvelle =
   | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
-  | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete';
+  | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete'
+  | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans
 // à venir, ou une consigne que le joueur règle lui-même.
@@ -68,6 +69,10 @@ export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string>> = {
   coupe_vendue: 'vendre_premiere_coupe',
   scierie_achetee: 'acheter_petite_scierie',
   equipe_complete: 'monter_son_equipe',
+  camion_achete: 'acheter_camion',
+  premier_voyage_vendu: 'vendre_premier_voyage',
+  semaine_de_voyages_remplie: 'remplir_une_semaine',
+  deuxieme_camion_achete: 'acheter_deuxieme_camion',
 };
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.

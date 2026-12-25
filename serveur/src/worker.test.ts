@@ -215,6 +215,18 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/equipes', session)).corps.demandeEnAttente).toBe(true);
   }, 30_000);
 
+  it('V19 : un camion s\'achète avec un prêt, la part offerte se voit tout de suite', async () => {
+    const session = await connecter('ada@exemple.fr', 'Ada');
+    expect((await appeler('GET', '/api/flotte', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/flotte', session)).corps).toMatchObject({ camions: [], clients: [], offre: { partPourCent: 0, serviceSiManque: true }, demandeEnAttente: false });
+    expect((await commander({ type: 'acheter_un_camion', pret: null })).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await commander({ type: 'acheter_un_camion', pret: { montant: 13_200_000, dureeAnnees: 5 } })).statut).toBe(202);
+    expect((await commander({ type: 'regler_consigne', consigne: { code: 'C5', active: true, parametres: { partOffertePourCent: 80, serviceSiManque: 'non' } } })).statut).toBe(202);
+    expect((await appeler('GET', '/api/flotte', session)).corps).toMatchObject({ offre: { partPourCent: 80, serviceSiManque: false }, demandeEnAttente: true });
+  }, 30_000);
+
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');
     expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);

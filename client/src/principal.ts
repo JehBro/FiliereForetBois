@@ -17,6 +17,8 @@ import type { SimulationDePret } from '../../noyau/src/partie-assemblee/vue-des-
 import type { CarteOuverte } from './dessin/carte';
 import type { CommandeDeChantier } from '../../noyau/src/partie-assemblee/chantiers';
 import type { CommandeDEquipe } from '../../noyau/src/partie-assemblee/equipes-du-joueur';
+import type { AccesALaFlotte } from './dessin/flotte';
+import type { Flotte } from './vues/flotte';
 import type { Equipes } from './vues/equipes';
 import type { Finances } from './vues/finances';
 import type { ForetAVendre } from './vues/forets-a-vendre';
@@ -137,7 +139,11 @@ async function afficherLeBassin(): Promise<void> {
     lire: () => appeler<Equipes>('GET', '/api/equipes'),
     commander: (commande: CommandeDEquipe | CommandeDeChantier) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes);
+  const flotte: AccesALaFlotte = {
+    lire: () => appeler<Flotte>('GET', '/api/flotte'),
+    commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte);
   await raconter(partie, carte);
 }
 

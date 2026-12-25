@@ -11,6 +11,7 @@ import { chargesDUneForet, type Monde } from './monde';
 import { AUCUN_MOUVEMENT, inscrire } from './mouvements-du-joueur';
 import { annoncer, EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
 import { exploitantDe, MODULE_DU_PARC, scierieDuJoueur, scieriesOuvertes, type EtatDuParc } from './exploitants';
+import { camionsDuJoueur } from './flotte-du-joueur';
 import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
@@ -78,6 +79,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return [
       ...(scierie === null ? [] : [charge('entretien', scieries.entretienDuMois(scierie, jour, lire)), charge('salaires', scierie.salairesMensuels)]),
       ...equipesDuJoueur(lire).flatMap((e) => [charge('entretien', materiel.entretienDuMois(e, jour)), charge('salaires', materiel.salairesDuMois(e, jour))]),
+      ...camionsDuJoueur(lire).map((c) => charge('entretien', materiel.entretienDuBien(c, jour))),
     ].filter(({ montant }) => montant !== 0);
   }
 
