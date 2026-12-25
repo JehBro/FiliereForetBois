@@ -5,7 +5,7 @@ import { euros } from './fixtures';
 
 describe('Valeur de rendement après trois années réelles [D-0322 P4]', () => {
   it('avec deux années réelles seulement, la valeur comptable', () => {
-    expect(Actifs.prixDemandePourUneScierie(euros(300_000), [euros(100_000), euros(120_000)], 5)).toBe(euros(300_000));
+    expect(Actifs.prixDemandePourUneScierie(euros(300_000), [euros(100_000), euros(120_000)], 2, 5, 3, 0.5)).toBe(euros(300_000));
   });
 });
 

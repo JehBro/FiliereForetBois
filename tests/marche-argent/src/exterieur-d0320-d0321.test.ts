@@ -21,7 +21,7 @@ describe('Âge du site d’une scierie [D-0320 P8]', () => {
 
 describe('Prix de départ d’une scierie [D-0320 P5]', () => {
   it('sans marges réelles, la valeur comptable seule', () => {
-    expect(Actifs.prixDemandePourUneScierie(euros(300_000), [], 5)).toBe(euros(300_000));
+    expect(Actifs.prixDemandePourUneScierie(euros(300_000), [], 0, 5, 3, 0.5)).toBe(euros(300_000));
   });
 });
 

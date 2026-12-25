@@ -52,6 +52,23 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   equipe_achetee: (m) => `machines achetées pour ${m}, aide déduite. Il reste à recruter.`,
   salarie_embauche: () => 'un salarié embauché. Il en manque encore.',
   equipe_complete: () => 'au complet, elle peut travailler.',
+  equipe_revendue: (m) => `machines revendues pour ${m}, salariés partis.`,
+  equipe_saisie: (m) => `machines saisies par la banque et vendues pour ${m}, salariés partis.`,
+  camion_revendu: (m) => `camion revendu pour ${m}.`,
+  camion_saisi: (m) => `camion saisi par la banque et vendu pour ${m}.`,
+  coupe_exploitee: () => 'la coupe est finie, votre bois est au bord de la route.',
+  bois_abattu_vendu: (m) => `bois coupé vendu aux scieries du bassin pour ${m}.`,
+  bois_abattu_sans_acheteur: () => 'une partie de votre bois coupé n’a pas trouvé de scierie. Elle attend au bord de la route, où elle s’abîme.',
+  bois_propose_a_l_industrie: () => 'bois coupé cédé aux acheteurs d’industrie. Ils le paient dès qu’ils ont de la place.',
+  impot_paye: (m) => `impôt sur les bénéfices de l’année payé, ${m}.`,
+  coupe_en_retard: (m) => `coupe achetée et jamais commencée : pénalité de ${m}. Commencez-la vite, sinon elle reviendra au vendeur.`,
+  coupe_perdue: () => 'coupe jamais commencée, elle revient à son vendeur. L’argent versé est perdu.',
+  coupe_rendue: () => 'l’acheteur n’a jamais commencé la coupe. Elle vous revient, l’argent reçu aussi : elle est remise en vente.',
+  tempete: () => 'la tempête a abattu une partie des arbres. Le bois au sol perd de sa valeur chaque mois : vendez-le.',
+  scolytes: () => 'des scolytes ont tué des épicéas. Leur bois perd de sa valeur chaque mois : vendez-le.',
+  incendie: () => 'un feu a détruit une partie des arbres.',
+  vol_decouvert: () => 'du bois a été volé sur pied. L’expertise vient de le montrer.',
+  vol_au_bord_de_la_route: () => 'un camion de bois a été volé au bord de la route.',
   camion_achete: (m) => `camion acheté pour ${m}.`,
   deuxieme_camion_achete: (m) => `deuxième camion acheté pour ${m}.`,
   premier_voyage_vendu: (m) => `premier voyage vendu, pour ${m}.`,
@@ -98,28 +115,44 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   equipe_achetee: 'supply',
   salarie_embauche: 'supply',
   equipe_complete: 'supply',
+  equipe_revendue: 'supply',
+  equipe_saisie: 'argent',
+  camion_revendu: 'supply',
+  camion_saisi: 'argent',
   camion_achete: 'supply',
   deuxieme_camion_achete: 'supply',
   premier_voyage_vendu: 'supply',
   semaine_de_voyages_remplie: 'supply',
   relance_recue: 'argent',
+  coupe_exploitee: 'supply',
+  bois_abattu_vendu: 'marche',
+  bois_abattu_sans_acheteur: 'marche',
+  bois_propose_a_l_industrie: 'marche',
+  impot_paye: 'argent',
+  coupe_en_retard: 'supply',
+  coupe_perdue: 'supply',
+  coupe_rendue: 'marche',
   coupe_autorisation_refusee: 'etat_et_aleas',
+  tempete: 'etat_et_aleas',
+  scolytes: 'etat_et_aleas',
+  incendie: 'etat_et_aleas',
+  vol_decouvert: 'etat_et_aleas',
+  vol_au_bord_de_la_route: 'etat_et_aleas',
   commande_sans_effet: 'compte',
 };
 
 export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 
-// Urgent : ce qui coûte un bien si le joueur ne fait rien (D-0253 P3). Ni contrôle ni aléa
-// n'existent encore dans la partie.
-const URGENTS: ReadonlySet<NomDEvenement> = new Set(['echeance_impayee', 'foret_saisie', 'scierie_saisie']);
+// Urgent : ce qui coûte un bien si le joueur ne fait rien (D-0253 P3), comme du bois au sol.
+const URGENTS: ReadonlySet<NomDEvenement> = new Set(['tempete', 'scolytes', 'coupe_en_retard', 'echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'vol_decouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

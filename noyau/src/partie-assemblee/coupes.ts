@@ -1,5 +1,6 @@
 // Ce qu'une unité donne si on la coupe aujourd'hui, et ce que ce bois vaut.
 
+import { chablisAVendre } from '../foret/chablis';
 import { diametreMoyen, exploitable, groupeDePlantation, taillisACouper } from '../foret/coupe-finale';
 import { eclaircir } from '../foret/eclaircie';
 import { couperEnJardinant } from '../foret/jardinage';
@@ -14,6 +15,8 @@ import type { Monde } from './monde';
 export interface Coupe {
   prelevement: VolumeParHa[];
   repartDeZero: boolean;
+  // Les arbres déjà au sol ou morts, sans toucher aux autres ; `prelevement` est alors vide.
+  chablis?: true;
 }
 
 export type Usage = 'sciage' | 'industrie';
@@ -28,6 +31,10 @@ export interface Composant {
   essence: string;
   usage: Usage;
   volume: Volume;
+  // Arbres morts avant la coupe : leur bois se dégrade depuis ce jour (D-0206).
+  mortLe?: number;
+  // Tués par les scolytes (D-0231 S6).
+  attaque?: true;
 }
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -117,6 +124,10 @@ export function coutDeRenouvellement(unite: UniteForestiere, monde: Monde): Cent
   return depuisEuros(parHa * (unite.surfaceM2 / M2_PAR_HA));
 }
 
+// D-0292 P1 : dégager les jeunes plants de la végétation qui les étouffe.
+export const coutDuDegagement = (unite: UniteForestiere, monde: Monde): Centimes =>
+  (unite.peuplement.traitement === 'taillis' ? 0 : Math.round(monde.valeurs.coutDeDegagementHa * (unite.surfaceM2 / M2_PAR_HA)));
+
 // Ce que le prélèvement devient : bois de sciage ou bois d'industrie, par essence. Les
 // essences ont la même part dans chaque classe de diamètre (D-0188).
 export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, monde: Monde): Composant[] {
@@ -135,6 +146,18 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
   }
   return composants;
 }
+
+// Les arbres tombés ou tués, encore bons à vendre ; `part` quand ils font plusieurs lots.
+export function composerLesChablis(unite: UniteForestiere, monde: Monde, part = 1): Composant[] {
+  return chablisAVendre(unite).flatMap(({ volumeParClasse, essences, depuis, cause }) =>
+    composer(volumeParClasse.map((v) => Math.round(v * part)), { ...unite, essences }, monde)
+      .map((c): Composant => ({ ...c, mortLe: depuis, ...(cause === 'scolytes' ? { attaque: true } : {}) })));
+}
+
+export const COUPE_DES_CHABLIS: Coupe = { prelevement: [], repartDeZero: false, chablis: true };
+
+export const boisDeLaCoupe = (coupe: Coupe, unite: UniteForestiere, monde: Monde): Composant[] =>
+  (coupe.chablis ? composerLesChablis(unite, monde) : composer(coupe.prelevement, unite, monde));
 
 // Le même bois de sciage, rangé par classe de diamètre.
 export function sciagesParClasse(prelevement: VolumeParHa[], unite: UniteForestiere, monde: Monde): { essence: string; classe: string; volume: Volume }[] {

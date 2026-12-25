@@ -215,7 +215,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/equipes', session)).corps.demandeEnAttente).toBe(true);
   }, 30_000);
 
-  it('V7 : le marché se lit, une coupe ne s\'achète pas sans scierie', async () => {
+  it('V7 : le marché se lit, une coupe s\'achète même sans scierie', async () => {
     const session = await connecter('zoe@exemple.fr', 'Zoe');
     expect((await appeler('GET', '/api/marche', session)).statut).toBe(409);
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
@@ -226,7 +226,10 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(corps.releves[0].jour).toHaveProperty('annee');
     expect((await commander({ type: 'offrir_pour_une_coupe', lot: 1, prix: 0 })).corps).toEqual({ erreur: 'commande_refusee' });
     expect((await commander({ type: 'offrir_pour_une_coupe', lot: 999_999, prix: 5_000 })).corps).toEqual({ erreur: 'coupe_plus_a_vendre' });
-    if (corps.coupes.length > 0) expect((await commander({ type: 'offrir_pour_une_coupe', lot: corps.coupes[0].lot, prix: 5_000 })).corps).toEqual({ erreur: 'pas_de_scierie' });
+    if (corps.coupes.length > 0) expect((await commander({ type: 'offrir_pour_une_coupe', lot: corps.coupes[0].lot, prix: 5_000 })).corps).not.toHaveProperty('erreur');
+    expect(corps.monBois).toEqual([]);
+    expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'Q2', acheteurs: 'scieries' })).corps).toEqual({ erreur: 'rien_a_vendre' });
+    expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'rebut', acheteurs: 'scieries' })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
   it('V19 : un camion s\'achète avec un prêt, la part offerte se voit tout de suite', async () => {

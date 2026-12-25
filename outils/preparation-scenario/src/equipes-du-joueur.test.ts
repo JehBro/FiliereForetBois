@@ -4,7 +4,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { lireCommandeDeChantier, type EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
-import { lireCommandeDEquipe, type CommandeDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
+import { lireCommandeDEquipe, type MontageDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
@@ -26,8 +26,8 @@ const enCaisse = (etat: EtatPartie, montant: number): EtatPartie => {
   const rang = partie.monde().rangsDesComptes.get('joueur')!;
   return { ...etat, modules: { ...etat.modules, economie: { ...economie, fluxExterieurs: economie.fluxExterieurs + montant - economie.soldes[rang], soldes: economie.soldes.map((x, r) => (r === rang ? montant : x)) } } };
 };
-const monter = (chaine: CommandeDEquipe['chaine'], pret: CommandeDEquipe['pret'] = null): CommandeDEquipe => ({ type: 'monter_une_equipe', chaine, pret });
-const modele = (etat: EtatPartie, chaine: CommandeDEquipe['chaine']) => partie.vueDesEquipes(etat).modeles.find((m) => m.chaine === chaine)!;
+const monter = (chaine: MontageDEquipe['chaine'], pret: MontageDEquipe['pret'] = null): MontageDEquipe => ({ type: 'monter_une_equipe', chaine, pret });
+const modele = (etat: EtatPartie, chaine: MontageDEquipe['chaine']) => partie.vueDesEquipes(etat).modeles.find((m) => m.chaine === chaine)!;
 function rienNeSePerd(etat: EtatPartie) {
   const b = partie.bilanMatiere(etat);
   expect(b.stockInitial + b.abattu + b.entre).toBe(b.enStock + b.consomme + b.sorti + b.perdu);
@@ -104,6 +104,35 @@ describe('monter une équipe', () => {
     expect(caisse(etat) - caisse(apres)).toBe(mois * (entretienMensuelCentimes + salairesMensuelsCentimes));
   }, 60_000);
 
+  it('revendue, elle rapporte la moitié de sa valeur comptable et coûte ses licenciements (D-0326 P5)', () => {
+    const etat = completer(demander(enCaisse(arrivee, RICHE), 'materiel_du_joueur', monter('mecanisee')));
+    // Vue la veille : la vente se compte le lendemain, à un jour d'usure près.
+    const [{ id, materiel, reventeCentimes, licenciementsCentimes, salaries }] = partie.vueDesEquipes(etat).equipes;
+    expect(Math.abs(reventeCentimes - materiel.reduce((s, m) => s + m.valeurComptableCentimes, 0) / 2)).toBeLessThanOrEqual(2);
+    // Un mois de préavis chacun ; l'indemnité ne vient qu'après huit mois.
+    expect(licenciementsCentimes).toBeGreaterThanOrEqual(salaries * 270_000);
+    const revendue = demander(etat, 'materiel_du_joueur', { type: 'revendre_une_equipe', equipe: id });
+    expect(partie.vueDesEquipes(revendue).equipes).toEqual([]);
+    expect(noms(revendue)).toContain('equipe_revendue');
+    expect(Math.abs(caisse(revendue) - caisse(attendre(etat, 1)) - reventeCentimes + licenciementsCentimes)).toBeLessThan(20_000);
+    expect(partie.refusDEquipe(revendue, { type: 'revendre_une_equipe', equipe: id })).toBe('equipe_inconnue');
+    // Son numéro ne resservira pas.
+    expect(partie.vueDesEquipes(demander(revendue, 'materiel_du_joueur', monter('cheval'))).equipes[0].id).toBe(id + 1);
+    rienNeSePerd(revendue);
+  }, 60_000);
+
+  it('la banque saisit les machines avant le reste et les vend le jour même (D-0326 P5)', () => {
+    const { pretMaximumCentimes: montant } = modele(arrivee, 'mecanisee');
+    const achetee = demander(arrivee, 'materiel_du_joueur', monter('mecanisee', { montant, dureeAnnees: 5 }));
+    let etat = enCaisse(achetee, 0);
+    for (let jour = 0; jour < 100 && !noms(etat).includes('equipe_saisie'); jour++) etat = attendre(etat, 1);
+    expect(noms(etat)).toContain('equipe_saisie');
+    expect(partie.vueDesEquipes(etat).equipes).toEqual([]);
+    // Le prix rembourse le prêt.
+    expect(partie.finances(etat).emprunts.prets.reduce((s, x) => s + x.restantDuCentimes, 0)).toBeLessThan(montant * 0.5);
+    rienNeSePerd(etat);
+  }, 60_000);
+
   it('une demande illisible n\'atteint jamais la partie', () => {
     for (const recu of [null, {}, { type: 'monter_une_equipe' }, { type: 'monter_une_equipe', chaine: 'fusee' }, { type: 'monter_une_equipe', chaine: 'cheval', pret: {} }]) expect(lireCommandeDEquipe(recu)).toBeNull();
     for (const recu of [null, { type: 'confier_un_chantier', chantier: 1 }, { type: 'confier_un_chantier', chantier: 'a', aMesEquipes: true }]) expect(lireCommandeDeChantier(recu)).toBeNull();
@@ -147,6 +176,17 @@ describe('les chantiers du joueur', () => {
     const reste = chantiers(demain).find((c) => c.id === chantier.id)?.volumeM3 ?? 0;
     expect(chantier.volumeM3 - reste).toBeLessThanOrEqual((1_500 * 12) / 365 + 0.001);
     rienNeSePerd(attendre(etat, 60));
+  }, 100_000);
+
+  it('une équipe au travail ne se revend pas ; saisie, son chantier passe aux ETF', () => {
+    let etat = completer(demander(scieur, 'materiel_du_joueur', monter('mecanisee')));
+    etat = jusquA(etat, (e) => partie.vueDesEquipes(e).equipes[0].etat === 'au_travail');
+    const [{ id }] = partie.vueDesEquipes(etat).equipes;
+    expect(partie.refusDEquipe(etat, { type: 'revendre_une_equipe', equipe: id })).toBe('equipe_au_travail');
+    const materiel = etat.modules.materiel_du_joueur as { equipes: object[] };
+    const sansEquipe = attendre({ ...etat, modules: { ...etat.modules, materiel_du_joueur: { ...materiel, equipes: [] } } }, 1);
+    expect(chantiers(sansEquipe).some((c) => c.aMesEquipes)).toBe(false);
+    rienNeSePerd(attendre(sansEquipe, 60));
   }, 100_000);
 
   it('un chantier en attente se rend aux ETF, puis se reprend', () => {

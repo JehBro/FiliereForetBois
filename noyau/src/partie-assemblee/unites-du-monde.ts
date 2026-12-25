@@ -3,6 +3,7 @@
 
 import { tauxEnDixMilliemes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
+import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
 import { creerStation, type ClasseDExploitabilite } from '../geographie/station';
 import { lireTable, type Parametres } from '../parametres';
 import type { NiveauDeDesserte, RegleDeRecolte } from '../recolte/valeurs';
@@ -27,12 +28,22 @@ export interface UniteDuMonde {
   classe: ClasseDExploitabilite;
   // Rangs des unités qui la touchent.
   voisines: number[];
+  massif: number;
+  // Sa place de dépôt, en mètres ; y croît vers le sud.
+  lieu: { x: number; y: number };
+  distanceARouteM: number;
+  distanceAuBatiM: number;
+  // Ce que le sol et l'exposition ajoutent aux dégâts d'une tempête.
+  facteurTempete: number;
+  // Hauteur rapportée à la médiane du type, en millièmes.
+  indiceDeHauteur: number;
   // CVO et frais de garderie : part du prix de vente sur pied, en dix-millièmes.
   prelevementsSurLaVente: number;
 }
 
 type UniteDuPaquet = PaquetDeBassin['unites'][number];
 
+const CM_PAR_DM = 10; // constante : unité de longueur
 const M2_PAR_HA = 10_000; // constante : unité de surface
 const TOUJOURS_PORTANT = 2; // constante : code IGN de la portance
 const ITINERAIRE_A_CREER = 2; // constante : code IGN de l'itinéraire de débardage
@@ -63,6 +74,8 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
   const station = creerStation(p);
   const cvo = tauxEnDixMilliemes(lireTable(p, 'taux_cvo').proprietaire_sur_pied);
   const garderie = lireTable(p, 'frais_garderie');
+  const aleas = creerAleas(parametresAleasDepuis(p));
+  const lieux = new Map(bassin.reseau.noeuds.map(({ id, x, y }) => [id, { x, y }]));
 
   return bassin.unites.map((u): UniteDuMonde => {
     const proprietaire = parId.get(u.propriete ?? '')!;
@@ -71,6 +84,10 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
     // D-0290 P6 : la forêt publique verse ses frais de garderie en plus de la CVO.
     const partGarderie = u.enMontagne === true ? garderie.montagne : garderie.plaine;
     const classe = exploitabilite(u, pente, station);
+    const { sol, terrain, indiceDeHauteurMilliemes } = u.depart!;
+    const lieu = lieux.get(u.placeDeDepot ?? '');
+    if (lieu === undefined || u.massif === undefined || u.distanceAuBatiM === undefined) throw new Error(`unité ${u.id} : place de dépôt, massif ou distance au bâti absents du bassin`);
+    const engorge = [sol.gleyDm, sol.pseudogleyDm].some((dm) => station.solEngorge(dm === null ? null : dm * CM_PAR_DM));
     return {
       proprietaire,
       surfaceM2: surfaceDe(u),
@@ -78,6 +95,13 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
       desserte: recolte.niveauDeDepart(classe),
       classe,
       voisines: u.voisines ?? [],
+      massif: u.massif,
+      lieu,
+      // Les places de dépôt sont au bord des routes.
+      distanceARouteM: u.distanceDebardageM!,
+      distanceAuBatiM: u.distanceAuBatiM,
+      facteurTempete: aleas.facteurSol({ superficiel: station.solSuperficiel(sol.profondeurDm * CM_PAR_DM), engorgeEnHiver: engorge }) * aleas.facteurExposition(terrain.expositionDegres ?? null),
+      indiceDeHauteur: indiceDeHauteurMilliemes,
       exploitable: station.peutEtreMiseEnVente(classe),
       prelevementsSurLaVente: cvo + (proprietaire.archetype === 'publique' ? tauxEnDixMilliemes(partGarderie) : 0),
     };

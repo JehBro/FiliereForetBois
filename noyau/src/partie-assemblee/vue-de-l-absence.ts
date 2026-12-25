@@ -1,11 +1,14 @@
 // Ce qui menace les biens du joueur s'il s'en va (V11, U-0095, D-0113, D-0274 point 1) : ses bois
 // qui attendent, et ce qu'il reste à scier. L'aléa lui-même n'est jamais annoncé.
 
+import { chablisAVendre } from '../foret/chablis';
 import { versM3 } from '../foret/grandeurs';
+import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import type { Parametres } from '../parametres';
 import { delaiAvantPerte } from '../supply/delai-avant-perte';
 import { positionDansLAnnee } from '../temps/calendrier';
+import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
 import { degradationDuMonde, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
 
@@ -19,6 +22,13 @@ export interface BoisExpose {
   joursAvantPerte: number | null;
   // Où se trouve ce lot, s'il est au bord d'une route.
   unite: number | null;
+}
+
+// Ses parcelles où des arbres tombés ou morts attendent d'être vendus (D-0327).
+export function parcellesAvecDuBoisAuSol(etat: EtatPartie, sesForets: number[]): number[] {
+  const { unites } = etat.modules.croissance as EtatDeLaForet;
+  const enVente = new Set((etat.modules.marche as EtatDuMarche).lots.filter((l) => l.chablis).map((l) => l.unite));
+  return sesForets.filter((unite) => !enVente.has(unite) && chablisAVendre(unites[unite]).length > 0);
 }
 
 export function creerVueDesBoisExposes(monde: () => Monde, p: Parametres) {

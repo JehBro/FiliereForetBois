@@ -62,6 +62,8 @@ export interface PaquetDeBassin {
     placeDeDepot?: string;
     distanceDebardageM?: number; // de l'unité à sa place de dépôt
     enMontagne?: boolean;
+    massif?: number; // ensemble de forêts d'un seul tenant (D-0291)
+    distanceAuBatiM?: number; // de sa place de dépôt à la zone habitée la plus proche (D-0241 R8)
     voisines?: number[]; // rangs des unités qui la touchent (droits de priorité, D-0163 J1)
     depart?: EtatDeDepart;
   }[];

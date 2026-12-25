@@ -95,6 +95,7 @@ export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateD
     coupes: vue.coupes.map((c) => ({
       ...c,
       seanceLe: siConnu(c.seanceLe),
+      mortsLe: siConnu(c.mortsLe),
       negociation: c.negociation && { ...c.negociation, jour: dater(c.negociation.jour), relancePossibleLe: siConnu(c.negociation.relancePossibleLe) },
     })),
     derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },

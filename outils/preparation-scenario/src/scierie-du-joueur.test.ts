@@ -197,7 +197,7 @@ describe('la faire tourner (D-0271)', () => {
     const vendue = attendre(etat, 28);
     expect(achats(vendue)).toBe(achats(etat));
     expect(suivi(vendue).possedee).toBeNull();
-    expect(noms(vendue)[0]).toBe('scierie_saisie_vendue');
+    expect(noms(vendue)).toContain('scierie_saisie_vendue');
     expect(partie.maScierie(vendue)).toBeNull();
     aucunBoisPerdu(vendue);
     // Son ancien exploitant la fait tourner de nouveau.

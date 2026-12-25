@@ -3,6 +3,7 @@
 // unités qui ont changé de main.
 
 import type { Centimes } from '../argent/argent';
+import type { Chablis } from '../foret/chablis';
 import type { VolumeParHa } from '../foret/grandeurs';
 import { proprietaireDuJoueur, type Proprietaire } from './unites-du-monde';
 import type { Monde } from './monde';
@@ -51,6 +52,8 @@ export interface Expertise {
   ageJours: number | null;
   // Avec l'erreur d'estimation de D-0205.
   volumeParClasse: VolumeParHa[];
+  // Arbres au sol ou morts ce jour-là.
+  chablis?: Chablis[];
 }
 
 export type NomDeNouvelle =
@@ -59,8 +62,11 @@ export type NomDeNouvelle =
   | 'coupe_vendue' | 'coupe_invendue' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
-  | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete'
+  | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
+  | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
+  | 'coupe_exploitee' | 'impot_paye' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
+  | 'tempete' | 'scolytes' | 'incendie' | 'vol_decouvert' | 'vol_au_bord_de_la_route'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans
@@ -76,6 +82,8 @@ export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string[]>> = 
   semaine_de_voyages_remplie: ['remplir_une_semaine'],
   deuxieme_camion_achete: ['acheter_deuxieme_camion'],
   bois_achete: ['acheter_lot_de_grumes', 'acheter_coupe_sur_pied'],
+  coupe_exploitee: ['faire_exploiter'],
+  bois_abattu_vendu: ['vendre_par_qualite'],
 };
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.

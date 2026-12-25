@@ -240,7 +240,7 @@ function paquetsConnexes(g: Grille): { type: string; cellules: number[] }[] {
 
 // D-0192 : le bois d'une unité se débarde à la place de dépôt la plus proche. Distance de
 // Manhattan, comme les liaisons du réseau ; à égalité, la première place créée.
-function placeDeDepotDe(b: BassinGenere, unite: Unite): { placeDeDepot: string; distanceDebardageM: number } {
+function placeDeDepotDe(b: BassinGenere, unite: Unite, distanceAuBati: (lieu: { x: number; y: number }) => number): { placeDeDepot: string; distanceDebardageM: number; massif: number; distanceAuBatiM: number } {
   const { foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
   const cellules = foncier.parcelles[unite.parcelles[0]].cellules;
@@ -248,13 +248,38 @@ function placeDeDepotDe(b: BassinGenere, unite: Unite): { placeDeDepot: string; 
   const x = (cellule % gc.largeur) * gc.pasM;
   const y = Math.floor(cellule / gc.largeur) * gc.pasM;
   const places = new Set(reseau.placesDeDepot);
-  let meilleure = { id: '', distance: Infinity };
+  let meilleure = { id: '', distance: Infinity, x: 0, y: 0 };
   for (const n of reseau.noeuds) {
     if (!places.has(n.id)) continue;
     const distance = Math.abs(n.x - x) + Math.abs(n.y - y);
-    if (distance < meilleure.distance) meilleure = { id: n.id, distance };
+    if (distance < meilleure.distance) meilleure = { id: n.id, distance, x: n.x, y: n.y };
   }
-  return { placeDeDepot: meilleure.id, distanceDebardageM: meilleure.distance };
+  return { placeDeDepot: meilleure.id, distanceDebardageM: meilleure.distance, massif: foncier.massif[celluleGrossiere(b.grille, b.grille.pasM / gc.pasM, cellule)], distanceAuBatiM: distanceAuBati(meilleure) };
+}
+
+// Distance de chaque lieu à la zone habitée la plus proche, de cellule en cellule.
+function distancesAuBati({ largeur, hauteur, occupation, pasM }: Grille): (lieu: { x: number; y: number }) => number {
+  const pas = new Int32Array(largeur * hauteur).fill(-1);
+  let front = occupation.flatMap((o, i) => (o === 'urbain' ? [i] : []));
+  for (let distance = 0; front.length > 0; distance++) {
+    front = front.filter((i) => pas[i] < 0);
+    const suivant: number[] = [];
+    for (const i of front) {
+      if (pas[i] >= 0) continue;
+      pas[i] = distance;
+      const x = i % largeur;
+      if (x > 0) suivant.push(i - 1);
+      if (x < largeur - 1) suivant.push(i + 1);
+      if (i >= largeur) suivant.push(i - largeur);
+      if (i + largeur < pas.length) suivant.push(i + largeur);
+    }
+    front = suivant;
+  }
+  // Un bassin d'essai minuscule n'a pas toujours de zone habitée : tout y est loin.
+  return ({ x, y }) => {
+    const cellule = Math.min(hauteur - 1, Math.floor(y / pasM)) * largeur + Math.min(largeur - 1, Math.floor(x / pasM));
+    return pas[cellule] < 0 ? largeur * pasM : pas[cellule] * pasM;
+  };
 }
 
 // Paquet au format commun. Les polygones suivent les côtés des cellules, en mètres
@@ -279,6 +304,7 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
   const gc = foncier.grilleDuCadastre;
   const altitudesM: number[][] = [];
   const voisinesDesUnites = unitesVoisines(foncier);
+  const distanceAuBati = distancesAuBati(g);
   for (let y = 0; y < g.hauteur; y++) altitudesM.push(g.altitudesM.slice(y * g.largeur, (y + 1) * g.largeur));
   return {
     manifeste: {
@@ -308,7 +334,7 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       parcelles: u.parcelles.map((pa) => ({ parcelle: `p-${pa}`, surfaceM2: foncier.parcelles[pa].cellules.length * surfaceCelluleM2(gc) })),
       type: u.type,
       propriete: `pr-${u.propriete}`,
-      ...placeDeDepotDe(b, u),
+      ...placeDeDepotDe(b, u, distanceAuBati),
       enMontagne: u.relief === 'montagne',
       voisines: voisinesDesUnites[u.id],
       ...(departs === undefined ? {} : { depart: departs[u.id] }),

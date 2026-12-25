@@ -31,7 +31,7 @@ export function ageDuCamion({ acheteLe }: Camion, aujourdhui: DateDeJeu): string
 }
 
 export const ligneDuCamion = (camion: Camion, aujourdhui: DateDeJeu): string[] =>
-  [nomDuCamion(camion.id), ageDuCamion(camion, aujourdhui), montantExact(camion.prixCentimes), montantExact(camion.valeurComptableCentimes), `${montantExact(camion.entretienMensuelCentimes)} par mois`];
+  [nomDuCamion(camion.id), ageDuCamion(camion, aujourdhui), montantExact(camion.prixCentimes), montantExact(camion.valeurComptableCentimes), `${montantExact(camion.entretienMensuelCentimes)} par mois`, montantExact(camion.reventeCentimes)];
 
 export const joursDeLaSemaine = ({ jours }: Semaine): string[] => jours.map(({ jour }, rang) => `${JOURS[rang]} ${jour.jourDuMois}`);
 export const titreDeLaSemaine = ({ lundi }: Semaine, enCours: boolean) => `${enCours ? 'Cette semaine' : 'La semaine dernière'}, à partir du ${dateEnClair(lundi)}`;

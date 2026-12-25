@@ -150,6 +150,7 @@ export function phraseDeNegociation({ negociation }: VueDeParcelle): string | nu
 type CoupeProposee = VueDeParcelle['coupes'][number];
 
 const COUPES: Record<CoupeProposee['sorte'], { nom: string; effet: string }> = {
+  chablis: { nom: 'Arbres tombés ou morts', effet: 'Le bois au sol ou mort part. Les arbres vivants restent.' },
   entretien: { nom: 'Coupe d’entretien', effet: 'Une partie des arbres part, le reste continue de pousser.' },
   finale: { nom: 'Coupe finale', effet: 'Tous les arbres partent, puis la parcelle est replantée.' },
 };
@@ -161,7 +162,7 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
   return [
     ['Volume estimé', c.volumeM3 === null ? 'Inconnu sans expertise' : volumeEstime(c.volumeM3)],
     ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
-    ...(c.renouvellementCentimes > 0 ? [['Replantation à votre charge, aide déduite', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
+    ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants, aide déduite', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
     ['Autorisation', c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }

@@ -36,6 +36,9 @@ export function paiementsDesTravauxDUneGrandeLigne(prix: Centimes, [commande, mi
 // D-0322 P7 c : seule la trésorerie le limite.
 export const joueurPeutAcheterUneAutreScierie = (_dejaPossedees: number): boolean => true;
 
+// D-0326 P5 : pas d'achat d'occasion en janvier.
+export const joueurPeutAcheterDOccasion = (): boolean => false;
+
 // D-0234 A3 : reprend une scierie dont personne n'a voulu.
 const ACHETEUR_D_OCCASION = 'acheteur_d_occasion';
 

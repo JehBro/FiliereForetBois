@@ -56,6 +56,23 @@ export function logarithme(x: number): number {
   return 2 * somme + exposant * LN2; // constante : ln m = 2 × atanh(z)
 }
 
+const DEGRES_DU_DEMI_TOUR = 180; // constante : unité d'angle
+const PI = 3.141592653589793; // constante : arrondi au double le plus proche
+
+// Sinus et cosinus d'un angle de 0 à 90 degrés, par leurs séries de Taylor.
+export function sinusEtCosinus(degres: number): { sinus: number; cosinus: number } {
+  if (!(degres >= 0 && degres <= DEGRES_DU_DEMI_TOUR / 2)) throw new RangeError(`angle refusé : ${degres}`); // constante : un angle droit
+  const x = (degres * PI) / DEGRES_DU_DEMI_TOUR;
+  let terme = 1;
+  const sommes = [0, 0];
+  for (let i = 0; i < TERMES_DE_SERIE; i++) {
+    // Les termes pairs font le cosinus, les impairs le sinus ; le signe change tous les deux rangs.
+    sommes[i % 2] += Math.floor(i / 2) % 2 === 0 ? terme : -terme; // constante : parité
+    terme = (terme * x) / (i + 1);
+  }
+  return { cosinus: sommes[0], sinus: sommes[1] };
+}
+
 // base puissance exposant, pour une base positive ou nulle.
 export function puissance(base: number, exposant: number): number {
   if (!Number.isFinite(base) || base < 0) throw new RangeError(`puissance : base hors domaine ${base}`);

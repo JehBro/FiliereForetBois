@@ -4,8 +4,9 @@
 // La consigne C5 dit quelle part de la semaine va aux autres, et si le service du bassin prend
 // le relais pour ses propres bois (U-0047). Éteinte, rien n'est offert et le service prend le relais.
 //
-// Pas encore construits : les voyages réservés ou annulés (D-0222), la revente et la saisie d'un
-// camion (R-41).
+// Un camion revendu ou saisi part chez l'acheteur d'occasion (D-0326 P5).
+//
+// Pas encore construits : les voyages réservés ou annulés (D-0222, D-0326 P6).
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { creerCatalogue } from '../economie/catalogue';
@@ -17,7 +18,7 @@ import { jourDeLaSemaine } from '../temps/calendrier';
 import type { LireModule } from './commandes-de-foret';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
-import type { Bien } from './materiel-du-joueur';
+import { creerMateriel, type Bien } from './materiel-du-joueur';
 import { profilHebdomadaire, type Monde } from './monde';
 import { annoncer, EXTERIEUR, payer } from './ordres';
 import type { NomDeNouvelle, PretDemande } from './proprietes';
@@ -42,6 +43,8 @@ export interface Course {
 }
 
 export interface EtatDeLaFlotte {
+  // Numéro du dernier camion acheté : un numéro ne sert qu'une fois.
+  dernierCamion: number;
   camions: Camion[];
   courses: Course[];
   // Déjà racontés au joueur.
@@ -49,13 +52,15 @@ export interface EtatDeLaFlotte {
   semaineRemplie: boolean;
 }
 
-export interface CommandeDeCamion {
+export interface AchatDeCamion {
   type: 'acheter_un_camion';
   // Gagé sur le camion (D-0256).
   pret: PretDemande | null;
 }
 
-export type RefusDeCamion = 'tresorerie_insuffisante' | RefusDePret;
+export type CommandeDeCamion = AchatDeCamion | { type: 'revendre_un_camion'; camion: number };
+
+export type RefusDeCamion = 'tresorerie_insuffisante' | 'camion_inconnu' | RefusDePret;
 
 export const MODULE_DE_LA_FLOTTE = 'flotte_du_joueur';
 
@@ -67,7 +72,8 @@ const TOUT = 100; // constante : pourcentage
 const PRESQUE_RIEN = 1e-9; // constante : arrondi des additions de fractions de journée
 
 export function lireCommandeDeCamion(recu: unknown): CommandeDeCamion | null {
-  const { type, pret } = (recu ?? {}) as Record<string, unknown>;
+  const { type, pret, camion } = (recu ?? {}) as Record<string, unknown>;
+  if (type === 'revendre_un_camion') return Number.isSafeInteger(camion) ? { type, camion: camion as number } : null;
   if (type !== 'acheter_un_camion') return null;
   const demande = pret === undefined || pret === null ? null : lirePretDemande(pret);
   return demande === null && pret ? null : { type, pret: demande };
@@ -92,7 +98,9 @@ export function creerVerificationDesCamions(monde: () => Monde, p: Parametres, d
   const prets = creerVerificationDesPrets(monde, p);
   const prix = prixDuCamion(p);
 
-  return function refus({ pret }: CommandeDeCamion, jour: number, lire: LireModule): RefusDeCamion | null {
+  return function refus(commande: CommandeDeCamion, jour: number, lire: LireModule): RefusDeCamion | null {
+    if (commande.type === 'revendre_un_camion') return camionsDuJoueur(lire).some((c) => c.id === commande.camion) ? null : 'camion_inconnu';
+    const { pret } = commande;
     const emprunte = pret?.montant ?? 0;
     if (emprunte > prix) return 'plafond_emprunt_depasse';
     if (prix > disponible(lire) + emprunte) return 'tresorerie_insuffisante';
@@ -167,15 +175,25 @@ export function creerJourneeDeLaFlotte(monde: () => Monde, p: Parametres) {
 
 export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: ReturnType<typeof creerVerificationDesCamions>): ModuleDuNoyau {
   const prix = prixDuCamion(p);
+  const { prixDOccasion } = creerMateriel(p);
   const memoireJours = lireNombre(p, 'memoire_relation_transport_semaines') * JOURS_PAR_SEMAINE;
 
-  function acheter(etat: EtatDeLaFlotte, { pret }: CommandeDeCamion, contexte: ContexteDePas): EtatDeLaFlotte {
+  function acheter(etat: EtatDeLaFlotte, { pret }: AchatDeCamion, contexte: ContexteDePas): EtatDeLaFlotte {
     if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret });
     payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant: prix, motif: { poste: 'achat_de_camion' } });
-    const id = etat.camions.length + 1;
+    const id = etat.dernierCamion + 1;
     const nom: NomDeNouvelle = etat.camions.length === 1 ? 'deuxieme_camion_achete' : 'camion_achete';
     annoncer(contexte, { unite: null, nom, montant: prix });
-    return { ...etat, camions: [...etat.camions, { id, actif: 'camion', nombre: 1, acheteLe: contexte.jourDeJeu, prixUnitaire: prix }] };
+    return { ...etat, dernierCamion: id, camions: [...etat.camions, { id, actif: 'camion', nombre: 1, acheteLe: contexte.jourDeJeu, prixUnitaire: prix }] };
+  }
+
+  function ceder(etat: EtatDeLaFlotte, ids: number[], nom: NomDeNouvelle, contexte: ContexteDePas): EtatDeLaFlotte {
+    for (const camion of etat.camions.filter((c) => ids.includes(c.id))) {
+      const montant = prixDOccasion(camion, contexte.jourDeJeu);
+      payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant, motif: { poste: 'vente_de_camion' } });
+      annoncer(contexte, { unite: null, nom, montant });
+    }
+    return { ...etat, camions: etat.camions.filter((c) => !ids.includes(c.id)) };
   }
 
   // D-0298 point 4 : chaque jour ouvré, chaque camion a vendu au moins un voyage.
@@ -196,7 +214,7 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
     nom: MODULE_DE_LA_FLOTTE,
     rythme: 'jour',
     etape: 'bots',
-    etatInitial: (): EtatDeLaFlotte => ({ camions: [], courses: [], aVendu: false, semaineRemplie: false }),
+    etatInitial: (): EtatDeLaFlotte => ({ dernierCamion: 0, camions: [], courses: [], aVendu: false, semaineRemplie: false }),
     // Le lundi, la semaine passée est jugée.
     agir(recu, contexte) {
       const etat = recu as EtatDeLaFlotte;
@@ -208,11 +226,15 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
     // Le contenu a été lu à la réception (lireCommandeDeCamion).
     appliquerCommande(recu, commande: CommandeDatee, contexte) {
       const demande = commande as unknown as CommandeDeCamion;
-      if (refus(demande, contexte.jourDeJeu, contexte.lire) === null) return acheter(recu as EtatDeLaFlotte, demande, contexte);
+      if (refus(demande, contexte.jourDeJeu, contexte.lire) === null) {
+        const etat = recu as EtatDeLaFlotte;
+        return demande.type === 'acheter_un_camion' ? acheter(etat, demande, contexte) : ceder(etat, [demande.camion], 'camion_revendu', contexte);
+      }
       annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });
       return recu;
     },
-    // Reçu du module « stocks », qui fait partir les camions.
-    executerOrdre: (recu, ordre: Ordre, contexte) => rouler(recu as EtatDeLaFlotte, ordre.courses as Course[], contexte),
+    // Reçus de la banque, et du module « stocks » qui fait partir les camions.
+    executerOrdre: (recu, ordre: Ordre, contexte) =>
+      ordre.type === 'saisir' ? ceder(recu as EtatDeLaFlotte, ordre.camions as number[], 'camion_saisi', contexte) : rouler(recu as EtatDeLaFlotte, ordre.courses as Course[], contexte),
   };
 }

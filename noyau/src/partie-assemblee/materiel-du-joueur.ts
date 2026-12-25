@@ -1,7 +1,8 @@
 // Ce que le joueur possède pour travailler en forêt : des équipes, leurs machines et leurs
 // salariés (D-0258). Prix, usure et charges de chaque mois.
 
-import { creerEntretien, dureesDepuis, entretienAvecLAge, valeurComptable, type CategorieEntretenue } from '../economie/actifs';
+import { creerEntretien, dureesDepuis, entretienAvecLAge, prixDOccasion, valeurComptable, type CategorieEntretenue } from '../economie/actifs';
+import { coutDUnLicenciement, indemniteDeLicenciement, type BaremeDeLicenciement } from '../economie/licenciement';
 import { creerCatalogue, type ActifDuCatalogue } from '../economie/catalogue';
 import { depuisEuros, type Centimes } from '../argent/argent';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
@@ -28,6 +29,8 @@ export interface EquipeDuJoueur {
 }
 
 export interface EtatDuMateriel {
+  // Numéro de la dernière équipe montée : un numéro ne sert qu'une fois.
+  derniereEquipe: number;
   equipes: EquipeDuJoueur[];
 }
 
@@ -52,6 +55,10 @@ export function creerMateriel(p: Parametres) {
   const plafondHausse = lireNombre(p, 'plafond_hausse_entretien');
   const salaireMensuel = depuisEuros(lireNombre(p, 'cout_salarial'));
 
+  const decoteOccasion = lireNombre(p, 'decote_occasion');
+  const bareme = lireValeur(p, 'indemnite_licenciement') as BaremeDeLicenciement;
+  const preavisMois = lireNombre(p, 'preavis_licenciement_mois');
+
   const categorieDe = (actif: Materiel) => (actif === 'cheval' || actif === 'equipement_bucheron' || actif === 'camion' ? actif : 'machine_chantier');
   const age = ({ acheteLe }: Bien, jour: number) => (jour - acheteLe) / JOURS_PAR_AN;
 
@@ -68,7 +75,17 @@ export function creerMateriel(p: Parametres) {
 
   const comptable = (bien: Bien, jour: number): Centimes => bien.nombre * valeurComptable(bien.prixUnitaire, durees[categorieDe(bien.actif)], age(bien, jour));
 
+  const occasion = (bien: Bien, jour: number): Centimes => prixDOccasion(comptable(bien, jour), decoteOccasion);
+  const coutDuDepart = (embauche: number, jour: number): Centimes => {
+    const anciennete = Math.floor(((jour - embauche) * MOIS_PAR_AN) / JOURS_PAR_AN);
+    return coutDUnLicenciement(salaireMensuel, indemniteDeLicenciement(salaireMensuel, anciennete, bareme), preavisMois);
+  };
+
   return {
+    // D-0326 P5 : ce qu'en donne l'acheteur d'occasion, et ce que coûte le départ des salariés.
+    prixDOccasion: occasion,
+    prixDesMachines: ({ materiel }: EquipeDuJoueur, jour: number): Centimes => materiel.reduce((s, bien) => s + occasion(bien, jour), 0),
+    coutDesLicenciements: ({ embauches }: EquipeDuJoueur, jour: number): Centimes => embauches.reduce((s, embauche) => s + coutDuDepart(embauche, jour), 0),
     salaireMensuel,
     machinesDe,
     comptable,

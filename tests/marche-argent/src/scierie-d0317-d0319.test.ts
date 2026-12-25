@@ -49,13 +49,25 @@ describe('Valeur comptable complète d’une scierie [D-0317 P5]', () => {
   });
 });
 
-describe('Prix demandé par un bot vendeur [D-0317 P5]', () => {
-  it('la valeur de rendement si elle est plus haute : moyenne 3 ans × 5', () => {
-    expect(Actifs.prixDemandePourUneScierie(euros(300_000), [euros(80_000), euros(100_000), euros(120_000)], 5)).toBe(euros(500_000));
+describe('Prix demandé par un bot vendeur [D-0317 P5, D-0326 P2]', () => {
+  const marges = [euros(80_000), euros(100_000), euros(120_000)];
+
+  it('à 3 années réelles, encore la valeur comptable [D-0326 P2]', () => {
+    expect(Actifs.prixDemandePourUneScierie(euros(300_000), marges, 3, 5, 3, 0.5)).toBe(euros(300_000));
   });
 
-  it('la valeur comptable sinon', () => {
-    expect(Actifs.prixDemandePourUneScierie(euros(600_000), [euros(80_000), euros(100_000), euros(120_000)], 5)).toBe(euros(600_000));
+  it('à 4 ans et demi, moitié valeur comptable, moitié valeur de rendement (moyenne 3 ans × 5) [D-0326 P2]', () => {
+    expect(Actifs.prixDemandePourUneScierie(euros(300_000), marges, 4.5, 5, 3, 0.5)).toBe(euros(400_000));
+  });
+
+  it('dès 6 ans, la valeur de rendement seule, même plus basse [D-0326 P2]', () => {
+    expect(Actifs.prixDemandePourUneScierie(euros(600_000), marges, 6, 5, 3, 0.5)).toBe(euros(500_000));
+    expect(Actifs.prixDemandePourUneScierie(euros(600_000), marges, 9, 5, 3, 0.5)).toBe(euros(500_000));
+  });
+
+  it('jamais sous le prix de l’acheteur d’occasion : valeur comptable × (1 − décote) [D-0326 précision]', () => {
+    const faibles = [euros(10_000), euros(20_000), euros(30_000)];
+    expect(Actifs.prixDemandePourUneScierie(euros(600_000), faibles, 6, 5, 3, 0.5)).toBe(euros(300_000));
   });
 });
 

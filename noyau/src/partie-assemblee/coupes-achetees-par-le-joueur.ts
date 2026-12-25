@@ -1,7 +1,7 @@
 // Module « offres_du_joueur » : le joueur fait lui-même une offre sur une coupe en vente (V7).
 //
 // D-0142, D-0143 : à la séance, son offre part sous pli et la plus haute l'emporte ; de gré à gré,
-// le vendeur répond le jour même. Le bois va à sa scierie, comme celui qu'elle achète seule.
+// le vendeur répond le jour même. Le bois va à sa scierie ; sans scierie, il attend au bord de la route.
 
 import type { Centimes } from '../argent/argent';
 import { peutRelancer } from '../bots/gre-a-gre';
@@ -23,7 +23,7 @@ export interface CommandeDeCoupe {
   prix: Centimes;
 }
 
-export type RefusDeCoupe = 'coupe_plus_a_vendre' | 'pas_de_scierie' | 'scierie_saisie' | 'bois_inadapte' | 'vendeur_a_relancer' | 'tresorerie_insuffisante';
+export type RefusDeCoupe = 'coupe_plus_a_vendre' | 'scierie_saisie' | 'bois_inadapte' | 'vendeur_a_relancer' | 'tresorerie_insuffisante';
 
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 
@@ -43,7 +43,8 @@ export function creerVerificationDesCoupes(monde: () => Monde, p: Parametres) {
   // Pourquoi il ne peut faire aucune offre sur ce lot, quel que soit le prix.
   function empechement(lot: LotSurPied, lire: LireModule): RefusDeCoupe | null {
     const scierie = scierieDuJoueur(lire, monde());
-    if (scierie === null) return 'pas_de_scierie';
+    // D-0326 P4 : sans scierie, il revend le bois au bord de la route.
+    if (scierie === null) return null;
     if (estSaisie(lire, scierie.id)) return 'scierie_saisie';
     return peutScier(scierie, lot, monde()) ? null : 'bois_inadapte';
   }

@@ -13,8 +13,9 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
 import { estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
-import { aAccesAuSurMesure, estSonAnniversaire, exploitantDe, scieriesOuvertes, type AnneeDeScierie, type MoisDeSciage } from './exploitants';
+import { aAccesAuSurMesure, estSonAnniversaire, exploitantDe, scieriesOuvertes, MODULE_DU_PARC, type AnneeDeScierie, type EtatDuParc, type MoisDeSciage } from './exploitants';
 import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
+import { creerCalculDeLImpot } from './impots-de-la-partie';
 import type { Monde, Scierie } from './monde';
 import { EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -130,6 +131,7 @@ function noter({ mois }: EtatDesScieries['duJoueur'], { connexesM3, ...bilan }: 
 export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const marche = creerMarcheDesSciages(monde, p);
   const valeurs = creerValeurDesScieries(p);
+  const impot = creerCalculDeLImpot(p);
   const anneesDeJugement = lireNombre(p, 'annees_jugement_fin_de_vie');
   const hausseMax = lireNombre(p, 'hausse_cadence_max');
   const primes = lireTable(p, 'prime_sur_mesure') as unknown as PrimesSurMesure;
@@ -191,7 +193,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     // D-0288 P7 : les acheteurs d'industrie prennent aussi les connexes.
     payerPlusTard(contexte, delai, { de: monde().industriels[scierie.rang % monde().industriels.length], vers: exploitant, montant: Math.round(connexes), motif: { poste: 'vente_de_connexes' } });
     const contributions = appliquerTaux(Math.round(recette + connexes), monde().tauxCvo.scierie);
-    payerPlusTard(contexte, delai, { de: exploitant, vers: EXTERIEUR, montant: contributions, motif: { poste: 'contributions' } });
+    payerPlusTard(contexte, delai, { de: exploitant, vers: EXTERIEUR, montant: contributions, motif: { poste: 'cvo_de_la_scierie' } });
     const annee = { marge: Math.round(recette + connexes - bois) - transformation - contributions, chiffreDAffaires: Math.round(recette + connexes), sciagesM3: sciagesM3Total };
     return { scie: voulu - reste, venuDehors, annee, auPrix, auDepart, produitCeMois, exportes, bilan };
   }
@@ -214,12 +216,29 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const deLAnnee = { ...etat.deLAnnee };
       for (const scierie of finissent) {
         // Un anniversaire avant la fin de la première année ne ferme qu'un morceau d'année.
-        if (demain >= JOURS_PAR_AN) annees[scierie.rang] = [...(annees[scierie.rang] ?? []), anneeFinie(scierie, deLAnnee[scierie.rang] ?? RIEN_SCIE, contexte)].slice(-anneesDeJugement);
+        if (demain >= JOURS_PAR_AN) {
+          const finie = anneeFinie(scierie, deLAnnee[scierie.rang] ?? RIEN_SCIE, contexte);
+          annees[scierie.rang] = [...(annees[scierie.rang] ?? []), finie].slice(-anneesDeJugement);
+          payerLImpot(scierie, finie, contexte);
+        }
         deLAnnee[scierie.rang] = RIEN_SCIE;
       }
       return { ...etat, annees, deLAnnee };
     },
   };
+
+  // D-0293 P9. Le bois d'une année ne compte qu'une fois scié : la variation des stocks est déjà
+  // dans la marge. Le joueur, lui, déclare tout ensemble (impots-de-la-partie.ts).
+  function payerLImpot(scierie: Scierie, { marge }: AnneeDeScierie, contexte: ContexteDePas): void {
+    const { jourDeJeu: jour, lire } = contexte;
+    if (exploitantDe(lire, monde(), scierie) !== scierie.id) return;
+    const { rachat, enServiceLe } = lire<EtatDuParc>(MODULE_DU_PARC).lignes[scierie.rang];
+    const debut = Math.max(jour - JOURS_PAR_AN, enServiceLe);
+    const amortissements = valeurs.comptable(scierie, debut, lire) - valeurs.comptable(scierie, jour, lire);
+    // Les intérêts d'une ligne rachetée à crédit, à parts égales sur la durée du prêt.
+    const interets = rachat === null || jour >= rachat.jusquAu ? 0 : rachat.mensualite * MOIS_PAR_AN - Math.round(valeurs.prixDesLignesNeuves(scierie) / valeurs.dureeDAmortissement);
+    payer(contexte, { de: scierie.id, vers: EXTERIEUR, montant: impot(marge - amortissements - interets) });
+  }
 
   function anneeFinie(scierie: Scierie, { marge, chiffreDAffaires, sciagesM3 }: AnneeEnCours, { jourDeJeu, lire }: ContexteDePas): AnneeDeScierie {
     return { avantChargesFixes: marge, marge: marge - valeurs.chargesFixesDuMois(scierie, jourDeJeu, lire) * MOIS_PAR_AN, chiffreDAffaires, sciagesM3 };

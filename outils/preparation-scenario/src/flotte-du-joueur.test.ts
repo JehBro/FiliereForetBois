@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
-import { lireCommandeDeCamion, type CommandeDeCamion, type Course, type EtatDeLaFlotte } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
+import { lireCommandeDeCamion, type AchatDeCamion, type Course, type EtatDeLaFlotte } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { jourDeLaSemaine } from '../../../noyau/src/temps/calendrier';
@@ -27,7 +27,7 @@ const enCaisse = (etat: EtatPartie, montant: number): EtatPartie => {
   const rang = partie.monde().rangsDesComptes.get('joueur')!;
   return { ...etat, modules: { ...etat.modules, economie: { ...economie, fluxExterieurs: economie.fluxExterieurs + montant - economie.soldes[rang], soldes: economie.soldes.map((x, r) => (r === rang ? montant : x)) } } };
 };
-const acheter = (etat: EtatPartie, pret: CommandeDeCamion['pret'] = null) => demander(etat, 'flotte_du_joueur', { type: 'acheter_un_camion', pret });
+const acheter = (etat: EtatPartie, pret: AchatDeCamion['pret'] = null) => demander(etat, 'flotte_du_joueur', { type: 'acheter_un_camion', pret });
 const offrir = (etat: EtatPartie, partOffertePourCent: number, serviceSiManque: 'oui' | 'non' = 'oui') =>
   demander(etat, 'consignes', { type: 'regler_consigne', consigne: { code: 'C5', active: true, parametres: { partOffertePourCent, serviceSiManque } } });
 const pourMoi = (c: Course) => c.client === 'joueur';
@@ -64,6 +64,18 @@ describe('acheter un camion (U-0027, D-0261)', () => {
     expect(caisse(plusTard)).toBe(caisse(depart) - neuf.entretienMensuelCentimes);
     expect(neuf.entretienMensuelCentimes).toBe(Math.round((22_000_000 * 0.1) / 12));
     expect(partie.vueDeLaFlotte(plusTard).camions[0].valeurComptableCentimes).toBeLessThan(neuf.valeurComptableCentimes);
+  });
+
+  it('revendu, il part à la moitié de sa valeur comptable (D-0326 P5)', () => {
+    const depart = acheter(acheter(enCaisse(arrivee, RICHE)));
+    const [premier] = partie.vueDeLaFlotte(depart).camions;
+    const vendu = demander(depart, 'flotte_du_joueur', { type: 'revendre_un_camion', camion: premier.id });
+    expect(Math.abs(caisse(vendu) - caisse(depart) - premier.reventeCentimes)).toBeLessThan(10_000);
+    expect(Math.abs(premier.reventeCentimes - premier.valeurComptableCentimes / 2)).toBeLessThanOrEqual(1);
+    expect(partie.vueDeLaFlotte(vendu).camions.map((c) => c.id)).toEqual([2]);
+    expect(partie.vueDeLaFlotte(acheter(vendu)).camions.map((c) => c.id)).toEqual([2, 3]);
+    expect(partie.refusDeCamion(vendu, { type: 'revendre_un_camion', camion: premier.id })).toBe('camion_inconnu');
+    rienNeSePerd(vendu);
   });
 
   it('une demande illisible est refusée', () => {

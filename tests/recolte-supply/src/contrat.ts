@@ -408,6 +408,8 @@ export interface ModuleTransport {
    * + `duree_chargement_dechargement_h` (1,5)), arrondi à l'entier inférieur, au moins 1.
    */
   voyagesParJour(distanceAllerKm: number): number;
+  /** D-0326 P6 : un voyage se réserve au plus `reservation_voyage_max_semaines` (4) semaines à l'avance. */
+  peutReserverUnVoyage(joursAvantLeVoyage: number, maxSemaines: number): boolean;
 }
 
 // ---------------------------------------------------------------- consignes (D-0037, D-0122)
@@ -568,7 +570,7 @@ export interface ModuleRecolte {
   // D-0288 P7, P9
   /** P7 : bois d'industrie et d'énergie sous 20 cm (résineux) ou 30 cm (feuillus), taillis et essences non sciées ; sinon sciage. */
   destinationDuBois(diametreCm: number, groupe: 'resineux' | 'feuillus', taillis: boolean, essenceSciee: boolean): 'sciage' | 'industrie_energie';
-  /** P7 : prix du bois d'industrie bord de route, € par tonne (41,7). */
+  /** P7 : prix du bois d'industrie bord de route, € par tonne (48,7). */
   prixBoisIndustrieParTonne(): number;
   /**
    * P9 corrigé par D-0301 : au-delà de 30 % de pente, exploitation mécanisée depuis une piste ou une route proche ;
@@ -581,6 +583,14 @@ export interface ModuleRecolte {
   chargesAnnexesETF(prixDuChantier: number): number;
   /** D-0293 P8 : la période humide est faite des jours du ralentissement d'hiver. */
   estEnPeriodeHumide(enRalentissementDHiver: boolean): boolean;
+  /**
+   * D-0326 P4 : un exploitant sans scierie vend son bois abattu au bord de la route, en lots par essence et qualité (D-0289),
+   * de gré à gré au prix du jour. Rend les lots (volumes additionnés) et les acheteurs à qui il peut les proposer.
+   */
+  lotsBordDeRouteDeLExploitant(billons: { essence: string; qualite: string; volumeM3: number }[]): {
+    lots: { essence: string; qualite: string; volumeM3: number }[];
+    acheteurs: ('scieries_bots' | 'acheteurs_industrie')[];
+  };
 }
 
 export type TypeDEquipe = 'mecanisee' | 'manuelle' | 'cable' | 'cheval';

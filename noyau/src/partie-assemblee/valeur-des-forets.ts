@@ -9,7 +9,7 @@ import type { VolumeParHa } from '../foret/grandeurs';
 import type { UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { categorieDeForet } from './classe-de-foret';
-import { composer, coutDeRenouvellement, estimer } from './coupes';
+import { composer, coutDeRenouvellement, estimer, type Composant } from './coupes';
 import type { Monde } from './monde';
 import { dansLaFenetre } from '../economie/valeur';
 import type { Annonce, VenteDeForet } from './proprietes';
@@ -42,9 +42,13 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
 
   // D-0303 P2 : chaque produit à son prix, celui du sciage pour ce que D-0288 P7 destine au sciage.
   function valeurDuBois(unite: UniteForestiere, rang: number, indices: Record<string, Centimes>, volumes: VolumeParHa[] = unite.peuplement.volumeParClasse): Centimes {
+    return valeurDesComposants(composer(volumes, unite, monde()), rang, indices);
+  }
+
+  function valeurDesComposants(composants: Composant[], rang: number, indices: Record<string, Centimes>): Centimes {
     const { terrain, desserte } = monde().unites[rang];
     const exploitationM3 = Math.round(monde().recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte) * CENTIMES_PAR_EURO);
-    return estimer({ composants: composer(volumes, unite, monde()), exploitationM3 }, indices, monde());
+    return estimer({ composants, exploitationM3 }, indices, monde());
   }
 
   const dureeMoyenneJours = lireNombre(p, 'duree_moyenne_valorisation_ans') * JOURS_PAR_AN;
@@ -64,6 +68,7 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
 
   return {
     valeurDuBois,
+    valeurDesComposants,
     dureeMoyenneJours,
 
     categorie: (unite: UniteForestiere, rang: number): string => categorieDeForet(unite, monde().unites[rang].classe, p),

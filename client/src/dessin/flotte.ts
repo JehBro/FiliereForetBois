@@ -23,21 +23,36 @@ export interface AccesALaFlotte {
 export function ouvrirLaFlotte(acces: AccesALaFlotte): Promise<void> {
   return ouvrirEcran('Flotte', 'Chargement de vos camions…', 'Vos camions n’ont pas pu être chargés.', acces.lire, (lue) =>
     onglets('Flotte', 'flotte', [
-      { nom: 'Mes camions', contenu: () => mesCamions(lue) },
+      { nom: 'Mes camions', contenu: () => mesCamions(lue, acces.commander) },
       { nom: 'Vendre des voyages', contenu: () => vendre(lue, acces.commander) },
       { nom: 'Bilan des voyages', contenu: () => bilan(lue) },
       { nom: 'Acheter un camion', contenu: () => [acheter(lue, acces.commander)] },
     ], { rang: lue.camions.length === 0 ? 3 : 0 }));
 }
 
-function mesCamions({ jour, camions, semaines }: Flotte): HTMLElement[] {
+function mesCamions({ jour, camions, semaines, demandeEnAttente }: Flotte, commander: AccesALaFlotte['commander']): HTMLElement[] {
   if (camions.length === 0) return [element('p', {}, AUCUN_CAMION)];
   const calendrier = (semaine: Flotte['semaines'][number], enCours: boolean) => element('section', {},
     element('h2', {}, titreDeLaSemaine(semaine, enCours)),
     table(['', ...joursDeLaSemaine(semaine)], camions.map(({ id }) => [nomDuCamion(id), ...semaine.jours.map((j) => caseDuCalendrier(j, id))]), 8));
   const [passee, enCours] = semaines;
+  const reponse = element('p', { class: 'message', role: 'status' });
+  // D-0326 P5 : l'acheteur d'occasion.
+  const revendre = (camion: number) => {
+    if (demandeEnAttente) return '';
+    const b = element('button', { class: 'bouton-retour', type: 'button' }, 'Revendre');
+    b.addEventListener('click', () => {
+      b.disabled = true;
+      void commander({ type: 'revendre_un_camion', camion }).then((refus) => {
+        reponse.textContent = refus ?? EN_ATTENTE;
+        b.disabled = refus === null;
+      });
+    });
+    return b;
+  };
   return [
-    table(['Camion', 'Âge', 'Prix d’achat', 'Valeur comptable', 'Entretien'], camions.map((c) => ligneDuCamion(c, jour)), 2),
+    table(['Camion', 'Âge', 'Prix d’achat', 'Valeur comptable', 'Entretien', 'Prix d’occasion', ''], camions.map((c) => [...ligneDuCamion(c, jour), revendre(c.id)]), 2),
+    reponse,
     calendrier(enCours, true),
     calendrier(passee, false),
   ];

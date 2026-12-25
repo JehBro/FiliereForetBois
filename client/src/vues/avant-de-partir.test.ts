@@ -8,7 +8,7 @@ import { phraseDeLAbsence, phraseDuTemps, vitesseEnClair, vitessesProposees } fr
 
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 const JOUR = { annee: 2, mois: 3, jourDuMois: 4 };
-const AVANT: AvantDePartir = { vitesses: { connecte: 1, absence: 1, minimumAbsence: 0, maximum: 10 }, bois: [], joursDeSciage: null };
+const AVANT: AvantDePartir = { vitesses: { connecte: 1, absence: 1, minimumAbsence: 0, maximum: 10 }, bois: [], parcellesAvecDuBoisAuSol: [], joursDeSciage: null };
 const FINANCES = { aVenir: [], disponibleCentimes: 100_000, emprunts: { impayeCentimes: 0, saisieLe: null } } as unknown as Finances;
 const parDefaut = consignesParDefaut({ version: 'essai', valeurs: { stock_hiver_defaut_semaines: 4, mois_debut_stock_hiver: 11 } });
 const joueur = (metiers: ConsignesDuJoueur['metiers']) => ({ consignes: parDefaut, parDefaut, metiers }) as unknown as ConsignesDuJoueur;
@@ -38,6 +38,12 @@ describe('avant de partir (V11)', () => {
     expect(bord.texte).toContain('dans 12 jours');
     expect(parc.texte).toContain('ont déjà perdu');
     expect(rupture.texte).toContain('pendant 1 jour de travail');
+  });
+
+  it('des arbres au sol non vendus sont signalés', () => {
+    const [risque] = risquesDeLAbsence({ ...AVANT, parcellesAvecDuBoisAuSol: [41] }, FINANCES);
+    expect(risque.titre).toMatch(/^Arbres au sol, /);
+    expect(risque.texte).toContain('Vendez-les');
   });
 
   it('les consignes montrées sont celles de ses métiers ; sans actif, ses protections', () => {

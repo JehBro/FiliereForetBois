@@ -8,7 +8,7 @@ import { nombreDeLots } from '../marche/lots-d-une-coupe';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { volumeAnnonce } from '../recolte/estimation';
-import { composer, partEgale, volumeTotal, type Coupe } from './coupes';
+import { boisDeLaCoupe, composer, composerLesChablis, partEgale, volumeTotal, type Coupe } from './coupes';
 import type { LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { tirage, uniformePour } from './ordres';
@@ -32,10 +32,10 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
     const { repartDeZero } = coupe;
     // Une coupe finale emporte tout ce qui est encore debout ; une éclaircie, seulement sa part.
     const prelevement = repartDeZero ? coupe.prelevement : coupe.prelevement.map((v) => Math.round(v * partRestante));
-    const volumeM3 = versM3(volumeTotal(composer(prelevement, unite, monde())));
+    const volumeM3 = versM3(volumeTotal(boisDeLaCoupe({ ...coupe, prelevement }, unite, monde())));
     const nombre = nombreDeLots(volumeM3, lireNombre(p, 'volume_max_lot_m3'));
     const parLot = partEgale(prelevement, nombre);
-    const composants = composer(parLot, unite, monde());
+    const composants = coupe.chablis ? composerLesChablis(unite, monde(), 1 / nombre) : composer(parLot, unite, monde());
     if (composants.length === 0) return 0;
     const erreur = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
     const annonce = Math.max(1, volumeAnnonce(volumeTotal(composants), erreur, tirage(contexte)));
@@ -46,6 +46,7 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
       partDeLaCoupe: partRestante / nombre,
       prelevement: parLot,
       repartDeZero,
+      ...(coupe.chablis ? { chablis: true } : {}),
       composants,
       volumeAnnonce: annonce,
       exploitationM3: Math.round(coutM3 * 100), // constante : centimes dans un euro

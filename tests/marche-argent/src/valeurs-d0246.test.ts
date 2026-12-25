@@ -24,14 +24,15 @@ describe('relance, saisie et taux [D-0246 P8]', () => {
     expect(Economie.parametresDeRelance(euros(200_000))).toEqual({ seuilRelanceCentimes: euros(20_000), nbRelancesMax: 3, montantCentimes: euros(100_000) });
   });
 
-  it('on saisit les stocks, puis les camions, puis les lignes, puis les forêts', () => {
+  it('on saisit les stocks, puis les camions, puis les machines, puis les lignes, puis les forêts [D-0326 P5]', () => {
     const actifs = [
       { id: 1, categorie: 'foret' as const },
       { id: 2, categorie: 'camion' as const },
       { id: 3, categorie: 'stock' as const },
       { id: 4, categorie: 'ligne_scierie' as const },
+      { id: 5, categorie: 'machines' as const },
     ];
-    expect(Economie.ordreDeSaisie(actifs)).toEqual([3, 2, 4, 1]);
+    expect(Economie.ordreDeSaisie(actifs)).toEqual([3, 2, 5, 4, 1]);
   });
 
   it('le taux bouge de 0,25 point par an', () => {

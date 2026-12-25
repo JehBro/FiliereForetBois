@@ -2,17 +2,18 @@
 
 import type { Centimes } from '../argent/argent';
 import { a1AccepteLaSollicitation } from '../bots/coupes';
-import { limiteProprietaire, urgenceTresorerie } from '../bots/limites';
+import { limiteProprietaire, urgenceBesoinDArgent, urgenceProprietaire, urgenceTresorerie } from '../bots/limites';
 import { espoir, repondre, type Position, type Reponse } from '../bots/moule';
 import { versM3 } from '../foret/grandeurs';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
+import type { EtatDesBots } from './bots';
 import { estimer, volumeTotal } from './coupes';
 import { prixDemande, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { caractere, tresorerie } from './ordres';
 
-export type VueDUnVendeur = Pick<ContexteDePas, 'lire' | 'graine'>;
+export type VueDUnVendeur = Pick<ContexteDePas, 'lire' | 'graine' | 'jourDeJeu'>;
 
 export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   const nombre = (nom: string) => lireNombre(p, nom);
@@ -20,12 +21,19 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   const estimationM3 = (lot: LotSurPied, indices: Record<string, Centimes>) => estimer(lot, indices, monde()) / versM3(volumeTotal(lot.composants));
 
   // D-0184 (B15) : un propriétaire dont la trésorerie passe sous le seuil d'alerte est
-  // pressé de vendre. Rien d'autre ne le presse encore : aucun aléa personnel n'est chiffré
-  // (k_besoin vaut 0, D-0285) et le bois sur pied ne se dégrade pas.
-  function urgence(lot: LotSurPied, lire: VueDUnVendeur['lire']): number {
+  // pressé de vendre ; des arbres au sol ou morts, qui se dégradent, le pressent au maximum.
+  function urgence(lot: LotSurPied, { lire, jourDeJeu }: VueDUnVendeur): number {
     const seuil = monde().chargesMensuelles[lot.vendeur] * nombre('plancher_tresorerie_bot_mois');
-    return seuil > 0 ? urgenceTresorerie(tresorerie({ lire }, monde(), lot.vendeur), seuil) : 0;
+    const besoins = [seuil > 0 ? urgenceTresorerie(tresorerie({ lire }, monde(), lot.vendeur), seuil) : 0];
+    // D-0293 P6 : un besoin personnel, jusqu'à sa prochaine vente.
+    const debut = lire<EtatDesBots>('bots').besoinsDArgent[lot.vendeur];
+    if (debut !== undefined) besoins.push(urgenceBesoinDArgent(jourDeJeu, debut, prochaineVente(lot.vendeur, debut, lire)));
+    const besoinArgent = Math.max(...besoins);
+    return urgenceProprietaire({ besoinArgent, boisMenace: lot.chablis === true, degradation: 0 });
   }
+
+  const prochaineVente = (vendeur: string, depuis: number, lire: VueDUnVendeur['lire']): number =>
+    lire<EtatDuMarche>('marche').ventes.reduce((premiere, v) => (v.vendeur === vendeur && v.jour >= depuis ? Math.min(premiere, v.jour) : premiere), Infinity);
 
   // Le joueur a fixé son prix d'avance : il n'en bouge pas.
   function positionDuJoueur(lot: LotSurPied): Position {
@@ -34,10 +42,11 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   }
 
   // Prix au m³ de bois annoncé.
-  function position(lot: LotSurPied, { lire, graine }: VueDUnVendeur): Position {
+  function position(lot: LotSurPied, vue: VueDUnVendeur): Position {
+    const { lire, graine } = vue;
     if (lot.prixMinimum !== undefined) return positionDuJoueur(lot);
     const estimation = Math.round(estimationM3(lot, lire<EtatDuMarche>('marche').indices));
-    const presse = urgence(lot, lire);
+    const presse = urgence(lot, vue);
     const demande = prixDemande(estimation, lot.seancesPassees, p);
     return {
       espoir: espoir('vendeur', demande, demande, nombre('ecart_espoir')),
@@ -57,5 +66,8 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
     return a1AccepteLaSollicitation(offreM3, vendeur.limite, nombre('prime_sollicitation_A1')) ? { action: 'accepte' } : { action: 'refuse' };
   }
 
-  return { estimationM3, position, neMarchandePas, reponse };
+  const besoinsSansVente = (besoins: Record<string, number>, lire: VueDUnVendeur['lire']): Record<string, number> =>
+    Object.fromEntries(Object.entries(besoins).filter(([vendeur, debut]) => prochaineVente(vendeur, debut, lire) === Infinity));
+
+  return { besoinsSansVente, estimationM3, position, neMarchandePas, reponse };
 }

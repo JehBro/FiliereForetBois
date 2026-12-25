@@ -21,7 +21,7 @@ export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: numb
   const bassin = genererBassin(generateur, 1);
   const etats = lire('etats-ign.json');
   const departs = etatsDeDepart(bassin, etats, p.valeurs.courbe_sur_pied as Record<string, CourbeParAge>, region);
-  const pourLaPartie: BassinDeLaPartie = { paquet: paquetDuBassin(bassin, departs), region, qualites: etats.qualiteParEssence };
+  const pourLaPartie: BassinDeLaPartie = { paquet: paquetDuBassin(bassin, departs), region, qualites: etats.qualiteParEssence, hauteurs: etats.hauteurMedianeM };
   return { bassin, departs, pourLaPartie };
 }
 

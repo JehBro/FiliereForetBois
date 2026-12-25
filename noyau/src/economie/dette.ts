@@ -98,12 +98,13 @@ export function jourDePaiement(jourDeVente: number, typeDeVente: string, delaisJ
 
 // ------------------------------------------------------------ valeurs de D-0246 P8
 
-export type CategorieSaisissable = 'stock' | 'camion' | 'ligne_scierie' | 'foret';
+export type CategorieSaisissable = 'stock' | 'camion' | 'machines' | 'ligne_scierie' | 'foret';
 
 // Le fichier écrit « stocks » ce que le jeu appelle « stock ».
 const CATEGORIE_DU_FICHIER: Record<string, CategorieSaisissable> = {
   stocks: 'stock',
   camion: 'camion',
+  machines: 'machines',
   ligne_scierie: 'ligne_scierie',
   foret: 'foret',
 };

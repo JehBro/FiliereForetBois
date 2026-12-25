@@ -168,6 +168,16 @@ for (const p of retenues) {
   p.indice = rapports.length === 0 ? null : mediane(rapports);
 }
 
+// Hauteur médiane en mètres, repère que l'indice de fertilité multiplie : par dizaine d'années
+// d'âge total en régulier, par tranche de capital en irrégulier. Sert à la tempête (D-0230 T3).
+const hauteursParTranche = {};
+for (const p of retenues) {
+  const tranche = p.irregulier ? p.tranche : Math.floor(p.age / PAS_DE_REPERE_ANS) * PAS_DE_REPERE_ANS;
+  for (const { hauteur } of p.dates) ((hauteursParTranche[p.loi] ??= {})[tranche] ??= []).push(hauteur);
+}
+const hauteurMedianeM = Object.fromEntries(Object.entries(hauteursParTranche).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([loi, tranches]) =>
+  [loi, Object.entries(tranches).filter(([, h]) => h.length >= ARBRES_MIN_PAR_REPERE).map(([debut, h]) => [Number(debut), Number(mediane(h).toFixed(1))])]));
+
 // 4. Les lois. `parRegion` prend la région si elle a assez de placettes, sinon toute la France.
 const regions = Object.keys(DEPARTEMENTS);
 const lesLois = [...new Set(retenues.map((p) => p.loi))].sort();
@@ -328,5 +338,6 @@ writeFileSync(sortie, `${JSON.stringify({
     const total = q.reduce((s, x) => s + x, 0);
     return [e, Object.fromEntries(['Q1', 'Q2', 'Q3', 'rebut'].map((c, k) => [c, Number((q[k] / total).toFixed(4))]))];
   })),
+  hauteurMedianeM,
   regions: sortieRegions,
 })}\n`);

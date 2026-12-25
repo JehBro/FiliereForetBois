@@ -20,6 +20,7 @@ import { coutDuTrajet, type Monde } from './monde';
 import { MODULE_DES_OFFRES, type EtatDesOffresDeCoupe } from './offres-de-coupe';
 import type { EtatDesScieries } from './sciage';
 import { creerVendeursDeCoupes } from './vendeurs-de-coupes';
+import { creerVentesAuBordDeLaRoute, type BoisAuBordDeLaRoute } from './ventes-au-bord-de-la-route';
 
 export interface CoupeEnVente<Date = number> {
   lot: number;
@@ -29,6 +30,8 @@ export interface CoupeEnVente<Date = number> {
   volumeM3: number;
   bois: { essence: string; aScierM3: number; industrieM3: number }[];
   foretPublique: boolean;
+  // Arbres déjà morts, par une tempête ou des scolytes : le jour des plus anciens. null : arbres vivants.
+  mortsLe: Date | null;
   // Ce qu'il faudra payer pour la couper et l'amener au bord de la route, puis à la scierie du joueur.
   exploitationM3Centimes: Centimes;
   transportM3Centimes: Centimes | null;
@@ -54,6 +57,8 @@ export interface VueDuMarche<Date = number> {
   seances: { jour: Date; grande: boolean; lots: number }[];
   joursDePublication: number;
   coupes: CoupeEnVente<Date>[];
+  // Son bois coupé, par essence et qualité, s'il n'a pas de scierie (D-0326 P4) ; null sinon.
+  monBois: BoisAuBordDeLaRoute[] | null;
   derniereSeance: { jour: Date; lots: LotJuge[] } | null;
 }
 
@@ -75,6 +80,7 @@ const enEurosPleins = (centimes: number): Centimes => Math.ceil(centimes / CENTI
 export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
   const verification = creerVerificationDesCoupes(monde, p);
   const vendeurs = creerVendeursDeCoupes(monde, p);
+  const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde);
   const delaiDeRelance = lireNombre(p, 'delai_relance_jours');
   const departSurPied = Object.fromEntries(Object.entries(lireTable(p, 'prix_reference_sur_pied')).map(([produit, euros]) => [produit, Math.round(euros * CENTIMES_PAR_EURO)]));
 
@@ -125,12 +131,13 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
         volumeM3: m3,
         bois: boisAnnonce(lot),
         foretPublique: estPublic(lot, monde()),
+        mortsLe: lot.chablis ? Math.min(...lot.composants.map((c) => c.mortLe!)) : null,
         exploitationM3Centimes: lot.exploitationM3,
         transportM3Centimes: distanceM === null ? null : transportM3(lot, distanceM),
         distanceKm: distanceM === null ? null : distanceM / METRES_PAR_KM,
         valeurAuCoursCentimes: Math.round((estimer(lot, marche.indices, monde()) * lot.volumeAnnonce) / volumeTotal(lot.composants)),
         seanceLe: lot.enGreAGre ? null : seanceDe(lot),
-        prixDemandeCentimes: sansPrix ? null : enEurosPleins(vendeurs.position(lot, { lire, graine: etat.graine }).espoir * m3),
+        prixDemandeCentimes: sansPrix ? null : enEurosPleins(vendeurs.position(lot, { lire, graine: etat.graine, jourDeJeu: jour }).espoir * m3),
         offreCentimes: offres.find((o) => o.lot === lot.id)?.prix ?? null,
         negociation: negociation === undefined ? null : {
           jour: negociation.jour,
@@ -152,6 +159,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       seances: seances.map((j) => ({ jour: j, grande: estGrande(j), lots: coupes.filter((c) => c.seanceLe === j).length })),
       joursDePublication: ventes.joursDePublication,
       coupes,
+      monBois: scierie === null ? auBordDeLaRoute.aVendre(lire) : null,
       derniereSeance: marche.derniereSeance && {
         jour: marche.derniereSeance.jour,
         lots: marche.derniereSeance.lots.map((l) => ({ unite: l.unite, essence: l.essence, volumeM3: versM3(l.volumeAnnonce), prixCentimes: l.prix, offres: l.offres, gagne: l.acheteur === monde().joueur, offreDuJoueurCentimes: l.offreDuJoueur })),
