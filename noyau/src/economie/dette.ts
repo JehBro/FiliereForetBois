@@ -35,6 +35,12 @@ export function emprunter(detteCentimes: number, montantCentimes: number, valeur
   return nouvelleDette;
 }
 
+// D-0331 P8 : la vente d'un bien gagé rembourse d'abord le prêt ; ce qu'elle ne couvre pas reste dû.
+export function reventeDUnCamionGage(prixDeVente: Centimes, resteDuPret: Centimes): { remboursementDuPret: Centimes; auVendeur: Centimes; pretEncoreDu: Centimes } {
+  const remboursementDuPret = Math.min(prixDeVente, resteDuPret);
+  return { remboursementDuPret, auVendeur: prixDeVente - remboursementDuPret, pretEncoreDu: resteDuPret - remboursementDuPret };
+}
+
 // D-0256 : l'emprunt qui sert à acheter un actif est gagé sur lui : le plafond compte
 // l'actif acheté en plus de ceux déjà détenus.
 export function emprunterPourAcheter(

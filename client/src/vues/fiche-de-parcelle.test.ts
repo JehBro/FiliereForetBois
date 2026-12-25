@@ -17,7 +17,7 @@ const EXPERTISE: VueDExpertise = {
 };
 const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
-  proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, prixDUneExpertiseCentimes: 60_000,
+  proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
   demandeEnAttente: null, saisie: false,
 };
@@ -88,7 +88,7 @@ describe('la fiche d\'une parcelle', () => {
   it('chaque refus du serveur a sa phrase', () => {
     const codes: Record<Exclude<RefusDeForet, 'parcelle_inconnue'>, true> = {
       tresorerie_insuffisante: true, expertise_en_cours: true, pas_a_vendre: true, achat_en_cours: true, vendeur_a_relancer: true, pas_a_vous: true,
-      chantier_en_cours: true, deja_en_vente: true, inexploitable: true, rien_a_couper: true, pas_en_vente: true,
+      chantier_en_cours: true, deja_en_vente: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_en_vente: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
     };
     for (const code of [...Object.keys(codes), 'demande_en_attente']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);

@@ -8,6 +8,11 @@ export function montantExact(centimes: number): string {
   return `${enTexte(arrondi(centimes))} €`;
 }
 
+// Un petit prix au mètre cube : les centimes ne s'écrivent que s'il y en a.
+export function prixUnitaire(centimes: number): string {
+  return `${(centimes / 100).toLocaleString('fr-FR', { minimumFractionDigits: centimes % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })} €`;
+}
+
 // Un gain ou une perte : le signe est toujours écrit.
 export function ecart(centimes: number): string {
   const euros = arrondi(centimes);

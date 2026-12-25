@@ -22,8 +22,8 @@ import type { EtatDuMarche } from './marche-du-bois';
 import { resumerLesVieillesAnnees } from './journal-du-joueur';
 import { creerMiseEnVente } from './mise-en-vente';
 import type { Monde } from './monde';
-import { caractere, erreurDEstimation, EXTERIEUR, payer, tresorerie, uniformePour } from './ordres';
-import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
+import { caractere, erreurDEstimation, EXTERIEUR, payer, payerPlusTard, tresorerie, uniformePour } from './ordres';
+import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type DegagementADecider, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -275,6 +275,14 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance, prixMinimum }, contexte);
         return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
+      case 'decider_du_degagement': {
+        const { cout, jusquAu } = etat.degagements.find((d) => d.unite === unite)!;
+        const suivant = { ...etat, degagements: etat.degagements.filter((d) => d.unite !== unite) };
+        if (!commande.accepte) return suivant;
+        contexte.ordonner('croissance', { type: 'degager', unite });
+        payerPlusTard(contexte, jusquAu - jour, { de: joueur, vers: EXTERIEUR, montant: cout, motif: { poste: 'degagement', unite } });
+        return noter(suivant, { jour, unite, nom: 'degagement_commande', montant: cout });
+      }
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -292,11 +300,13 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
-      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises(connu, contexte), contexte), contexte), contexte);
+      // Sans réponse le jour où la plantation se paie, ou après la vente de la forêt : personne ne dégage.
+      const ouverts = connu.degagements.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
+      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts }, contexte), contexte), contexte), contexte);
       if (!estPremierJourDuMois(jourDeJeu)) return signe;
       const suivant = vendreAuxBots(retirerLesAnciennes(signe, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
@@ -305,6 +315,11 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     appliquerCommande: (etat, commande: CommandeDatee, contexte) => appliquer(etat as EtatDesForets, commande as unknown as CommandeDeForet, contexte),
     executerOrdre(etat, ordre: Ordre, contexte) {
       if (ordre.type === 'saisir') return saisir(etat as EtatDesForets, ordre.unites as number[], contexte);
+      if (ordre.type === 'demander_le_degagement') {
+        const demande = ordre.degagement as DegagementADecider;
+        const { degagements } = etat as EtatDesForets;
+        return { ...(etat as EtatDesForets), degagements: [...degagements.filter((d) => d.unite !== demande.unite), demande] };
+      }
       return noter(etat as EtatDesForets, ordre.nouvelle as Nouvelle);
     },
   };

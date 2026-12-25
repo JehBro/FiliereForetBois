@@ -93,6 +93,12 @@ const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 // D-0326 P6 : le dernier jour permis est compris.
 export const peutReserverUnVoyage = (joursAvantLeVoyage: number, maxSemaines: number): boolean => joursAvantLeVoyage <= maxSemaines * JOURS_PAR_SEMAINE;
 
+// D-0330 P1 : une piste ou un chemin ne porte pas un camion quand le sol est humide.
+export type AccesDuCamion = 'route_empierree' | 'piste' | 'aucune' | 'depot';
+
+export const enlevementParGrumierPossible = (acces: AccesDuCamion, enPeriodeHumide: boolean): boolean =>
+  !enPeriodeHumide || acces === 'route_empierree' || acces === 'depot';
+
 export interface ParametresJourneeDeCamion {
   dureeConduiteH: number; // duree_conduite_jour_h
   vitesseMoyenneKmh: number; // vitesse_moyenne_camion_kmh

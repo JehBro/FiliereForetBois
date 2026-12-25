@@ -91,6 +91,17 @@ export function lireCommandeDeChantier(recu: unknown): CommandeDeChantier | null
   return type === 'confier_un_chantier' && Number.isSafeInteger(chantier) && typeof aMesEquipes === 'boolean' ? { type, chantier: chantier as number, aMesEquipes } : null;
 }
 
+// Combien de mois de travail attendent les équipes mécanisées des ETF.
+function fileDesETF({ bois, chantiers: { equipes, chantiers } }: EtatDeLExploitation, p: Parametres): { mecanisees: number; mois: number } {
+  const mecanisees = equipes.filter((e) => e.chaine === 'mecanisee').length;
+  const enPropre = new Set(bois.filter((b) => b.enPropre).map((b) => b.id));
+  const enFileM3 = versM3(chantiers.filter((c) => c.chaine === 'mecanisee' && !enPropre.has(c.id)).reduce((s, c) => s + c.volumeRestant, 0));
+  return { mecanisees, mois: enFileM3 / ((mecanisees * capaciteAnnuelleM3('mecanisee', p)) / MOIS_PAR_AN) };
+}
+
+// Une coupe vendue aujourd'hui attend son tour derrière les autres.
+export const joursDeFile = (lire: LireModule, p: Parametres): number => Math.round((fileDesETF(lire<EtatDeLExploitation>('exploitation'), p).mois * JOURS_PAR_AN) / MOIS_PAR_AN);
+
 // Les règles d'une journée de chantier, pour le module et pour les prévisions de l'écran.
 export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
   const { estComplete } = creerMateriel(p);
@@ -198,10 +209,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
   // quand elle est résorbée, chacune une fois son chantier fini.
   function ajusterLesRenforts(etat: EtatDeLExploitation, jour: Jour): EtatDeLExploitation {
     const { equipes, chantiers } = etat.chantiers;
-    const mecanisees = equipes.filter((e) => e.chaine === 'mecanisee').length;
-    const enPropre = new Set(etat.bois.filter((b) => b.enPropre).map((b) => b.id));
-    const enFileM3 = versM3(chantiers.filter((c) => c.chaine === 'mecanisee' && !enPropre.has(c.id)).reduce((s, c) => s + c.volumeRestant, 0));
-    const fileEnMois = enFileM3 / ((mecanisees * capaciteAnnuelleM3('mecanisee', p)) / MOIS_PAR_AN);
+    const { mecanisees, mois: fileEnMois } = fileDesETF(etat, p);
     const seuil = lireNombre(p, 'seuil_file_renfort_mois');
     const depuis = fileEnMois > seuil ? (etat.fileLongueDepuis ?? jour) : null;
     let presentes = equipes;

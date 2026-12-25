@@ -4,6 +4,12 @@
 import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import type { ClasseQualite, GroupeDEssences, LoiDeDegat, ParametresDegradation, SorteDeDegat } from './stocks';
 
+// Pour toutes les essences du jeu.
+export function degradationDesEssences(p: Parametres): ParametresDegradation {
+  const correspondances = lireValeur(p, 'correspondance_essences') as Record<string, { degradation: GroupeDEssences }>;
+  return parametresDeDegradation(p, Object.fromEntries(Object.entries(correspondances).map(([essence, { degradation }]) => [essence, degradation])));
+}
+
 const GROUPES: GroupeDEssences[] = ['pins', 'epicea_sapin', 'douglas_meleze', 'chene_chataignier', 'hetre_peuplier'];
 const MOIS_DE_L_ANNEE = 12; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183

@@ -27,7 +27,7 @@ export const TEXTES: Record<CodeConsigne, { titre: string; explication: string }
   C1: { titre: 'Vente de mes bois', explication: 'Quand mettre en vente les bois récoltés. Un bois qui attend au bord de la route s’abîme et perd de sa valeur.' },
   C2: { titre: 'Achats de ma scierie', explication: 'Les bois que la scierie cherche à acheter chaque semaine, et le prix qu’elle ne dépasse pas.' },
   C3: { titre: 'Stocks à garder', explication: 'Le stock visé pour chaque diamètre, et le niveau sous lequel vous êtes prévenu.' },
-  C4: { titre: 'Ordre des enlèvements', explication: 'Les lots que les camions vont chercher en premier.' },
+  C4: { titre: 'Ordre des enlèvements', explication: 'Les lots que les camions vont chercher en premier, et l’endroit où ils les portent. Une scierie se sert aussi à votre dépôt, dès que son parc a de la place.' },
   C5: { titre: 'Mise à disposition de mes camions', explication: 'La part de vos camions que les autres peuvent louer, et ce qui se passe quand il vous en manque.' },
   C6: { titre: 'Stock d’hiver', explication: 'Un stock constitué avant l’hiver, quand les chantiers ralentissent et que le bois se fait rare.' },
 };
@@ -75,6 +75,7 @@ const CHOIX: Record<string, string> = {
   duree_maximale: 'après une attente maximale',
   parc: 'Parc à grumes',
   depot: 'Dépôt',
+  scierie: 'Ma scierie',
   plus_anciens: 'les bois les plus anciens',
   plus_proches: 'les bois les plus proches',
   commandes_du_carnet: 'les bois de mes commandes',

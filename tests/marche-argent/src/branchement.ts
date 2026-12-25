@@ -107,6 +107,7 @@ export const Economie: ModuleEconomie = {
   joueurPeutAcheterDOccasion: encheres.joueurPeutAcheterDOccasion,
   indemniteDeLicenciement: licenciement.indemniteDeLicenciement,
   coutDUnLicenciement: licenciement.coutDUnLicenciement,
+  reventeDUnCamionGage: dette.reventeDUnCamionGage,
   emprunter: dette.emprunter,
   emprunterPourAcheter: dette.emprunterPourAcheter,
   saisir: dette.saisir,
@@ -181,5 +182,5 @@ export const Etat: ModuleEtat = {
 };
 
 export const Teledetection: ModuleTeledetection = teledetection;
-export const Cartes: ModuleCartes = { gainALaConnexion: cartes.gainALaConnexion, ...cartes.creerCartes(PRIX_DES_CARTES) };
+export const Cartes: ModuleCartes = { ...cartes, ...cartes.creerCartes(PRIX_DES_CARTES) };
 export const Certification: ModuleCertification = certification;

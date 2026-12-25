@@ -17,6 +17,8 @@ import { creerCalendrierDesVentes } from '../marche/calendrier-des-ventes';
 import type { NomDeChaine } from '../recolte/operations';
 import { creerRecolte, type RegleDeRecolte } from '../recolte/valeurs';
 import { familleDeSciage, type FamilleDeSciage } from '../marche/prix-des-produits';
+import { creerAttenteEnForet, type AttenteEnForet } from '../supply/attente-en-foret';
+import { degradationDesEssences } from '../supply/degradation';
 import type { ClasseQualite } from '../supply/stocks';
 import { facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
@@ -71,6 +73,7 @@ export interface Monde {
   region: string;
   hauteurs: HauteursMedianes;
   valeurs: ValeursDeLaPartie;
+  attente: AttenteEnForet;
   recolte: RegleDeRecolte;
   ventes: ReturnType<typeof creerCalendrierDesVentes>;
   plantation: ReturnType<typeof creerPlantation>;
@@ -78,6 +81,12 @@ export interface Monde {
   recolteDeReferenceM3: number; // par an, à l'échelle du bassin
   proprietaires: Proprietaire[];
   unites: UniteDuMonde[];
+  // Où un joueur peut poser un dépôt, en mètres (D-0330 P2).
+  sitesDeDepot: { x: number; y: number }[];
+  // Par la route, d'un de ces emplacements à chaque unité et à chaque scierie.
+  distancesDuSite(site: number): DistancesDuSite;
+  // Rangs des unités de chaque massif.
+  massifs: Map<number, number[]>;
   scieries: Scierie[];
   industriels: string[];
   etfs: string[];
@@ -103,6 +112,11 @@ export interface Monde {
   tresoreriesDeDepart: Record<string, Centimes>;
   // Place de chaque acteur dans la liste des soldes de l'économie.
   rangsDesComptes: Map<string, number>;
+}
+
+export interface DistancesDuSite {
+  unitesM: number[];
+  scieriesM: number[];
 }
 
 // Une partie n'a qu'un joueur : le noyau ne connaît pas son compte.
@@ -155,6 +169,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     region,
     hauteurs,
     valeurs,
+    attente: creerAttenteEnForet(degradationDesEssences(p)),
     recolte,
     ventes: creerCalendrierDesVentes(p),
     plantation: creerPlantation(p),
@@ -162,6 +177,8 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     recolteDeReferenceM3: recolteAnnuelleM3,
     proprietaires,
     unites,
+    massifs: lesMassifs(unites),
+    ...lesSitesDeDepot(bassin, scieries.length),
     scieries,
     industriels,
     etfs,
@@ -191,6 +208,43 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
   monde.tresoreriesDeDepart = lesTresoreries(monde, p);
   monde.rangsDesComptes = new Map(Object.keys(monde.tresoreriesDeDepart).map((acteur, rang) => [acteur, rang]));
   return monde;
+}
+
+// Les distances d'un emplacement ne se calculent qu'au premier besoin : il y en a des milliers.
+function lesSitesDeDepot({ reseau, unites }: PaquetDeBassin, nombreDeScieries: number): Pick<Monde, 'sitesDeDepot' | 'distancesDuSite'> {
+  const { usines = [], sitesDeDepot = [] } = reseau;
+  const lieux = new Map(reseau.noeuds.map(({ id, x, y }) => [id, { x, y }]));
+  const connues = new Map<number, DistancesDuSite>();
+
+  function calculer(site: number): DistancesDuSite {
+    const routes = reseau.troncons.filter((t) => t.type !== 'piste');
+    const distances = distancesDepuis(sitesDeDepot[site], routes, routes.map((t) => t.longueurM));
+    const vers = (noeud: string) => {
+      const metres = distances.get(noeud);
+      if (metres === undefined) throw new Error(`dépôt non relié à ${noeud}`);
+      return metres;
+    };
+    return { unitesM: unites.map((u) => vers(u.placeDeDepot!)), scieriesM: Array.from({ length: nombreDeScieries }, (_, rang) => vers(usines[rang % usines.length])) };
+  }
+
+  return {
+    sitesDeDepot: sitesDeDepot.map((id) => lieux.get(id)!),
+    distancesDuSite(site) {
+      const deja = connues.get(site) ?? calculer(site);
+      connues.set(site, deja);
+      return deja;
+    },
+  };
+}
+
+function lesMassifs(unites: UniteDuMonde[]): Map<number, number[]> {
+  const massifs = new Map<number, number[]>();
+  for (const [rang, { massif }] of unites.entries()) {
+    const rangs = massifs.get(massif);
+    if (rangs === undefined) massifs.set(massif, [rang]);
+    else rangs.push(rang);
+  }
+  return massifs;
 }
 
 function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Record<string, number> {

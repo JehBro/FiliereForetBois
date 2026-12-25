@@ -179,9 +179,9 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
   const memoireJours = lireNombre(p, 'memoire_relation_transport_semaines') * JOURS_PAR_SEMAINE;
 
   function acheter(etat: EtatDeLaFlotte, { pret }: AchatDeCamion, contexte: ContexteDePas): EtatDeLaFlotte {
-    if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret });
-    payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant: prix, motif: { poste: 'achat_de_camion' } });
     const id = etat.dernierCamion + 1;
+    if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret, camion: id });
+    payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant: prix, motif: { poste: 'achat_de_camion' } });
     const nom: NomDeNouvelle = etat.camions.length === 1 ? 'deuxieme_camion_achete' : 'camion_achete';
     annoncer(contexte, { unite: null, nom, montant: prix });
     return { ...etat, dernierCamion: id, camions: [...etat.camions, { id, actif: 'camion', nombre: 1, acheteLe: contexte.jourDeJeu, prixUnitaire: prix }] };
@@ -194,6 +194,13 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
       annoncer(contexte, { unite: null, nom, montant });
     }
     return { ...etat, camions: etat.camions.filter((c) => !ids.includes(c.id)) };
+  }
+
+  function revendre(etat: EtatDeLaFlotte, camion: number, contexte: ContexteDePas): EtatDeLaFlotte {
+    const prixDeVente = prixDOccasion(etat.camions.find((c) => c.id === camion)!, contexte.jourDeJeu);
+    const suivant = ceder(etat, [camion], 'camion_revendu', contexte);
+    contexte.ordonner('emprunts', { type: 'camion_vendu', camion, prix: prixDeVente });
+    return suivant;
   }
 
   // D-0298 point 4 : chaque jour ouvré, chaque camion a vendu au moins un voyage.
@@ -228,7 +235,7 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
       const demande = commande as unknown as CommandeDeCamion;
       if (refus(demande, contexte.jourDeJeu, contexte.lire) === null) {
         const etat = recu as EtatDeLaFlotte;
-        return demande.type === 'acheter_un_camion' ? acheter(etat, demande, contexte) : ceder(etat, [demande.camion], 'camion_revendu', contexte);
+        return demande.type === 'acheter_un_camion' ? acheter(etat, demande, contexte) : revendre(etat, demande.camion, contexte);
       }
       annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });
       return recu;

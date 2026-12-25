@@ -28,6 +28,14 @@ export function nomDuFichier(contenu: string, aujourdhui: Date): string {
   return `foretbois-${contenu}-${aujourdhui.toISOString().slice(0, 10)}.json`;
 }
 
+// V20 : ce que chaque joueur règle pour lui (D-0276 point 7, D-0329 P4). Aucun son en janvier.
+export function reglagesDeV20(): ('taille_du_texte' | 'animations')[] {
+  return ['taille_du_texte', 'animations'];
+}
+
+// Rangé dans le navigateur ; sans choix, les animations sont visibles.
+export const animationsCoupees = (range: string | null): boolean => range === 'non';
+
 const NOMS_DES_TAILLES = ['Normale', 'Grande', 'Très grande'];
 
 export function choixDeLaTaille(): { taille: number; nom: string }[] {

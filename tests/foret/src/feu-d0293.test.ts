@@ -33,3 +33,9 @@ describe('Feu de forêt [D-0293 P5]', () => {
     expect(Aleas.partDeForetBruleeParAn('grand_est')).toBe(0.0002);
   });
 });
+
+describe('Tempête : bords du couloir [D-0331 P4]', () => {
+  it('part abattue sur les bords = 0,3 × celle du cœur', () => {
+    expect(Aleas.partAbattueSurLesBords(0.6, 0.3)).toBeCloseTo(0.18, 9);
+  });
+});

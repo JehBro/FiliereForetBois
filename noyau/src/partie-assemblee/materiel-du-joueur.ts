@@ -43,6 +43,9 @@ export const equipesDuJoueur = (lire: LireModule): EquipeDuJoueur[] => lire<Etat
 // Le câble sert où les engins ne passent pas, et là seulement (D-0288 P9).
 export const peutTravailler = (chaine: TypeDEquipe, terrain: TerrainDeRecolte): boolean => (chaine === 'cable') === (terrain === 'cable');
 
+// Sous quel nom le fichier donne sa durée d'amortissement et son entretien.
+export const categorieDuMateriel = (actif: Materiel) => (actif === 'cheval' || actif === 'equipement_bucheron' || actif === 'camion' ? actif : 'machine_chantier');
+
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
@@ -59,11 +62,10 @@ export function creerMateriel(p: Parametres) {
   const bareme = lireValeur(p, 'indemnite_licenciement') as BaremeDeLicenciement;
   const preavisMois = lireNombre(p, 'preavis_licenciement_mois');
 
-  const categorieDe = (actif: Materiel) => (actif === 'cheval' || actif === 'equipement_bucheron' || actif === 'camion' ? actif : 'machine_chantier');
   const age = ({ acheteLe }: Bien, jour: number) => (jour - acheteLe) / JOURS_PAR_AN;
 
   function entretienDuBien(bien: Bien, jour: number): Centimes {
-    const categorie = categorieDe(bien.actif);
+    const categorie = categorieDuMateriel(bien.actif);
     const deBase = categorie === 'cheval' ? catalogue.entretienAnnuelDuCheval() : entretienAnnuel(bien.prixUnitaire, categorie as CategorieEntretenue);
     // Le montant du cheval est fixe (D-0258) : son âge n'y change rien.
     const aLAge = categorie === 'cheval' ? deBase : entretienAvecLAge(deBase, durees[categorie], age(bien, jour), hausse, plafondHausse);
@@ -73,7 +75,7 @@ export function creerMateriel(p: Parametres) {
   const machinesDe = (chaine: TypeDEquipe): { actif: Machine; nombre: number; prixUnitaire: Centimes }[] =>
     Object.entries(compositions[chaine]).flatMap(([membre, nombre]) => (membre === 'salaries' ? [] : [{ actif: membre as Machine, nombre, prixUnitaire: catalogue.prixNeuf(membre as ActifDuCatalogue) }]));
 
-  const comptable = (bien: Bien, jour: number): Centimes => bien.nombre * valeurComptable(bien.prixUnitaire, durees[categorieDe(bien.actif)], age(bien, jour));
+  const comptable = (bien: Bien, jour: number): Centimes => bien.nombre * valeurComptable(bien.prixUnitaire, durees[categorieDuMateriel(bien.actif)], age(bien, jour));
 
   const occasion = (bien: Bien, jour: number): Centimes => prixDOccasion(comptable(bien, jour), decoteOccasion);
   const coutDuDepart = (embauche: number, jour: number): Centimes => {

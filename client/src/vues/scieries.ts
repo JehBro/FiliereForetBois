@@ -21,6 +21,12 @@ const LIGNES: Record<ScierieDuBassin['ligne'], string> = {
   grande_canter: 'Grande scierie à canters',
 };
 
+// D-0329 P5 : à l'achat d'une coupe, avec plusieurs scieries, le joueur dit pour laquelle.
+export function scierieALAchat(scieriesDuJoueur: string[]): { aChoisir: string[] } | { scierie: string } | null {
+  if (scieriesDuJoueur.length === 0) return null;
+  return scieriesDuJoueur.length === 1 ? { scierie: scieriesDuJoueur[0] } : { aChoisir: scieriesDuJoueur };
+}
+
 export const nomDeLaLigne = (ligne: ScierieDuBassin['ligne']) => LIGNES[ligne];
 
 export const volume = (m3: number) => `${m3.toLocaleString('fr-FR', { maximumFractionDigits: m3 < 100 ? 1 : 0 })} m³`;

@@ -160,7 +160,8 @@
 .carte-ecran > .tutoriel {
   position: absolute;
   top: 7rem;
-  left: 50%;
+  /* Entre la colonne de gauche et la fiche d'une parcelle : il ne couvre ni l'une ni l'autre. */
+  left: 19rem;
   width: min(28rem, 100vw - 40rem);
   margin: 0;
   box-shadow: 0 2px 10px rgb(32 38 42 / 12%);

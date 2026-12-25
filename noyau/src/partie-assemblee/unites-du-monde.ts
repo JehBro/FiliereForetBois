@@ -28,6 +28,11 @@ export interface UniteDuMonde {
   classe: ClasseDExploitabilite;
   // Rangs des unités qui la touchent.
   voisines: number[];
+  // Ce qui la sépare de chaque voisine, dans le même ordre.
+  separations: ('route' | 'piste' | null)[];
+  bordeUneRoute: boolean;
+  // Son milieu, en mètres ; y croît vers le sud.
+  centre: { x: number; y: number };
   massif: number;
   // Sa place de dépôt, en mètres ; y croît vers le sud.
   lieu: { x: number; y: number };
@@ -95,6 +100,9 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
       desserte: recolte.niveauDeDepart(classe),
       classe,
       voisines: u.voisines ?? [],
+      separations: u.separations ?? [],
+      bordeUneRoute: u.bordeUneRoute ?? false,
+      centre: u.centre ?? lieu,
       massif: u.massif,
       lieu,
       // Les places de dépôt sont au bord des routes.

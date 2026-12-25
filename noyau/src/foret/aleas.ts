@@ -165,6 +165,9 @@ export function creerAleas(p: ParametresAleas) {
       return Math.min(1, partSelonHauteur * sensibiliteVent * facteurSol);
     },
 
+    // D-0331 P4 : moins de dégâts sur les bords du couloir qu'en son cœur.
+    partAbattueSurLesBords: (partAuCoeur: number, partBords: number): number => partAuCoeur * partBords,
+
     // D-0231 S1 : hôtes du typographe et des scolytes des pins.
     peutEtreAttaquee(
       essence: 'epicea' | 'sapin' | 'pin',

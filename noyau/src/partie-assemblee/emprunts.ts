@@ -5,7 +5,7 @@
 // bouge chaque 1er janvier (scenario_taux).
 
 import { depuisEuros, type Centimes } from '../argent/argent';
-import { creerFinances, mensualite, relancePossible, saisir, type CategorieSaisissable } from '../economie/dette';
+import { creerFinances, mensualite, relancePossible, reventeDUnCamionGage, saisir, type CategorieSaisissable } from '../economie/dette';
 import { venteDeLaForetSaisie } from '../economie/patrimoine';
 import { dureeAcceptee, laBanque } from '../economie/preteurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
@@ -36,6 +36,8 @@ export interface Pret {
   // Capital pas encore échu.
   restantDu: Centimes;
   echeancesRestantes: number;
+  // Numéro du camion qu'il a payé et qui le garantit (D-0256).
+  camion?: number;
 }
 
 export interface EtatDesEmprunts {
@@ -117,13 +119,14 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const verser = (contexte: ContexteDePas, montant: Centimes, poste: 'echeance_de_pret' | 'remboursement_de_pret') =>
     payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste } });
 
-  function signer(etat: EtatDesEmprunts, { montant, dureeAnnees }: PretDemande, contexte: ContexteDePas, nature: NatureDePret = 'pret'): EtatDesEmprunts {
+  function signer(etat: EtatDesEmprunts, { montant, dureeAnnees }: PretDemande, contexte: ContexteDePas, nature: NatureDePret = 'pret', camion?: number): EtatDesEmprunts {
     const tauxAnnuel = etat.tauxAnnuel + ecartDeLaBanque;
     const pret: Pret = {
       signeLe: contexte.jourDeJeu, nature, montant, tauxAnnuel, dureeAnnees,
       mensualite: mensualite(montant, tauxAnnuel, dureeAnnees),
       restantDu: montant,
       echeancesRestantes: Math.round(dureeAnnees * MOIS_PAR_AN),
+      ...(camion === undefined ? {} : { camion }),
     };
     payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant, motif: { poste: 'pret_recu' } });
     return { ...etat, prets: [...etat.prets, pret] };
@@ -236,6 +239,17 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return { ...etat, impayeCentimes, saisieLe, prets: prets.filter((x) => x.restantDu > 0) };
   }
 
+  // D-0331 P8 : la vente d'un camion acheté à crédit rembourse d'abord son prêt ; le reste reste dû.
+  function rembourserLeCamion(etat: EtatDesEmprunts, camion: number, prix: Centimes, contexte: ContexteDePas): EtatDesEmprunts {
+    const prets = etat.prets.map(({ camion: gage, ...pret }): Pret => {
+      if (gage !== camion) return gage === undefined ? pret : { ...pret, camion: gage };
+      const { remboursementDuPret, pretEncoreDu } = reventeDUnCamionGage(prix, pret.restantDu);
+      verser(contexte, remboursementDuPret, 'remboursement_de_pret');
+      return { ...pret, restantDu: pretEncoreDu };
+    });
+    return { ...etat, prets: solder(prets, contexte) };
+  }
+
   return {
     nom: 'emprunts',
     rythme: 'jour',
@@ -264,7 +278,8 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     },
     // Reçus du marché des forêts et des scieries, qui racontent eux-mêmes au joueur ce qui s'est passé.
     executerOrdre(etat, ordre: Ordre, contexte) {
-      if (ordre.type === 'signer') return signer(etat as EtatDesEmprunts, ordre.pret as PretDemande, contexte, ordre.nature as NatureDePret | undefined);
+      if (ordre.type === 'signer') return signer(etat as EtatDesEmprunts, ordre.pret as PretDemande, contexte, ordre.nature as NatureDePret | undefined, ordre.camion as number | undefined);
+      if (ordre.type === 'camion_vendu') return rembourserLeCamion(etat as EtatDesEmprunts, ordre.camion as number, ordre.prix as Centimes, contexte);
       return encaisserUneSaisie(etat as EtatDesEmprunts, ordre.montant as Centimes, contexte);
     },
   };

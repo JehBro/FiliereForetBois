@@ -4,22 +4,23 @@
 // revient à la séance suivante. D-0182 : aucun prix fixé, seulement un indice tiré des ventes.
 
 import { lireNombre, lireTable, type Parametres } from '../parametres';
-import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { appliquerTaux, depuisEuros, type Centimes } from '../argent/argent';
 import type { ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3, type Volume, type VolumeParHa } from '../foret/grandeurs';
-import { payeLeDegagement } from '../bots/coupes';
 import { limiteProprietaire } from '../bots/limites';
 import { prixDemandeApresInvendus } from '../marche/invendus';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { composer, composerLesChablis, coutDeRenouvellement, coutDuDegagement, essenceDominante, estimer, partEgale, volumeTotal, type Composant } from './coupes';
+import { composer, composerLesChablis, essenceDominante, estimer, partEgale, volumeTotal, type Composant } from './coupes';
 import { boisDuLot } from './achats-du-scieur';
 import type { BoisDuChantier } from './chantiers';
 import { MODULE_DE_LA_SCIERIE } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde } from './monde';
+import { proprietesActuelles, type EtatDesForets } from './proprietes';
+import { creerRenouvellement } from './renouvellement';
 import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
 export interface LotSurPied {
@@ -138,7 +139,7 @@ function enJours(mois: number): number {
 }
 
 export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
-  const partDeLAide = tauxEnDixMilliemes(lireNombre(p, 'taux_aide_renouvellement'));
+  const renouvellement = creerRenouvellement(monde, p);
   const fenetre = () => lireNombre(p, 'fenetre_indice');
   const exterieur = creerExterieurDuBassin(monde, p);
 
@@ -164,41 +165,22 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', bois: boisDuLot(lot, monde(), contexte.lire) });
       annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
     }
-    const fin = payerEnEcheances(lot, acheteur, prix, contexte);
-    // Le propriétaire paie sa plantation quand il a touché le prix de la coupe.
-    // D-0314 P5 : l'aide arrive avec la facture, sans dossier pour l'instant (U-0154).
-    if (coupeTerminee) {
-      if (dAccordPourDegager(lot.vendeur, lot.unite)) {
-        const montant = coutDuDegagement(unites[lot.unite], monde());
-        payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant, motif: { poste: 'degagement', unite: lot.unite } });
-      }
-      const plantation = coutDeRenouvellement(unites[lot.unite], monde());
-      payerPlusTard(contexte, fin, { de: lot.vendeur, vers: EXTERIEUR, montant: plantation, motif: { poste: 'replantation', unite: lot.unite } });
-      payerPlusTard(contexte, fin, { de: EXTERIEUR, vers: lot.vendeur, montant: appliquerTaux(plantation, partDeLAide), motif: { poste: 'aide_a_la_replantation', unite: lot.unite } });
-    }
+    payerEnEcheances(lot, acheteur, prix, contexte);
+    if (coupeTerminee) renouvellement.replanter(vendeurDe(lot, contexte), lot.unite, unites[lot.unite], contexte);
     if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     return inscrireLaVente(etat, lot, acheteur, prix, contexte);
   }
+
+  // Une forêt ne change pas de main pendant que ses coupes sont en vente.
+  const vendeurDe = (lot: LotSurPied, { lire }: ContexteDePas) => proprietesActuelles(monde(), lire<EtatDesForets>('forets')).de(lot.unite);
 
   // Entre la mise en vente et la vente, la forêt a poussé ou perdu des arbres.
   function couper(lot: LotSurPied, lotsRestants: number, contexte: ContexteDePas): Composant[] {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[lot.unite];
     const presents = unite.peuplement.volumeParClasse;
     const prelevement = lot.repartDeZero ? partEgale(presents, lotsRestants) : lot.prelevement.map((v, classe) => Math.min(v, presents[classe]));
-    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero && lotsRestants === 1, ...repriseTardive(lot, contexte) });
+    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero && lotsRestants === 1, ...renouvellement.reprise(vendeurDe(lot, contexte), unite, contexte.jourDeJeu) });
     return composer(prelevement, unite, monde());
-  }
-
-  // D-0293 P11 : A1 et A2 ne dégagent pas leurs jeunes plants. Le joueur, lui, paie avec sa plantation.
-  const dAccordPourDegager = (vendeur: string, unite: number): boolean => {
-    const { archetype } = monde().unites[unite].proprietaire;
-    return vendeur === monde().joueur || archetype === 'joueur' || payeLeDegagement(archetype);
-  };
-
-  // D-0292 P1 : sans dégagement, la régénération prend du retard. Un taillis repart de ses souches.
-  function repriseTardive({ vendeur, unite }: LotSurPied, contexte: ContexteDePas): { repriseLe?: number } {
-    const taillis = contexte.lire<EtatDeLaForet>('croissance').unites[unite].peuplement.traitement === 'taillis';
-    return taillis || dAccordPourDegager(vendeur, unite) ? {} : { repriseLe: contexte.jourDeJeu + lireNombre(p, 'retard_sans_degagement_ans') * JOURS_PAR_AN };
   }
 
   function ramasser(lot: LotSurPied, lotsRestants: number, contexte: ContexteDePas): Composant[] {
@@ -243,8 +225,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // D-0290 P9 : une vente sur pied se paie en échéances égales ; la dernière porte les
   // centimes restants. Le vendeur verse ses contributions sur chaque encaissement (P6).
-  // Rend le délai de la dernière, en jours.
-  function payerEnEcheances(lot: LotSurPied, acheteur: string, prix: Centimes, contexte: ContexteDePas): number {
+  function payerEnEcheances(lot: LotSurPied, acheteur: string, prix: Centimes, contexte: ContexteDePas): void {
     const { nombre, intervalle_mois: intervalleMois } = lireTable(p, 'echeances_paiement_sur_pied');
     const part = Math.floor(prix / nombre);
     // Le propriétaire a déjà versé les contributions de cette coupe à sa première vente.
@@ -255,7 +236,6 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: acheteur === monde().joueur ? 'achat_de_bois' : 'vente_de_bois', unite: lot.unite } });
       payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: appliquerTaux(montant, taux), motif: { poste: 'contributions', unite: lot.unite } });
     }
-    return enJours(nombre * intervalleMois);
   }
 
   // Un lot mêle souvent plusieurs essences : son prix se partage entre elles selon leur

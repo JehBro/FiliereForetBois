@@ -6,74 +6,66 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-44 : les règles déjà décidées sont branchées (D-0327) ; ce qui leur manque et les lectures à confirmer
-Où : D-0327, D-0326, D-0328 ; D-0162 M9, D-0230 à D-0232, D-0238, D-0290 à D-0293 ; Q-0334.
+### Remontée R-45 : pistes fermées en période humide, les scieries du bassin manquent de bois
+Où : D-0330 point 1, D-0293 P8, `desserte_par_exploitabilite` ; scieries, transporteurs et entreprises de travaux du bassin.
 
-Constat. La partie complète joue maintenant : tempête, scolytes, feu, vol, impôt sur les bénéfices, capacité des acheteurs d'industrie, besoin d'argent des petits propriétaires, coupe jamais commencée, dégagement, exploitant sans scierie, revente et saisie du matériel. En les branchant, voici ce que les décisions ne disent pas.
+Constat. La règle est construite telle que décidée : tant que dure la période humide, aucun grumier ne passe sur une piste ou un chemin. Mais presque toute la forêt du jeu est desservie par des pistes :
+- Le fichier donne une route empierrée aux seules forêts d'exploitabilité « facile » : 5 % de la forêt en Auvergne-Rhône-Alpes, 16 % en Nouvelle-Aquitaine.
+- Mesure en Auvergne-Rhône-Alpes (100 000 ha, 3 ans, une seule graine, la même partie avec et sans la règle) : les scieries du bassin scient environ 5 % de moins la deuxième année et 15 % de moins la troisième.
+- Dans un essai à la main sur 100 000 ha, cinq coupes mises en vente par le joueur, à un prix minimum bas, sont toutes restées invendues. Des invendus existaient déjà avant cette règle : le lien n'est pas établi, il se mesurera sur 20 graines.
+- La cause est leur conduite. Leur bois est acheté et coupé, il attend au bord des pistes. Elles le comptent comme disponible, donc elles n'achètent rien ailleurs. Aucune règle ne leur dit de faire du stock avant la période humide, et elles n'ont pas de dépôt.
 
-Règles absentes (rien n'est construit, ou une version neutre) :
-1. **Tempête : une seule force.** D-0230 (T2) place des dégâts lourds au cœur du couloir (40 % de la zone) et des dégâts légers sur les bords, sans donner l'écart entre les deux. Toute unité du couloir perd donc selon la même formule.
-2. **Feu.** Pas d'effet d'une année sèche, ni de la distance aux villes et aux routes, ni de propagation d'une unité à sa voisine : chaque unité tire seule.
-3. **Scolytes.** Ils ne touchent que l'épicéa (et les « autres résineux », lus comme lui). Rien pour le sapin en année sèche, ni pour les pins.
-4. **Prix du bois tombé ou mort.** Il est mis en vente à prix bradé et se dégrade avec le temps, mais les scieries l'estiment comme du bois sain : elles risquent de le payer trop cher.
-5. **Après une tempête ou un feu**, le propriétaire ne paie aucune replantation.
-6. **Vol.** La part de voleurs parmi les entreprises (D-0238 V2) n'a pas de valeur.
-7. **Acheteurs d'industrie.** Leur prix ne bouge jamais : D-0290 dit qu'il suit l'offre et la demande, sans donner de réglage. Rien ne dit non plus si le bois d'industrie qui attend perd de sa valeur.
-8. **Impôt des entreprises de travaux et des transporteurs du bassin.** Leur matériel ne vieillit pas dans le jeu, donc leur bénéfice imposable ne peut pas se calculer. Ils n'en paient pas.
-9. **Pertes d'une année.** Rien ne dit si elles se déduisent des bénéfices suivants. Elles ne se déduisent pas.
-10. **Scénario du dehors (D-0324).** Toujours bloqué par Q-0334.
-
-Mesures (100 000 ha, 3 ans, une seule graine : des ordres de grandeur, pas des conclusions) :
-11. **Une année sèche** déclenche une épidémie d'environ trois ans, jusqu'à 19 % des épicéas morts dans le bassin mesuré.
-12. **Acheteurs d'industrie.** Leur capacité est calée sur la première année (10 % de marge). La récolte monte ensuite, et ils sont pleins une bonne partie du temps en Auvergne-Rhône-Alpes : du bois d'industrie attendait au bord des routes à cinq relevés sur six de la deuxième année.
-13. **Une tempête** met environ 6 500 coupes de bois tombé en vente dans tout le bassin ; environ 95 % ont quitté le marché en quatre mois.
-14. **Mémoire du serveur.** Le calcul d'un bassin entier, tempêtes comprises, tient dans 100 Mo ; à 80 Mo il échoue. L'offre gratuite de l'hébergeur en donne 128, sauvegardes et carte comprises : c'est juste. À vérifier en ligne avant l'ouverture.
-
-Lectures faites, à confirmer ou à corriger :
-- Hauteur des arbres : la médiane de l'IGN par essence, corrigée par l'indice de l'unité.
-- Un foyer de scolytes occupe toute l'unité. Un propriétaire de type A1 est un propriétaire absent. La « visite » du joueur qui découvre un vol, c'est une expertise.
-- Des arbres tombés ne valent plus rien après dix-huit mois.
-- Vendre une équipe, c'est vendre ses machines et licencier tous ses salariés ; c'est refusé pendant un chantier. Une machine saisie fait de même.
-- Un camion gagé par un prêt peut être revendu ; le prêt reste dû.
-- Impôt : une déclaration par an pour toutes les entreprises du joueur ; ses forêts gardent leur impôt forfaitaire. Une scierie du bassin déclare à la date anniversaire de sa ligne.
-- Coupe jamais commencée : la pénalité va au vendeur. Quand la coupe lui revient, il garde l'argent et la remet en vente, aussi longtemps qu'il faut. Une coupe revendue entre scieries repart pour un nouveau délai.
-- Besoin d'argent : le propriétaire vend à prix pressé jusqu'à sa prochaine vente, mais ne décide pas de couper plus.
-- Dégagement : payé avec la plantation, 600 € par hectare. Le joueur le paie d'office : il ne peut pas encore le refuser.
-- Exploitant sans scierie : les scieries paient comptant le prix sur pied du jour, avec l'écart de qualité, plus la coupe et le débardage. La plus proche qui y gagne passe d'abord ; au-dessus de sa cible de stock, elle s'en tient à sa part du mois. Le joueur choisit de vendre à une scierie ou à l'industrie.
-
-Ce qui est bloqué : rien d'autre ne l'est. Les mesures d'équilibre sur 20 graines gagneraient à attendre les points 1, 4, 7 et 12.
+Ce qui est bloqué : rien pour construire. Les mesures d'équilibre sur 20 graines donneraient un bassin trop pauvre en sciages tant que ce point n'est pas tranché.
 
 Options vues :
-- Point 4 : (a) la scierie estime le bois à la qualité qu'il aura à l'arrivée ; (b) une décote unique par mois depuis la mort de l'arbre. (a) suit les règles existantes, sans valeur nouvelle.
-- Point 7 : (a) le prix d'industrie suit le remplissage des acheteurs, avec la même réaction que les sciages ; (b) il reste fixe, et seul le manque de place compte.
-- Point 12 : (a) recaler la capacité chaque année sur la récolte des années passées ; (b) la garder fixe, et assumer que le bois d'industrie soit parfois invendable.
-- Point 5 : (a) même plantation et même aide qu'après une coupe finale ; (b) régénération naturelle, gratuite et plus lente.
-- Dégagement du joueur : (a) payé d'office ; (b) une question au moment de la coupe, avec cinq ans de retard s'il refuse.
+- (a) Les scieries du bassin préparent la période humide : elles font rentrer plus de bois avant, et ne comptent plus comme disponible celui qui est bloqué. Elles gardent leur activité, et le joueur affronte des concurrents qui savent travailler. Il faut une cible de stock avant la période humide.
+- (b) Plus de routes empierrées : la part de forêt desservie toute l'année est relevée, avec une source. Le dépôt du joueur devient moins utile.
+- (c) Rien ne change : les scieries s'arrêtent presque chaque hiver, et le prix des sciages monte. Un joueur qui a un dépôt prend un gros avantage.
 
-Recommandation du développeur : (a) partout, sauf le dégagement en (b), qui fait un vrai choix de sylviculteur. Non décidée.
+Recommandation du développeur : (a), et vérifier (b) auprès d'une source, parce que 5 % paraît bas pour un massif exploité. Non décidée.
 
-### Remontée R-42 : le dépôt du joueur (V5) n'a pas assez de règles pour être construit
-Où : D-0273 points 4 et 5 (V5), D-0015, D-0105, D-0206, D-0257 ; U-0025, U-0100, U-0170.
+### Remontée R-46 : le dépôt, le feu et les pertes sont branchés ; lectures à confirmer
+Où : D-0330, D-0331, D-0232, D-0291 P2, D-0231.
 
-Constat. L'écran est décrit (jauge, stocks par essence, jours avant dégradation, coût mensuel, bouton « Agrandir » à 15 €/m³), mais le dépôt lui-même ne l'est pas :
-1. **Où il est.** U-0170 le met en zone d'activité ou agricole, sous autorisation. Rien ne dit comment le joueur choisit l'endroit, s'il paie le terrain, ni ce qui change entre les deux zones. La distance au dépôt décide pourtant du coût des deux voyages.
-2. **Ce qui y entre et en sort.** Aucune règle ne dit quel bois passe par le dépôt, quand il en repart, ni qui commande ces voyages. D-0015 parle de différer l'enlèvement, sans dire comment.
-3. **Pourquoi en avoir un.** Au bord de la route, le bois reste gratuitement, sans limite de volume ni de durée, et s'y dégrade comme dans un dépôt sec (D-0206). L'arrosage est permis aux deux endroits. Un dépôt coûte donc toujours plus cher que de ne rien faire.
-4. **Une valeur manque.** `cout_manutention_depot`, demandé par D-0015 et U-0025, n'est pas au fichier de paramètres. Les autres y sont : construction, stockage à sec, arrosage, surveillance, capacité maximale, autorisation au-delà de 1 000 m³.
+Constat. Tout ce que D-0330 et D-0331 décident pour le joueur est dans la partie complète. Lectures faites, à confirmer ou à corriger :
 
-Ce qui est bloqué : l'écran V5, l'objectif « écouler un stock avant qu'il se dégrade » et les autres objectifs du négociant.
+Dépôt :
+1. Un seul dépôt par joueur. Il ne s'agrandit pas et ne se revend pas.
+2. Il se pose au bord d'une route publique, là où elle touche une zone d'activité ou un terrain agricole.
+3. Il se paie comptant, à la construction. Aucun prêt ne le finance, et une banque ne peut pas le saisir.
+4. Il compte dans la valeur nette au prix payé. Il ne s'amortit pas, donc il ne baisse pas l'impôt : aucune durée n'est au registre.
+5. Sa garde se paie chaque mois, sur le bois réellement stocké : 0,50 € par m³ et par an à sec, 3,50 € arrosé.
+6. Dans un dépôt arrosé, le bois ne se dégrade plus pendant quatre ans, puis reprend son vieillissement là où il en était. En sortir coûte 2 € de plus par m³ que dans un dépôt sec.
+7. Quand le dépôt est plein, les camions reprennent le chemin de la scierie du joueur, s'il en a une.
+8. Du bois vendu garde sa place au dépôt jusqu'à ce que l'acheteur l'enlève.
+9. Le négociant n'est pas construit : ni l'achat au bord de la route, ni les négociants du bassin.
+
+Feu et dégâts :
+10. Un feu passe à une seule voisine à la fois, celle qui est le plus sous le vent. Il n'y a donc pas de très grand incendie qui s'étale sur plusieurs fronts.
+11. Le vent souffle au hasard, sans direction dominante. Le danger d'une année suit la croissance des résineux : une année où ils poussent mal est une année sèche.
+12. Le nombre de départs est réglé pour que la surface brûlée soit, en moyenne, celle du fichier.
+13. Une forêt détruite en partie seulement n'est pas replantée : les arbres restants occupent le terrain.
+14. Les scolytes touchent aussi le sapin les années sèches, et les pins tombés au sol.
+
+Ce qui est bloqué : le métier de négociant et ses objectifs.
 
 Options vues :
-- (a) Le bord de route a une limite (volume, durée, ou perte par vol et dégâts) : le dépôt devient utile avant l'hiver et après une tempête. Il se place sur la carte ; le joueur y envoie ses bois par une consigne. Une règle de plus à calibrer.
-- (b) Le dépôt sert seulement au négociant : il achète au bord de route, trie et revend par qualité. Plus simple à justifier, mais demande les règles de vente du bois abattu (R-41, point 16).
-- (c) Pas de dépôt en janvier : V5 est retiré, et la piste « négociant » avec lui.
+- Point 4 : (a) le dépôt s'amortit sur une durée à donner, comme un bâtiment ; (b) il ne s'amortit pas.
+- Points 1 et 3 : (a) le dépôt se revend et se finance comme le reste du matériel ; (b) il reste définitif et payé comptant.
+- Point 10 : (a) garder une seule voisine à la fois ; (b) laisser le feu passer à toutes les voisines sous le vent, avec de rares très grands feux.
 
-Recommandation du développeur : (a), avec la limite au bord de route, parce qu'elle donne aussi du poids au transport et à la saison. Non décidée.
+Recommandation du développeur : (a) aux points 1, 3 et 4, pour traiter le dépôt comme les autres biens, et (a) au point 10 pour janvier. Non décidée.
 
 ## Closes
 
+### Remontée R-44 : les règles déjà décidées sont branchées (D-0327) ; ce qui leur manque et les lectures à confirmer
+Close par D-0331 (2026-12-25), construite : bois tombé estimé à sa qualité d'arrivée, bords de tempête, feu qui se propage, scolytes du sapin et des pins, replantation après un sinistre, pertes reportées, impôt des entreprises de travaux et des transporteurs, camion gagé, dégagement décidé par le joueur. Le prix du bois d'industrie et le scénario du dehors attendent Q-0334. Le vol en réseau passe après janvier. Restent à mesurer : les chablis contre le scénario Klaus sur 20 graines, et la mémoire du serveur en ligne. Lectures nouvelles dans R-46.
+
+### Remontée R-42 : le dépôt du joueur (V5) n'a pas assez de règles pour être construit
+Close par D-0330 (2026-12-25), construite pour le joueur dans `depot-du-joueur.ts` et `stocks-et-transport.ts` : pistes fermées aux grumiers en période humide, dépôt posé sur la carte, destination dans la consigne C4, vente au dépôt. Reste le négociant (point 3). Effet mesuré dans R-45, lectures dans R-46.
+
 ### Remontée R-43 : textes et contenus qui manquent pour les cartes (V13), l'encyclopédie (V12) et l'inscription (V14)
-Close par D-0329 (2026-12-25), rien n'est encore construit. Encyclopédie et cartes avec du texte de remplissage, une carte par fiche ; réglage « animations » à ajouter, « son » à retirer ; le joueur choisit la scierie qui reçoit une coupe, chacune a ses consignes. Le texte des conditions d'utilisation vient du projet de spécification.
+Close par D-0329 (2026-12-25), le réglage « animations » est construit. Encyclopédie et cartes avec du texte de remplissage, une carte par fiche ; le joueur choisit la scierie qui reçoit une coupe, chacune a ses consignes. Le texte des conditions d'utilisation vient du projet de spécification.
 
 ### Remontée R-41 : D-0322 est branchée ; équipes, camions et marché du joueur, ce que les écrans V18, V19 et V7 ont demandé de lire
 Close par D-0326 (2026-12-25) : passage progressif à la valeur de rendement, revente et saisie du matériel, licenciement et vente de bois au bord de la route sont dans la partie complète. Les lectures 7 à 12 sont confirmées, aucun réglage ne change (D-0324). Restent à construire : la réservation de voyages (point 6), le carnet et les contrats (point 7).

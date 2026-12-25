@@ -28,6 +28,7 @@ import * as hiver from '../../../noyau/src/recolte/hiver';
 import * as estimation from '../../../noyau/src/recolte/estimation';
 import * as reception from '../../../noyau/src/scierie/reception';
 import * as stocks from '../../../noyau/src/supply/stocks';
+import * as depot from '../../../noyau/src/supply/depot';
 import * as transport from '../../../noyau/src/supply/transport';
 import { delaiAvantPerte } from '../../../noyau/src/supply/delai-avant-perte';
 import { parametresDeDegradation } from '../../../noyau/src/supply/degradation';
@@ -58,6 +59,7 @@ export const Stocks: ModuleStocks = {
     stocks.facteurChaleurDuMois(groupe, sorte, mois, { ...parametres, ...COMPLEMENTS_DE_DEGRADATION }),
   installerArrosage: stocks.installerArrosage,
   arreterArrosage: stocks.arreterArrosage,
+  ...depot,
   degraderUnJour: (etat, jour, mois, parametres, tirage) =>
     stocks.degraderUnJour(etat, jour, mois, { ...parametres, ...COMPLEMENTS_DE_DEGRADATION }, tirage),
   journeeDesStocks: (etat, arrivees, jour, mois, parametres, tirage) =>
@@ -69,6 +71,8 @@ const EPICEA = parametresDeDegradation(PARAMETRES_DU_JEU, { epicea: 'epicea_sapi
 // Le contrat parle de saisons, le jeu compte à partir du mois : chaque saison part de son premier mois.
 const PREMIER_MOIS = { hiver: 12, printemps: 3, ete: 6, automne: 9 };
 export const Consignes: ModuleConsignes = {
+  reglerUneConsigneDeScierie: consignes.reglerUneConsigneDeScierie,
+  destinationsDeC4: consignes.destinationsDeC4,
   consignesParDefaut: () => consignes.consignesParDefaut(PARAMETRES_DU_JEU),
   delaiC1ParDefaut: (essence, saison) => ({ automatique: true, jours: delaiAvantPerte(essence, PREMIER_MOIS[saison], EPICEA) }),
 };

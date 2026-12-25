@@ -1,6 +1,6 @@
 // Taxes et contributions (D-0162, R08-12 bis), arrondies au centime le plus proche (D-0204).
 
-import { appliquerTaux, tauxEnDixMilliemes } from '../argent/argent';
+import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 
 export type StadeDeVente = 'sur_pied' | 'bord_de_route' | 'rendu_usine' | 'energie';
 export type GroupePlante = 'peuplier' | 'resineux' | 'feuillus';
@@ -54,3 +54,22 @@ export interface ComptesDeLAnnee {
 export function beneficeImposable({ recettes, depenses, amortissements, variationDesStocks }: ComptesDeLAnnee): number {
   return recettes - depenses - amortissements + variationDesStocks;
 }
+
+export interface ReportDesDeficits {
+  plafond_annuel_euros: number;
+  part_du_benefice_au_dela: number;
+}
+
+// D-0331 P6 : une perte s'impute sur les bénéfices suivants, sans limite de durée, mais une
+// grosse année paie toujours quelque chose.
+export function deductionDesDeficits(beneficeAvantReport: Centimes, deficitsReportes: Centimes, p: ReportDesDeficits): { deduction: Centimes; resteAReporter: Centimes } {
+  const benefice = Math.max(0, beneficeAvantReport);
+  const plafond = depuisEuros(p.plafond_annuel_euros);
+  const deductible = Math.min(benefice, plafond) + appliquerTaux(Math.max(0, benefice - plafond), tauxEnDixMilliemes(p.part_du_benefice_au_dela));
+  const deduction = Math.min(deductible, deficitsReportes);
+  return { deduction, resteAReporter: deficitsReportes - deduction };
+}
+
+// D-0331 P6 : l'âge du matériel d'un prestataire du bassin n'est pas suivi ; il s'amortit
+// comme s'il était toujours remplacé à temps.
+export const amortissementDuMaterielDUnPrestataire = (valeurNeuve: Centimes, dureeAnnees: number, _ageAnnees: number): Centimes => Math.round(valeurNeuve / dureeAnnees);

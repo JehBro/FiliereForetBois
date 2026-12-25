@@ -8,6 +8,7 @@ import { afficherLaConnexion } from './dessin/connexion';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { rendreLesMotsCliquables } from './dessin/encyclopedie';
 import { Encyclopedie, type ContenuDeLEncyclopedie } from './vues/encyclopedie';
+import { appliquerLesAnimations } from './dessin/animations';
 import { appliquerLaTailleDuTexte } from './dessin/taille-du-texte';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
@@ -27,6 +28,8 @@ import type { VitessesDuTemps } from './vues/temps';
 import type { CarteOuverte } from './dessin/carte';
 import type { CommandeDeChantier } from '../../noyau/src/partie-assemblee/chantiers';
 import type { CommandeDEquipe } from '../../noyau/src/partie-assemblee/equipes-du-joueur';
+import type { AccesAuDepot } from './dessin/depot';
+import type { Depot } from './vues/depot';
 import type { AccesALaFlotte } from './dessin/flotte';
 import type { Flotte } from './vues/flotte';
 import type { AccesAuMarche } from './dessin/marche';
@@ -154,6 +157,10 @@ async function afficherLeBassin(): Promise<void> {
     lire: () => appeler<Equipes>('GET', '/api/equipes'),
     commander: (commande: CommandeDEquipe | CommandeDeChantier) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
+  const depot: AccesAuDepot = {
+    lire: () => appeler<Depot>('GET', '/api/depot'),
+    commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
   const flotte: AccesALaFlotte = {
     lire: () => appeler<Flotte>('GET', '/api/flotte'),
     commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
@@ -177,7 +184,7 @@ async function afficherLeBassin(): Promise<void> {
     },
     reglerLAbsence: (absence) => reglerLeTemps({ absence }),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, marche, temps, depart, compte, encyclopedie);
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, depot, marche, temps, depart, compte, encyclopedie);
   if (!encyclopedie.estVide()) rendreLesMotsCliquables(encyclopedie);
   await raconter(partie, carte);
 }
@@ -249,6 +256,7 @@ function avis(titre: string, texte: string): void {
 const demanderUnLien = (email: string) => essayer(() => appeler('POST', '/api/connexion', { email }));
 
 appliquerLaTailleDuTexte();
+appliquerLesAnimations();
 try {
   await ouvrirLaSession();
   await afficher();

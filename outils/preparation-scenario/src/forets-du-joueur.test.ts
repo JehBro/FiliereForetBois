@@ -208,7 +208,18 @@ it('une forêt se paie au moins son bois et son sol, à l\'erreur du vendeur pr�
   const { unites } = arrivee.modules.croissance as EtatDeLaForet;
   const valeurs = creerValeurDesForets(partie.monde, P);
   const { indices } = arrivee.modules.marche as EtatDuMarche;
-  const rapports = forets(arrivee).annonces.map((a) => a.estimation / (valeurs.valeurDuBois(unites[a.unite], a.unite, indices) + (unites[a.unite].surfaceM2 / 10_000) * 100_000));
+  // Chaque annonce se juge au prix du bois du jour où elle paraît : le cours change ensuite.
+  let etat = partie.nouvellePartie(42);
+  const rapports: number[] = [];
+  while (etat.jourCourant < ARRIVEE) {
+    const avant = etat.jourCourant;
+    etat = attendre(etat, 1);
+    const duJour = (etat.modules.croissance as EtatDeLaForet).unites;
+    const cours = (etat.modules.marche as EtatDuMarche).indices;
+    for (const a of forets(etat).annonces.filter(({ depuis }) => depuis === avant)) {
+      rapports.push(a.estimation / (valeurs.valeurDuBois(duJour[a.unite], a.unite, cours) + (duJour[a.unite].surfaceM2 / 10_000) * 100_000));
+    }
+  }
   expect(rapports.reduce((s, r) => s + r, 0) / rapports.length).toBeGreaterThanOrEqual(1);
   // Une jeune plantation ne se vend pas au prix du sol nu (D-0304 P6). L'écart dépend de
   // l'essence et du prix du bois du moment : replantée à perte, une essence peu payée vaut son sol.

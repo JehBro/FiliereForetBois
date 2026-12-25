@@ -4,7 +4,7 @@
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, phraseDeLaVente, phraseDeNegociation,
+  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
@@ -28,12 +28,29 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   if (p.aVendre !== null) return [faireUneOffre(p, p.aVendre, commander)];
   if (p.saisie) return [aide('La banque a saisi cette forêt et cherche un acheteur. Le prix paiera votre dette ; ce qui dépasse sera à vous.')];
   if (p.proprietaire !== 'moi') return [aide('Cette forêt n’est ni à vous, ni à vendre. Vous pouvez seulement la faire expertiser.')];
+  if (p.degagement !== null) return [...deciderDuDegagement(p.unite, p.degagement, commander), ...vendreSesCoupes(p, commander)];
+  return vendreSesCoupes(p, commander);
+}
+
+function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
   if (p.enVente !== null) {
     return [bloc<CommandeDeForet>('Votre coupe', [element('p', {}, phraseDeLaVente(p)!)], 'Retirer de la vente', commander, () => ({ type: 'retirer_la_coupe', unite: p.unite }))];
   }
   if (p.coupes.length === 0) return [aide('Il n’y a rien à couper ici pour l’instant.')];
   if (p.empechement !== null) return [aide(messageDeRefus(p.empechement))];
   return p.coupes.map((c) => vendreUneCoupe(p, c, commander));
+}
+
+// D-0331 P7 : la question se pose à la plantation ; sans réponse, personne ne dégage.
+function deciderDuDegagement(unite: number, { coutCentimes, jusquAu, retardAns }: NonNullable<VueDeParcelle['degagement']>, commander: Commander): HTMLElement[] {
+  const repondre = (accepte: boolean) => (): CommandeDeForet => ({ type: 'decider_du_degagement', unite, accepte });
+  return [
+    bloc<CommandeDeForet>('Dégager les jeunes arbres ?', [
+      element('p', {}, phraseDuDegagement(retardAns)),
+      lignes([['Prix du dégagement', montantExact(coutCentimes)], ['Réponse avant le', dateEnClair(jusquAu)]]),
+    ], 'Faire dégager', commander, repondre(true)),
+    bloc<CommandeDeForet>(null, [], 'Ne pas dégager', commander, repondre(false)),
+  ];
 }
 
 function achatPromis({ prixCentimes, fraisCentimes, pretCentimes, signatureLe }: NonNullable<VueDeParcelle['achat']>): HTMLElement[] {

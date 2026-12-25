@@ -3,6 +3,7 @@
 import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
+import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
@@ -24,13 +25,14 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat } = vue;
+  const { expertise, negociation, achat, degagement } = vue;
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
     expertiseRendueLe: siConnu(vue.expertiseRendueLe),
     negociation: negociation && { ...negociation, relancePossibleLe: siConnu(negociation.relancePossibleLe) },
     achat: achat && { ...achat, signatureLe: dater(achat.signatureLe) },
+    degagement: degagement && { ...degagement, jusquAu: dater(degagement.jusquAu) },
     ventes: vue.ventes.map((v) => ({ jour: dater(v.jour) })),
     nouvelles: vue.nouvelles.map((n) => ({ ...n, jour: dater(n.jour) })),
   };
@@ -72,6 +74,11 @@ export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes
     equipes: vue.equipes.map((e) => ({ ...e, materiel: e.materiel.map((m) => ({ ...m, acheteLe: dater(m.acheteLe) })) })),
     chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe) })),
   };
+}
+
+export function daterLeDepot(vue: VueDuDepot, dater: Dater): VueDuDepot<DateDuJoueur> {
+  const { depot } = vue;
+  return { ...vue, depot: depot && { ...depot, ouvreLe: depot.ouvreLe === null ? null : dater(depot.ouvreLe) } };
 }
 
 export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<DateDuJoueur> {

@@ -21,7 +21,7 @@ export function consignesParDefaut(p: Parametres): Consigne[] {
     { code: 'C1', active: true, parametres: { vente: 'avant_degradation' } },
     { code: 'C2', active: false, parametres: {} },
     { code: 'C3', active: false, parametres: {} },
-    { code: 'C4', active: true, parametres: { priorite: 'plus_anciens' } },
+    { code: 'C4', active: true, parametres: { priorite: 'plus_anciens', destination: 'scierie' } },
     { code: 'C5', active: false, parametres: {} },
     { code: 'C6', active: true, parametres: { semaines: lireNombre(p, 'stock_hiver_defaut_semaines'), moisDeDebut: lireNombre(p, 'mois_debut_stock_hiver') } },
   ];
@@ -88,7 +88,12 @@ export function formeDeLaConsigne(code: CodeConsigne, bois: BoisDuBassin): Forme
       },
     },
     // D-0245 : les commandes du carnet ont remplacé les commandes primées.
-    C4: { champs: [{ nom: 'priorite', sorte: 'choix', valeurs: ['plus_anciens', 'plus_proches', 'commandes_du_carnet'] }] },
+    C4: {
+      champs: [
+        { nom: 'priorite', sorte: 'choix', valeurs: ['plus_anciens', 'plus_proches', 'commandes_du_carnet'] },
+        { nom: 'destination', sorte: 'choix', valeurs: destinationsDeC4() },
+      ],
+    },
     C5: {
       champs: [
         { nom: 'partOffertePourCent', sorte: 'entier', min: 0, max: TOUTE_LA_CAPACITE },
@@ -145,6 +150,17 @@ function lireLesLignes(forme: NonNullable<Forme['lignes']>, recu: unknown): Reco
 
 // Ce que le joueur envoie, vérifié ; null si le réglage est incomplet ou impossible.
 // Une consigne éteinte n'a rien à remplir.
+// Où C4 envoie le bois (D-0330 P4).
+export function destinationsDeC4(): ('scierie' | 'depot')[] {
+  return ['scierie', 'depot'];
+}
+
+// D-0329 P5 : chaque scierie du joueur a ses propres consignes.
+export function reglerUneConsigneDeScierie(consignesParScierie: Record<string, Consigne[]>, scierie: string, consigne: Consigne): Record<string, Consigne[]> {
+  const autres = (consignesParScierie[scierie] ?? []).filter((c) => c.code !== consigne.code);
+  return { ...consignesParScierie, [scierie]: [...autres, consigne] };
+}
+
 export function lireConsigne(recu: unknown, bois: BoisDuBassin): Consigne | null {
   if (!estUnObjet(recu) || typeof recu.active !== 'boolean' || !estUnObjet(recu.parametres)) return null;
   const code = CODES.find((c) => c === recu.code);

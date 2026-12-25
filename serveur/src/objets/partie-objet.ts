@@ -14,6 +14,8 @@ import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/par
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
+import { enlevementsDeLaConsigne, lireCommandeDeDepot, MODULE_DU_DEPOT, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
+import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
 import { lireCommandeDeVente, type CommandeDeVente, type RefusDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import { lireCommandeDeCoupe, type CommandeDeCoupe, type RefusDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
@@ -37,7 +39,7 @@ import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
-import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
+import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -87,7 +89,7 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeCoupe | RefusDeVente;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeCoupe | RefusDeVente;
 
 export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[] };
 
@@ -100,6 +102,7 @@ export interface ScieriesDuJoueur {
 
 // V18 : ses équipes et ses chantiers.
 export type EquipesDuJoueur = VueDesEquipes<DateDuJoueur> & { demandeEnAttente: boolean };
+export type DepotDuJoueur = VueDuDepot<DateDuJoueur> & { demandeEnAttente: boolean };
 export type FlotteDuJoueur = VueDeLaFlotte<DateDuJoueur> & { demandeEnAttente: boolean };
 
 // V15 : ce que l'administrateur lit et exporte.
@@ -472,6 +475,20 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
+  // V5 (D-0330).
+  depot(joueur: string): Promise<DepotDuJoueur | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const { partie, jeu, parametres } = ouverte;
+      return {
+        ...daterLeDepot(jeu.vueDuDepot(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
+        enlevements: enlevementsDeLaConsigne(consignesReglees(ouverte, joueur)),
+        demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DU_DEPOT),
+      };
+    });
+  }
+
   // V19 (D-0272). La part offerte est celle que le joueur vient de régler, même si le jour n'est pas encore passé.
   flotte(joueur: string): Promise<FlotteDuJoueur | null> {
     return this.chacunSonTour(async () => {
@@ -607,7 +624,7 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
 type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
-  | (CommandeDeVente & { module: 'bots' });
+  | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -624,6 +641,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (equipe !== null) return { ...equipe, module: MODULE_DU_MATERIEL };
   const camion = lireCommandeDeCamion(recu);
   if (camion !== null) return { ...camion, module: MODULE_DE_LA_FLOTTE };
+  const depot = lireCommandeDeDepot(recu);
+  if (depot !== null) return { ...depot, module: MODULE_DU_DEPOT };
   const coupe = lireCommandeDeCoupe(recu);
   if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
   // Ce sont les scieries du bassin qui répondent.
@@ -645,6 +664,7 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
     if (commandesDeForetEnAttente(partie, acteur).some((c) => c.unite === commande.unite)) return 'demande_en_attente';
     return jeu.refus(partie.etat, commande);
   }
+  if (commande.module === MODULE_DU_DEPOT) return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeDepot(partie.etat, commande);
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);
   // Plusieurs coupes le même jour, mais une seule offre par coupe : le noyau revérifie la caisse à chacune.
   if (commande.module === MODULE_DES_OFFRES) {

@@ -68,7 +68,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const { estimationM3 } = vendeurs;
   const marcheDesSciages = creerMarcheDesSciages(monde, p);
   const exterieur = creerExterieurDuBassin(monde, p);
-  const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde);
+  const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
 
   // Une scierie saisie finit de scier son bois, sans en racheter.
   const quiAchetent = ({ lire }: ContexteDePas) => scieriesOuvertes(lire, monde()).filter((s) => !estSaisie(lire, s.id));
@@ -86,7 +86,8 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const valeur = lot.composants.reduce((total, c) => {
       const essence = monde().essences[c.essence];
       if (scierie === null || c.usage === 'industrie' || essence.scie === undefined) return total + versM3(c.volume) * essence.prixIndustrieM3;
-      const { qualites, chargeCamionM3 } = essence;
+      const { chargeCamionM3 } = essence;
+      const qualites = c.qualites ?? essence.qualites;
       const netM3 = (q: QualiteSciable) => valeurAuParcM3(c.essence, q, scierie, contexte) - trajet / chargeCamionM3;
       // Le rebut ne se scie pas : il se revend au bord de la route.
       const moyenM3 = qualites.Q1 * netM3('Q1') + qualites.Q2 * netM3('Q2') + qualites.Q3 * netM3('Q3') + qualites.rebut * essence.prixIndustrieM3;
@@ -375,10 +376,10 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       }));
     auBordDeLaRoute.vendre(commande, (lot, prix) => {
       const m3 = versM3(lot.volume);
-      const rapporte = (scierie: Scierie) => (valeurAuParcM3(lot.essence, commande.qualite, scierie, contexte) - auBordDeLaRoute.transportM3(lot, scierie)) * m3;
+      const rapporte = (scierie: Scierie) => (valeurAuParcM3(lot.essence, commande.qualite, scierie, contexte) - auBordDeLaRoute.transportM3(lot, scierie, contexte.lire)) * m3;
       const preneuse = preneuses
         .filter(({ scierie, resteM3, caisse }) => resteM3 >= m3 && caisse >= prix && rapporte(scierie) >= prix)
-        .sort((a, b) => a.scierie.distancesM[lot.unite] - b.scierie.distancesM[lot.unite])[0];
+        .sort((a, b) => auBordDeLaRoute.distanceM(lot, a.scierie, contexte.lire) - auBordDeLaRoute.distanceM(lot, b.scierie, contexte.lire))[0];
       if (preneuse === undefined) return null;
       preneuse.caisse -= prix;
       preneuse.resteM3 -= m3;

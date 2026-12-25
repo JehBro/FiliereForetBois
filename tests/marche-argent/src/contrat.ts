@@ -380,6 +380,11 @@ export interface ModuleEconomie {
   ): Centimes;
   /** D-0326 P5 : coût d'un licenciement = indemnité + `preavis_licenciement_mois` (1) de salaire, payé. */
   coutDUnLicenciement(salaireMensuel: Centimes, indemnite: Centimes, preavisMois: number): Centimes;
+  /**
+   * D-0331 P8 et précision : un camion gagé peut être revendu ; le produit de la vente rembourse d'abord le prêt, le reste va au vendeur.
+   * Vendu moins cher que le prêt, le reste du prêt reste dû, comme pour une saisie.
+   */
+  reventeDUnCamionGage(prixDeVente: Centimes, resteDuPret: Centimes): { remboursementDuPret: Centimes; auVendeur: Centimes; pretEncoreDu: Centimes };
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -405,6 +410,17 @@ export interface ModuleTaxes {
   ): Centimes;
   /** D-0293 P9 : bénéfice imposable = recettes − dépenses − amortissements + variation des stocks (négative si le stock baisse). */
   beneficeImposable(c: { recettes: Centimes; depenses: Centimes; amortissements: Centimes; variationDesStocks: Centimes }): Centimes;
+  /**
+   * D-0331 P6 : report des déficits (`report_deficits`), en avant seulement, sans limite de durée : la déduction de l'année est au plus
+   * le bénéfice jusqu'à 1 M€, plus 50 % du bénéfice au-delà. Rend la déduction et le déficit qui reste à reporter.
+   */
+  deductionDesDeficits(
+    beneficeAvantReport: Centimes,
+    deficitsReportes: Centimes,
+    p: { plafond_annuel_euros: number; part_du_benefice_au_dela: number },
+  ): { deduction: Centimes; resteAReporter: Centimes };
+  /** D-0331 P6 : une entreprise de travaux ou un transporteur amortit son matériel sur valeur neuve ÷ durée d'amortissement (D-0258), quel que soit son âge. */
+  amortissementDuMaterielDUnPrestataire(valeurNeuve: Centimes, dureeAnnees: number, ageAnnees: number): Centimes;
 }
 
 // ---------------------------------------------------------------- règles publiques (D-0161, D-0169, D-0066, D-0189 N3)
@@ -571,6 +587,8 @@ export interface ModuleGestion {
   jourDeRemiseDeLExpertise(jourDeCommande: Jour): Jour;
   /** D-0302 : horizons de la projection sans intervention, en années (`horizons_projection_expertise_ans`). */
   horizonsDeProjection(): number[];
+  /** D-0331 P7 : à la plantation, on demande au joueur s'il fait le dégagement ; s'il refuse, la régénération prend `retard_sans_degagement_ans` (5) de retard. */
+  retardDeRegeneration(degagementAccepte: boolean, retardSansDegagementAns: number): number;
 }
 
 export interface VenteGeree {
@@ -628,14 +646,14 @@ export interface ModuleEtat {
   infractionEnMission(regle: string): { bloquee: boolean; avertissementCite: string; controleCertain: boolean; finDeMission: boolean; perteDeReputation: boolean };
 
   // Vol de bois (D-0238)
-  /** V1 : volume retiré par une coupe illégale : 1 à 3 camions d'environ 30 m³, pris dans les gros diamètres. */
+  /** V1 (après janvier, D-0331 P3) : volume retiré par une coupe illégale : 1 à 3 camions d'environ 30 m³, pris dans les gros diamètres. */
   volumeDUnVolSurPied(tirage: number, chargeCamionM3: number): number;
   /**
    * V1, D-0241 R8 : chance annuelle qu'une parcelle soit visée = 0,5 % × facteur route (1 jusqu'à 200 m,
    * puis linéaire jusqu'à 0 à 1 km) × 2 si le propriétaire n'est pas venu depuis 12 mois.
    */
   chanceAnnuelleDeVolSurPied(parcelle: { distanceRouteM: number; moisDepuisLaDerniereVisite: number }): number;
-  /** V2 : coupe au-delà du lot vendu par un acheteur malhonnête : au plus `depassement_contrat_max` (10 %). */
+  /** V2 (après janvier, D-0331 P3) : coupe au-delà du lot vendu par un acheteur malhonnête : au plus `depassement_contrat_max` (10 %). */
   depassementDeContrat(tirage: number, volumeDuLot: number, depassementMax: number): number;
   /** V2 : le dépassement n'est vu que si le lot a été martelé ou vérifié à la réception. */
   depassementVu(lotMartele: boolean, verifieALaReception: boolean): boolean;
@@ -658,6 +676,8 @@ export interface ModuleEtat {
   chanceDOrniere(solEngorge: boolean, saisonHumide: boolean): number;
   /** Facteur de croissance sur la part orniérée : −10 % pendant 10 ans après le chantier, puis 1. */
   facteurTassement(anneesDepuisLeChantier: number): number;
+  /** D-0331 P5 : après une tempête ou un feu, reconstitution obligatoire comme après une coupe finale, avec la même aide automatique. */
+  reconstitutionApres(cause: 'coupe_finale' | 'tempete' | 'feu'): { obligatoire: boolean; aideAutomatique: boolean };
 }
 
 /** Télédétection publique et payante (R18-07, D-0194). */
@@ -678,6 +698,19 @@ export interface ModuleCartes {
   prixCarte(rarete: 'commune' | 'rare' | 'tres_rare'): Centimes;
   /** D-0237 K3 : crédit d'une collection complète, en euros du jeu : la somme des prix d'achat de ses cartes. */
   creditDeCollection(cartes: ('commune' | 'rare' | 'tres_rare')[]): Centimes;
+  /**
+   * D-0329 P3 : une carte par fiche, une collection par thème. Rareté (à dire d'expert) : très rare si la fiche a un niveau master,
+   * sinon rare si elle a un niveau BTS, sinon commune (notion du lexique ou toute autre fiche, D-0329 précision).
+   */
+  rareteDUneCarte(fiche: { notionDuLexique: boolean; niveaux: ('sensibilisation' | 'college' | 'bts' | 'master')[] }): 'commune' | 'rare' | 'tres_rare';
+  /** D-0329 P3 : collection d'une carte = thème de sa fiche. */
+  collectionDUneCarte(fiche: { theme: string }): string;
+  /**
+   * D-0329 P3 et précision : on gagne la carte d'une fiche en la lisant jusqu'au bout ou en faisant l'action dont elle parle,
+   * une seule fois au total par fiche : la première des deux donne la carte, l'autre rien.
+   * Le gain quotidien (carte au hasard) reste `gainALaConnexion` (D-0117).
+   */
+  carteGagnee(evenement: 'lecture_jusqu_au_bout' | 'action_de_la_fiche', carteDejaGagneeParCetteFiche: boolean): boolean;
 }
 
 /** Certification et chaîne de contrôle (R07-16). */

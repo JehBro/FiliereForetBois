@@ -12,7 +12,9 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDeLAnnee, joursDuMois } from '../temps/calendrier';
 import { uneAnnee, type BoisMort } from './bois-mort';
-import { abattre, perdreLesVieuxChablis, sortirLesChablis, type CauseDeChablis, type Chablis } from './chablis';
+import { creerAttenteEnForet } from '../supply/attente-en-foret';
+import { degradationDesEssences } from '../supply/degradation';
+import { abattre, estAttaque, perdreLesVieuxChablis, sortirLesChablis, type CauseDeChablis, type Chablis } from './chablis';
 import { effetAnnee, effetAnneeDeLEssence } from './climat';
 import {
   mortaliteDeFond,
@@ -123,15 +125,23 @@ export interface OrdreDePrelever {
 
 export type OrdreALaForet =
   | OrdreDePrelever
-  // Une tempête touche des milliers d'unités : un seul ordre pour toutes.
-  | { type: 'abattre'; cause: CauseDeChablis; coups: { unite: number; parts: Record<string, number> }[] }
+  // Une tempête touche des milliers d'unités : un seul ordre pour toutes. `repriseLe` ne sert que
+  // si tout est tombé.
+  | { type: 'abattre'; cause: CauseDeChablis; coups: { unite: number; parts: Record<string, number>; repriseLe?: number }[] }
+  | { type: 'attaquer_les_pins_au_sol'; unites: number[] }
+  | { type: 'degager'; unite: number }
   | { type: 'sortir_les_chablis'; unite: number; part: number };
 
 function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, jour: number): EtatDeLaForet {
   if (ordre.type === 'prelever') return prelever(foret, ordre);
   const unites = [...foret.unites];
   if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
-  else for (const { unite, parts } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour);
+  else if (ordre.type === 'attaquer_les_pins_au_sol') {
+    for (const unite of ordre.unites) unites[unite] = { ...unites[unite], chablis: unites[unite].chablis!.map((c) => ({ ...c, pinsAttaques: true })) };
+  } else if (ordre.type === 'degager') {
+    const { repriseLe: _, ...degagee } = unites[ordre.unite];
+    unites[ordre.unite] = degagee;
+  } else for (const { unite, parts, repriseLe } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour, repriseLe);
   return { ...foret, unites };
 }
 
@@ -183,10 +193,10 @@ function bilanDeLAnnee(foret: EtatDeLaForet, contexte: ContexteDePas, lois: Lect
   const zRegion = effetAnnee(graine, foret.region, annee, 1) - 1;
   const tauxChute = lireNombre(parametres, 'taux_chute_bois_mort');
   const decomposition = enMemoire((essence: string) => lireDecomposition(parametres, essence));
-  // Le bois d'une coupe se sort dans ce délai ; au-delà, des chablis ne trouvent plus preneur.
-  const delaiDesChablis = (lireNombre(parametres, 'delai_exploitation_mois') * JOURS_PAR_AN) / MOIS_PAR_AN;
+  const attente = creerAttenteEnForet(degradationDesEssences(parametres));
+  const estPerdu = (chablis: Chablis) => chablis.essences.every((e) => attente.plusBonARien(e.essence, chablis.depuis, contexte.jourDeJeu, estAttaque(chablis, e.essence)));
   return foret.unites.map((avecChablis) => {
-    const { unite, perdu: chablisNonExploites } = perdreLesVieuxChablis(avecChablis, contexte.jourDeJeu, delaiDesChablis);
+    const { unite, perdu: chablisNonExploites } = perdreLesVieuxChablis(avecChablis, estPerdu);
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
     const taux = tauxDeMortaliteDeLAnnee(loi.tauxDeMortalite, zDeLUnite(graine, unite.id, annee), zRegion, reglages);
     const { etat, mortalite } = mortaliteDeFond(unite.peuplement, Math.min(1, taux), unite.mortaliteDeLAnnee);

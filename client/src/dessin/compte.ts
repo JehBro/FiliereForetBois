@@ -1,11 +1,12 @@
 // Dessin de V14 et V20 : mon compte, mes données, et les réglages d'affichage.
 
-import { choixDeLaTaille, CE_QUE_NOUS_GARDONS, nomDuFichier, PHRASE_DU_RECOMMENCEMENT, phraseDeLaSuppression, type Compte } from '../vues/compte';
+import { choixDeLaTaille, CE_QUE_NOUS_GARDONS, nomDuFichier, PHRASE_DU_RECOMMENCEMENT, reglagesDeV20, phraseDeLaSuppression, type Compte } from '../vues/compte';
 import { ouvrirEcran } from './ecran';
 import { element } from './elements';
 import { enregistrer } from './enregistrer';
 import { ongletDuModeTest, type AccesAuModeTest } from './mode-test';
 import { onglets } from './onglets';
+import { choisirLesAnimations, sansAnimation } from './animations';
 import { choisirLaTailleDuTexte, tailleDuTexte } from './taille-du-texte';
 
 export interface AccesAuCompte {
@@ -32,7 +33,7 @@ export function ouvrirLeCompte(acces: AccesAuCompte, tutoriels: TutorielsDuJeu):
       { nom: 'Compte', contenu: () => identite(compte, acces) },
       { nom: 'Mes données', contenu: () => donnees(compte, acces) },
       { nom: 'Ma partie', contenu: () => partie(acces) },
-      { nom: 'Réglages', contenu: () => [reglageDuTexte(), reglagesDesTutoriels(tutoriels, fermer)] },
+      { nom: 'Réglages', contenu: () => [...reglagesDeV20().map((nom) => REGLAGES[nom]()), reglagesDesTutoriels(tutoriels, fermer)] },
       ...(compte.administrateur ? [{ nom: 'Mode test', contenu: () => ongletDuModeTest(acces.modeTest, fermer) }] : []),
     ]));
 }
@@ -126,6 +127,15 @@ function reglagesDesTutoriels({ rejouerLeTutoriel, revoirLesTutoriels }: Tutorie
   return section('Tutoriels',
     element('p', {}, 'Le tutoriel guidé vous fait acheter une forêt, commander une coupe et vendre le bois. Les tutoriels courts expliquent chaque écran à sa première ouverture.'),
     element('div', { class: 'actions' }, bouton('Rejouer le tutoriel guidé', 'bouton-retour', puisFermer(rejouerLeTutoriel)), bouton('Revoir les tutoriels courts', 'bouton-retour', puisFermer(revoirLesTutoriels))));
+}
+
+const REGLAGES = { taille_du_texte: reglageDuTexte, animations: reglageDesAnimations };
+
+// La couleur et le texte disent la même chose sans l'animation (D-0254).
+function reglageDesAnimations(): HTMLElement {
+  const saisie = element('input', { type: 'checkbox', ...(sansAnimation() ? {} : { checked: '' }) });
+  saisie.addEventListener('change', () => choisirLesAnimations(saisie.checked));
+  return element('fieldset', { class: 'compte-tailles' }, element('legend', {}, 'Animations'), element('label', {}, saisie, 'Animer les repères de la carte'), element('p', { class: 'aide' }, 'Ce choix vaut pour ce navigateur.'));
 }
 
 function reglageDuTexte(): HTMLElement {
