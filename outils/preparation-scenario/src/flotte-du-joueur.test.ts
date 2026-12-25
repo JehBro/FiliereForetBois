@@ -96,7 +96,10 @@ describe('vendre des voyages (U-0047, consigne C5)', () => {
   });
 
   it('toute la capacité offerte : des voyages au tarif du service, dont les deux tiers partent en frais', () => {
-    const etat = attendre(offrir(routier, 100), 45);
+    // La période humide ferme des pistes (D-0330) : la vente commence plus tard, au début d'un mois,
+    // car l'écran ne fait le bilan que du mois en cours et du précédent.
+    const enMars = attendre(routier, 365 + 31 + 28 - routier.jourCourant);
+    const etat = attendre(offrir(enMars, 100), 45);
     const { courses } = flotte(etat);
     expect(courses.length).toBeGreaterThan(10);
     expect(courses.some(pourMoi)).toBe(false);
@@ -171,8 +174,9 @@ describe('transporter ses propres bois (D-0259)', () => {
   });
 
   it('tout offert et sans le service, ses bois attendent au bord de la route', () => {
-    const sansService = attendre(offrir(acheter(scieur), 100, 'non'), 90);
-    const avecService = attendre(offrir(acheter(scieur), 100, 'oui'), 90);
+    // La consigne d'abord : le camion roule dès le jour de l'achat.
+    const sansService = attendre(acheter(offrir(scieur, 100, 'non')), 90);
+    const avecService = attendre(acheter(offrir(scieur, 100, 'oui')), 90);
     expect(flotte(sansService).courses.some(pourMoi)).toBe(false);
     expect(attente(sansService)).toBeGreaterThan(attente(avecService));
     rienNeSePerd(sansService);
