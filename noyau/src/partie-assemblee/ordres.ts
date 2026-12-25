@@ -78,7 +78,7 @@ export function rangDuCompte(monde: Monde, acteur: string): number {
   return rang;
 }
 
-export function tresorerie(contexte: ContexteDePas, monde: Monde, acteur: string): Centimes {
+export function tresorerie(contexte: Pick<ContexteDePas, 'lire'>, monde: Monde, acteur: string): Centimes {
   return contexte.lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde, acteur)];
 }
 
@@ -87,7 +87,7 @@ const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // D-0293 P1 : ce qu'une scierie peut engager, sciages déjà facturés compris et paiements
 // des prochains mois réservés.
-export function tresorerieLibre(contexte: ContexteDePas, monde: Monde, scierie: string, horizonMois: number): Centimes {
+export function tresorerieLibre(contexte: Pick<ContexteDePas, 'lire' | 'jourDeJeu'>, monde: Monde, scierie: string, horizonMois: number): Centimes {
   const { echeances } = contexte.lire<EtatDesContrats>('contrats');
   const enMois = (jour: number) => Math.floor(((jour - contexte.jourDeJeu) * MOIS_PAR_AN) / JOURS_PAR_AN);
   const dues = echeances.filter((e) => e.de === scierie).map((e) => ({ dueDansMois: enMois(e.jour), montant: e.montant }));

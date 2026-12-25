@@ -45,6 +45,10 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   encheres_sans_offre: () => 'personne n’a fait d’offre aux enchères, la banque met la forêt en vente.',
   scierie_fermee: () => 'la scierie a fermé.',
   bois_achete: (m) => `coupe achetée par votre scierie pour ${m}.`,
+  offre_de_coupe_acceptee: (m) => `votre offre de ${m} pour la coupe est acceptée.`,
+  offre_de_coupe_refusee: (m) => `votre offre de ${m} pour la coupe est refusée.`,
+  contre_proposition_de_coupe: (m) => `le vendeur demande ${m} pour la coupe.`,
+  offre_de_coupe_perdue: (m) => `votre offre de ${m} pour la coupe n’a pas été retenue.`,
   equipe_achetee: (m) => `machines achetées pour ${m}, aide déduite. Il reste à recruter.`,
   salarie_embauche: () => 'un salarié embauché. Il en manque encore.',
   equipe_complete: () => 'au complet, elle peut travailler.',
@@ -87,6 +91,10 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   enchere_deposee: 'marche',
   scierie_fermee: 'marche',
   bois_achete: 'supply',
+  offre_de_coupe_acceptee: 'marche',
+  offre_de_coupe_refusee: 'marche',
+  contre_proposition_de_coupe: 'marche',
+  offre_de_coupe_perdue: 'marche',
   equipe_achetee: 'supply',
   salarie_embauche: 'supply',
   equipe_complete: 'supply',
@@ -106,7 +114,7 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 const URGENTS: ReadonlySet<NomDEvenement> = new Set(['echeance_impayee', 'foret_saisie', 'scierie_saisie']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 

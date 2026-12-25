@@ -23,6 +23,8 @@ import { creerExploitation, creerReglesDeChantier, type CommandeDeChantier, type
 import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe } from './equipes-du-joueur';
 import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
 import { creerVueDeLaFlotte } from './vue-de-la-flotte';
+import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
+import { creerVueDuMarche } from './vue-du-marche';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, JOUEUR, type Monde, type QualiteParEssence } from './monde';
@@ -76,6 +78,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   const refusDeScierie = creerVerificationDesScieries(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const refusDEquipe = creerVerificationDesEquipes(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const refusDeCamion = creerVerificationDesCamions(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
+  const coupes = creerVerificationDesCoupes(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
@@ -87,6 +90,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerEquipesDuJoueur(monde, parametres, refusDEquipe),
     creerFlotteDuJoueur(monde, parametres, refusDeCamion),
     creerForets(monde, parametres),
+    creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
     creerBots(monde, parametres),
     reglementation,
     creerMarche(monde, parametres),
@@ -119,11 +123,13 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
     refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
+    refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),
     ...creerVueDesScieries(monde, parametres),
     // Le monde se construit au premier appel.
     vueDesEquipes: (etat: EtatPartie) => creerVueDesEquipes(monde, parametres)(etat),
     vueDeLaFlotte: (etat: EtatPartie) => creerVueDeLaFlotte(monde, parametres)(etat),
+    vueDuMarche: (etat: EtatPartie) => creerVueDuMarche(monde, parametres)(etat),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),

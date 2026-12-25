@@ -1,0 +1,161 @@
+// Ce que le joueur lit du marché (V7, U-0102, D-0273 point 6) : les prix du bassin, les séances et
+// les coupes à vendre, le résultat de la dernière séance.
+//
+// D-0144 (I-0043 P9) : d'une vente de gré à gré entre deux autres, il ne voit rien. Le prix de
+// retrait d'un lot de séance est secret (D-0142).
+
+import type { Centimes } from '../argent/argent';
+import { versM3 } from '../foret/grandeurs';
+import type { FamilleDeSciage } from '../marche/prix-des-produits';
+import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
+import { lireNombre, lireTable, type Parametres } from '../parametres';
+import { positionDansLAnnee } from '../temps/calendrier';
+import type { EtatDuJournal } from './bilan-du-mois';
+import type { LireModule } from './commandes-de-foret';
+import { creerVerificationDesCoupes, disponiblePourUneCoupe, type RefusDeCoupe } from './coupes-achetees-par-le-joueur';
+import { essenceDominante, estimer, volumeTotal, type Composant } from './coupes';
+import { scierieDuJoueur } from './exploitants';
+import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
+import { coutDuTrajet, type Monde } from './monde';
+import { MODULE_DES_OFFRES, type EtatDesOffresDeCoupe } from './offres-de-coupe';
+import type { EtatDesScieries } from './sciage';
+import { creerVendeursDeCoupes } from './vendeurs-de-coupes';
+
+export interface CoupeEnVente<Date = number> {
+  lot: number;
+  unite: number;
+  essencePrincipale: string;
+  // Volume annoncé, avec son erreur d'estimation (D-0176).
+  volumeM3: number;
+  bois: { essence: string; aScierM3: number; industrieM3: number }[];
+  foretPublique: boolean;
+  // Ce qu'il faudra payer pour la couper et l'amener au bord de la route, puis à la scierie du joueur.
+  exploitationM3Centimes: Centimes;
+  transportM3Centimes: Centimes | null;
+  distanceKm: number | null;
+  // Le bois annoncé, aux prix d'aujourd'hui.
+  valeurAuCoursCentimes: Centimes;
+  // Jour de sa prochaine séance ; null si elle se vend de gré à gré.
+  seanceLe: Date | null;
+  // De gré à gré seulement ; null si le propriétaire n'a pas fixé de prix.
+  prixDemandeCentimes: Centimes | null;
+  offreCentimes: Centimes | null;
+  negociation: { jour: Date; offreCentimes: Centimes; contrePropositionCentimes: Centimes | null; relancePossibleLe: Date | null } | null;
+  empechement: RefusDeCoupe | null;
+}
+
+export interface VueDuMarche<Date = number> {
+  jour: Date;
+  disponibleCentimes: Centimes;
+  // Du plus ancien premier du mois à aujourd'hui.
+  releves: { jour: Date; surPied: Record<string, Centimes>; sciages: Partial<Record<FamilleDeSciage, number>> }[];
+  departSurPied: Record<string, Centimes>;
+  industrie: { essence: string; prixM3Centimes: Centimes }[];
+  seances: { jour: Date; grande: boolean; lots: number }[];
+  joursDePublication: number;
+  coupes: CoupeEnVente<Date>[];
+  derniereSeance: { jour: Date; lots: LotJuge[] } | null;
+}
+
+export interface LotJuge {
+  unite: number;
+  essence: string;
+  volumeM3: number;
+  prixCentimes: Centimes | null;
+  offres: number;
+  gagne: boolean;
+  offreDuJoueurCentimes: Centimes | null;
+}
+
+const SEANCES_MONTREES = 12; // constante : technique, une année de séances
+const METRES_PAR_KM = 1_000; // constante : unité de longueur
+const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
+const enEurosPleins = (centimes: number): Centimes => Math.ceil(centimes / CENTIMES_PAR_EURO) * CENTIMES_PAR_EURO;
+
+export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
+  const verification = creerVerificationDesCoupes(monde, p);
+  const vendeurs = creerVendeursDeCoupes(monde, p);
+  const delaiDeRelance = lireNombre(p, 'delai_relance_jours');
+  const departSurPied = Object.fromEntries(Object.entries(lireTable(p, 'prix_reference_sur_pied')).map(([produit, euros]) => [produit, Math.round(euros * CENTIMES_PAR_EURO)]));
+
+  function prochainesSeances(jour: number): number[] {
+    const jours: number[] = [];
+    for (let j = jour; jours.length < SEANCES_MONTREES; j++) if (estJourDeSeance(j, monde(), p)) jours.push(j);
+    return jours;
+  }
+
+  // Volumes ramenés au volume annoncé : le volume vrai reste inconnu.
+  function boisAnnonce({ composants, volumeAnnonce }: LotSurPied): CoupeEnVente['bois'] {
+    const rapport = volumeAnnonce / volumeTotal(composants);
+    const m3 = (essence: string, usage: Composant['usage']) => versM3(volumeTotal(composants.filter((c) => c.essence === essence && c.usage === usage))) * rapport;
+    return [...new Set(composants.map((c) => c.essence))]
+      .map((essence) => ({ essence, aScierM3: m3(essence, 'sciage'), industrieM3: m3(essence, 'industrie') }))
+      .sort((a, b) => b.aScierM3 + b.industrieM3 - a.aScierM3 - a.industrieM3);
+  }
+
+  function transportM3(lot: LotSurPied, distanceM: number): Centimes {
+    const trajet = coutDuTrajet(monde(), distanceM);
+    const parM3 = lot.composants.reduce((s, c) => s + (c.volume * trajet) / monde().essences[c.essence].chargeCamionM3, 0);
+    return Math.round(parM3 / volumeTotal(lot.composants));
+  }
+
+  return function vueDuMarche(etat: EtatPartie): VueDuMarche {
+    const lire: LireModule = <T>(module: string) => etat.modules[module] as T;
+    const jour = etat.jourCourant;
+    const marche = lire<EtatDuMarche>('marche');
+    const { offres, negociations } = lire<EtatDesOffresDeCoupe>(MODULE_DES_OFFRES);
+    const scierie = scierieDuJoueur(lire, monde());
+    const seances = prochainesSeances(jour);
+    const { ventes } = monde();
+    const estGrande = (j: number) => ventes.estUneGrandeSeance(positionDansLAnnee(j).mois);
+
+    // Une coupe paraît au catalogue un mois avant sa séance ; un lot public attend une grande séance.
+    const seanceDe = (lot: LotSurPied) =>
+      seances.find((j) => j - lot.enVenteDepuis! >= ventes.joursDePublication && (estGrande(j) || !estPublic(lot, monde()))) ?? null;
+
+    function coupe(lot: LotSurPied): CoupeEnVente {
+      const m3 = versM3(lot.volumeAnnonce);
+      const distanceM = scierie?.distancesM[lot.unite] ?? null;
+      const negociation = negociations.find((n) => n.lot === lot.id);
+      const sansPrix = !lot.enGreAGre || vendeurs.neMarchandePas(lot);
+      return {
+        lot: lot.id,
+        unite: lot.unite,
+        essencePrincipale: essenceDominante(lot.composants),
+        volumeM3: m3,
+        bois: boisAnnonce(lot),
+        foretPublique: estPublic(lot, monde()),
+        exploitationM3Centimes: lot.exploitationM3,
+        transportM3Centimes: distanceM === null ? null : transportM3(lot, distanceM),
+        distanceKm: distanceM === null ? null : distanceM / METRES_PAR_KM,
+        valeurAuCoursCentimes: Math.round((estimer(lot, marche.indices, monde()) * lot.volumeAnnonce) / volumeTotal(lot.composants)),
+        seanceLe: lot.enGreAGre ? null : seanceDe(lot),
+        prixDemandeCentimes: sansPrix ? null : enEurosPleins(vendeurs.position(lot, { lire, graine: etat.graine }).espoir * m3),
+        offreCentimes: offres.find((o) => o.lot === lot.id)?.prix ?? null,
+        negociation: negociation === undefined ? null : {
+          jour: negociation.jour,
+          offreCentimes: negociation.offre,
+          contrePropositionCentimes: negociation.contreProposition,
+          relancePossibleLe: negociation.echanges === null ? negociation.jour + delaiDeRelance : null,
+        },
+        empechement: verification.empechement(lot, lire),
+      };
+    }
+
+    const coupes = marche.lots.filter((l) => l.enVenteDepuis !== null && l.vendeur !== monde().joueur).map(coupe);
+    return {
+      jour,
+      disponibleCentimes: disponiblePourUneCoupe(lire, jour, monde()),
+      releves: [...lire<EtatDuJournal>('journal').prix, { jour, surPied: marche.indices, sciages: lire<EtatDesScieries>('scierie').sciages.indices }],
+      departSurPied,
+      industrie: Object.entries(monde().essences).map(([essence, { prixIndustrieM3 }]) => ({ essence, prixM3Centimes: prixIndustrieM3 })),
+      seances: seances.map((j) => ({ jour: j, grande: estGrande(j), lots: coupes.filter((c) => c.seanceLe === j).length })),
+      joursDePublication: ventes.joursDePublication,
+      coupes,
+      derniereSeance: marche.derniereSeance && {
+        jour: marche.derniereSeance.jour,
+        lots: marche.derniereSeance.lots.map((l) => ({ unite: l.unite, essence: l.essence, volumeM3: versM3(l.volumeAnnonce), prixCentimes: l.prix, offres: l.offres, gagne: l.acheteur === monde().joueur, offreDuJoueurCentimes: l.offreDuJoueur })),
+      },
+    };
+  };
+}

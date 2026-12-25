@@ -4,10 +4,9 @@
 // §6 un acheteur pressé va voir les vendeurs, et le prix se négocie en peu d'échanges.
 
 import type { Centimes } from '../argent/argent';
-import { a1AccepteLaSollicitation } from '../bots/coupes';
 import { disponible, peutAcheter } from '../bots/comptes';
 import { destinataires, offreDeLaScierie, peutRelancer, prendLInitiative } from '../bots/gre-a-gre';
-import { coutArretEvite, limiteProprietaire, limiteScierie, urgenceStock, urgenceTresorerie } from '../bots/limites';
+import { coutArretEvite, limiteScierie, urgenceStock } from '../bots/limites';
 import { reactionAuStock } from '../bots/vie-des-scieries';
 import { espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
 import { choisirLots, offreSousPli } from '../bots/seance';
@@ -15,9 +14,9 @@ import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois, premierJourDuMois } from '../temps/calendrier';
-import { estimer, volumeTotal, type Composant } from './coupes';
+import { volumeTotal, type Composant } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
-import { acheteurs, estJourDeSeance, lotsDeLaSeance, prixDemande, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
+import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { lignesDAchat, limiteDeLaConsigneM3 } from './achats-du-scieur';
 import { prochaineEcheance, type EtatDesEmprunts } from './emprunts';
 import { promisParLeJoueur } from './commandes-de-foret';
@@ -30,6 +29,8 @@ import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { EtatDesScieries } from './sciage';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import type { QualiteSciable } from './valeurs';
+import { suiviParLeJoueur } from './offres-de-coupe';
+import { creerVendeursDeCoupes } from './vendeurs-de-coupes';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
 export interface EtatDesBots {
@@ -47,11 +48,19 @@ const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_MEMOIRE = 7; // constante : jours d'une semaine
 
+// D-0243 P1 : la grande ligne ne scie que des résineux.
+export function peutScier({ ligne }: Scierie, lot: LotSurPied, monde: Monde): boolean {
+  const aScier = lot.composants.filter((c) => c.usage === 'sciage');
+  return aScier.length > 0 && (ligne !== 'grande_canter' || aScier.every((c) => monde.essences[c.essence].groupe === 'resineux'));
+}
+
 export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const nombre = (nom: string) => lireNombre(p, nom);
 
   const proprietaires = creerCoupesDesProprietaires(monde, p);
   const valeurs = creerValeurDesScieries(p);
+  const vendeurs = creerVendeursDeCoupes(monde, p);
+  const { estimationM3 } = vendeurs;
   const marcheDesSciages = creerMarcheDesSciages(monde, p);
   const exterieur = creerExterieurDuBassin(monde, p);
 
@@ -85,13 +94,11 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // La consigne C2 du joueur, si c'est sa scierie et qu'il l'a réglée.
   const consigneDe = (scierie: Scierie, contexte: ContexteDePas) => (exploitant(scierie, contexte) === monde().joueur ? lignesDAchat(contexte.lire, monde().joueur, p) : null);
 
-  // D-0243 P1 : la grande ligne ne scie que des résineux.
   function interesse(lot: LotSurPied, scierie: Scierie, contexte: ContexteDePas): boolean {
-    // Le joueur ne s'achète pas ses propres coupes.
-    if (lot.vendeur === exploitant(scierie, contexte)) return false;
-    const aScier = lot.composants.filter((c) => c.usage === 'sciage');
-    if (aScier.length === 0) return false;
-    return scierie.ligne !== 'grande_canter' || aScier.every((c) => monde().essences[c.essence].groupe === 'resineux');
+    // Le joueur ne s'achète pas ses propres coupes, et sa scierie lui laisse celles dont il s'occupe.
+    const acheteur = exploitant(scierie, contexte);
+    if (lot.vendeur === acheteur || (acheteur === monde().joueur && suiviParLeJoueur(contexte.lire, lot.id))) return false;
+    return peutScier(scierie, lot, monde());
   }
 
   const sansSciage = (lot: LotSurPied) => lot.composants.every((c) => c.usage === 'industrie');
@@ -193,7 +200,6 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     (exploitant(scierie, contexte) === monde().joueur ? Math.round(depensesDApres(lot.composants, lot.exploitationM3, lot.unite, scierie)) : 0);
 
   const auLot = (prixM3: number, lot: LotSurPied): Centimes => Math.round(prixM3 * versM3(lot.volumeAnnonce));
-  const estimationM3 = (lot: LotSurPied, indices: Record<string, Centimes>) => estimer(lot, indices, monde()) / versM3(volumeTotal(lot.composants));
 
   // Prix gagnant le plus bas observé récemment sur des bois semblables ; sans vente
   // récente, l'estimation du bois.
@@ -249,27 +255,11 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // ---------------------------------------------------------------- gré à gré
 
-  // D-0184 (B15) : un propriétaire dont la trésorerie passe sous le seuil d'alerte est
-  // pressé de vendre. Rien d'autre ne le presse encore : aucun aléa personnel n'est chiffré
-  // (k_besoin vaut 0, D-0285) et le bois sur pied ne se dégrade pas.
-  function urgenceDuVendeur(lot: LotSurPied, contexte: ContexteDePas): number {
-    const seuil = monde().chargesMensuelles[lot.vendeur] * nombre('plancher_tresorerie_bot_mois');
-    return seuil > 0 ? urgenceTresorerie(tresorerie(contexte, monde(), lot.vendeur), seuil) : 0;
-  }
-
-  // Le joueur a fixé son prix d'avance : il n'en bouge pas.
-  function positionDuJoueur(lot: LotSurPied): Position {
-    const prixM3 = Math.ceil(lot.prixMinimum! / versM3(lot.volumeAnnonce)) + 1;
-    return { espoir: prixM3, limite: prixM3, urgence: 0, caractere: 1 };
-  }
-
   // null : pas d'accord. Le nombre de contre-propositions est borné (D-0142).
   function negocier(lot: LotSurPied, acheteur: Position, vendeur: Position): number | null {
     let offre = prixDuMoment('acheteur', acheteur);
     if (offre <= 0) return null;
-    if (lot.prixMinimum === undefined && lot.revente === undefined && monde().unites[lot.unite].proprietaire.archetype === 'A1') {
-      return a1AccepteLaSollicitation(offre, vendeur.limite, nombre('prime_sollicitation_A1')) ? offre : null;
-    }
+    if (vendeurs.neMarchandePas(lot)) return vendeurs.reponse(lot, vendeur, offre).action === 'accepte' ? offre : null;
     for (let echange = 0; echange <= nombre('echanges_max'); echange++) {
       const [cote, position] = echange % 2 === 0 ? (['vendeur', vendeur] as const) : (['acheteur', acheteur] as const); // constante : chacun son tour
       const reponse = repondre(cote, position, offre);
@@ -308,14 +298,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       .sort((a, b) => b.limite - b.estimation - (a.limite - a.estimation) || a.lot.id - b.lot.id);
 
     for (const { lot, limite, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
-      const presse = urgenceDuVendeur(lot, contexte);
-      const demande = prixDemande(estimation, lot.seancesPassees, p);
-      const vendeur = lot.prixMinimum !== undefined ? positionDuJoueur(lot) : {
-        espoir: espoir('vendeur', demande, demande, nombre('ecart_espoir')),
-        limite: Math.min(demande, limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse)),
-        urgence: presse,
-        caractere: caractere(lot.vendeur, contexte.graine, p),
-      };
+      const vendeur = vendeurs.position(lot, contexte);
       // L'argent promis aux lots précédents n'est plus disponible.
       const prixM3 = negocier(lot, positionDAchat(payable(lot, limite), estimation), vendeur);
       const prix = prixM3 === null ? 0 : auLot(prixM3, lot);

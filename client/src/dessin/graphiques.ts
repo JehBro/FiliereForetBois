@@ -10,10 +10,13 @@ interface Taille {
   hauteur: number;
 }
 const DANS_LA_FICHE: Taille = { largeur: 320, hauteur: 150 };
+// À côté d'un tableau.
+export const DEMI_ECRAN: Taille = { largeur: 520, hauteur: 240 };
 const SUR_UN_ECRAN: Taille = { largeur: 860, hauteur: 220 };
 const MARGES = { haut: 20, bas: 34, gauche: 8, droite: 8 };
 const LARGEUR_MAX_DE_BARRE = 24;
 const ARRONDI = 4;
+const REPERES_MAX = 13;
 
 export interface Point {
   repere: string; // sous l'axe
@@ -53,10 +56,12 @@ function graphique(titre: string, axe: string, points: Point[], marques: (etendu
   const zero = enY(0, etendue, taille);
   const svg = trait('svg', { viewBox: `0 0 ${largeurTotale} ${hauteurTotale}`, 'aria-hidden': 'true' });
   svg.append(trait('line', { x1: MARGES.gauche, x2: largeurTotale - MARGES.droite, y1: zero, y2: zero, class: 'graphique-axe' }), ...marques(etendue));
+  // Au-delà d'une année de mois, un repère sur deux ou trois, en partant du dernier.
+  const ecartDesReperes = Math.ceil(points.length / REPERES_MAX);
   const bulle = element('p', { class: 'graphique-bulle', hidden: '' });
   points.forEach((p, rang) => {
     const x = enX(rang, points.length, taille);
-    svg.append(trait('text', { x, y: base + 14, class: 'graphique-repere' }, p.repere));
+    if ((points.length - 1 - rang) % ecartDesReperes === 0) svg.append(trait('text', { x, y: base + 14, class: 'graphique-repere' }, p.repere));
     if (ecrites.has(rang)) svg.append(trait('text', { x, y: hauteurDuTexte(enY(p.valeur, etendue, taille), rang === ecriteDessous, base), class: 'graphique-valeur' }, p.texte));
     const largeur = (largeurTotale - MARGES.gauche - MARGES.droite) / points.length;
     const zone = trait('rect', { x: x - largeur / 2, y: 0, width: largeur, height: base, class: 'graphique-zone' });
@@ -94,11 +99,11 @@ export function courbe(titre: string, axe: string, points: Point[]): HTMLElement
 }
 
 // Trop de points pour écrire chaque valeur : la plus haute, la plus basse et la dernière.
-export function courbeDansLeTemps(titre: string, axe: string, points: Point[]): HTMLElement {
+export function courbeDansLeTemps(titre: string, axe: string, points: Point[], taille = SUR_UN_ECRAN): HTMLElement {
   const extreme = (meilleure: (a: number, b: number) => boolean) => points.reduce((garde, p, rang) => (meilleure(p.valeur, points[garde].valeur) ? rang : garde), points.length - 1);
   const [haute, basse] = [extreme((a, b) => a > b), extreme((a, b) => a < b)];
   // La valeur basse s'écrit sous son point : au-dessus, la courbe la traverserait.
-  return graphique(titre, axe, points, ligneEtPoints(points, SUR_UN_ECRAN), new Set([points.length - 1, haute, basse]), SUR_UN_ECRAN, basse === haute ? -1 : basse);
+  return graphique(titre, axe, points, ligneEtPoints(points, taille), new Set([points.length - 1, haute, basse]), taille, basse === haute ? -1 : basse);
 }
 
 const ligneEtPoints = (points: Point[], taille: Taille) => (etendue: Etendue) => {

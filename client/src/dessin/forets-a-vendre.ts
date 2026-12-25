@@ -13,11 +13,14 @@ const LIGNES_AFFICHEES_MAX = 100;
 
 export function ouvrirLesForetsAVendre(lire: () => Promise<ForetAVendre[]>, bassin: Bassin, choisir: (unite: number) => void): Promise<void> {
   return ouvrirEcran('Forêts à vendre', 'Chargement des forêts à vendre…', 'La liste n’a pas pu être chargée.', lire, (lues, fermer) =>
-    liste(lignesDesForets(lues, (unite) => bassin.distanceDeMesParcellesKm(unite)), bassin, (unite) => {
+    listeDesForetsAVendre(lues, bassin, (unite) => {
       fermer();
       choisir(unite);
     }));
 }
+
+export const listeDesForetsAVendre = (lues: ForetAVendre[], bassin: Bassin, choisir: (unite: number) => void) =>
+  liste(lignesDesForets(lues, (unite) => bassin.distanceDeMesParcellesKm(unite)), bassin, choisir);
 
 function liste(forets: LigneDeForet[], bassin: Bassin, choisir: (unite: number) => void): HTMLElement[] {
   if (forets.length === 0) return [element('p', {}, 'Aucune forêt n’est à vendre en ce moment. De nouvelles arrivent chaque mois.')];

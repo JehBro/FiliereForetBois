@@ -4,8 +4,8 @@
 import croix from 'lucide-static/icons/x.svg';
 import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
-import iconeAVendre from 'lucide-static/icons/trees.svg';
 import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
+import iconeMarche from 'lucide-static/icons/chart-line.svg';
 import iconeFlotte from 'lucide-static/icons/truck.svg';
 import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
@@ -32,6 +32,7 @@ import { ouvrirLesForetsAVendre } from './forets-a-vendre';
 import { niveauDAlerte, ouvrirLeJournal } from './journal';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { ouvrirLeRetour } from './retour';
+import { ouvrirLeMarche, type AccesAuMarche } from './marche';
 import { ouvrirLesScieries, type AccesAuxScieries } from './scieries';
 import { nomDeLaScierie } from '../vues/evenements';
 import { SceneDeLaCarte } from './scene-carte';
@@ -98,6 +99,7 @@ export function afficherCarte(
   scieries: AccesAuxScieries,
   equipes: AccesAuxEquipes,
   flotte: AccesALaFlotte,
+  marche: AccesAuMarche,
 ): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
@@ -249,7 +251,7 @@ export function afficherCarte(
       return bouton;
     };
     return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
-      acces(iconeAVendre, 'Forêts à vendre', voirLesForetsAVendre),
+      acces(iconeMarche, 'Marché', () => void ouvrirLeMarche(marche, chargerLesForetsAVendre, bassin, allerA)),
       acces(iconeScierie, 'Scieries', () => versLesScieries()),
       acces(iconeEquipes, 'Exploitation', () => void ouvrirLesEquipes(equipes, allerA)),
       acces(iconeFlotte, 'Flotte', () => void ouvrirLaFlotte(flotte)),

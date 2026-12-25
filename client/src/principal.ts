@@ -19,6 +19,8 @@ import type { CommandeDeChantier } from '../../noyau/src/partie-assemblee/chanti
 import type { CommandeDEquipe } from '../../noyau/src/partie-assemblee/equipes-du-joueur';
 import type { AccesALaFlotte } from './dessin/flotte';
 import type { Flotte } from './vues/flotte';
+import type { AccesAuMarche } from './dessin/marche';
+import type { Marche } from './vues/marche';
 import type { Equipes } from './vues/equipes';
 import type { Finances } from './vues/finances';
 import type { ForetAVendre } from './vues/forets-a-vendre';
@@ -143,7 +145,11 @@ async function afficherLeBassin(): Promise<void> {
     lire: () => appeler<Flotte>('GET', '/api/flotte'),
     commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte);
+  const marche: AccesAuMarche = {
+    lire: () => appeler<Marche>('GET', '/api/marche'),
+    offrir: (offre) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
+  };
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, marche);
   await raconter(partie, carte);
 }
 

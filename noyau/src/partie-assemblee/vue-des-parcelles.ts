@@ -18,7 +18,7 @@ import type { ClasseQualite } from '../supply/stocks';
 import type { creerReglementation } from './autorisations';
 import type { EtatDeLExploitation } from './chantiers';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
-import { creerVerification, type LireModule, type RefusDeForet } from './commandes-de-foret';
+import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
 import { composer, coutDeRenouvellement, volumeTotal } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import type { EtatDesEmprunts } from './emprunts';
@@ -300,16 +300,15 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const { joueur } = monde();
     const miennes = Object.keys(forets.acquises).filter((unite) => forets.acquises[unite] === joueur).map(Number);
     const promesses = forets.promesses.filter((v) => v.acheteur === joueur);
-    const promises = promesses.reduce((s, v) => s + v.prix + v.frais - (v.pret?.montant ?? 0), 0);
     const { impayeCentimes, saisieLe } = etat.modules.emprunts as EtatDesEmprunts;
     const disponibleCentimes = verification.disponible(lecteur(etat));
     return {
-      tresorerieCentimes: disponibleCentimes + promises,
+      tresorerieCentimes: disponibleCentimes + promisParLeJoueur(lecteur(etat), monde()),
       disponibleCentimes,
       miennes,
       achats: promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
       scierie: scierieDuJoueur((module) => etat.modules[module] as never, monde())?.rang ?? null,
-      objectifsAtteints: forets.reussites.map((nom) => OBJECTIFS_ATTEINTS_PAR[nom]!),
+      objectifsAtteints: forets.reussites.flatMap((nom) => OBJECTIFS_ATTEINTS_PAR[nom]!),
       retardDePret: impayeCentimes === 0 ? null : { impayeCentimes, saisieLe },
     };
   }

@@ -4,6 +4,7 @@ import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-ass
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
+import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
@@ -81,6 +82,22 @@ export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<D
     semaines: vue.semaines.map((s) => ({ lundi: dater(s.lundi), jours: s.jours.map((j) => ({ ...j, jour: dater(j.jour) })) })),
     clients: vue.clients.map((c) => ({ ...c, dernierLe: dater(c.dernierLe) })),
     bilans: vue.bilans.map((b) => ({ ...b, mois: dater(b.mois) })),
+  };
+}
+
+export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateDuJoueur> {
+  const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
+  return {
+    ...vue,
+    jour: dater(vue.jour),
+    releves: vue.releves.map((r) => ({ ...r, jour: dater(r.jour) })),
+    seances: vue.seances.map((s) => ({ ...s, jour: dater(s.jour) })),
+    coupes: vue.coupes.map((c) => ({
+      ...c,
+      seanceLe: siConnu(c.seanceLe),
+      negociation: c.negociation && { ...c.negociation, jour: dater(c.negociation.jour), relancePossibleLe: siConnu(c.negociation.relancePossibleLe) },
+    })),
+    derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },
   };
 }
 

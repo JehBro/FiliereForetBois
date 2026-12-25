@@ -60,19 +60,21 @@ export type NomDeNouvelle =
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete'
+  | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
 // Ce qui fait atteindre un objectif de départ (D-0261). Les autres objectifs demandent des écrans
 // à venir, ou une consigne que le joueur règle lui-même.
-export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string>> = {
-  foret_achetee: 'acheter_foret',
-  coupe_vendue: 'vendre_premiere_coupe',
-  scierie_achetee: 'acheter_petite_scierie',
-  equipe_complete: 'monter_son_equipe',
-  camion_achete: 'acheter_camion',
-  premier_voyage_vendu: 'vendre_premier_voyage',
-  semaine_de_voyages_remplie: 'remplir_une_semaine',
-  deuxieme_camion_achete: 'acheter_deuxieme_camion',
+export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string[]>> = {
+  foret_achetee: ['acheter_foret'],
+  coupe_vendue: ['vendre_premiere_coupe'],
+  scierie_achetee: ['acheter_petite_scierie'],
+  equipe_complete: ['monter_son_equipe'],
+  camion_achete: ['acheter_camion'],
+  premier_voyage_vendu: ['vendre_premier_voyage'],
+  semaine_de_voyages_remplie: ['remplir_une_semaine'],
+  deuxieme_camion_achete: ['acheter_deuxieme_camion'],
+  bois_achete: ['acheter_lot_de_grumes', 'acheter_coupe_sur_pied'],
 };
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.

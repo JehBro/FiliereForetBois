@@ -18,9 +18,11 @@ const FLOTTE = 'le panneau de la flotte';
 
 // Où aller quand l'écran existe.
 const CHEMINS: Record<string, string> = {
-  acheter_foret: 'Ouvrez « Forêts à vendre », en haut de l’écran. Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
+  acheter_foret: 'Ouvrez « Marché », en haut de l’écran, puis « Forêts à vendre ». Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
   acheter_petite_scierie: 'Ouvrez « Scieries », en haut de l’écran. Choisissez une petite scierie et faites une offre, avec un prêt de la banque.',
   monter_son_equipe: 'Ouvrez « Exploitation », en haut de l’écran, puis « Monter une équipe ». L’objectif est atteint quand tous les salariés sont là.',
+  acheter_lot_de_grumes: 'Ouvrez « Marché », en haut de l’écran, puis « Coupes à vendre ». Choisissez une coupe et faites une offre. Votre scierie peut aussi acheter seule.',
+  acheter_coupe_sur_pied: 'Achetez d’abord une petite scierie, qui recevra le bois. Ouvrez ensuite « Marché », en haut de l’écran, puis « Coupes à vendre ».',
   acheter_camion: 'Ouvrez « Flotte », en haut de l’écran, puis « Acheter un camion ». La banque en prête une partie.',
   vendre_premier_voyage: 'Ouvrez « Flotte », en haut de l’écran, puis « Vendre des voyages ». Choisissez la part de vos camions à proposer aux scieries.',
   remplir_une_semaine: 'Dans « Flotte », le calendrier montre les voyages de chaque camion. Il en faut au moins un vendu par camion, du lundi au vendredi d’une même semaine.',

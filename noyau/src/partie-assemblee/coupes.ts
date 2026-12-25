@@ -145,6 +145,13 @@ export function sciagesParClasse(prelevement: VolumeParHa[], unite: UniteForesti
       .filter(({ volume }) => volume > 0));
 }
 
+// Celle qui fait le plus de volume.
+export function essenceDominante(composants: Composant[]): string {
+  const volumes = new Map<string, Volume>();
+  for (const { essence, volume } of composants) volumes.set(essence, (volumes.get(essence) ?? 0) + volume);
+  return [...volumes].reduce((tete, suivante) => (suivante[1] > tete[1] ? suivante : tete))[0];
+}
+
 export function volumeTotal(composants: { volume: Volume }[]): Volume {
   return composants.reduce((total, c) => total + c.volume, 0);
 }

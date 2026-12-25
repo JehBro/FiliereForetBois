@@ -14,6 +14,9 @@ import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-
 import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
+import { lireCommandeDeCoupe, type CommandeDeCoupe, type RefusDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
+import { MODULE_DES_OFFRES } from '../../../noyau/src/partie-assemblee/offres-de-coupe';
+import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import { MODULE_DU_MATERIEL } from '../../../noyau/src/partie-assemblee/materiel-du-joueur';
 import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
@@ -30,7 +33,7 @@ import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
-import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
+import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -77,7 +80,9 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeCoupe;
+
+export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[] };
 
 // V4 (D-0271) : les scieries du bassin, et celle du joueur s'il en a une.
 export interface ScieriesDuJoueur {
@@ -380,6 +385,20 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
+  // V7 (D-0273).
+  marche(joueur: string): Promise<MarcheDuJoueur | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const { jeu, partie } = ouverte;
+      const parametres = parametresDuJeu(this.env);
+      return {
+        ...daterLeMarche(jeu.vueDuMarche(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
+        lotsEnAttente: commandesEnAttente(partie, joueur).flatMap((c) => (c.module === MODULE_DES_OFFRES ? [c.lot] : [])),
+      };
+    });
+  }
+
   // V6 : les consignes telles que le joueur les a laissées, y compris les changements qui
   // attendent le prochain jour de jeu.
   consignes(joueur: string): Promise<ConsignesDuJoueur | null> {
@@ -469,7 +488,7 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
 
 type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
-  | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE });
+  | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -486,6 +505,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (equipe !== null) return { ...equipe, module: MODULE_DU_MATERIEL };
   const camion = lireCommandeDeCamion(recu);
   if (camion !== null) return { ...camion, module: MODULE_DE_LA_FLOTTE };
+  const coupe = lireCommandeDeCoupe(recu);
+  if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
   const chantier = lireCommandeDeChantier(recu);
   if (chantier !== null) return { ...chantier, module: 'exploitation' };
   const commande = lireCommandeDeForet(recu);
@@ -503,6 +524,11 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
     return jeu.refus(partie.etat, commande);
   }
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);
+  // Plusieurs coupes le même jour, mais une seule offre par coupe : le noyau revérifie la caisse à chacune.
+  if (commande.module === MODULE_DES_OFFRES) {
+    const dejaOfferte = commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_OFFRES && c.lot === commande.lot);
+    return dejaOfferte ? 'demande_en_attente' : jeu.refusDeCoupe(partie.etat, commande);
+  }
   // Un prêt ou une offre du même jour changerait la réponse : tout ce qui engage la caisse attend.
   if (commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type)) return 'demande_en_attente';
   if (commande.type === 'monter_une_equipe') return jeu.refusDEquipe(partie.etat, commande);
