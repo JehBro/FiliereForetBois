@@ -18,6 +18,8 @@ export interface CamionVu<Date = number> {
   prixCentimes: Centimes;
   valeurComptableCentimes: Centimes;
   entretienMensuelCentimes: Centimes;
+  // Ce qu'en donne l'acheteur d'occasion (D-0326 P5).
+  reventeCentimes: Centimes;
 }
 
 // Du lundi au dimanche ; un jour à venir n'a pas encore de voyages.
@@ -120,7 +122,7 @@ export function creerVueDeLaFlotte(monde: () => Monde, p: Parametres) {
     const { partFixeCentimes, partParKmCentimes, palierKm, partParKmAuDelaCentimes } = monde().coutVoyage;
     return {
       jour,
-      camions: flotte.camions.map((c) => ({ id: c.id, acheteLe: c.acheteLe, prixCentimes: c.prixUnitaire, valeurComptableCentimes: materiel.comptable(c, jour), entretienMensuelCentimes: materiel.entretienDuBien(c, jour) })),
+      camions: flotte.camions.map((c) => ({ id: c.id, acheteLe: c.acheteLe, prixCentimes: c.prixUnitaire, valeurComptableCentimes: materiel.comptable(c, jour), entretienMensuelCentimes: materiel.entretienDuBien(c, jour), reventeCentimes: materiel.prixDOccasion(c, jour) })),
       semaines: [semaine(flotte, lundi - JOURS_PAR_SEMAINE, jour), semaine(flotte, lundi, jour)],
       offre: offreDeCapacite(lire, monde().joueur, p),
       clients: clients(flotte.courses),

@@ -38,6 +38,7 @@ import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
 import { creerEquipes } from '../../../noyau/src/recolte/equipes';
 import { lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
+import { lotsBordDeRouteDeLExploitant } from '../../../noyau/src/recolte/bord-de-route';
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Conversions: ModuleConversions = conversions;
@@ -82,5 +83,5 @@ export const Transformation: ModuleTransformation = {
       enregistrementCoderst: DELAIS_ICPE.enregistrement_coderst,
     }),
 };
-export const Recolte: ModuleRecolte = { ...creerRecolte(PARAMETRES_DU_JEU), ...creerEquipes(PARAMETRES_DU_JEU) };
+export const Recolte: ModuleRecolte = { ...creerRecolte(PARAMETRES_DU_JEU), ...creerEquipes(PARAMETRES_DU_JEU), lotsBordDeRouteDeLExploitant };
 export const Pilotage: ModulePilotage = pilotage;

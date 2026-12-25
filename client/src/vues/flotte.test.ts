@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { caseDuCalendrier, ageDuCamion, lignesDuBilan, lirePart, phraseDeLOffre, phraseDuBilan, phraseDuTarif, reglageDeLOffre, type Flotte } from './flotte';
 
-const camion = { id: 1, acheteLe: { annee: 2, mois: 3, jourDuMois: 10 }, prixCentimes: 22_000_000, valeurComptableCentimes: 20_000_000, entretienMensuelCentimes: 183_333 };
+const camion = { id: 1, acheteLe: { annee: 2, mois: 3, jourDuMois: 10 }, prixCentimes: 22_000_000, valeurComptableCentimes: 20_000_000, entretienMensuelCentimes: 183_333, reventeCentimes: 10_000_000 };
 const flotte = { camions: [camion], offre: { partPourCent: 40, serviceSiManque: true }, tarif: { fixeCentimes: 9000, parKmCentimes: 540, palierKm: 150, parKmAuDelaCentimes: 270, partVariable: 0.67 } } as unknown as Flotte;
 const lisible = (texte: string) => texte.replace(/[\u202f\u00a0]/g, ' ');
 

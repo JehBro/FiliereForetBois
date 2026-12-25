@@ -25,6 +25,9 @@ export interface EquipeVue<Date = number> {
   capaciteM3ParMois: number;
   entretienMensuelCentimes: Centimes;
   salairesMensuelsCentimes: Centimes;
+  // D-0326 P5 : le prix de ses machines d'occasion, et ce que coûte le départ de ses salariés.
+  reventeCentimes: Centimes;
+  licenciementsCentimes: Centimes;
 }
 
 export interface ModeleDEquipe {
@@ -143,6 +146,8 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
         capaciteM3ParMois: capaciteDe(equipe.chaine),
         entretienMensuelCentimes: materiel.entretienDuMois(equipe, jour),
         salairesMensuelsCentimes: equipe.embauches.length * materiel.salaireMensuel,
+        reventeCentimes: materiel.prixDesMachines(equipe, jour),
+        licenciementsCentimes: materiel.coutDesLicenciements(equipe, jour),
       };
     });
   }

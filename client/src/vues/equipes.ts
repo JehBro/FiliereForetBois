@@ -50,6 +50,16 @@ export function lignesDeLEquipe(equipe: Equipe): Ligne[] {
 export const lignesDuMateriel = ({ materiel }: Equipe): string[][] =>
   materiel.map((m) => [nomDuMateriel(m), dateEnClair(m.acheteLe), montantExact(m.nombre * m.prixUnitaireCentimes), montantExact(m.valeurComptableCentimes)]);
 
+export function lignesDeLaRevente({ reventeCentimes, licenciementsCentimes, salaries }: Equipe): Ligne[] {
+  return [
+    ['Machines d’occasion', montantExact(reventeCentimes)],
+    ...(salaries === 0 ? [] : [['Départ des salariés, un mois de préavis compris', `− ${montantExact(licenciementsCentimes)}`] as Ligne]),
+    [reventeCentimes >= licenciementsCentimes ? 'Il vous reste' : 'Il vous en coûte', montantExact(Math.abs(reventeCentimes - licenciementsCentimes))],
+  ];
+}
+
+export const REVENDRE_AU_TRAVAIL = 'Elle est sur un chantier : vous pourrez la revendre quand il sera fini.';
+
 const enPourCent = (part: number) => `${Math.round(part * 100)} %`;
 
 export function phraseDuRecrutement({ chanceDeRecruterParMois: chance }: Pick<Equipes, 'chanceDeRecruterParMois'>, postes: number): string {

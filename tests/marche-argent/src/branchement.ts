@@ -32,6 +32,7 @@ import * as tresorerie from '../../../noyau/src/economie/tresorerie';
 import * as valeur from '../../../noyau/src/economie/valeur';
 import * as patrimoine from '../../../noyau/src/economie/patrimoine';
 import * as encheres from '../../../noyau/src/economie/encheres';
+import * as licenciement from '../../../noyau/src/economie/licenciement';
 import * as preteurs from '../../../noyau/src/economie/preteurs';
 import { montantPourLeClassement, partsDuScore } from '../../../noyau/src/economie/parts-du-score';
 import * as dette from '../../../noyau/src/economie/dette';
@@ -103,6 +104,9 @@ export const Economie: ModuleEconomie = {
   prixDuTerrainDUneGrandeLigne: encheres.prixDuTerrainDUneGrandeLigne,
   paiementsDesTravauxDUneGrandeLigne: encheres.paiementsDesTravauxDUneGrandeLigne,
   joueurPeutAcheterUneAutreScierie: encheres.joueurPeutAcheterUneAutreScierie,
+  joueurPeutAcheterDOccasion: encheres.joueurPeutAcheterDOccasion,
+  indemniteDeLicenciement: licenciement.indemniteDeLicenciement,
+  coutDUnLicenciement: licenciement.coutDUnLicenciement,
   emprunter: dette.emprunter,
   emprunterPourAcheter: dette.emprunterPourAcheter,
   saisir: dette.saisir,

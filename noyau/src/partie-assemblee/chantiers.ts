@@ -84,8 +84,18 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
 
   const jeSaisFaire = (lire: LireModule, unite: number): boolean => mesEquipes(lire).some((e) => peutTravailler(e.chaine, monde().unites[unite].terrain));
 
+  const chaineDesETF = (unite: number): NomDeChaine => (monde().unites[unite].terrain === 'cable' ? 'cable' : 'mecanisee');
+
   return {
     jeSaisFaire,
+    chaineDesETF,
+
+    // Sans aucune équipe pour ce terrain, même à compléter, le chantier passe aux ETF.
+    rendreAuxETF(bois: BoisDuChantier[], lire: LireModule): BoisDuChantier[] {
+      if (!bois.some((b) => b.enPropre)) return bois;
+      const equipes = equipesDuJoueur(lire);
+      return bois.map(({ enPropre, ...b }) => (enPropre && equipes.some((e) => peutTravailler(e.chaine, monde().unites[b.unite].terrain)) ? { ...b, enPropre } : b));
+    },
 
     capaciteDuJour(lire: LireModule, jour: Jour): number {
       const { hiver } = lire<EtatDesAleas>('aleas');
@@ -103,10 +113,18 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
     // Les ETF d'un côté, les équipes du joueur de l'autre.
     journee({ equipes, chantiers }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour, capacite: number): { etat: EtatExploitation; sorties: SortieDuJour[] } {
       const enPropre = (c: Chantier) => bois.get(c.id)!.enPropre === true;
-      const etf = avancerUnJour({ equipes, chantiers: chantiers.filter((c) => !enPropre(c)) }, jour, chaines, capacite);
+      // Rendu par une équipe du joueur disparue, un chantier attend une ETF.
+      const pourLesETF = chantiers.filter((c) => !enPropre(c)).map((chantier): Chantier => {
+        const { equipe, ...c } = chantier;
+        return equipe === undefined || equipe > 0 ? chantier : { ...c, chaine: chaineDesETF(bois.get(c.id)!.unite) };
+      });
+      const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, capacite);
       const siens = chantiers.filter(enPropre);
       if (siens.length === 0) return etf;
-      const affectes = affecterMesEquipes(siens, mesEquipes(lire), (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
+      const equipesPresentes = mesEquipes(lire);
+      // Une équipe revendue ou saisie laisse son chantier à la suivante.
+      const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
+      const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
       const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, capacite);
       return { etat: { equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers] }, sorties: [...etf.sorties, ...joueur.sorties] };
     },
@@ -197,7 +215,8 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
   }
 
   function agir(precedent: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
-    const etat = ajusterLesRenforts(precedent, contexte.jourDeJeu);
+    const ajuste = ajusterLesRenforts(precedent, contexte.jourDeJeu);
+    const etat = { ...ajuste, bois: regles.rendreAuxETF(ajuste.bois, contexte.lire) };
     const parId = new Map(etat.bois.map((b) => [b.id, b]));
     const enAttente = regles.suspendus(etat, contexte.lire, contexte.jourDeJeu);
     const ouverts = etat.chantiers.chantiers.filter((c) => !enAttente.has(c.id));
@@ -234,8 +253,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     const volumeRestant = volumeTotal(bois.composants);
     // Tout est mort avant la coupe : pas de chantier.
     if (volumeRestant === 0) return etat;
-    const chaine: NomDeChaine = monde().unites[bois.unite].terrain === 'cable' ? 'cable' : 'mecanisee';
-    const chantier = { id: bois.id, chaine, region: monde().region, entreEnFile: contexte.jourDeJeu, volumeRestant };
+    const chantier = { id: bois.id, chaine: regles.chaineDesETF(bois.unite), region: monde().region, entreEnFile: contexte.jourDeJeu, volumeRestant };
     return { ...etat, chantiers: { ...etat.chantiers, chantiers: [...etat.chantiers.chantiers, chantier] }, bois: [...etat.bois, confier(bois, contexte.lire)] };
   }
 

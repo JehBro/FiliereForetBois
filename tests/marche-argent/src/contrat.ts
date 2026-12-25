@@ -299,8 +299,8 @@ export interface ModuleEconomie {
   relancePossible(situation: SituationPourRelance, parametres: ParametresRelance): boolean;
   /** D-0246 P8 : seuil de relance = 10 % du crédit initial ; montant de la relance = la moitié du crédit initial ; 3 relances au plus. */
   parametresDeRelance(creditInitialCentimes: Centimes): ParametresRelance & { montantCentimes: Centimes };
-  /** D-0246 P8 : ordre de saisie par catégorie : stocks, puis camions, puis lignes, puis forêts. Rend les ids dans cet ordre. */
-  ordreDeSaisie(actifs: { id: number; categorie: 'stock' | 'camion' | 'ligne_scierie' | 'foret' }[]): number[];
+  /** D-0246 P8, D-0326 P5 : ordre de saisie par catégorie (`ordre_saisie`) : stocks, camions, machines, lignes de scierie, forêts. Rend les ids dans cet ordre. */
+  ordreDeSaisie(actifs: { id: number; categorie: 'stock' | 'camion' | 'machines' | 'ligne_scierie' | 'foret' }[]): number[];
   /** D-0246 P8 : taux de l'année suivante : marche de ±0,25 point (tirage < 0,5 : baisse), bornée entre 1 et 8 %. */
   tauxDeLAnneeSuivante(taux: number, tirage: number): number;
 
@@ -367,6 +367,19 @@ export interface ModuleEconomie {
   paiementsDesTravauxDUneGrandeLigne(prix: Centimes, echeancier: [number, number, number], dureeMois: number): { mois: number; montant: Centimes }[];
   /** D-0322 P7 c : le joueur peut posséder plusieurs scieries (D-0314 P6 levé). */
   joueurPeutAcheterUneAutreScierie(scieriesDejaPossedees: number): boolean;
+  /** D-0326 P5 : pas d'achat d'occasion par le joueur en janvier. */
+  joueurPeutAcheterDOccasion(): boolean;
+  /**
+   * D-0326 P5 : indemnité de licenciement (`indemnite_licenciement`) : 1/4 de mois de salaire par année d'ancienneté jusqu'à 10 ans,
+   * puis 1/3 (0,333) par année au-delà ; rien sous 8 mois d'ancienneté. Les années comptent au prorata des mois entiers (D-0326 précision).
+   */
+  indemniteDeLicenciement(
+    salaireMensuel: Centimes,
+    ancienneteMois: number,
+    bareme: { mois_par_annee_jusqu_a_10_ans: number; mois_par_annee_au_dela: number; anciennete_min_mois: number },
+  ): Centimes;
+  /** D-0326 P5 : coût d'un licenciement = indemnité + `preavis_licenciement_mois` (1) de salaire, payé. */
+  coutDUnLicenciement(salaireMensuel: Centimes, indemnite: Centimes, preavisMois: number): Centimes;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -726,10 +739,19 @@ export interface ModuleActifs {
   ): Centimes;
   /**
    * D-0317 P5 : prix demandé par un bot vendeur = max(valeur comptable complète, marge moyenne des 3 dernières années × `annees_valeur_rendement` (5)).
-   * D-0320 P5 amendé par D-0322 P4 : la valeur de rendement ne s'applique qu'après trois années réelles (marges passées tirées non comprises) ;
-   * avant, la valeur comptable seule.
+   * D-0320 P5, D-0322 P4, amendés par D-0326 P2 : prix = valeur comptable × (1 − p) + valeur de rendement × p,
+   * avec p = (années réelles − 3) ÷ `annees_passage_valeur_rendement` (3), borné entre 0 et 1 (marges passées tirées non comprises).
+   * Valeur de rendement = moyenne des 3 dernières marges réelles × `annees_valeur_rendement` (5).
+   * D-0326 (précision) : jamais sous valeur comptable × (1 − `decote_occasion`), prix de l'acheteur d'occasion.
    */
-  prixDemandePourUneScierie(valeurComptableComplete: Centimes, margesReellesDesDernieresAnnees: Centimes[], anneesValeurRendement: number): Centimes;
+  prixDemandePourUneScierie(
+    valeurComptableComplete: Centimes,
+    margesReellesDesDernieresAnnees: Centimes[],
+    anneesReelles: number,
+    anneesValeurRendement: number,
+    anneesPassage: number,
+    decoteOccasion: number,
+  ): Centimes;
   /** D-0320 P8 : âge du site d'une scierie, tiré dans `age_site_scierie_ans` comme l'âge des lignes, jamais plus jeune que sa ligne. */
   ageDeDepartDuSite(tranches: [number, number, number][], tirageTranche: number, tirageAge: number, ageDeLaLigneAnnees: number): number;
 }

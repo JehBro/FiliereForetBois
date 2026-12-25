@@ -52,6 +52,10 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   equipe_achetee: (m) => `machines achetées pour ${m}, aide déduite. Il reste à recruter.`,
   salarie_embauche: () => 'un salarié embauché. Il en manque encore.',
   equipe_complete: () => 'au complet, elle peut travailler.',
+  equipe_revendue: (m) => `machines revendues pour ${m}, salariés partis.`,
+  equipe_saisie: (m) => `machines saisies par la banque et vendues pour ${m}, salariés partis.`,
+  camion_revendu: (m) => `camion revendu pour ${m}.`,
+  camion_saisi: (m) => `camion saisi par la banque et vendu pour ${m}.`,
   camion_achete: (m) => `camion acheté pour ${m}.`,
   deuxieme_camion_achete: (m) => `deuxième camion acheté pour ${m}.`,
   premier_voyage_vendu: (m) => `premier voyage vendu, pour ${m}.`,
@@ -98,6 +102,10 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   equipe_achetee: 'supply',
   salarie_embauche: 'supply',
   equipe_complete: 'supply',
+  equipe_revendue: 'supply',
+  equipe_saisie: 'argent',
+  camion_revendu: 'supply',
+  camion_saisi: 'argent',
   camion_achete: 'supply',
   deuxieme_camion_achete: 'supply',
   premier_voyage_vendu: 'supply',
@@ -111,7 +119,7 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 
 // Urgent : ce qui coûte un bien si le joueur ne fait rien (D-0253 P3). Ni contrôle ni aléa
 // n'existent encore dans la partie.
-const URGENTS: ReadonlySet<NomDEvenement> = new Set(['echeance_impayee', 'foret_saisie', 'scierie_saisie']);
+const URGENTS: ReadonlySet<NomDEvenement> = new Set(['echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
 const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres']);

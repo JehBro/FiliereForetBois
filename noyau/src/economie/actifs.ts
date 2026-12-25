@@ -60,12 +60,20 @@ export function valeurComptable(prixDAchat: Centimes, dureeAnnees: number | null
 
 const ANNEES_REELLES_EXIGEES = 3; // constante : D-0322 P4, la durée du jugement de fin de vie
 
-// D-0317 P5, D-0322 P4 : une vieille scierie qui gagne de l'argent vaut ce qu'elle rapporte, une fois
-// trois vraies années connues.
-export function prixDemandePourUneScierie(valeurComptableComplete: Centimes, dernieresMarges: Centimes[], anneesValeurRendement: number): Centimes {
-  if (dernieresMarges.length < ANNEES_REELLES_EXIGEES) return valeurComptableComplete;
-  const moyenne = dernieresMarges.reduce((s, m) => s + m, 0) / dernieresMarges.length;
-  return Math.max(valeurComptableComplete, Math.round(moyenne * anneesValeurRendement));
+// D-0326 P2 : plus son histoire est longue, plus une scierie se vend à ce qu'elle rapporte. Jamais
+// moins que ce qu'en donnerait l'acheteur d'occasion.
+export function prixDemandePourUneScierie(
+  valeurComptableComplete: Centimes,
+  dernieresMarges: Centimes[],
+  anneesReelles: number,
+  anneesValeurRendement: number,
+  anneesPassage: number,
+  decoteOccasion: number,
+): Centimes {
+  const passage = Math.min(1, Math.max(0, (anneesReelles - ANNEES_REELLES_EXIGEES) / anneesPassage));
+  if (passage === 0 || dernieresMarges.length === 0) return valeurComptableComplete;
+  const rendement = (dernieresMarges.reduce((s, m) => s + m, 0) / dernieresMarges.length) * anneesValeurRendement;
+  return Math.max(prixDOccasion(valeurComptableComplete, decoteOccasion), Math.round(valeurComptableComplete * (1 - passage) + rendement * passage));
 }
 
 // D-0234 A3 : l'acheteur d'occasion abstrait paie la valeur comptable × (1 − decote_occasion).

@@ -88,6 +88,11 @@ export function coutDuVoyageCamionPropre(
   return appliquerTaux(coutDuVoyage(origine, destination, geographie, parametres), tauxEnDixMilliemes(partVariable));
 }
 
+const JOURS_PAR_SEMAINE = 7; // constante : calendrier
+
+// D-0326 P6 : le dernier jour permis est compris.
+export const peutReserverUnVoyage = (joursAvantLeVoyage: number, maxSemaines: number): boolean => joursAvantLeVoyage <= maxSemaines * JOURS_PAR_SEMAINE;
+
 export interface ParametresJourneeDeCamion {
   dureeConduiteH: number; // duree_conduite_jour_h
   vitesseMoyenneKmh: number; // vitesse_moyenne_camion_kmh

@@ -646,8 +646,8 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   }
   // Un prêt ou une offre du même jour changerait la réponse : tout ce qui engage la caisse attend.
   if (commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type)) return 'demande_en_attente';
-  if (commande.type === 'monter_une_equipe') return jeu.refusDEquipe(partie.etat, commande);
-  return commande.type === 'acheter_un_camion' ? jeu.refusDeCamion(partie.etat, commande) : jeu.refusDeScierie(partie.etat, commande);
+  if (commande.module === MODULE_DU_MATERIEL) return jeu.refusDEquipe(partie.etat, commande);
+  return commande.module === MODULE_DE_LA_FLOTTE ? jeu.refusDeCamion(partie.etat, commande) : jeu.refusDeScierie(partie.etat, commande);
 }
 
 // Les consignes du joueur, avec les changements qui attendent le prochain jour de jeu.

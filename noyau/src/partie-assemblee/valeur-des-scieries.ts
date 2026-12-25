@@ -11,6 +11,7 @@ import type { LireModule } from './commandes-de-foret';
 import { MODULE_DU_PARC, type EtatDuParc } from './exploitants';
 import type { Scierie } from './monde';
 import type { EtatDesScieries } from './sciage';
+import { moduloPositif } from '../temps/calendrier';
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
@@ -20,6 +21,8 @@ export function creerValeurDesScieries(p: Parametres) {
   const { valeurComptableDUneScierie } = creerAmortissement(durees);
   const parts = lireTable(p, 'part_prix_scierie') as unknown as PartsDUneScierie;
   const anneesValeurRendement = lireNombre(p, 'annees_valeur_rendement');
+  const anneesDePassage = lireNombre(p, 'annees_passage_valeur_rendement');
+  const decoteOccasion = lireNombre(p, 'decote_occasion');
   const prix = lireTable(p, 'prix_achat_neuf');
   const ecartEspoir = lireNombre(p, 'ecart_espoir');
   const remiseMax = lireNombre(p, 'remise_max_scierie');
@@ -32,9 +35,18 @@ export function creerValeurDesScieries(p: Parametres) {
   const prixNeuf = ({ ligne }: Scierie): Centimes => depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf'));
   const comptable = (scierie: Scierie, jour: number, lire: LireModule): Centimes =>
     valeurComptableDUneScierie(prixNeuf(scierie), age(scierie, jour, lire), (jour - lire<EtatDuParc>(MODULE_DU_PARC).sitesBatisLe[scierie.rang]) / JOURS_PAR_AN, parts);
+  // Années de comptes connues : la première s'est fermée au premier anniversaire de la ligne après
+  // l'année des bots seuls (D-0326 P2, précision).
+  function anneesReelles({ rang }: Scierie, jour: number, lire: LireModule): number {
+    const premiereCloture = JOURS_PAR_AN + moduloPositif(lire<EtatDuParc>(MODULE_DU_PARC).lignes[rang].enServiceLe, JOURS_PAR_AN);
+    return 1 + (jour - premiereCloture) / JOURS_PAR_AN;
+  }
+
   // D-0317 P5 : la négociation part de là.
-  const prixDemande = (scierie: Scierie, jour: number, lire: LireModule): Centimes =>
-    prixDemandePourUneScierie(comptable(scierie, jour, lire), (lire<EtatDesScieries>('scierie').annees[scierie.rang] ?? []).map((a) => a.marge), anneesValeurRendement);
+  const prixDemande = (scierie: Scierie, jour: number, lire: LireModule): Centimes => {
+    const marges = (lire<EtatDesScieries>('scierie').annees[scierie.rang] ?? []).map((a) => a.marge);
+    return prixDemandePourUneScierie(comptable(scierie, jour, lire), marges, anneesReelles(scierie, jour, lire), anneesValeurRendement, anneesDePassage, decoteOccasion);
+  };
   const partDeCadence = (scierie: Scierie, jour: number, lire: LireModule): number => partDeCadenceAvecLAge(duree, age(scierie, jour, lire), baisse, plafondBaisse);
 
   // Ce qu'une scierie scie, au regard d'une ligne neuve au prix de départ.

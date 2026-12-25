@@ -1,10 +1,10 @@
 // Dessin de V18 (D-0272) : mes équipes, l'assistant pour en monter une, mes chantiers.
 
-import type { CommandeDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
+import type { CommandeDEquipe, MontageDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import type { CommandeDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import {
-  AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, HIVER_EN_COURS, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
-  ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, retardDHiver, type Chantier, type Equipe, type Equipes,
+  AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, HIVER_EN_COURS, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
+  ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, retardDHiver, type Chantier, type Equipe, type Equipes,
 } from '../vues/equipes';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -32,21 +32,35 @@ export function ouvrirLesEquipes(acces: AccesAuxEquipes, voirLaParcelle: (unite:
       return bouton;
     };
     return onglets('Exploitation', 'equipes', [
-      { nom: 'Mes équipes', contenu: () => mesEquipes(lues, voir) },
+      { nom: 'Mes équipes', contenu: () => mesEquipes(lues, acces.commander, voir) },
       { nom: 'Monter une équipe', contenu: () => [assistant(lues, acces.commander)] },
       { nom: 'Mes chantiers', contenu: () => mesChantiers(lues, acces.commander, voir) },
     ], { rang: lues.equipes.length === 0 ? 1 : 0 });
   });
 }
 
-function mesEquipes(lues: Equipes, voir: (unite: number) => HTMLElement): HTMLElement[] {
+// D-0326 P5 : machines vendues et salariés licenciés, en une décision.
+function revente(equipe: Equipe, { demandeEnAttente }: Equipes, commander: AccesAuxEquipes['commander']): HTMLElement {
+  const page = element('details', { class: 'revente' }, element('summary', {}, 'Revendre cette équipe'));
+  if (demandeEnAttente) page.append(aide(EN_ATTENTE));
+  else if (equipe.unite !== null) page.append(aide(REVENDRE_AU_TRAVAIL));
+  else page.append(bloc<CommandeDEquipe>(null, [lignes(lignesDeLaRevente(equipe))], 'Vendre les machines et licencier', async (commande) => {
+    const refus = await commander(commande);
+    if (refus === null) page.replaceChildren(aide(EN_ATTENTE));
+    return refus;
+  }, () => ({ type: 'revendre_une_equipe', equipe: equipe.id })));
+  return page;
+}
+
+function mesEquipes(lues: Equipes, commander: AccesAuxEquipes['commander'], voir: (unite: number) => HTMLElement): HTMLElement[] {
   if (lues.equipes.length === 0) return [element('p', {}, 'Vous n’avez pas encore d’équipe. Les entreprises du bassin font vos chantiers.')];
   const carte = (equipe: Equipe) => element('article', { class: 'equipe' },
     element('header', {}, element('h2', {}, nomDeLEquipe(equipe.id)), element('span', {}, nomDeLaChaine(equipe.chaine)), element('strong', { class: `equipe-etat equipe-${equipe.etat}` }, etatDeLEquipe(equipe))),
     ...(equipe.unite === null ? [] : [element('p', {}, 'Chantier en cours : ', voir(equipe.unite))]),
     ...(equipe.etat === 'incomplete' ? [element('p', { class: 'message' }, phraseDuRecrutement(lues, equipe.salariesVoulus - equipe.salaries))] : []),
     lignes(lignesDeLEquipe(equipe)),
-    table(['Matériel', 'Acheté le', 'Prix', 'Valeur comptable'], lignesDuMateriel(equipe), 2));
+    table(['Matériel', 'Acheté le', 'Prix', 'Valeur comptable'], lignesDuMateriel(equipe), 2),
+    revente(equipe, lues, commander));
   return [element('div', { class: 'equipes' }, ...lues.equipes.map(carte))];
 }
 
@@ -61,7 +75,7 @@ function assistant({ modeles, demandeEnAttente, dureeDuPretAnnees: [min, max], .
     return page;
   }
   let modele = modeles[0];
-  let pret: CommandeDEquipe['pret'] = null;
+  let pret: MontageDEquipe['pret'] = null;
   montrer(0);
   return page;
 

@@ -13,6 +13,8 @@ import { lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
 import type { LireModule } from './commandes-de-foret';
 import { estSaisie, MODULE_DU_PARC, scierieDuJoueur } from './exploitants';
+import { camionsDuJoueur, MODULE_DE_LA_FLOTTE } from './flotte-du-joueur';
+import { creerMateriel, equipesDuJoueur, MODULE_DU_MATERIEL } from './materiel-du-joueur';
 import type { Monde } from './monde';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { annoncer, EXTERIEUR, payer, tresorerie, uniformePour } from './ordres';
@@ -107,6 +109,7 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const decoteSaisie = 1 - lireNombre(p, 'decote_saisie');
   const relance = finances.parametresDeRelance(depuisEuros(lireNombre(p, 'credit_initial')));
   const scieries = creerValeurDesScieries(p);
+  const materiel = creerMateriel(p);
   const delaiDeChoix = lireNombre(p, 'delai_choix_saisie_jours');
 
   const verser = (contexte: ContexteDePas, montant: Centimes, poste: 'echeance_de_pret' | 'remboursement_de_pret') =>
@@ -155,9 +158,29 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return impayeCentimes === 0 ? { ...etat, impayeCentimes, saisieLe: null, choix: [] } : { ...etat, impayeCentimes };
   }
 
+  // D-0326 P5 : camions et machines partent le jour même, au prix d'occasion. Rend ce que la
+  // banque en a tiré.
+  function saisirLeMateriel(aCouvrir: Centimes, { lire, jourDeJeu, ordonner }: ContexteDePas): Centimes {
+    const biens = [
+      ...camionsDuJoueur(lire).map((c) => ({ categorie: 'camion' as const, id: c.id, prix: materiel.prixDOccasion(c, jourDeJeu) })),
+      ...equipesDuJoueur(lire).map((e) => ({ categorie: 'machines' as const, id: e.id, prix: materiel.prixDesMachines(e, jourDeJeu) })),
+    ];
+    const ordre = finances.ordreDeSaisie(biens.map(({ categorie }, id) => ({ id, categorie })));
+    let produit = 0;
+    const saisis = ordre.map((rang) => biens[rang]).filter(({ prix }) => {
+      const manque = produit < aCouvrir;
+      if (manque) produit += prix;
+      return manque;
+    });
+    const ids = (categorie: 'camion' | 'machines') => saisis.filter((b) => b.categorie === categorie).map((b) => b.id);
+    if (ids('camion').length > 0) ordonner(MODULE_DE_LA_FLOTTE, { type: 'saisir', camions: ids('camion') });
+    if (ids('machines').length > 0) ordonner(MODULE_DU_MATERIEL, { type: 'saisir', equipes: ids('machines') });
+    return produit;
+  }
+
   // La banque compte chaque bien à sa valeur comptable × decote_saisie, et s'arrête dès que
-  // l'impayé est couvert. Les forêts choisies par le joueur d'abord, puis la scierie, puis les
-  // forêts dans l'ordre d'achat (ordre_saisie). Chaque bien saisi part aux enchères (D-0315 P3,
+  // l'impayé est couvert. Les forêts choisies par le joueur d'abord, puis camions, machines,
+  // scierie, et forêts dans l'ordre d'achat (ordre_saisie). Chaque forêt ou scierie bien saisi part aux enchères (D-0315 P3,
   // D-0316 P2) ; en attendant, ce qu'il couvre n'est pas saisi une seconde fois.
   function saisirDesBiens(etat: EtatDesEmprunts, contexte: ContexteDePas): EtatDesEmprunts {
     const { lire, jourDeJeu } = contexte;
@@ -171,11 +194,15 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const suivantes = finances.ordreDeSaisie([...autres, ...(!scierieLibre ? [] : [{ id: LA_SCIERIE, categorie: 'ligne_scierie' as const }])]);
     const dejaSaisis = [...forets.saisies, ...(scierie === null || scierieLibre ? [] : [LA_SCIERIE])];
     const { produitCentimes: dejaCouvert } = saisir(dejaSaisis.map(actif), etat.impayeCentimes, decoteSaisie, dejaSaisis);
-    const { saisis } = saisir([...choisies, ...suivantes].map(actif), etat.impayeCentimes - dejaCouvert, decoteSaisie, [...choisies, ...suivantes]);
+    const aCouvrir = etat.impayeCentimes - dejaCouvert;
+    const surChoix = saisir(choisies.map(actif), aCouvrir, decoteSaisie, choisies);
+    const duMateriel = saisirLeMateriel(aCouvrir - surChoix.produitCentimes, contexte);
+    const ensuite = saisir(suivantes.map(actif), aCouvrir - surChoix.produitCentimes - duMateriel, decoteSaisie, suivantes);
+    const saisis = [...surChoix.saisis, ...ensuite.saisis];
     const unites = saisis.filter((id) => id !== LA_SCIERIE);
     if (unites.length > 0) contexte.ordonner('forets', { type: 'saisir', unites });
     if (saisis.includes(LA_SCIERIE)) contexte.ordonner(MODULE_DU_PARC, { type: 'saisir', scierie });
-    return { ...etat, saisieLe: null, choix: [] };
+    return encaisserUneSaisie({ ...etat, saisieLe: null, choix: [] }, duMateriel, contexte);
   }
 
   // U-0041, D-0246 P8, D-0290 P7 : sans dette et presque sans rien, le joueur reçoit de quoi
