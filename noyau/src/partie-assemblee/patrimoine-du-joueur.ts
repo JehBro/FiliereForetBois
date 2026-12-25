@@ -13,6 +13,8 @@ import type { EtatDesEmprunts } from './emprunts';
 import { uniteExpertisee } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
+import { camionsDuJoueur } from './flotte-du-joueur';
+import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
 import type { EtatDesForets } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
@@ -31,6 +33,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesForets(monde, p);
   const plafondEmprunt = tauxEnDixMilliemes(laBanque(p).plafond_part_actifs);
   const scieries = creerValeurDesScieries(p);
+  const materiel = creerMateriel(p);
   const co2ParM3 = lireNombre(p, 'co2_par_m3_sur_pied');
 
   // Dans l'ordre d'achat.
@@ -72,6 +75,9 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     return scierie === null ? 0 : scieries.comptable(scierie, jour, lire);
   }
 
+  // Machines et camions.
+  const valeurDuMateriel = (lire: LireModule, jour: number): Centimes => camionsDuJoueur(lire).reduce((s, c) => s + materiel.comptable(c, jour), materiel.valeurComptable(equipesDuJoueur(lire), jour));
+
   // Une scierie saisie ne garantit plus rien.
   function gageDeLaScierie(lire: LireModule, jour: number): Centimes {
     const scierie = scierieDuJoueur(lire, monde());
@@ -94,6 +100,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   return {
     foretsDuJoueur,
     valeurDeLaScierie,
+    valeurDuMateriel,
     valeurDuBoisAchete,
     boisAPayer,
     valeurDeMarche,
@@ -102,7 +109,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     valeurNette(lire: LireModule, jour: number): Centimes {
       const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), monde().joueur)];
       const siennes = foretsDuJoueur(lire<EtatDesForets>('forets'));
-      return solde + valeurDesForets(lire, siennes, jour) + creances(lire) + valeurDeLaScierie(lire, jour) + valeurDuBoisAchete(lire) - boisAPayer(lire) - detteTotale(lire<EtatDesEmprunts>('emprunts'));
+      return solde + valeurDesForets(lire, siennes, jour) + creances(lire) + valeurDeLaScierie(lire, jour) + valeurDuMateriel(lire, jour) + valeurDuBoisAchete(lire) - boisAPayer(lire) - detteTotale(lire<EtatDesEmprunts>('emprunts'));
     },
 
     // Ce que la banque prêterait encore. Une forêt achetée avec le prêt demandé compte dans le
@@ -111,7 +118,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
       const forets = lire<EtatDesForets>('forets');
       const { joueur } = monde();
       const libres = foretsDuJoueur(forets).filter((rang) => !forets.saisies.includes(rang));
-      const plafond = appliquerTaux(valeurDesForets(lire, libres, jour) + gageDeLaScierie(lire, jour) + prixDeLAchat, plafondEmprunt);
+      const plafond = appliquerTaux(valeurDesForets(lire, libres, jour) + gageDeLaScierie(lire, jour) + valeurDuMateriel(lire, jour) + prixDeLAchat, plafondEmprunt);
       // Un prêt promis pour un autre achat, au-delà de ce que cet achat garantit lui-même.
       const dejaPromis = forets.promesses
         .filter((v) => v.acheteur === joueur && v.pret !== null)

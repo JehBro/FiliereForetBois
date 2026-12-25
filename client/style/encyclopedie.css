@@ -1,0 +1,25 @@
+/* V12 : index, fiche sur le côté et mots cliquables. */
+.encyclopedie-index {
+  columns: 16rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.encyclopedie-fiche {
+  width: min(28rem, 100vw - 3rem);
+  height: calc(100vh - 3rem);
+  margin-right: 1.5rem;
+}
+
+.encyclopedie-fiche::backdrop {
+  background: rgb(32 38 42 / 15%);
+}
+
+.mot-cliquable {
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dotted var(--foret);
+  background: none;
+  cursor: pointer;
+}

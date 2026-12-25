@@ -1,0 +1,167 @@
+// Le joueur monte une équipe de chantier et lui confie les coupes de sa scierie (D-0092, D-0235
+// E4, D-0247, D-0258, D-0272). Tests du développeur, sur un petit bassin.
+
+import { beforeAll, describe, expect, it } from 'vitest';
+import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
+import { lireCommandeDeChantier, type EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
+import { lireCommandeDEquipe, type CommandeDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
+import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
+import { bassinDEssai, parametresComplets } from './bassin-d-essai';
+
+// Le 2 du mois : les charges du premier sont déjà payées.
+const ARRIVEE = 366;
+const RICHE = 10_000_000_000;
+const P = parametresComplets(PARAMETRES_DU_JEU);
+const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 25_000);
+const partie = assemblerLaPartie(() => bassin, P);
+
+const attendre = (etat: EtatPartie, jours: number) => avancer(partie.modules(), etat, [], etat.jourCourant + jours, P).etat;
+const demander = (etat: EtatPartie, module: string, commande: object) =>
+  avancer(partie.modules(), etat, [{ ...commande, module, id: 1, acteur: 'joueur', jourDeJeu: etat.jourCourant } as unknown as CommandeDatee], etat.jourCourant + 1, P).etat;
+const caisse = (etat: EtatPartie) => partie.situationDuJoueur(etat).tresorerieCentimes;
+const noms = (etat: EtatPartie) => partie.journalDuJoueur(etat).evenements.map((e) => e.nom);
+const enCaisse = (etat: EtatPartie, montant: number): EtatPartie => {
+  const economie = etat.modules.economie as { soldes: number[]; fluxExterieurs: number };
+  const rang = partie.monde().rangsDesComptes.get('joueur')!;
+  return { ...etat, modules: { ...etat.modules, economie: { ...economie, fluxExterieurs: economie.fluxExterieurs + montant - economie.soldes[rang], soldes: economie.soldes.map((x, r) => (r === rang ? montant : x)) } } };
+};
+const monter = (chaine: CommandeDEquipe['chaine'], pret: CommandeDEquipe['pret'] = null): CommandeDEquipe => ({ type: 'monter_une_equipe', chaine, pret });
+const modele = (etat: EtatPartie, chaine: CommandeDEquipe['chaine']) => partie.vueDesEquipes(etat).modeles.find((m) => m.chaine === chaine)!;
+function rienNeSePerd(etat: EtatPartie) {
+  const b = partie.bilanMatiere(etat);
+  expect(b.stockInitial + b.abattu + b.entre).toBe(b.enStock + b.consomme + b.sorti + b.perdu);
+  const a = partie.bilanArgent(etat);
+  const somme = (r: Record<string, number>) => Object.values(r).reduce((s, x) => s + x, 0);
+  expect(somme(a.tresoreries) - somme(a.tresoreriesInitiales)).toBe(a.fluxExterieurs);
+}
+function completer(depart: EtatPartie, equipe = 1): EtatPartie {
+  let etat = depart;
+  for (let mois = 0; mois < 60; mois++) {
+    if (partie.vueDesEquipes(etat).equipes[equipe - 1].etat !== 'incomplete') return etat;
+    etat = attendre(etat, 30);
+  }
+  throw new Error('équipe jamais au complet en cinq ans');
+}
+
+let arrivee: EtatPartie;
+beforeAll(() => {
+  arrivee = attendre(partie.nouvellePartie(1), ARRIVEE);
+}, 60_000);
+
+describe('monter une équipe', () => {
+  it('le devis suit D-0258 : machines, aide de 20 ou 40 %, salariés, capacité', () => {
+    expect(modele(arrivee, 'mecanisee')).toMatchObject({ prixCentimes: 83_000_000, aideCentimes: 16_600_000, salaries: 2, capaciteM3ParMois: 1_500, salairesMensuelsCentimes: 540_000 });
+    expect(modele(arrivee, 'cable')).toMatchObject({ prixCentimes: 32_600_000, aideCentimes: 12_800_000, salaries: 3 });
+    expect(modele(arrivee, 'cheval')).toMatchObject({ prixCentimes: 1_300_000, aideCentimes: 400_000, salaries: 2 });
+    // 3 000 € par an pour le cheval, 10 % de 3 000 € pour l'équipement.
+    expect(modele(arrivee, 'cheval').entretienMensuelCentimes).toBe(25_000 + 2_500);
+  });
+
+  it('le joueur paie le prix moins l\'aide ; les machines entrent dans ses biens', () => {
+    const achetee = demander(arrivee, 'materiel_du_joueur', monter('cheval'));
+    expect(caisse(arrivee) - caisse(achetee)).toBe(900_000);
+    // À un jour d'amortissement près.
+    expect(Math.abs(partie.valeurNette(achetee) - partie.valeurNette(arrivee) - 400_000)).toBeLessThan(1_000);
+    expect(partie.vueDesEquipes(achetee).equipes).toMatchObject([{ id: 1, chaine: 'cheval', etat: 'incomplete', salaries: 0, salariesVoulus: 2 }]);
+    rienNeSePerd(achetee);
+  });
+
+  it('sans argent ni prêt, c\'est refusé ; la banque prête 60 % du prix, gagés sur les machines', () => {
+    const { pretMaximumCentimes: montant } = modele(arrivee, 'mecanisee');
+    expect(montant).toBe(0.6 * 83_000_000);
+    expect(partie.refusDEquipe(arrivee, monter('mecanisee'))).toBe('tresorerie_insuffisante');
+    expect(partie.refusDEquipe(arrivee, monter('mecanisee', { montant: montant + 100, dureeAnnees: 7 }))).toBe('plafond_emprunt_depasse');
+    expect(partie.refusDEquipe(arrivee, monter('mecanisee', { montant, dureeAnnees: 7 }))).toBeNull();
+    const achetee = demander(arrivee, 'materiel_du_joueur', monter('mecanisee', { montant, dureeAnnees: 7 }));
+    expect(caisse(achetee)).toBe(caisse(arrivee) - (83_000_000 - 16_600_000) + montant);
+  });
+
+  it('les salariés arrivent un premier du mois, avec trois chances sur dix par poste ; le salaire suit l\'embauche', () => {
+    const equipes = 40;
+    let etat = enCaisse(arrivee, RICHE);
+    for (let i = 0; i < equipes; i++) etat = demander(etat, 'materiel_du_joueur', monter('manuelle'));
+    const recrutes = (e: EtatPartie) => partie.vueDesEquipes(e).equipes.reduce((s, x) => s + x.salaries, 0);
+    const avant = recrutes(etat);
+    const ouverts = 3 * equipes - avant;
+    const plusTard = attendre(etat, 30);
+    const part = (recrutes(plusTard) - avant) / ouverts;
+    expect(part).toBeGreaterThan(0.15);
+    expect(part).toBeLessThan(0.45);
+    rienNeSePerd(plusTard);
+  }, 60_000);
+
+  it('une équipe au complet coûte chaque mois ses salaires et son entretien, même sans chantier', () => {
+    const etat = completer(demander(enCaisse(arrivee, RICHE), 'materiel_du_joueur', monter('mecanisee')));
+    expect(noms(etat)).toContain('equipe_complete');
+    expect(partie.situationDuJoueur(etat).objectifsAtteints).toContain('monter_son_equipe');
+    const [{ entretienMensuelCentimes, salairesMensuelsCentimes, etat: situation }] = partie.vueDesEquipes(etat).equipes;
+    expect(situation).toBe('libre');
+    const apres = attendre(etat, 31);
+    // Un premier du mois est passé, deux au plus tard à cheval sur février.
+    const mois = Math.round((caisse(etat) - caisse(apres)) / (entretienMensuelCentimes + salairesMensuelsCentimes));
+    expect([1, 2]).toContain(mois);
+    expect(caisse(etat) - caisse(apres)).toBe(mois * (entretienMensuelCentimes + salairesMensuelsCentimes));
+  }, 60_000);
+
+  it('une demande illisible n\'atteint jamais la partie', () => {
+    for (const recu of [null, {}, { type: 'monter_une_equipe' }, { type: 'monter_une_equipe', chaine: 'fusee' }, { type: 'monter_une_equipe', chaine: 'cheval', pret: {} }]) expect(lireCommandeDEquipe(recu)).toBeNull();
+    for (const recu of [null, { type: 'confier_un_chantier', chantier: 1 }, { type: 'confier_un_chantier', chantier: 'a', aMesEquipes: true }]) expect(lireCommandeDeChantier(recu)).toBeNull();
+  });
+});
+
+describe('les chantiers du joueur', () => {
+  let scieur: EtatPartie;
+  beforeAll(() => {
+    const riche = enCaisse(arrivee, RICHE);
+    const { rang, aVendre } = partie.scieriesDuBassin(riche)[0];
+    scieur = demander(riche, 'scierie_du_joueur', { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre!.prixDemandeCentimes, pret: null, credit: false, scieurDeDepart: false });
+  }, 60_000);
+  const jusquA = (depart: EtatPartie, vrai: (etat: EtatPartie) => boolean, jours = 400) => {
+    let etat = depart;
+    for (let jour = 0; jour < jours; jour++) {
+      if (vrai(etat)) return etat;
+      etat = attendre(etat, 1);
+    }
+    throw new Error('jamais arrivé');
+  };
+  const chantiers = (etat: EtatPartie) => partie.vueDesEquipes(etat).chantiers;
+
+  it('sans équipe, les ETF font tout, et un chantier ne peut pas être repris', () => {
+    const etat = jusquA(scieur, (e) => chantiers(e).length > 0);
+    expect(chantiers(etat).every((c) => !c.aMesEquipes && !c.peutChangerDeMains)).toBe(true);
+    expect(partie.refusDeChantier(etat, { type: 'confier_un_chantier', chantier: chantiers(etat)[0].id, aMesEquipes: true })).toMatch(/pas_d_equipe|chantier_commence/);
+    expect(partie.refusDeChantier(etat, { type: 'confier_un_chantier', chantier: 999_999, aMesEquipes: true })).toBe('chantier_inconnu');
+  }, 60_000);
+
+  it('avec une équipe, ses chantiers lui reviennent et ne coûtent plus que les frais annexes', () => {
+    let etat = completer(demander(scieur, 'materiel_du_joueur', monter('mecanisee')));
+    etat = jusquA(etat, (e) => partie.vueDesEquipes(e).equipes[0].etat === 'au_travail');
+    const [equipe] = partie.vueDesEquipes(etat).equipes;
+    const chantier = chantiers(etat).find((c) => c.etat === 'au_travail' && c.aMesEquipes)!;
+    expect(equipe.unite).toBe(chantier.unite);
+    // Elle ne fait qu'un chantier à la fois, à son rythme.
+    const cours = chantiers(etat).filter((c) => c.aMesEquipes && c.etat === 'au_travail');
+    expect(cours).toHaveLength(1);
+    const demain = attendre(etat, 1);
+    const reste = chantiers(demain).find((c) => c.id === chantier.id)?.volumeM3 ?? 0;
+    expect(chantier.volumeM3 - reste).toBeLessThanOrEqual((1_500 * 12) / 365 + 0.001);
+    rienNeSePerd(attendre(etat, 60));
+  }, 100_000);
+
+  it('un chantier en attente se rend aux ETF, puis se reprend', () => {
+    let etat = completer(demander(scieur, 'materiel_du_joueur', monter('cheval')));
+    etat = jusquA(etat, (e) => chantiers(e).some((c) => c.aMesEquipes && c.peutChangerDeMains));
+    const { id } = chantiers(etat).find((c) => c.aMesEquipes && c.peutChangerDeMains)!;
+    const rendu = demander(etat, 'exploitation', { type: 'confier_un_chantier', chantier: id, aMesEquipes: false });
+    expect((rendu.modules.exploitation as EtatDeLExploitation).bois.find((b) => b.id === id)?.enPropre).toBeUndefined();
+  }, 100_000);
+
+  it('une prévision tient : le chantier démarre le jour dit quand rien d\'autre n\'entre en file', () => {
+    const etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1) || chantiers(e).some((c) => c.etat === 'au_travail' && c.finPrevueLe !== null));
+    const suivi = chantiers(etat).find((c) => c.finPrevueLe !== null)!;
+    const veille = attendre(etat, Math.max(0, suivi.finPrevueLe! - etat.jourCourant - 1));
+    // L'hiver ou une revente peuvent le déplacer : au pire, il est encore là.
+    expect(chantiers(veille).some((c) => c.id === suivi.id)).toBe(true);
+  }, 100_000);
+});

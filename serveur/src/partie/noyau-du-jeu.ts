@@ -7,6 +7,7 @@
 
 import { avancer, type CommandeDatee, type EtatPartie, type ModuleDuNoyau } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { empreinte } from '../../../noyau/src/ordonnanceur/empreinte';
+import { JOUEUR } from '../../../noyau/src/partie-assemblee/monde';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { Commande, Noyau } from './serveur-de-partie';
 
@@ -26,8 +27,10 @@ export function noyauDuJeu(modules: ModuleDuNoyau[], parametres: Parametres): No
   };
 }
 
-// Le contenu d'une commande du navigateur porte son type et le module qui l'applique.
+// Le contenu d'une commande du navigateur porte son type et le module qui l'applique. Le journal
+// garde le compte qui l'a envoyée ; pour le noyau, c'est le joueur, sinon ses consignes resteraient
+// au nom d'un compte que personne n'y lit.
 function versOrdonnanceur(commande: Commande, jourDeCalcul: number): CommandeDatee {
   const contenu = (commande.contenu ?? {}) as { type?: unknown; [champ: string]: unknown };
-  return { ...contenu, type: String(contenu.type), acteur: commande.acteur, id: commande.id, jourDeJeu: jourDeCalcul };
+  return { ...contenu, type: String(contenu.type), acteur: JOUEUR, id: commande.id, jourDeJeu: jourDeCalcul };
 }

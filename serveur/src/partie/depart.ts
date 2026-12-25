@@ -13,13 +13,14 @@ const RELIEFS = ['plaine', 'colline', 'montagne'] as const;
 export type Entree = (typeof ENTREES)[number];
 export type Metier = (typeof METIERS)[number];
 
-// Les objectifs suivis (V17, D-0266) : ceux d'un métier, ou ceux de la carte libre.
-export type Piste = Metier | 'commune';
+// Les objectifs suivis (V17, D-0266) : ceux d'un métier, ceux de la carte libre, ou les étapes du
+// tutoriel guidé (D-0252).
+export type Piste = Metier | 'commune' | 'tutoriel';
 
 export function lirePiste(recu: unknown): Piste | null {
   if (typeof recu !== 'object' || recu === null) return null;
   const { piste } = recu as Record<string, unknown>;
-  return [...METIERS, 'commune' as const].find((p) => p === piste) ?? null;
+  return [...METIERS, 'commune' as const, 'tutoriel' as const].find((p) => p === piste) ?? null;
 }
 
 export interface Depart {
@@ -75,6 +76,10 @@ export function lireDepart(recu: unknown, p: Parametres): Depart | null {
   if (regionChoisie === undefined) return null;
   if (entreeChoisie !== 'metier') return { entree: entreeChoisie, metier: null, region: regionChoisie };
   return metierChoisi === null ? null : { entree: entreeChoisie, metier: metierChoisi, region: regionChoisie };
+}
+
+export function pisteDeDepart({ entree, metier }: Depart): Piste {
+  return entree === 'tutoriel' ? 'tutoriel' : (metier ?? 'commune');
 }
 
 // D-0256 : le plafond d'emprunt compte l'actif acheté avec ce prêt.

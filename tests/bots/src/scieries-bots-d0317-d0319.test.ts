@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { BancB6, DepartDuBassin, VieDesScieriesBots } from './branchement';
 
-describe('Hausse de cadence quand les prix montent [D-0317 P2 b]', () => {
+describe('Hausse de cadence quand les prix montent [D-0317 P2 b] [EN ATTENTE Q-0334]', () => {
   it('aucune hausse tant que le prix de vente ne dépasse pas le prix de départ', () => {
     expect(VieDesScieriesBots.hausseDeCadence(20_000, 20_000, 0.25)).toBe(0);
     expect(VieDesScieriesBots.hausseDeCadence(18_000, 20_000, 0.25)).toBe(0);

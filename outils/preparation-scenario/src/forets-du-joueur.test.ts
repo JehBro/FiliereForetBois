@@ -178,7 +178,7 @@ describe('vendre une coupe chez soi (U-0018)', () => {
     expect(noms).toContain('coupe_vendue');
     const ventes = (vendue.modules.marche as EtatDuMarche).ventes.filter((v) => v.vendeur === 'joueur');
     expect(ventes.reduce((s, v) => s + v.prix, 0)).toBeGreaterThanOrEqual(100_000);
-    expect(partie.situationDuJoueur(vendue).objectifsAtteints).toEqual(['acheter_foret', 'vendre_premiere_coupe']);
+    expect(partie.situationDuJoueur(vendue).objectifsAtteints).toEqual(['acheter_foret', 'commander_coupe', 'vendre_premiere_coupe']);
     comptesJustes(vendue);
   }, 60_000);
 

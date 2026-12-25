@@ -18,8 +18,16 @@ const FLOTTE = 'le panneau de la flotte';
 
 // Où aller quand l'écran existe.
 const CHEMINS: Record<string, string> = {
-  acheter_foret: 'Ouvrez « Forêts à vendre », en haut de l’écran. Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
+  acheter_foret: 'Ouvrez « Marché », en haut de l’écran, puis « Forêts à vendre ». Choisissez une forêt : sa fiche s’ouvre, et l’onglet Actions permet de faire une offre.',
   acheter_petite_scierie: 'Ouvrez « Scieries », en haut de l’écran. Choisissez une petite scierie et faites une offre, avec un prêt de la banque.',
+  monter_son_equipe: 'Ouvrez « Exploitation », en haut de l’écran, puis « Monter une équipe ». L’objectif est atteint quand tous les salariés sont là.',
+  acheter_lot_de_grumes: 'Ouvrez « Marché », en haut de l’écran, puis « Coupes à vendre ». Choisissez une coupe et faites une offre. Votre scierie peut aussi acheter seule.',
+  acheter_coupe_sur_pied: 'Achetez d’abord une petite scierie, qui recevra le bois. Ouvrez ensuite « Marché », en haut de l’écran, puis « Coupes à vendre ».',
+  acheter_camion: 'Ouvrez « Flotte », en haut de l’écran, puis « Acheter un camion ». La banque en prête une partie.',
+  vendre_premier_voyage: 'Ouvrez « Flotte », en haut de l’écran, puis « Vendre des voyages ». Choisissez la part de vos camions à proposer aux scieries.',
+  remplir_une_semaine: 'Dans « Flotte », le calendrier montre les voyages de chaque camion. Il en faut au moins un vendu par camion, du lundi au vendredi d’une même semaine.',
+  acheter_deuxieme_camion: 'Ouvrez « Flotte », en haut de l’écran, puis « Acheter un camion ».',
+  commander_coupe: 'Cliquez sur votre forêt, sur la carte ou dans « Mes actifs ». Dans l’onglet Actions de sa fiche, choisissez une coupe et mettez-la en vente : les arbres à couper sont marqués.',
   vendre_premiere_coupe: 'Cliquez sur une de vos parcelles, sur la carte ou dans « Mes actifs ». L’onglet Actions de sa fiche permet d’y vendre une coupe.',
 };
 
@@ -57,6 +65,13 @@ const OBJECTIFS: Record<RoleDEntree, [id: string, texte: string, ecran: string |
   ],
 };
 
+// D-0252 : la séquence du tutoriel guidé. On le passe en choisissant d'autres objectifs.
+const TUTORIEL: (typeof OBJECTIFS)[RoleDEntree] = [
+  ['acheter_foret', 'Acheter une parcelle de forêt', null],
+  ['commander_coupe', 'Y commander une coupe', null],
+  ['vendre_premiere_coupe', 'Vendre le lot de bois', null],
+];
+
 export function rolesDEntree(): RoleDEntree[] {
   return Object.keys(OBJECTIFS) as RoleDEntree[];
 }
@@ -67,7 +82,7 @@ export function objectifsDuRole(role: RoleDEntree): Objectif[] {
 
 // ---------------------------------------------------------------- V17 (D-0266)
 
-export type Piste = RoleDEntree | 'commune';
+export type Piste = RoleDEntree | 'commune' | 'tutoriel';
 
 export const PISTES: { piste: Piste; nom: string }[] = [
   { piste: 'proprietaire', nom: 'Propriétaire forestier' },
@@ -75,6 +90,7 @@ export const PISTES: { piste: Piste; nom: string }[] = [
   { piste: 'transporteur', nom: 'Transporteur' },
   { piste: 'scieur', nom: 'Scieur' },
   { piste: 'negociant', nom: 'Négociant' },
+  { piste: 'tutoriel', nom: 'Apprendre pas à pas' },
   { piste: 'commune', nom: 'Carte libre' },
 ];
 
@@ -94,8 +110,9 @@ const ou = (id: string, ecran: string | null) =>
 // Dans l'ordre : le premier qui n'est pas atteint est en cours, les suivants attendent.
 export function objectifsSuivis(piste: Piste, atteints: string[]): ObjectifSuivi[] {
   if (piste === 'commune') return [];
-  const rangEnCours = OBJECTIFS[piste].findIndex(([id]) => !atteints.includes(id));
-  return OBJECTIFS[piste].map(([id, texte, ecran], rang) => {
+  const objectifs = piste === 'tutoriel' ? TUTORIEL : OBJECTIFS[piste];
+  const rangEnCours = objectifs.findIndex(([id]) => !atteints.includes(id));
+  return objectifs.map(([id, texte, ecran], rang) => {
     const attente: EtatDObjectif = rang === rangEnCours ? 'en_cours' : 'a_venir';
     return { id, texte, etat: atteints.includes(id) ? 'atteint' : attente, ou: ou(id, ecran) };
   });

@@ -1,0 +1,16 @@
+/* V7 : prix, coupes à vendre et séances. */
+.marche-cours {
+  display: grid;
+  grid-template-columns: minmax(20rem, 2fr) 3fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.marche-cours .ventes-voir[aria-pressed='true'] {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.marche-etroit {
+  max-width: 24rem;
+}

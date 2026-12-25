@@ -60,6 +60,8 @@ export interface VueDesFinances<Date = number> {
   creancesCentimes: Centimes;
   patrimoine: ForetDuPatrimoine<Date>[];
   scierie: { rang: number; acheteeLe: Date; prixDAchatCentimes: Centimes; valeurComptableCentimes: Centimes } | null;
+  // Machines de ses équipes, à leur valeur comptable.
+  materielCentimes: Centimes;
   // Bois acheté par sa scierie, au prix payé, et ce qu'elle en doit encore.
   boisAcheteCentimes: Centimes;
   boisAPayerCentimes: Centimes;
@@ -102,7 +104,7 @@ export interface SimulationDePret {
 
 export interface VueDuJournal<Date = number> {
   // Les plus récents d'abord.
-  evenements: { jour: Date; rang: number; unite: number | null; scierie?: number; nom: NomDeNouvelle; montant?: Centimes }[];
+  evenements: { jour: Date; rang: number; unite: number | null; scierie?: number; equipe?: number; nom: NomDeNouvelle; montant?: Centimes }[];
   bilans: { annee: number; entreesCentimes: Centimes; sortiesCentimes: Centimes; evenements: Partial<Record<NomDeNouvelle, number>> }[];
 }
 
@@ -228,6 +230,7 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
         creancesCentimes: biensDuJoueur.creances(lire),
         patrimoine: patrimoine(etat),
         scierie: scierie(etat),
+        materielCentimes: biensDuJoueur.valeurDuMateriel(lire, etat.jourCourant),
         boisAcheteCentimes: biensDuJoueur.valeurDuBoisAchete(lire),
         boisAPayerCentimes: biensDuJoueur.boisAPayer(lire),
         carboneTonnes: biensDuJoueur.scoreCarbone(lire),

@@ -17,15 +17,22 @@ import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
 import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
-import { disponibleDuJoueur } from './commandes-de-foret';
+import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
 import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScierie } from './scierie-du-joueur';
-import { creerExploitation, type EtatDeLExploitation } from './chantiers';
+import { creerExploitation, creerReglesDeChantier, type CommandeDeChantier, type EtatDeLExploitation } from './chantiers';
+import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe } from './equipes-du-joueur';
+import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
+import { creerVueDeLaFlotte } from './vue-de-la-flotte';
+import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
+import { creerVueDesBoisExposes } from './vue-de-l-absence';
+import { creerVueDuMarche } from './vue-du-marche';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
-import { creerMonde, type Monde, type QualiteParEssence } from './monde';
+import { creerMonde, JOUEUR, type Monde, type QualiteParEssence } from './monde';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
+import { creerVueDesEquipes } from './vue-des-equipes';
 import { creerVueDesFinances } from './vue-des-finances';
 import { creerVueDesScieries } from './vue-des-scieries';
 import { creerVueDesParcelles } from './vue-des-parcelles';
@@ -70,6 +77,9 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   const finances = creerVueDesFinances(monde, parametres);
   const prets = creerVerificationDesPrets(monde, parametres);
   const refusDeScierie = creerVerificationDesScieries(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
+  const refusDEquipe = creerVerificationDesEquipes(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
+  const refusDeCamion = creerVerificationDesCamions(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
+  const coupes = creerVerificationDesCoupes(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
@@ -78,7 +88,10 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerAleasDeLaPartie(parametres),
     creerParcDesScieries(monde, parametres, refusDeScierie),
     creerScierieDuJoueur(monde, parametres, refusDeScierie),
+    creerEquipesDuJoueur(monde, parametres, refusDEquipe),
+    creerFlotteDuJoueur(monde, parametres, refusDeCamion),
     creerForets(monde, parametres),
+    creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
     creerBots(monde, parametres),
     reglementation,
     creerMarche(monde, parametres),
@@ -91,24 +104,34 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerJournalDuMois(monde, finances.valeurNette),
   ];
 
+  const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const parcelles = creerVueDesParcelles(monde, parametres, reglementation);
 
   return {
     monde,
     modules: () => modules,
     boisDuBassin: (): BoisDuBassin => ({ essences: Object.keys(monde().essences), classesDeDiametre: monde().classesDeDiametre }),
-    consignes: (etat: EtatPartie, joueur: string): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, joueur, parametres),
+    consignes: (etat: EtatPartie): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, JOUEUR, parametres),
     // D-0299 P5 : ce que vaut aujourd'hui le délai « automatique » de C1, essence par essence.
     delaisDeVente: (etat: EtatPartie): Record<string, number> => {
       const lois = degradationDuMonde(monde(), parametres);
       return Object.fromEntries(Object.keys(monde().essences).map((essence) => [essence, delaiAvantPerte(essence, positionDansLAnnee(etat.jourCourant).mois, lois)]));
     },
     ...parcelles,
-    valeurNette: (etat: EtatPartie) => finances.valeurNette(<T>(module: string) => etat.modules[module] as T, etat.jourCourant),
+    valeurNette: (etat: EtatPartie) => finances.valeurNette(lecteur(etat), etat.jourCourant),
     finances: (etat: EtatPartie) => finances.vueDesFinances(etat, parcelles.situationDuJoueur(etat).disponibleCentimes),
-    refusDuPret: (etat: EtatPartie, commande: CommandeDePret) => prets.refus(commande, etat.jourCourant, <T>(module: string) => etat.modules[module] as T),
-    refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, <T>(module: string) => etat.modules[module] as T),
+    refusDuPret: (etat: EtatPartie, commande: CommandeDePret) => prets.refus(commande, etat.jourCourant, lecteur(etat)),
+    refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
+    refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
+    refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
+    refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
+    refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),
     ...creerVueDesScieries(monde, parametres),
+    // Le monde se construit au premier appel.
+    vueDesEquipes: (etat: EtatPartie) => creerVueDesEquipes(monde, parametres)(etat),
+    vueDeLaFlotte: (etat: EtatPartie) => creerVueDeLaFlotte(monde, parametres)(etat),
+    boisExposes: (etat: EtatPartie) => creerVueDesBoisExposes(monde, parametres)(etat),
+    vueDuMarche: (etat: EtatPartie) => creerVueDuMarche(monde, parametres)(etat),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),

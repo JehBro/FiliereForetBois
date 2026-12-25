@@ -2,6 +2,7 @@
 
 import croix from 'lucide-static/icons/x.svg';
 import { dessin, element } from './elements';
+import { tutorielDe } from './tutoriel';
 
 export interface Ecran {
   dialogue: HTMLDialogElement;
@@ -9,10 +10,12 @@ export interface Ecran {
   fermer(): void;
 }
 
-export function creerEcran(titre: string): Ecran {
+// Deux écrans l'un sur l'autre ne peuvent pas porter le même identifiant de titre.
+export function creerEcran(titre: string, idDuTitre = 'ecran-titre'): Ecran {
   const croixDeFermeture = element('button', { class: 'carte-fermer', type: 'button', 'aria-label': 'Fermer' }, dessin(croix, 'icone'));
   const contenu = element('div', { class: 'ecran-contenu' });
-  const dialogue = element('dialog', { class: 'ecran', 'aria-labelledby': 'ecran-titre' }, element('h1', { id: 'ecran-titre' }, titre), croixDeFermeture, contenu);
+  const tutoriel = tutorielDe(titre);
+  const dialogue = element('dialog', { class: 'ecran', 'aria-labelledby': idDuTitre }, element('h1', { id: idDuTitre }, titre), croixDeFermeture, ...(tutoriel === null ? [] : [tutoriel]), contenu);
   const fermer = () => dialogue.close();
   croixDeFermeture.addEventListener('click', fermer);
   dialogue.addEventListener('close', () => dialogue.remove());

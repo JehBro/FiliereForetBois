@@ -4,9 +4,13 @@
 import croix from 'lucide-static/icons/x.svg';
 import iconeScierie from 'lucide-static/icons/factory.svg';
 import moins from 'lucide-static/icons/minus.svg';
-import iconeAVendre from 'lucide-static/icons/trees.svg';
 import iconeConsignes from 'lucide-static/icons/sliders-horizontal.svg';
+import iconeMarche from 'lucide-static/icons/chart-line.svg';
+import iconeFlotte from 'lucide-static/icons/truck.svg';
+import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
+import iconeCompte from 'lucide-static/icons/circle-user-round.svg';
+import iconeEncyclopedie from 'lucide-static/icons/book-open.svg';
 import iconeJournal from 'lucide-static/icons/scroll-text.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
@@ -22,14 +26,24 @@ import type { Retour } from '../vues/retour';
 import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
+import { ouvrirAvantDePartir, type AccesAuDepart } from './avant-de-partir';
+import { ouvrirLeCompte, type AccesAuCompte } from './compte';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
+import { ouvrirLEncyclopedie } from './encyclopedie';
+import type { Encyclopedie } from '../vues/encyclopedie';
+import { ouvrirLaFlotte, type AccesALaFlotte } from './flotte';
+import { ouvrirLesEquipes, type AccesAuxEquipes } from './equipes';
 import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
 import { ouvrirLesForetsAVendre } from './forets-a-vendre';
 import { niveauDAlerte, ouvrirLeJournal } from './journal';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { ouvrirLeRetour } from './retour';
+import { ouvrirLeMarche, type AccesAuMarche } from './marche';
 import { ouvrirLesScieries, type AccesAuxScieries } from './scieries';
 import { nomDeLaScierie } from '../vues/evenements';
+import { phraseDuTemps, type VitessesDuTemps } from '../vues/temps';
+import { choixDeLaVitesse } from './temps';
+import { revoirLesTutoriels, tutorielDe } from './tutoriel';
 import { SceneDeLaCarte } from './scene-carte';
 
 const CLIC_JUSQU_A_PX = 4; // au-delà, le geste est un glissement
@@ -57,6 +71,8 @@ export interface Situation {
   valeurNetteCentimes: number;
   miennes: number[];
   objectifsAtteints: string[];
+  // Un monde d'essai d'administrateur (D-0139).
+  essai: boolean;
   // Rang de la scierie du joueur.
   scierie: number | null;
   retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
@@ -66,6 +82,12 @@ export interface AccesAuxForets {
   parcelles(unites: number[]): Promise<VueDeParcelle[]>;
   aVendre(): Promise<ForetAVendre[]>;
   commander: Commander;
+}
+
+export interface AccesAuTemps {
+  vitesses: VitessesDuTemps;
+  // Rend null si c'est réglé, sinon la phrase à montrer.
+  regler(vitesse: number): Promise<string | null>;
 }
 
 export interface AccesAuRetour {
@@ -92,6 +114,13 @@ export function afficherCarte(
   finances: AccesAuxFinances,
   retour: AccesAuRetour,
   scieries: AccesAuxScieries,
+  equipes: AccesAuxEquipes,
+  flotte: AccesALaFlotte,
+  marche: AccesAuMarche,
+  temps: AccesAuTemps,
+  depart: AccesAuDepart,
+  compte: AccesAuCompte,
+  encyclopedie: Encyclopedie,
 ): CarteOuverte {
   let selection = new Set<number>();
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
@@ -122,7 +151,7 @@ export function afficherCarte(
   let redessinerLeRetour: ReturnType<typeof ouvrirLeRetour> | null = null;
   const mesActifs = element('div', {});
   const legende = element('ul', { class: 'carte-legende' });
-  const { encart, rouvrir, atteindre } = encartDesObjectifs(objectifs);
+  const { encart, rouvrir, atteindre, rejouerLeTutoriel } = encartDesObjectifs(objectifs);
   const colonne = element('div', { class: 'carte-colonne' }, bandeau(), reglages(), encart);
   page.replaceChildren(
     element('main', { class: 'carte-ecran' }, toile, etiquettes, cadre, bulle, colonne, barreDAcces(rouvrir), panneau, orientation(), boutonsDeZoom()),
@@ -148,7 +177,14 @@ export function afficherCarte(
   brancherLaSouris();
   brancherLeClavier();
   new ResizeObserver(() => scene.redimensionner()).observe(toile);
+  expliquerLaCarte();
   return { actualiser, montrerLeRetour };
+
+  function expliquerLaCarte(): void {
+    page.querySelector('.carte-ecran > .tutoriel')?.remove();
+    const tutoriel = tutorielDe('Carte');
+    if (tutoriel !== null) page.querySelector('.carte-ecran')!.append(tutoriel);
+  }
 
   function actualiser(suivante: Situation): void {
     const { miennes } = bassin;
@@ -232,7 +268,22 @@ export function afficherCarte(
   // ------------------------------------------------------------ autour de la carte
 
   function bandeau(): HTMLElement {
-    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), date, argent, alerte);
+    return element('header', { class: 'carte-bandeau' }, element('h1', { tabindex: '-1' }, region), ...(situation.essai ? [element('p', { class: 'carte-essai' }, 'Monde d’essai')] : []), date, controleDuTemps(), argent, alerte);
+  }
+
+  // D-0148, D-0149 : toujours sous la main. « Je pars » n'est jamais obligatoire (D-0274).
+  function controleDuTemps(): HTMLElement {
+    const { connecte, maximum } = temps.vitesses;
+    const liste = choixDeLaVitesse(connecte, 0, maximum, async (vitesse) => {
+      const refus = await temps.regler(vitesse);
+      liste.title = refus ?? phraseDuTemps(vitesse);
+      return refus;
+    });
+    liste.title = phraseDuTemps(connecte);
+    liste.setAttribute('aria-label', 'Vitesse du temps');
+    const partir = element('button', { class: 'bouton-retour', type: 'button' }, 'Je pars');
+    partir.addEventListener('click', () => void ouvrirAvantDePartir(depart, () => void ouvrirLesConsignes(consignes)));
+    return element('div', { class: 'carte-temps' }, liste, partir);
   }
 
   // D-0253 P2 : la barre ne montre que les écrans déjà construits.
@@ -243,11 +294,16 @@ export function afficherCarte(
       return bouton;
     };
     return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
-      acces(iconeAVendre, 'Forêts à vendre', voirLesForetsAVendre),
+      acces(iconeMarche, 'Marché', () => void ouvrirLeMarche(marche, chargerLesForetsAVendre, bassin, allerA)),
       acces(iconeScierie, 'Scieries', () => versLesScieries()),
+      acces(iconeEquipes, 'Exploitation', () => void ouvrirLesEquipes(equipes, allerA)),
+      acces(iconeFlotte, 'Flotte', () => void ouvrirLaFlotte(flotte)),
       acces(iconeConsignes, 'Consignes', () => void ouvrirLesConsignes(consignes)),
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
+      // Sans fiche publiée, il n'y a rien à ouvrir.
+      ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie))]),
+      acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte, { rejouerLeTutoriel, revoirLesTutoriels: () => { revoirLesTutoriels(); expliquerLaCarte(); } })),
       rouvrirLesObjectifs);
   }
 

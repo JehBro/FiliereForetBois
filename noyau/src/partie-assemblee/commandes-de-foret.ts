@@ -13,6 +13,7 @@ import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './
 import type { creerExpertises } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
+import { promisEnSeance } from './offres-de-coupe';
 import { rangDuCompte, type EtatDeLEconomie } from './ordres';
 import { proprietesActuelles, type EtatDesForets, type PretDemande } from './proprietes';
 import type { creerValeurDesForets } from './valeur-des-forets';
@@ -53,7 +54,7 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
 export const disponibleDuJoueur = (lire: LireModule, monde: Monde): Centimes => lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde, monde.joueur)] - promisParLeJoueur(lire, monde);
 
 export const promisParLeJoueur = (lire: LireModule, { joueur }: Monde): Centimes =>
-  lire<EtatDesForets>('forets').promesses.filter((v) => v.acheteur === joueur).reduce((s, v) => s + v.prix + v.frais - (v.pret?.montant ?? 0), 0);
+  lire<EtatDesForets>('forets').promesses.filter((v) => v.acheteur === joueur).reduce((s, v) => s + v.prix + v.frais - (v.pret?.montant ?? 0), promisEnSeance(lire));
 
 export function creerVerification(monde: () => Monde, p: Parametres, expertises: ReturnType<typeof creerExpertises>, valeurs: ReturnType<typeof creerValeurDesForets>) {
   const prets = creerVerificationDesPrets(monde, p);

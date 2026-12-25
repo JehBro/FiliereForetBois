@@ -11,11 +11,14 @@ import { chargesDUneForet, type Monde } from './monde';
 import { AUCUN_MOUVEMENT, inscrire } from './mouvements-du-joueur';
 import { annoncer, EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
 import { exploitantDe, MODULE_DU_PARC, scierieDuJoueur, scieriesOuvertes, type EtatDuParc } from './exploitants';
+import { camionsDuJoueur } from './flotte-du-joueur';
+import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 
 export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const scieries = creerValeurDesScieries(p);
+  const materiel = creerMateriel(p);
 
   // Les acheteurs d'industrie sont la porte du marché national (D-0131 point 28) : leur
   // argent vient de l'extérieur, leur trésorerie ne bouge pas.
@@ -69,6 +72,17 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return charges;
   }
 
+  // Une équipe coûte autant quand elle n'a pas de chantier.
+  function chargesDuJoueur({ lire, jourDeJeu: jour }: ContexteDePas): Virement[] {
+    const scierie = scierieDuJoueur(lire, monde());
+    const charge = (poste: 'entretien' | 'salaires', montant: Centimes): Virement => ({ de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste } });
+    return [
+      ...(scierie === null ? [] : [charge('entretien', scieries.entretienDuMois(scierie, jour, lire)), charge('salaires', scierie.salairesMensuels)]),
+      ...equipesDuJoueur(lire).flatMap((e) => [charge('entretien', materiel.entretienDuMois(e, jour)), charge('salaires', materiel.salairesDuMois(e, jour))]),
+      ...camionsDuJoueur(lire).map((c) => charge('entretien', materiel.entretienDuBien(c, jour))),
+    ].filter(({ montant }) => montant !== 0);
+  }
+
   return {
     nom: 'economie',
     rythme: 'jour',
@@ -78,9 +92,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     agir(etat, contexte) {
       if (!estPremierJourDuMois(contexte.jourDeJeu)) return etat;
       const charges = Object.entries(chargesDuMois(contexte)).filter(([, montant]) => montant !== 0).map(([de, montant]): Virement => ({ de, vers: EXTERIEUR, montant, motif: { poste: 'impots' } }));
-      const scierie = scierieDuJoueur(contexte.lire, monde());
-      const entretien: Virement[] = scierie === null ? [] : [{ de: monde().joueur, vers: EXTERIEUR, montant: scieries.entretienDuMois(scierie, contexte.jourDeJeu, contexte.lire), motif: { poste: 'entretien' } }, { de: monde().joueur, vers: EXTERIEUR, montant: scierie.salairesMensuels, motif: { poste: 'salaires' } }];
-      return virer(etat as EtatDeLEconomie, [...charges, ...entretien], contexte.jourDeJeu);
+      return virer(etat as EtatDeLEconomie, [...charges, ...chargesDuJoueur(contexte)], contexte.jourDeJeu);
     },
     executerOrdre(etat, ordre: Ordre, contexte) {
       const virement = ordre as unknown as Virement;

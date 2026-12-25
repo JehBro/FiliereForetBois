@@ -191,6 +191,18 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   aux_encheres: 'Cette scierie est maintenant aux enchères.',
   pas_aux_encheres: 'Les enchères sont closes.',
   deja_une_scierie: 'Vous avez déjà une scierie. Une seule à la fois pour l’instant.',
+  coupe_plus_a_vendre: 'Cette coupe n’est plus à vendre.',
+  pas_de_scierie: 'Il faut une scierie pour acheter une coupe : c’est elle qui reçoit le bois.',
+  scierie_saisie: 'La banque a saisi votre scierie : elle n’achète plus de bois.',
+  bois_inadapte: 'Votre scierie ne peut pas scier ce bois.',
+  chantier_inconnu: 'Ce chantier est terminé, ou n’est plus à vous.',
+  chantier_commence: 'Ce chantier a déjà commencé : l’équipe en place le termine.',
+  chantier_en_vente: 'Cette coupe est remise en vente.',
+  pas_d_equipe: 'Aucune de vos équipes au complet ne sait faire ce chantier.',
+  reglage_impossible: 'Le jeu ne peut pas tourner avec cette valeur, ou elle n’a pas la même forme que celle du fichier.',
+  vitesse_refusee: 'Cette vitesse n’est pas permise.',
+  adresse_invalide: 'Cette adresse n’a pas la forme d’une adresse e-mail.',
+  adresse_prise: 'Un autre compte utilise déjà cette adresse.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',
 };
 

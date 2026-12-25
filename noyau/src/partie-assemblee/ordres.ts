@@ -21,6 +21,7 @@ export const EXTERIEUR = 'exterieur';
 // Pourquoi le joueur paie ou encaisse (V8, D-0270 point 2).
 export type Poste = 'vente_de_bois' | 'contributions' | 'replantation' | 'aide_a_la_replantation' | 'achat_de_foret' | 'frais_d_achat' | 'expertise' | 'impots'
   | 'achat_de_scierie' | 'vente_de_scierie' | 'aide_au_depart' | 'achat_de_bois' | 'travaux_en_foret' | 'transport' | 'sciage' | 'salaires' | 'entretien'
+  | 'achat_de_machines' | 'aide_aux_machines' | 'achat_de_camion' | 'vente_de_voyages' | 'frais_des_camions'
   | 'vente_de_sciages' | 'vente_de_connexes' | 'vente_de_bois_d_industrie' | 'relance'
   | 'vente_de_foret' | 'frais_de_vente' | 'pret_recu' | 'echeance_de_pret' | 'remboursement_de_pret';
 
@@ -77,7 +78,7 @@ export function rangDuCompte(monde: Monde, acteur: string): number {
   return rang;
 }
 
-export function tresorerie(contexte: ContexteDePas, monde: Monde, acteur: string): Centimes {
+export function tresorerie(contexte: Pick<ContexteDePas, 'lire'>, monde: Monde, acteur: string): Centimes {
   return contexte.lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde, acteur)];
 }
 
@@ -86,7 +87,7 @@ const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // D-0293 P1 : ce qu'une scierie peut engager, sciages déjà facturés compris et paiements
 // des prochains mois réservés.
-export function tresorerieLibre(contexte: ContexteDePas, monde: Monde, scierie: string, horizonMois: number): Centimes {
+export function tresorerieLibre(contexte: Pick<ContexteDePas, 'lire' | 'jourDeJeu'>, monde: Monde, scierie: string, horizonMois: number): Centimes {
   const { echeances } = contexte.lire<EtatDesContrats>('contrats');
   const enMois = (jour: number) => Math.floor(((jour - contexte.jourDeJeu) * MOIS_PAR_AN) / JOURS_PAR_AN);
   const dues = echeances.filter((e) => e.de === scierie).map((e) => ({ dueDansMois: enMois(e.jour), montant: e.montant }));

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ecransExpliques, etapesDuTutoriel } from './tutoriels';
 import { objectifsSuivis, PISTES, resumeDesObjectifs, rolesDEntree } from './objectifs';
 
 describe('panneau d’objectifs, V17 [D-0260, D-0266]', () => {
@@ -19,11 +20,22 @@ describe('panneau d’objectifs, V17 [D-0260, D-0266]', () => {
     expect(resumeDesObjectifs(objectifsSuivis('exploitant', tous)).texte).toBe('Atteints : essayez un autre métier');
   });
 
+  it('le tutoriel guidé fait acheter, commander une coupe, puis vendre (D-0252)', () => {
+    const suivis = objectifsSuivis('tutoriel', ['acheter_foret']);
+    expect(suivis.map((o) => [o.id, o.etat])).toEqual([['acheter_foret', 'atteint'], ['commander_coupe', 'en_cours'], ['vendre_premiere_coupe', 'a_venir']]);
+    for (const { ou } of suivis) expect(ou).not.toContain('n’existe pas');
+  });
+
+  it('chaque écran expliqué a des étapes, un autre n’en a pas', () => {
+    for (const ecran of ecransExpliques()) expect(etapesDuTutoriel(ecran).length).toBeGreaterThan(0);
+    expect(etapesDuTutoriel('Mode test')).toEqual([]);
+  });
+
   it('la carte libre n’a pas encore d’objectifs : le registre ne les nomme pas (R-27)', () => {
     expect(objectifsSuivis('commune', [])).toEqual([]);
   });
 
-  it('on peut suivre chacun des cinq métiers ou la carte libre', () => {
-    expect(PISTES.map((p) => p.piste).sort()).toEqual([...rolesDEntree(), 'commune'].sort());
+  it('on peut suivre chacun des cinq métiers, le tutoriel ou la carte libre', () => {
+    expect(PISTES.map((p) => p.piste).sort()).toEqual([...rolesDEntree(), 'commune', 'tutoriel'].sort());
   });
 });

@@ -128,6 +128,15 @@ export class Comptes extends DurableObject<Env> {
     await this.rangerComptes(comptes.deconnecter(await this.lireComptes(), jeton));
   }
 
+  async deconnecterPartout(compte: string): Promise<void> {
+    await this.rangerComptes(comptes.deconnecterPartout(await this.lireComptes(), compte));
+  }
+
+  async identite(compte: string): Promise<{ email: string; pseudonyme: string }> {
+    const etat = await this.lireComptes();
+    return { email: comptes.emailDuCompte(etat, compte) ?? '', pseudonyme: comptes.nomAffiche(etat, compte) };
+  }
+
   async exporter(compte: string, partie: unknown, journal: unknown[]) {
     return comptes.exporter(await this.lireComptes(), compte, partie, journal);
   }

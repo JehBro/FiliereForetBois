@@ -5,6 +5,9 @@ import { alerteCapaciteDeSciage, alerteFermeturesDeScieries, classerParEffet, re
 import type { TailleDeLigne } from '../../../noyau/src/partie-assemblee/valeurs';
 import type { PartieJouee } from './serie';
 
+// D-0324 P7 : une dérive se corrige dans le mécanisme, ou s'explique ; celui qui lit le rapport tranche.
+const A_DIRE = 'à dire';
+
 export interface Effet {
   nom: string;
   effet: number;
@@ -157,7 +160,7 @@ ${capaciteEtChiffreDAffaires(l, temoins)}
 
 L'effet est le plus grand écart moyen avec la partie témoin de même graine. « Alerte » : il dépasse le seuil du repère, ${pourCent(l.seuils.toleranceB2)} pour la récolte et le bois sur pied, deux fois l'écart entre deux graines pour les autres. Pour une table, la valeur essayée est un facteur.
 
-${tableau(['Paramètre', 'Valeur essayée', 'Repère le plus touché', 'Effet', ''], effets.map((e) => [`\`${e.nom}\``, nombre(e.valeur), e.repere, pourCent(e.effet), e.alerte ? 'alerte' : '']))}
+${tableau(['Paramètre', 'Valeur essayée', 'Repère le plus touché', 'Effet', '', 'Mécanisme faux ou équilibre'], effets.map((e) => [`\`${e.nom}\``, nombre(e.valeur), e.repere, pourCent(e.effet), e.alerte ? 'alerte' : '', e.alerte ? A_DIRE : '']))}
 
 ${l.jamaisLus.length} paramètres à régler ne sont jamais lus par la partie d'aujourd'hui, donc pas essayés : ${l.jamaisLus.map((n) => `\`${n}\``).join(', ') || 'aucun'}.
 
@@ -174,7 +177,7 @@ ${profils.length === 0 ? 'Aucun.' : tableau(['Profil', 'Médiane', 'Écart inter
 
 ## Alertes
 
-${alertes.length === 0 ? 'Aucun argent ni aucun bois créé ou perdu sans transaction, à aucun relevé.' : tableau(['Partie', 'Famille', 'Jour', 'Graine', 'Valeurs'], alertes.map((a) => [a.partie, a.famille, String(a.jour), String(a.graine), JSON.stringify(a.valeurs)]))}
+${alertes.length === 0 ? 'Aucun argent ni aucun bois créé ou perdu sans transaction, à aucun relevé.' : tableau(['Partie', 'Famille', 'Jour', 'Graine', 'Valeurs', 'Mécanisme faux ou équilibre'], alertes.map((a) => [a.partie, a.famille, String(a.jour), String(a.graine), JSON.stringify(a.valeurs), 'mécanisme faux']))}
 
 ## Parties impossibles
 

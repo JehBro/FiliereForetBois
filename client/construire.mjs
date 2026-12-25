@@ -26,6 +26,9 @@ await build({
 if (existsSync('cartes')) await cp('cartes', `${SORTIE}/cartes`, { recursive: true });
 // Bassins lus par le serveur seul (npm run bassin-du-jeu) ; le Worker en refuse l'accès.
 if (existsSync('bassins')) await cp('bassins', `${SORTIE}/bassins`, { recursive: true });
+// Les fiches viennent du dépôt de contenu (D-0077) ; tant qu'il est vide, le jeu n'en montre aucune.
+if (existsSync('encyclopedie.json')) await cp('encyclopedie.json', `${SORTIE}/encyclopedie.json`);
+else await writeFile(`${SORTIE}/encyclopedie.json`, JSON.stringify({ notions: [], termes: [] }));
 await cp('index.html', `${SORTIE}/index.html`);
 
 const licences = await Promise.all(BIBLIOTHEQUES.map(async (nom) => `${nom}\n\n${await readFile(`node_modules/${nom}/LICENSE`, 'utf8')}`));

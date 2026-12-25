@@ -13,7 +13,7 @@ import { prixDemandeApresInvendus } from '../marche/invendus';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { composer, coutDeRenouvellement, estimer, partEgale, volumeTotal, type Composant } from './coupes';
+import { composer, coutDeRenouvellement, essenceDominante, estimer, partEgale, volumeTotal, type Composant } from './coupes';
 import { boisDuLot } from './achats-du-scieur';
 import type { BoisDuChantier } from './chantiers';
 import { MODULE_DE_LA_SCIERIE } from './exploitants';
@@ -63,7 +63,20 @@ export interface Vente {
   aScierM3: number;
 }
 
+// D-0144 (I-0043 P9) : ce que chacun peut lire après une séance.
+export interface ResultatDUnLot {
+  unite: number;
+  essence: string;
+  volumeAnnonce: Volume;
+  // null : invendu.
+  prix: Centimes | null;
+  offres: number;
+  acheteur: string | null;
+  offreDuJoueur: Centimes | null;
+}
+
 export interface EtatDuMarche {
+  derniereSeance: { jour: number; lots: ResultatDUnLot[] } | null;
   prochainLot: number;
   prochaineCotation: number;
   lots: LotSurPied[];
@@ -92,7 +105,7 @@ export function estJourDeSeance(jour: number, monde: Monde, p: Parametres): bool
   return monde.ventes.estLeJourDeLaSeance(positionDansLAnnee(jour).jourDuMois, jourDeLaSemaine(jour, p));
 }
 
-const estPublic = (lot: LotSurPied, monde: Monde) => lot.revente === undefined && monde.unites[lot.unite].proprietaire.archetype === 'publique';
+export const estPublic = (lot: LotSurPied, monde: Monde) => lot.revente === undefined && monde.unites[lot.unite].proprietaire.archetype === 'publique';
 
 // Les lots publics ne passent qu'aux grandes séances ; le catalogue paraît à l'avance.
 export function lotsDeLaSeance(marche: EtatDuMarche, jour: number, monde: Monde): LotSurPied[] {
@@ -236,21 +249,40 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return lot.prixMinimum === undefined ? prixDemande(estimer(lot, etat.indices, monde()), lot.seancesPassees, p) : lot.prixMinimum - 1;
   }
 
+  function resultat(lot: LotSurPied, offres: OffreSousPli[], vente: { prix: Centimes; acheteur: string } | undefined): ResultatDUnLot {
+    const recues = offres.filter((o) => o.lot === lot.id);
+    const rangDuJoueur = acheteurs(monde()).indexOf(monde().joueur);
+    return {
+      unite: lot.unite,
+      essence: essenceDominante(lot.composants),
+      volumeAnnonce: lot.volumeAnnonce,
+      prix: vente?.prix ?? null,
+      // La grande ligne hors du bassin n'a pas déposé d'enveloppe, mais elle a bien fait une offre.
+      offres: recues.length + (vente?.acheteur === EXTERIEUR ? 1 : 0),
+      acheteur: vente?.acheteur ?? null,
+      offreDuJoueur: recues.find((o) => o.acheteur === rangDuJoueur)?.montantCentimes ?? null,
+    };
+  }
+
   function tenirLaSeance(etat: EtatDuMarche, contexte: ContexteDePas): EtatDuMarche {
     const catalogue = lotsDeLaSeance(etat, contexte.jourDeJeu, monde());
     // D-0184 : le prix de retrait caché est la limite du vendeur, son estimation.
     const lots = catalogue.map((lot) => ({ id: lot.id, vendeur: lot.unite, prixRetraitCentimes: prixDeRetrait(lot, etat) }));
     const { attributions, invendus } = depouiller(lots, etat.offres, [], tirage(contexte));
     const rangs = acheteurs(monde());
+    const vendus = new Map(attributions.map((a) => [a.lot, { prix: a.prixCentimes, acheteur: rangs[a.acheteur] }]));
     let suivant: EtatDuMarche = { ...etat, offres: [] };
-    for (const a of attributions) suivant = conclure(suivant, a.lot, rangs[a.acheteur], a.prixCentimes, contexte);
+    for (const [lot, { acheteur, prix }] of vendus) suivant = conclure(suivant, lot, acheteur, prix, contexte);
     // D-0321 P4 : la grande ligne restée hors du bassin reprend ce qu'elle peut payer au vendeur.
     for (const lot of catalogue.filter((l) => invendus.includes(l.id))) {
       const offre = exterieur.offreDeLaGrandeLigne(lot);
-      if (offre !== null && offre > prixDeRetrait(lot, etat)) suivant = conclure(suivant, lot.id, EXTERIEUR, offre, contexte);
+      if (offre === null || offre <= prixDeRetrait(lot, etat)) continue;
+      suivant = conclure(suivant, lot.id, EXTERIEUR, offre, contexte);
+      vendus.set(lot.id, { prix: offre, acheteur: EXTERIEUR });
     }
+    const derniereSeance = { jour: contexte.jourDeJeu, lots: catalogue.map((lot) => resultat(lot, etat.offres, vendus.get(lot.id))) };
     const lotsRestants = suivant.lots.map((l) => (invendus.includes(l.id) ? { ...l, enGreAGre: true } : l));
-    return retirerLesInvendus({ ...suivant, lots: lotsRestants }, contexte);
+    return retirerLesInvendus({ ...suivant, derniereSeance, lots: lotsRestants }, contexte);
   }
 
   // D-0289 P5 : après plusieurs séances sans acheteur, le lot est retiré et revient plus tard.
@@ -318,6 +350,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     etape: 'marche',
     etatInitial: (): EtatDuMarche => ({
+      derniereSeance: null,
       prochainLot: 1,
       prochaineCotation: 1,
       lots: [],

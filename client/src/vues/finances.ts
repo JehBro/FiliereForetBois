@@ -23,8 +23,13 @@ const POSTES: Record<Poste, string> = {
   travaux_en_foret: 'Travaux en forêt',
   transport: 'Transport',
   sciage: 'Coûts de sciage',
-  salaires: 'Salaires de la scierie',
-  entretien: 'Entretien de la scierie',
+  salaires: 'Salaires',
+  entretien: 'Entretien des machines, des camions et des lignes',
+  achat_de_machines: 'Achat de machines',
+  aide_aux_machines: 'Aide à l’achat de machines',
+  achat_de_camion: 'Achat de camions',
+  vente_de_voyages: 'Voyages vendus',
+  frais_des_camions: 'Frais de route de mes camions',
   vente_de_sciages: 'Ventes de sciages',
   vente_de_connexes: 'Ventes de connexes',
   vente_de_bois_d_industrie: 'Ventes de bois d’industrie',
@@ -95,11 +100,12 @@ export function dateDuPaiement({ jour, jusquAu }: Finances['aVenir'][number]): s
 }
 
 // Ce qui compose la valeur nette, caisse comprise.
-export function detailDeLaValeurNette({ tresorerieCentimes, patrimoine, scierie, boisAcheteCentimes, creancesCentimes, boisAPayerCentimes, emprunts: { prets, impayeCentimes } }: Finances): string {
+export function detailDeLaValeurNette({ tresorerieCentimes, patrimoine, scierie, materielCentimes, boisAcheteCentimes, creancesCentimes, boisAPayerCentimes, emprunts: { prets, impayeCentimes } }: Finances): string {
   const forets = patrimoine.reduce((s, f) => s + f.valeurDeMarcheCentimes, 0);
   const dettes = prets.reduce((s, x) => s + x.restantDuCentimes, impayeCentimes + boisAPayerCentimes);
   const parts: [number, (montant: string) => string][] = [
     [scierie?.valeurComptableCentimes ?? 0, (m) => `${m} de scierie`],
+    [materielCentimes, (m) => `${m} de machines et de camions`],
     [boisAcheteCentimes, (m) => `${m} de bois acheté`],
     [creancesCentimes, (m) => `${m} de ventes à encaisser`],
     [dettes, (m) => `moins ${m} de dettes`],

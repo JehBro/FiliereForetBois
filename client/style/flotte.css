@@ -1,0 +1,22 @@
+/* V19 : les camions du joueur, leur semaine et la vente de voyages. */
+.flotte-offre {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 44rem;
+  margin-top: 1rem;
+}
+
+.flotte-offre > * {
+  margin: 0;
+}
+
+.flotte-reglage {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.flotte-bilan {
+  max-width: 44rem;
+}

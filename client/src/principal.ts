@@ -4,7 +4,11 @@
 import type { FondDeCarte } from '../../noyau/src/bassin/fond-de-carte';
 import type { Consigne } from '../../noyau/src/supply/consignes';
 import { element } from './dessin/elements';
+import { afficherLaConnexion } from './dessin/connexion';
 import { afficherPremierLancement } from './dessin/premier-lancement';
+import { rendreLesMotsCliquables } from './dessin/encyclopedie';
+import { Encyclopedie, type ContenuDeLEncyclopedie } from './vues/encyclopedie';
+import { appliquerLaTailleDuTexte } from './dessin/taille-du-texte';
 import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
 import type { ConsignesDuJoueur } from './vues/consignes';
@@ -14,7 +18,20 @@ import type { SituationDuJoueur } from '../../noyau/src/partie-assemblee/vue-des
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
 import type { CommandeDePret } from '../../noyau/src/partie-assemblee/emprunts';
 import type { SimulationDePret } from '../../noyau/src/partie-assemblee/vue-des-finances';
+import type { AccesAuCompte } from './dessin/compte';
+import type { AccesAuDepart } from './dessin/avant-de-partir';
+import type { AvantDePartir } from './vues/avant-de-partir';
+import type { MondeDEssai } from './vues/mode-test';
+import type { Compte } from './vues/compte';
+import type { VitessesDuTemps } from './vues/temps';
 import type { CarteOuverte } from './dessin/carte';
+import type { CommandeDeChantier } from '../../noyau/src/partie-assemblee/chantiers';
+import type { CommandeDEquipe } from '../../noyau/src/partie-assemblee/equipes-du-joueur';
+import type { AccesALaFlotte } from './dessin/flotte';
+import type { Flotte } from './vues/flotte';
+import type { AccesAuMarche } from './dessin/marche';
+import type { Marche } from './vues/marche';
+import type { Equipes } from './vues/equipes';
 import type { Finances } from './vues/finances';
 import type { ForetAVendre } from './vues/forets-a-vendre';
 import type { Journal } from './vues/journal';
@@ -70,6 +87,8 @@ interface ReponseDePartie {
   termine: boolean;
   resteAvantLArrivee: number;
   piste: Piste;
+  vitesses: VitessesDuTemps;
+  essai: boolean;
   situation: SituationDuJoueur<DateDeJeu> & { valeurNetteCentimes: number };
   // Ce qui s'est passé pendant une absence, tant que le joueur n'en a pas lu le résumé.
   retour: Retour | null;
@@ -77,7 +96,7 @@ interface ReponseDePartie {
 
 const lireLaPartie = () => appeler<ReponseDePartie>('GET', '/api/partie');
 
-const situationAffichee = ({ date, situation }: ReponseDePartie) => ({ ...situation, date: dateEnClair(date) });
+const situationAffichee = ({ date, situation, essai }: ReponseDePartie) => ({ ...situation, essai, date: dateEnClair(date) });
 
 // Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
 async function rattraper(partie: ReponseDePartie, montrer: (partie: ReponseDePartie) => void): Promise<ReponseDePartie> {
@@ -94,7 +113,8 @@ async function afficherLeBassin(): Promise<void> {
   // Sans visite passée, pas de carte à griser : une page d'attente.
   if (partie.retour === null) partie = await rattraper(partie, ({ resteAvantLArrivee, date }) => avis(...messageDAttente(resteAvantLArrivee, dateEnClair(date))));
   const { region, piste, situation } = partie;
-  const fond = await appeler<FondDeCarte>('GET', `/cartes/${region}.json`);
+  const [fond, contenu] = await Promise.all([appeler<FondDeCarte>('GET', `/cartes/${region}.json`), appeler<ContenuDeLEncyclopedie>('GET', '/encyclopedie.json')]);
+  const encyclopedie = new Encyclopedie(contenu);
   const bassin = new Bassin(fond, new Set(situation.miennes));
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
   const { afficherCarte } = await import('./dessin/carte');
@@ -130,9 +150,62 @@ async function afficherLeBassin(): Promise<void> {
     lire: () => appeler<Scieries>('GET', '/api/scieries'),
     offrir: (offre: OffreDeScierie) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries);
+  const equipes = {
+    lire: () => appeler<Equipes>('GET', '/api/equipes'),
+    commander: (commande: CommandeDEquipe | CommandeDeChantier) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
+  const flotte: AccesALaFlotte = {
+    lire: () => appeler<Flotte>('GET', '/api/flotte'),
+    commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
+  const marche: AccesAuMarche = {
+    lire: () => appeler<Marche>('GET', '/api/marche'),
+    offrir: (offre) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
+  };
+  let { vitesses } = partie;
+  const reglerLeTemps = (reglees: Partial<VitessesDuTemps>) =>
+    essayer(async () => {
+      const { connecte, absence } = { ...vitesses, ...reglees };
+      await appeler('POST', '/api/partie/vitesses', { connecte, absence });
+      vitesses = { ...vitesses, connecte, absence };
+    });
+  const temps = { vitesses, regler: (connecte: number) => reglerLeTemps({ connecte }) };
+  const depart: AccesAuDepart = {
+    async lire() {
+      const [avant, etatDesFinances, etatDesConsignes] = await Promise.all([appeler<AvantDePartir>('GET', '/api/avant-de-partir'), finances.lire(), consignes.lire()]);
+      return { avant, finances: etatDesFinances, consignes: etatDesConsignes };
+    },
+    reglerLAbsence: (absence) => reglerLeTemps({ absence }),
+  };
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, marche, temps, depart, compte, encyclopedie);
+  if (!encyclopedie.estVide()) rendreLesMotsCliquables(encyclopedie);
   await raconter(partie, carte);
 }
+
+// Le joueur quitte la partie : la page repart de l'accueil.
+const puisRepartir = (route: string, contenu?: unknown) =>
+  essayer(async () => {
+    await appeler('POST', route, contenu);
+    location.assign('/');
+  });
+
+const compte: AccesAuCompte = {
+  lire: () => appeler<Compte>('GET', '/api/compte'),
+  donnees: () => appeler('GET', '/api/compte/export'),
+  changerDePseudonyme: (pseudonyme) => essayer(() => appeler('POST', '/api/compte/pseudonyme', { pseudonyme })),
+  changerDAdresse: (email) => essayer(() => appeler('POST', '/api/compte/adresse', { email })),
+  seDeconnecter: (partout) => puisRepartir(partout ? '/api/deconnexion/partout' : '/api/deconnexion'),
+  recommencer: () => puisRepartir('/api/partie/recommencer'),
+  supprimer: () => puisRepartir('/api/compte/suppression'),
+  modeTest: {
+    async lire() {
+      const { essai } = await lireLaPartie();
+      return essai ? appeler<MondeDEssai>('GET', '/api/essai') : null;
+    },
+    entrer: (dedans) => puisRepartir('/api/essai/entrer', { dedans }),
+    regler: (nom, valeur) => essayer(() => appeler('POST', '/api/essai/parametre', { nom, valeur })),
+  },
+};
 
 // V10 : l'absence se raconte par-dessus la carte, puis la partie se suit d'elle-même.
 async function raconter(partie: ReponseDePartie, carte: CarteOuverte): Promise<void> {
@@ -172,8 +245,16 @@ function avis(titre: string, texte: string): void {
   page.querySelector('h1')?.focus();
 }
 
-const refus = await essayer(async () => {
+// Sans session, ou avec un lien qui a déjà servi, le joueur demande un nouveau lien.
+const demanderUnLien = (email: string) => essayer(() => appeler('POST', '/api/connexion', { email }));
+
+appliquerLaTailleDuTexte();
+try {
   await ouvrirLaSession();
   await afficher();
-});
-if (refus !== null) avis('ForetBois', refus);
+} catch (erreur) {
+  const code = erreur instanceof RefusDuServeur ? erreur.code : 'reseau';
+  if (code === 'non_connecte') afficherLaConnexion(page, null, demanderUnLien);
+  else if (code === 'lien_invalide_ou_expire') afficherLaConnexion(page, messageDeRefus(code), demanderUnLien);
+  else avis('ForetBois', messageDeRefus(code));
+}

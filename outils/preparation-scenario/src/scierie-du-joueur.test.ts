@@ -5,6 +5,8 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { EtatDesEmprunts } from '../../../noyau/src/partie-assemblee/emprunts';
 import type { EtatDeLaScierieDuJoueur, EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
+import { creerExterieurDuBassin } from '../../../noyau/src/partie-assemblee/exterieur-du-bassin';
+import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { lireCommandeDeScierie, type CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { EtatDesBots } from '../../../noyau/src/partie-assemblee/bots';
@@ -343,7 +345,8 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
   }, 60_000);
 
   it('à court de bois, une scierie en fait venir de l\'extérieur, dans la limite de l\'année (D-0321 P2)', () => {
-    const { essai, etat } = jouer({}, ARRIVEE - 1);
+    // Sans la route, ce bois vaut son prix quelles que soient les scieries : leurs vraies valeurs sont privées.
+    const { essai, etat } = jouer({ distance_exterieur_km: 0 }, ARRIVEE - 1);
     equilibre(essai, etat);
     const achete = Object.entries((etat.modules.bots as EtatDesBots).acheteDehorsM3);
     expect(achete.length).toBeGreaterThan(0);
@@ -356,6 +359,24 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
     const { essai: ferme, etat: enIle } = jouer({ part_max_appro_exterieur: 0 }, ARRIVEE - 1);
     expect(ferme.bilanMatiere(enIle).entre).toBe(0);
   }, 60_000);
+
+  it('le bois du dehors est un vrai lot : le mélange du bassin, en camions pleins, travaux et route compris (D-0322 P1, P2)', () => {
+    const { lotDuDehors } = creerExterieurDuBassin(partie.monde, P);
+    const [petite] = partie.monde().scieries;
+    const lot = lotDuDehors(petite, 500, () => 1_000_000)!;
+    expect(lot.bois.length).toBeGreaterThan(3);
+    expect(new Set(lot.bois.map((b) => b.qualite))).toEqual(new Set(['Q1', 'Q2', 'Q3']));
+    expect(lot.bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(lot.volumeM3, 6);
+    expect(lot.volumeM3).toBeLessThanOrEqual(500);
+    // Deux essences y entrent comme dans les forêts du bassin, rebuts écartés.
+    const { partsDesEssences, essences } = partie.monde();
+    const partDansLeLot = (essence: string) => lot.bois.filter((b) => b.essence === essence).reduce((s, b) => s + b.volumeM3, 0);
+    const partEnForet = (essence: string) => partsDesEssences[essence] * (['Q1', 'Q2', 'Q3'] as const).reduce((s, q) => s + essences[essence].qualites[q], 0);
+    const [une, autre] = [...new Set(lot.bois.map((b) => b.essence))];
+    expect(partDansLeLot(une) / partDansLeLot(autre)).toBeCloseTo(partEnForet(une) / partEnForet(autre), 6);
+    expect(lotDuDehors(petite, 500, () => 0)).toBeNull();
+    expect(lotDuDehors(petite, 1, () => 1_000_000)).toBeNull();
+  });
 
   it('aucun prix de sciages au-dessus des importations, et une cadence qui suit les prix', () => {
     const { etat } = jouer({}, 1_100);
@@ -386,5 +407,19 @@ describe('le filet de relance (U-0041, D-0246 P8, D-0313 P7)', () => {
   it('jamais au-dessus du seuil, ni avec une dette', () => {
     expect(relances(attendre(enCaisse(arrivee, SEUIL), 31))).toBe(0);
     expect(relances(attendre(enCaisse(scieur, SEUIL / 2), 31))).toBe(0);
+  });
+});
+
+describe('avant de partir (V11, U-0095)', () => {
+  it('les bois du joueur qui attendent se disent par essence et par lieu, le plus pressé d\'abord', () => {
+    expect(partie.boisExposes(arrivee)).toEqual([]);
+    const bois = partie.boisExposes(scieur);
+    const lots = (scieur.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur');
+    const volume = lots.reduce((s, l) => s + l.volume, 0);
+    expect(bois.length).toBeGreaterThan(0);
+    expect(bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(versM3(volume), 3);
+    const delais = bois.map((b) => b.joursAvantPerte ?? Infinity);
+    expect(delais).toEqual([...delais].sort((a, b) => a - b));
+    for (const b of bois) expect(b.unite === null).toBe(b.lieu === 'parc' || b.joursAvantPerte === null);
   });
 });

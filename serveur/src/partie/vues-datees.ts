@@ -3,6 +3,9 @@
 import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
+import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
+import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
+import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 
@@ -59,6 +62,42 @@ export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<Date
     saisieVendueLe: scierie.saisieVendueLe === null ? null : dater(scierie.saisieVendueLe),
     flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
+  };
+}
+
+export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes<DateDuJoueur> {
+  const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
+  return {
+    ...vue,
+    equipes: vue.equipes.map((e) => ({ ...e, materiel: e.materiel.map((m) => ({ ...m, acheteLe: dater(m.acheteLe) })) })),
+    chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe) })),
+  };
+}
+
+export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<DateDuJoueur> {
+  return {
+    ...vue,
+    jour: dater(vue.jour),
+    camions: vue.camions.map((c) => ({ ...c, acheteLe: dater(c.acheteLe) })),
+    semaines: vue.semaines.map((s) => ({ lundi: dater(s.lundi), jours: s.jours.map((j) => ({ ...j, jour: dater(j.jour) })) })),
+    clients: vue.clients.map((c) => ({ ...c, dernierLe: dater(c.dernierLe) })),
+    bilans: vue.bilans.map((b) => ({ ...b, mois: dater(b.mois) })),
+  };
+}
+
+export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateDuJoueur> {
+  const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
+  return {
+    ...vue,
+    jour: dater(vue.jour),
+    releves: vue.releves.map((r) => ({ ...r, jour: dater(r.jour) })),
+    seances: vue.seances.map((s) => ({ ...s, jour: dater(s.jour) })),
+    coupes: vue.coupes.map((c) => ({
+      ...c,
+      seanceLe: siConnu(c.seanceLe),
+      negociation: c.negociation && { ...c.negociation, jour: dater(c.negociation.jour), relancePossibleLe: siConnu(c.negociation.relancePossibleLe) },
+    })),
+    derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },
   };
 }
 

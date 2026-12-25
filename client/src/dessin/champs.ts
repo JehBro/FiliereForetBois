@@ -4,7 +4,7 @@ import type { Ligne } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import { element } from './elements';
 
-export const EN_ATTENTE = 'Demande envoyée. La réponse arrive au prochain jour de jeu, dans quelques minutes.';
+export const EN_ATTENTE = 'Demande envoyée. La réponse arrive au prochain jour de jeu.';
 const MONTANT_ILLISIBLE = 'Écrivez un montant en euros, par exemple 25 000.';
 
 export const aide = (texte: string) => element('p', { class: 'aide' }, texte);

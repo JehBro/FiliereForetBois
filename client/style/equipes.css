@@ -1,0 +1,81 @@
+/* V18 : les équipes du joueur et l'assistant pour en monter une. */
+.equipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(28rem, 1fr));
+  gap: 1.5rem;
+  margin-top: 1rem;
+}
+
+.equipe {
+  padding: 1rem;
+  border: 1px solid var(--contour);
+  border-radius: var(--arrondi);
+}
+
+.equipe header {
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+
+.equipe header h2 {
+  margin: 0;
+}
+
+.equipe .chiffre {
+  white-space: nowrap;
+}
+
+.equipe-etat {
+  margin-left: auto;
+}
+
+.assistant {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 44rem;
+  margin-top: 1rem;
+}
+
+.assistant > * {
+  margin: 0;
+}
+
+.assistant > .fiche-lignes,
+.assistant > table {
+  width: 100%;
+}
+
+.assistant-etape {
+  color: var(--encre-douce);
+}
+
+.assistant-methodes {
+  display: grid;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.assistant-methodes legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+}
+
+.assistant-choix {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--lointain);
+  cursor: pointer;
+}
+
+.assistant-choix > span {
+  grid-column: 2;
+}
+
+.assistant-chiffres {
+  color: var(--encre-douce);
+}

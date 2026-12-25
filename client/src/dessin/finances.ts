@@ -158,7 +158,7 @@ function demandeDePret({ emprunts: { dureeAnnees: [min, max] } }: Finances, simu
   signer.addEventListener('click', () => {
     if (simule === null) return;
     signer.hidden = true;
-    void demander({ type: 'signer_un_pret', ...simule }).then((refus) => (reponse.textContent = refus ?? 'Demande envoyée. L’argent arrive au prochain jour de jeu, dans quelques minutes.'));
+    void demander({ type: 'signer_un_pret', ...simule }).then((refus) => (reponse.textContent = refus ?? 'Demande envoyée. L’argent arrive au prochain jour de jeu.'));
   });
   return [formulaire, reponse, signer, element('p', { class: 'aide' }, 'Une échéance par mois de jeu, à taux fixe. Si votre caisse ne peut pas la payer, la banque peut saisir un de vos biens.')];
 }
@@ -167,7 +167,7 @@ function scores(finances: Finances): HTMLElement[] {
   return [
     grandNombre('Valeur nette', montantExact(finances.valeurNetteCentimes), detailDeLaValeurNette(finances)),
     courbe('Valeur nette sur douze mois', finances, (point) => point.valeurNetteCentimes),
-    element('p', { class: 'aide' }, 'Vos forêts comptent au prix moyen des forêts comparables vendues ces dernières années. Une scierie compte à sa valeur comptable, son bois au prix payé. Une vente compte dès qu’elle est signée, une dette aussi.'),
+    element('p', { class: 'aide' }, 'Vos forêts comptent au prix moyen des forêts comparables vendues ces dernières années. Une scierie et des machines comptent à leur valeur comptable, le bois acheté au prix payé. Une vente compte dès qu’elle est signée, une dette aussi.'),
     grandNombre('Carbone gardé dans vos arbres', phraseDuCarbone(finances), 'une tonne de CO₂ par mètre cube de bois sur pied'),
     element('p', { class: 'aide' }, 'Ce score ne s’ajoute pas à la valeur nette. Sans expertise, il repose sur ce que vous avez jugé à l’œil en achetant.'),
   ];

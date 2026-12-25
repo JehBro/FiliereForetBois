@@ -57,7 +57,7 @@ beforeAll(async () => {
       PARAMETRES_DU_JEU: fichierDuJeu(),
       VERSION_DES_CONDITIONS: 'v1',
       VERSION_DES_REGLES: 'essai',
-      ADMINISTRATEURS: '',
+      ADMINISTRATEURS: 'chef@exemple.fr',
       ADRESSE_DU_SITE: SITE,
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
@@ -201,6 +201,46 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/scieries', session)).corps.demandeEnAttente).toBe(true);
   }, 30_000);
 
+  it('V18 : une équipe se monte, une demande impossible est refusée', async () => {
+    const session = await connecter('lou@exemple.fr', 'Lou');
+    expect((await appeler('GET', '/api/equipes', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/equipes', session)).corps).toMatchObject({ equipes: [], chantiers: [], demandeEnAttente: false });
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'fusee' })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'mecanisee' })).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await commander({ type: 'confier_un_chantier', chantier: 3, aMesEquipes: true })).corps).toEqual({ erreur: 'chantier_inconnu' });
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'cheval' })).statut).toBe(202);
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'cheval' })).corps).toEqual({ erreur: 'demande_en_attente' });
+    expect((await appeler('GET', '/api/equipes', session)).corps.demandeEnAttente).toBe(true);
+  }, 30_000);
+
+  it('V7 : le marché se lit, une coupe ne s\'achète pas sans scierie', async () => {
+    const session = await connecter('zoe@exemple.fr', 'Zoe');
+    expect((await appeler('GET', '/api/marche', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    const { corps } = await appeler('GET', '/api/marche', session);
+    expect(corps.seances).toHaveLength(12);
+    expect(corps.lotsEnAttente).toEqual([]);
+    expect(corps.releves[0].jour).toHaveProperty('annee');
+    expect((await commander({ type: 'offrir_pour_une_coupe', lot: 1, prix: 0 })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'offrir_pour_une_coupe', lot: 999_999, prix: 5_000 })).corps).toEqual({ erreur: 'coupe_plus_a_vendre' });
+    if (corps.coupes.length > 0) expect((await commander({ type: 'offrir_pour_une_coupe', lot: corps.coupes[0].lot, prix: 5_000 })).corps).toEqual({ erreur: 'pas_de_scierie' });
+  }, 30_000);
+
+  it('V19 : un camion s\'achète avec un prêt, la part offerte se voit tout de suite', async () => {
+    const session = await connecter('ada@exemple.fr', 'Ada');
+    expect((await appeler('GET', '/api/flotte', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/flotte', session)).corps).toMatchObject({ camions: [], clients: [], offre: { partPourCent: 0, serviceSiManque: true }, demandeEnAttente: false });
+    expect((await commander({ type: 'acheter_un_camion', pret: null })).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
+    expect((await commander({ type: 'acheter_un_camion', pret: { montant: 13_200_000, dureeAnnees: 5 } })).statut).toBe(202);
+    expect((await commander({ type: 'regler_consigne', consigne: { code: 'C5', active: true, parametres: { partOffertePourCent: 80, serviceSiManque: 'non' } } })).statut).toBe(202);
+    expect((await appeler('GET', '/api/flotte', session)).corps).toMatchObject({ offre: { partPourCent: 80, serviceSiManque: false }, demandeEnAttente: true });
+  }, 30_000);
+
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
     const session = await connecter('max@exemple.fr', 'Max');
     expect((await appeler('GET', '/api/consignes', session)).statut).toBe(409);
@@ -231,5 +271,78 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('POST', '/api/compte/pseudonyme', session, { pseudonyme: 'jeanne' })).corps).toEqual({ erreur: 'pseudonyme_pris' });
     expect((await appeler('POST', '/api/compte/pseudonyme', session, { pseudonyme: 'Paulo' })).statut).toBe(200);
     expect((await appeler('GET', '/api/depart', session)).corps.pseudonyme).toBe('Paulo');
+  });
+
+  it('U-0125 : la vitesse et la pause se règlent dans leurs bornes', async () => {
+    const session = await connecter('rose@exemple.fr', 'Rosé');
+    expect((await appeler('POST', '/api/partie/vitesses', session, { connecte: 0, absence: 0 })).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', metier: null, region: 'grand_est' });
+    const regler = (connecte: unknown, absence: unknown) => appeler('POST', '/api/partie/vitesses', session, { connecte, absence });
+    for (const [connecte, absence] of [[11, 1], [-1, 1], [1, 11], ['1', 1], [1, null]]) expect((await regler(connecte, absence)).corps).toEqual({ erreur: 'vitesse_refusee' });
+    expect((await regler(0, 2)).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', session)).corps.vitesses).toEqual({ connecte: 0, absence: 2, minimumAbsence: 0, maximum: 10 });
+    expect((await appeler('GET', '/api/compte/export', session)).corps.journal).toContainEqual(expect.objectContaining({ type: 'changement_de_vitesse', nouvelleVitesse: 0 }));
+  });
+
+  it('V11 : avant de partir, un joueur sans affaire n\'a rien à craindre', async () => {
+    const session = await connecter('marc@exemple.fr', 'Marc');
+    expect((await appeler('GET', '/api/avant-de-partir', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', metier: null, region: 'grand_est' });
+    expect((await appeler('GET', '/api/avant-de-partir', session)).corps).toMatchObject({ bois: [], joursDeSciage: null, vitesses: { absence: 1 } });
+  });
+
+  it('V14 : le compte se lit, la partie se recommence, puis tout se supprime', async () => {
+    const session = await connecter('zelie@exemple.fr', 'Zélie');
+    expect((await appeler('GET', '/api/compte', session)).corps).toEqual({ email: 'zelie@exemple.fr', pseudonyme: 'Zélie', administrateur: false, joursAvantEffacement: 7 });
+    const depart = { entree: 'carte_libre', metier: null, region: 'grand_est' };
+    await appeler('POST', '/api/depart', session, depart);
+    expect((await appeler('POST', '/api/partie/recommencer', session)).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', session)).statut).toBe(409);
+    expect((await appeler('GET', '/api/depart', session)).corps.aChoisir).toBe(true);
+    expect((await appeler('POST', '/api/depart', session, depart)).statut).toBe(201);
+
+    expect((await appeler('POST', '/api/compte/suppression', session)).statut).toBe(200);
+    expect((await appeler('GET', '/api/compte', session)).statut).toBe(401);
+  });
+
+  it('U-0008 : se déconnecter partout ferme aussi les autres sessions', async () => {
+    const premiere = await connecter('tom@exemple.fr', 'Tom');
+    await appeler('POST', '/api/connexion', '', { email: 'tom@exemple.fr' });
+    const { cookie } = await appeler('POST', '/api/connexion/lien', '', { jeton: /connexion#(\S+)/.exec(dernierCourriel)?.[1] });
+    const seconde = cookie!.split(';')[0];
+    expect((await appeler('POST', '/api/deconnexion/partout', seconde)).statut).toBe(200);
+    for (const session of [premiere, seconde]) expect((await appeler('GET', '/api/compte', session)).statut).toBe(401);
+  });
+
+  it('V15 : le monde d\'essai est à part, ses réglages ne touchent pas la partie de l\'administrateur', async () => {
+    const depart = { entree: 'carte_libre', metier: null, region: 'grand_est' };
+    const joueur = await connecter('eve@exemple.fr', 'Eve');
+    expect((await appeler('GET', '/api/essai', joueur)).statut).toBe(403);
+    expect((await appeler('POST', '/api/essai/entrer', joueur, { dedans: true })).statut).toBe(403);
+    // Le témoin posé à la main par un joueur ne change rien.
+    await appeler('POST', '/api/depart', `${joueur}; monde=essai`, depart);
+    expect((await appeler('GET', '/api/partie', joueur)).corps.essai).toBe(false);
+
+    const chef = await connecter('chef@exemple.fr', 'Chef');
+    expect((await appeler('GET', '/api/compte', chef)).corps.administrateur).toBe(true);
+    const { cookie } = await appeler('POST', '/api/essai/entrer', chef, { dedans: true });
+    const dedans = `${chef}; ${cookie!.split(';')[0]}`;
+    expect((await appeler('GET', '/api/essai', dedans)).statut).toBe(409);
+    await appeler('POST', '/api/depart', dedans, depart);
+    expect((await appeler('GET', '/api/depart', chef)).corps.aChoisir).toBe(true);
+
+    const regler = (nom: string, valeur: unknown) => appeler('POST', '/api/essai/parametre', dedans, { nom, valeur });
+    for (const [nom, valeur] of [['inconnu', 1], ['vitesse_max', 'vite'], ['vitesse_max', { a: 1 }]] as const) expect((await regler(nom, valeur)).corps).toEqual({ erreur: 'reglage_impossible' });
+    expect((await regler('vitesse_max', 100)).statut).toBe(200);
+    expect((await appeler('POST', '/api/partie/vitesses', dedans, { connecte: 50, absence: 1 })).statut).toBe(200);
+    expect((await appeler('GET', '/api/partie', dedans)).corps).toMatchObject({ essai: true, vitesses: { connecte: 50, maximum: 100 } });
+
+    const { reglages, parametres, vitesses } = (await appeler('GET', '/api/essai', dedans)).corps;
+    expect(reglages).toMatchObject([{ nom: 'vitesse_max', ancienneValeur: 10, valeur: 100 }]);
+    expect(parametres.find((x: { nom: string }) => x.nom === 'vitesse_max')).toMatchObject({ valeur: 100, valeurDuFichier: 10 });
+    expect(vitesses.at(-1)).toMatchObject({ nouvelleVitesse: 50 });
+
+    await appeler('POST', '/api/depart', chef, depart);
+    expect((await appeler('GET', '/api/partie', chef)).corps).toMatchObject({ essai: false, vitesses: { maximum: 10 } });
   });
 });
