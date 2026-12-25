@@ -146,7 +146,9 @@ describe('transporter ses propres bois (D-0259)', () => {
     scieur = demander(riche, 'scierie_du_joueur', { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre!.prixDemandeCentimes, pret: null, credit: false, scieurDeDepart: true });
     expect(noms(scieur)).toContain('scierie_achetee');
   });
-  const attendent = (etat: EtatPartie) => (etat.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur' && l.emplacement.type === 'bord_de_route').length;
+  // Le plus long séjour au bord de la route, en jours.
+  const attente = (etat: EtatPartie) =>
+    Math.max(0, ...(etat.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur' && l.emplacement.type === 'bord_de_route').map((l) => etat.jourCourant - l.jourAbattage));
 
   it('ses camions servent d\'abord sa scierie, aux seuls frais de route', () => {
     const etat = attendre(acheter(scieur), 120);
@@ -160,7 +162,7 @@ describe('transporter ses propres bois (D-0259)', () => {
     const sansService = attendre(offrir(acheter(scieur), 100, 'non'), 90);
     const avecService = attendre(offrir(acheter(scieur), 100, 'oui'), 90);
     expect(flotte(sansService).courses.some(pourMoi)).toBe(false);
-    expect(attendent(sansService)).toBeGreaterThan(attendent(avecService));
+    expect(attente(sansService)).toBeGreaterThan(attente(avecService));
     rienNeSePerd(sansService);
   });
 });
