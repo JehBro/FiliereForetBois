@@ -6,6 +6,33 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
+### Remontée R-43 : textes et contenus qui manquent pour les cartes (V13), l'encyclopédie (V12) et l'inscription (V14)
+Où : D-0274 (V11 à V15 et V20), D-0055, D-0074, D-0077, D-0108, D-0117, D-0167, D-0168, D-0237, D-0252, D-0322 point 7 ; U-0004, U-0089, U-0107.
+
+Constat. Les écrans V11, V12, V14, V15 et V20 sont construits, avec la page de connexion et les tutoriels. Cinq choses manquent encore :
+1. **Les cartes (V13).** Leur prix, leur gain quotidien et le crédit de collection complète sont décidés (D-0237). Mais aucune carte n'existe : ni la liste des collections, ni le nom des cartes, ni leur rareté. U-0089 dit aussi qu'elles se gagnent « en jouant ou en lisant l'encyclopédie », sans dire quelles actions en donnent.
+2. **Les fiches de l'encyclopédie (V12).** L'écran est prêt : index, recherche, fiche sur le côté, mots cliquables dans le jeu. Aucune fiche n'est écrite, et le dépôt public du contenu (D-0077, D-0168) n'est pas créé. Le bouton « Encyclopédie » reste donc caché.
+3. **Les conditions d'utilisation.** Un compte ne peut être créé sans les accepter (U-0004, D-0074). Leur texte n'existe pas, ni celui de la politique de confidentialité. La page d'inscription n'est donc pas construite : aujourd'hui, personne ne peut créer un compte depuis le site.
+4. **Le son et les animations (V20).** Le jeu n'a ni son ni animation, et aucune décision ne dit lesquels il aurait. Ces deux réglages ne sont pas affichés.
+5. **Plusieurs scieries au joueur (D-0322 point 7 c).** Rien ne dit vers laquelle va le bois d'une coupe achetée par le joueur, ni si la consigne d'achat est commune ou propre à chaque scierie.
+
+Ce qui est bloqué : V13 ; l'ouverture de V12 ; l'inscription des joueurs, donc la version publique ; une partie de V20 ; la possession de plusieurs scieries.
+
+Options vues :
+- Cartes. (a) Une carte par fiche de l'encyclopédie, une collection par thème : aucun contenu de plus à inventer, mais il faut les fiches d'abord. (b) Une liste propre aux cartes, plus libre, mais à écrire et à illustrer en plus. (c) Cartes après janvier, ce qui réviserait D-0108.
+- Fiches. (a) Le développeur prépare un premier jet, le fondateur relit (D-0055, D-0167). (b) Le fil de spécification les écrit.
+- Conditions. (a) Un texte court, lisible par un enfant, préparé par l'assistant et validé par le fondateur, sans juriste comme prévu par D-0074. (b) Attendre un avis juridique : l'ouverture attend aussi.
+- Son. (a) Aucun son en janvier, le réglage disparaît de V20. (b) Une liste de sons libres de droits.
+- Scieries. (a) Le joueur choisit la scierie au moment de l'achat, et chaque scierie a sa consigne. (b) Le bois va à la scierie la plus proche qui le scie, avec une seule consigne : plus simple, moins de prise pour le joueur.
+
+Recommandation du développeur : (a) partout, non décidée. Le texte des conditions est le plus urgent, parce qu'il bloque l'ouverture du site.
+
+Lectures faites, à confirmer ou à corriger :
+- **Vitesse du temps.** Le bandeau propose pause, 1/4, 1/2, 1, 2, 5 et 10 ans par jour réel, dans les bornes du fichier de paramètres.
+- **Taille du texte.** Le choix est retenu par navigateur, pas par compte, parce qu'il dépend de l'écran.
+- **« Je pars » (V11).** L'écran n'annonce que les risques que le jeu simule vraiment. Tempête, scolytes, vol et feu y entreront quand ils seront branchés dans la partie.
+- **Tutoriel guidé.** Ses trois étapes (acheter, commander une coupe, vendre) se suivent comme des objectifs. On le passe en choisissant d'autres objectifs.
+
 ### Remontée R-42 : le dépôt du joueur (V5) n'a pas assez de règles pour être construit
 Où : D-0273 points 4 et 5 (V5), D-0015, D-0105, D-0206, D-0257 ; U-0025, U-0100, U-0170.
 
