@@ -154,8 +154,9 @@ describe('la faire tourner (D-0271)', () => {
     let etat = scieur;
     for (let jour = 0; jour < 180; jour++) {
       const suivant = attendre(etat, 1);
-      const achete = noms(suivant).filter((n) => n === 'bois_achete').length > noms(etat).filter((n) => n === 'bois_achete').length;
-      if (achete) {
+      const nouvelles = (nom: string) => noms(suivant).filter((n) => n === nom).length - noms(etat).filter((n) => n === nom).length;
+      // La pénalité d'un contrat mal livré, elle, enrichit vraiment la scierie.
+      if (nouvelles('bois_achete') > 0 && nouvelles('contrat_mal_livre') === 0) {
         // Le sciage du jour, lui, rapporte jusqu'à quelques milliers d'euros ; les achats en valent bien plus.
         expect(Math.abs(partie.valeurNette(suivant) - partie.valeurNette(etat))).toBeLessThan(1_500_000);
         return;
