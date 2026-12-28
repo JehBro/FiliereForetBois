@@ -4,7 +4,7 @@
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_ASSURANCE, phraseDeLAssurance, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, phraseDeLAssurance, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
@@ -29,7 +29,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   if (p.saisie) return [aide('La banque a saisi cette forêt et cherche un acheteur. Le prix paiera votre dette ; ce qui dépasse sera à vous.')];
   if (p.proprietaire !== 'moi') return [aide('Cette forêt n’est ni à vous, ni à vendre. Vous pouvez seulement la faire expertiser.')];
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...degagement, ...vendreSesCoupes(p, commander), ...assurerLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...assurerLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -39,6 +39,15 @@ function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] 
   if (p.coupes.length === 0) return [aide('Il n’y a rien à couper ici pour l’instant.')];
   if (p.empechement !== null) return [aide(messageDeRefus(p.empechement))];
   return p.coupes.map((c) => vendreUneCoupe(p, c, commander));
+}
+
+// U-0154 : elle ne vient qu'à qui la demande.
+function demanderLAide({ unite, aide: dossier }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (dossier === null) return [];
+  return [bloc<CommandeDeForet>('Aide pour replanter', [
+    element('p', {}, PHRASE_DE_L_AIDE),
+    lignes([['Montant', montantExact(dossier.montantCentimes)], ['À demander avant le', dateEnClair(dossier.jusquAu)]]),
+  ], 'Demander l’aide', commander, () => ({ type: 'demander_l_aide', unite }))];
 }
 
 // U-0153 : une prime par an, forêt par forêt.

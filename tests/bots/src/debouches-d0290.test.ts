@@ -14,15 +14,15 @@ describe('Acheteurs d’industrie et d’énergie [D-0290 P1]', () => {
 });
 
 describe('Prix extérieur et négociant [D-0290 P2]', () => {
-  it('chêne C et D exporté : 133 €/m³ au port ; les autres essences : prix de référence [D-0336 P2]', () => {
-    expect(DebouchesExterieurs.prixExterieur(10_000, 'epicea', 'B', 13_300)).toBe(10_000);
-    expect(DebouchesExterieurs.prixExterieur(10_000, 'chene', 'C', 13_300)).toBe(13_300);
-    expect(DebouchesExterieurs.prixExterieur(10_000, 'chene', 'D', 13_300)).toBe(13_300);
+  it('chêne C et D exporté : prix intérieur de référence × 1,02 ; les autres essences : prix de référence [D-0345 P3]', () => {
+    expect(DebouchesExterieurs.prixExterieur(10_000, 'epicea', 'B', 1.02)).toBe(10_000);
+    expect(DebouchesExterieurs.prixExterieur(10_000, 'chene', 'C', 1.02)).toBe(10_200);
+    expect(DebouchesExterieurs.prixExterieur(5_000, 'chene', 'D', 1.02)).toBe(5_100);
   });
 
   it('chêne A et B exporté (acheté à un privé ou au joueur) : prix de référence de sa qualité [D-0336 précision]', () => {
-    expect(DebouchesExterieurs.prixExterieur(20_000, 'chene', 'A', 13_300)).toBe(20_000);
-    expect(DebouchesExterieurs.prixExterieur(16_000, 'chene', 'B', 13_300)).toBe(16_000);
+    expect(DebouchesExterieurs.prixExterieur(20_000, 'chene', 'A', 1.02)).toBe(20_000);
+    expect(DebouchesExterieurs.prixExterieur(16_000, 'chene', 'B', 1.02)).toBe(16_000);
   });
 
   it('le négociant achète quand le prix local tombe sous le prix extérieur moins le transport', () => {

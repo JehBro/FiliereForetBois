@@ -44,7 +44,7 @@ import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
 import { creerVueDesEquipes } from './vue-des-equipes';
 import { creerVueDesFinances } from './vue-des-finances';
 import { creerVueDesScieries } from './vue-des-scieries';
-import { refusDeReponse, type ReponseAUneCommande } from './carnet-de-commandes';
+import { refusDeReponse, type OrdreDuCarnet } from './carnet-de-commandes';
 import { refusDeTransfert, type CommandeDeTransfert } from './transferts-entre-parcs';
 import { creerVueDesParcelles } from './vue-des-parcelles';
 import { positionDansLAnnee } from '../temps/calendrier';
@@ -146,7 +146,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDeContrat: (etat: EtatPartie, commande: CommandeDeContrat) => refusDeContrat(commande, etat.jourCourant, lecteur(etat)),
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, lecteur(etat)),
     refusDeTransfert: (etat: EtatPartie, commande: CommandeDeTransfert) => refusDeTransfert(commande, lecteur(etat), monde(), etat.modules.stocks as EtatDesStocks),
-    refusDeReponse: (etat: EtatPartie, reponse: ReponseAUneCommande) => refusDeReponse(reponse, lecteur(etat), monde(), (etat.modules.scierie as EtatDesScieries).carnets),
+    refusDeReponse: (etat: EtatPartie, ordre: OrdreDuCarnet) => refusDeReponse(ordre, lecteur(etat), monde(), (etat.modules.scierie as EtatDesScieries).carnets),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),
     ...creerVueDesScieries(monde, parametres),

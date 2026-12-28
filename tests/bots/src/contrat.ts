@@ -105,6 +105,12 @@ export interface ModuleLimites {
   urgenceBesoinDArgent(jour: Jour, debutDuBesoin: Jour, prochaineVente: Jour): number;
   /** D-0337 P2 : bois menacé (chablis, scolytes, dépérissement) : limite = sa valeur après la dégradation prévue, 0 s'il sera perdu ; sans plancher `remise_max_proprietaire`. */
   limiteDuBoisMenace(valeurApresDegradation: Centimes, seraPerdu: boolean): Centimes;
+  /**
+   * D-0346 P2 : un vendeur que rien ne presse ne descend jamais sous indice × (1 − `remise_max_proprietaire`) (70 % de l'indice),
+   * quelles que soient les offres reçues (mémoire des offres, D-0337 P4) ; le bois menacé n'a pas ce plancher (D-0337 P2).
+   * D-0346 (précision) : le plus grand de la limite calculée et de 0,7 × indice.
+   */
+  limiteBorneeParLePlancher(limiteCalculee: Centimes, indice: Centimes, remiseMax: number, boisMenace: boolean): Centimes;
 }
 
 // ---------------------------------------------------------------- séances sous pli (I-0061 §5, B9)
@@ -116,8 +122,8 @@ export interface LotCandidat {
 }
 
 export interface ModuleSeanceBot {
-  /** P0 + (L − P0)(n − 1)/n ; rien (null) si L < P0 (S-0239). */
-  offreSousPli(limite: Centimes, plancher: Centimes, concurrents: number): Centimes | null;
+  /** P0 + (L − P0)(n − 1)/n (S-0239) ; si L < P0, l'acheteur offre quand même L × (n − 1)/n (D-0343 P1). */
+  offreSousPli(limite: Centimes, plancher: Centimes, concurrents: number): Centimes;
   /** Lots choisis par marge espérée (L − offre) décroissante, sans dépasser le disponible. */
   choisirLots(candidats: LotCandidat[], disponible: Centimes): number[];
   /** Le vendeur fixe son prix de retrait caché égal à sa limite. */
@@ -199,8 +205,10 @@ export interface ModuleCoupes {
   a1AccepteLaSollicitation(offre: Centimes, estimation: Centimes, primeSollicitation: number): boolean;
   /** D-0293 P11 : A3, A4 et forêts publiques paient le dégagement ; A1 et A2 acceptent le retard. */
   payeLeDegagement(archetype: 'A1' | 'A2' | 'A3' | 'A4' | 'publique'): boolean;
-  /** D-0337 P5 : un propriétaire bot ou un exploitant reporte ses nouvelles coupes tant que des lots précédents sont invendus ; le bois menacé est toujours mis en vente. */
-  metEnVenteUneNouvelleCoupe(lotsInvendus: number, boisMenace: boolean): boolean;
+  /** D-0337 P5, D-0343 P3 : part des nouvelles coupes reportée = part des lots restés invendus ; le bois menacé est toujours mis en vente (0). */
+  partDesNouvellesCoupesReportee(partDesLotsInvendus: number, boisMenace: boolean): number;
+  /** D-0343 P3 : forêt publique, A3 et A4 : seules les coupes de l'unité de gestion où un lot est resté invendu sont reportées. */
+  coupeDeLUniteReportee(lotInvenduDansLUnite: boolean, boisMenace: boolean): boolean;
 }
 
 export interface ModuleProduction {
@@ -603,18 +611,23 @@ export interface ModuleDeparts {
   /** min(charge utile / densité verte ; volume intérieur × taux de remplissage) (N2). */
   capaciteConteneurM3(densiteVerteKgM3: number, p: ParametresDepart): number;
   /** Réserve un départ de `nbConteneursDepart` conteneurs, daté à jour + `echeanceDepartJours` (N3). */
+  /** D-0345 P2 : un départ ne se réserve qu'après l'achat de quoi remplir au moins un conteneur. */
+  peutReserverUnDepart(boisAcheteEnAttenteM3: number, capaciteConteneurM3: number): boolean;
   reserver(port: string, jour: Jour, capaciteConteneurM3: number, p: ParametresDepart): DepartDeConteneurs;
   /** Charge des billons ; refuse au-delà de 11,9 m ou de la place restante (N2). */
   charger(d: DepartDeConteneurs, volumeM3: number, longueurBillonM: number, p: ParametresDepart): DepartDeConteneurs;
   /** u = part manquante × (1 − jours restants / échéance), bornée entre 0 et 1 (N4). */
   urgence(d: DepartDeConteneurs, jour: Jour, p: ParametresDepart): number;
-  /** Le départ part à sa date avec ce qui est chargé ; conteneurs vides payés ; le suivant est réservé aussitôt (N3, N5). */
+  /**
+   * Le départ part à sa date avec ce qui est chargé ; conteneurs vides payés (N5). Le suivant n'est réservé que si le bois en attente
+   * remplit au moins un conteneur (N3 amendée par D-0345 P2) ; sinon `suivant` vaut null et le bois reste en attente.
+   */
   partir(
     d: DepartDeConteneurs,
     jour: Jour,
     p: ParametresDepart,
     enAttenteM3?: number,
-  ): { conteneursVides: number; coutConteneursVides: Centimes; suivant: DepartDeConteneurs; resteEnAttenteM3: number };
+  ): { conteneursVides: number; coutConteneursVides: Centimes; suivant: DepartDeConteneurs | null; resteEnAttenteM3: number };
   /** Un lot acheté entier : ce qui tient va dans le départ, le surplus reste en stock pour le suivant (D-0221). */
   repartirAchat(d: DepartDeConteneurs, volumeM3: number): { depart: DepartDeConteneurs; surplusM3: number };
   /** V au m³ = prix extérieur − transport jusqu'au port − empotage ramené au m³ d'un conteneur plein (N6, R07-10 bis). */
@@ -996,10 +1009,10 @@ export interface ModuleDebouchesExterieurs {
   /** P1 : demande d'énergie × 1,3 d'octobre à mars, × 0,7 d'avril à septembre. */
   facteurSaisonEnergie(mois: number): number;
   /**
-   * D-0290 P2 remplacé par D-0336 P2 (`prime_export_chene` retiré) : en attendant la série du scénario du dehors, le chêne de qualité C et D
-   * exporté vaut `prix_export_chene_cd` (133 €/m³ au port) ; les autres essences gardent le prix de référence.
+   * D-0290 P2, D-0336 P2, remplacés par D-0345 P3 : en attendant la série par qualité (Q-0334), le chêne de qualité C et D exporté vaut
+   * le prix intérieur de référence de la même qualité × `rapport_export_interieur_chene` (1,02) ; le reste garde le prix de référence.
    */
-  prixExterieur(prixDeReference: Centimes, essence: string, qualite: 'A' | 'B' | 'C' | 'D', prixExportCheneCD: Centimes): Centimes;
+  prixExterieur(prixDeReference: Centimes, essence: string, qualite: 'A' | 'B' | 'C' | 'D', rapportExportInterieurChene: number): Centimes;
   /** D-0336 P3 : un négociant qui exporte n'achète pas le chêne A et B des forêts publiques ; il achète tout le reste. */
   negociantPeutAcheter(essence: string, qualite: 'A' | 'B' | 'C' | 'D', vendeur: 'publique' | 'prive' | 'joueur'): boolean;
   /** D-0336 P1 : part des lots vendus bord de route (`part_vente_faconnee`) : forêts publiques 0,47 ; les privés vendent sur pied (0). */

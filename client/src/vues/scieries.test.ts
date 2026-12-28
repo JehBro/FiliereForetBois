@@ -23,6 +23,8 @@ const SCIERIE: MaScierie = {
   ],
   carnet: {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
+    reglages: { accepterCeQuiTient: false, garderEnStock: true }, auParcM3: 32, capaciteM3: 400, decoteComptant: 0.05,
+    stock: [{ famille: 'construction', essence: 'pin_maritime', volumeM3: 20 }],
     acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
   },
   achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
@@ -66,7 +68,7 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
     const [commande] = SCIERIE.carnet.acceptees;
     expect(ligneDeLaCommande(commande).map(espacesSimples)).toEqual(['Pin maritime, construction', '30 m³', '240 €', '3 juillet, année 1']);
     expect(espacesSimples(etatDeLaCommande(commande))).toBe('12 m³ prêts sur 30 m³, retard possible');
-    expect(phraseDesRetards(SCIERIE)).toContain('10 % de sa valeur');
+    expect(phraseDesRetards(SCIERIE)).toContain('10 % de la valeur de ce qui manque');
     expect(phraseDesRetards(SCIERIE)).toContain('Vous avez eu 1 retard ');
   });
 

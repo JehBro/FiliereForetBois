@@ -67,7 +67,7 @@ export type NomDeNouvelle =
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
-  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
+  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
@@ -109,6 +109,15 @@ export interface DegagementADecider {
   jusquAu: number;
 }
 
+// L'aide à replanter une forêt détruite, que le joueur n'a pas encore demandée (U-0154, D-0348 P1).
+export interface DossierDAide {
+  unite: number;
+  montant: Centimes;
+  // L'aide se verse quand les travaux sont finis.
+  travauxFinisLe: number;
+  jusquAu: number;
+}
+
 export interface VenteDeForet {
   jour: number;
   unite: number;
@@ -142,6 +151,7 @@ export interface EtatDesForets {
   reussites: NomDeNouvelle[];
   // Jeunes plantations du joueur dont il n'a pas encore dit s'il les fait dégager (D-0331 P7).
   degagements: DegagementADecider[];
+  dossiersDAide: DossierDAide[];
   // Forêts que le joueur a assurées (U-0153).
   assurances: AssuranceDeForet[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).

@@ -2,7 +2,7 @@
 
 import type { Centimes } from '../argent/argent';
 import { a1AccepteLaSollicitation } from '../bots/coupes';
-import { limiteProprietaire, urgenceBesoinDArgent, urgenceProprietaire, urgenceTresorerie } from '../bots/limites';
+import { limiteBorneeParLePlancher, limiteProprietaire, urgenceBesoinDArgent, urgenceProprietaire, urgenceTresorerie } from '../bots/limites';
 import { espoir, repondre, type Position, type Reponse } from '../bots/moule';
 import { versM3 } from '../foret/grandeurs';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
@@ -10,7 +10,7 @@ import { lireNombre, type Parametres } from '../parametres';
 import type { EtatDesBots } from './bots';
 import { estimer, volumeTotal } from './coupes';
 import { creerBoisMenace } from './bois-menace';
-import { partAttendue, prixDemande, prixPlancher, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
+import { partAttendue, prixDemande, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { caractere, tresorerie } from './ordres';
 
@@ -52,9 +52,12 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
     const part = partAttendue(lot.vendeur, lots, vue.jourDeJeu, p);
     const presse = urgence(lot, vue);
     const demande = prixDemande(estimation, part, lot.seancesPassees, p);
+    const remiseMax = nombre('remise_max_proprietaire');
+    const boisEnDanger = lot.chablis === true;
+    const calculee = boisEnDanger ? Math.round(boisMenace.limite(lot, vue) / versM3(volumeTotal(lot.composants))) : limiteProprietaire(estimation * part, remiseMax, presse);
     return {
       espoir: espoir('vendeur', demande, demande, nombre('ecart_espoir')),
-      limite: Math.min(demande, lot.chablis ? Math.round(boisMenace.limite(lot, vue) / versM3(volumeTotal(lot.composants))) : Math.max(prixPlancher(estimation, p), limiteProprietaire(estimation * part, nombre('remise_max_proprietaire'), presse))),
+      limite: Math.min(demande, limiteBorneeParLePlancher(calculee, estimation, remiseMax, boisEnDanger)),
       urgence: presse,
       caractere: caractere(lot.vendeur, graine, p),
     };

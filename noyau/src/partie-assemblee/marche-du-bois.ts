@@ -199,7 +199,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[lot.unite];
     const lotsRestants = etat.lots.filter((l) => l.unite === lot.unite && l.revente === undefined).length;
     const bois = lot.chablis ? ramasser(lot, lotsRestants, contexte) : couper(lot, lotsRestants, contexte);
-    if (lot.repartDeZero && lotsRestants === 1) renouvellement.replanter(vendeurDe(lot, contexte), lot.unite, unite, contexte);
+    if (lot.repartDeZero && lotsRestants === 1) renouvellement.replanter('coupe_finale', vendeurDe(lot, contexte), lot.unite, unite, contexte);
     return bois;
   }
 

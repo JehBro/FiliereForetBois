@@ -6,7 +6,7 @@
 
 import { depuisEuros } from '../argent/argent';
 import { volumeAuCableMisEnVente } from '../bots/chantiers-etf';
-import { metEnVenteUneNouvelleCoupe, probabiliteMensuelleDeBase } from '../bots/coupes';
+import { coupeDeLUniteReportee, partDesNouvellesCoupesReportee, probabiliteMensuelleDeBase } from '../bots/coupes';
 import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { chablisAVendre } from '../foret/chablis';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
@@ -28,7 +28,7 @@ const TOUTE_LA_SURFACE = 10_000; // constante : parts d'essence en dix-millième
 // D'un mois à l'autre.
 export interface SuiviDesCoupes {
   vendueAuCable: Volume;
-  // Unités à couper dès que leur propriétaire a vendu ses lots précédents (D-0337 P5).
+  // Unités dont la coupe attend que les lots précédents partent (D-0337 P5, D-0343 P3).
   coupesReportees: number[];
 }
 
@@ -126,13 +126,15 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     // Une forêt à vendre se garde en l'état jusqu'à la signature.
     const { annonces, promesses } = contexte.lire<EtatDesForets>('forets');
     const occupees = new Set([...lots, ...retires, ...annonces, ...promesses].map((l) => l.unite));
-    const invendus = lotsInvendus(lots, retires, contexte);
+    const invendus = lotsInvendus(contexte);
     const reportees = new Set<number>();
     const vendreSiPossible = (rang: number, boisMenace: boolean, volumeDeLaCoupe: () => Volume) => {
-      if (occupees.has(rang)) return;
-      const { id, archetype } = proprietes(contexte).de(rang);
-      if (archetype === 'joueur') return;
-      if (!metEnVenteUneNouvelleCoupe(invendus.get(id) ?? 0, boisMenace)) {
+      const proprietaire = proprietes(contexte).de(rang);
+      if (proprietaire.archetype === 'joueur') return;
+      const petit = decideLuiMeme(proprietaire);
+      // Une grande forêt n'attend que là où un lot est resté ; son plan y reviendra.
+      if (occupees.has(rang) || (!petit && coupeDeLUniteReportee(invendus.unites.has(rang), boisMenace))) return;
+      if (petit && uniformePour(contexte, `report:${rang}`) < partDesNouvellesCoupesReportee(invendus.part(proprietaire.id), boisMenace)) {
         reportees.add(rang);
         return;
       }
@@ -155,13 +157,22 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     return { vendueAuCable: auCable, coupesReportees: [...reportees] };
   }
 
-  // Par propriétaire, les lots déjà présentés sans trouver d'acheteur, retirés de la vente ou non.
-  function lotsInvendus(lots: LotSurPied[], retires: UniteRetiree[], contexte: ContexteDePas): Map<string, number> {
-    const invendus = new Map<string, number>();
-    const ajouter = (id: string) => invendus.set(id, (invendus.get(id) ?? 0) + 1);
-    for (const lot of lots) if (lot.seancesPassees > 0 && lot.revente === undefined) ajouter(lot.vendeur);
-    for (const { unite } of retires) ajouter(proprietes(contexte).de(unite).id);
-    return invendus;
+  // Un lot est invendu quand il a été présenté sans trouver d'acheteur, retiré de la vente ou non. La
+  // part se compte sur tous les lots récents du propriétaire, vendus compris.
+  function lotsInvendus(contexte: ContexteDePas): { unites: Set<number>; part(proprietaire: string): number } {
+    const { lots, retires, ventes } = contexte.lire<EtatDuMarche>('marche');
+    const presentes = lots.filter((l) => l.seancesPassees > 0 && l.revente === undefined);
+    const restants = [...presentes.map((l) => l.vendeur), ...retires.map((r) => proprietes(contexte).de(r.unite).id)];
+    const compter = (vendeurs: string[]) => vendeurs.reduce((nombres, v) => nombres.set(v, (nombres.get(v) ?? 0) + 1), new Map<string, number>());
+    const invendus = compter(restants);
+    const vendus = compter(ventes.map((v) => v.vendeur));
+    return {
+      unites: new Set([...presentes, ...retires].map((l) => l.unite)),
+      part(proprietaire) {
+        const nombre = invendus.get(proprietaire) ?? 0;
+        return nombre === 0 ? 0 : nombre / (nombre + (vendus.get(proprietaire) ?? 0));
+      },
+    };
   }
 
   // D-0290 P5 : chaque année, quelques petits propriétaires ont un besoin d'argent personnel. Rend

@@ -117,6 +117,8 @@ export function phraseDeLExpertise(e: VueDExpertise): string {
 
 export const phraseDuDegagement = (retardAns: number) => `Les herbes et les ronces étouffent les jeunes plants. Sans dégagement, la forêt repart avec ${retardAns} ans de retard.`;
 
+export const PHRASE_DE_L_AIDE = 'Replanter une forêt détruite par le feu, la tempête ou les scolytes donne droit à une aide. Il faut la demander : elle ne vient pas toute seule. Elle est versée quand la plantation est payée.';
+
 type Garantie = VueDeParcelle['garantiesProposees'][number]['garantie'];
 
 const NOMS_DES_FORMULES: Record<Garantie['formule'], string> = { incendie: 'Incendie', incendie_tempete_neige: 'Incendie, tempête et neige' };
@@ -181,7 +183,7 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
   return [
     ['Volume estimé', c.volumeM3 === null ? 'Inconnu sans expertise' : volumeEstime(c.volumeM3)],
     ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
-    ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants, aide déduite', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
+    ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
     ['Autorisation', c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }

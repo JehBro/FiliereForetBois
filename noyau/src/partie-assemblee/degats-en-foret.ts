@@ -37,7 +37,7 @@ export function creerDegatsEnForet(monde: () => Monde, p: Parametres) {
         assurances.indemniser(cause, unite, avant[unite], parts, contexte);
       }
       // D-0331 P5 : ce qui est entièrement détruit se replante comme après une coupe finale.
-      if (aRefaire(apres[unite]) && !aRefaire(avant[unite])) renouvellement.replanter(proprietaire, unite, avant[unite], contexte);
+      if (aRefaire(apres[unite]) && !aRefaire(avant[unite])) renouvellement.replanter(cause, proprietaire, unite, avant[unite], contexte);
     }
   };
 }

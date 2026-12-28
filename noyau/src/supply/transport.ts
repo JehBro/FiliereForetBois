@@ -88,6 +88,22 @@ export function coutDuVoyageCamionPropre(
   return appliquerTaux(coutDuVoyage(origine, destination, geographie, parametres), tauxEnDixMilliemes(partVariable));
 }
 
+// D-0341 P2, D-0346 : du parc d'une de ses scieries à celui d'une autre, pour du bois qui y est déjà.
+export interface ScierieDUnTransfert {
+  proprietaire: number;
+  saisie: boolean;
+}
+
+export function transfertAdmis(de: ScierieDUnTransfert, vers: ScierieDUnTransfert, joueur: number, volumeAuParcDeDepartM3: number, volumeDemandeM3: number): boolean {
+  const sienneEtLibre = ({ proprietaire, saisie }: ScierieDUnTransfert) => proprietaire === joueur && !saisie;
+  return sienneEtLibre(de) && sienneEtLibre(vers) && volumeDemandeM3 <= volumeAuParcDeDepartM3;
+}
+
+// Un transfert est un voyage comme un autre.
+export const coutDuTransfert = coutDuVoyage;
+
+export const volumeArriveDuTransfert = (volumePartiM3: number, degradationM3: number): number => volumePartiM3 - degradationM3;
+
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 
 // D-0326 P6 : le dernier jour permis est compris.

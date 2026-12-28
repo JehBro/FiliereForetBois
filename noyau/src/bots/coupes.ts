@@ -50,6 +50,9 @@ export function payeLeDegagement(archetype: 'A1' | 'A2' | 'A3' | 'A4' | 'publiqu
   return archetype !== 'A1' && archetype !== 'A2';
 }
 
-// D-0337 P5 : tant qu'une coupe attend un acheteur, son propriétaire n'en prépare pas d'autre. Un
-// bois menacé n'attend pas.
-export const metEnVenteUneNouvelleCoupe = (lotsInvendus: number, boisMenace: boolean): boolean => boisMenace || lotsInvendus === 0;
+// D-0337 P5, D-0343 P3 : qui n'a pas vendu tous ses lots garde la même part de ses nouvelles coupes
+// pour plus tard. Un bois menacé n'attend pas.
+export const partDesNouvellesCoupesReportee = (partDesLotsInvendus: number, boisMenace: boolean): number => (boisMenace ? 0 : partDesLotsInvendus);
+
+// Une grande forêt (A3, A4, publique) n'attend que là où un lot n'est pas parti.
+export const coupeDeLUniteReportee = (lotInvenduDansLUnite: boolean, boisMenace: boolean): boolean => lotInvenduDansLUnite && !boisMenace;

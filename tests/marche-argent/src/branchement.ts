@@ -27,6 +27,7 @@ import { prixDemandeApresInvendus, prixMinimumParDefaut } from '../../../noyau/s
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import { creerCoupeNonExploitee } from '../../../noyau/src/marche/coupe-non-exploitee';
+import * as sechage from '../../../noyau/src/marche/sechage';
 import { creerPrixDesProduits, demandeDeSciagesApresPrix, familleDeSciage, offreDeCoupesApresPrix, prixAvecImportations, prixSurMesure, sciagesImportes, volumeSurMesureDuBassin, volumeSurMesureVendu } from '../../../noyau/src/marche/prix-des-produits';
 import * as tresorerie from '../../../noyau/src/economie/tresorerie';
 import * as valeur from '../../../noyau/src/economie/valeur';
@@ -97,6 +98,7 @@ export const Marche: ModuleMarche = {
   prixSurMesure,
   volumeSurMesureVendu,
   volumeSurMesureDuBassin,
+  ...sechage,
   ...exterieur,
   ...creerPrixDesProduits(PARAMETRES_DU_JEU),
   ...creerCoupeNonExploitee(PARAMETRES_DU_JEU),

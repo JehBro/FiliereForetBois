@@ -106,9 +106,20 @@ describe('le départ part à sa date (D-0220 N3, N5)', () => {
     expect(r.coutConteneursVides).toBe(900_000);
   });
 
-  it('le suivant est réservé aussitôt, au même port, pour 30 jours plus tard', () => {
+  it('sans bois en attente, aucun départ suivant n’est réservé [D-0345 P2]', () => {
     const r = Departs.partir(Departs.reserver('Le Havre', 100, CAPACITE, P), 130, P);
-    expect(r.suivant).toEqual({ port: 'Le Havre', dateDepart: 160, conteneurs: 10, capaciteConteneurM3: CAPACITE, chargeM3: 0 });
+    expect(r.suivant).toBeNull();
+  });
+
+  it('moins d’un conteneur en attente : pas de réservation, le bois attend [D-0345 P2]', () => {
+    const r = Departs.partir(Departs.reserver('Le Havre', 100, CAPACITE, P), 130, P, 20);
+    expect(r.suivant).toBeNull();
+    expect(r.resteEnAttenteM3).toBeCloseTo(20, 6);
+  });
+
+  it('un conteneur acheté suffit pour réserver [D-0345 P2]', () => {
+    expect(Departs.peutReserverUnDepart(28.78, CAPACITE)).toBe(true);
+    expect(Departs.peutReserverUnDepart(28, CAPACITE)).toBe(false);
   });
 
   it('il ne part pas avant sa date', () => {
@@ -138,10 +149,11 @@ describe('lot plus gros que la place restante (D-0221)', () => {
     expect(r.surplusM3).toBe(0);
   });
 
-  it('le surplus part avec le départ suivant', () => {
+  it('le surplus, plus d’un conteneur, part avec le départ suivant, réservé au même port 30 jours plus tard [D-0345 P2]', () => {
     const plein = Departs.repartirAchat(aMoitie(), 200).depart;
     const r = Departs.partir(plein, 130, P, 56.1);
-    expect(r.suivant.chargeM3).toBeCloseTo(56.1, 6);
+    expect(r.suivant).toMatchObject({ port: 'Le Havre', dateDepart: 160 });
+    expect(r.suivant!.chargeM3).toBeCloseTo(56.1, 6);
     expect(r.resteEnAttenteM3).toBeCloseTo(0, 6);
   });
 });

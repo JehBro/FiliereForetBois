@@ -1,4 +1,4 @@
-/** Carnet de commandes de la scierie du joueur (D-0338). Paramètres 2026-12-28.6. */
+/** Carnet de commandes de la scierie du joueur (D-0338, D-0344). Paramètres 2026-12-28.10. */
 import { describe, expect, it } from 'vitest';
 import { Carnet } from './branchement';
 
@@ -79,5 +79,29 @@ describe('Parc à sciages plein [D-0338 P3, précision]', () => {
 
   it('avec de la place, tout entre au parc', () => {
     expect(Carnet.entreeAuParcASciages(500, 200, 1000)).toEqual({ stockM3: 700, surplusVenduAuComptantM3: 0 });
+  });
+});
+
+describe('Parc, comptant, consigne et échéance [D-0344]', () => {
+  it('parc à sciages = un nombre de semaines de production', () => {
+    expect(Carnet.capaciteDuParcASciages(3_900, 5)).toBe(19_500);
+  });
+
+  it('le comptant se vend 5 % sous le prix du scénario', () => {
+    expect(Carnet.prixAuComptant(20_000, 0.05)).toBe(19_000);
+  });
+
+  it('accepte tant que le promis tient dans la production prévue plus le stock', () => {
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, 500, 2_200, 300)).toBe(true);
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, 600, 2_200, 300)).toBe(false);
+  });
+
+  it('à l’échéance, le client paie ce qui est prêt, pénalité sur le manquant, commande close', () => {
+    // 30 m³ commandés, 20 prêts, 200 €/m³, pénalité 10 % : payé 4 000 €, pénalité 10 % × 2 000 € = 200 €
+    expect(Carnet.clotureALEcheance(30, 20, 20_000, 0.1)).toEqual({ livreM3: 20, payeCentimes: 400_000, penaliteCentimes: 20_000, close: true });
+  });
+
+  it('tout prêt : aucune pénalité', () => {
+    expect(Carnet.clotureALEcheance(30, 30, 20_000, 0.1)).toEqual({ livreM3: 30, payeCentimes: 600_000, penaliteCentimes: 0, close: true });
   });
 });

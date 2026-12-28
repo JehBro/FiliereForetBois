@@ -202,6 +202,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   contrat_inconnu: 'Ce contrat n’existe plus.',
   contrat_impossible: 'Personne ne signe ce contrat aujourd’hui.',
   contrat_trop_gros: 'Votre partenaire ne signe pas pour un volume aussi grand.',
+  pas_d_aide: 'Aucune aide n’est à demander pour cette forêt.',
   rien_a_degager: 'Aucune jeune plantation n’attend votre réponse ici.',
   rien_a_couper: 'Il n’y a rien à couper ainsi pour l’instant.',
   pas_en_vente: 'Aucune coupe n’est en vente ici.',

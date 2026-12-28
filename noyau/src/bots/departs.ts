@@ -66,21 +66,26 @@ export function urgence(d: DepartDeConteneurs, jour: number, p: ParametresDepart
   return borner(partManquante * (1 - joursRestants / p.echeanceDepartJours));
 }
 
+// D-0345 P2 : pas de réservation sans de quoi remplir au moins un conteneur.
+export const peutReserverUnDepart = (boisAcheteEnAttenteM3: number, capaciteM3: number): boolean => depuisM3(boisAcheteEnAttenteM3) >= depuisM3(capaciteM3);
+
 // N3, N5 : le départ part à sa date avec ce qui est chargé ; chaque conteneur vide
-// est payé ; le suivant est réservé aussitôt au même port, et le bois en attente
-// (D-0221) y est chargé dans la place disponible.
+// est payé. Le suivant est réservé au même port si le bois en attente (D-0221) le permet, et
+// ce bois y est chargé dans la place disponible.
 export function partir(
   d: DepartDeConteneurs,
   jour: number,
   p: ParametresDepart,
   enAttenteM3 = 0,
-): { conteneursVides: number; coutConteneursVides: number; suivant: DepartDeConteneurs; resteEnAttenteM3: number } {
+): { conteneursVides: number; coutConteneursVides: number; suivant: DepartDeConteneurs | null; resteEnAttenteM3: number } {
   if (jour < d.dateDepart) throw new RangeError(`le départ du jour ${d.dateDepart} ne part pas le jour ${jour}`);
   const conteneursServis = Math.ceil(depuisM3(d.chargeM3) / depuisM3(d.capaciteConteneurM3));
   const conteneursVides = d.conteneurs - conteneursServis;
+  const coutConteneursVides = conteneursVides * p.coutConteneurVide;
+  if (!peutReserverUnDepart(enAttenteM3, d.capaciteConteneurM3)) return { conteneursVides, coutConteneursVides, suivant: null, resteEnAttenteM3: enAttenteM3 };
   const reserve = reserver(d.port, jour, d.capaciteConteneurM3, p);
   const { depart: suivant, surplusM3 } = repartirAchat(reserve, enAttenteM3);
-  return { conteneursVides, coutConteneursVides: conteneursVides * p.coutConteneurVide, suivant, resteEnAttenteM3: surplusM3 };
+  return { conteneursVides, coutConteneursVides, suivant, resteEnAttenteM3: surplusM3 };
 }
 
 // D-0221 : un lot acheté entier ; ce qui tient va dans le départ, le surplus reste en stock.

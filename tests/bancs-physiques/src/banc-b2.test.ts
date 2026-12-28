@@ -33,7 +33,7 @@ describe('Liste des repères (CADRAGE §7.1 : M03-x, M04-1 à 4, M05-1 à 6, M06
       'M04-1', 'M04-2', 'M04-3', 'M04-4',
       'M05-1', 'M05-2', 'M05-3', 'M05-4', 'M05-5', 'M05-6',
       'M06-1', 'M06-2', 'M06-3', 'M06-4', 'M06-5', 'M06-6',
-      'D-0218 B4',
+      'D-0218 B4', 'D-0343',
     ];
     for (const m of attendues) expect(metriques, m).toContain(m);
   });
@@ -349,5 +349,15 @@ describe('Banc complet, sans joueur, avec les paramètres de la version', () => 
     const parties = Array.from({ length: P.graines }, (_, g) => BancB2.lancer(g + 1));
     const verdicts = BancB2.reperes().map((x) => BancB2.juger(x, parties.map((r) => r.mesures[x.id] ?? null), P));
     expect(BancB2.decisionDeVersion(verdicts, [])).toEqual({ bloquee: false, enEchec: [], inscrits: [] });
+  });
+});
+
+describe('Repère de lots vendus [D-0343 P4, précision]', () => {
+  it('84 % des lots vendus (S-0174), à ±25 % : tenu entre 63 % et 100 %', () => {
+    expect(repere('D-0343 lots vendus')).toMatchObject({ reference: 0.84 });
+    expect(passe('D-0343 lots vendus', 0.84)).toBe(true);
+    expect(passe('D-0343 lots vendus', 0.64)).toBe(true);
+    expect(passe('D-0343 lots vendus', 1)).toBe(true);
+    expect(passe('D-0343 lots vendus', 0.62)).toBe(false);
   });
 });

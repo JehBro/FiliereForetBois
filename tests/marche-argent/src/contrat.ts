@@ -231,6 +231,10 @@ export interface ModuleMarche {
   dureeDeContratAdmise(ans: number, bornes: { min: number; max: number }): boolean;
   /** D-0339 P5 (précision) : avec la série branchée, prix d'achat dehors = prix du scénario, déjà bord de route (S-0404), + transport ; ni abattage ni débardage ajoutés. */
   prixDAchatDehorsAvecLaSerie(prixDuScenarioBordDeRoute: Centimes, transportExterieur: Centimes): Centimes;
+  /** D-0348 P2 : part de la demande d'une famille de sciages qui part séchée (`part_demande_sechee`), lue dans la table. */
+  partDemandeSechee(famille: string, table: Record<string, number>): number;
+  /** D-0348 P2 : le sec et le vert sont deux produits ; au départ, l'indice du sec = prix de référence vert + `cout_energie_sechage_m3`. */
+  indiceDeDepartDuSec(prixDeReferenceVert: Centimes, coutEnergieSechageM3: Centimes): Centimes;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -560,8 +564,11 @@ export interface ModuleForets {
 }
 
 export interface ModuleAssurance {
-  /** Indemnité = capital par hectare × surface sinistrée, si la formule couvre le sinistre (D-0163 J2). */
-  indemnite(formule: FormuleAssurance, capitalParHaCentimes: Centimes, nature: NatureDeSinistre, surfaceSinistreeHa: number): Centimes;
+  /**
+   * Indemnité, si la formule couvre le sinistre (D-0163 J2) : le plus petit du capital par hectare × surface sinistrée
+   * et de la valeur du peuplement détruit au jour du sinistre (D-0303), principe indemnitaire (D-0347 P1).
+   */
+  indemnite(formule: FormuleAssurance, capitalParHaCentimes: Centimes, nature: NatureDeSinistre, surfaceSinistreeHa: number, valeurDuPeuplementDetruit: Centimes): Centimes;
   /**
    * D-0246 P4 : prime annuelle par hectare selon la formule et le capital garanti (grille S-0206, capital de 1 000, 2 000 ou 5 000 €/ha) :
    * incendie 2,75 / 4,06 / 7,98 €/ha ; incendie, tempête et neige 4,79 / 8,13 / 18,17 €/ha.
@@ -692,8 +699,11 @@ export interface ModuleEtat {
   chanceDOrniere(solEngorge: boolean, saisonHumide: boolean): number;
   /** Facteur de croissance sur la part orniérée : −10 % pendant 10 ans après le chantier, puis 1. */
   facteurTassement(anneesDepuisLeChantier: number): number;
-  /** D-0331 P5 : après une tempête ou un feu, reconstitution obligatoire comme après une coupe finale, avec la même aide automatique. */
-  reconstitutionApres(cause: 'coupe_finale' | 'tempete' | 'feu'): { obligatoire: boolean; aideAutomatique: boolean };
+  /**
+   * D-0331 P5 : reconstitution obligatoire après une coupe finale, une tempête ou un feu. D-0348 P1 : plus d'aide automatique ;
+   * l'aide passe par un dossier, ouvert seulement aux forêts sinistrées par le feu, la tempête ou les scolytes.
+   */
+  reconstitutionApres(cause: 'coupe_finale' | 'tempete' | 'feu' | 'scolytes'): { obligatoire: boolean; dossierDAideOuvert: boolean };
 }
 
 /** Télédétection publique et payante (R18-07, D-0194). */

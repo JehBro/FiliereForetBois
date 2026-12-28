@@ -181,8 +181,10 @@ export type Commande = MaScierie['carnet']['acceptees'][number];
 
 const CENT = 100;
 
+const nomDuProduit = (essence: string, famille: Commande['famille']) => `${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}`;
+
 export const ligneDeLaCommande = ({ essence, famille, volumeM3, prixM3Centimes, echeanceLe }: Commande): string[] =>
-  [`${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}`, volume(volumeM3), montantExact(prixM3Centimes), dateEnClair(echeanceLe)];
+  [nomDuProduit(essence, famille), volume(volumeM3), montantExact(prixM3Centimes), dateEnClair(echeanceLe)];
 
 // D-0271 : le joueur voit venir un retard.
 export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande): string =>
@@ -191,10 +193,16 @@ export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande)
 export const avisSurUneProposition = ({ retardPossible }: Commande): string =>
   (retardPossible ? 'Au rythme de la semaine passée, elle ne serait pas prête à temps.' : '');
 
-export const CE_QU_EST_LE_CARNET = 'Chaque semaine, des clients vous proposent des commandes de sciages, selon ce que votre ligne a scié la semaine passée. Le prix est fixé le jour de la proposition. Les sciages d’une commande acceptée attendent au parc qu’elle soit complète ; les autres partent au prix du jour.';
+export const CE_QU_EST_LE_CARNET = 'Chaque semaine, des clients vous proposent des commandes de sciages, selon ce que votre ligne a scié la semaine passée. Le prix est fixé le jour de la proposition. Les sciages d’une commande acceptée attendent au parc qu’elle soit complète. À la date promise, le client prend et paie ce qui est prêt.';
+
+export const CE_QUE_FAIT_LE_STOCK = (decoteComptant: number) => `Des sciages sans commande se vendent tout de suite, ${decoteComptant * CENT} % moins cher qu’en commande. Gardés au parc, ils attendent une commande, mais votre argent attend aussi. Quand le parc est plein, le surplus part.`;
+
+export const phraseDuParcASciages = ({ carnet: { auParcM3, capaciteM3 } }: MaScierie): string => `${volume(auParcM3)} de sciages attendent, pour ${volume(capaciteM3)} de place. Les sciages prêts pour une commande comptent aussi.`;
+
+export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map(({ essence, famille, volumeM3 }) => [nomDuProduit(essence, famille), volume(volumeM3)]);
 
 export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, memoireDesRetardsMois } }: MaScierie): string {
-  const regle = `Une commande qui n’est pas prête à temps coûte ${penaliteEnPart * CENT} % de sa valeur, et les clients vous en proposent moins pendant ${memoireDesRetardsMois} mois.`;
+  const regle = `Une commande qui n’est pas prête à temps coûte ${penaliteEnPart * CENT} % de la valeur de ce qui manque, et les clients vous en proposent moins pendant ${memoireDesRetardsMois} mois.`;
   return n === 0 ? regle : `${regle} Vous avez eu ${n} retard${n > 1 ? 's' : ''} sur cette période.`;
 }
 

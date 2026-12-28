@@ -16,7 +16,7 @@ import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier }
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import { enlevementsDeLaConsigne, MODULE_DU_DEPOT } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { lireCommandeDeDepot, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
-import { lireReponseAUneCommande, type RefusDeReponse, type ReponseAUneCommande } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import { lireOrdreDuCarnet, type OrdreDuCarnet, type RefusDeReponse } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
 import { lireCommandeDeTransfert, type CommandeDeTransfert, type RefusDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { lireCommandeDeVoyage, MODULE_DES_VOYAGES, type CommandeDeVoyage, type RefusDeVoyage } from '../../../noyau/src/partie-assemblee/voyages-reserves';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
@@ -663,7 +663,7 @@ type CommandeLue = ConsigneLue | (CommandeDeForet & { module: 'forets' }) | (Com
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
   | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES }) | (CommandeDeContrat & { module: typeof MODULE_DES_CONTRATS })
-  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES }) | (CommandeDeTransfert & { module: 'stocks' }) | (ReponseAUneCommande & { module: 'scierie' });
+  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES }) | (CommandeDeTransfert & { module: 'stocks' }) | (OrdreDuCarnet & { module: 'scierie' });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -691,8 +691,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (contrat !== null) return { ...contrat, module: MODULE_DES_CONTRATS };
   const transfert = lireCommandeDeTransfert(recu);
   if (transfert !== null) return { ...transfert, module: 'stocks' };
-  const reponse = lireReponseAUneCommande(recu);
-  if (reponse !== null) return { ...reponse, module: 'scierie' };
+  const carnet = lireOrdreDuCarnet(recu);
+  if (carnet !== null) return { ...carnet, module: 'scierie' };
   const coupe = lireCommandeDeCoupe(recu);
   if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
   // Ce sont les scieries du bassin qui répondent.
@@ -724,7 +724,9 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   // Deux contrats du même jour se partageraient le même bois.
   if (commande.module === MODULE_DES_CONTRATS) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_CONTRATS) ? 'demande_en_attente' : jeu.refusDeContrat(partie.etat, commande);
   if (commande.module === 'scierie') {
-    const dejaRepondu = commandesEnAttente(partie, acteur).some((c) => c.module === 'scierie' && c.scierie === commande.scierie && c.commande === commande.commande);
+    // Le dernier réglage du jour compte ; une commande, elle, n'attend qu'une réponse.
+    const numero = 'commande' in commande ? commande.commande : null;
+    const dejaRepondu = numero !== null && commandesEnAttente(partie, acteur).some((c) => c.module === 'scierie' && c.scierie === commande.scierie && 'commande' in c && c.commande === numero);
     return dejaRepondu ? 'demande_en_attente' : jeu.refusDeReponse(partie.etat, commande);
   }
   if (commande.module === 'stocks') return jeu.refusDeTransfert(partie.etat, commande);
