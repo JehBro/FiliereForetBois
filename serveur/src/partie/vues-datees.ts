@@ -77,8 +77,7 @@ export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes
 }
 
 export function daterLeDepot(vue: VueDuDepot, dater: Dater): VueDuDepot<DateDuJoueur> {
-  const { depot } = vue;
-  return { ...vue, depot: depot && { ...depot, ouvreLe: depot.ouvreLe === null ? null : dater(depot.ouvreLe) } };
+  return { ...vue, depots: vue.depots.map((d) => ({ ...d, aOuvrir: d.aOuvrir.map(({ capaciteM3, le }) => ({ capaciteM3, le: dater(le) })) })) };
 }
 
 export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<DateDuJoueur> {

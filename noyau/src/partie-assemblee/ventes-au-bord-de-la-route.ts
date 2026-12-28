@@ -15,7 +15,7 @@ import type { LireModule } from './commandes-de-foret';
 import { scierieDuJoueur } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
-import { creerReglesDuDepot, depotDuJoueur } from './depot-du-joueur';
+import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, parcelleDuDepot } from './depot-du-joueur';
 import { annoncer, EXTERIEUR, payer } from './ordres';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
@@ -67,14 +67,21 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
   const prixALIndustrie = ({ essence, volume }: LotDeBois): Centimes => Math.round(versM3(volume) * monde().essences[essence].prixIndustrieM3);
 
   // D-0330 P4 : au dépôt, le vendeur paie la grue qui recharge le bois.
-  function payerLaSortie(lieu: LieuDeVente, volume: Volume, contexte: ContexteDePas): void {
-    if (lieu !== 'depot' || volume === 0) return;
-    const { sortie } = creerReglesDuDepot(p).parM3(depotDuJoueur(contexte.lire)!.sorte);
-    payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant: Math.round(sortie * versM3(volume)), motif: { poste: 'depot' } });
+  function payerLaSortie(vendus: LotDeBois[], contexte: ContexteDePas): void {
+    const regles = creerReglesDuDepot(p);
+    const montant = vendus.reduce((s, lot) => {
+      const depot = sonDepot(lot, contexte.lire);
+      return depot === null ? s : s + regles.parM3(depot.sorte, parcelleDuDepot(depot) !== null).sortie * versM3(lot.volume);
+    }, 0);
+    if (montant > 0) payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant: Math.round(montant), motif: { poste: 'depot' } });
   }
 
-  const distanceM = (lot: LotDeBois, scierie: Scierie, lire: LireModule): number =>
-    (lot.emplacement.type === 'depot' ? monde().distancesDuSite(depotDuJoueur(lire)!.site).scieriesM[scierie.rang] : scierie.distancesM[lot.unite]);
+  const sonDepot = (lot: LotDeBois, lire: LireModule) => depotsDuJoueur(lire).find((d) => d.id === depotDuLot(lot)) ?? null;
+
+  function distanceM(lot: LotDeBois, scierie: Scierie, lire: LireModule): number {
+    const depot = sonDepot(lot, lire);
+    return depot === null ? scierie.distancesM[lot.unite] : distanceVersLaScierieM(depot, scierie.rang, monde());
+  }
 
   return {
     prixDuJour,
@@ -108,12 +115,12 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
         contexte.ordonner('stocks', { type: 'retirer', lots: lots.map((l) => l.id) });
         // Livré aussitôt s'ils ont de la place, sinon il attend (D-0293 P4).
         contexte.ordonner('exploitation', { type: 'proposer_a_l_industrie', bois: lots.map((l) => ({ proprietaire: joueur, essence, volume: l.volume })) });
-        payerLaSortie(lieu, lots.reduce((s, l) => s + l.volume, 0), contexte);
+        payerLaSortie(lots, contexte);
         annoncer(contexte, { unite: null, nom: 'bois_propose_a_l_industrie' });
         return;
       }
       let recette = 0;
-      let vendu: Volume = 0;
+      const vendus: LotDeBois[] = [];
       for (const lot of lots) {
         const prix = prixDuJour(lot, contexte.lire);
         const scierie = choisirUneScierie(lot, prix);
@@ -121,11 +128,11 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
         contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: scierie.id, coutM3: Math.round(prix / versM3(lot.volume)) });
         payer(contexte, { de: scierie.id, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
         recette += prix;
-        vendu += lot.volume;
+        vendus.push(lot);
       }
-      payerLaSortie(lieu, vendu, contexte);
-      if (vendu > 0) annoncer(contexte, { unite: null, nom: 'bois_abattu_vendu', montant: recette });
-      if (vendu < lots.reduce((s, l) => s + l.volume, 0)) annoncer(contexte, { unite: null, nom: 'bois_abattu_sans_acheteur' });
+      payerLaSortie(vendus, contexte);
+      if (vendus.length > 0) annoncer(contexte, { unite: null, nom: 'bois_abattu_vendu', montant: recette });
+      if (vendus.length < lots.length) annoncer(contexte, { unite: null, nom: 'bois_abattu_sans_acheteur' });
     },
 
     distanceM,

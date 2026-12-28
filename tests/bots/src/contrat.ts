@@ -1128,4 +1128,12 @@ export interface ModuleVieDesScieriesBots {
   margesPasseesDeDepart(margeDeDepart: Centimes, tirages: [number, number, number], ecart: number): Centimes[];
   /** D-0320 P2 : chaque scierie est jugée (fin de vie, départ du dirigeant) à sa propre date anniversaire. */
   estJourDeJugement(anniversaire: { mois: number; jour: number }, date: { mois: number; jour: number }): boolean;
+  /**
+   * D-0332 P5 : avant la saison d'hiver, la cible de stock monte de consommation par jour × durée moyenne attendue de la période humide
+   * × part des achats qui attendent sur une piste ou dans une parcelle que la période humide arrêtera.
+   * D-0332 (précision) : durée moyenne = moyenne des bornes de `duree_hiver_jours` (D-0205).
+   */
+  cibleDeStockAvantLHiver(cibleDeBaseM3: number, consommationJourM3: number, dureeHiverJours: [number, number], partDesAchatsBloquables: number): number;
+  /** D-0332 P5 : le bois bloqué (piste ou parcelle en période humide) ne compte pas comme disponible. */
+  stockDisponible(stockTotalM3: number, boisBloqueM3: number): number;
 }

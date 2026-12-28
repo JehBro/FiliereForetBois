@@ -31,6 +31,8 @@ import type { EtatDesScieries } from './sciage';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import type { QualiteSciable } from './valeurs';
 import { suiviParLeJoueur } from './offres-de-coupe';
+import { creerPreparationDeLHiver } from './preparation-de-l-hiver';
+import { enPeriodeHumide } from './arrets-de-chantier';
 import { creerVendeursDeCoupes } from './vendeurs-de-coupes';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
@@ -111,13 +113,11 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const sansSciage = (lot: LotSurPied) => lot.composants.every((c) => c.usage === 'industrie');
 
   function couverture(scierie: Scierie, contexte: ContexteDePas) {
-    const { lots } = contexte.lire<EtatDesStocks>('stocks');
     const { bois } = contexte.lire<EtatDeLExploitation>('exploitation');
     const acheteur = exploitant(scierie, contexte);
-    const stock = lots.reduce((s, l) => (l.proprietaire === acheteur ? s + l.volume : s), 0);
     const attendu = bois.filter((b) => b.acheteur === acheteur).reduce((s, b) => s + volumeTotal(b.composants.filter((c) => c.usage === 'sciage')), 0);
     return {
-      stockM3: versM3(stock),
+      stockM3: avantLHiver.stockDisponibleM3(acheteur, contexte.lire, contexte.jourDeJeu),
       achetesNonLivresM3: versM3(attendu),
       contratsAttendusM3: 0,
       consommationJourM3: versM3(valeurs.consommationJour(scierie, contexte.jourDeJeu, contexte.lire)),
@@ -125,7 +125,15 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   const joursDeStockCible = valeurDeLaTable(lireTable(p, 'jours_stock_cible'), 'scierie', 'jours_stock_cible');
-  const urgenceDeLaScierie = (scierie: Scierie, contexte: ContexteDePas): number => urgenceStock(joursDeStockCible, couverture(scierie, contexte));
+  const avantLHiver = creerPreparationDeLHiver(monde, p, joursDeStockCible);
+
+  function cibleDeStockM3(scierie: Scierie, contexte: ContexteDePas): number {
+    const parJour = versM3(valeurs.consommationJour(scierie, contexte.jourDeJeu, contexte.lire));
+    return avantLHiver.cibleM3(exploitant(scierie, contexte), parJour, contexte.lire, contexte.jourDeJeu);
+  }
+
+  const urgenceSelon = (cibleM3: number, besoins: ReturnType<typeof couverture>): number => urgenceStock(cibleM3 / besoins.consommationJourM3, besoins);
+  const urgenceDeLaScierie = (scierie: Scierie, contexte: ContexteDePas): number => urgenceSelon(cibleDeStockM3(scierie, contexte), couverture(scierie, contexte));
 
   // D-0317 P4 [CONTRAT PROPOSÉ] : ce que voit la scierie, c'est le bois coupé, au bord de la route et à
   // son parc. Au-dessus de sa cible, elle ne rachète ce mois-ci qu'une part de ce qu'elle scie, et
@@ -135,8 +143,8 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const acheteur = exploitant(scierie, contexte);
     const parJour = versM3(valeurs.consommationJour(scierie, jourDeJeu, lire));
     const parAn = parJour * JOURS_PAR_AN;
-    const stock = versM3(lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === acheteur ? s + l.volume : s), 0));
-    const cible = parJour * joursDeStockCible;
+    const stock = avantLHiver.stockDisponibleM3(acheteur, lire, jourDeJeu);
+    const cible = cibleDeStockM3(scierie, contexte);
     const { bois, chantiers } = lire<EtatDeLExploitation>('exploitation');
     const enCours = new Set(chantiers.chantiers.filter((c) => c.equipe !== undefined).map((c) => c.id));
     const enForet = bois.filter((b) => b.acheteur === acheteur && !b.enVente);
@@ -326,20 +334,22 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // l'extérieur. Rend ce qu'elle a acheté, en m³. Une consigne du joueur ne porte que sur les coupes du bassin.
   function acheterDehors(scierie: Scierie, dejaAcheteM3: number, contexte: ContexteDePas): number {
     const { lire } = contexte;
-    const besoins = couverture(scierie, contexte);
-    const urgence = urgenceStock(joursDeStockCible, besoins);
-    if (consigneDe(scierie, contexte) !== null || !prendLInitiative(urgence, nombre('seuil_initiative'), { archetype: 'scierie', boisDeChauffage: false })) return 0;
+    // En période humide, rien de ce qui est encore en forêt n'arrivera à temps (D-0332 point 5).
+    const besoins = { ...couverture(scierie, contexte), ...(enPeriodeHumide(lire, monde(), contexte.jourDeJeu) ? { achetesNonLivresM3: 0 } : {}) };
+    const cibleM3 = cibleDeStockM3(scierie, contexte);
+    const presse = urgenceSelon(cibleM3, besoins);
+    if (consigneDe(scierie, contexte) !== null || !prendLInitiative(presse, nombre('seuil_initiative'), { archetype: 'scierie', boisDeChauffage: false })) return 0;
     const acheteur = exploitant(scierie, contexte);
     const plancher = plancherDeTresorerie(scierie, contexte);
-    if (!peutAcheter(tresorerie(contexte, monde(), acheteur), plancher, urgence)) return 0;
+    if (!peutAcheter(tresorerie(contexte, monde(), acheteur), plancher, presse)) return 0;
 
-    const manqueM3 = besoins.consommationJourM3 * joursDeStockCible - besoins.stockM3 - besoins.achetesNonLivresM3;
+    const manqueM3 = cibleM3 - besoins.stockM3 - besoins.achetesNonLivresM3;
     const placeM3 = versM3(scierie.capaciteParc - lotsDuParc(lire<EtatDesStocks>('stocks'), acheteur).reduce((s, l) => s + l.volume, 0));
     const volumeM3 = Math.min(manqueM3, placeM3, exterieur.resteAchetableM3(besoins.consommationJourM3, dejaAcheteM3));
     const arret = coutDUnArretM3(scierie, contexte);
     const achat = exterieur.lotDuDehors(scierie, volumeM3, (essence, qualite) => {
       const valeur = Math.round(valeurAuParcM3(essence, qualite, scierie, contexte));
-      return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret, urgence);
+      return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret, presse);
     });
     if (achat === null) return 0;
     const { montant, bois } = achat;

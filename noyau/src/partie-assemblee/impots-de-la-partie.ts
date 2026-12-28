@@ -35,10 +35,10 @@ export interface EtatDesImpots {
   deficitsDesPrestataires: Record<string, Centimes>;
 }
 
-const RECETTES: Poste[] = ['vente_de_bois_abattu', 'vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'aide_aux_machines'];
+const RECETTES: Poste[] = ['vente_de_bois_abattu', 'vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'vente_de_depot', 'aide_aux_machines'];
 const DEPENSES: Poste[] = ['depot', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard'];
-// Un achat de matériel se déduit sur sa durée, par l'amortissement.
-const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion'];
+// Un achat de matériel se déduit sur sa durée, par l'amortissement. Un terrain ne s'amortit pas.
+const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion', 'achat_de_depot'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // Rend l'impôt de l'année, et les pertes qui restent à déduire des années suivantes (D-0331 P6).
@@ -70,7 +70,7 @@ export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       return e.de === monde().joueur && e.motif!.poste === 'cvo_de_la_scierie' ? s - e.montant : s;
     }, 0);
     return {
-      materiel: sesBiens().valeurDuMateriel(lire, jourDeJeu),
+      materiel: sesBiens().valeurDuMateriel(lire, jourDeJeu) + sesBiens().equipementsDesDepots(lire, jourDeJeu),
       stocks: sesBiens().valeurDuBoisAchete(lire) + aEncaisser - sesBiens().boisAPayer(lire),
       interetsDus: lire<EtatDesEmprunts>('emprunts').interetsDus,
     };

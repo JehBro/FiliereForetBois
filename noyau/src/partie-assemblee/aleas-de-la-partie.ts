@@ -16,6 +16,8 @@ export interface EtatDesAleas {
   hiver: PeriodeDeRalentissement | null;
   // Tirée au début de l'hiver ; null quand il n'y en a pas.
   tempeteLe: number | null;
+  // Tout ce mois-ci (D-0332 point 4).
+  dangerDeFeuExtreme: boolean;
   scolytes: EtatDesScolytes;
 }
 
@@ -37,7 +39,7 @@ export function creerAleasDeLaPartie(monde: () => Monde, p: Parametres): ModuleD
 
   function agir(etat: EtatDesAleas, contexte: ContexteDePas): EtatDesAleas {
     const { jourDeJeu } = contexte;
-    let { hiver, tempeteLe } = etat;
+    let { hiver, tempeteLe, dangerDeFeuExtreme } = etat;
     if (estPremierJourDeLAnnee(jourDeJeu)) hiver = hiverDeLAnnee(contexte);
     const debutDeMois = estPremierJourDuMois(jourDeJeu);
     if (debutDeMois && tempetes.debutDeLHiver(positionDansLAnnee(jourDeJeu).mois)) tempeteLe = tempetes.jourDeLaTempete(contexte);
@@ -45,15 +47,18 @@ export function creerAleasDeLaPartie(monde: () => Monde, p: Parametres): ModuleD
       tempetes.frapper(contexte);
       tempeteLe = null;
     }
-    if (debutDeMois) feux.bruler(contexte);
+    if (debutDeMois) {
+      feux.bruler(contexte);
+      dangerDeFeuExtreme = feux.dangerExtreme(contexte);
+    }
     if (jourDeJeu % JOURS_PAR_SEMAINE === 0) vols.volerAuBordDesRoutes(contexte);
-    return { hiver, tempeteLe, scolytes: scolytes.suivre(etat.scolytes, contexte) };
+    return { hiver, tempeteLe, dangerDeFeuExtreme, scolytes: scolytes.suivre(etat.scolytes, contexte) };
   }
 
   return {
     nom: 'aleas',
     rythme: 'alea',
-    etatInitial: (): EtatDesAleas => ({ hiver: null, tempeteLe: null, scolytes: { epidemies: {}, sources: [], massifsCharges: [] } }),
+    etatInitial: (): EtatDesAleas => ({ hiver: null, tempeteLe: null, dangerDeFeuExtreme: false, scolytes: { epidemies: {}, sources: [], massifsCharges: [] } }),
     agir: (etat, contexte) => agir(etat as EtatDesAleas, contexte),
   };
 }

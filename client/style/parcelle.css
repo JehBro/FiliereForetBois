@@ -215,6 +215,14 @@
   width: 100%;
 }
 
+.depot-fiche > .fiche-lignes + * {
+  margin-top: 1rem;
+}
+
+.depot-projet .aide + .fiche-lignes {
+  margin-top: 0.75rem;
+}
+
 .fiche-action .fiche-reponse {
   font-weight: 700;
 }

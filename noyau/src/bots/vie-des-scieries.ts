@@ -72,3 +72,12 @@ export function salariesDUneLigne(ligne: LigneDeScierie, salaries: Record<LigneD
   const saisonniers = ligne === 'petite_ruban' ? effectif * partSaisonnierePetite : 0;
   return { permanents: effectif - saisonniers, saisonniers };
 }
+
+// D-0332 P5 : avant l'hiver, elle garde de quoi scier pendant une période humide de durée moyenne, à
+// hauteur de la part de ses achats que cette période bloquerait en forêt.
+export function cibleDeStockAvantLHiver(cibleDeBaseM3: number, consommationJourM3: number, [dureeMin, dureeMax]: [number, number], partDesAchatsBloquables: number): number {
+  const dureeMoyenne = (dureeMin + dureeMax) / 2; // constante : moyenne de deux bornes
+  return cibleDeBaseM3 + consommationJourM3 * dureeMoyenne * partDesAchatsBloquables;
+}
+
+export const stockDisponible = (stockTotalM3: number, boisBloqueM3: number): number => stockTotalM3 - boisBloqueM3;

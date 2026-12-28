@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { bienConcerne, phraseDeLEvenement } from './evenements';
-import { coutAPleinTravail, coutDuModele, lignesDuMateriel, ouEnEst, phraseDuRecrutement, retardDHiver, type Chantier, type Equipe } from './equipes';
+import { coutAPleinTravail, coutDuModele, lignesDuMateriel, ouEnEst, phraseDuRecrutement, type Chantier, type Equipe } from './equipes';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
 
 const JOUR = { annee: 2, mois: 3, jourDuMois: 4 };
 const modele = { chaine: 'mecanisee' as const, machines: [], prixCentimes: 83_000_000, aideCentimes: 16_600_000, pretMaximumCentimes: 0, salaries: 2, capaciteM3ParMois: 1_500, entretienMensuelCentimes: 691_667, salairesMensuelsCentimes: 540_000 };
-const chantier: Chantier = { id: 1, unite: 4, volumeM3: 200, aMesEquipes: true, etat: 'en_attente', debutPrevuLe: JOUR, finPrevueLe: null, retardDHiverJours: 0, peutChangerDeMains: true };
+const chantier: Chantier = { id: 1, unite: 4, volumeM3: 200, aMesEquipes: true, etat: 'en_attente', debutPrevuLe: JOUR, finPrevueLe: null, peutChangerDeMains: true };
 const espaces = (texte: string) => texte.replace(/\s/g, ' ');
 
 describe('V18 : mes équipes (D-0272)', () => {
@@ -28,7 +28,7 @@ describe('V18 : mes équipes (D-0272)', () => {
     expect(ouEnEst(chantier)).toBe('Début vers le 4 mars, année 2');
     expect(ouEnEst({ ...chantier, debutPrevuLe: null })).toBe('En attente, pas avant un an');
     expect(ouEnEst({ ...chantier, etat: 'au_travail', debutPrevuLe: null, finPrevueLe: JOUR })).toBe('En cours, fin vers le 4 mars, année 2');
-    expect([retardDHiver(chantier), retardDHiver({ ...chantier, retardDHiverJours: 1 })]).toEqual(['', '1 jour']);
+    expect(ouEnEst({ ...chantier, etat: 'danger_de_feu', debutPrevuLe: null })).toContain('danger de feu extrême');
   });
 
   it('le journal nomme l\'équipe ; chaque refus a sa phrase', () => {

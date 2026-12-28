@@ -1,7 +1,7 @@
 // Module « exploitation » : les coupes vendues passent par les entreprises de travaux.
 //
-// D-0154 : file d'attente, puis un rendement journalier par équipe ; U-0054, D-0012 : moins
-// de travail pendant l'hiver. Le bois d'industrie se vend au bord de la route.
+// D-0154 : file d'attente, puis un rendement journalier par équipe. D-0332 : tout s'arrête quand le
+// sol est trop humide ou le danger de feu extrême. Le bois d'industrie se vend au bord de la route.
 
 import { appliquerTaux, type Centimes } from '../argent/argent';
 import { equipesDeRenfort, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
@@ -11,10 +11,9 @@ import { estPremierJourDuMois } from '../temps/calendrier';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { affecterMesEquipes, avancerUnJour, type Chantier, type Equipe, type EtatExploitation, type SortieDuJour } from '../recolte/exploitation';
-import { enRalentissement, facteurCapacite } from '../recolte/hiver';
 import type { ChaineExploitation, NomDeChaine } from '../recolte/operations';
 import type { ClasseQualite } from '../supply/stocks';
-import type { EtatDesAleas } from './aleas-de-la-partie';
+import { arretDesChantiers } from './arrets-de-chantier';
 import type { LireModule } from './commandes-de-foret';
 import { volumeTotal, type Composant } from './coupes';
 import { AUCUNE_LIMITE, creerDebouchesDeLIndustrie, type EtatDesDebouches } from './debouches-de-l-industrie';
@@ -126,35 +125,22 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
       return bois.map(({ enPropre, ...b }) => (enPropre && equipes.some((e) => peutTravailler(e.chaine, monde().unites[b.unite].terrain)) ? { ...b, enPropre } : b));
     },
 
-    capaciteDuJour(lire: LireModule, jour: Jour): number {
-      const { hiver } = lire<EtatDesAleas>('aleas');
-      return hiver === null ? 1 : facteurCapacite(jour, hiver, { tauxReduction: 1 - lireNombre(p, 'taux_reduction_hiver') });
-    },
-
-    // D-0289 P3, D-0293 P8 : sans desserte, on ne travaille pas quand le sol est humide. Le
-    // chantier attend son tour, et l'équipe en prend un autre.
-    suspendus({ bois }: EtatDeLExploitation, lire: LireModule, jour: Jour): Set<number> {
-      const { recolte, unites } = monde();
-      const humide = recolte.estEnPeriodeHumide(enRalentissement(jour, lire<EtatDesAleas>('aleas').hiver));
-      return new Set(bois.filter((b) => b.enVente || (humide && !recolte.chantierPossible(unites[b.unite].desserte, humide))).map((b) => b.id));
-    },
-
     // Les ETF d'un côté, les équipes du joueur de l'autre.
-    journee({ equipes, chantiers }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour, capacite: number): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+    journee({ equipes, chantiers }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
       const enPropre = (c: Chantier) => bois.get(c.id)!.enPropre === true;
       // Rendu par une équipe du joueur disparue, un chantier attend une ETF.
       const pourLesETF = chantiers.filter((c) => !enPropre(c)).map((chantier): Chantier => {
         const { equipe, ...c } = chantier;
         return equipe === undefined || equipe > 0 ? chantier : { ...c, chaine: chaineDesETF(bois.get(c.id)!.unite) };
       });
-      const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, capacite);
+      const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, 1);
       const siens = chantiers.filter(enPropre);
       if (siens.length === 0) return etf;
       const equipesPresentes = mesEquipes(lire);
       // Une équipe revendue ou saisie laisse son chantier à la suivante.
       const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
       const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
-      const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, capacite);
+      const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, 1);
       return { etat: { equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers] }, sorties: [...etf.sorties, ...joueur.sorties] };
     },
 
@@ -296,16 +282,23 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     return { ...etat, bois };
   }
 
+  // Un chantier remis en vente attend, et son équipe en prend un autre. Les jours où aucun engin
+  // n'entre en forêt, chacune garde le sien.
+  function journeeDeChantier({ bois, chantiers }: EtatDeLExploitation, { lire, jourDeJeu }: ContexteDePas): { chantiers: EtatExploitation; sorties: SortieDuJour[] } {
+    if (arretDesChantiers(lire, monde(), jourDeJeu) !== null) return { chantiers, sorties: [] };
+    const enVente = new Set(bois.filter((b) => b.enVente).map((b) => b.id));
+    const ouverts = chantiers.chantiers.filter((c) => !enVente.has(c.id));
+    const { etat, sorties } = regles.journee({ ...chantiers, chantiers: ouverts }, new Map(bois.map((b) => [b.id, b])), lire, jourDeJeu);
+    const arretes = chantiers.chantiers.filter((c) => enVente.has(c.id)).map(({ equipe: _, ...chantier }) => chantier);
+    return { chantiers: { ...etat, chantiers: [...etat.chantiers, ...arretes] }, sorties };
+  }
+
   function agir(recu: EtatDeLExploitation, contexte: ContexteDePas): EtatDeLExploitation {
     const precedent = reprendreLesCoupesOubliees(recu, contexte);
     const ajuste = ajusterLesRenforts(precedent, contexte.jourDeJeu);
     const etat = { ...ajuste, bois: regles.rendreAuxETF(ajuste.bois, contexte.lire) };
     const parId = new Map(etat.bois.map((b) => [b.id, b]));
-    const suspendus = regles.suspendus(etat, contexte.lire, contexte.jourDeJeu);
-    const ouverts = etat.chantiers.chantiers.filter((c) => !suspendus.has(c.id));
-    const { etat: avances, sorties } = regles.journee({ ...etat.chantiers, chantiers: ouverts }, parId, contexte.lire, contexte.jourDeJeu, regles.capaciteDuJour(contexte.lire, contexte.jourDeJeu));
-    const arretes = etat.chantiers.chantiers.filter((c) => suspendus.has(c.id)).map(({ equipe: _, ...chantier }) => chantier);
-    const chantiers = { ...avances, chantiers: [...avances.chantiers, ...arretes] };
+    const { chantiers, sorties } = journeeDeChantier(etat, contexte);
     const arrivages: Arrivage[] = [];
     let { abattu } = etat;
     const { industriels } = monde();

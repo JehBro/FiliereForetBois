@@ -30,8 +30,8 @@ describe('avant de partir (V11)', () => {
     const [bord, parc, rupture] = risquesDeLAbsence({
       ...AVANT,
       bois: [
-        { essence: 'epicea', lieu: 'bord_de_route', volumeM3: 120, declasseM3: 0, joursAvantPerte: 12, unite: 3 },
-        { essence: 'chene', lieu: 'parc', volumeM3: 40, declasseM3: 40, joursAvantPerte: null, unite: null },
+        { essence: 'epicea', lieu: 'bord_de_route', volumeM3: 120, declasseM3: 0, surPisteM3: 0, joursAvantPerte: 12, unite: 3 },
+        { essence: 'chene', lieu: 'parc', volumeM3: 40, declasseM3: 40, surPisteM3: 0, joursAvantPerte: null, unite: null },
       ],
       joursDeSciage: 1,
     }, FINANCES);

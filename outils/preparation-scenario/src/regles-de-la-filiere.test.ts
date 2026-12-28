@@ -94,10 +94,18 @@ describe('un besoin d’argent (D-0290 P5, D-0293 P6)', () => {
 describe('une coupe jamais commencée (D-0290 P9, D-0293 P7)', () => {
   it('coûte une pénalité, puis revient à son vendeur, qui la remet en vente ; rien ne se perd', () => {
     const { partie, jusquA } = monter({});
-    // Le 31 janvier de la deuxième année, des coupes attendent leur équipe. On vieillit leur vente.
-    const veille = jusquA(partie.nouvellePartie(1), UN_AN + 30);
-    const enCours = new Set(exploitation(veille).chantiers.chantiers.filter((c) => c.equipe !== undefined).map((c) => c.id));
-    const { id, acheteur, vente } = exploitation(veille).bois.find((b) => !b.entame && !enCours.has(b.id))!;
+    // La deuxième année, une coupe attend son équipe. On vieillit sa vente.
+    const enAttente = (etat: EtatPartie) => {
+      const enCours = new Set(exploitation(etat).chantiers.chantiers.filter((c) => c.equipe !== undefined).map((c) => c.id));
+      return exploitation(etat).bois.find((b) => !b.entame && !enCours.has(b.id));
+    };
+    // Les retards se regardent le premier du mois : on cherche à la veille de chacun.
+    let veille = partie.nouvellePartie(1);
+    for (const finDeMois of [30, 58, 89, 119, 150, 180]) {
+      veille = jusquA(veille, UN_AN + finDeMois);
+      if (enAttente(veille) !== undefined) break;
+    }
+    const { id, acheteur, vente } = enAttente(veille)!;
     const venduIlYA = (mois: number): EtatPartie => {
       const { bois, ...reste } = exploitation(veille);
       const jour = veille.jourCourant - mois * 31;

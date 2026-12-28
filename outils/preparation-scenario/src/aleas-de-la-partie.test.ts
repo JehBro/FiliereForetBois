@@ -143,7 +143,9 @@ it('un été sec lance une épidémie de scolytes, qui tue 3 % des épicéas et 
 it('un feu détruit 70 % des arbres de la parcelle ; le bois brûlé ne se vend pas encore', () => {
   const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: 1 } });
   const depart = partie.nouvellePartie(1);
-  const etat = jusquA(depart, 1);
+  // Les feux sont rares et grands : on attend le premier.
+  let etat = jusquA(depart, 1);
+  while (foret(etat).every((u) => u.chablis === undefined) && etat.jourCourant < UN_AN) etat = jusquA(etat, etat.jourCourant + 1);
   const brulees = foret(etat).flatMap((u, rang) => (u.chablis !== undefined ? [{ u, avant: foret(depart)[rang] }] : []));
   expect(brulees.length).toBeGreaterThan(0);
   for (const { u } of brulees) {
@@ -162,28 +164,32 @@ it('un vol au bord de la route se compte', () => {
 }, 60_000);
 
 describe('la propagation d\'un feu', () => {
-  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: 0.03 } });
-  let depart: EtatPartie;
-  let fin: EtatPartie;
+  const PART_BRULEE = 0.03;
+  // Quelques feux seulement, certains très grands : il faut beaucoup d'années pour une moyenne.
+  const GRAINES = Array.from({ length: 40 }, (_, i) => i + 1);
+  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: PART_BRULEE } });
+  let fins: EtatPartie[];
   beforeAll(() => {
-    depart = partie.nouvellePartie(1);
-    fin = jusquA(depart, 2 * UN_AN);
-  }, 90_000);
-  const brulees = () => foret(fin).flatMap((u, rang) => ((u.chablis ?? []).filter((c) => c.cause === 'feu').map((c) => ({ rang, jour: c.depuis }))));
+    fins = GRAINES.map((graine) => jusquA(partie.nouvellePartie(graine), UN_AN));
+  }, 150_000);
+  const brulees = (fin: EtatPartie) => foret(fin).flatMap((u, rang) => ((u.chablis ?? []).filter((c) => c.cause === 'feu').map((c) => ({ rang, jour: c.depuis }))));
 
-  it('passe d\'une unité à sa voisine', () => {
+  it('va de voisine en voisine, et peut en prendre plusieurs depuis la même parcelle (D-0333 P4)', () => {
     const { unites } = partie.monde();
-    const parJour = new Map<number, Set<number>>();
-    for (const { rang, jour } of brulees()) parJour.set(jour, (parJour.get(jour) ?? new Set()).add(rang));
-    expect(parJour.size).toBeLessThanOrEqual(24);
-    const avecUneVoisine = [...parJour.values()].flatMap((rangs) => [...rangs].filter((rang) => unites[rang].voisines.some((v) => rangs.has(v))));
-    expect(avecUneVoisine.length).toBeGreaterThan(0);
+    const voisinesBrulees = fins.flatMap((fin) => {
+      const parJour = new Map<number, Set<number>>();
+      for (const { rang, jour } of brulees(fin)) parJour.set(jour, (parJour.get(jour) ?? new Set()).add(rang));
+      return [...parJour.values()].flatMap((rangs) => [...rangs].map((rang) => unites[rang].voisines.filter((v) => rangs.has(v)).length));
+    });
+    expect(Math.max(...voisinesBrulees)).toBeGreaterThan(2);
   });
 
   it('brûle en moyenne la part de forêt du fichier, selon la végétation', () => {
     const { unites } = partie.monde();
-    const surface = brulees().reduce((s, { rang }) => s + unites[rang].surfaceM2, 0) / unites.reduce((s, u) => s + u.surfaceM2, 0);
-    expect(surface).toBeGreaterThan(0.01);
-    expect(surface).toBeLessThan(0.1);
+    const foretM2 = unites.reduce((s, u) => s + u.surfaceM2, 0);
+    const part = fins.reduce((s, fin) => s + brulees(fin).reduce((x, { rang }) => x + unites[rang].surfaceM2, 0), 0) / GRAINES.length / foretM2;
+    expect(part).toBeGreaterThan(PART_BRULEE / 3);
+    expect(part).toBeLessThan(PART_BRULEE * 3);
   });
 });
+

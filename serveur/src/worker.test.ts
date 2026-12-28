@@ -250,12 +250,12 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
     const vue = (await appeler('GET', '/api/depot', session)).corps;
-    expect(vue).toMatchObject({ depot: null, demandeEnAttente: false, enlevements: { destination: 'scierie' }, autorisation: { auDelaDeM3: 1000, mois: 9 } });
-    expect(vue.emplacements.length).toBeGreaterThan(0);
-    const projet = { type: 'construire_un_depot', sorte: 'sec', capaciteM3: 20_000, site: 0 };
-    expect((await commander({ ...projet, capaciteM3: 20_001 })).corps).toEqual({ erreur: 'capacite_hors_bornes' });
+    expect(vue).toMatchObject({ depots: [], demandeEnAttente: false, enlevements: { destination: 'scierie' }, autorisation: { auDelaDeM3: 1000, mois: 9 } });
+    expect(vue.terrains.length).toBeGreaterThan(0);
+    const projet = { type: 'construire_un_depot', sorte: 'sec', lieu: { site: 0 }, surfaceM2: 10_000, terrainM2: 10_000, pret: null };
+    expect((await commander({ ...projet, terrainM2: 9_999 })).corps).toEqual({ erreur: 'surface_hors_bornes' });
     expect((await commander(projet)).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
-    expect((await commander({ ...projet, capaciteM3: 100 })).statut).toBe(202);
+    expect((await commander({ ...projet, surfaceM2: 50, terrainM2: 50 })).statut).toBe(202);
     expect((await commander({ type: 'regler_consigne', consigne: { code: 'C4', active: true, parametres: { priorite: 'plus_anciens', destination: 'depot' } } })).statut).toBe(202);
     expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true });
   }, 30_000);

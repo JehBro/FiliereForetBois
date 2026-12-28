@@ -201,6 +201,11 @@ export interface ModuleExploitation {
     chaines: ChaineExploitation[],
     facteurCapacite: number,
   ): { etat: EtatExploitation; sorties: SortieDuJour[] };
+  /**
+   * D-0332 P3, P4 : les chantiers d'exploitation s'arrêtent dans toutes les parcelles pendant la période humide,
+   * et les jours de danger de feu extrême.
+   */
+  chantiersPossibles(enPeriodeHumide: boolean, dangerDeFeuExtreme: boolean): boolean;
 }
 
 /** Ralentissement d'hiver à durée variable (D-0012, R04-10). */
@@ -421,6 +426,16 @@ export interface ModuleTransport {
    * (`desserte_par_exploitabilite`), jamais pendant la période humide (jours du ralentissement d'hiver, D-0293 P8). Le dépôt est toujours accessible.
    */
   enlevementParGrumierPossible(acces: 'route_empierree' | 'piste' | 'aucune' | 'depot', enPeriodeHumide: boolean): boolean;
+  /**
+   * D-0332 P1 : le bois d'une unité attend sur une place de dépôt au bord d'une route empierrée si une route passe à moins de
+   * `distance_debardage_max` (500 m, limite incluse, précision) ; sinon sur une piste.
+   */
+  lieuDeChargement(distanceALaRouteEmpierreeM: number, distanceDebardageMaxM: number): 'place_route_empierree' | 'piste';
+  /**
+   * D-0332 P2 : une place au bord de la route a une capacité (`capacite_place_depot_m3`) ; quand les places à portée sont pleines,
+   * le lot attend sur une piste (bloqué en période humide, D-0330).
+   */
+  ouAttendLeLot(volumeDuLotM3: number, placeLibreSurLesPlacesAPorteeM3: number): 'place_route_empierree' | 'piste';
 }
 
 // ---------------------------------------------------------------- consignes (D-0037, D-0122)

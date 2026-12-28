@@ -3,7 +3,9 @@
 
 import { tauxEnDixMilliemes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
+import { capaciteDUnePlaceDeDepot, type ReliefDUnePlace } from '../economie/depot';
 import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
+import { depuisM3, type Volume } from '../foret/grandeurs';
 import { creerStation, type ClasseDExploitabilite } from '../geographie/station';
 import { lireTable, type Parametres } from '../parametres';
 import type { NiveauDeDesserte, RegleDeRecolte } from '../recolte/valeurs';
@@ -37,6 +39,8 @@ export interface UniteDuMonde {
   // Sa place de dépôt, en mètres ; y croît vers le sud.
   lieu: { x: number; y: number };
   distanceARouteM: number;
+  // Rang de cette place parmi celles du bassin.
+  place: number;
   distanceAuBatiM: number;
   // Ce que le sol et l'exposition ajoutent aux dégâts d'une tempête.
   facteurTempete: number;
@@ -74,7 +78,22 @@ export function proprietaireDuJoueur(id: string): Proprietaire {
   return { id, archetype: 'joueur', unites: [], surfaceHa: 0 };
 }
 
-export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[], recolte: RegleDeRecolte, p: Parametres): UniteDuMonde[] {
+// D-0333 P2 : chaque place de dépôt, au bord d'une route empierrée, tient un volume selon son relief :
+// celui de la première unité qu'elle sert.
+export function lesPlacesDeDepot({ unites }: PaquetDeBassin, p: Parametres): { rangs: Map<string, number>; capacites: Volume[] } {
+  const table = lireTable(p, 'capacite_place_depot_m3') as Record<ReliefDUnePlace, number>;
+  const rangs = new Map<string, number>();
+  const capacites: Volume[] = [];
+  for (const { id, placeDeDepot, relief } of unites) {
+    if (placeDeDepot === undefined || relief === undefined) throw new Error(`unité ${id} : place de dépôt ou relief absent du bassin`);
+    if (rangs.has(placeDeDepot)) continue;
+    rangs.set(placeDeDepot, capacites.length);
+    capacites.push(depuisM3(capaciteDUnePlaceDeDepot(relief, table)));
+  }
+  return { rangs, capacites };
+}
+
+export function lesUnites(bassin: PaquetDeBassin, places: Map<string, number>, proprietaires: Proprietaire[], recolte: RegleDeRecolte, p: Parametres): UniteDuMonde[] {
   const parId = new Map(proprietaires.map((pr) => [pr.id, pr]));
   const station = creerStation(p);
   const cvo = tauxEnDixMilliemes(lireTable(p, 'taux_cvo').proprietaire_sur_pied);
@@ -87,7 +106,7 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
     const pente = u.depart?.terrain.penteMinPct;
     if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
     // D-0290 P6 : la forêt publique verse ses frais de garderie en plus de la CVO.
-    const partGarderie = u.enMontagne === true ? garderie.montagne : garderie.plaine;
+    const partGarderie = u.relief === 'montagne' ? garderie.montagne : garderie.plaine;
     const classe = exploitabilite(u, pente, station);
     const { sol, terrain, indiceDeHauteurMilliemes } = u.depart!;
     const lieu = lieux.get(u.placeDeDepot ?? '');
@@ -106,7 +125,8 @@ export function lesUnites(bassin: PaquetDeBassin, proprietaires: Proprietaire[],
       massif: u.massif,
       lieu,
       // Les places de dépôt sont au bord des routes.
-      distanceARouteM: u.distanceDebardageM!,
+      distanceARouteM: u.distanceRouteM!,
+      place: places.get(u.placeDeDepot!)!,
       distanceAuBatiM: u.distanceAuBatiM,
       facteurTempete: aleas.facteurSol({ superficiel: station.solSuperficiel(sol.profondeurDm * CM_PAR_DM), engorgeEnHiver: engorge }) * aleas.facteurExposition(terrain.expositionDegres ?? null),
       indiceDeHauteur: indiceDeHauteurMilliemes,
@@ -128,7 +148,7 @@ function pisteAPortee({ depart }: UniteDuPaquet): boolean {
 function exploitabilite(unite: UniteDuPaquet, pentePct: number, station: ReturnType<typeof creerStation>): ClasseDExploitabilite {
   const { distanceDebardageM, depart } = unite;
   const { portance, asperite, itineraire } = depart!.terrain;
-  if (distanceDebardageM === undefined || itineraire === undefined) throw new Error(`unité ${unite.id} : débardage absent du bassin`);
+  if (distanceDebardageM === undefined || unite.distanceRouteM === undefined || itineraire === undefined) throw new Error(`unité ${unite.id} : débardage absent du bassin`);
   const impraticable = asperite > 0 || itineraire === ITINERAIRE_A_CREER || portance < TOUJOURS_PORTANT;
   const points = station.pointsDExploitabilite(distanceDebardageM, pentePct, impraticable);
   return station.classeDExploitabilite(points, itineraire === ITINERAIRE_IMPOSSIBLE);

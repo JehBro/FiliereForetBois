@@ -130,12 +130,15 @@ export type OrdreALaForet =
   | { type: 'abattre'; cause: CauseDeChablis; coups: { unite: number; parts: Record<string, number>; repriseLe?: number }[] }
   | { type: 'attaquer_les_pins_au_sol'; unites: number[] }
   | { type: 'degager'; unite: number }
+  // D-0333 P1 : la surface d'une place de dépôt sort de la production.
+  | { type: 'sortir_de_la_production'; unite: number; surfaceM2: number }
   | { type: 'sortir_les_chablis'; unite: number; part: number };
 
 function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, jour: number): EtatDeLaForet {
   if (ordre.type === 'prelever') return prelever(foret, ordre);
   const unites = [...foret.unites];
-  if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
+  if (ordre.type === 'sortir_de_la_production') unites[ordre.unite] = { ...unites[ordre.unite], surfaceM2: unites[ordre.unite].surfaceM2 - ordre.surfaceM2 };
+  else if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
   else if (ordre.type === 'attaquer_les_pins_au_sol') {
     for (const unite of ordre.unites) unites[unite] = { ...unites[unite], chablis: unites[unite].chablis!.map((c) => ({ ...c, pinsAttaques: true })) };
   } else if (ordre.type === 'degager') {

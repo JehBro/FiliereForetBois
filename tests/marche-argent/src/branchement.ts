@@ -42,6 +42,7 @@ import * as forets from '../../../noyau/src/marche/forets';
 import { creerDiametreMinDeSciage, usageDuBoisPourLaValeur } from '../../../noyau/src/scierie/bois-sciable';
 import * as assurance from '../../../noyau/src/economie/assurance';
 import * as gestion from '../../../noyau/src/economie/gestion';
+import * as depot from '../../../noyau/src/economie/depot';
 import * as actifs from '../../../noyau/src/economie/actifs';
 import { creerCatalogue } from '../../../noyau/src/economie/catalogue';
 import * as aides from '../../../noyau/src/etat/aides-et-cotisations';
@@ -154,6 +155,7 @@ export const Actifs: ModuleActifs = {
   ...actifs.creerEntretien(PARAMETRES_DU_JEU),
   ...creerCatalogue(PARAMETRES_DU_JEU),
   valeurComptable: actifs.valeurComptable,
+  ...depot,
   prixDemandePourUneScierie: actifs.prixDemandePourUneScierie,
   entretienAvecLAge: actifs.entretienAvecLAge,
   ageDeDepartDUneLigne: actifs.ageDeDepartDUneLigne,

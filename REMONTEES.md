@@ -6,57 +6,66 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-45 : pistes fermées en période humide, les scieries du bassin manquent de bois
-Où : D-0330 point 1, D-0293 P8, `desserte_par_exploitabilite` ; scieries, transporteurs et entreprises de travaux du bassin.
+### Remontée R-47 : D-0332 et D-0333 sont construites ; des feux rares mais immenses, un test contredit, lectures à confirmer
+Où : D-0332, D-0333, D-0232 I2, D-0247 P6 ; test `tests/recolte-supply/src/valeurs-d0247.test.ts`.
 
-Constat. La règle est construite telle que décidée : tant que dure la période humide, aucun grumier ne passe sur une piste ou un chemin. Mais presque toute la forêt du jeu est desservie par des pistes :
-- Le fichier donne une route empierrée aux seules forêts d'exploitabilité « facile » : 5 % de la forêt en Auvergne-Rhône-Alpes, 16 % en Nouvelle-Aquitaine.
-- Mesure en Auvergne-Rhône-Alpes (100 000 ha, 3 ans, une seule graine, la même partie avec et sans la règle) : les scieries du bassin scient environ 5 % de moins la deuxième année et 15 % de moins la troisième.
-- Dans un essai à la main sur 100 000 ha, cinq coupes mises en vente par le joueur, à un prix minimum bas, sont toutes restées invendues. Des invendus existaient déjà avant cette règle : le lien n'est pas établi, il se mesurera sur 20 graines.
-- La cause est leur conduite. Leur bois est acheté et coupé, il attend au bord des pistes. Elles le comptent comme disponible, donc elles n'achètent rien ailleurs. Aucune règle ne leur dit de faire du stock avant la période humide, et elles n'ont pas de dépôt.
+Constat. Tout ce que ces deux décisions fixent est dans la partie complète, sauf le négociant. Quatre points demandent une réponse.
 
-Ce qui est bloqué : rien pour construire. Les mesures d'équilibre sur 20 graines donneraient un bassin trop pauvre en sciages tant que ce point n'est pas tranché.
+1. **Les feux sont devenus rares et immenses.** Le feu passe maintenant à toutes les voisines sous le vent. Or, dans le bassin, plus de huit voisines sur dix se touchent sans route ni piste : rien n'y arrête le feu, sauf une végétation peu combustible. Mesure sur 400 feux d'essai, dans deux bassins de 30 000 ha :
 
-Options vues :
-- (a) Les scieries du bassin préparent la période humide : elles font rentrer plus de bois avant, et ne comptent plus comme disponible celui qui est bloqué. Elles gardent leur activité, et le joueur affronte des concurrents qui savent travailler. Il faut une cible de stock avant la période humide.
-- (b) Plus de routes empierrées : la part de forêt desservie toute l'année est relevée, avec une source. Le dépôt du joueur devient moins utile.
-- (c) Rien ne change : les scieries s'arrêtent presque chaque hiver, et le prix des sciages monte. Un joueur qui a un dépôt prend un gros avantage.
+   | | Auvergne-Rhône-Alpes | Nouvelle-Aquitaine |
+   |---|---|---|
+   | Surface moyenne d'un feu | 265 ha | 333 ha |
+   | Un feu sur deux dépasse | 60 ha | 101 ha |
+   | Un feu sur dix dépasse | 864 ha | 989 ha |
 
-Recommandation du développeur : (a), et vérifier (b) auprès d'une source, parce que 5 % paraît bas pour un massif exploité. Non décidée.
+   La surface brûlée par an reste celle du fichier, donc plus les feux sont grands, plus ils sont rares. Pour 100 000 ha, cela donne de l'ordre d'un feu tous les vingt ans en Auvergne-Rhône-Alpes, et d'un tous les quatre ou cinq ans en Nouvelle-Aquitaine. Un joueur n'en verra presque jamais, et celui qui en subit un peut perdre toute sa forêt d'un coup.
+2. **Un test du registre contredit D-0332.** « niveaux de desserte [D-0247 P6] : avec une piste, si » attend qu'un chantier reste possible sur piste en période humide. D-0332 dit le contraire, et le fichier de paramètres aussi. Le test n'a pas été modifié : il est listé comme rouge attendu.
+3. **La réduction d'activité en hiver ne sert plus.** `taux_reduction_hiver` ralentissait les chantiers en période humide. Ils s'arrêtent maintenant tout à fait, donc ce paramètre n'a plus d'effet.
+4. **Agrandir sur un terrain voisin en vente n'est pas construit.** D-0333 le permet, mais rien ne dit quand un terrain voisin est en vente ni à quelle taille. On agrandit seulement sur la réserve achetée au départ, ou dans sa propre parcelle.
 
-### Remontée R-46 : le dépôt, le feu et les pertes sont branchés ; lectures à confirmer
-Où : D-0330, D-0331, D-0232, D-0291 P2, D-0231.
+Mesure des scieries (Auvergne-Rhône-Alpes, 3 ans, trois tirages seulement : ce n'est pas encore la mesure sur 20 graines) :
+- Bassin de 100 000 ha, un tirage : les scieries scient 161 000 m³ la troisième année, contre 126 000 m³ avant ces décisions. Elles ne s'arrêtent plus en hiver.
+- Bassin de 50 000 ha, deux tirages : 54 200 contre 47 900 m³, et 47 300 contre 37 700 m³.
+- Une partie de la hausse vient de bois acheté hors du bassin. Monter le stock avant la période humide n'ajoute presque rien : 1 % de sciage la troisième année.
+- 95 à 97 % de la forêt est à moins de 500 m d'une route. Pourtant, dans le bassin de 100 000 ha, le bois qui attend sur une piste est presque tous les mois plus abondant que celui des places. Ce n'est donc pas la distance qui bloque le bois, ce sont les places, trop petites et vite pleines. J'en déduis que renforcer une piste servira rarement au joueur, et qu'un dépôt à lui servira bien plus.
 
-Constat. Tout ce que D-0330 et D-0331 décident pour le joueur est dans la partie complète. Lectures faites, à confirmer ou à corriger :
+Lectures faites, à confirmer ou à corriger.
 
-Dépôt :
-1. Un seul dépôt par joueur. Il ne s'agrandit pas et ne se revend pas.
-2. Il se pose au bord d'une route publique, là où elle touche une zone d'activité ou un terrain agricole.
-3. Il se paie comptant, à la construction. Aucun prêt ne le finance, et une banque ne peut pas le saisir.
-4. Il compte dans la valeur nette au prix payé. Il ne s'amortit pas, donc il ne baisse pas l'impôt : aucune durée n'est au registre.
-5. Sa garde se paie chaque mois, sur le bois réellement stocké : 0,50 € par m³ et par an à sec, 3,50 € arrosé.
-6. Dans un dépôt arrosé, le bois ne se dégrade plus pendant quatre ans, puis reprend son vieillissement là où il en était. En sortir coûte 2 € de plus par m³ que dans un dépôt sec.
-7. Quand le dépôt est plein, les camions reprennent le chemin de la scierie du joueur, s'il en a une.
-8. Du bois vendu garde sa place au dépôt jusqu'à ce que l'acheteur l'enlève.
-9. Le négociant n'est pas construit : ni l'achat au bord de la route, ni les négociants du bassin.
+Bois et chantiers :
+5. Chaque parcelle ne se sert que d'une place, la plus proche. Sa capacité suit le relief de la première parcelle qu'elle dessert.
+6. Un lot qui ne tient pas sur la place reste sur la piste jusqu'à son enlèvement, même si la place se vide ensuite.
+7. La distance va du milieu de la parcelle à la route la plus proche. Routes publiques et routes forestières comptent comme empierrées, pas les pistes.
+8. Un danger de feu extrême arrête les chantiers pour le mois entier : le jeu ne connaît le danger que mois par mois.
+9. Une scierie commence à monter son stock assez tôt pour laisser aux équipes le temps de couper : sa cible de stock en jours, plus la file d'attente des entreprises de travaux.
+10. Quand une scierie n'a aucun achat en attente, toute sa part est comptée comme bloquable.
+11. En période humide, le bois acheté sur pied et pas encore coupé compte toujours quand la scierie achète dans le bassin, mais plus quand elle achète ailleurs. Sinon elle achèterait deux fois les mêmes parcelles.
 
-Feu et dégâts :
-10. Un feu passe à une seule voisine à la fois, celle qui est le plus sous le vent. Il n'y a donc pas de très grand incendie qui s'étale sur plusieurs fronts.
-11. Le vent souffle au hasard, sans direction dominante. Le danger d'une année suit la croissance des résineux : une année où ils poussent mal est une année sèche.
-12. Le nombre de départs est réglé pour que la surface brûlée soit, en moyenne, celle du fichier.
-13. Une forêt détruite en partie seulement n'est pas replantée : les arbres restants occupent le terrain.
-14. Les scolytes touchent aussi le sapin les années sèches, et les pins tombés au sol.
+Dépôts :
+12. Une place en forêt reçoit le bois des coupes du joueur jusqu'à 500 m, sans grue ni garde. Elle peut être volée. Une seule par parcelle ; elle part avec la parcelle et ne se vend pas seule. Les arbres de la surface empierrée ne sont pas vendus.
+13. Un terrain qui touche une zone d'activité se paie au prix de la zone d'activité, les autres au prix agricole.
+14. À la revente, qui se fait dépôt vide, le terrain garde son prix et l'équipement part au prix d'occasion.
+15. Un dépôt saisi part avec le bois qu'il contient.
+16. Renforcer une desserte se paie sur la longueur qui dépasse 500 m. L'effet vaut pour cette seule parcelle, et seulement pour la place où son bois attend.
+17. Les 2 m³ par m² et le seuil de danger extrême (1,5) n'ont pas de nom dans le fichier : ils sont écrits comme constantes, avec la décision citée. Mieux vaudrait des paramètres.
+18. Aucun massif du bassin n'est équipé contre le feu : la donnée n'existe pas, donc le bonus DFCI ne joue jamais.
 
-Ce qui est bloqué : le métier de négociant et ses objectifs.
+Ce qui est bloqué : rien pour la suite. Le point 1 pèse sur l'équilibre et sur l'assurance.
 
-Options vues :
-- Point 4 : (a) le dépôt s'amortit sur une durée à donner, comme un bâtiment ; (b) il ne s'amortit pas.
-- Points 1 et 3 : (a) le dépôt se revend et se finance comme le reste du matériel ; (b) il reste définitif et payé comptant.
-- Point 10 : (a) garder une seule voisine à la fois ; (b) laisser le feu passer à toutes les voisines sous le vent, avec de rares très grands feux.
+Options vues pour le point 1 :
+- (a) Une chance d'arrêt entre deux parcelles sans route ni piste (lisière, changement de peuplement, intervention à pied). Les feux deviennent plus petits et plus fréquents ; le joueur y est vraiment exposé. Il faut une valeur.
+- (b) Une taille moyenne de feu à atteindre, prise dans une statistique publique ; le jeu règle les arrêts dessus. Plus réaliste, plus long à instruire.
+- (c) Rien ne change : le feu reste un événement d'exception, qui peut ruiner un joueur.
 
-Recommandation du développeur : (a) aux points 1, 3 et 4, pour traiter le dépôt comme les autres biens, et (a) au point 10 pour janvier. Non décidée.
+Recommandation du développeur : (a) au point 1, avec une valeur calée sur la statistique de (b) ; corriger le test au point 2 ; retirer le paramètre au point 3 ; laisser le point 4 après janvier. Non décidée.
 
 ## Closes
+
+### Remontée R-46 : le dépôt, le feu et les pertes sont branchés ; lectures à confirmer
+Close par D-0333 (2026-12-28), construite : le dépôt est un terrain et un équipement, le joueur peut en avoir plusieurs, en forêt ou non, les agrandir, les revendre et les financer par un prêt, et la banque peut les saisir. Le feu passe à toutes les voisines sous le vent, et les secours peuvent l'arrêter sur une route. Les autres lectures sont confirmées. Reste le négociant (point 3). Mesures et lectures nouvelles dans R-47.
+
+### Remontée R-45 : pistes fermées en période humide, les scieries du bassin manquent de bois
+Close par D-0332 (2026-12-28), construite : places de dépôt limitées au bord des routes, bois bloqué sur les pistes et montré au joueur, desserte à renforcer, chantiers arrêtés en période humide et en danger de feu extrême, scieries qui font du stock avant la période humide. Mesures dans R-47.
 
 ### Remontée R-44 : les règles déjà décidées sont branchées (D-0327) ; ce qui leur manque et les lectures à confirmer
 Close par D-0331 (2026-12-25), construite : bois tombé estimé à sa qualité d'arrivée, bords de tempête, feu qui se propage, scolytes du sapin et des pins, replantation après un sinistre, pertes reportées, impôt des entreprises de travaux et des transporteurs, camion gagé, dégagement décidé par le joueur. Le prix du bois d'industrie et le scénario du dehors attendent Q-0334. Le vol en réseau passe après janvier. Restent à mesurer : les chablis contre le scénario Klaus sur 20 graines, et la mémoire du serveur en ligne. Lectures nouvelles dans R-46.

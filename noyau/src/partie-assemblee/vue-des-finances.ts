@@ -63,6 +63,8 @@ export interface VueDesFinances<Date = number> {
   // Machines de ses équipes, à leur valeur comptable.
   materielCentimes: Centimes;
   depotCentimes: Centimes;
+  // Pistes changées en routes empierrées.
+  desserteCentimes: Centimes;
   // Bois acheté par sa scierie, au prix payé, et ce qu'elle en doit encore.
   boisAcheteCentimes: Centimes;
   boisAPayerCentimes: Centimes;
@@ -232,7 +234,8 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
         patrimoine: patrimoine(etat),
         scierie: scierie(etat),
         materielCentimes: biensDuJoueur.valeurDuMateriel(lire, etat.jourCourant),
-        depotCentimes: biensDuJoueur.valeurDuDepot(lire),
+        depotCentimes: biensDuJoueur.valeurDesDepots(lire, etat.jourCourant),
+        desserteCentimes: biensDuJoueur.valeurDesRenforcements(lire, etat.jourCourant),
         boisAcheteCentimes: biensDuJoueur.valeurDuBoisAchete(lire),
         boisAPayerCentimes: biensDuJoueur.boisAPayer(lire),
         carboneTonnes: biensDuJoueur.scoreCarbone(lire),

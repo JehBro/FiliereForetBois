@@ -14,7 +14,8 @@ import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/par
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
-import { enlevementsDeLaConsigne, lireCommandeDeDepot, MODULE_DU_DEPOT, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
+import { enlevementsDeLaConsigne, MODULE_DU_DEPOT } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
+import { lireCommandeDeDepot, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
 import { lireCommandeDeVente, type CommandeDeVente, type RefusDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';

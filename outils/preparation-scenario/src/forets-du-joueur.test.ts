@@ -46,9 +46,12 @@ function choisir(etat: EtatPartie) {
     .sort((a, b) => b.surfaceHa - a.surfaceHa)[0];
 }
 
+// Une vieille forêt facile d'accès : sa coupe trouve preneur.
+const boisMur = (etat: EtatPartie) => partie.foretsAVendre(etat).find((f) => f.classe.min >= 80 && !f.exploitabilite.endsWith('difficile') && f.prixDemandeCentimes < 10_000_000)!;
+
 // Achète au prix demandé, qu'un vendeur accepte toujours, et attend la signature.
-function acheter(etat: EtatPartie) {
-  const { unite, prixDemandeCentimes: prix } = choisir(etat);
+function acheter(etat: EtatPartie, choix = choisir) {
+  const { unite, prixDemandeCentimes: prix } = choix(etat);
   const promis = demander(etat, { type: 'faire_une_offre', unite, prix, pret: null });
   const { signatureLe } = partie.vueDeLaParcelle(promis, unite).achat!;
   return { unite, prix, promis, signatureLe, signe: attendre(promis, signatureLe - promis.jourCourant + 1) };
@@ -163,15 +166,12 @@ describe('le marché des forêts', () => {
 
 describe('vendre une coupe chez soi (U-0018)', () => {
   it('chez un autre, c\'est refusé ; chez soi, la coupe se vend à une scierie et se paie en quatre fois', () => {
-    const { unite, signe } = acheter(arrivee);
+    const { unite, signe } = acheter(arrivee, boisMur);
     const vente: CommandeDeForet = { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 100_000 };
     expect(partie.refus(arrivee, vente)).toBe('pas_a_vous');
     expect(partie.refus(signe, vente)).toBeNull();
-    const { coupes } = partie.vueDeLaParcelle(signe, unite);
-    expect(coupes.find((c) => c.sorte === 'finale')).toMatchObject({ volumeM3: null, valeurCentimes: null, autorisationMois: 4 });
-
     const enVente = demander(signe, vente);
-    expect(partie.vueDeLaParcelle(enVente, unite).enVente).toMatchObject({ enSeance: true, autorisee: false });
+    expect(partie.vueDeLaParcelle(enVente, unite).enVente).toMatchObject({ enSeance: true });
     expect(partie.refus(enVente, vente)).toBe('deja_en_vente');
     const vendue = attendre(enVente, 300);
     const noms = partie.vueDeLaParcelle(vendue, unite).nouvelles.map((n) => n.nom);
@@ -181,6 +181,14 @@ describe('vendre une coupe chez soi (U-0018)', () => {
     expect(partie.situationDuJoueur(vendue).objectifsAtteints).toEqual(['acheter_foret', 'commander_coupe', 'vendre_premiere_coupe']);
     comptesJustes(vendue);
   }, 60_000);
+
+  it('une coupe finale attend son autorisation, et se vend sans connaître son bois', () => {
+    const { unite, signe } = acheter(arrivee);
+    const { coupes } = partie.vueDeLaParcelle(signe, unite);
+    expect(coupes.find((c) => c.sorte === 'finale')).toMatchObject({ volumeM3: null, valeurCentimes: null, autorisationMois: 4 });
+    const enVente = demander(signe, { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 100_000 });
+    expect(partie.vueDeLaParcelle(enVente, unite).enVente).toMatchObject({ enSeance: true, autorisee: false });
+  });
 
   it('un prix minimum trop haut laisse la coupe invendue ; elle peut aussi se retirer', () => {
     const { unite, signe } = acheter(arrivee);
@@ -360,7 +368,7 @@ describe('emprunter (U-0049, D-0064, D-0256, D-0309 P10)', () => {
 
 describe('le patrimoine (D-0308 P7, D-0309)', () => {
   it('une coupe vendue compte dans la valeur nette avant d\'être payée', () => {
-    const { unite, signe } = acheter(arrivee);
+    const { unite, signe } = acheter(arrivee, boisMur);
     const vendue = attendre(demander(signe, { type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: true, prixMinimum: 100_000 }), 300);
     const vue = partie.finances(vendue);
     expect(vue.creancesCentimes).toBeGreaterThan(0);

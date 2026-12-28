@@ -21,7 +21,7 @@ import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScie
 import { creerExploitation, creerReglesDeChantier, type CommandeDeChantier, type EtatDeLExploitation } from './chantiers';
 import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe } from './equipes-du-joueur';
 import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
-import { creerDepotDuJoueur, creerVerificationDuDepot, type CommandeDeDepot } from './depot-du-joueur';
+import { creerDepotsDuJoueur, creerVerificationDuDepot, type CommandeDeDepot } from './depots-de-la-partie';
 import { creerVueDeLaFlotte } from './vue-de-la-flotte';
 import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
 import { parcellesAvecDuBoisAuSol, creerVueDesBoisExposes } from './vue-de-l-absence';
@@ -79,7 +79,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   const refusDeScierie = creerVerificationDesScieries(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const refusDEquipe = creerVerificationDesEquipes(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const refusDeCamion = creerVerificationDesCamions(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
-  const refusDeDepot = creerVerificationDuDepot(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
+  const { refus: refusDeDepot } = creerVerificationDuDepot(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const coupes = creerVerificationDesCoupes(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
@@ -91,7 +91,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerScierieDuJoueur(monde, parametres, refusDeScierie),
     creerEquipesDuJoueur(monde, parametres, refusDEquipe),
     creerFlotteDuJoueur(monde, parametres, refusDeCamion),
-    creerDepotDuJoueur(monde, parametres, refusDeDepot),
+    creerDepotsDuJoueur(monde, parametres, refusDeDepot),
     creerForets(monde, parametres),
     creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
     creerBots(monde, parametres),
@@ -127,7 +127,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
     refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
-    refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, lecteur(etat)),
+    refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, etat.jourCourant, lecteur(etat)),
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, lecteur(etat)),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),

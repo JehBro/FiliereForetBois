@@ -282,6 +282,18 @@ export interface ModuleAleas {
   // L'échelle par classe d'inflammabilité (I1 ter, D-0241 R1) est remplacée par celle du type de peuplement (D-0295 P4) : voir `combustibilite`.
   /** I3, D-0241 R2 : route 0,5, piste DFCI 0,6, pare-feu 0,8, autre piste 0,3 ; × 1,5 en massif équipé DFCI, au plus 1. */
   chanceDArret(coupure: 'route' | 'piste_dfci' | 'pare_feu' | 'autre_piste', massifEquipeDFCI: boolean): number;
+  /**
+   * D-0333 P4 et précision : les secours n'agissent qu'au passage d'une voie carrossable pour leurs engins, route ou piste DFCI (S-0100) :
+   * chance = (chance d'arrêt de la coupure + `chance_arret_secours` (0,1)) × `facteur_massif_equipe_dfci` (1,5) en massif équipé, au plus 1.
+   * Pare-feu, autre piste ou absence de coupure : aucun effet des secours.
+   */
+  chanceDArretAvecSecours(
+    coupure: 'route' | 'piste_dfci' | 'pare_feu' | 'autre_piste' | null,
+    massifEquipeDFCI: boolean,
+    p: { chanceArretSecours: number; facteurMassifEquipe: number },
+  ): number;
+  /** D-0333 P4 : le feu passe à toutes les voisines sous le vent (chaque passage peut être arrêté, D-0232 I2). Rend leurs ids. */
+  voisinesAtteintesParLeFeu(voisines: { id: number; sousLeVent: boolean }[]): number[];
   /** I4, D-0241 R3 : part en faible intensité = 1 − 0,7 × (1 − `effet_equipements_dfci` × préparation), préparation de 0 à 1. */
   partFaibleIntensite(preparation: number, effetEquipementsDfci: number): number;
 
@@ -312,4 +324,9 @@ export interface ModuleAleas {
   ): number;
   /** D-0293 P5 : part de la forêt brûlée par an : 0,1 % en Nouvelle-Aquitaine et Occitanie, 0,02 % ailleurs. */
   partDeForetBruleeParAn(region: string): number;
+  /**
+   * D-0332 P4 (lecture de l'assistant) : danger de feu extrême = mois de `poids_mensuel_feu` ≥ 1,5 dans une année sèche
+   * (effet année sous −1 écart-type, D-0291 P1).
+   */
+  dangerDeFeuExtreme(poidsDuMois: number, effetAnnee: number, ecartTypeEffetAnnee: number): boolean;
 }

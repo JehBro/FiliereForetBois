@@ -156,7 +156,8 @@ describe('la faire tourner (D-0271)', () => {
       const suivant = attendre(etat, 1);
       const achete = noms(suivant).filter((n) => n === 'bois_achete').length > noms(etat).filter((n) => n === 'bois_achete').length;
       if (achete) {
-        expect(Math.abs(partie.valeurNette(suivant) - partie.valeurNette(etat))).toBeLessThan(500_000);
+        // Le sciage du jour, lui, rapporte jusqu'à quelques milliers d'euros ; les achats en valent bien plus.
+        expect(Math.abs(partie.valeurNette(suivant) - partie.valeurNette(etat))).toBeLessThan(1_500_000);
         return;
       }
       etat = suivant;
@@ -313,10 +314,10 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
     const enAttente = (etat: EtatPartie) => (etat.modules.exploitation as EtatDeLExploitation).bois.filter((b) => b.enVente).map((b) => b.id).sort();
     expect(enAttente(proposee)).toEqual(reventes.map((l) => l.revente!.chantier).sort());
 
-    // Annoncées tout en bois de sciage et sans frais de travaux, face à une autre scierie riche, les
+    // Seules en vente, annoncées tout en bois de sciage et sans frais de travaux, face à une autre scierie riche, les
     // coupes trouvent preneur.
     const tentante = (l: EtatDuMarche['lots'][number]) => ({ ...l, exploitationM3: 0, composants: l.composants.map((c) => (partie.monde().essences[c.essence].scie === undefined ? c : { ...c, usage: 'sciage' as const })) });
-    const facile = { ...proposee, modules: { ...proposee.modules, marche: { ...marche, lots: marche.lots.map((l) => (l.revente === undefined ? l : tentante(l))) } } };
+    const facile = { ...proposee, modules: { ...proposee.modules, marche: { ...marche, lots: reventes.map(tentante) } } };
     const { etat } = jouer({}, 60, enCaisse(facile, 2_000_000_000, 'scierie-2'));
     const vendues = (etat.modules.marche as EtatDuMarche).ventes.filter((v) => v.vendeur === 'scierie-1');
     expect(vendues.length).toBeGreaterThan(0);

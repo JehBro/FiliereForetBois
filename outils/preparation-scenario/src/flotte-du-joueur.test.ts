@@ -116,7 +116,7 @@ describe('vendre des voyages (U-0047, consigne C5)', () => {
   });
 
   it('un camion ne fait jamais plus d\'une journée de route par jour, et se repose le week-end', () => {
-    const { courses } = flotte(attendre(offrir(acheter(routier), 100), 45));
+    const { courses } = flotte(attendre(offrir(acheter(routier), 100), 120));
     const journees = new Map<string, number>();
     for (const c of courses) {
       expect(jourDeLaSemaine(c.jour, P)).toBeLessThan(5);
