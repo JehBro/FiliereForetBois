@@ -9,7 +9,8 @@ import { nomDeLaParcelle } from './evenements';
 import type { Ligne } from './fiche-de-parcelle';
 import { montantExact, prixUnitaire } from './montants';
 
-export type Depot = VueDuDepot<DateDeJeu> & { demandeEnAttente: boolean };
+export type Depot = VueDuDepot<DateDeJeu> & { demandeEnAttente: boolean; voyageEnAttente: boolean };
+export type Voyages = Depot['voyages'];
 export type MonDepot = DepotVu<DateDeJeu>;
 type Terrain = MonDepot['terrain'];
 type Lieu = { x: number; y: number };
@@ -128,3 +129,25 @@ export function emplacementLePlusProche(emplacements: Lieu[], { x, y }: Lieu): n
   });
   return proche;
 }
+
+// ---------------------------------------------------------------- réserver des camions (D-0326 P6)
+
+export const POURQUOI_RESERVER = 'Les camions du transporteur prennent le bois le plus ancien d’abord, tous clients confondus. Réservés, ils passent chez vous ce jour-là avant tous les autres, au même prix.';
+export const ANNULER_A_TEMPS = 'Annuler est gratuit jusqu’à la veille. Un camion qui repart vide se paie au prix du voyage : cela arrive quand le bois n’est plus là, quand la piste est fermée, ou quand il n’y a pas de place à l’arrivée.';
+export const AUCUN_BOIS_A_TRANSPORTER = 'Aucun bois coupé à vous n’attend de camion.';
+
+const camions = (nombre: number) => (nombre === 1 ? '1 camion' : `${entier(nombre)} camions`);
+
+export const nomDuTransport = ({ unite, volumeM3, voyages, surPiste }: Voyages['parcelles'][number]): string => `${nomDeLaParcelle(unite)} : ${m3(volumeM3)}${surPiste ? ', sur piste' : ''}, ${camions(voyages)}`;
+export const nomDuJour = ({ jour, places }: Voyages['jours'][number]): string => `${dateEnClair(jour)} (${camions(places)} au plus)`;
+
+export const prixDeLaReservation = (tarifCentimes: number | null, voyages: number | null): string => {
+  if (tarifCentimes === null) return 'Ce bois n’a nulle part où aller : il vous faut une scierie, ou un dépôt hors forêt qui reçoit votre bois.';
+  return voyages === null ? `${montantExact(tarifCentimes)} par camion.` : `${montantExact(tarifCentimes * voyages)}, à payer le jour du voyage.`;
+};
+
+// null tant que le transporteur n'a rien à reprocher au joueur (D-0222).
+export const phraseDesAnnulations = ({ annulations, memoireSemaines }: Pick<Voyages, 'annulations' | 'memoireSemaines'>): string | null =>
+  (annulations === 0 ? null : `Le transporteur se souvient ${memoireSemaines} semaines de vos réservations sans suite (${annulations}) : il vous réserve moins de camions.`);
+
+export const ligneDeLaReservation = ({ unite, jour, voyages, coutCentimes }: Voyages['reservations'][number]): string[] => [dateEnClair(jour), nomDeLaParcelle(unite), camions(voyages), montantExact(coutCentimes)];

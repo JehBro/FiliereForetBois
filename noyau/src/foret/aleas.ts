@@ -51,7 +51,6 @@ export interface ParametresAleas {
   protectionsIndividuelles: PaliersDeSurface; // cout_protection_individuelle
 }
 
-const POIDS_D_UN_MOIS_EXTREME = 1.5; // constante : D-0332 P4
 const MOIS_DE_DEBUT_DE_L_HIVER = 10; // constante : D-0230 T1, l'hiver va d'octobre…
 const MOIS_DE_FIN_DE_L_HIVER = 3; // constante : …à mars
 const DIRECTION_MAXIMALE_DEGRES = 45; // constante : D-0230 T2, de l'ouest-est (0°) au sud-ouest-nord-est (45°)
@@ -232,9 +231,9 @@ export function creerAleas(p: ParametresAleas) {
     },
 
     // D-0333 P4 : les secours viennent par une voie que leurs engins peuvent prendre, route ou piste
-    // DFCI ; ailleurs, ils n'y changent rien.
-    chanceDArretAvecSecours(coupure: Coupure | null, massifEquipeDFCI: boolean, { chanceArretSecours, facteurMassifEquipe }: { chanceArretSecours: number; facteurMassifEquipe: number }): number {
-      if (coupure === null) return 0;
+    // DFCI ; ailleurs, ils n'y changent rien. D-0334 P1 : sans coupure, une lisière peut encore suffire.
+    chanceDArretAvecSecours(coupure: Coupure | null, massifEquipeDFCI: boolean, { chanceArretSecours, facteurMassifEquipe, chanceArretSansCoupure }: { chanceArretSecours: number; facteurMassifEquipe: number; chanceArretSansCoupure: number }): number {
+      if (coupure === null) return Math.min(1, chanceArretSansCoupure * (massifEquipeDFCI ? facteurMassifEquipe : 1));
       const secours = coupure === 'route' || coupure === 'piste_dfci' ? chanceArretSecours : 0;
       return Math.min(1, (valeurDe(p.chanceDArret, coupure, 'chance d\'arrêt') + secours) * (massifEquipeDFCI ? facteurMassifEquipe : 1));
     },
@@ -242,8 +241,15 @@ export function creerAleas(p: ParametresAleas) {
     // D-0333 P4.
     voisinesAtteintesParLeFeu: (voisines: { id: number; sousLeVent: boolean }[]): number[] => voisines.filter((v) => v.sousLeVent).map((v) => v.id),
 
+    // D-0334 P1 : un feu commence petit, et une attaque rapide peut l'éteindre là.
+    surfaceDuFeuNaissant: (surfaceDeLaParcelleHa: number, partFeuNaissant: number): number => surfaceDeLaParcelleHa * partFeuNaissant,
+    eteintAuDepart: (tirage: number, chanceExtinction: number): boolean => tirage < chanceExtinction,
+
+    // D-0334 P5 : massifs_equipes_dfci_depart.
+    massifEquipeDFCIAuDepart: (region: string, essenceDuMassif: string, table: Record<string, string[]>): boolean => (table[region] ?? []).includes(essenceDuMassif),
+
     // D-0332 P4 : les deux conditions à la fois. L'effet de l'année est compté depuis sa moyenne.
-    dangerDeFeuExtreme: (poidsDuMois: number, effetAnnee: number, ecartTypeEffetAnnee: number): boolean => poidsDuMois >= POIDS_D_UN_MOIS_EXTREME && effetAnnee < -ecartTypeEffetAnnee,
+    dangerDeFeuExtreme: (poidsDuMois: number, effetAnnee: number, ecartTypeEffetAnnee: number, seuilDanger: number): boolean => poidsDuMois >= seuilDanger && effetAnnee < -ecartTypeEffetAnnee,
 
     // D-0241 R3 : règle des Corbières, part détruite = 0,7 × (1 − effet × préparation).
     partFaibleIntensite(preparation: number, effetEquipementsDfci: number): number {

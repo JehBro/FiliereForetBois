@@ -16,6 +16,7 @@ import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier }
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import { enlevementsDeLaConsigne, MODULE_DU_DEPOT } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { lireCommandeDeDepot, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
+import { lireCommandeDeVoyage, MODULE_DES_VOYAGES, type CommandeDeVoyage, type RefusDeVoyage } from '../../../noyau/src/partie-assemblee/voyages-reserves';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
 import { lireCommandeDeVente, type CommandeDeVente, type RefusDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
@@ -90,7 +91,7 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeCoupe | RefusDeVente;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente;
 
 export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[] };
 
@@ -103,7 +104,7 @@ export interface ScieriesDuJoueur {
 
 // V18 : ses équipes et ses chantiers.
 export type EquipesDuJoueur = VueDesEquipes<DateDuJoueur> & { demandeEnAttente: boolean };
-export type DepotDuJoueur = VueDuDepot<DateDuJoueur> & { demandeEnAttente: boolean };
+export type DepotDuJoueur = VueDuDepot<DateDuJoueur> & { demandeEnAttente: boolean; voyageEnAttente: boolean };
 export type FlotteDuJoueur = VueDeLaFlotte<DateDuJoueur> & { demandeEnAttente: boolean };
 
 // V15 : ce que l'administrateur lit et exporte.
@@ -486,6 +487,7 @@ export class Partie extends DurableObject<Env> {
         ...daterLeDepot(jeu.vueDuDepot(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
         enlevements: enlevementsDeLaConsigne(consignesReglees(ouverte, joueur)),
         demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DU_DEPOT),
+        voyageEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DES_VOYAGES),
       };
     });
   }
@@ -625,7 +627,8 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
 type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
-  | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT });
+  | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
+  | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -644,6 +647,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (camion !== null) return { ...camion, module: MODULE_DE_LA_FLOTTE };
   const depot = lireCommandeDeDepot(recu);
   if (depot !== null) return { ...depot, module: MODULE_DU_DEPOT };
+  const voyage = lireCommandeDeVoyage(recu);
+  if (voyage !== null) return { ...voyage, module: MODULE_DES_VOYAGES };
   const coupe = lireCommandeDeCoupe(recu);
   if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
   // Ce sont les scieries du bassin qui répondent.
@@ -666,6 +671,8 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
     return jeu.refus(partie.etat, commande);
   }
   if (commande.module === MODULE_DU_DEPOT) return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeDepot(partie.etat, commande);
+  // Deux réservations du même jour se disputeraient les mêmes camions.
+  if (commande.module === MODULE_DES_VOYAGES) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_VOYAGES) ? 'demande_en_attente' : jeu.refusDeVoyage(partie.etat, commande);
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);
   // Plusieurs coupes le même jour, mais une seule offre par coupe : le noyau revérifie la caisse à chacune.
   if (commande.module === MODULE_DES_OFFRES) {

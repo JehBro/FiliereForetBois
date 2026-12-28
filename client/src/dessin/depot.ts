@@ -2,10 +2,11 @@
 
 import type { SorteDeDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import type { CommandeDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
+import type { CommandeDeVoyage } from '../../../noyau/src/partie-assemblee/voyages-reserves';
 import type { CommandeDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import {
-  AUCUN_DEPOT, COMMENT_SE_VEND_LE_DEPOT, coutDuProjet, DEPOT_VIDE, DESSERTE_BONNE, EN_RESERVE, ligneDeLaDesserte, lignesDeMonDepot, lignesDuProjet, lireLaSurface, NOM_DE_LA_SORTE, NOM_DU_TERRAIN, nomDuDepot, OU_LE_POSER,
-  phraseDeLAutorisation, phraseDeLaSorte, phraseDesCamions, phraseDuBoisSurPiste, phraseDuPretDeDepot, POURQUOI_RENFORCER, POURQUOI_UN_DEPOT, reglageDesCamions, SORTES, type Depot, type MonDepot, type ProjetChiffre,
+  ANNULER_A_TEMPS, AUCUN_BOIS_A_TRANSPORTER, AUCUN_DEPOT, COMMENT_SE_VEND_LE_DEPOT, coutDuProjet, DEPOT_VIDE, DESSERTE_BONNE, EN_RESERVE, ligneDeLaDesserte, lignesDeMonDepot, lignesDuProjet, lireLaSurface, NOM_DE_LA_SORTE, NOM_DU_TERRAIN, nomDuDepot, OU_LE_POSER,
+  ligneDeLaReservation, nomDuJour, nomDuTransport, phraseDeLAutorisation, phraseDeLaSorte, phraseDesAnnulations, phraseDesCamions, phraseDuBoisSurPiste, phraseDuPretDeDepot, POURQUOI_RENFORCER, POURQUOI_RESERVER, prixDeLaReservation, POURQUOI_UN_DEPOT, reglageDesCamions, SORTES, type Depot, type MonDepot, type ProjetChiffre,
 } from '../vues/depot';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -18,7 +19,7 @@ import { table } from './finances';
 import { tableDeMonBois } from './marche';
 import { onglets } from './onglets';
 
-type Commander = (commande: CommandeDeDepot | CommandeDeVente | ReturnType<typeof reglageDesCamions>) => Promise<string | null>;
+type Commander = (commande: CommandeDeDepot | CommandeDeVente | CommandeDeVoyage | ReturnType<typeof reglageDesCamions>) => Promise<string | null>;
 
 export interface AccesAuDepot {
   lire(): Promise<Depot>;
@@ -51,6 +52,7 @@ export function ouvrirLeDepot(acces: AccesAuDepot, choisirSurLaCarte: ChoisirSur
     return onglets('Dépôt', 'depot', [
       { nom: 'Mes dépôts', contenu: () => mesDepots(lu, acces.commander) },
       { nom: 'Construire', contenu: () => [lu.demandeEnAttente ? aide(EN_ATTENTE) : construire(lu, enCours, surLaCarte, acces.commander)] },
+      { nom: 'Réserver des camions', contenu: () => reserver(lu, acces.commander) },
       { nom: 'Desserte', contenu: () => desserte(lu, acces.commander) },
     ], { rang: projet !== null || lu.depots.length === 0 ? ONGLET_CONSTRUIRE : 0 });
   });
@@ -66,7 +68,7 @@ function liste<V extends string>(choix: [V, string][], choisi: V): HTMLSelectEle
 }
 
 // Envoie une demande depuis un formulaire ; reçue, elle prend sa place.
-function envoyerDepuis(formulaire: HTMLFormElement, bouton: HTMLButtonElement, message: HTMLElement, preparer: () => CommandeDeDepot | string, commander: Commander): void {
+function envoyerDepuis(formulaire: HTMLFormElement, bouton: HTMLButtonElement, message: HTMLElement, preparer: () => CommandeDeDepot | CommandeDeVoyage | string, commander: Commander): void {
   formulaire.addEventListener('submit', (e) => {
     e.preventDefault();
     const commande = preparer();
@@ -207,6 +209,61 @@ function desserte(lu: Depot, commander: Commander): HTMLElement[] {
     ...(lu.dessertes.length === 0 ? [element('p', {}, DESSERTE_BONNE)] : [table(['Parcelle', 'Piste à changer en route', 'Prix', ''], lu.dessertes.map((d) => [...ligneDeLaDesserte(d), renforcer(d.unite)]), 1)]),
     reponse,
   ];
+}
+
+// D-0326 point 6 : des camions du transporteur, pour un jour et une parcelle.
+function reserver({ voyages, voyageEnAttente }: Depot, commander: Commander): HTMLElement[] {
+  const annulations = phraseDesAnnulations(voyages);
+  return [
+    element('p', {}, POURQUOI_RESERVER), aide(ANNULER_A_TEMPS), ...(annulations === null ? [] : [element('p', { class: 'message' }, annulations)]),
+    voyageEnAttente ? aide(EN_ATTENTE) : voyages.parcelles.length === 0 ? element('p', {}, AUCUN_BOIS_A_TRANSPORTER) : nouvelleReservation(voyages, commander),
+    ...(voyages.reservations.length === 0 ? [] : [mesReservations(voyages, voyageEnAttente, commander)]),
+  ];
+}
+
+function nouvelleReservation({ parcelles, jours }: Depot['voyages'], commander: Commander): HTMLElement {
+  const parcelle = liste(parcelles.map((x): [string, string] => [String(x.unite), nomDuTransport(x)]), String(parcelles[0].unite));
+  const jour = liste(jours.map((x): [string, string] => [String(x.numero), nomDuJour(x)]), String(jours[0]?.numero ?? ''));
+  const nombre = surface('');
+  const prix = aide('');
+  const message = element('p', { class: 'message', role: 'alert' });
+  const envoyer = element('button', { class: 'bouton', type: 'submit' }, 'Réserver');
+  const choisie = () => parcelles.find((x) => String(x.unite) === parcelle.value)!;
+  const placesDuJour = () => jours.find((x) => String(x.numero) === jour.value)?.places ?? 0;
+  const lireLeNombre = () => lireLaSurface(nombre.value, placesDuJour());
+  const chiffrer = () => {
+    prix.textContent = prixDeLaReservation(choisie().tarifCentimes, lireLeNombre());
+  };
+  const proposer = () => {
+    nombre.value = String(Math.min(choisie().voyages, placesDuJour()));
+    chiffrer();
+  };
+  for (const choix of [parcelle, jour]) choix.addEventListener('change', proposer);
+  nombre.addEventListener('input', chiffrer);
+  proposer();
+  const formulaire = element('form', { class: 'fiche-action', novalidate: '' }, champ('Bois à prendre', parcelle), champ('Jour', jour), champ('Camions', nombre), prix, message, envoyer);
+  envoyerDepuis(formulaire, envoyer, message, () => {
+    const demandes = lireLeNombre();
+    return demandes === null ? MESSAGES_DE_REFUS.camions_pas_assez : { type: 'reserver_des_voyages', unite: choisie().unite, jour: Number(jour.value), voyages: demandes };
+  }, commander);
+  return formulaire;
+}
+
+function mesReservations({ reservations }: Depot['voyages'], enAttente: boolean, commander: Commander): HTMLElement {
+  const reponse = element('p', { class: 'message', role: 'status' });
+  const annuler = ({ id, annulable }: Depot['voyages']['reservations'][number]) => {
+    if (!annulable || enAttente) return '';
+    const b = element('button', { class: 'bouton-retour', type: 'button' }, 'Annuler');
+    b.addEventListener('click', () => {
+      b.disabled = true;
+      void commander({ type: 'annuler_une_reservation', reservation: id }).then((refus) => {
+        reponse.textContent = refus ?? EN_ATTENTE;
+        b.disabled = refus === null;
+      });
+    });
+    return b;
+  };
+  return element('section', {}, element('h2', {}, 'Mes réservations'), table(['Jour', 'Parcelle', 'Camions', 'Prix', ''], reservations.map((r) => [...ligneDeLaReservation(r), annuler(r)]), 1), reponse);
 }
 
 // La même consigne C4 que sur l'écran « Mes consignes ».

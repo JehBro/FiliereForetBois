@@ -257,7 +257,9 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await commander(projet)).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
     expect((await commander({ ...projet, surfaceM2: 50, terrainM2: 50 })).statut).toBe(202);
     expect((await commander({ type: 'regler_consigne', consigne: { code: 'C4', active: true, parametres: { priorite: 'plus_anciens', destination: 'depot' } } })).statut).toBe(202);
-    expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true });
+    expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true, voyageEnAttente: false, voyages: { parcelles: [], reservations: [], annulations: 0, memoireSemaines: 12 } });
+    expect((await commander({ type: 'reserver_des_voyages', unite: 0, jour: 400, voyages: 1 })).corps).toEqual({ erreur: 'aucun_bois_a_transporter' });
+    expect((await commander({ type: 'annuler_une_reservation', reservation: 1 })).corps).toEqual({ erreur: 'reservation_inconnue' });
   }, 30_000);
 
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {

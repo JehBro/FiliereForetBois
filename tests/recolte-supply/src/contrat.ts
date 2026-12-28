@@ -215,8 +215,6 @@ export interface ParametresHiver {
   /** Bornes de la loi de durée, en jours : loi uniforme en jours entiers (D-0205 G1). */
   dureeMinJours: number;
   dureeMaxJours: number;
-  /** `taux_reduction_hiver`. */
-  tauxReduction: number;
 }
 
 export interface PeriodeDeRalentissement {
@@ -231,6 +229,7 @@ export interface Tirage {
 
 export interface ModuleHiver {
   periodeDeRalentissement(annee: number, parametres: ParametresHiver, tirage: Tirage): PeriodeDeRalentissement;
+  /** D-0334 P3 (`taux_reduction_hiver` retiré) : 0 pendant la période humide, où les chantiers s'arrêtent (D-0332) ; 1 sinon. */
   facteurCapacite(jour: Jour, periode: PeriodeDeRalentissement, parametres: ParametresHiver): number;
 }
 
@@ -591,7 +590,7 @@ export interface ModuleRecolte {
   partMonteeParLElagage(anneesDepuisLElagage: number): number;
   /** P6 : facteur du coût de débardage : sans desserte 1,5 ; piste 1,2 ; route empierrée 1. */
   facteurDebardage(niveau: NiveauDeDesserte): number;
-  /** P6 : sans desserte, pas de chantier en période humide. */
+  /** P6, corrigé par D-0332 et D-0334 P2 : aucun chantier en période humide, quelle que soit la desserte. */
   chantierPossible(niveau: NiveauDeDesserte, periodeHumide: boolean): boolean;
   /** P6 : coût de création par mètre linéaire, en euros : piste 15, route empierrée 50. */
   coutDeCreationParM(niveau: 'piste' | 'route_empierree'): number;

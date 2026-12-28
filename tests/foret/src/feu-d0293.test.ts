@@ -42,17 +42,17 @@ describe('Tempête : bords du couloir [D-0331 P4]', () => {
 
 describe('Danger de feu extrême [D-0332 P4]', () => {
   it('mois de poids 1,5 dans une année sèche (effet année sous −1 écart-type)', () => {
-    expect(Aleas.dangerDeFeuExtreme(1.5, -1.2, 1)).toBe(true);
+    expect(Aleas.dangerDeFeuExtreme(1.5, -1.2, 1, 1.5)).toBe(true);
   });
 
   it('pas en année normale, ni dans un mois de poids plus faible', () => {
-    expect(Aleas.dangerDeFeuExtreme(1.5, -0.5, 1)).toBe(false);
-    expect(Aleas.dangerDeFeuExtreme(0.9, -1.5, 1)).toBe(false);
+    expect(Aleas.dangerDeFeuExtreme(1.5, -0.5, 1, 1.5)).toBe(false);
+    expect(Aleas.dangerDeFeuExtreme(0.9, -1.5, 1, 1.5)).toBe(false);
   });
 });
 
 describe('Passage du feu et secours [D-0333 P4]', () => {
-  const p = { chanceArretSecours: 0.1, facteurMassifEquipe: 1.5 };
+  const p = { chanceArretSecours: 0.1, facteurMassifEquipe: 1.5, chanceArretSansCoupure: 0.1 };
 
   it('le feu passe à toutes les voisines sous le vent', () => {
     expect([...Aleas.voisinesAtteintesParLeFeu([
@@ -75,9 +75,37 @@ describe('Passage du feu et secours [D-0333 P4]', () => {
     expect(Aleas.chanceDArretAvecSecours('piste_dfci', true, p)).toBe(1);
   });
 
-  it('pare-feu, autre piste, aucune coupure : pas d’effet des secours', () => {
+  it('pare-feu, autre piste : pas d’effet des secours', () => {
     expect(Aleas.chanceDArretAvecSecours('pare_feu', false, p)).toBeCloseTo(0.8, 12);
     expect(Aleas.chanceDArretAvecSecours('autre_piste', false, p)).toBeCloseTo(0.3, 12);
-    expect(Aleas.chanceDArretAvecSecours(null, false, p)).toBe(0);
+  });
+
+  it('sans route ni piste, une petite chance d’arrêt reste : 0,1 [D-0334 P1]', () => {
+    expect(Aleas.chanceDArretAvecSecours(null, false, p)).toBeCloseTo(0.1, 12);
+  });
+
+  it('en massif équipé, le facteur DFCI s’y applique : 0,1 × 1,5 = 0,15 [précision]', () => {
+    expect(Aleas.chanceDArretAvecSecours(null, true, p)).toBeCloseTo(0.15, 12);
+  });
+});
+
+describe('Feux naissants [D-0334 P1]', () => {
+  it('le feu démarre sur une partie de la parcelle : 10 % de 20 ha → 2 ha', () => {
+    expect(Aleas.surfaceDuFeuNaissant(20, 0.1)).toBeCloseTo(2, 12);
+  });
+
+  it('une attaque au départ peut l’éteindre avant les voisines', () => {
+    expect(Aleas.eteintAuDepart(0.5, 0.9)).toBe(true);
+    expect(Aleas.eteintAuDepart(0.95, 0.9)).toBe(false);
+  });
+});
+
+describe('Massifs équipés DFCI au départ [D-0334 P5]', () => {
+  const table = { nouvelle_aquitaine: ['pin_maritime'] };
+
+  it('pin maritime de Nouvelle-Aquitaine : équipé ; ailleurs : non', () => {
+    expect(Aleas.massifEquipeDFCIAuDepart('nouvelle_aquitaine', 'pin_maritime', table)).toBe(true);
+    expect(Aleas.massifEquipeDFCIAuDepart('nouvelle_aquitaine', 'chene', table)).toBe(false);
+    expect(Aleas.massifEquipeDFCIAuDepart('occitanie', 'pin_maritime', table)).toBe(false);
   });
 });

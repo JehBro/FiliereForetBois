@@ -39,8 +39,14 @@ describe('Place de dépôt dans une parcelle [D-0333 P1, P2]', () => {
     expect(Actifs.capaciteDUnePlaceDeDepot('montagne', table)).toBe(400);
   });
 
-  it('on n’agrandit qu’avec une réserve foncière', () => {
-    expect(Actifs.agrandissementPossible(true)).toBe(true);
-    expect(Actifs.agrandissementPossible(false)).toBe(false);
+  it('capacité = surface × 2 m³/m² : 350 m² → 700 m³ [D-0334 P6]', () => {
+    expect(Actifs.capaciteDUnePlaceSelonSaSurface(350, 2)).toBe(700);
+  });
+
+  it('on n’agrandit qu’avec une réserve foncière ; en janvier, pas sur un terrain voisin en vente [D-0334 P4]', () => {
+    expect(Actifs.agrandissementPossible('propre_parcelle')).toBe(true);
+    expect(Actifs.agrandissementPossible('reserve_achetee_au_depart')).toBe(true);
+    expect(Actifs.agrandissementPossible('terrain_voisin_en_vente')).toBe(false);
+    expect(Actifs.agrandissementPossible(null)).toBe(false);
   });
 });

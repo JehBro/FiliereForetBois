@@ -5,8 +5,7 @@
 // le relais pour ses propres bois (U-0047). Éteinte, rien n'est offert et le service prend le relais.
 //
 // Un camion revendu ou saisi part chez l'acheteur d'occasion (D-0326 P5).
-//
-// Pas encore construits : les voyages réservés ou annulés (D-0222, D-0326 P6).
+// Les camions du transporteur se réservent dans voyages-reserves.ts.
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { creerCatalogue } from '../economie/catalogue';
