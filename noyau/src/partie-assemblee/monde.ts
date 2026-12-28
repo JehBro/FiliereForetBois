@@ -5,6 +5,7 @@
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
 import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, nombreDeScieriesDuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { capaciteConteneurM3, parametresDesDeparts, tresorerieDeDepartDuNegociant } from '../bots/departs';
 import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
@@ -24,6 +25,7 @@ import type { ClasseQualite } from '../supply/stocks';
 import { bornesDeSciage, finBoutDesBilles, facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
 import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
+import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
 
 export interface Scierie {
@@ -60,6 +62,7 @@ export interface BoisScie {
 export interface EssenceDuMonde {
   correspondance: CorrespondanceDEssence;
   groupe: 'feuillus' | 'resineux';
+  densiteKgM3: number;
   chargeCamionM3: number;
   // Prix du bois d'industrie bord de route, en centimes par m³.
   prixIndustrieM3: Centimes;
@@ -101,6 +104,8 @@ export interface Monde {
   bornesDeSciage: ReturnType<typeof bornesDeSciage>;
   finBoutDesBilles: ReturnType<typeof finBoutDesBilles>;
   industriels: string[];
+  // D-0145 : ils achètent pour exporter.
+  negociants: string[];
   etfs: string[];
   equipes: EquipeDEtf[];
   transporteur: string;
@@ -200,6 +205,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     bornesDeSciage: bornesDeSciage(p),
     finBoutDesBilles: finBoutDesBilles(p),
     industriels,
+    negociants: nomsNumerotes('negociant', lireNombre(p, 'nb_bots_negociants')),
     etfs,
     equipes,
     transporteur: 'transporteur-1',
@@ -403,6 +409,7 @@ function lesEssences(valeurs: ValeursDeLaPartie, recolte: RegleDeRecolte, qualit
     essences[essence] = {
       correspondance,
       groupe: groupeDeLEssence(essence),
+      densiteKgM3: densite,
       chargeCamionM3: chargeParCamionM3(camion, densite),
       prixIndustrieM3: Math.round(depuisEuros(recolte.prixBoisIndustrieParTonne() * densite) / KG_PAR_TONNE),
       qualites: parts,
@@ -502,8 +509,20 @@ function lesTresoreries(monde: Monde, p: Parametres): Record<string, Centimes> {
   const tresoreries: Record<string, Centimes> = {};
   for (const [id, charges] of Object.entries(monde.chargesMensuelles)) tresoreries[id] = depart.tresorerieDeDepartDuBot(charges);
   for (const sc of monde.scieries) tresoreries[sc.id] = depart.tresorerieDeDepartDuBot(chargesMensuellesDeLaScierie(monde, sc));
+  for (const id of monde.negociants) tresoreries[id] = tresorerieDUnNegociant(monde, p);
   tresoreries[monde.joueur] = depuisEuros(lireNombre(p, 'credit_initial'));
   return tresoreries;
+}
+
+// D-0340 P1 : au prix moyen d'un bois de deuxième qualité au bord de la route, dans le mélange des forêts du bassin.
+function tresorerieDUnNegociant({ essences, partsDesEssences, recolte, unites }: Monde, p: Parametres): Centimes {
+  const reglage = parametresDesDeparts(p);
+  const prixSurPied = lireTable(p, 'prix_reference_sur_pied');
+  const travaux = unites.reduce((s, { terrain, desserte }) => s + recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte), 0) / unites.length;
+  const sciees = Object.entries(partsDesEssences).filter(([e]) => essences[e].scie !== undefined);
+  const moyenne = (valeur: (essence: string) => number) => sciees.reduce((s, [e, part]) => s + part * valeur(e), 0) / sciees.reduce((s, [, part]) => s + part, 0);
+  const capaciteM3 = moyenne((e) => capaciteConteneurM3(essences[e].densiteKgM3, reglage));
+  return tresorerieDeDepartDuNegociant(reglage.nbConteneursDepart, capaciteM3, depuisEuros(moyenne((e) => prixSurPied[essences[e].scie!.prixSurPied]) + travaux));
 }
 
 export function chargesMensuellesDeLaScierie(monde: Monde, scierie: Scierie): Centimes {

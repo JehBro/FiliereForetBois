@@ -15,6 +15,7 @@ import { uneAnnee, type BoisMort } from './bois-mort';
 import { creerAttenteEnForet } from '../supply/attente-en-foret';
 import { degradationDesEssences } from '../supply/degradation';
 import { abattre, estAttaque, perdreLesVieuxChablis, sortirLesChablis, type CauseDeChablis, type Chablis } from './chablis';
+import { changerDeTraitement, renouvelerEnRegulier, type TraitementChoisi } from './changement-de-traitement';
 import { effetAnnee, effetAnneeDeLEssence } from './climat';
 import {
   mortaliteDeFond,
@@ -46,6 +47,8 @@ export interface UniteForestiere {
   boisMort: BoisMort;
   // Étouffés par la végétation, les jeunes arbres ne poussent pas avant ce jour (D-0292 P1).
   repriseLe?: number;
+  // Le traitement que son propriétaire a choisi à la place de celui du départ (D-0233).
+  conversion?: TraitementChoisi;
   // Tombés ou tués d'un coup, pas encore vendus ; absent quand il n'y en a pas.
   chablis?: Chablis[];
   // Morts depuis le 1er janvier, versés au bois mort à la fin de l'année.
@@ -108,7 +111,7 @@ export function creerCroissance(depart: () => EtatDeLaForet): ModuleDuNoyau {
     rythme: 'mois',
     etatInitial: depart,
     agir: (etat, contexte) => pasDuMois(etat as EtatDeLaForet, contexte),
-    executerOrdre: (etat, ordre, contexte) => executer(etat as EtatDeLaForet, ordre as unknown as OrdreALaForet, contexte.jourDeJeu),
+    executerOrdre: (etat, ordre, contexte) => executer(etat as EtatDeLaForet, ordre as unknown as OrdreALaForet, contexte),
   };
 }
 
@@ -130,12 +133,13 @@ export type OrdreALaForet =
   | { type: 'abattre'; cause: CauseDeChablis; coups: { unite: number; parts: Record<string, number>; repriseLe?: number }[] }
   | { type: 'attaquer_les_pins_au_sol'; unites: number[] }
   | { type: 'degager'; unite: number }
+  | { type: 'changer_de_traitement'; unite: number }
   // D-0333 P1 : la surface d'une place de dépôt sort de la production.
   | { type: 'sortir_de_la_production'; unite: number; surfaceM2: number }
   | { type: 'sortir_les_chablis'; unite: number; part: number };
 
-function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, jour: number): EtatDeLaForet {
-  if (ordre.type === 'prelever') return prelever(foret, ordre);
+function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour, parametres }: Pick<ContexteDePas, 'jourDeJeu' | 'parametres'>): EtatDeLaForet {
+  if (ordre.type === 'prelever') return prelever(foret, ordre, parametres);
   const unites = [...foret.unites];
   if (ordre.type === 'sortir_de_la_production') unites[ordre.unite] = { ...unites[ordre.unite], surfaceM2: unites[ordre.unite].surfaceM2 - ordre.surfaceM2 };
   else if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
@@ -144,15 +148,17 @@ function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, jour: number): Eta
   } else if (ordre.type === 'degager') {
     const { repriseLe: _, ...degagee } = unites[ordre.unite];
     unites[ordre.unite] = degagee;
-  } else for (const { unite, parts, repriseLe } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour, repriseLe);
+  } else if (ordre.type === 'changer_de_traitement') unites[ordre.unite] = changerDeTraitement(unites[ordre.unite], lectureEnMemoire(parametres));
+  else for (const { unite, parts, repriseLe } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour, repriseLe);
   return { ...foret, unites };
 }
 
-function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever): EtatDeLaForet {
+function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever, parametres: Parametres): EtatDeLaForet {
   const unites = [...foret.unites];
   const unite = unites[ordre.unite];
   const retard = ordre.repartDeZero && ordre.repriseLe !== undefined ? { repriseLe: ordre.repriseLe } : {};
-  unites[ordre.unite] = { ...unite, ...retard, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  const coupee = { ...unite, ...retard, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  unites[ordre.unite] = ordre.repartDeZero && unite.conversion === 'regulier' ? renouvelerEnRegulier(coupee, lectureEnMemoire(parametres)) : coupee;
   return { ...foret, unites };
 }
 

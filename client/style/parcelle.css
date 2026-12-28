@@ -228,6 +228,15 @@
   font-weight: 700;
 }
 
+.fiche-infraction summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.fiche-infraction .fiche-action {
+  margin-top: 0.75rem;
+}
+
 .fiche-action .bouton:disabled {
   opacity: 0.6;
   cursor: default;

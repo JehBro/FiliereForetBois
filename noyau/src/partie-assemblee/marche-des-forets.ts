@@ -3,7 +3,7 @@
 //
 // U-0036, D-0163 J1, D-0224, D-0273, D-0302 à D-0304. Pas encore construits, donc absents
 // d'ici : les ventes d'A4 pour rendement insuffisant, le réinvestissement des bots intégrés
-// (D-0225, R-36) et la revente par le joueur (U-0045).
+// (D-0225, R-36) et la revente par le joueur (U-0045, R-66).
 
 import type { Centimes } from '../argent/argent';
 import { vendSurEvenementDeVie, type ArchetypeProprietaire } from '../bots/marche-des-forets';
@@ -273,10 +273,13 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return negocier(etat, commande, contexte);
       case 'vendre_une_coupe': {
         const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
-        const { enSeance, prixMinimum } = commande;
-        const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance, prixMinimum }, contexte);
+        const { enSeance, prixMinimum, sansAutorisation } = commande;
+        const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
         return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
+      case 'changer_de_traitement':
+        contexte.ordonner('croissance', { type: 'changer_de_traitement', unite });
+        return noter(etat, { jour, unite, nom: commande.vers === 'irregulier' ? 'passage_en_irregulier' : 'passage_en_regulier' });
       case 'decider_du_degagement': {
         const { cout, jusquAu } = etat.degagements.find((d) => d.unite === unite)!;
         const suivant = { ...etat, degagements: etat.degagements.filter((d) => d.unite !== unite) };

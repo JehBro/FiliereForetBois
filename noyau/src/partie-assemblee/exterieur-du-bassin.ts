@@ -82,6 +82,10 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
 
     travauxMoyensM3: travauxM3,
 
+    // D-0127 : un bois au bord de la route vaut son prix sur pied et ses travaux, dehors comme ici.
+    prixAuPortM3: (essence: string, qualite: ClasseQualite): Centimes => prixDe(essence, qualite) + travauxM3(),
+    transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceKm),
+
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 
     resteAchetableM3: (consommationJourM3: number, dejaAcheteM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, dejaAcheteM3, partMax),

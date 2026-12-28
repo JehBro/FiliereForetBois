@@ -25,6 +25,7 @@ import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { creerBoisFaconne, type ChoisirUnePreneuse } from './bois-faconne';
 import { creerVentesAuBordDeLaRoute, type CommandeDeVente } from './ventes-au-bord-de-la-route';
 import { annoncer, caractere, EXTERIEUR, payerPlusTard, tresorerie, tresorerieLibre } from './ordres';
+import type { creerNegociants } from './negociants';
 import type { BoisDuChantier, EtatDeLExploitation } from './chantiers';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import { lotsDeLaScierie, lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -54,6 +55,8 @@ export interface EtatDesBots {
   acheteDehorsM3: Record<string, number>;
 }
 
+type Negociants = Pick<ReturnType<typeof creerNegociants>, 'preneurs' | 'offrirEnSeance'>;
+
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_MEMOIRE = 7; // constante : jours d'une semaine
@@ -63,7 +66,7 @@ export function peutScier(scierie: Scierie, lot: LotSurPied, monde: Monde): bool
   return aScier.length > 0 && aScier.every((c) => scieCetteEssence(scierie, c.essence, monde));
 }
 
-export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
+export function creerBots(monde: () => Monde, p: Parametres, negociants: Negociants): ModuleDuNoyau {
   const nombre = (nom: string) => lireNombre(p, nom);
 
   const proprietaires = creerCoupesDesProprietaires(monde, p);
@@ -267,6 +270,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         offrir(acheteur, id, montants.get(id)!, scierie.rang);
       }
     }
+    negociants.offrirEnSeance(catalogue, (lot) => plancherObserveM3(lot, marche, contexte.jourDeJeu), contexte);
     // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
     for (const lot of industriePleine(contexte) ? [] : catalogue.filter(sansSciage)) {
       const montant = auLot(valeurDuLotM3(lot, null, contexte), lot);
@@ -410,6 +414,13 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     };
   }
 
+  // Les scieries d'abord, au même prix ; un négociant prend ce qu'elles laissent (D-0336 P7).
+  function choisirUnePreneuse(achetesM3: Record<string, number>, contexte: ContexteDePas): ChoisirUnePreneuse {
+    const scieries = preneuses(achetesM3, contexte);
+    const exportateurs = negociants.preneurs(contexte);
+    return (lot, prix) => scieries(lot, prix) ?? exportateurs(lot, prix);
+  }
+
   return {
     nom: 'bots',
     rythme: 'jour',
@@ -441,7 +452,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       }
       vendreALIndustrie(contexte);
       const achetesAuBordM3 = estPremierJourDuMois(jourDeJeu) ? {} : { ...(etat as EtatDesBots).achetesAuBordM3 };
-      if (boisFaconne.estJourDeVente(jourDeJeu)) boisFaconne.vendreLaSemaine(preneuses(achetesAuBordM3, contexte), contexte);
+      if (boisFaconne.estJourDeVente(jourDeJeu)) boisFaconne.vendreLaSemaine(choisirUnePreneuse(achetesAuBordM3, contexte), contexte);
       return { echecs, rythmeDesCoupes, vendueAuCable, besoinsDArgent, coupesReportees, acheteDehorsM3, achetesAuBordM3 };
     },
     // Le contenu a été lu à la réception (lireCommandeDeVente).
@@ -450,7 +461,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const precedent = etat as EtatDesBots;
       if (auBordDeLaRoute.refus(commande, contexte.lire) === null) {
         const achetesAuBordM3 = { ...precedent.achetesAuBordM3 };
-        auBordDeLaRoute.vendre(commande, preneuses(achetesAuBordM3, contexte), contexte);
+        auBordDeLaRoute.vendre(commande, choisirUnePreneuse(achetesAuBordM3, contexte), contexte);
         return { ...precedent, achetesAuBordM3 };
       }
       annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });

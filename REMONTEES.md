@@ -36,7 +36,7 @@ Par séance, aucune région n'est dans les 63 à 100 % de la tolérance. En fin 
 
 Sur ces 30 ans sans joueur, aucun bois ni argent créé ou perdu, et le bois sur pied tient (180 m³/ha au départ, 171 vers la fin). La récolte fait 257 000 m³ par an, pour 361 000 de référence.
 
-**Le prix des forêts (D-0343 P6).** Même partie, 830 ventes : médiane 9 900 €/ha, moyenne 13 500, 80 % des ventes entre 1 800 et 30 200. Le repère est de 4 850 €/ha. L'écart est là dès les premières ventes. D-0307 P4 s'applique donc : revoir les volumes par hectare ou les prix de départ. Je regarderai d'abord lequel des deux s'éloigne de sa source.
+**Le prix des forêts (D-0343 P6).** Corrigé le 2026-12-28 : j'avais comparé à un repère remplacé (4 850 €/ha) et écrit que l'écart était là dès les premières ventes. C'est faux. La mesure juste et sa cause sont dans R-65.
 
 Ce qui est bloqué : le repère d'invendus du banc B2, et T2a pour les feuillus.
 
@@ -91,6 +91,89 @@ Assurance :
 11. La valeur des arbres détruits est celle de la forêt (D-0303) moins son sol nu, au prorata du bois tombé. Elle comprend ce que de jeunes arbres vaudront plus tard.
 
 Recommandation du développeur : garder ces lectures, non décidée. Pour le point 3, la consigne pourrait ne compter que le bois déjà au parc de la scierie.
+
+### Remontée R-64 : les négociants sont branchés, mais presque inactifs même après une tempête
+Où : D-0345 (P1 à P4 et condition de réouverture « Les négociants restent inactifs, même après une tempête »), D-0340.
+
+Constat. Trois négociants par région achètent au bord de la route et expédient en conteneurs, avec leurs comptes. Mesures sur deux ans, bassins de 100 000 ha :
+
+| Bois acheté en deux ans | sans tempête | avec une tempête majeure |
+| --- | --- | --- |
+| Nouvelle-Aquitaine | 0 à 100 m³ | 0 à 580 m³, aucun départ de conteneur |
+| Auvergne-Rhône-Alpes | 0 à 100 m³ | environ 120 à 1 000 m³, 1 à 8 départs réservés |
+
+Aucun ne fait faillite, aucun bois ni argent créé ou perdu. La cause est le prix : le trajet de 300 km jusqu'au port, l'empotage et la marge coûtent plus que l'écart entre le prix du bassin et celui de l'export, même quand la tempête fait baisser les résineux. La condition de réouverture est donc atteinte.
+
+Lectures que j'ai faites, à confirmer :
+1. Le prix à l'export est le prix de référence sur pied augmenté du coût moyen d'exploitation.
+2. Un conteneur peut mélanger les essences ; on compte en équivalents-conteneurs.
+3. Le nombre de négociants ne suit pas la taille du bassin.
+4. À prix égal, une scierie passe avant un négociant.
+5. Un négociant ne paie pas d'impôt sur ses bénéfices.
+6. Il n'achète pas les coupes publiques sur pied qui contiennent du chêne, ni le bois bloqué sur une piste en saison humide.
+
+Ce qui est bloqué : rien. Le débouché après tempête n'existe presque pas.
+
+Options vues :
+- (a) **Laisser ainsi.** Le négociant est un acheteur de secours, rare. Après une tempête, le joueur ne peut pas compter sur lui.
+- (b) **Faire monter le prix à l'export quand le bassin est saturé**, avec une source sur les volumes exportés après Klaus ou Lothar.
+- (c) **Une distance au port propre à chaque région.** Un bassin proche d'un port en profiterait, un bassin de montagne non.
+
+Recommandation du développeur : (c), parce que c'est un fait vérifiable et non un réglage. Non décidée.
+
+### Remontée R-65 : les forêts sont au bon prix au départ, puis montent avec le bois sur pied
+Où : D-0343 P6, D-0313 P2 (`fourchette_prix_forets_ha`, 90 % des ventes entre 720 et 14 400 €/ha), D-0307 P4.
+
+Constat.
+- **Au départ, le repère est tenu** : sur les deux premières années, 91 % des ventes (Auvergne-Rhône-Alpes) et 93 % (Nouvelle-Aquitaine) sont dans la fourchette, médiane de 3 400 à 4 700 €/ha.
+- **Les volumes sont bons** : 177 m³/ha en Nouvelle-Aquitaine comme à l'inventaire forestier, 237 en Auvergne-Rhône-Alpes pour 244. Les prix de départ du bois sur pied sont ceux de la source S-0151.
+- **Après 30 ans, il ne reste que 64 % des ventes dans la fourchette**, médiane 9 900 €/ha.
+- **La cause est le prix du bois sur pied.** En deux ans environ, il monte jusqu'à ce que les scieries peuvent payer, puis il y reste : le hêtre finit autour de trois fois son prix de départ, le chêne autour de deux fois, les pins entre 1,5 et 2 fois. Le frêne, lui, baisse. Les prix de départ des sciages et ceux du bois sur pied ne vont donc pas ensemble, essence par essence.
+
+Ce qui est bloqué : D-0343 P6 sur la durée d'une partie, et l'équilibre entre le propriétaire et le scieur, puisque tout l'écart passe au premier.
+
+Options vues :
+- (a) **Recaler, essence par essence, le prix de départ des sciages ou le rendement de sciage** pour qu'une scierie moyenne puisse payer juste le prix de départ du bois sur pied. Les prix restent alors stables sans choc.
+- (b) **Partir du prix du bois sur pied que les scieries peuvent payer.** Les forêts valent alors plus cher dès le premier jour, au-dessus de la fourchette.
+- (c) **Diviser par deux les prix du bois sur pied** : 94 à 96 % des forêts sont dans la fourchette au départ, mais le prix remonte ensuite de la même façon.
+- (d) **Faire suivre à la fourchette le prix du bois.** Le repère passe, le déséquilibre reste.
+
+Recommandation du développeur : (a), en commençant par le hêtre. Non décidée.
+
+### Remontée R-66 : ce qui manque aux stories dont la règle est déjà écrite
+Où : U-0045, U-0080, U-0110, U-0111, U-0132, U-0136, U-0152, U-0167, U-0171, U-0172.
+
+**Stories non branchées, et pourquoi :**
+1. **Revendre une forêt (U-0045).** `decote_revente` vaut 0,5 : le joueur vendrait sa forêt à la moitié de sa valeur. Or une forêt saisie par la banque se vend à sa pleine estimation (D-0309, D-0316) : mieux vaudrait se laisser saisir que vendre. La décote vaut-elle pour les forêts, ou seulement pour le matériel ?
+2. **Certifier sa forêt (U-0136).** Il manque au fichier les surfaces maximales de coupe rase (S-0194 donne 2, 5 et 10 ha), ce que sont les « conditions » qui permettent 10 ha, et la durée d'une suspension. Sans ces règles, la certification serait un cadeau : 20 € d'entrée pour dix points d'aide en plus.
+3. **Surveiller par satellite et par LiDAR (U-0171, U-0172).** Aucune valeur au fichier pour `delai_carte_publique_deperissement`, `avance_detection_jours`, `cout_surveillance_ha_an`, `cout_lidar_ha` et `reduction_erreur_estimation`.
+4. **Gérer la forêt d'un autre, ou confier la sienne (U-0110, U-0111).** Durée, préavis et taux sont écrits (D-0226). Rien ne dit comment un propriétaire bot fixe ses objectifs, en particulier le volume maximal par an, ni combien d'offres il publie.
+5. **Dégâts de gibier (U-0080).** La pression de gibier par massif n'est pas dans le bassin.
+6. **Redécouper ses parcelles (U-0167).** Rien ne dit ce que devient l'âge quand on réunit deux peuplements différents.
+7. **Plateforme de fret (U-0132).** Elle a besoin des prévisions de production, pas construites.
+
+**Couper sans autorisation (U-0152), construit, avec ces lectures :**
+1. Le contrôle vient à une date tirée dans l'année qui suit la première vente, et une seule fois.
+2. L'amende vaut 4,5 fois le prix de vente des bois, sans dépasser le plafond par hectare. C'est le maximum légal, pris à chaque fois.
+3. Une coupe retirée avant d'être vendue ne laisse pas de trace.
+4. Un contrat, une aide ou une autorisation future n'en souffrent pas.
+
+Pas construits : l'arrêt du chantier et la saisie du matériel ; le défrichement, car rien ne dit à quoi sert un terrain défriché ; la non-reconstitution, car le jeu replante d'office après une coupe finale.
+
+**Changer de traitement (U-0038), construit, avec ces lectures :**
+1. Vers l'irrégulier, le changement vaut tout de suite et ne coûte rien. Vers le régulier, il commence à la coupe finale.
+2. Le choix n'existe que pour les chênaies, les autres feuillus et les résineux de montagne (D-0020).
+3. Une forêt de feuillus irrégulière redevient une chênaie si le chêne y domine, et sinon un peuplement d'autres feuillus.
+4. La fertilité du terrain ne change pas ; seule sa traduction dans la nouvelle loi de croissance change.
+
+Ce qui est bloqué : les sept stories du premier point.
+
+Options vues, pour la plus gênante, la revente d'une forêt :
+- (a) **Aucune décote** : le vendeur paie ses frais de vente et attend un acheteur, comme n'importe quel propriétaire du bassin.
+- (b) La décote de 0,5 s'applique, et une forêt saisie la subit aussi.
+- (c) Une décote plus faible, propre aux forêts, à sourcer.
+
+Recommandation du développeur : (a). La machine est déjà là, puisque les forêts saisies passent par le même marché. Non décidée.
 
 ## Closes
 

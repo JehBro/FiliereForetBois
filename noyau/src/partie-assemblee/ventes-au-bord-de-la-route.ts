@@ -126,8 +126,9 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
         const prix = prixDuJour(lot, contexte.lire);
         const preneuse = choisirUnePreneuse(lot, prix);
         if (preneuse === null) continue;
-        contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: preneuse.acheteur, pour: preneuse.pour, coutM3: Math.round(prix / versM3(lot.volume)) });
-        payer(contexte, { de: preneuse.acheteur, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
+        const { acheteur, pour } = preneuse;
+        contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: acheteur, ...(pour === undefined ? {} : { pour }), coutM3: Math.round(prix / versM3(lot.volume)) });
+        payer(contexte, { de: acheteur, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
         recette += prix;
         vendus.push(lot);
       }

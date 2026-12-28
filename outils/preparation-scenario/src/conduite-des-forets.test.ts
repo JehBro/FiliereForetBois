@@ -1,0 +1,135 @@
+// Ce que le joueur décide pour sa forêt au-delà des ventes ordinaires : changer de traitement
+// (U-0038, D-0233) et couper sans autorisation (U-0152, D-0162 M10). Tests du développeur, sur un petit bassin.
+
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { EtatDeLaForet, UniteForestiere } from '../../../noyau/src/foret/module-croissance';
+import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
+import { lireNombre, lireTable } from '../../../noyau/src/parametres';
+import type { EtatDesAutorisations } from '../../../noyau/src/partie-assemblee/autorisations';
+import { lireCommandeDeForet, type CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
+import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres';
+import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
+import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
+import { bassinDEssai, parametresComplets } from './bassin-d-essai';
+
+const P = parametresComplets(PARAMETRES_DU_JEU);
+const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 25_000);
+const partie = assemblerLaPartie(() => bassin, P);
+
+const attendre = (etat: EtatPartie, jours: number) => avancer(partie.modules(), etat, [], etat.jourCourant + jours, P).etat;
+const demander = (etat: EtatPartie, commande: CommandeDeForet) =>
+  avancer(partie.modules(), etat, [{ ...commande, module: 'forets', id: 1, jourDeJeu: etat.jourCourant } as CommandeDatee], etat.jourCourant + 1, P).etat;
+const unites = (etat: EtatPartie) => (etat.modules.croissance as EtatDeLaForet).unites;
+const infractions = (etat: EtatPartie) => (etat.modules.reglementation as EtatDesAutorisations).infractions;
+const noms = (etat: EtatPartie, unite: number) => partie.vueDeLaParcelle(etat, unite).nouvelles.map((n) => n.nom);
+const volume = ({ peuplement }: UniteForestiere) => peuplement.volumeParClasse.reduce((s, v) => s + v, 0);
+const chezLeJoueur = (etat: EtatPartie, unite: number): EtatPartie =>
+  ({ ...etat, modules: { ...etat.modules, forets: { ...(etat.modules.forets as EtatDesForets), acquises: { [unite]: 'joueur' }, achetees: { [unite]: { jour: etat.jourCourant, prix: 1_000_000, erreur: 1 } } } } });
+const libre = (etat: EtatPartie, unite: number) => {
+  const { lots, retires } = etat.modules.marche as EtatDuMarche;
+  const { annonces, promesses } = etat.modules.forets as EtatDesForets;
+  return ![...lots, ...retires, ...annonces, ...promesses].some((x) => x.unite === unite) && partie.vueDeLaParcelle(etat, unite).chantier === false;
+};
+const chercher = (etat: EtatPartie, convient: (u: UniteForestiere, rang: number) => boolean) => {
+  const rang = unites(etat).findIndex((u, r) => convient(u, r) && libre(etat, r));
+  if (rang < 0) throw new Error('aucune forêt ne convient');
+  return { rang, etat: chezLeJoueur(etat, rang) };
+};
+const changer = (unite: number, vers: 'regulier' | 'irregulier'): CommandeDeForet => ({ type: 'changer_de_traitement', unite, vers });
+
+let depart: EtatPartie;
+beforeAll(() => {
+  depart = attendre(partie.nouvellePartie(3), 30);
+}, 60_000);
+
+describe('changer de traitement (U-0038, D-0233)', () => {
+  const reguliere = () => chercher(depart, (u) => u.type === '1' && u.peuplement.traitement === 'regulier' && volume(u) > 0);
+  const irreguliere = (type: string) => chercher(depart, (u, rang) => u.type === type && u.peuplement.traitement === 'irregulier' && volume(u) > 0 && partie.monde().unites[rang].exploitable);
+
+  it('vers l’irrégulier : tout de suite, sans toucher un arbre', () => {
+    const { rang, etat } = reguliere();
+    expect(partie.vueDeLaParcelle(etat, rang).traitement).toEqual({ actuel: 'regulier', autre: 'irregulier', conversion: null });
+    const sansChangement = attendre(etat, 1);
+    const apres = demander(etat, changer(rang, 'irregulier'));
+    expect(unites(apres)[rang]).toMatchObject({ type: '3', peuplement: { traitement: 'irregulier' } });
+    expect(unites(apres)[rang].peuplement.volumeParClasse).toEqual(unites(sansChangement)[rang].peuplement.volumeParClasse);
+    expect(noms(apres, rang)).toContain('passage_en_irregulier');
+    // Plus de coupe finale, et la forêt continue de pousser.
+    expect(partie.refus(apres, { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 })).toBe('rien_a_couper');
+    expect(() => attendre(apres, 370)).not.toThrow();
+  });
+
+  it.each([['3', ['1', '2']], ['5', ['5']]])('vers le régulier (type %s) : la coupe finale fait repartir la forêt à l’âge zéro', (type, attendus) => {
+    const { rang, etat } = irreguliere(type);
+    const decide = demander(etat, changer(rang, 'regulier'));
+    expect(unites(decide)[rang].peuplement.traitement).toBe('irregulier');
+    expect(partie.vueDeLaParcelle(decide, rang).traitement).toMatchObject({ actuel: 'irregulier', conversion: 'regulier' });
+    // La coupe elle-même, sans attendre un acheteur.
+    const module = partie.modules().find((m) => m.nom === 'croissance')!;
+    const { peuplement } = unites(decide)[rang];
+    const coupee = module.executerOrdre!(decide.modules.croissance, { type: 'prelever', unite: rang, prelevement: [...peuplement.volumeParClasse], repartDeZero: true } as never, { jourDeJeu: decide.jourCourant, parametres: P } as never) as EtatDeLaForet;
+    expect(attendus).toContain(coupee.unites[rang].type);
+    expect(coupee.unites[rang]).toMatchObject({ peuplement: { traitement: 'regulier', ageJours: 0 } });
+    expect(coupee.unites[rang].conversion).toBeUndefined();
+    const suite = attendre({ ...decide, modules: { ...decide.modules, croissance: coupee } }, 370);
+    expect(volume(unites(suite)[rang])).toBeGreaterThanOrEqual(0);
+  });
+
+  it('refuse le traitement déjà en place, un type sans choix, la forêt d’un autre et une demande illisible', () => {
+    const { rang, etat } = reguliere();
+    expect(partie.refus(etat, changer(rang, 'regulier'))).toBe('traitement_impossible');
+    expect(partie.refus(depart, changer(rang, 'irregulier'))).toBe('pas_a_vous');
+    const plantation = chercher(depart, (u) => u.type === '4');
+    expect(partie.vueDeLaParcelle(plantation.etat, plantation.rang).traitement!.autre).toBeNull();
+    expect(partie.refus(plantation.etat, changer(plantation.rang, 'irregulier'))).toBe('traitement_impossible');
+    expect(lireCommandeDeForet({ type: 'changer_de_traitement', unite: 0, vers: 'taillis' })).toBeNull();
+    expect(partie.vueDeLaParcelle(depart, rang).traitement).toBeNull();
+  });
+});
+
+describe('couper sans autorisation (U-0152, D-0162 M10)', () => {
+  // Une grande coupe finale de chêne pubescent, facile d'accès : elle trouve preneur.
+  const coupe = () => chercher(depart, (u, rang) => {
+    const { surfaceM2, exploitable, terrain } = partie.monde().unites[rang];
+    return u.essences[0].essence === 'chene_pubescent' && surfaceM2 > lireNombre(P, 'seuil_coupe_forte_ha') * 10_000 && exploitable && terrain !== 'cable' && versHa(u) > 150;
+  });
+  const versHa = (u: UniteForestiere) => volume(u) / 10_000;
+  const vente = (unite: number, enPlus: object = {}): CommandeDeForet => ({ type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: false, prixMinimum: 100_000, ...enPlus });
+
+  it('la fiche dit l’amende encourue ; la coupe se vend sans attendre, et le contrôle reste à venir', () => {
+    const { rang, etat } = coupe();
+    const finale = partie.vueDeLaParcelle(etat, rang).coupes.find((c) => c.sorte === 'finale')!;
+    expect(finale.autorisationMois).toBe(4);
+    expect(finale.amendeEncourueCentimes).toBeGreaterThan(0);
+    const dansLesRegles = attendre(demander(etat, vente(rang)), 60);
+    expect(noms(dansLesRegles, rang)).not.toContain('coupe_vendue');
+    const passeOutre = attendre(demander(etat, vente(rang, { sansAutorisation: true })), 60);
+    expect(noms(passeOutre, rang)).toEqual(expect.arrayContaining(['coupe_vendue', 'coupe_sans_autorisation']));
+    const [infraction] = infractions(passeOutre);
+    expect(infraction).toMatchObject({ unite: rang, plafond: finale.amendeEncourueCentimes });
+    expect(infraction.valeurDesBois).toBe((passeOutre.modules.marche as EtatDuMarche).ventes.filter((v) => v.unite === rang).reduce((s, v) => s + v.prix, 0));
+    expect(infraction.controleLe! - passeOutre.jourCourant).toBeLessThanOrEqual(365);
+  });
+
+  it('retirée avant d’être vendue, elle ne laisse aucune trace', () => {
+    const { rang, etat } = coupe();
+    const enVente = attendre(demander(etat, vente(rang, { sansAutorisation: true, prixMinimum: 10_000_000_000 })), 2);
+    expect(infractions(enVente)).toHaveLength(1);
+    const retiree = attendre(demander(enVente, { type: 'retirer_la_coupe', unite: rang }), 2);
+    expect(infractions(retiree)).toEqual([]);
+  });
+
+  it('le contrôle tombe avec la probabilité du fichier ; l’amende vaut 4,5 fois les bois, plafonnée', () => {
+    const n = 2_000;
+    const illicites = Array.from({ length: n }, (_, unite) => ({ unite, plafond: unite % 2 === 0 ? 100_000 : 1_000, lots: [], valeurDesBois: 1_000, controleLe: depart.jourCourant }));
+    const apres = attendre({ ...depart, modules: { ...depart.modules, reglementation: { ...(depart.modules.reglementation as EtatDesAutorisations), infractions: illicites } } }, 1);
+    expect(infractions(apres)).toEqual([]);
+    const amendes = partie.journalDuJoueur(apres).evenements.filter((e) => e.nom === 'amende_payee');
+    expect(new Set(amendes.map((e) => e.montant))).toEqual(new Set([4_500, 1_000]));
+    expect(Math.abs(amendes.length / n - lireTable(P, 'probabilite_controle').coupe_illicite)).toBeLessThan(0.05);
+    const payees = (apres.modules.economie as EtatDeLEconomie).mouvements.parMois.filter((m) => m.poste === 'amende').reduce((s, m) => s + m.montant, 0);
+    expect(payees).toBe(-amendes.reduce((s, e) => s + e.montant!, 0));
+  });
+});
