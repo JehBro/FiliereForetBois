@@ -241,13 +241,17 @@ function paquetsConnexes(g: Grille): { type: string; cellules: number[] }[] {
   return zones;
 }
 
+function celluleDuMilieu({ foncier }: BassinGenere, unite: Unite): number {
+  const { cellules } = foncier.parcelles[unite.parcelles[0]];
+  return cellules[Math.floor(cellules.length / 2)];
+}
+
 // D-0192 : le bois d'une unité se débarde à la place de dépôt la plus proche. Distance de
 // Manhattan, comme les liaisons du réseau ; à égalité, la première place créée.
 function placeDeDepotDe(b: BassinGenere, unite: Unite, distanceAuBati: (lieu: { x: number; y: number }) => number): { placeDeDepot: string; distanceDebardageM: number; massif: number; distanceAuBatiM: number } {
   const { foncier, reseau } = b;
   const gc = foncier.grilleDuCadastre;
-  const cellules = foncier.parcelles[unite.parcelles[0]].cellules;
-  const cellule = cellules[Math.floor(cellules.length / 2)];
+  const cellule = celluleDuMilieu(b, unite);
   const x = (cellule % gc.largeur) * gc.pasM;
   const y = Math.floor(cellule / gc.largeur) * gc.pasM;
   const places = new Set(reseau.placesDeDepot);
@@ -260,12 +264,11 @@ function placeDeDepotDe(b: BassinGenere, unite: Unite, distanceAuBati: (lieu: { 
   return { placeDeDepot: meilleure.id, distanceDebardageM: meilleure.distance, massif: foncier.massif[celluleGrossiere(b.grille, b.grille.pasM / gc.pasM, cellule)], distanceAuBatiM: distanceAuBati(meilleure) };
 }
 
-// Distance de chaque lieu à la zone habitée la plus proche, de cellule en cellule.
-function distancesAuBati({ largeur, hauteur, occupation, pasM }: Grille): (lieu: { x: number; y: number }) => number {
+// Nombre de cellules de chaque cellule à la plus proche des cellules de départ ; −1 s'il n'y en a pas.
+function pasDepuis(departs: number[], { largeur, hauteur }: { largeur: number; hauteur: number }): Int32Array {
   const pas = new Int32Array(largeur * hauteur).fill(-1);
-  let front = occupation.flatMap((o, i) => (o === 'urbain' ? [i] : []));
+  let front = departs;
   for (let distance = 0; front.length > 0; distance++) {
-    front = front.filter((i) => pas[i] < 0);
     const suivant: number[] = [];
     for (const i of front) {
       if (pas[i] >= 0) continue;
@@ -278,6 +281,13 @@ function distancesAuBati({ largeur, hauteur, occupation, pasM }: Grille): (lieu:
     }
     front = suivant;
   }
+  return pas;
+}
+
+// Distance de chaque lieu à la zone habitée la plus proche.
+function distancesAuBati(g: Grille): (lieu: { x: number; y: number }) => number {
+  const { largeur, hauteur, occupation, pasM } = g;
+  const pas = pasDepuis(occupation.flatMap((o, i) => (o === 'urbain' ? [i] : [])), g);
   // Un bassin d'essai minuscule n'a pas toujours de zone habitée : tout y est loin.
   return ({ x, y }) => {
     const cellule = Math.min(hauteur - 1, Math.floor(y / pasM)) * largeur + Math.min(largeur - 1, Math.floor(x / pasM));
@@ -324,7 +334,7 @@ function voiesParCellule({ foncier: { grilleDuCadastre: gc }, reseau }: BassinGe
 
 // Autour de chaque unité : celles qui la touchent, dans l'ordre des rangs, et la voie qui les
 // sépare sur plus de la moitié de leur limite. Le feu s'arrête parfois à cette voie (D-0232 I2).
-function alentoursDesUnites(b: BassinGenere): { voisines: number[]; separations: Voie[]; bordeUneRoute: boolean }[] {
+function alentoursDesUnites(b: BassinGenere): { voisines: number[]; separations: Voie[]; bordeUneRoute: boolean; distanceRouteM: number }[] {
   const { unites, parcelles, grilleDuCadastre: gc } = b.foncier;
   const uniteDe = new Int32Array(gc.largeur * gc.hauteur).fill(AUCUN);
   for (const u of unites) for (const pa of u.parcelles) for (const i of parcelles[pa].cellules) uniteDe[i] = u.id;
@@ -346,10 +356,16 @@ function alentoursDesUnites(b: BassinGenere): { voisines: number[]; separations:
       autour[autre].set(unite, limite);
     }
   });
+  // D-0332 P1 : du milieu de l'unité à la route la plus proche. Sans aucune route, tout est loin.
+  const pasDUneRoute = pasDepuis([...voies.keys()].filter((i) => voies[i] === 'route'), gc);
+  const distanceRouteM = (unite: Unite) => {
+    const pas = pasDUneRoute[celluleDuMilieu(b, unite)];
+    return (pas < 0 ? gc.largeur : pas) * gc.pasM;
+  };
   const separation = ({ total, route, piste }: { total: number; route: number; piste: number }): Voie => (2 * route > total ? 'route' : 2 * (route + piste) > total ? 'piste' : null);
   return autour.map((limites, unite) => {
     const rangees = [...limites].sort(([a], [z]) => a - z);
-    return { voisines: rangees.map(([autre]) => autre), separations: rangees.map(([, limite]) => separation(limite)), bordeUneRoute: bordeUneRoute[unite] };
+    return { voisines: rangees.map(([autre]) => autre), separations: rangees.map(([, limite]) => separation(limite)), bordeUneRoute: bordeUneRoute[unite], distanceRouteM: distanceRouteM(unites[unite]) };
   });
 }
 

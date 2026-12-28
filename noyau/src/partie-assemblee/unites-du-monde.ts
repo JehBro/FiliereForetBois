@@ -125,7 +125,7 @@ export function lesUnites(bassin: PaquetDeBassin, places: Map<string, number>, p
       massif: u.massif,
       lieu,
       // Les places de dépôt sont au bord des routes.
-      distanceARouteM: u.distanceDebardageM!,
+      distanceARouteM: u.distanceRouteM!,
       place: places.get(u.placeDeDepot!)!,
       distanceAuBatiM: u.distanceAuBatiM,
       facteurTempete: aleas.facteurSol({ superficiel: station.solSuperficiel(sol.profondeurDm * CM_PAR_DM), engorgeEnHiver: engorge }) * aleas.facteurExposition(terrain.expositionDegres ?? null),
@@ -148,7 +148,7 @@ function pisteAPortee({ depart }: UniteDuPaquet): boolean {
 function exploitabilite(unite: UniteDuPaquet, pentePct: number, station: ReturnType<typeof creerStation>): ClasseDExploitabilite {
   const { distanceDebardageM, depart } = unite;
   const { portance, asperite, itineraire } = depart!.terrain;
-  if (distanceDebardageM === undefined || itineraire === undefined) throw new Error(`unité ${unite.id} : débardage absent du bassin`);
+  if (distanceDebardageM === undefined || unite.distanceRouteM === undefined || itineraire === undefined) throw new Error(`unité ${unite.id} : débardage absent du bassin`);
   const impraticable = asperite > 0 || itineraire === ITINERAIRE_A_CREER || portance < TOUJOURS_PORTANT;
   const points = station.pointsDExploitabilite(distanceDebardageM, pentePct, impraticable);
   return station.classeDExploitabilite(points, itineraire === ITINERAIRE_IMPOSSIBLE);

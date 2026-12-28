@@ -35,7 +35,8 @@ export function creerDepose(lots: LotDeBois[], monde: Monde, { depots, renforcem
 
   function aPorteeDuDebardeur(depuis: number, vers: number): boolean {
     const [a, b] = [monde.unites[depuis].centre, monde.unites[vers].centre];
-    return (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= monde.distanceDebardageMaxM ** 2; // constante : carré d'une distance
+    const [dx, dy, max] = [a.x - b.x, a.y - b.y, monde.distanceDebardageMaxM];
+    return dx * dx + dy * dy <= max * max;
   }
 
   return (lot) => {

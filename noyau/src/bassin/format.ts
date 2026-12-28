@@ -64,6 +64,7 @@ export interface PaquetDeBassin {
     propriete?: string;
     placeDeDepot?: string;
     distanceDebardageM?: number; // de l'unité à sa place de dépôt
+    distanceRouteM?: number; // de l'unité à la route la plus proche, chemins et pistes exclus (D-0332)
     relief?: 'plaine' | 'colline' | 'montagne';
     massif?: number; // ensemble de forêts d'un seul tenant (D-0291)
     distanceAuBatiM?: number; // de sa place de dépôt à la zone habitée la plus proche (D-0241 R8)

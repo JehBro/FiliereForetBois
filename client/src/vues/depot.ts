@@ -16,7 +16,7 @@ type Lieu = { x: number; y: number };
 
 export const SORTES: SorteDeDepot[] = ['sec', 'arrose'];
 export const NOM_DE_LA_SORTE: Record<SorteDeDepot, string> = { sec: 'Sec', arrose: 'Arrosé' };
-const NOM_DU_TERRAIN: Record<Terrain, string> = { parcelle_du_joueur: 'Dans ma forêt', agricole: 'Terrain agricole', zone_activite: 'Terrain en zone d’activité' };
+export const NOM_DU_TERRAIN: Record<Terrain, string> = { parcelle_du_joueur: 'Dans ma forêt', agricole: 'Terrain agricole', zone_activite: 'Terrain en zone d’activité' };
 
 export const nomDuDepot = ({ id, unite }: Pick<MonDepot, 'id' | 'unite'>): string => (unite === null ? `Dépôt ${id}` : `Dépôt ${id}, en forêt`);
 
@@ -110,7 +110,7 @@ export function phraseDuBoisSurPiste({ surPiste: { volumeM3, unites, pistesFerme
 }
 
 export const POURQUOI_RENFORCER = 'Quand la route empierrée est trop loin d’une parcelle, ou que la place au bord de la route est pleine, le bois coupé attend sur une piste. Changer la piste en route rapproche la place : les camions y passent toute l’année.';
-export const DESSERTE_BONNE = 'Toutes vos parcelles sont assez près d’une route empierrée.';
+export const DESSERTE_BONNE = 'Aucune de vos parcelles n’a besoin d’une route plus proche.';
 export const ligneDeLaDesserte = ({ unite, metres, prixCentimes }: Depot['dessertes'][number]): string[] => [nomDeLaParcelle(unite), `${entier(metres)} m`, montantExact(prixCentimes)];
 
 export const DEPOT_VIDE = 'Vos dépôts sont vides.';

@@ -4,7 +4,7 @@ import type { SorteDeDepot } from '../../../noyau/src/partie-assemblee/depot-du-
 import type { CommandeDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
 import type { CommandeDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import {
-  AUCUN_DEPOT, COMMENT_SE_VEND_LE_DEPOT, coutDuProjet, DEPOT_VIDE, DESSERTE_BONNE, EN_RESERVE, ligneDeLaDesserte, lignesDeMonDepot, lignesDuProjet, lireLaSurface, NOM_DE_LA_SORTE, nomDuDepot, OU_LE_POSER,
+  AUCUN_DEPOT, COMMENT_SE_VEND_LE_DEPOT, coutDuProjet, DEPOT_VIDE, DESSERTE_BONNE, EN_RESERVE, ligneDeLaDesserte, lignesDeMonDepot, lignesDuProjet, lireLaSurface, NOM_DE_LA_SORTE, NOM_DU_TERRAIN, nomDuDepot, OU_LE_POSER,
   phraseDeLAutorisation, phraseDeLaSorte, phraseDesCamions, phraseDuBoisSurPiste, phraseDuPretDeDepot, POURQUOI_RENFORCER, POURQUOI_UN_DEPOT, reglageDesCamions, SORTES, type Depot, type MonDepot, type ProjetChiffre,
 } from '../vues/depot';
 import { nomDeLaParcelle } from '../vues/evenements';
@@ -103,7 +103,7 @@ function construire(lu: Depot, projet: Projet, surLaCarte: (projet: Projet) => v
   const chiffre = (): ProjetChiffre => ({ sorte: sorte.value as SorteDeDepot, terrain: enForet() ? 'parcelle_du_joueur' : (choisi?.terrain ?? null), surfaceM2: lireSurface(aEmpierrer), terrainM2: lireSurface(aAcheter) });
 
   const enForetSeulement = element('div', {}, lu.parcelles.length === 0 ? aide('Aucune de vos parcelles libres ne borde une route empierrée.') : champ('Parcelle', parcelle));
-  const horsForetSeulement = element('div', {}, element('div', { class: 'consigne-champ' }, element('span', {}, 'Emplacement'), element('span', { class: 'consigne-saisie' }, choisi === null ? 'À choisir' : 'Choisi', placer)), champ('Terrain à acheter', aAcheter, 'm²'), aide(EN_RESERVE));
+  const horsForetSeulement = element('div', {}, element('div', { class: 'consigne-champ' }, element('span', {}, 'Emplacement'), element('span', { class: 'consigne-saisie' }, choisi === null ? 'À choisir' : NOM_DU_TERRAIN[choisi.terrain], placer)), champ('Terrain à acheter', aAcheter, 'm²'), aide(EN_RESERVE));
   const remplir = () => {
     enForetSeulement.hidden = !enForet();
     horsForetSeulement.hidden = enForet();
