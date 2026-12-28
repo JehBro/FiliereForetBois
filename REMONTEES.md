@@ -6,7 +6,7 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-61 : la tempête fait enfin baisser les résineux, mais les lots se vendent moins en séance ; deux tests contredits
+### Remontée R-61 : la tempête fait baisser les résineux et le destructeur perd, mais les lots se vendent moins ; deux tests contredits
 Où : D-0343 P1, P2 et P4, D-0184 (tests/bots, decider.test.ts), D-0317 P4, D-0211 T2a.
 
 **Deux tests contredits.** D-0343 P1 dit qu'un acheteur offre toujours ce qu'il peut payer, même quand sa limite passe sous le prix plancher. Deux tests plus anciens demandent le contraire, « pas d'offre sur un lot dont le plancher la dépasse » pour une scierie et « rien au-delà de sa limite » pour un industriel. Je les ai laissés tels quels et déclarés comme rouges attendus.
@@ -31,6 +31,12 @@ Les résineux baissent donc, de 12 % au bout d'un an par rapport à la même par
 Par séance, aucune région n'est dans les 63 à 100 % de la tolérance. En fin de compte, l'Auvergne-Rhône-Alpes y est. Deux causes se voient dans les relevés :
 1. **Les offres trop basses occupent la place.** Une scierie au stock plein n'achète qu'un volume limité par mois (D-0317 P4), et son argent est compté. Elle remplit maintenant ce volume et ce budget avec des offres basses que le vendeur refusera. Les lots écartés pour cette raison passent, en Nouvelle-Aquitaine, de 70 et 113 à 800 et 275 pour le volume, et de 93 et 229 à 213 et 1 210 pour le budget.
 2. **Les forêts publiques reportent beaucoup moins de coupes** (D-0343 P3), donc il y a plus de lots en vente pour les mêmes scieries. Elles vendent davantage au bord de la route, 42 000 à 51 000 m³ la deuxième année en Nouvelle-Aquitaine au lieu de 2 000 à 3 000.
+
+**Destructeur contre prudent (D-0343 P5).** Nouvelle-Aquitaine, 100 000 ha, 30 ans, une seule partie par joueur, départ à 200 000 €. Le prudent finit à 526 000 €, le destructeur à 120 000 €. Le destructeur est devant pendant dix ans (316 000 € contre 292 000 €), puis tombe à 88 000 € à quinze ans et ne remonte pas. **Replanter à ses frais suffit donc à punir la coupe rase répétée, sans prime à la prudence.** À confirmer avec d'autres graines et une autre région.
+
+Sur ces 30 ans sans joueur, aucun bois ni argent créé ou perdu, et le bois sur pied tient (180 m³/ha au départ, 171 vers la fin). La récolte fait 257 000 m³ par an, pour 361 000 de référence.
+
+**Le prix des forêts (D-0343 P6).** Même partie, 830 ventes : médiane 9 900 €/ha, moyenne 13 500, 80 % des ventes entre 1 800 et 30 200. Le repère est de 4 850 €/ha. L'écart est là dès les premières ventes. D-0307 P4 s'applique donc : revoir les volumes par hectare ou les prix de départ. Je regarderai d'abord lequel des deux s'éloigne de sa source.
 
 Ce qui est bloqué : le repère d'invendus du banc B2, et T2a pour les feuillus.
 
