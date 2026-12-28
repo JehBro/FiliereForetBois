@@ -277,12 +277,13 @@ describe('la période humide (D-0330 P1, D-0332)', () => {
     const scieries = creerPreparationDeLHiver(partie.monde, P, 20);
     const lire = (<T>(module: string) => ete.modules[module] as T) as LireModule;
     const { proprietaire } = stocks(ete).lots.find((l) => l.emplacement.type === 'bord_de_route')!;
-    const cibles = Array.from({ length: 365 }, (_, jour) => scieries.cibleM3(proprietaire, 100, lire, 365 + jour));
-    expect(Math.min(...cibles)).toBe(2000);
-    expect(Math.max(...cibles)).toBeGreaterThan(2000);
     const lots = stocks(ete).lots.map((l): LotDeBois => ({ ...l, surPiste: true }));
     const sousLaPluie = pendant({ ...ete, modules: { ...ete.modules, stocks: { ...stocks(ete), lots } } }, humide);
     const lireHumide = (<T>(module: string) => sousLaPluie.modules[module] as T) as LireModule;
+    // Tout son bois attend sur des pistes : elle vise plus haut quand la saison approche, pas avant.
+    const cibles = Array.from({ length: 365 }, (_, jour) => scieries.cibleM3(proprietaire, 100, lireHumide, 365 + jour));
+    expect(Math.min(...cibles)).toBe(2000);
+    expect(Math.max(...cibles)).toBeGreaterThan(2000);
     expect(scieries.stockDisponibleM3(proprietaire, lireHumide, ete.jourCourant)).toBe(0);
     expect(scieries.stockDisponibleM3(proprietaire, lire, ete.jourCourant)).toBeGreaterThan(0);
   });

@@ -25,29 +25,30 @@ Constat. Tout ce que ces deux décisions fixent est dans la partie complète, sa
 4. **Agrandir sur un terrain voisin en vente n'est pas construit.** D-0333 le permet, mais rien ne dit quand un terrain voisin est en vente ni à quelle taille. On agrandit seulement sur la réserve achetée au départ, ou dans sa propre parcelle.
 
 Mesure des scieries (Auvergne-Rhône-Alpes, 3 ans, trois tirages seulement : ce n'est pas encore la mesure sur 20 graines) :
-- Bassin de 100 000 ha, un tirage : les scieries scient 163 000 m³ la troisième année, contre 126 000 m³ avant ces décisions. Elles ne s'arrêtent plus en hiver.
-- Bassin de 50 000 ha, deux tirages : 55 600 contre 47 900 m³, et 49 500 contre 37 700 m³.
-- Une partie de la hausse vient de bois acheté hors du bassin. Monter le stock avant la période humide n'ajoute que 2 à 4 % de sciage la troisième année.
-- Le bois qui attend sur une piste est, la plupart des mois, plus abondant que celui des places au bord des routes. Environ 69 % de la forêt est à moins de 500 m d'une route empierrée, et les places se remplissent vite.
+- Bassin de 100 000 ha, un tirage : les scieries scient 161 000 m³ la troisième année, contre 126 000 m³ avant ces décisions. Elles ne s'arrêtent plus en hiver.
+- Bassin de 50 000 ha, deux tirages : 54 200 contre 47 900 m³, et 47 300 contre 37 700 m³.
+- Une partie de la hausse vient de bois acheté hors du bassin. Monter le stock avant la période humide n'ajoute presque rien : 1 % de sciage la troisième année.
+- 97 % de la forêt est à moins de 500 m d'une route. Pourtant, dans le bassin de 100 000 ha, le bois qui attend sur une piste est presque tous les mois plus abondant que celui des places. Ce n'est donc pas la distance qui bloque le bois, ce sont les places, trop petites et vite pleines. Renforcer une piste sert rarement ; un dépôt à soi sert souvent.
 
 Lectures faites, à confirmer ou à corriger.
 
 Bois et chantiers :
 5. Chaque parcelle ne se sert que d'une place, la plus proche. Sa capacité suit le relief de la première parcelle qu'elle dessert.
 6. Un lot qui ne tient pas sur la place reste sur la piste jusqu'à son enlèvement, même si la place se vide ensuite.
-7. Un danger de feu extrême arrête les chantiers pour le mois entier : le jeu ne connaît le danger que mois par mois.
-8. Une scierie commence à monter son stock assez tôt pour laisser aux équipes le temps de couper : sa cible de stock en jours, plus la file d'attente des entreprises de travaux.
-9. Quand une scierie n'a aucun achat en attente, toute sa part est comptée comme bloquable.
-10. En période humide, le bois acheté sur pied et pas encore coupé compte toujours quand la scierie achète dans le bassin, mais plus quand elle achète ailleurs. Sinon elle achèterait deux fois les mêmes parcelles.
+7. La distance va du milieu de la parcelle à la route la plus proche. Routes publiques et routes forestières comptent comme empierrées, pas les pistes.
+8. Un danger de feu extrême arrête les chantiers pour le mois entier : le jeu ne connaît le danger que mois par mois.
+9. Une scierie commence à monter son stock assez tôt pour laisser aux équipes le temps de couper : sa cible de stock en jours, plus la file d'attente des entreprises de travaux.
+10. Quand une scierie n'a aucun achat en attente, toute sa part est comptée comme bloquable.
+11. En période humide, le bois acheté sur pied et pas encore coupé compte toujours quand la scierie achète dans le bassin, mais plus quand elle achète ailleurs. Sinon elle achèterait deux fois les mêmes parcelles.
 
 Dépôts :
-11. Une place en forêt reçoit le bois des coupes du joueur jusqu'à 500 m, sans grue ni garde. Elle peut être volée. Une seule par parcelle ; elle part avec la parcelle et ne se vend pas seule. Les arbres de la surface empierrée ne sont pas vendus.
-12. Un terrain qui touche une zone d'activité se paie au prix de la zone d'activité, les autres au prix agricole.
-13. À la revente, qui se fait dépôt vide, le terrain garde son prix et l'équipement part au prix d'occasion.
-14. Un dépôt saisi part avec le bois qu'il contient.
-15. Renforcer une desserte se paie sur la longueur qui dépasse 500 m. L'effet vaut pour cette seule parcelle, et seulement pour la place où son bois attend.
-16. Les 2 m³ par m² et le seuil de danger extrême (1,5) n'ont pas de nom dans le fichier : ils sont écrits comme constantes, avec la décision citée. Mieux vaudrait des paramètres.
-17. Aucun massif du bassin n'est équipé contre le feu : la donnée n'existe pas, donc le bonus DFCI ne joue jamais.
+12. Une place en forêt reçoit le bois des coupes du joueur jusqu'à 500 m, sans grue ni garde. Elle peut être volée. Une seule par parcelle ; elle part avec la parcelle et ne se vend pas seule. Les arbres de la surface empierrée ne sont pas vendus.
+13. Un terrain qui touche une zone d'activité se paie au prix de la zone d'activité, les autres au prix agricole.
+14. À la revente, qui se fait dépôt vide, le terrain garde son prix et l'équipement part au prix d'occasion.
+15. Un dépôt saisi part avec le bois qu'il contient.
+16. Renforcer une desserte se paie sur la longueur qui dépasse 500 m. L'effet vaut pour cette seule parcelle, et seulement pour la place où son bois attend.
+17. Les 2 m³ par m² et le seuil de danger extrême (1,5) n'ont pas de nom dans le fichier : ils sont écrits comme constantes, avec la décision citée. Mieux vaudrait des paramètres.
+18. Aucun massif du bassin n'est équipé contre le feu : la donnée n'existe pas, donc le bonus DFCI ne joue jamais.
 
 Ce qui est bloqué : rien pour la suite. Le point 1 pèse sur l'équilibre et sur l'assurance.
 
