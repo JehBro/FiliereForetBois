@@ -33,6 +33,8 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   contrat_mal_livre: (m) => `contrat mal livré ce trimestre, ${m} de pénalité pour le vendeur. Le volume baisse à ce qui a été livré.`,
   contrat_rompu: (m) => `contrat rompu, ${m} de pénalité pour celui qui rompt.`,
   contrat_termine: () => 'contrat terminé.',
+  carte_gagnee: () => 'une nouvelle carte dans votre collection.',
+  collection_complete: (m) => `collection de cartes complète : vous recevez ${m}.`,
   commande_sans_effet: () => 'votre demande est arrivée trop tard, la situation avait changé.',
   versement_recu: (m) => `versement de ${m} reçu pour la coupe.`,
   replantation_payee: (m) => `replantation payée, ${m}.`,
@@ -168,6 +170,8 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   scolytes: 'etat_et_aleas',
   incendie: 'etat_et_aleas',
   vol_au_bord_de_la_route: 'etat_et_aleas',
+  carte_gagnee: 'compte',
+  collection_complete: 'compte',
   commande_sans_effet: 'compte',
 };
 

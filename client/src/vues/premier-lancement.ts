@@ -192,6 +192,8 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   date_de_voyage_impossible: 'On ne peut pas réserver pour cette date.',
   camions_pas_assez: 'Le transporteur n’a plus assez de camions ce jour-là.',
   reservation_inconnue: 'Cette réservation est passée, ou déjà annulée.',
+  carte_inconnue: 'Cette carte n’existe pas.',
+  carte_deja_gagnee: 'Vous avez déjà cette carte.',
   contrat_inconnu: 'Ce contrat n’existe plus.',
   contrat_impossible: 'Personne ne signe ce contrat aujourd’hui.',
   contrat_trop_gros: 'Votre partenaire ne signe pas pour un volume aussi grand.',

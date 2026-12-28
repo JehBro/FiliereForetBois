@@ -59,7 +59,7 @@ export interface Expertise {
 export type NomDeNouvelle =
   | 'expertise_rendue' | 'offre_acceptee' | 'offre_refusee' | 'contre_proposition' | 'foret_achetee'
   | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
-  | 'coupe_vendue' | 'coupe_invendue' | 'contrat_signe' | 'contrat_mal_livre' | 'contrat_rompu' | 'contrat_termine' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
+  | 'coupe_vendue' | 'coupe_invendue' | 'contrat_signe' | 'contrat_mal_livre' | 'contrat_rompu' | 'contrat_termine' | 'carte_gagnee' | 'collection_complete' | 'commande_sans_effet' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'

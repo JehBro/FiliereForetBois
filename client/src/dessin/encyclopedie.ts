@@ -2,6 +2,7 @@
 
 import { renvoisDe, repereDuNiveau, type Niveau, type Notion } from '../../../noyau/src/encyclopedie/encyclopedie';
 import { NOMS_DES_NIVEAUX, sourceEtAdresse, type Encyclopedie } from '../vues/encyclopedie';
+import { mesCartes, type AccesAuxCartes } from './cartes';
 import { creerEcran } from './ecran';
 import { element } from './elements';
 import { onglets } from './onglets';
@@ -9,7 +10,12 @@ import { onglets } from './onglets';
 // Là où un mot n'est jamais rendu cliquable : ce qui se clique ou se saisit déjà, et les titres.
 const JAMAIS_DANS = 'button, a, input, select, textarea, label, legend, summary, h1, h2, h3, svg, table, .carte-etiquettes, .mot-cliquable';
 
-export function ouvrirLEncyclopedie(encyclopedie: Encyclopedie): void {
+// Une fiche s'ouvre de l'index comme de n'importe quel mot du jeu : c'est ici qu'on sait qu'elle a
+// été lue jusqu'au bout.
+let signalerLaLecture: (fiche: string) => void = () => undefined;
+export const suivreLesLectures = (signaler: (fiche: string) => void): void => void (signalerLaLecture = signaler);
+
+export function ouvrirLEncyclopedie(encyclopedie: Encyclopedie, cartes: AccesAuxCartes): void {
   const { contenu } = creerEcran('Encyclopédie');
   const recherche = element('input', { type: 'search' });
   const liste = element('div', {});
@@ -32,6 +38,13 @@ export function ouvrirLEncyclopedie(encyclopedie: Encyclopedie): void {
     } },
     { nom: 'Par thème', contenu: () => encyclopedie.parDiscipline().map(({ nom, notions }) =>
       element('section', {}, element('h2', {}, nom), element('ul', { class: 'encyclopedie-index' }, ...notions.map((n) => element('li', {}, lien(n.titre, n.id)))))) },
+    { nom: 'Mes cartes', contenu: () => {
+      const page = element('div', { class: 'mes-cartes' }, element('p', { role: 'status' }, 'Chargement de vos cartes…'));
+      cartes.lire().then(
+        (lues) => page.replaceChildren(...mesCartes(lues, cartes, (fiche) => ouvrirLaFiche(encyclopedie, fiche))),
+        () => page.replaceChildren(element('p', { class: 'message' }, 'Vos cartes n’ont pas pu être chargées. Fermez cet écran et réessayez.')));
+      return [page];
+    } },
   ]));
 }
 
@@ -46,7 +59,20 @@ function ouvrirLaFiche(encyclopedie: Encyclopedie, id: string): void {
     ...variantes(encyclopedie, id),
     ...renvois(encyclopedie, notion, fermer),
     element('section', {}, element('h2', {}, 'Sources'), element('ul', {}, ...notion.sources.map(source))),
+    finDeLaFiche(id),
   );
+}
+
+// D-0329 P3 : la fiche est lue jusqu'au bout quand sa fin est passée à l'écran.
+function finDeLaFiche(id: string): HTMLElement {
+  const fin = element('p', { class: 'aide' }, 'Fin de la fiche.');
+  const guet = new IntersectionObserver((vues) => {
+    if (!vues.some((v) => v.isIntersecting)) return;
+    guet.disconnect();
+    signalerLaLecture(id);
+  });
+  guet.observe(fin);
+  return fin;
 }
 
 function texteDuNiveau(notion: Notion, niveau: Niveau): HTMLElement[] {

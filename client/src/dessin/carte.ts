@@ -28,6 +28,9 @@ import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirAvantDePartir, type AccesAuDepart } from './avant-de-partir';
+import iconeBoutique from 'lucide-static/icons/shopping-bag.svg';
+import { ouvrirLaBoutique, type AccesALaBoutique } from './boutique';
+import type { AccesAuxCartes } from './cartes';
 import { ouvrirLeCompte, type AccesAuCompte } from './compte';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
 import { ouvrirLEncyclopedie } from './encyclopedie';
@@ -128,6 +131,8 @@ export function afficherCarte(
   depart: AccesAuDepart,
   compte: AccesAuCompte,
   encyclopedie: Encyclopedie,
+  cartes: AccesAuxCartes,
+  boutique: AccesALaBoutique,
 ): CarteOuverte {
   let selection = new Set<number>();
   // Le joueur cherche où construire son dépôt : la carte ne sert plus qu'à cela.
@@ -321,7 +326,8 @@ export function afficherCarte(
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
       // Sans fiche publiée, il n'y a rien à ouvrir.
-      ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie))]),
+      ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie, cartes))]),
+      acces(iconeBoutique, 'Boutique', () => void ouvrirLaBoutique(boutique)),
       acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte, { rejouerLeTutoriel, revoirLesTutoriels: () => { revoirLesTutoriels(); expliquerLaCarte(); } })),
       rouvrirLesObjectifs);
   }

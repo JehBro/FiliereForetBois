@@ -8,7 +8,11 @@ import { afficherLaConnexion, type AccesAuxComptes } from './dessin/connexion';
 import { mesDonnees } from './dessin/compte';
 import { demanderLAccord } from './dessin/conditions';
 import { afficherPremierLancement } from './dessin/premier-lancement';
-import { rendreLesMotsCliquables } from './dessin/encyclopedie';
+import type { AccesALaBoutique } from './dessin/boutique';
+import type { AccesAuxCartes } from './dessin/cartes';
+import { rendreLesMotsCliquables, suivreLesLectures } from './dessin/encyclopedie';
+import type { Boutique } from './vues/boutique';
+import type { Cartes } from './vues/cartes';
 import { Encyclopedie, type ContenuDeLEncyclopedie } from './vues/encyclopedie';
 import { appliquerLesAnimations } from './dessin/animations';
 import { appliquerLaTailleDuTexte } from './dessin/taille-du-texte';
@@ -171,6 +175,12 @@ async function afficherLeBassin(): Promise<void> {
     lire: () => appeler<Marche>('GET', '/api/marche'),
     offrir: (offre) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
   };
+  // Une fiche relue pendant la même visite ne redemande pas sa carte.
+  const lues = new Set<string>();
+  const cartes: AccesAuxCartes = {
+    lire: () => appeler<Cartes>('GET', '/api/cartes'),
+    commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+  };
   let { vitesses } = partie;
   const reglerLeTemps = (reglees: Partial<VitessesDuTemps>) =>
     essayer(async () => {
@@ -186,7 +196,11 @@ async function afficherLeBassin(): Promise<void> {
     },
     reglerLAbsence: (absence) => reglerLeTemps({ absence }),
   };
-  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, depot, marche, temps, depart, compte, encyclopedie);
+  const carte = afficherCarte(page, bassin, nomDeRegion(region), situationAffichee(partie), objectifs, consignes, forets, finances, retour, scieries, equipes, flotte, depot, marche, temps, depart, compte, encyclopedie, cartes, boutique);
+  suivreLesLectures((fiche) => {
+    if (!lues.has(fiche)) void cartes.commander({ type: 'fiche_lue', fiche });
+    lues.add(fiche);
+  });
   if (!encyclopedie.estVide()) rendreLesMotsCliquables(encyclopedie);
   await raconter(partie, carte);
 }
@@ -197,6 +211,11 @@ const puisRepartir = (route: string, contenu?: unknown) =>
     await appeler('POST', route, contenu);
     location.assign('/');
   });
+
+const boutique: AccesALaBoutique = {
+  lire: () => appeler<Boutique>('GET', '/api/boutique'),
+  compter: (passage) => void essayer(() => appeler('POST', '/api/boutique/passage', passage)),
+};
 
 const compte: AccesAuCompte = {
   lire: () => appeler<Compte>('GET', '/api/compte'),

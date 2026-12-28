@@ -69,7 +69,7 @@ export interface PropositionDeContrat {
 }
 
 export const MODULE_DES_CONTRATS = 'contrats_d_appro';
-export const DUREES_POSSIBLES_ANS = [1, 2, 3]; // constante : D-0144 P4, un à trois ans ; duree_contrat_appro manque au fichier (R-50)
+export const DUREES_POSSIBLES_ANS = [1, 2, 3]; // constante : D-0144 P4, un à trois ans ; duree_contrat_appro manque au fichier (R-52)
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier

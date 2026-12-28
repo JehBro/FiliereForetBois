@@ -24,6 +24,8 @@ export interface Notion {
   statut: Statut;
   relecteur?: string;
   renvois?: { relation: Relation; vers: string }[];
+  // D-0329 P3 : l'objectif du jeu dont parle la fiche ; l'atteindre donne sa carte.
+  action?: string;
 }
 
 export interface Variante {

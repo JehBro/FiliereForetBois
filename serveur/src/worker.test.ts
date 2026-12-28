@@ -32,6 +32,8 @@ function bassinCompresse(): Uint8Array {
   return gzipSync(JSON.stringify({ ...essai, paquet: paquetDePartie(essai.paquet) }));
 }
 
+const NOTIONS = [1, 2].map((n) => ({ id: `fiche-${n}`, titre: `Fiche ${n}`, domaine: 1, disciplines: ['biologie'], textes: { sensibilisation: 'texte' }, sources: ['s'], statut: 'publiee' }));
+
 let serveur: Miniflare;
 let options: MiniflareOptions & { bindings: Record<string, string> };
 let dernierCourriel = '';
@@ -63,7 +65,7 @@ beforeAll(async () => {
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
     },
-    serviceBindings: { FICHIERS: async () => new ReponseLocale(bassin) },
+    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => (requete.url.endsWith('/encyclopedie.json') ? ReponseLocale.json({ notions: NOTIONS }) : new ReponseLocale(bassin)) },
     outboundService: async (requete: RequeteLocale) => {
       dernierCourriel = ((await requete.json()) as { textContent: string }).textContent;
       return ReponseLocale.json({});
@@ -234,6 +236,40 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'rebut', acheteurs: 'scieries', lieu: 'bord_de_route' })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
+  it('V7 : un contrat que personne ne propose est refusé', async () => {
+    const session = await connecter('iris@exemple.fr', 'Iris');
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/marche', session)).corps).toMatchObject({ contrats: [], contratEnAttente: false, reglesDesContrats: { dureesAnnees: [1, 2, 3] } });
+    const contrat = { type: 'signer_un_contrat', scierie: 0, vendeur: 'joueur', essence: 'inconnue', volumeTrimestreM3: 50, dureeAns: 1 };
+    expect((await commander(contrat)).corps).toEqual({ erreur: 'contrat_impossible' });
+    expect((await commander({ ...contrat, dureeAns: 9 })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'rompre_un_contrat', contrat: 1 })).corps).toEqual({ erreur: 'contrat_inconnu' });
+  }, 30_000);
+
+  it('V13 : une fiche lue attend sa carte, sans bloquer les autres demandes', async () => {
+    const session = await connecter('gael@exemple.fr', 'Gael');
+    expect((await appeler('GET', '/api/cartes', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/cartes', session)).corps).toMatchObject({ cartesParJour: 1, enAttente: [], collections: [{ nom: 'L’arbre', cartes: [{ fiche: 'fiche-1', gagnee: false }, { fiche: 'fiche-2' }] }] });
+    expect((await commander({ type: 'carte_du_jour', jourReel: 1 })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'fiche_lue', fiche: 'ailleurs' })).corps).toEqual({ erreur: 'carte_inconnue' });
+    expect((await commander({ type: 'fiche_lue', fiche: 'fiche-1' })).statut).toBe(202);
+    expect((await appeler('GET', '/api/cartes', session)).corps.enAttente).toEqual(['fiche-1']);
+    expect((await commander({ type: 'monter_une_equipe', chaine: 'cheval' })).statut).toBe(202);
+  }, 30_000);
+
+  it('la boutique donne ses réglages et ne compte que des nombres (D-0312)', async () => {
+    const session = await connecter('rita@exemple.fr', 'Rita');
+    expect((await appeler('GET', '/api/boutique', session)).corps).toMatchObject({ offre: 'sans_avantage', lienSoutien: null, prixEuros: { region: null } });
+    const passer = (passage: unknown) => appeler('POST', '/api/boutique/passage', session, passage);
+    expect((await passer({ etape: 'moyen_de_paiement', moyen: 'paypal' })).statut).toBe(202);
+    expect((await passer({ etape: 'caisse' })).statut).toBe(400);
+    expect((await passer({ etape: 'formule', formule: '4970 1234' })).statut).toBe(400);
+    expect((await appeler('GET', '/api/admin/boutique', session)).statut).not.toBe(200);
+  }, 30_000);
+
   it('V19 : un camion s\'achète avec un prêt, la part offerte se voit tout de suite', async () => {
     const session = await connecter('ada@exemple.fr', 'Ada');
     expect((await appeler('GET', '/api/flotte', session)).statut).toBe(409);
@@ -347,6 +383,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/partie', joueur)).corps.essai).toBe(false);
 
     const chef = await connecter('chef@exemple.fr', 'Chef');
+    expect((await appeler('GET', '/api/admin/boutique', chef)).corps).toEqual({ joueursParEtape: { moyen_de_paiement: 1 }, formules: {}, moyens: { paypal: 1 } });
     expect((await appeler('GET', '/api/compte', chef)).corps.administrateur).toBe(true);
     const { cookie } = await appeler('POST', '/api/essai/entrer', chef, { dedans: true });
     const dedans = `${chef}; ${cookie!.split(';')[0]}`;

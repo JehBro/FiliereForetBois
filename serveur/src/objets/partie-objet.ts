@@ -41,6 +41,8 @@ import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
+import type { Notion } from '../../../noyau/src/encyclopedie/encyclopedie';
+import { lireCommandeDeCarte, MODULE_DES_CARTES, type CommandeDeCarte, type RefusDeCarte, type VueDesCartes } from '../../../noyau/src/partie-assemblee/cartes-du-joueur';
 import { lireCommandeDeContrat, MODULE_DES_CONTRATS, type CommandeDeContrat, type RefusDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
 import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
@@ -75,6 +77,8 @@ interface Entete {
   // Les réglages d'un monde d'essai (D-0139) ; absent d'une partie de joueur.
   essai?: ReglageDEssai[];
   visites: Visites;
+  // D-0117 : dernier jour réel, au calendrier universel, où le joueur a reçu sa carte.
+  carteDuJour: number | null;
   etat: Casier;
   photos: { jour: number; casier: Casier }[];
 }
@@ -92,7 +96,9 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat | RefusDeCarte;
+
+export type CartesDuJoueur = VueDesCartes & { enAttente: string[] };
 
 export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[]; contratEnAttente: boolean };
 
@@ -185,7 +191,8 @@ export class Partie extends DurableObject<Env> {
     const reponse = await this.env.FICHIERS.fetch(`https://fichiers/bassins/${region}.json.gz`);
     if (!reponse.ok || reponse.body === null) throw new Error(`bassin « ${region} » absent du serveur`);
     const bassin = await decompresser<BassinDeLaPartie>(reponse.body);
-    return assemblerLaPartie(() => bassin, parametres);
+    const { notions } = await (await this.env.FICHIERS.fetch('https://fichiers/encyclopedie.json')).json<{ notions: Notion[] }>();
+    return assemblerLaPartie(() => bassin, parametres, () => notions);
   }
 
   // null tant que le joueur n'a pas choisi son départ (V16).
@@ -235,7 +242,7 @@ export class Partie extends DurableObject<Env> {
       const graine = crypto.getRandomValues(new Uint32Array(1))[0];
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: estUnEssai };
-      const entete: Entete = { depart, piste: pisteDeDepart(depart), arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, etat: { nom: '', morceaux: 0 }, photos: [], ...(estUnEssai ? { essai: [] } : {}) };
+      const entete: Entete = { depart, piste: pisteDeDepart(depart), arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, carteDuJour: null, etat: { nom: '', morceaux: 0 }, photos: [], ...(estUnEssai ? { essai: [] } : {}) };
       await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee, parametres) });
       return true;
     });
@@ -265,15 +272,18 @@ export class Partie extends DurableObject<Env> {
       const { entete, noyau } = ouverte;
       const { horloge, commandes } = noterRequete(entete.horloge, Date.now(), parametres);
       const cible = dateCible(horloge, Date.now());
-      const partie = this.calculer(ouverte, cible, parametres);
-      const jour = partie.jourCalcule;
+      const jourReel = Math.floor(Date.now() / MS_PAR_JOUR);
+      const calculee = this.calculer(ouverte, cible, parametres);
+      const jour = calculee.jourCalcule;
       const termine = jour === cible;
+      const carteDue = termine && entete.carteDuJour !== jourReel;
+      const partie = carteDue ? donnerLaCarteDuJour(calculee, acteur, jourReel) : calculee;
       const { jeu } = ouverte;
       const situation = jeu.situationDuJoueur(partie.etat);
       const vue: Visite = { jour, tresorerieCentimes: situation.tresorerieCentimes, valeurNetteCentimes: jeu.valeurNette(partie.etat) };
       const absence = commandes.length > 0 ? noterAbsence(entete.visites) : entete.visites;
       const visites = termine ? noterLecture(absence, vue) : absence;
-      await this.ranger({ ...ouverte, partie, entete: { ...entete, horloge, visites, journalDesVitesses: [...entete.journalDesVitesses, ...commandes] } });
+      await this.ranger({ ...ouverte, partie, entete: { ...entete, carteDuJour: carteDue ? jourReel : entete.carteDuJour, horloge, visites, journalDesVitesses: [...entete.journalDesVitesses, ...commandes] } });
       await this.ctx.storage.setAlarm(Date.now() + MS_ENTRE_DEUX_REVEILS);
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
@@ -523,6 +533,16 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
+  // V13 (D-0274 point 3).
+  cartes(joueur: string): Promise<CartesDuJoueur | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      if (ouverte === null) return null;
+      const attendues = toutCeQuiAttend(ouverte.partie, joueur).flatMap((c) => (c.module === MODULE_DES_CARTES && c.type !== 'carte_du_jour' ? [c.fiche] : []));
+      return { ...ouverte.jeu.vueDesCartes(ouverte.partie.etat), enAttente: attendues };
+    });
+  }
+
   // V6 : les consignes telles que le joueur les a laissées, y compris les changements qui
   // attendent le prochain jour de jeu.
   consignes(joueur: string): Promise<ConsignesDuJoueur | null> {
@@ -626,11 +646,18 @@ function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Pa
   return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu, parametres };
 }
 
+// D-0117 : à la première connexion d'un jour réel. Elle s'applique au prochain jour de jeu.
+function donnerLaCarteDuJour(partie: PartieDeJeu<EtatPartie>, acteur: string, jourReel: number): PartieDeJeu<EtatPartie> {
+  const contenu = { type: 'carte_du_jour', jourReel, module: MODULE_DES_CARTES } satisfies CommandeDeCarte & { module: string };
+  return recevoirCommande(partie, { id: partie.journal.length + 1, acteur, jour: partie.jourCalcule + 1, contenu });
+}
+
 type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
-  | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES }) | (CommandeDeContrat & { module: typeof MODULE_DES_CONTRATS });
+  | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES }) | (CommandeDeContrat & { module: typeof MODULE_DES_CONTRATS })
+  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -651,6 +678,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (depot !== null) return { ...depot, module: MODULE_DU_DEPOT };
   const voyage = lireCommandeDeVoyage(recu);
   if (voyage !== null) return { ...voyage, module: MODULE_DES_VOYAGES };
+  const carte = lireCommandeDeCarte(recu);
+  if (carte !== null) return { ...carte, module: MODULE_DES_CARTES };
   const contrat = lireCommandeDeContrat(recu);
   if (contrat !== null) return { ...contrat, module: MODULE_DES_CONTRATS };
   const coupe = lireCommandeDeCoupe(recu);
@@ -666,6 +695,7 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
 
 // Une seule demande par forêt et par jour de jeu, un seul prêt, une seule offre de scierie : la suivante dépend de la réponse.
 function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Exclude<CommandeLue, { consigne: Consigne }>): RefusDeCommande | null {
+  if (commande.module === MODULE_DES_CARTES) return jeu.refusDeCarte(partie.etat, commande);
   if (commande.module === 'emprunts') {
     const dejaDemande = commandesEnAttente(partie, acteur).some((c) => c.type === 'signer_un_pret');
     return commande.type === 'signer_un_pret' && dejaDemande ? 'demande_en_attente' : jeu.refusDuPret(partie.etat, commande);
@@ -706,7 +736,9 @@ function contenusEnAttente({ journal, jourCalcule }: PartieDeJeu<EtatPartie>, ac
   return journal.filter((c) => c.jour > jourCalcule && c.acteur === acteur).map((c) => c.contenu);
 }
 
-const commandesEnAttente = (partie: PartieDeJeu<EtatPartie>, acteur: string) => contenusEnAttente(partie, acteur) as CommandeLue[];
+const toutCeQuiAttend = (partie: PartieDeJeu<EtatPartie>, acteur: string) => contenusEnAttente(partie, acteur) as CommandeLue[];
+// Une carte n'empêche aucune autre demande.
+const commandesEnAttente = (partie: PartieDeJeu<EtatPartie>, acteur: string) => toutCeQuiAttend(partie, acteur).filter((c) => c.module !== MODULE_DES_CARTES);
 
 function commandesDeForetEnAttente(partie: PartieDeJeu<EtatPartie>, acteur: string): CommandeDeForet[] {
   return commandesEnAttente(partie, acteur).flatMap((c) => (c.module === 'forets' ? [c] : []));

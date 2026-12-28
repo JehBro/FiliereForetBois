@@ -73,6 +73,14 @@ export interface ParcoursDAchat {
   moyens: Record<string, number>;
 }
 
+export const AUCUN_PASSAGE: ParcoursDAchat = { joueursParEtape: {}, formules: {}, moyens: {} };
+
+// Le serveur ne garde que ces nombres : c'est le navigateur du joueur qui ne l'annonce qu'une fois.
+export function compterUnPassage(total: ParcoursDAchat, { etape, formule, moyen }: Omit<PassageEnBoutique, 'joueur'>): ParcoursDAchat {
+  const un = (nombres: Record<string, number>, cle?: string) => (cle === undefined ? nombres : { ...nombres, [cle]: (nombres[cle] ?? 0) + 1 });
+  return { joueursParEtape: un(total.joueursParEtape, etape), formules: un(total.formules, formule), moyens: un(total.moyens, moyen) };
+}
+
 export function parcoursDAchat(passages: PassageEnBoutique[]): ParcoursDAchat {
   const joueursPar = (choix: (passage: PassageEnBoutique) => string | undefined): Record<string, number> => {
     const joueurs = new Map<string, Set<string>>();

@@ -3,6 +3,8 @@
 // Chaque méthode relit l'état, appelle une fonction testée, et range le nouvel état.
 
 import { DurableObject } from 'cloudflare:workers';
+import type { Passage } from '../../../noyau/src/economie/boutique';
+import { AUCUN_PASSAGE, compterUnPassage, type ParcoursDAchat } from '../telemetrie/telemetrie';
 import * as comptes from '../comptes/comptes';
 import * as retours from '../retours/retours';
 import { octetsDuBase64 } from '../retours/retours';
@@ -27,6 +29,7 @@ export interface NouveauFeedback {
 
 const CLE_COMPTES = 'comptes';
 const CLE_RETOURS = 'retours';
+const CLE_BOUTIQUE = 'boutique';
 const CLE_DIFFICULTES = 'difficultes';
 const cleImage = (id: string) => `image:${id}`;
 
@@ -183,6 +186,11 @@ export class Comptes extends DurableObject<Env> {
     await this.ctx.storage.put(CLE_DIFFICULTES, compterDifficulte(compteurs, sorte, vue));
   }
 
+  // D-0312 point 4 : des nombres, sans aucun identifiant.
+  async compterUnPassageEnBoutique(passage: Passage): Promise<void> {
+    await this.ctx.storage.put(CLE_BOUTIQUE, compterUnPassage((await this.ctx.storage.get<ParcoursDAchat>(CLE_BOUTIQUE)) ?? AUCUN_PASSAGE, passage));
+  }
+
   // ------------------------------------------------------------ administration (U-0015, U-0016, D-0209)
 
   async autoriserLeFeedback(auteur: string, cible: retours.Cible, vues: string[]): Promise<void> {
@@ -207,6 +215,11 @@ export class Comptes extends DurableObject<Env> {
   async difficultes(auteur: string): Promise<Record<string, number>> {
     await this.administrateur(auteur);
     return (await this.ctx.storage.get<Record<string, number>>(CLE_DIFFICULTES)) ?? {};
+  }
+
+  async parcoursEnBoutique(auteur: string): Promise<ParcoursDAchat> {
+    await this.administrateur(auteur);
+    return (await this.ctx.storage.get<ParcoursDAchat>(CLE_BOUTIQUE)) ?? AUCUN_PASSAGE;
   }
 
   async suspendre(auteur: string, compte: string): Promise<void> {
