@@ -63,9 +63,9 @@ Où : D-0349, D-0343 P4 (84 % des lots vendus, tolérance 63 à 100 %), D-0351, 
 | Lots de la première année vendus en fin de compte | 38 et 29 % | 75 et 68 % | 75 et 71 % | 87 et 88 % |
 | Offres par lot qui en reçoit au moins une | 2,8 et 3,4 | 3,0 et 2,8 | 5,2 et 4,6 | 4,9 et 4,7 |
 
-**En fin de compte, les deux régions sont dans la tolérance. À une séance donnée, aucune ne l'est.** Un lot se vend donc, mais souvent après plusieurs présentations et une baisse du prix demandé.
+**En fin de compte, les deux régions sont dans la tolérance. À une séance donnée, aucune ne l'est.** Un lot invendu en séance se vend donc plus tard, à une autre séance ou de gré à gré.
 
-**La récolte.** En Auvergne-Rhône-Alpes, 242 000 et 249 000 m³ par an pour 251 000 de référence. En Nouvelle-Aquitaine, 243 000 et 247 000 pour 361 000, soit un tiers de moins. La référence comprend le bois que les scieries du bassin ne prennent pas.
+**La récolte.** En Auvergne-Rhône-Alpes, 242 000 et 249 000 m³ par an pour 251 000 de référence. En Nouvelle-Aquitaine, 243 000 et 247 000 pour 361 000, soit un tiers de moins. Je n'ai pas encore cherché pourquoi.
 
 **Les négociants**, deux ans avec une tempête majeure, une graine par région :
 
