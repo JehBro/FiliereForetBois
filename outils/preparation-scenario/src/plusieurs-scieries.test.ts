@@ -5,6 +5,9 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { scierieDestinataire } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
+import type { EtatDesContrats } from '../../../noyau/src/partie-assemblee/ordres';
+import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
+import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
@@ -73,6 +76,8 @@ describe('en avoir deux', () => {
 });
 
 describe('choisir la scierie qui reçoit le bois', () => {
+  const monde = partie.monde();
+
   it('avec deux scieries possibles, il faut dire laquelle ; le bois va à celle-là, même plus loin', () => {
     // Réglées avant l'achat, elles n'ont rien acheté d'elles-mêmes.
     const calme = acheter(acheter(sansAchats(arrivee), 0), 1);
@@ -96,13 +101,27 @@ describe('choisir la scierie qui reçoit le bois', () => {
   }, 60_000);
 
   it('quand la scierie choisie n\'est plus à lui, la plus proche des autres reprend le bois', () => {
-    const { scieries } = partie.monde();
+    const { scieries } = monde;
     const siennes = [scieries[0], scieries[1]];
     const proche = siennes[0].distancesM[5] <= siennes[1].distancesM[5] ? siennes[0] : siennes[1];
-    expect(scierieDestinataire(siennes, { unite: 5, pour: 1 })).toBe(scieries[1]);
-    expect(scierieDestinataire(siennes, { unite: 5, pour: 3 })).toBe(proche);
-    expect(scierieDestinataire(siennes, { unite: 5 })).toBe(proche);
-    expect(scierieDestinataire([], { unite: 5 })).toBeNull();
+    expect(scierieDestinataire(siennes, { unite: 5, pour: 1 }, monde)).toBe(scieries[1]);
+    expect(scierieDestinataire(siennes, { unite: 5, pour: 3 }, monde)).toBe(proche);
+    expect(scierieDestinataire(siennes, { unite: 5 }, monde)).toBe(proche);
+    expect(scierieDestinataire([], { unite: 5 }, monde)).toBeNull();
+  });
+
+  it('sans scierie choisie, il va à la plus proche qui peut le scier (D-0341 P1)', () => {
+    const [a, b] = monde.scieries;
+    const deuxLignes = [{ ...a, ligne: 'grande_canter' as const }, { ...b, ligne: 'petite_ruban' as const }];
+    const presDuCanter = monde.scieries[0].distancesM.findIndex((m, unite) => m < monde.scieries[1].distancesM[unite]);
+    const vers = (essence: string, diametreCm?: number) => scierieDestinataire(deuxLignes, { unite: presDuCanter, essence, ...(diametreCm === undefined ? {} : { diametreCm }) }, monde)!.rang;
+    const { minCm, maxCm } = monde.bornesDeSciage('grande_canter', 'pin_maritime');
+    const tropGros = [...monde.diametresCm].find((d) => monde.finBoutDesBilles('pin_maritime', d) > maxCm);
+    const juste = monde.diametresCm.find((d) => monde.finBoutDesBilles('pin_maritime', d) >= minCm)!;
+    expect(vers('pin_maritime', juste)).toBe(0);
+    if (tropGros !== undefined) expect(vers('pin_maritime', tropGros)).toBe(1);
+    // La grande ligne ne scie pas de feuillus.
+    expect(vers('chene_pedoncule', juste)).toBe(1);
   });
 });
 
@@ -114,9 +133,83 @@ describe('les régler l\'une après l\'autre', () => {
   }, 60_000);
 });
 
+describe('envoyer des grumes d\'un parc à l\'autre (D-0341 P2)', () => {
+  const auParc = (etat: EtatPartie, rang: number) => (etat.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur' && l.emplacement.type === 'stock_entree' && l.emplacement.scierie === rang);
+
+  it('elles prennent un camion, payé, et changent de parc ; annuler les garde', () => {
+    let etat = deux;
+    while (auParc(etat, 0).length === 0) etat = attendre(etat, 7);
+    const { essence, classe } = partie.mesScieries(etat).find((s) => s.rang === 0)!.parc.tris[0];
+    const commande = { type: 'transferer_des_grumes' as const, de: 0, vers: 1, essence, classe };
+    expect(partie.refusDeTransfert(etat, commande)).toBeNull();
+    expect(partie.refusDeTransfert(etat, { ...commande, vers: 2 })).toBe('scierie_inconnue');
+    expect(partie.refusDeTransfert(etat, { ...commande, essence: 'aucune' })).toBe('rien_a_transferer');
+
+    const concernes = auParc(etat, 0).filter((l) => l.essence === essence).map((l) => l.id);
+    const partis = demander(etat, 'stocks', commande);
+    const marques = auParc(partis, 0).filter((l) => l.transfertVers === 1);
+    const arrives = auParc(partis, 1).filter((l) => concernes.includes(l.id));
+    expect(marques.length + arrives.length).toBeGreaterThan(0);
+    const annule = demander(partis, 'stocks', { ...commande, vers: 0 });
+    expect(auParc(annule, 0).some((l) => l.transfertVers !== undefined && l.essence === essence && concernes.includes(l.id) && marques.some((m) => m.id === l.id))).toBe(false);
+
+    const plusTard = attendre(partis, 21);
+    expect(auParc(plusTard, 0).filter((l) => l.transfertVers !== undefined)).toEqual([]);
+    rienNeSePerd(plusTard);
+  }, 60_000);
+});
+
+describe('le carnet de commandes (D-0338, U-0140)', () => {
+  const carnet = (etat: EtatPartie, rang = 0) => partie.mesScieries(etat).find((s) => s.rang === rang)!.carnet;
+  const repondre = (commande: number, accepter = true) => ({ type: 'repondre_a_une_commande' as const, scierie: 0, commande, accepter });
+  let proposees: EtatPartie;
+  beforeAll(() => {
+    proposees = deux;
+    while (carnet(proposees).propositions.length === 0) proposees = attendre(proposees, 1);
+  }, 60_000);
+
+  it('des clients commandent, chaque semaine, ce que la scierie scie déjà', () => {
+    const [premiere] = carnet(proposees).propositions;
+    const production = (proposees.modules.scierie as EtatDesScieries).carnets[0].semainePassee;
+    expect(Object.keys(production)).toContain(premiere.essence);
+    expect(premiere.volumeM3).toBe(30);
+    expect(premiere.prixM3Centimes).toBeGreaterThan(0);
+    expect(partie.refusDeReponse(proposees, repondre(premiere.id))).toBeNull();
+    expect(partie.refusDeReponse(proposees, repondre(999))).toBe('commande_inconnue');
+    expect(carnet(demander(proposees, 'scierie', repondre(premiere.id, false))).propositions.map((c) => c.id)).not.toContain(premiere.id);
+  });
+
+  it('une commande acceptée reçoit les sciages du jour, part complète, et se paie au prix promis', () => {
+    const { id, prixM3Centimes, volumeM3 } = carnet(proposees).propositions[0];
+    let etat = demander(proposees, 'scierie', repondre(id));
+    const attendu = Math.round(volumeM3 * prixM3Centimes);
+    const promis = (e: EtatPartie) => (e.modules.contrats as EtatDesContrats).echeances.some((x) => x.vers === 'joueur' && x.montant === attendu);
+    for (let jour = 0; jour < 28 && !promis(etat); jour++) etat = attendre(etat, 1);
+    expect(promis(etat)).toBe(true);
+    expect(carnet(etat).acceptees).toEqual([]);
+    expect(noms(etat)).not.toContain('commande_en_retard');
+    rienNeSePerd(etat);
+  }, 60_000);
+
+  it('en retard, elle coûte un dixième de sa valeur et réduit les propositions pendant six mois', () => {
+    const { id, prixM3Centimes, volumeM3 } = carnet(proposees).propositions[0];
+    const acceptee = demander(proposees, 'scierie', repondre(id));
+    // Bien trop grosse pour la ligne.
+    const scierie = acceptee.modules.scierie as EtatDesScieries;
+    const enorme = scierie.carnets[0].acceptees.map((c) => ({ ...c, volumeM3: 100 * volumeM3 }));
+    const debordee: EtatPartie = { ...acceptee, modules: { ...acceptee.modules, scierie: { ...scierie, carnets: { ...scierie.carnets, 0: { ...scierie.carnets[0], acceptees: enorme } } } } };
+    expect(carnet(debordee).acceptees[0].retardPossible).toBe(true);
+    const etat = attendre(debordee, 29);
+    expect(partie.journalDuJoueur(etat).evenements.find((e) => e.nom === 'commande_en_retard')!.montant).toBe(Math.round(100 * volumeM3 * prixM3Centimes * 0.1));
+    expect(carnet(etat)).toMatchObject({ acceptees: [], retardsRecents: 1 });
+    expect(carnet(attendre(etat, 200)).retardsRecents).toBe(0);
+    rienNeSePerd(etat);
+  }, 60_000);
+});
+
 describe('la saisie', () => {
   it('la première achetée part la première, et ne revient pas au joueur', () => {
-    let etat = enCaisse(acheter(acheter(arrivee, 1, { aCredit: true }), 0), -100_000);
+    let etat = enCaisse(acheter(acheter(arrivee, 1, { aCredit: true }), 0), -20_000_000);
     for (let jour = 0; jour < 60 && !noms(etat).includes('scierie_saisie'); jour++) etat = attendre(etat, 1);
     const [premiere, seconde] = partie.mesScieries(etat);
     expect(premiere.saisieVendueLe).not.toBeNull();

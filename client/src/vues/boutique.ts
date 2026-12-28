@@ -29,22 +29,27 @@ export interface Boutique {
 }
 
 const PRODUITS: Record<Produit, { nom: string; description: string }> = {
-  scenario: { nom: 'Un scénario', description: 'Une situation de départ à jouer, avec ses propres défis.' },
-  region: { nom: 'Une région', description: 'Un nouveau bassin, avec ses forêts et ses scieries.' },
-  cosmetique: { nom: 'Un habillage', description: 'Il change l’apparence du jeu, jamais les règles.' },
+  scenario: { nom: 'Un scénario', description: 'Une situation de départ à jouer et à rejouer, avec ses propres défis.' },
+  region: { nom: 'Une région', description: 'Une région ajoutée après le lancement, avec ses forêts et ses scieries. Les six premières restent gratuites.' },
+  cosmetique: { nom: 'Un habillage', description: 'Une livrée de camions, une enseigne ou des couleurs de scierie. Il change l’apparence du jeu, jamais les règles.' },
   credits: { nom: 'Des crédits de jeu', description: 'De l’argent du jeu. Il est compté à part dans votre score et ne compte dans aucun classement.' },
-  abonnement: { nom: 'Un abonnement', description: 'Des fonctions en plus pour suivre et préparer votre partie. Aucun avantage sur les autres joueurs.' },
+  abonnement: { nom: 'L’abonnement « Soutien »', description: 'Plusieurs parties en parallèle, un historique long à exporter, des statistiques détaillées et les nouvelles régions en avance. Aucun avantage sur l’économie du jeu ni sur le score.' },
 };
 export const FORMULES: Record<Formule, string> = { ponctuel: 'Achat unique', mensuel: 'Abonnement au mois', annuel: 'Abonnement à l’année' };
 export const MOYENS: Record<Moyen, string> = { carte: 'Carte bancaire', paypal: 'PayPal' };
 
-export const produitsDeLaBoutique = ({ offre }: Boutique): Produit[] => ['scenario', 'region', 'cosmetique', ...(offre === 'avec_credits' ? (['credits'] as const) : []), 'abonnement'];
+export const offresDeLaBoutique = (offre: OffreBoutique): Produit[] => ['scenario', 'region', 'cosmetique', ...(offre === 'avec_credits' ? (['credits'] as const) : []), 'abonnement'];
+// D-0342 P1 : les régions du lancement sont gratuites.
+export const regionPayante = (region: string, regionsDeLancement: string[]): boolean => !regionsDeLancement.includes(region);
 export const nomDuProduit = (produit: Produit): string => PRODUITS[produit].nom;
 export const descriptionDuProduit = (produit: Produit): string => PRODUITS[produit].description;
 export const formulesDuProduit = (produit: Produit): Formule[] => (produit === 'abonnement' ? ['mensuel', 'annuel'] : ['ponctuel']);
 
-export function prixAffiche({ prixEuros }: Boutique, produit: Produit, formule: Formule): string {
-  const prix = prixEuros[produit === 'abonnement' ? `abonnement_${formule}` : produit] ?? null;
+// En € TTC, tel que le fichier le donne.
+export const prixAffiche = (offre: string, prixBoutique: Record<string, number | null>): number | null => prixBoutique[offre] ?? null;
+
+export function texteDuPrix({ prixEuros }: Boutique, produit: Produit, formule: Formule): string {
+  const prix = prixAffiche(produit === 'abonnement' ? `abonnement_${formule}` : produit, prixEuros);
   if (prix === null) return 'prix pas encore fixé';
   const euros = prix.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
   return formule === 'mensuel' ? `${euros} par mois` : formule === 'annuel' ? `${euros} par an` : euros;

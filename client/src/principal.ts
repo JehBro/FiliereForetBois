@@ -1,6 +1,8 @@
 // Entrée du client : ouvre la session si l'adresse porte un lien, puis demande au serveur
 // quel écran montrer.
 
+import type { ReponseAUneCommande } from '../../noyau/src/partie-assemblee/carnet-de-commandes';
+import type { CommandeDeTransfert } from '../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import type { FondDeCarte } from '../../noyau/src/bassin/fond-de-carte';
 import type { Consigne } from '../../noyau/src/supply/consignes';
 import { element } from './dessin/elements';
@@ -159,6 +161,8 @@ async function afficherLeBassin(): Promise<void> {
   const scieries = {
     lire: () => appeler<Scieries>('GET', '/api/scieries'),
     offrir: (offre: OffreDeScierie) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
+    transferer: (commande: CommandeDeTransfert) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+    repondre: (reponse: ReponseAUneCommande) => essayer(() => appeler('POST', '/api/partie/commandes', reponse)),
   };
   const equipes = {
     lire: () => appeler<Equipes>('GET', '/api/equipes'),

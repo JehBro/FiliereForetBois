@@ -241,7 +241,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
     expect((await appeler('GET', '/api/marche', session)).corps).toMatchObject({ contrats: [], contratEnAttente: false, reglesDesContrats: { dureesAnnees: [1, 2, 3] } });
-    const contrat = { type: 'signer_un_contrat', scierie: 0, vendeur: 'joueur', essence: 'inconnue', volumeTrimestreM3: 50, dureeAns: 1 };
+    const contrat = { type: 'signer_un_contrat', scierie: 0, vendeur: 'joueur', essence: 'inconnue', volumeAnnuelM3: 50, dureeAns: 1 };
     expect((await commander(contrat)).corps).toEqual({ erreur: 'contrat_impossible' });
     expect((await commander({ ...contrat, dureeAns: 9 })).corps).toEqual({ erreur: 'commande_refusee' });
     expect((await commander({ type: 'rompre_un_contrat', contrat: 1 })).corps).toEqual({ erreur: 'contrat_inconnu' });

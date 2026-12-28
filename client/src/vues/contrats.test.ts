@@ -4,20 +4,20 @@ import { MESSAGES_DE_REFUS } from './premier-lancement';
 
 const prixParQualite = { Q1: 12_000, Q2: 9_000, Q3: 6_000 };
 const CONTRAT: Contrat = {
-  id: 4, scierie: 1, jeVends: false, essence: 'douglas', volumeTrimestreM3: 200, livreM3: 260, prixParQualite,
-  finDuTrimestreLe: { annee: 2, mois: 4, jourDuMois: 2 }, finitLe: { annee: 3, mois: 1, jourDuMois: 1 }, penaliteDeRuptureCentimes: 450_000, penaliteDeRetardCentimes: 0,
+  id: 4, scierie: 1, jeVends: false, essence: 'douglas', volumeAnnuelM3: 200, livreM3: 260, prixParQualite,
+  finDeLAnneeLe: { annee: 2, mois: 4, jourDuMois: 2 }, finitLe: { annee: 3, mois: 1, jourDuMois: 1 }, penaliteDeRuptureCentimes: 450_000, penaliteDeRetardCentimes: 0,
 };
 const brut = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 
 describe('les contrats d’approvisionnement (U-0122)', () => {
-  it('dit qui livre, combien, et pour quand ; l’avance ne dépasse pas le trimestre', () => {
+  it('dit qui livre, combien, et pour quand ; l’avance ne dépasse pas l’année', () => {
     expect(ligneDuContrat(CONTRAT).map(brut)).toEqual(['Une forêt publique livre votre scierie 2', '200 m³', '200 m³', '2 avril, année 2', '1er janvier, année 3']);
     expect(sensDuContrat({ jeVends: true, scierie: 0 })).toBe('Vous livrez la scierie 1');
     expect(brut(ceQueCouteLaRupture(CONTRAT))).toBe('Rompre vous coûterait 4 500 €.');
   });
 
   it('un contrat possible porte son essence, son partenaire et sa distance', () => {
-    const possible = { scierie: 2, jeVends: true, vendeur: 'joueur', essence: 'douglas', maxTrimestreM3: 300, prixParQualite, distanceKm: 18.4 };
+    const possible = { scierie: 2, jeVends: true, vendeur: 'joueur', essence: 'douglas', maxAnnuelM3: 300, prixParQualite, distanceKm: 18.4 };
     expect(nomDuContratPossible(possible)).toBe('Douglas, pour la scierie 3 à 18 km');
     expect(nomDuContratPossible({ ...possible, jeVends: false })).toBe('Douglas, d’une forêt publique à 18 km');
   });

@@ -9,7 +9,8 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import type { EtatDesBots } from './bots';
 import { estimer, volumeTotal } from './coupes';
-import { prixDemande, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
+import { creerBoisMenace } from './bois-menace';
+import { partAttendue, prixDemande, prixPlancher, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { caractere, tresorerie } from './ordres';
 
@@ -17,6 +18,7 @@ export type VueDUnVendeur = Pick<ContexteDePas, 'lire' | 'graine' | 'jourDeJeu'>
 
 export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   const nombre = (nom: string) => lireNombre(p, nom);
+  const boisMenace = creerBoisMenace(monde, p);
 
   const estimationM3 = (lot: LotSurPied, indices: Record<string, Centimes>) => estimer(lot, indices, monde()) / versM3(volumeTotal(lot.composants));
 
@@ -45,12 +47,14 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   function position(lot: LotSurPied, vue: VueDUnVendeur): Position {
     const { lire, graine } = vue;
     if (lot.prixMinimum !== undefined) return positionDuJoueur(lot);
-    const estimation = Math.round(estimationM3(lot, lire<EtatDuMarche>('marche').indices));
+    const { indices, lots } = lire<EtatDuMarche>('marche');
+    const estimation = estimationM3(lot, indices);
+    const part = partAttendue(lot.vendeur, lots, vue.jourDeJeu, p);
     const presse = urgence(lot, vue);
-    const demande = prixDemande(estimation, lot.seancesPassees, p);
+    const demande = prixDemande(estimation, part, lot.seancesPassees, p);
     return {
       espoir: espoir('vendeur', demande, demande, nombre('ecart_espoir')),
-      limite: Math.min(demande, limiteProprietaire(estimation, nombre('remise_max_proprietaire'), presse)),
+      limite: Math.min(demande, lot.chablis ? Math.round(boisMenace.limite(lot, vue) / versM3(volumeTotal(lot.composants))) : Math.max(prixPlancher(estimation, p), limiteProprietaire(estimation * part, nombre('remise_max_proprietaire'), presse))),
       urgence: presse,
       caractere: caractere(lot.vendeur, graine, p),
     };

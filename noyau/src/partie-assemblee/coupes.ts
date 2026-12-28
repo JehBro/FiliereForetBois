@@ -182,6 +182,10 @@ export function sciagesParClasse(prelevement: VolumeParHa[], unite: UniteForesti
       .filter(({ volume }) => volume > 0));
 }
 
+// Diamètre moyen des arbres coupés.
+export const diametreDeLaCoupe = (volumeParClasse: VolumeParHa[], monde: Monde): number =>
+  Math.round(diametreMoyen(volumeParClasse.map((volume, classe) => ({ volume, diametreCm: monde.diametresCm[classe] }))));
+
 // Celle qui fait le plus de volume.
 export function essenceDominante(composants: Composant[]): string {
   const volumes = new Map<string, Volume>();

@@ -13,7 +13,7 @@ import { positionDansLAnnee } from '../temps/calendrier';
 import type { EtatDuJournal } from './bilan-du-mois';
 import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesCoupes, disponiblePourUneCoupe, type RefusDeCoupe } from './coupes-achetees-par-le-joueur';
-import { contratsDuJoueur, creerReglesDesContrats, DUREES_POSSIBLES_ANS, finDuContrat, finDuTrimestre } from './contrats-d-appro';
+import { contratsDuJoueur, creerReglesDesContrats, dureesDesContrats, finDuContrat, finDeLAnnee } from './contrats-d-appro';
 import { essenceDominante, estimer, volumeTotal, type Composant } from './coupes';
 import { scieriesDuJoueur } from './exploitants';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
@@ -75,10 +75,10 @@ export interface ContratDuJoueur<Date = number> {
   // Le joueur livre ; sinon, il reçoit.
   jeVends: boolean;
   essence: string;
-  volumeTrimestreM3: number;
+  volumeAnnuelM3: number;
   livreM3: number;
   prixParQualite: Record<QualiteSciable, Centimes>;
-  finDuTrimestreLe: Date;
+  finDeLAnneeLe: Date;
   finitLe: Date;
   penaliteDeRuptureCentimes: Centimes;
   penaliteDeRetardCentimes: Centimes;
@@ -89,7 +89,7 @@ export interface ContratPossible {
   jeVends: boolean;
   vendeur: string;
   essence: string;
-  maxTrimestreM3: number;
+  maxAnnuelM3: number;
   prixParQualite: Record<QualiteSciable, Centimes>;
   distanceKm: number;
 }
@@ -114,6 +114,8 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
   const vendeurs = creerVendeursDeCoupes(monde, p);
   const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
   const contrats = creerReglesDesContrats(monde, p);
+  const { min, max } = dureesDesContrats(p);
+  const dureesPossibles = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   const delaiDeRelance = lireNombre(p, 'delai_relance_jours');
   const departSurPied = Object.fromEntries(Object.entries(lireTable(p, 'prix_reference_sur_pied')).map(([produit, euros]) => [produit, Math.round(euros * CENTIMES_PAR_EURO)]));
 
@@ -138,10 +140,10 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       scierie: c.scierie,
       jeVends: c.vendeur === monde().joueur,
       essence: c.essence,
-      volumeTrimestreM3: c.volumeTrimestreM3,
+      volumeAnnuelM3: c.volumeAnnuelM3,
       livreM3: c.livreM3,
       prixParQualite: c.prix.prixParQualite as Record<QualiteSciable, Centimes>,
-      finDuTrimestreLe: finDuTrimestre(c),
+      finDeLAnneeLe: finDeLAnnee(c),
       finitLe: finDuContrat(c),
       penaliteDeRuptureCentimes: contrats.penaliteDeRupture(c),
       penaliteDeRetardCentimes: contrats.penaliteDeRetard(c),
@@ -220,7 +222,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       monBois: siennes.length === 0 ? auBordDeLaRoute.aVendre('bord_de_route', lire) : null,
       contrats: sesContrats(lire),
       contratsPossibles: contratsPossibles(jour, lire),
-      reglesDesContrats: { dureesAnnees: DUREES_POSSIBLES_ANS, penaliteEnPart: lireNombre(p, 'penalite_rupture_contrat'), revisionEnMois: lireNombre(p, 'periode_revision_contrat_mois') },
+      reglesDesContrats: { dureesAnnees: dureesPossibles, penaliteEnPart: lireNombre(p, 'penalite_rupture_contrat'), revisionEnMois: lireNombre(p, 'periode_revision_contrat_mois') },
       derniereSeance: marche.derniereSeance && {
         jour: marche.derniereSeance.jour,
         lots: marche.derniereSeance.lots.map((l) => ({ unite: l.unite, essence: l.essence, volumeM3: versM3(l.volumeAnnonce), prixCentimes: l.prix, offres: l.offres, gagne: l.acheteur === monde().joueur, offreDuJoueurCentimes: l.offreDuJoueur })),

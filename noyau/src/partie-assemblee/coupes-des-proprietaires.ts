@@ -6,7 +6,7 @@
 
 import { depuisEuros } from '../argent/argent';
 import { volumeAuCableMisEnVente } from '../bots/chantiers-etf';
-import { probabiliteMensuelleDeBase } from '../bots/coupes';
+import { metEnVenteUneNouvelleCoupe, probabiliteMensuelleDeBase } from '../bots/coupes';
 import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { chablisAVendre } from '../foret/chablis';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
@@ -15,7 +15,7 @@ import { offreDeCoupesApresPrix } from '../marche/prix-des-produits';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { composer, composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
-import type { EtatDuMarche } from './marche-du-bois';
+import type { EtatDuMarche, LotSurPied, UniteRetiree } from './marche-du-bois';
 import { capaciteAnnuelleM3, type Monde } from './monde';
 import { creerMiseEnVente } from './mise-en-vente';
 import { uniformePour } from './ordres';
@@ -24,6 +24,13 @@ import type { Proprietaire } from './unites-du-monde';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
 const TOUTE_LA_SURFACE = 10_000; // constante : parts d'essence en dix-millièmes
+
+// D'un mois à l'autre.
+export interface SuiviDesCoupes {
+  vendueAuCable: Volume;
+  // Unités à couper dès que leur propriétaire a vendu ses lots précédents (D-0337 P5).
+  coupesReportees: number[];
+}
 
 export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
   const prixDeDepart = lireTable(p, 'prix_reference_sur_pied');
@@ -109,8 +116,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
 
   // Chaque premier du mois : les lots retirés dont le délai est passé reviennent, puis
   // chacun décide de ses nouvelles coupes.
-  // vendueAuCable : ce qui a été mis en vente au câble depuis le début de l'année ; rend le total.
-  function deciderLesCoupes(rythme: number, vendueAuCable: Volume, contexte: ContexteDePas): Volume {
+  // Rend la suite : ce qui a été mis en vente au câble depuis le début de l'année, et les coupes reportées.
+  function deciderLesCoupes(rythme: number, { vendueAuCable, coupesReportees }: SuiviDesCoupes, contexte: ContexteDePas): SuiviDesCoupes {
     let auCable = vendueAuCable;
     const { unites } = contexte.lire<EtatDeLaForet>('croissance');
     const resteDuCable = (): Volume => depuisM3(volumeAuCableMisEnVente(Infinity, capaciteAnnuelleM3('cable', p), equipesAuCable())) - auCable;
@@ -119,8 +126,16 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     // Une forêt à vendre se garde en l'état jusqu'à la signature.
     const { annonces, promesses } = contexte.lire<EtatDesForets>('forets');
     const occupees = new Set([...lots, ...retires, ...annonces, ...promesses].map((l) => l.unite));
-    const vendreSiPossible = (rang: number, volumeDeLaCoupe: () => Volume) => {
+    const invendus = lotsInvendus(lots, retires, contexte);
+    const reportees = new Set<number>();
+    const vendreSiPossible = (rang: number, boisMenace: boolean, volumeDeLaCoupe: () => Volume) => {
       if (occupees.has(rang)) return;
+      const { id, archetype } = proprietes(contexte).de(rang);
+      if (archetype === 'joueur') return;
+      if (!metEnVenteUneNouvelleCoupe(invendus.get(id) ?? 0, boisMenace)) {
+        reportees.add(rang);
+        return;
+      }
       if (monde().unites[rang].terrain === 'cable') {
         const volume = volumeDeLaCoupe();
         if (volume > resteDuCable()) return;
@@ -131,12 +146,22 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     };
     // Un bois menacé presse son propriétaire (I-0061 B1) : il n'attend ni son plan ni un bon prix.
     unites.forEach((unite, rang) => {
-      if (chablisAVendre(unite).length > 0 && vendable(rang)) vendreSiPossible(rang, () => volumeTotal(composerLesChablis(unite, monde())));
+      if (chablisAVendre(unite).length > 0 && vendable(rang)) vendreSiPossible(rang, true, () => volumeTotal(composerLesChablis(unite, monde())));
     });
-    for (const proprietaire of bots(contexte)) {
-      for (const rang of unitesACouper(proprietaire, rythme, contexte)) vendreSiPossible(rang, () => volumeDeLaCoupePossible(unites[rang], monde(), p));
-    }
-    return auCable;
+    const couper = (rang: number) => vendreSiPossible(rang, false, () => volumeDeLaCoupePossible(unites[rang], monde(), p));
+    // Celles qui attendaient passent avant les nouvelles.
+    coupesReportees.forEach(couper);
+    for (const proprietaire of bots(contexte)) unitesACouper(proprietaire, rythme, contexte).forEach(couper);
+    return { vendueAuCable: auCable, coupesReportees: [...reportees] };
+  }
+
+  // Par propriétaire, les lots déjà présentés sans trouver d'acheteur, retirés de la vente ou non.
+  function lotsInvendus(lots: LotSurPied[], retires: UniteRetiree[], contexte: ContexteDePas): Map<string, number> {
+    const invendus = new Map<string, number>();
+    const ajouter = (id: string) => invendus.set(id, (invendus.get(id) ?? 0) + 1);
+    for (const lot of lots) if (lot.seancesPassees > 0 && lot.revente === undefined) ajouter(lot.vendeur);
+    for (const { unite } of retires) ajouter(proprietes(contexte).de(unite).id);
+    return invendus;
   }
 
   // D-0290 P5 : chaque année, quelques petits propriétaires ont un besoin d'argent personnel. Rend

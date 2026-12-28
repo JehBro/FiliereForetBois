@@ -36,6 +36,8 @@ export interface BoisDuChantier {
   enPropre?: true;
   // Rang de la scierie à laquelle son acheteur le destine (D-0329 P5).
   pour?: number;
+  // Diamètre moyen des arbres coupés, pesé par leur volume.
+  diametreCm?: number;
   // La vente qui l'a ouvert : une coupe jamais commencée finit par revenir à son vendeur (D-0293 P7).
   vente: { jour: number; vendeur: string; prix: Centimes };
   // Le délai a été prolongé, pénalité payée.
@@ -318,7 +320,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
         const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
         if (qualite !== 'rebut') {
-          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
+          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.diametreCm === undefined ? {} : { diametreCm: bois.diametreCm }), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
           continue;
         }
         const sien = industriels.indexOf(bois.acheteur);

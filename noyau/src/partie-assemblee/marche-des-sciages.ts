@@ -1,7 +1,7 @@
 // Le prix des sciages (D-0289 P4, D-0293 P3) : une famille que les scieries du bassin
 // produisent trop peu pour la demande monte, une famille trop produite baisse.
 //
-// La demande vaut la production de départ, multipliée par un cycle de huit ans ; elle baisse
+// La demande vaut la production de départ, multipliée par un cycle de huit ans et par la saison ; elle baisse
 // quand le prix monte (D-0313 P4). Des sciages importés empêchent le prix de monter sans fin
 // (D-0317 P2 a), et l'extérieur du bassin en prend autant qu'on lui en offre, un peu moins cher
 // (D-0321 P3).
@@ -12,6 +12,8 @@ import { creerPrixDesProduits, demandeDeSciagesApresPrix, prixAvecImportations, 
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3 } from '../foret/grandeurs';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
+import { facteurSaisonnierDeLaDemande, type SaisonnaliteDeLaDemande } from '../scierie/carnet';
+import { positionDansLAnnee } from '../temps/calendrier';
 import { composer, coupePossible } from './coupes';
 import type { BoisScie, Monde } from './monde';
 import type { QualiteSciable } from './valeurs';
@@ -55,6 +57,8 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   const ecartPrixImport = lireNombre(p, 'ecart_prix_import');
   const ecartExport = lireNombre(p, 'ecart_prix_export_sciages');
 
+  const saisons = lireTable(p, 'saisonnalite_demande_sciages') as unknown as SaisonnaliteDeLaDemande;
+
   // Le cycle part de sa moyenne et monte d'abord. En ligne droite d'un extrême à l'autre.
   function cycle(jour: number): number {
     const phase = (jour / (periodeAns * JOURS_PAR_AN)) % 1;
@@ -81,10 +85,12 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
       const { indices, produitCeMois, demandeDuMois } = sciages;
       if (demandeDuMois === null) return mesurerLaDemande(sciages, jour);
       let { importes } = sciages;
+      // D-0338 : la saison du mois qui se ferme.
+      const saison = facteurSaisonnierDeLaDemande(positionDansLAnnee(jour - 1).mois, saisons);
       const suivants = Object.entries(demandeDuMois).map(([nom, base]) => {
         const famille = nom as FamilleDeSciage;
         const indice = indices[famille] ?? 1;
-        const demande = demandeDeSciagesApresPrix(base * cycle(jour), indice, 1, elasticite);
+        const demande = demandeDeSciagesApresPrix(base * cycle(jour) * saison, indice, 1, elasticite);
         const nonServie = demande - (produitCeMois[famille] ?? 0);
         const sansImportations = indice * (1 + variationDeLIndiceDesSciages(nonServie / demande));
         importes = ajouterALaFamille(importes, famille, sciagesImportes(sansImportations, 1, ecartPrixImport, Math.max(0, nonServie)));

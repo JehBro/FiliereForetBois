@@ -28,15 +28,28 @@ const CLASSES: ClasseQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
 
 export type PartsSciables = Record<string, number[]>;
 
-export function partsSciables(essences: string[], lignes: TailleDeLigne[], diametresCm: number[], p: Parametres): PartsSciables {
+// Ce qu'une ligne accepte de cette essence, au fin bout de la bille, sous écorce.
+export function bornesDeSciage(p: Parametres): (ligne: TailleDeLigne, essence: string) => FourchetteDeDiametre {
   const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { seuil_diametre_scierie_cm: number }>;
   const minDeSciage = creerDiametreMinDeSciage(p);
+  return (ligne, essence) => ({ minCm: minDeSciage(ligne, ligne !== 'grande_canter', essence), maxCm: catalogue[ligne].seuil_diametre_scierie_cm });
+}
+
+// Le fin bout, sous écorce, d'une bille de longueur moyenne tirée d'un arbre de ce diamètre.
+export function finBoutDesBilles(p: Parametres): (essence: string, diametreCm: number) => number {
+  const mix = Object.entries(lireTable(p, 'mix_longueur_diametre'));
+  const longueurM = mix.reduce((s, [m, part]) => s + Number(m) * part, 0);
+  return (essence, diametreCm) => diametreFinBoutSousEcorce(diametreCm, longueurM - HAUTEUR_DE_MESURE_M, profilDe(essence, p));
+}
+
+export function partsSciables(essences: string[], lignes: TailleDeLigne[], diametresCm: number[], p: Parametres): PartsSciables {
+  const bornes = bornesDeSciage(p);
   const longueurs = Object.entries(lireTable(p, 'mix_longueur_diametre')).map(([m, part]) => ({ longueurM: Number(m), part }));
 
   function fourchettes(essence: string): FourchetteDeDiametre[] {
     // D-0243 P1 : la grande ligne ne scie que des résineux ; les autres scient aussi de l'emballage.
     const possibles = [...new Set(lignes)].filter((l) => l !== 'grande_canter' || groupeDeLEssence(essence) === 'resineux');
-    return possibles.map((ligne) => ({ minCm: minDeSciage(ligne, ligne !== 'grande_canter', essence), maxCm: catalogue[ligne].seuil_diametre_scierie_cm }));
+    return possibles.map((ligne) => bornes(ligne, essence));
   }
 
   function partDeLaClasse(centreCm: number, profil: ProfilDeTige, admises: FourchetteDeDiametre[]): number {

@@ -103,6 +103,8 @@ export interface ModuleLimites {
   urgenceTresorerie(tresorerie: Centimes, seuilAlerte: Centimes): number;
   /** D-0293 P6 : un besoin d'argent personnel met l'urgence au maximum (1) jusqu'à la prochaine vente. */
   urgenceBesoinDArgent(jour: Jour, debutDuBesoin: Jour, prochaineVente: Jour): number;
+  /** D-0337 P2 : bois menacé (chablis, scolytes, dépérissement) : limite = sa valeur après la dégradation prévue, 0 s'il sera perdu ; sans plancher `remise_max_proprietaire`. */
+  limiteDuBoisMenace(valeurApresDegradation: Centimes, seraPerdu: boolean): Centimes;
 }
 
 // ---------------------------------------------------------------- séances sous pli (I-0061 §5, B9)
@@ -197,6 +199,8 @@ export interface ModuleCoupes {
   a1AccepteLaSollicitation(offre: Centimes, estimation: Centimes, primeSollicitation: number): boolean;
   /** D-0293 P11 : A3, A4 et forêts publiques paient le dégagement ; A1 et A2 acceptent le retard. */
   payeLeDegagement(archetype: 'A1' | 'A2' | 'A3' | 'A4' | 'publique'): boolean;
+  /** D-0337 P5 : un propriétaire bot ou un exploitant reporte ses nouvelles coupes tant que des lots précédents sont invendus ; le bois menacé est toujours mis en vente. */
+  metEnVenteUneNouvelleCoupe(lotsInvendus: number, boisMenace: boolean): boolean;
 }
 
 export interface ModuleProduction {
@@ -615,6 +619,8 @@ export interface ModuleDeparts {
   repartirAchat(d: DepartDeConteneurs, volumeM3: number): { depart: DepartDeConteneurs; surplusM3: number };
   /** V au m³ = prix extérieur − transport jusqu'au port − empotage ramené au m³ d'un conteneur plein (N6, R07-10 bis). */
   valeurAuM3(prixExterieurM3: Centimes, transportAuPortM3: Centimes, capaciteConteneurM3: number, p: ParametresDepart): Centimes;
+  /** D-0340 P1 : trésorerie de départ d'un négociant bot = deux mois d'achats = 2 départs × conteneurs × m³ par conteneur × prix bord de route. */
+  tresorerieDeDepartDuNegociant(nbConteneursDepart: number, capaciteConteneurM3: number, prixBordDeRouteM3: Centimes): Centimes;
 }
 
 /** [CONTRAT PROPOSÉ] Le `transportM3` d'un lot vu par un négociant est le transport jusqu'au port de son départ. */

@@ -16,6 +16,8 @@ import { lireCommandeDeChantier, type CommandeDeChantier, type RefusDeChantier }
 import { lireCommandeDEquipe, type CommandeDEquipe, type RefusDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import { enlevementsDeLaConsigne, MODULE_DU_DEPOT } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { lireCommandeDeDepot, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
+import { lireReponseAUneCommande, type RefusDeReponse, type ReponseAUneCommande } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import { lireCommandeDeTransfert, type CommandeDeTransfert, type RefusDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { lireCommandeDeVoyage, MODULE_DES_VOYAGES, type CommandeDeVoyage, type RefusDeVoyage } from '../../../noyau/src/partie-assemblee/voyages-reserves';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import { lireCommandeDeCamion, MODULE_DE_LA_FLOTTE, offreDeLaConsigne, type CommandeDeCamion, type RefusDeCamion } from '../../../noyau/src/partie-assemblee/flotte-du-joueur';
@@ -40,6 +42,7 @@ import { memeForme, parametresDuMonde, type ParametreDuJeu, type ReglageDEssai }
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
+import { rangDuJourDeLaCarte } from '../partie/jour-de-la-carte';
 import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
 import type { Notion } from '../../../noyau/src/encyclopedie/encyclopedie';
 import { lireCommandeDeCarte, MODULE_DES_CARTES, type CommandeDeCarte, type RefusDeCarte, type VueDesCartes } from '../../../noyau/src/partie-assemblee/cartes-du-joueur';
@@ -96,7 +99,7 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat | RefusDeCarte;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat | RefusDeTransfert | RefusDeReponse | RefusDeCarte;
 
 export type CartesDuJoueur = VueDesCartes & { enAttente: string[] };
 
@@ -274,7 +277,7 @@ export class Partie extends DurableObject<Env> {
       const { entete, noyau } = ouverte;
       const { horloge, commandes } = noterRequete(entete.horloge, Date.now(), parametres);
       const cible = dateCible(horloge, Date.now());
-      const jourReel = Math.floor(Date.now() / MS_PAR_JOUR);
+      const jourReel = rangDuJourDeLaCarte(Date.now());
       const calculee = this.calculer(ouverte, cible, parametres);
       const jour = calculee.jourCalcule;
       const termine = jour === cible;
@@ -660,7 +663,7 @@ type CommandeLue = ConsigneLue | (CommandeDeForet & { module: 'forets' }) | (Com
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
   | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES }) | (CommandeDeContrat & { module: typeof MODULE_DES_CONTRATS })
-  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES });
+  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES }) | (CommandeDeTransfert & { module: 'stocks' }) | (ReponseAUneCommande & { module: 'scierie' });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -686,6 +689,10 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (carte !== null) return { ...carte, module: MODULE_DES_CARTES };
   const contrat = lireCommandeDeContrat(recu);
   if (contrat !== null) return { ...contrat, module: MODULE_DES_CONTRATS };
+  const transfert = lireCommandeDeTransfert(recu);
+  if (transfert !== null) return { ...transfert, module: 'stocks' };
+  const reponse = lireReponseAUneCommande(recu);
+  if (reponse !== null) return { ...reponse, module: 'scierie' };
   const coupe = lireCommandeDeCoupe(recu);
   if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
   // Ce sont les scieries du bassin qui répondent.
@@ -716,6 +723,11 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   if (commande.module === MODULE_DES_VOYAGES) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_VOYAGES) ? 'demande_en_attente' : jeu.refusDeVoyage(partie.etat, commande);
   // Deux contrats du même jour se partageraient le même bois.
   if (commande.module === MODULE_DES_CONTRATS) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_CONTRATS) ? 'demande_en_attente' : jeu.refusDeContrat(partie.etat, commande);
+  if (commande.module === 'scierie') {
+    const dejaRepondu = commandesEnAttente(partie, acteur).some((c) => c.module === 'scierie' && c.scierie === commande.scierie && c.commande === commande.commande);
+    return dejaRepondu ? 'demande_en_attente' : jeu.refusDeReponse(partie.etat, commande);
+  }
+  if (commande.module === 'stocks') return jeu.refusDeTransfert(partie.etat, commande);
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);
   // Plusieurs coupes le même jour, mais une seule offre par coupe : le noyau revérifie la caisse à chacune.
   if (commande.module === MODULE_DES_OFFRES) {

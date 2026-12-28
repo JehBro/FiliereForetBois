@@ -29,7 +29,8 @@ export function creerCalendrierDesVentes(parametres: Parametres) {
       jourDuMois <= JOURS_PAR_SEMAINE && jourDeLaSemaine === seances.jour_de_la_semaine,
     joursDePublication: seances.publication_jours,
     // D-0289 P5 : un lot que personne ne prend est retiré, puis représenté plus tard.
-    lotRetire: (seancesSansVente: number): boolean => seancesSansVente >= seancesAvantRetrait,
+    // D-0337 P2 : un bois menacé, lui, revient à chaque séance.
+    lotRetire: (seancesSansVente: number, boisMenace: boolean): boolean => !boisMenace && seancesSansVente >= seancesAvantRetrait,
     moisAvantRepresentation: lireNombre(parametres, 'delai_representation_mois'),
   };
 }

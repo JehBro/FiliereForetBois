@@ -17,3 +17,6 @@ export function venteDeLaForetSaisie(prixDeVente: Centimes, dette: Centimes): { 
 
 // D-0309 P11 : tonnes de CO2 gardées par les arbres sur pied.
 export const scoreCarboneS1 = (volumeSurPiedM3: number, co2ParM3: number): number => volumeSurPiedM3 * co2ParM3;
+
+// D-0337 P6 : couper est un coût, seule la vente est un gain.
+export const valeurDuBoisCoupeInvendu = (cout: Centimes, valeurDeVente: Centimes): Centimes => Math.min(cout, valeurDeVente);

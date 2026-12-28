@@ -5,22 +5,27 @@
 import type { Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
 import { versM3 } from '../foret/grandeurs';
+import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
+import { carnetDe, type CommandeDeSciages, type EtatDuCarnet } from './carnet-de-commandes';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
-import { enchereDe, estPourLaScierie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
+import { enchereDe, estPourLaScierie, estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
-import type { Monde, Scierie } from './monde';
+import { coutDuTrajet, enKm, type Monde, type Scierie } from './monde';
+import { classeDuLot } from './transferts-entre-parcs';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import type { EtatDesPlans, EtatDesScieries } from './sciage';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { achatsDeBoisMensuels, creditDeLaBanque } from './scierie-du-joueur';
-import type { TailleDeLigne } from './valeurs';
+import type { QualiteSciable, TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
+
+const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 
 export interface ScierieDuBassin<Date = number> {
   rang: number;
@@ -46,6 +51,18 @@ export interface ScierieDuBassin<Date = number> {
   } | null;
 }
 
+export interface CommandeDuJoueur<Date = number> {
+  id: number;
+  famille: FamilleDeSciage;
+  essence: string;
+  volumeM3: number;
+  pretM3: number;
+  prixM3Centimes: Centimes;
+  echeanceLe: Date;
+  // Au rythme de la semaine passée, elle ne sera pas prête à temps (D-0271).
+  retardPossible: boolean;
+}
+
 // Ce qui a limité le dernier jour de sciage.
 export type Goulot = 'achats' | 'coupe' | 'transport' | 'ligne';
 
@@ -58,6 +75,8 @@ export interface MaScierie<Date = number> {
   ageDeLaLigneAnnees: number;
   // Saisie : la banque la vend ce jour-là.
   saisieVendueLe: Date | null;
+  // Où ses grumes peuvent partir (D-0341 P2), et ce que coûte un camion.
+  autresScieries: { rang: number; ligne: TailleDeLigne; seuilDiametreCm: number; distanceKm: number; voyageCentimes: Centimes }[];
   flux: {
     enForetM3: number;
     auBordDeLaRouteM3: number;
@@ -83,10 +102,20 @@ export interface MaScierie<Date = number> {
     capaciteM3: number;
     joursDeSciage: number;
     bois: { essence: string; volumeM3: number; plusVieuxJours: number; declasseM3: number }[];
+    // Trié par essence et par classe de diamètre, pour l'envoyer à une autre de ses scieries.
+    tris: { essence: string; classe: string | null; volumeM3: number; partVers: number | null }[];
   };
   mois: BilanDuMois<Date>[];
   // `horsDuBassin` : depuis le 1er janvier (D-0321 P2). Le bois à payer est celui de toutes ses
   // scieries, qui ont la même caisse.
+  carnet: {
+    propositions: CommandeDuJoueur<Date>[];
+    acceptees: CommandeDuJoueur<Date>[];
+    // Tenir ses délais garde sa réputation (D-0338 P4).
+    retardsRecents: number;
+    penaliteEnPart: number;
+    memoireDesRetardsMois: number;
+  };
   achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
 }
 
@@ -191,9 +220,22 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       };
     });
 
+    const tris = new Map<string, MaScierie['parc']['tris'][number]>();
+    for (const lot of auParc) {
+      const { essence, volume, transfertVers: partVers = null } = lot;
+      const classe = classeDuLot(lot, monde());
+      const cle = `${essence}:${classe}:${partVers}`;
+      tris.set(cle, { essence, classe, partVers, volumeM3: (tris.get(cle)?.volumeM3 ?? 0) + versM3(volume) });
+    }
+    const autresScieries = scieriesDuJoueur(lire, monde()).filter((s) => s !== scierie && !estSaisie(lire, s.id)).map((s) => {
+      const distanceM = monde().distancesEntreScieriesM[scierie.rang][s.rang];
+      return { rang: s.rang, ligne: s.ligne, seuilDiametreCm: seuil(s), distanceKm: enKm(distanceM), voyageCentimes: coutDuTrajet(monde(), distanceM) };
+    });
+
     return {
       rang: scierie.rang,
       ligne: scierie.ligne,
+      autresScieries,
       acheteeLe: possedee.acheteeLe,
       prixDAchatCentimes: possedee.prix,
       valeurComptableCentimes: valeurs.comptable(scierie, etat.jourCourant, lire),
@@ -209,11 +251,29 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         entretienMensuelCentimes: valeurs.entretienDuMois(scierie, etat.jourCourant, lire),
         rendements: Object.entries(essences).flatMap(([essence, { scie }]) => (scie === undefined ? [] : [{ essence, part: scie.partSciee }])),
       },
-      parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3) },
+      parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3), tris: [...tris.values()].sort((a, b) => b.volumeM3 - a.volumeM3) },
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
+      carnet: leCarnet(scierie, etat.jourCourant, lire),
       achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: reste[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
     };
   }
+
+  function leCarnet({ rang }: Scierie, jour: number, lire: LireModule): MaScierie['carnet'] {
+    const { propositions, acceptees, retards, semainePassee } = carnetDe(lire<EtatDesScieries>('scierie'), rang);
+    // Ce que les commandes déjà vues prendront de chaque produit, dans l'ordre des échéances.
+    const promis = new Map<string, number>();
+    const voir = (c: CommandeDeSciages): CommandeDuJoueur => {
+      const cle = `${c.famille}:${c.essence}`;
+      const avantM3 = (promis.get(cle) ?? 0) + c.volumeM3 - c.pretM3;
+      promis.set(cle, avantM3);
+      const parJour = sciesParSemaine(semainePassee, c) / JOURS_PAR_SEMAINE;
+      return { id: c.id, famille: c.famille, essence: c.essence, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > parJour * (c.echeance - jour) };
+    };
+    return { acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois') };
+  }
+
+  const sciesParSemaine = (production: EtatDuCarnet['semainePassee'], { famille, essence }: CommandeDeSciages): number =>
+    Object.entries(production[essence] ?? {}).filter(([q]) => monde().essences[essence].scie!.familles[q as QualiteSciable] === famille).reduce((s, [, m3]) => s + m3, 0);
 
   return { scieriesDuBassin, mesScieries };
 }

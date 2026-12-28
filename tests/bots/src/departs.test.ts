@@ -145,3 +145,9 @@ describe('lot plus gros que la place restante (D-0221)', () => {
     expect(r.resteEnAttenteM3).toBeCloseTo(0, 6);
   });
 });
+
+describe('Trésorerie de départ du négociant [D-0340 P1]', () => {
+  it('deux mois d’achats : 2 départs de 10 conteneurs de 40 m³ à 50 €/m³ = 40 000 €', () => {
+    expect(Departs.tresorerieDeDepartDuNegociant(10, 40, 5_000)).toBe(4_000_000);
+  });
+});

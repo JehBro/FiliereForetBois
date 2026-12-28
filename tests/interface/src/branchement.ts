@@ -26,6 +26,7 @@ const ENTREE_DU_JEU: Record<string, premierLancement.Entree> = { role: 'metier',
 export const Interface: ModuleInterface = {
   ...avertissements,
   ...boutique,
+  prixAffiche: (offre, prix) => boutique.prixAffiche(offre, prix)!,
   ...carte,
   ...charte,
   ...objectifs,

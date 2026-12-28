@@ -8,7 +8,7 @@ import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-l
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
-import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
+import type { CommandeDuJoueur, MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 
 export interface DateDuJoueur {
   annee: number;
@@ -57,12 +57,14 @@ export function daterLaScierieDuBassin(scierie: ScierieDuBassin, dater: Dater): 
 }
 
 export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<DateDuJoueur> {
-  const { flux } = scierie;
+  const { flux, carnet } = scierie;
+  const daterLaCommande = (c: CommandeDuJoueur): CommandeDuJoueur<DateDuJoueur> => ({ ...c, echeanceLe: dater(c.echeanceLe) });
   return {
     ...scierie,
     acheteeLe: dater(scierie.acheteeLe),
     saisieVendueLe: scierie.saisieVendueLe === null ? null : dater(scierie.saisieVendueLe),
     flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
+    carnet: { ...carnet, propositions: carnet.propositions.map(daterLaCommande), acceptees: carnet.acceptees.map(daterLaCommande) },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
   };
 }
@@ -109,7 +111,7 @@ export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateD
       mortsLe: siConnu(c.mortsLe),
       negociation: c.negociation && { ...c.negociation, jour: dater(c.negociation.jour), relancePossibleLe: siConnu(c.negociation.relancePossibleLe) },
     })),
-    contrats: vue.contrats.map((c) => ({ ...c, finDuTrimestreLe: dater(c.finDuTrimestreLe), finitLe: dater(c.finitLe) })),
+    contrats: vue.contrats.map((c) => ({ ...c, finDeLAnneeLe: dater(c.finDeLAnneeLe), finitLe: dater(c.finitLe) })),
     derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },
   };
 }

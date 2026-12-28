@@ -148,6 +148,21 @@ function lireLesLignes(forme: NonNullable<Forme['lignes']>, recu: unknown): Reco
   return lignes;
 }
 
+export interface ScieriePossible {
+  id: number;
+  distanceKm: number;
+  essences: readonly string[];
+  diametreMinCm: number;
+  diametreMaxCm: number;
+}
+
+// D-0341 P1 : à la plus proche des scieries du joueur qui peut le scier ; sinon, à la plus proche.
+export function scierieDuBoisSansDestination({ essence, diametreCm }: { essence: string; diametreCm: number }, scieries: ScieriePossible[]): number {
+  const laPlusProche = (parmi: ScieriePossible[]) => parmi.reduce((a, b) => (b.distanceKm < a.distanceKm ? b : a)).id;
+  const capables = scieries.filter((s) => s.essences.includes(essence) && diametreCm >= s.diametreMinCm && diametreCm <= s.diametreMaxCm);
+  return laPlusProche(capables.length > 0 ? capables : scieries);
+}
+
 // Où C4 envoie le bois (D-0330 P4).
 export function destinationsDeC4(): ('scierie' | 'depot')[] {
   return ['scierie', 'depot'];

@@ -25,10 +25,13 @@ describe('Prix de départ d’une scierie [D-0320 P5]', () => {
   });
 });
 
-describe('Bois rond acheté à l’extérieur [D-0321 P2] [EN ATTENTE Q-0334]', () => {
-  it('prix extérieur + abattage et débardage moyens du bassin + transport [D-0322 P2]', () => {
+describe('Prix du bois rond acheté à l’extérieur, en attendant la série [D-0321 P2, D-0339 P5 précision]', () => {
+  it('prix de référence sur pied + abattage et débardage moyens du bassin + transport [D-0322 P2]', () => {
     expect(Marche.prixDAchatALExterieur(euros(70), euros(20), euros(15))).toBe(euros(105));
   });
+});
+
+describe('Bois rond acheté à l’extérieur [D-0321 P2] [EN ATTENTE Q-0334]', () => {
 
   it('suit le mélange d’essences et de qualités des lots du bassin [D-0322 P1]', () => {
     const lots = Marche.lotsAchetesDehors(1_000, { 'epicea_sapin/B': 0.6, 'epicea_sapin/C': 0.3, 'douglas/B': 0.1 });

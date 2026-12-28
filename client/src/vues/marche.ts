@@ -19,7 +19,7 @@ const parM3 = (centimes: number, m3: number) => (m3 === 0 ? '' : montantExact(ce
 // ---------------------------------------------------------------- les prix
 
 const PRODUITS: Record<string, string> = { chene: 'Chêne' };
-const FAMILLES: Record<string, string> = {
+export const NOMS_DES_FAMILLES: Record<string, string> = {
   construction: 'Construction', emballage: 'Emballage', menuiserie: 'Menuiserie', exterieur: 'Extérieur', divers: 'Usages divers',
 };
 
@@ -47,7 +47,7 @@ export const coursDuBoisSurPied = ({ releves, departSurPied }: Marche): CoursDUn
 const BASE_DE_L_INDICE = 100;
 
 export const coursDesSciages = ({ releves }: Marche): CoursDUnProduit[] =>
-  Object.keys(FAMILLES).map((famille) => cours(famille, FAMILLES[famille], releves.map((r) => (r.sciages[famille as keyof typeof r.sciages] ?? 1) * BASE_DE_L_INDICE), (v) => String(Math.round(v))));
+  Object.keys(NOMS_DES_FAMILLES).map((famille) => cours(famille, NOMS_DES_FAMILLES[famille], releves.map((r) => (r.sciages[famille as keyof typeof r.sciages] ?? 1) * BASE_DE_L_INDICE), (v) => String(Math.round(v))));
 
 export const prixDeLIndustrie = ({ industrie }: Marche): string[][] => industrie.map(({ essence, prixM3Centimes }) => [nomDeLEssence(essence), montantExact(prixM3Centimes)]);
 

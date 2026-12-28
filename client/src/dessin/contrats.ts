@@ -15,7 +15,7 @@ export function mesContrats(marche: Marche, commander: Commander): HTMLElement[]
   const { contrats, contratEnAttente } = marche;
   return [
     element('section', {}, element('h2', {}, 'Mes contrats'), aide(CE_QU_EST_UN_CONTRAT),
-      contrats.length === 0 ? element('p', {}, 'Vous n’avez aucun contrat.') : table(['Essence', 'Contrat', 'Par trimestre', 'Livré ce trimestre', 'Fin du trimestre', 'Fin du contrat', ''], contrats.map((c) => [nomDeLEssence(c.essence), ...ligneDuContrat(c), contratEnAttente ? '' : rompre(c, commander)]), 1)),
+      contrats.length === 0 ? element('p', {}, 'Vous n’avez aucun contrat.') : table(['Essence', 'Contrat', 'Par an', 'Livré cette année', 'Fin de l’année du contrat', 'Fin du contrat', ''], contrats.map((c) => [nomDeLEssence(c.essence), ...ligneDuContrat(c), contratEnAttente ? '' : rompre(c, commander)]), 1)),
     element('section', {}, element('h2', {}, 'Signer un contrat'), aide(commentMarcheUnContrat(marche)), contratEnAttente ? aide(EN_ATTENTE) : signer(marche, commander)),
   ];
 }
@@ -49,23 +49,23 @@ function signer(marche: Marche, commander: Commander): HTMLElement {
 
   const montrer = () => {
     choisi = possibles[Number(choix.value)];
-    volume.value = String(choisi.maxTrimestreM3);
+    volume.value = String(choisi.maxAnnuelM3);
     detail.replaceChildren(lignes(detailDuContratPossible(choisi)));
   };
   choix.addEventListener('change', montrer);
   montrer();
 
-  const formulaire = element('form', { class: 'fiche-action', novalidate: '' }, element('div', { class: 'consigne-reglages' }, champ('Bois', choix), champ('Volume par trimestre', volume, 'm³'), champ('Durée', duree)), detail, message, envoyer);
+  const formulaire = element('form', { class: 'fiche-action', novalidate: '' }, element('div', { class: 'consigne-reglages' }, champ('Bois', choix), champ('Volume par an', volume, 'm³'), champ('Durée', duree)), detail, message, envoyer);
   formulaire.addEventListener('submit', (e) => {
     e.preventDefault();
-    const m3 = lireVolume(volume.value, choisi.maxTrimestreM3);
+    const m3 = lireVolume(volume.value, choisi.maxAnnuelM3);
     if (m3 === null) {
-      message.textContent = `Écrivez un volume entier, ${choisi.maxTrimestreM3.toLocaleString('fr-FR')} m³ au plus.`;
+      message.textContent = `Écrivez un volume entier, ${choisi.maxAnnuelM3.toLocaleString('fr-FR')} m³ au plus.`;
       return;
     }
     envoyer.disabled = true;
     const { scierie, vendeur, essence } = choisi;
-    void commander({ type: 'signer_un_contrat', scierie, vendeur, essence, volumeTrimestreM3: m3, dureeAns: Number(duree.value) }).then((refus) => {
+    void commander({ type: 'signer_un_contrat', scierie, vendeur, essence, volumeAnnuelM3: m3, dureeAns: Number(duree.value) }).then((refus) => {
       if (refus === null) formulaire.replaceWith(aide(EN_ATTENTE));
       message.textContent = refus ?? '';
       envoyer.disabled = false;
