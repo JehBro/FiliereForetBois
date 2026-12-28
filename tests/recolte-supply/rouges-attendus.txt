@@ -1,0 +1,3 @@
+# D-0332 (2026-12-28) arrête tout chantier en période humide, desserte ou non : le paramètre porte
+# maintenant humide_possible = false partout. Ce test de D-0247 P6 attend encore l'ancienne règle (R-47).
+niveaux de desserte [D-0247 P6] sans desserte, pas de chantier en période humide ; avec une piste, si

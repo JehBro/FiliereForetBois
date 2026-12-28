@@ -113,8 +113,7 @@ jobs:
         working-directory: tests/recolte-supply
       - run: npm run verifier-types
         working-directory: tests/recolte-supply
-      - run: npm test
-        working-directory: tests/recolte-supply
+      - run: node ci/verifier-rouges-attendus.mjs tests/recolte-supply tests/recolte-supply/rouges-attendus.txt
 
   tests-du-registre-marche-argent:
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
-// Les feux de forêt, mois par mois (D-0232 I1 bis et I2, D-0291 P2, D-0293 P5, D-0331).
+// Les feux de forêt, mois par mois (D-0232 I1 bis et I2, D-0291 P2, D-0293 P5, D-0331, D-0333 P4).
 //
 // Un tirage par massif et par mois dit si un feu part. Il part là où sa cause est possible, puis
-// passe d'une unité à la suivante dans le sens du vent, tant qu'aucune voie ne l'arrête. La
+// passe à toutes les voisines sous le vent, sauf là où une voie ou les secours l'arrêtent. La
 // chance de départ est réglée pour que la forêt brûlée en moyenne soit celle du fichier : ni la
 // taille des feux ni la surface brûlée ne sont écrites, elles naissent des arrêts.
 
@@ -13,7 +13,7 @@ import { creerRisqueDeFeu, type TypeCombustible } from '../foret/risque-de-feu';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
-import { lireTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { sinusEtCosinus } from '../calcul/fonctions';
 import { anneeDe, positionDansLAnnee } from '../temps/calendrier';
 import type { EtatDeLExploitation } from './chantiers';
@@ -39,9 +39,10 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
   const abattreDesArbres = creerDegatsEnForet(monde, p);
   const partDesCauses = lireTable(p, 'repartition_causes_feu') as Record<CauseDeDepart, number>;
   const poidsDeLAnnee = Array.from({ length: MOIS_PAR_AN }, (_, i) => risque.poidsMensuelDuFeu(i + 1)).reduce((s, x) => s + x, 0);
-  // Aucune unité n'est encore débroussaillée ni équipée.
+  // Aucune unité n'est encore débroussaillée, aucun massif n'est encore équipé.
   const partDetruite = 1 - regles.partFaibleIntensite(0, 0);
-  const chanceDePasser = { route: 1 - regles.chanceDArret('route', false), piste: 1 - regles.chanceDArret('autre_piste', false) };
+  const secours = { chanceArretSecours: lireNombre(p, 'chance_arret_secours'), facteurMassifEquipe: lireNombre(p, 'facteur_massif_equipe_dfci') };
+  const chanceDePasser = { route: 1 - regles.chanceDArretAvecSecours('route', false, secours), piste: 1 - regles.chanceDArretAvecSecours('autre_piste', false, secours) };
   const combustibiliteDuType = (type: TypeDePeuplement) => risque.combustibilite(COMBUSTIBLE[type], { sousBoisDeLande: false, debroussaillee: false, anneesDepuisEclaircie: null });
 
   // Où chaque cause peut allumer un feu. La foudre tombe partout.
@@ -57,32 +58,31 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
     };
   }
 
-  // L'unité voisine la plus avancée dans le sens du vent ; aucune au bord de la forêt.
-  function laSuivante(rang: number, vent: { sinus: number; cosinus: number }): { rang: number; passage: number } | null {
+  // Les voisines sous le vent, et la chance que le feu passe jusqu'à chacune.
+  function lesSuivantes(rang: number, vent: { sinus: number; cosinus: number }): { rang: number; passage: number }[] {
     const { centre, voisines, separations } = monde().unites[rang];
-    let suivante = null;
-    let avancee = 0;
-    for (const [k, voisine] of voisines.entries()) {
+    const sousLeVent = (voisine: number) => {
       const autre = monde().unites[voisine].centre;
-      const dansLeVent = (autre.x - centre.x) * vent.sinus + (autre.y - centre.y) * vent.cosinus;
-      if (dansLeVent <= avancee) continue;
+      return (autre.x - centre.x) * vent.sinus + (autre.y - centre.y) * vent.cosinus > 0;
+    };
+    const atteintes = regles.voisinesAtteintesParLeFeu(voisines.map((voisine, k) => ({ id: k, sousLeVent: sousLeVent(voisine) })));
+    return atteintes.map((k) => {
       const voie = separations[k] ?? null;
-      suivante = { rang: voisine, passage: voie === null ? 1 : chanceDePasser[voie] };
-      avancee = dansLeVent;
-    }
-    return suivante;
+      return { rang: voisines[k], passage: voie === null ? 1 : chanceDePasser[voie] };
+    });
   }
 
   // Les unités qu'un feu brûle, dans l'ordre. Une végétation peu combustible peut aussi l'éteindre.
   function etendre(depart: number, combustibilite: (rang: number) => number, tirer: Tirer): number[] {
     const vent = directionDuVent(tirer());
-    const brulees = [depart];
-    let suivante = laSuivante(depart, vent);
-    while (suivante !== null && tirer() < suivante.passage * Math.min(1, combustibilite(suivante.rang))) {
-      brulees.push(suivante.rang);
-      suivante = laSuivante(suivante.rang, vent);
+    const brulees = new Set([depart]);
+    // L'ensemble grandit pendant qu'on le parcourt : chaque unité brûlée menace à son tour ses voisines.
+    for (const brulee of brulees) {
+      for (const { rang, passage } of lesSuivantes(brulee, vent)) {
+        if (!brulees.has(rang) && tirer() < passage * Math.min(1, combustibilite(rang))) brulees.add(rang);
+      }
     }
-    return brulees;
+    return [...brulees];
   }
 
   const surfaceDe = (rangs: number[]) => rangs.reduce((s, rang) => s + monde().unites[rang].surfaceM2, 0);
@@ -102,6 +102,12 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
   }
 
   return {
+    // D-0332 P4. L'effet de l'année est mesuré en écarts-types : le même tirage que pour la forêt.
+    dangerExtreme({ graine, jourDeJeu }: ContexteDePas): boolean {
+      const ecart = effetAnnee(graine, monde().region, anneeDe(jourDeJeu), 1) - 1;
+      return regles.dangerDeFeuExtreme(risque.poidsMensuelDuFeu(positionDansLAnnee(jourDeJeu).mois), ecart, 1);
+    },
+
     bruler(contexte: ContexteDePas): void {
       const { unites } = contexte.lire<EtatDeLaForet>('croissance');
       const { mois } = positionDansLAnnee(contexte.jourDeJeu);

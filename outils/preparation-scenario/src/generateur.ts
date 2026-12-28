@@ -287,14 +287,19 @@ function distancesAuBati({ largeur, hauteur, occupation, pasM }: Grille): (lieu:
 
 // D-0330 P2, U-0170 : les carrefours d'une route publique qui touchent une zone d'activité ou
 // agricole. Les nœuds des villes et des usines sont déjà pris.
-function sitesDeDepot({ grille: g, reseau }: BassinGenere): string[] {
+function sitesDeDepot({ grille: g, reseau }: BassinGenere): { noeud: string; terrain: 'agricole' | 'zone_activite' }[] {
   const surLaRoute = new Set(reseau.troncons.filter((t) => t.sorte === 'route_publique').flatMap((t) => [t.de, t.a]));
   const occupes = new Set([...reseau.usines, ...reseau.villes]);
-  const constructible = ({ x, y }: { x: number; y: number }) => {
+  const occupations = ({ x, y }: { x: number; y: number }) => {
     const [cx, cy] = [Math.floor(x / g.pasM), Math.floor(y / g.pasM)];
-    return [[cx, cy], [cx - 1, cy], [cx, cy - 1], [cx - 1, cy - 1]].some(([a, b]) => a >= 0 && b >= 0 && a < g.largeur && b < g.hauteur && ['activite', 'agricole'].includes(g.occupation[b * g.largeur + a]));
+    return [[cx, cy], [cx - 1, cy], [cx, cy - 1], [cx - 1, cy - 1]].filter(([a, b]) => a >= 0 && b >= 0 && a < g.largeur && b < g.hauteur).map(([a, b]) => g.occupation[b * g.largeur + a]);
   };
-  return reseau.noeuds.filter((n) => surLaRoute.has(n.id) && !occupes.has(n.id) && constructible(n)).map((n) => n.id);
+  return reseau.noeuds.filter((n) => surLaRoute.has(n.id) && !occupes.has(n.id)).flatMap((n): { noeud: string; terrain: 'agricole' | 'zone_activite' }[] => {
+    const autour = occupations(n);
+    // Au contact d'une zone d'activité, le terrain se vend à son prix.
+    if (autour.includes('activite')) return [{ noeud: n.id, terrain: 'zone_activite' }];
+    return autour.includes('agricole') ? [{ noeud: n.id, terrain: 'agricole' }] : [];
+  });
 }
 
 // Les cellules du cadastre que traverse une voie ; une route l'emporte sur une piste.
@@ -395,7 +400,7 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
       type: u.type,
       propriete: `pr-${u.propriete}`,
       ...placeDeDepotDe(b, u, distanceAuBati),
-      enMontagne: u.relief === 'montagne',
+      relief: u.relief,
       ...alentours[u.id],
       centre: centreDe(foncier, u),
       ...(departs === undefined ? {} : { depart: departs[u.id] }),

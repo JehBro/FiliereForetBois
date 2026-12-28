@@ -180,7 +180,7 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
 
   function acheter(etat: EtatDeLaFlotte, { pret }: AchatDeCamion, contexte: ContexteDePas): EtatDeLaFlotte {
     const id = etat.dernierCamion + 1;
-    if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret, camion: id });
+    if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret, gage: { bien: 'camion', numero: id } });
     payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant: prix, motif: { poste: 'achat_de_camion' } });
     const nom: NomDeNouvelle = etat.camions.length === 1 ? 'deuxieme_camion_achete' : 'camion_achete';
     annoncer(contexte, { unite: null, nom, montant: prix });
@@ -199,7 +199,7 @@ export function creerFlotteDuJoueur(monde: () => Monde, p: Parametres, refus: Re
   function revendre(etat: EtatDeLaFlotte, camion: number, contexte: ContexteDePas): EtatDeLaFlotte {
     const prixDeVente = prixDOccasion(etat.camions.find((c) => c.id === camion)!, contexte.jourDeJeu);
     const suivant = ceder(etat, [camion], 'camion_revendu', contexte);
-    contexte.ordonner('emprunts', { type: 'camion_vendu', camion, prix: prixDeVente });
+    contexte.ordonner('emprunts', { type: 'bien_vendu', gage: { bien: 'camion', numero: camion }, prix: prixDeVente });
     return suivant;
   }
 

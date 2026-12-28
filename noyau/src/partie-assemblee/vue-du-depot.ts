@@ -1,46 +1,79 @@
-// Ce que le joueur voit de son dépôt, ou de quoi en construire un (V5, D-0330).
+// Ce que le joueur voit de ses dépôts, et de quoi en construire un (V5, D-0330, D-0332, D-0333).
 
 import type { Centimes } from '../argent/argent';
+import type { TerrainDeDepot } from '../economie/depot';
+import { laBanque } from '../economie/preteurs';
 import { versM3 } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
+import { enPeriodeHumide } from './arrets-de-chantier';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
-import { creerReglesDuDepot, depotDuJoueur, enlevementsDeLaConsigne, volumeAuDepot, type Enlevements, type SorteDeDepot } from './depot-du-joueur';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
+import {
+  capaciteM3, capaciteOuverteM3, creerReglesDuDepot, depotsDuJoueur, distanceVersLaScierieM, enlevementsDeLaConsigne, parcelleDuDepot, renforcementsDuJoueur, surfaceAmenageeM2, volumeAuDepot,
+  type DepotDuJoueur, type Enlevements, type SorteDeDepot,
+} from './depot-du-joueur';
+import { creerVerificationDuDepot, parcellePossible, prixDuRenforcement, terrainDuLieu, type RefusDeDepot } from './depots-de-la-partie';
 import { scierieDuJoueur } from './exploitants';
 import { enKm, type Monde } from './monde';
+import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
+import { metresARenforcer } from './places-de-depot';
+import type { EtatDesForets } from './proprietes';
 import type { EtatDesStocks } from './stocks-et-transport';
 import { creerVentesAuBordDeLaRoute, type BoisAuBordDeLaRoute } from './ventes-au-bord-de-la-route';
 
-export interface CoutsDUnDepot {
-  // Par m³ de place.
-  constructionCentimesM3: Centimes;
+const M2_PAR_HA = 10_000; // constante : unité de surface
+
+type Lieu = { x: number; y: number };
+
+export interface DepotVu<Date = number> {
+  id: number;
+  sorte: SorteDeDepot;
+  terrain: TerrainDeDepot;
+  // La parcelle qui porte une place en forêt.
+  unite: number | null;
+  lieu: Lieu;
+  capaciteM3: number;
+  volumeM3: number;
+  // Ce qui attend son autorisation.
+  aOuvrir: { capaciteM3: number; le: Date }[];
+  valeurCentimes: Centimes;
+  // Ce qu'en donnerait un acheteur ; null quand il ne se vend pas seul.
+  reventeCentimes: Centimes | null;
+  refusDeRevente: RefusDeDepot | null;
+  // Surface qui peut encore être empierrée.
+  reserveM2: number;
+  kmDeMaScierie: number | null;
+}
+
+export interface TarifsDuDepot {
+  arrosageCentimesM2: Centimes;
   // Par m³ de bois : posé, gardé un an, repris.
-  entreeCentimesM3: Centimes;
-  gardeCentimesM3An: Centimes;
-  sortieCentimesM3: Centimes;
+  horsForet: { entree: Centimes; garde: Centimes; sortie: Centimes };
+  enForet: { entree: Centimes; garde: Centimes; sortie: Centimes };
 }
 
 export interface VueDuDepot<Date = number> {
-  depot: {
-    sorte: SorteDeDepot;
-    capaciteM3: number;
-    volumeM3: number;
-    lieu: { x: number; y: number };
-    // null une fois ouvert.
-    ouvreLe: Date | null;
-    prixPayeCentimes: Centimes;
-    kmDeMaScierie: number | null;
-    // Par essence et qualité (D-0326 P4).
-    bois: BoisAuBordDeLaRoute[];
-  } | null;
-  // Où en construire un ; vide quand le joueur en a déjà un.
-  emplacements: { x: number; y: number }[];
-  couts: Record<SorteDeDepot, CoutsDUnDepot>;
-  capaciteMaxM3: number;
+  depots: DepotVu<Date>[];
+  // Le bois de tous ses dépôts, par essence et qualité (D-0326 P4).
+  bois: BoisAuBordDeLaRoute[];
+  // Où acheter un terrain ; son rang est celui du bassin.
+  terrains: (Lieu & { site: number; terrain: TerrainDeDepot })[];
+  // Ses parcelles au bord d'une route empierrée, sans place de dépôt encore.
+  parcelles: (Lieu & { unite: number })[];
+  prix: { terrainM2: Record<TerrainDeDepot, Centimes>; empierrementCentimesM2: Centimes; m3ParM2: number } & Record<SorteDeDepot, TarifsDuDepot>;
+  surfaceMaxM2: number;
   autorisation: { auDelaDeM3: number; mois: number };
   conservationArroseAns: number;
+  porteeDuDebardeurM: number;
   disponibleCentimes: Centimes;
+  // Ce que la banque prêterait déjà sans le dépôt, qui sert lui-même de garantie.
+  empruntableCentimes: Centimes;
+  dureeDuPretAnnees: [min: number, max: number];
+  // D-0332 P2 : son bois coupé qui attend sur une piste, et si les camions y passent aujourd'hui.
+  surPiste: { volumeM3: number; unites: number[]; pistesFermees: boolean };
+  // Ses parcelles trop loin d'une route empierrée.
+  dessertes: { unite: number; metres: number; prixCentimes: Centimes }[];
   // Ce que dit la consigne C4.
   enlevements: Enlevements;
   aUneScierie: boolean;
@@ -49,34 +82,73 @@ export interface VueDuDepot<Date = number> {
 export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
   const regles = creerReglesDuDepot(p);
   const ventes = creerVentesAuBordDeLaRoute(monde, p);
-  const couts = (sorte: SorteDeDepot): CoutsDUnDepot => {
-    const { entree, garde, sortie } = regles.parM3(sorte);
-    return { constructionCentimesM3: regles.prix(sorte, 1), entreeCentimesM3: entree, gardeCentimesM3An: garde, sortieCentimesM3: sortie };
-  };
+  const patrimoine = creerPatrimoineDuJoueur(monde, p);
+  const verification = creerVerificationDuDepot(monde, p, (lire) => disponibleDuJoueur(lire, monde()));
+  const tarifs = (sorte: SorteDeDepot): TarifsDuDepot => ({
+    arrosageCentimesM2: regles.prixDeLAmenagement(sorte, 1) - regles.prixDeLAmenagement('sec', 1),
+    horsForet: regles.parM3(sorte, false),
+    enForet: regles.parM3(sorte, true),
+  });
+
+  function vu(depot: DepotDuJoueur, jour: number, lire: LireModule): DepotVu {
+    const scierie = scierieDuJoueur(lire, monde());
+    const unite = parcelleDuDepot(depot);
+    return {
+      id: depot.id,
+      sorte: depot.sorte,
+      terrain: terrainDuLieu(depot.lieu, monde()),
+      unite,
+      lieu: 'site' in depot.lieu ? { x: monde().sitesDeDepot[depot.lieu.site].x, y: monde().sitesDeDepot[depot.lieu.site].y } : monde().unites[depot.lieu.unite].centre,
+      capaciteM3: capaciteOuverteM3(depot, jour),
+      volumeM3: versM3(volumeAuDepot(lire<EtatDesStocks>('stocks').lots, depot.id)),
+      aOuvrir: depot.amenagements.filter((a) => a.ouvreLe > jour).map((a) => ({ capaciteM3: capaciteM3(a.surfaceM2), le: a.ouvreLe })),
+      valeurCentimes: depot.foncier + regles.equipementComptable(depot, jour),
+      reventeCentimes: unite === null ? depot.foncier + regles.reventeDeLEquipement(depot, jour) : null,
+      refusDeRevente: verification.refusDeRevendre(depot.id, lire),
+      reserveM2: Math.max(0, Math.min(verification.reserveM2(depot, lire), Math.floor(regles.capaciteMaxM3 / capaciteM3(1)) - surfaceAmenageeM2(depot))),
+      kmDeMaScierie: scierie === null ? null : enKm(distanceVersLaScierieM(depot, scierie.rang, monde())),
+    };
+  }
 
   return function vueDuDepot(etat: EtatPartie): VueDuDepot {
     const lire: LireModule = <T>(module: string) => etat.modules[module] as T;
-    const depot = depotDuJoueur(lire);
-    const scierie = scierieDuJoueur(lire, monde());
+    const jour = etat.jourCourant;
+    const depots = depotsDuJoueur(lire);
+    const siennes = patrimoine.foretsDuJoueur(lire<EtatDesForets>('forets'));
+    const sitesPris = new Set(depots.map((d) => ('site' in d.lieu ? d.lieu.site : -1)));
+    const parcellesPrises = new Set(depots.map(parcelleDuDepot));
+    const surPiste = lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === monde().joueur && l.surPiste === true);
     return {
-      depot: depot === null ? null : {
-        sorte: depot.sorte,
-        capaciteM3: depot.capaciteM3,
-        volumeM3: versM3(volumeAuDepot(lire<EtatDesStocks>('stocks').lots)),
-        lieu: monde().sitesDeDepot[depot.site],
-        ouvreLe: depot.ouvreLe > etat.jourCourant ? depot.ouvreLe : null,
-        prixPayeCentimes: depot.achete.prix,
-        kmDeMaScierie: scierie === null ? null : enKm(monde().distancesDuSite(depot.site).scieriesM[scierie.rang]),
-        bois: ventes.aVendre('depot', lire),
+      depots: depots.map((d) => vu(d, jour, lire)),
+      bois: ventes.aVendre('depot', lire),
+      terrains: monde().sitesDeDepot.map((lieu, site) => ({ ...lieu, site })).filter(({ site }) => !sitesPris.has(site)),
+      parcelles: siennes.filter((unite) => parcellePossible(unite, monde(), lire) && !parcellesPrises.has(unite)).map((unite) => ({ ...monde().unites[unite].centre, unite })),
+      prix: {
+        // Au m², un prix agricole n'est pas un nombre entier de centimes : le client l'arrondit après coup.
+        terrainM2: { parcelle_du_joueur: 0, agricole: regles.prixDuTerrain(M2_PAR_HA, 'agricole') / M2_PAR_HA, zone_activite: regles.prixDuTerrain(1, 'zone_activite') },
+        empierrementCentimesM2: regles.prixDeLAmenagement('sec', 1),
+        m3ParM2: capaciteM3(1),
+        sec: tarifs('sec'),
+        arrose: tarifs('arrose'),
       },
-      emplacements: depot === null ? monde().sitesDeDepot : [],
-      couts: { sec: couts('sec'), arrose: couts('arrose') },
-      capaciteMaxM3: regles.capaciteMaxM3,
+      surfaceMaxM2: Math.floor(regles.capaciteMaxM3 / capaciteM3(1)),
       autorisation: { auDelaDeM3: regles.seuilM3, mois: regles.delaiMois },
       conservationArroseAns: lireNombre(p, 'duree_suspension_arrose'),
+      porteeDuDebardeurM: monde().distanceDebardageMaxM,
       disponibleCentimes: disponibleDuJoueur(lire, monde()),
+      empruntableCentimes: patrimoine.capaciteDEmprunt(lire, jour),
+      dureeDuPretAnnees: laBanque(p).duree_ans,
+      surPiste: {
+        volumeM3: versM3(surPiste.reduce((s, l) => s + l.volume, 0)),
+        unites: [...new Set(surPiste.map((l) => l.unite))],
+        pistesFermees: enPeriodeHumide(lire, monde(), jour),
+      },
+      dessertes: siennes.flatMap((unite) => {
+        const metres = metresARenforcer(unite, monde(), renforcementsDuJoueur(lire));
+        return metres === 0 ? [] : [{ unite, metres, prixCentimes: prixDuRenforcement(metres, monde()) }];
+      }),
       enlevements: enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p)),
-      aUneScierie: scierie !== null,
+      aUneScierie: scierieDuJoueur(lire, monde()) !== null,
     };
   };
 }

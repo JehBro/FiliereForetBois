@@ -35,3 +35,14 @@ describe('Part du bois scié venue de l’extérieur [D-0321 P6]', () => {
     expect(BancB6.partDuBoisVenuDeLExterieur(20_000, 80_000)).toBeCloseTo(0.25, 9);
   });
 });
+
+describe('Préparer la période humide [D-0332 P5]', () => {
+  it('cible avant l’hiver : + consommation × durée moyenne × part des achats bloquables', () => {
+    // Bornes inventées : les vraies sont privées. 200 m³/j × 40 j × 0,4 = 3 200 m³ de plus
+    expect(VieDesScieriesBots.cibleDeStockAvantLHiver(6_000, 200, [20, 60], 0.4)).toBeCloseTo(9_200, 9);
+  });
+
+  it('le bois bloqué ne compte pas comme disponible', () => {
+    expect(VieDesScieriesBots.stockDisponible(9_000, 2_500)).toBe(6_500);
+  });
+});

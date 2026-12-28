@@ -52,9 +52,6 @@ describe('Prix neufs du catalogue [D-0257, D-0258]', () => {
     expect(Actifs.prixNeuf('cheval')).toBe(euros(10_000));
   });
 
-  it('dépôt de bassin : 15 € par m³ de capacité', () => {
-    expect(Actifs.prixDuDepot(10_000)).toBe(euros(150_000));
-  });
 });
 
 describe('Amortissement, entretien et aide des machines [D-0258]', () => {

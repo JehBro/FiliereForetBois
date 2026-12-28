@@ -22,7 +22,7 @@ import { degradationDesEssences } from '../supply/degradation';
 import type { ClasseQualite } from '../supply/stocks';
 import { facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
-import { lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
+import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
 import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
 
 export interface Scierie {
@@ -81,8 +81,11 @@ export interface Monde {
   recolteDeReferenceM3: number; // par an, à l'échelle du bassin
   proprietaires: Proprietaire[];
   unites: UniteDuMonde[];
-  // Où un joueur peut poser un dépôt, en mètres (D-0330 P2).
-  sitesDeDepot: { x: number; y: number }[];
+  // Ce que tient chaque place de dépôt au bord d'une route empierrée (D-0332 P2, D-0333 P2).
+  capacitesDesPlaces: Volume[];
+  distanceDebardageMaxM: number;
+  // Où un joueur peut acheter un terrain pour son dépôt, en mètres (D-0330 P2, D-0333 P1).
+  sitesDeDepot: { x: number; y: number; terrain: 'agricole' | 'zone_activite' }[];
   // Par la route, d'un de ces emplacements à chaque unité et à chaque scierie.
   distancesDuSite(site: number): DistancesDuSite;
   // Rangs des unités de chaque massif.
@@ -145,7 +148,8 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
   const recolte = creerRecolte(p);
   const classesDeDiametre = lesClasses(p);
   const proprietaires = lesProprietaires(bassin);
-  const unites = lesUnites(bassin, proprietaires, recolte, p);
+  const places = lesPlacesDeDepot(bassin, p);
+  const unites = lesUnites(bassin, places.rangs, proprietaires, recolte, p);
   const surfaceHa = unites.reduce((s, u) => s + u.surfaceM2, 0) / M2_PAR_HA;
   // Un petit bassin a une filière à sa taille.
   const echelle = surfaceHa / lireNombre(p, 'surface_forestiere_bassin_ha');
@@ -178,6 +182,8 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     proprietaires,
     unites,
     massifs: lesMassifs(unites),
+    capacitesDesPlaces: places.capacites,
+    distanceDebardageMaxM: lireNombre(p, 'distance_debardage_max'),
     ...lesSitesDeDepot(bassin, scieries.length),
     scieries,
     industriels,
@@ -218,7 +224,7 @@ function lesSitesDeDepot({ reseau, unites }: PaquetDeBassin, nombreDeScieries: n
 
   function calculer(site: number): DistancesDuSite {
     const routes = reseau.troncons.filter((t) => t.type !== 'piste');
-    const distances = distancesDepuis(sitesDeDepot[site], routes, routes.map((t) => t.longueurM));
+    const distances = distancesDepuis(sitesDeDepot[site].noeud, routes, routes.map((t) => t.longueurM));
     const vers = (noeud: string) => {
       const metres = distances.get(noeud);
       if (metres === undefined) throw new Error(`dépôt non relié à ${noeud}`);
@@ -228,7 +234,7 @@ function lesSitesDeDepot({ reseau, unites }: PaquetDeBassin, nombreDeScieries: n
   }
 
   return {
-    sitesDeDepot: sitesDeDepot.map((id) => lieux.get(id)!),
+    sitesDeDepot: sitesDeDepot.map(({ noeud, terrain }) => ({ ...lieux.get(noeud)!, terrain })),
     distancesDuSite(site) {
       const deja = connues.get(site) ?? calculer(site);
       connues.set(site, deja);

@@ -3,8 +3,8 @@
 import type { CommandeDEquipe, MontageDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import type { CommandeDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import {
-  AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, HIVER_EN_COURS, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
-  ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, retardDHiver, type Chantier, type Equipe, type Equipes,
+  AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, POURQUOI_TOUT_EST_ARRETE, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
+  ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, type Chantier, type Equipe, type Equipes,
 } from '../vues/equipes';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -146,7 +146,7 @@ function assistant({ modeles, demandeEnAttente, dureeDuPretAnnees: [min, max], .
 
 // ---------------------------------------------------------------- les chantiers
 
-function mesChantiers({ chantiers, hiver, demandeEnAttente }: Equipes, commander: AccesAuxEquipes['commander'], voir: (unite: number) => HTMLElement): HTMLElement[] {
+function mesChantiers({ chantiers, arret, demandeEnAttente }: Equipes, commander: AccesAuxEquipes['commander'], voir: (unite: number) => HTMLElement): HTMLElement[] {
   if (chantiers.length === 0) return [element('p', {}, AUCUN_CHANTIER)];
   const reponse = element('p', { class: 'message', role: 'status' });
   const changer = ({ id, aMesEquipes, peutChangerDeMains }: Chantier) => {
@@ -162,8 +162,8 @@ function mesChantiers({ chantiers, hiver, demandeEnAttente }: Equipes, commander
     return b;
   };
   return [
-    ...(hiver ? [element('p', { class: 'message' }, HIVER_EN_COURS)] : []),
-    table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', ...(hiver ? ['Retard d’hiver'] : []), ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), ...(hiver ? [retardDHiver(c)] : []), changer(c)]), 6),
+    ...(arret === null ? [] : [element('p', { class: 'message' }, POURQUOI_TOUT_EST_ARRETE[arret])]),
+    table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), changer(c)]), 5),
     reponse,
     aide(COMMENT_CA_MARCHE),
   ];

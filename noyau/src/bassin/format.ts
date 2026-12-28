@@ -53,8 +53,8 @@ export interface PaquetDeBassin {
     // Nœuds où s'installent les usines du bassin (scieries d'abord, D-0281 points 6 et 7).
     usines?: string[];
     // Nœuds où un joueur peut poser un dépôt : au bord d'une route publique, en zone
-    // d'activité ou agricole (D-0330 P2, U-0170).
-    sitesDeDepot?: string[];
+    // d'activité ou agricole (D-0330 P2, U-0170). Le terrain n'y a pas le même prix (D-0333).
+    sitesDeDepot?: { noeud: string; terrain: 'agricole' | 'zone_activite' }[];
   };
   cadastre: { id: string; section: string; surfaceM2: number; polygone: [number, number][]; propriete: string }[];
   unites: {
@@ -64,7 +64,7 @@ export interface PaquetDeBassin {
     propriete?: string;
     placeDeDepot?: string;
     distanceDebardageM?: number; // de l'unité à sa place de dépôt
-    enMontagne?: boolean;
+    relief?: 'plaine' | 'colline' | 'montagne';
     massif?: number; // ensemble de forêts d'un seul tenant (D-0291)
     distanceAuBatiM?: number; // de sa place de dépôt à la zone habitée la plus proche (D-0241 R8)
     voisines?: number[]; // rangs des unités qui la touchent (droits de priorité, D-0163 J1)

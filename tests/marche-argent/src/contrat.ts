@@ -299,8 +299,8 @@ export interface ModuleEconomie {
   relancePossible(situation: SituationPourRelance, parametres: ParametresRelance): boolean;
   /** D-0246 P8 : seuil de relance = 10 % du crédit initial ; montant de la relance = la moitié du crédit initial ; 3 relances au plus. */
   parametresDeRelance(creditInitialCentimes: Centimes): ParametresRelance & { montantCentimes: Centimes };
-  /** D-0246 P8, D-0326 P5 : ordre de saisie par catégorie (`ordre_saisie`) : stocks, camions, machines, lignes de scierie, forêts. Rend les ids dans cet ordre. */
-  ordreDeSaisie(actifs: { id: number; categorie: 'stock' | 'camion' | 'machines' | 'ligne_scierie' | 'foret' }[]): number[];
+  /** D-0246 P8, D-0326 P5 : ordre de saisie par catégorie (`ordre_saisie`) : stocks, camions, machines, dépôts (D-0333), lignes de scierie, forêts. Rend les ids dans cet ordre. */
+  ordreDeSaisie(actifs: { id: number; categorie: 'stock' | 'camion' | 'machines' | 'depot' | 'ligne_scierie' | 'foret' }[]): number[];
   /** D-0246 P8 : taux de l'année suivante : marche de ±0,25 point (tirage < 0,5 : baisse), bornée entre 1 et 8 %. */
   tauxDeLAnneeSuivante(taux: number, tirage: number): number;
 
@@ -749,8 +749,24 @@ export interface ModuleActifs {
   // D-0257, D-0258
   /** Prix neuf du catalogue (`prix_achat_neuf`). */
   prixNeuf(actif: ActifDuCatalogue): Centimes;
-  /** Dépôt de bassin : `prix_depot_par_m3` × capacité. */
-  prixDuDepot(capaciteM3: number): Centimes;
+  /**
+   * D-0333 P1 (remplace `prix_depot_par_m3`) : un dépôt = foncier + équipement. Hors forêt, le terrain s'achète
+   * (`prix_foncier_agricole_ha` 6 400 €/ha ou `prix_foncier_zone_activite_m2` 15 €/m²) ; dans une parcelle du joueur, il ne coûte rien de plus.
+   * Équipement : `cout_empierrement_m2` (10 €/m²), l'arrosage à part (`cout_arrosage`).
+   */
+  coutDUnDepot(
+    surfaceM2: number,
+    terrain: 'parcelle_du_joueur' | 'agricole' | 'zone_activite',
+    p: { prixFoncierAgricoleHa: Centimes; prixFoncierZoneActiviteM2: Centimes; coutEmpierrementM2: Centimes },
+  ): { foncier: Centimes; equipement: Centimes };
+  /** D-0333 P1 : valeur comptable d'un dépôt : le foncier ne s'amortit pas ; l'équipement s'amortit sur `duree_amortissement.desserte` (15 ans). */
+  valeurComptableDUnDepot(foncier: Centimes, equipement: Centimes, ageAnnees: number, dureeAmortissementAnnees: number): Centimes;
+  /** D-0333 P1 : une place de dépôt dans une parcelle du joueur sort sa surface de la production. Rend la surface productive restante, en ha. */
+  surfaceProductiveApresUnePlace(surfaceDeLaParcelleHa: number, surfaceDeLaPlaceM2: number): number;
+  /** D-0333 P1 : agrandir un dépôt n'est possible qu'avec une réserve foncière (surface voisine dans sa forêt ou terrain voisin en vente). */
+  agrandissementPossible(reserveFonciereVoisine: boolean): boolean;
+  /** D-0333 P2 : capacité d'une place de dépôt selon le relief (`capacite_place_depot_m3` : plaine 1 000, colline 700, montagne 400). */
+  capaciteDUnePlaceDeDepot(relief: 'plaine' | 'colline' | 'montagne', table: Record<'plaine' | 'colline' | 'montagne', number>): number;
   /** D-0258 : le cheval a un entretien fixe par an (`entretien_cheval_an`), pas une part de son prix. */
   entretienAnnuelDuCheval(): Centimes;
   /** D-0258 : aide à l'investissement : 20 % du prix, 40 % pour le câble-mât et le cheval. */

@@ -51,6 +51,7 @@ export interface ParametresAleas {
   protectionsIndividuelles: PaliersDeSurface; // cout_protection_individuelle
 }
 
+const POIDS_D_UN_MOIS_EXTREME = 1.5; // constante : D-0332 P4
 const MOIS_DE_DEBUT_DE_L_HIVER = 10; // constante : D-0230 T1, l'hiver va d'octobre…
 const MOIS_DE_FIN_DE_L_HIVER = 3; // constante : …à mars
 const DIRECTION_MAXIMALE_DEGRES = 45; // constante : D-0230 T2, de l'ouest-est (0°) au sud-ouest-nord-est (45°)
@@ -229,6 +230,20 @@ export function creerAleas(p: ParametresAleas) {
       const chance = valeurDe(p.chanceDArret, coupure, 'chance d\'arrêt');
       return Math.min(1, chance * (massifEquipeDFCI ? p.facteurMassifEquipe : 1));
     },
+
+    // D-0333 P4 : les secours viennent par une voie que leurs engins peuvent prendre, route ou piste
+    // DFCI ; ailleurs, ils n'y changent rien.
+    chanceDArretAvecSecours(coupure: Coupure | null, massifEquipeDFCI: boolean, { chanceArretSecours, facteurMassifEquipe }: { chanceArretSecours: number; facteurMassifEquipe: number }): number {
+      if (coupure === null) return 0;
+      const secours = coupure === 'route' || coupure === 'piste_dfci' ? chanceArretSecours : 0;
+      return Math.min(1, (valeurDe(p.chanceDArret, coupure, 'chance d\'arrêt') + secours) * (massifEquipeDFCI ? facteurMassifEquipe : 1));
+    },
+
+    // D-0333 P4.
+    voisinesAtteintesParLeFeu: (voisines: { id: number; sousLeVent: boolean }[]): number[] => voisines.filter((v) => v.sousLeVent).map((v) => v.id),
+
+    // D-0332 P4 : les deux conditions à la fois. L'effet de l'année est compté depuis sa moyenne.
+    dangerDeFeuExtreme: (poidsDuMois: number, effetAnnee: number, ecartTypeEffetAnnee: number): boolean => poidsDuMois >= POIDS_D_UN_MOIS_EXTREME && effetAnnee < -ecartTypeEffetAnnee,
 
     // D-0241 R3 : règle des Corbières, part détruite = 0,7 × (1 − effet × préparation).
     partFaibleIntensite(preparation: number, effetEquipementsDfci: number): number {

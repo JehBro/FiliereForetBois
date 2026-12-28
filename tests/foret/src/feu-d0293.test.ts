@@ -39,3 +39,45 @@ describe('Tempête : bords du couloir [D-0331 P4]', () => {
     expect(Aleas.partAbattueSurLesBords(0.6, 0.3)).toBeCloseTo(0.18, 9);
   });
 });
+
+describe('Danger de feu extrême [D-0332 P4]', () => {
+  it('mois de poids 1,5 dans une année sèche (effet année sous −1 écart-type)', () => {
+    expect(Aleas.dangerDeFeuExtreme(1.5, -1.2, 1)).toBe(true);
+  });
+
+  it('pas en année normale, ni dans un mois de poids plus faible', () => {
+    expect(Aleas.dangerDeFeuExtreme(1.5, -0.5, 1)).toBe(false);
+    expect(Aleas.dangerDeFeuExtreme(0.9, -1.5, 1)).toBe(false);
+  });
+});
+
+describe('Passage du feu et secours [D-0333 P4]', () => {
+  const p = { chanceArretSecours: 0.1, facteurMassifEquipe: 1.5 };
+
+  it('le feu passe à toutes les voisines sous le vent', () => {
+    expect([...Aleas.voisinesAtteintesParLeFeu([
+      { id: 1, sousLeVent: true },
+      { id: 2, sousLeVent: false },
+      { id: 3, sousLeVent: true },
+    ])].sort()).toEqual([1, 3]);
+  });
+
+  it('route : les secours ajoutent 0,1 à la chance d’arrêt', () => {
+    expect(Aleas.chanceDArretAvecSecours('route', false, p)).toBeCloseTo(0.6, 12);
+  });
+
+  it('massif équipé DFCI : (0,5 + 0,1) × 1,5 = 0,9', () => {
+    expect(Aleas.chanceDArretAvecSecours('route', true, p)).toBeCloseTo(0.9, 12);
+  });
+
+  it('piste DFCI aussi, au gabarit des engins de secours : 0,6 + 0,1 ; au plus 1 en massif équipé [précision]', () => {
+    expect(Aleas.chanceDArretAvecSecours('piste_dfci', false, p)).toBeCloseTo(0.7, 12);
+    expect(Aleas.chanceDArretAvecSecours('piste_dfci', true, p)).toBe(1);
+  });
+
+  it('pare-feu, autre piste, aucune coupure : pas d’effet des secours', () => {
+    expect(Aleas.chanceDArretAvecSecours('pare_feu', false, p)).toBeCloseTo(0.8, 12);
+    expect(Aleas.chanceDArretAvecSecours('autre_piste', false, p)).toBeCloseTo(0.3, 12);
+    expect(Aleas.chanceDArretAvecSecours(null, false, p)).toBe(0);
+  });
+});

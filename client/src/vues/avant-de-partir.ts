@@ -51,11 +51,12 @@ function paiements({ aVenir, disponibleCentimes, emprunts }: Finances): Risque[]
 
 const boisAuSol = (unite: number): Risque => ({ titre: `Arbres au sol, ${nomDeLaParcelle(unite)}`, texte: 'Ces arbres tombés ou morts perdent de leur valeur chaque mois, jusqu’à ne plus rien valoir. Vendez-les avant de partir.', consigne: null });
 
-function boisQuiAttend({ essence, lieu, volumeM3, declasseM3, joursAvantPerte }: BoisExpose): Risque {
+function boisQuiAttend({ essence, lieu, volumeM3, declasseM3, surPisteM3, joursAvantPerte }: BoisExpose): Risque {
   const ou = { parc: 'au parc de votre scierie', depot: 'à votre dépôt', bord_de_route: 'au bord de la route' }[lieu];
   const deja = declasseM3 > 0 ? ` ${volume(declasseM3)} ont déjà perdu de leur qualité.` : '';
   const delai = joursAvantPerte === null ? '' : joursAvantPerte === 0 ? ' Le plus ancien peut perdre de sa qualité dès maintenant.' : ` Le plus ancien peut perdre de sa qualité dans ${jours(joursAvantPerte)} de jeu.`;
-  return { titre: `${nomDeLEssence(essence)} ${ou}`, texte: `${volume(volumeM3)} attendent.${delai}${deja}${lieu === 'bord_de_route' ? ' Un vol est rare, mais possible.' : ''}`, consigne: lieu === 'bord_de_route' ? 'C4' : null };
+  const piste = surPisteM3 > 0 ? ` ${volume(surPisteM3)} sont sur une piste : aucun camion n’y passe en période humide.` : '';
+  return { titre: `${nomDeLEssence(essence)} ${ou}`, texte: `${volume(volumeM3)} attendent.${delai}${deja}${piste}${lieu === 'bord_de_route' ? ' Un vol est rare, mais possible.' : ''}`, consigne: lieu === 'bord_de_route' ? 'C4' : null };
 }
 
 function rupture(joursDeSciage: number | null): Risque[] {

@@ -149,3 +149,14 @@ function cleDeTri(lot: LotAEnlever, priorite: PrioriteEnlevement): number {
   if (priorite === 'commandes_du_carnet') return lot.sertUneCommandeFerme ? 0 : 1;
   return priorite === 'plus_anciens' ? lot.jourAbattage : lot.distanceKm;
 }
+
+// Où un bois coupé attend son camion (D-0332).
+export type LieuDeChargement = 'place_route_empierree' | 'piste';
+
+// D-0332 P1 : la limite est comprise.
+export const lieuDeChargement = (distanceALaRouteEmpierreeM: number, distanceDebardageMaxM: number): LieuDeChargement =>
+  distanceALaRouteEmpierreeM <= distanceDebardageMaxM ? 'place_route_empierree' : 'piste';
+
+// D-0332 P2 : une place pleine renvoie le lot sur une piste.
+export const ouAttendLeLot = (volumeDuLotM3: number, placeLibreSurLesPlacesAPorteeM3: number): LieuDeChargement =>
+  volumeDuLotM3 <= placeLibreSurLesPlacesAPorteeM3 ? 'place_route_empierree' : 'piste';

@@ -110,14 +110,16 @@ export function ouEnEst({ etat, debutPrevuLe, finPrevueLe }: Chantier): string {
   const fin = finPrevueLe === null ? '' : `, fin vers le ${dateEnClair(finPrevueLe)}`;
   switch (etat) {
     case 'au_travail': return `En cours${fin}`;
-    case 'sol_humide': return 'Arrêté : pas de desserte, et le sol est trop humide en hiver';
+    case 'sol_humide': return 'Arrêté : le sol est trop humide pour les engins';
+    case 'danger_de_feu': return 'Arrêté : danger de feu extrême, la forêt est interdite aux engins';
     case 'en_vente': return 'Arrêté : la coupe est remise en vente';
     case 'en_attente': return debutPrevuLe === null ? 'En attente, pas avant un an' : `Début vers le ${dateEnClair(debutPrevuLe)}${fin}`;
   }
 }
 
-export const retardDHiver = ({ retardDHiverJours: jours }: Chantier) => (jours === 0 ? '' : `${jours} jour${jours > 1 ? 's' : ''}`);
-
 export const AUCUN_CHANTIER = 'Aucun chantier pour l’instant. Vos équipes travaillent sur les coupes que vous achetez, et aujourd’hui seule votre scierie en achète. Le bois de vos forêts se vend sur pied : son acheteur s’occupe du chantier.';
-export const COMMENT_CA_MARCHE = 'Vos équipes prennent d’abord vos chantiers les plus anciens, un à la fois, sans attendre leur tour derrière les autres. Une coupe confiée à une entreprise entre dans la file du bassin. Les dates supposent que le rythme d’aujourd’hui dure.';
-export const HIVER_EN_COURS = 'Le ralentissement d’hiver est en cours : les chantiers avancent moins vite.';
+export const COMMENT_CA_MARCHE = 'Vos équipes prennent d’abord vos chantiers les plus anciens, un à la fois, sans attendre leur tour derrière les autres. Une coupe confiée à une entreprise entre dans la file du bassin. Les dates supposent que rien n’arrête les chantiers d’ici là.';
+export const POURQUOI_TOUT_EST_ARRETE: Record<NonNullable<Equipes['arret']>, string> = {
+  sol_humide: 'C’est la période humide : les engins s’embourberaient, aucun chantier du bassin ne travaille. Chacun reprendra quand le sol portera de nouveau.',
+  danger_de_feu: 'Année sèche, danger de feu extrême : les engins n’ont pas le droit d’entrer en forêt. Tous les chantiers du bassin attendent la fin du mois.',
+};

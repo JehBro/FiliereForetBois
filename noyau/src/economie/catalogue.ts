@@ -33,18 +33,12 @@ const ACTIFS_AIDES: ReadonlySet<ActifDuCatalogue> = new Set<ActifDuCatalogue>([
 
 export function creerCatalogue(parametres: Parametres) {
   const prix = lireTable(parametres, 'prix_achat_neuf');
-  const prixDepotParM3 = lireNombre(parametres, 'prix_depot_par_m3');
   const entretienDuCheval = lireNombre(parametres, 'entretien_cheval_an');
   const aides = lireTable(parametres, 'aide_investissement_machines');
   const partDeBase = valeurDeLaTable(aides, 'base', 'aide_investissement_machines');
 
   return {
     prixNeuf: (actif: ActifDuCatalogue): Centimes => depuisEuros(valeurDeLaTable(prix, actif, 'prix_achat_neuf')),
-
-    prixDuDepot(capaciteM3: number): Centimes {
-      if (!(capaciteM3 > 0)) throw new RangeError(`capacité de dépôt refusée : ${capaciteM3}`);
-      return depuisEuros(prixDepotParM3 * capaciteM3);
-    },
 
     entretienAnnuelDuCheval: (): Centimes => depuisEuros(entretienDuCheval),
 
