@@ -763,8 +763,13 @@ export interface ModuleActifs {
   valeurComptableDUnDepot(foncier: Centimes, equipement: Centimes, ageAnnees: number, dureeAmortissementAnnees: number): Centimes;
   /** D-0333 P1 : une place de dépôt dans une parcelle du joueur sort sa surface de la production. Rend la surface productive restante, en ha. */
   surfaceProductiveApresUnePlace(surfaceDeLaParcelleHa: number, surfaceDeLaPlaceM2: number): number;
-  /** D-0333 P1 : agrandir un dépôt n'est possible qu'avec une réserve foncière (surface voisine dans sa forêt ou terrain voisin en vente). */
-  agrandissementPossible(reserveFonciereVoisine: boolean): boolean;
+  /**
+   * D-0333 P1, D-0334 P4 : agrandir un dépôt demande une réserve foncière. En janvier : sur sa propre parcelle ou sur la réserve achetée au départ ;
+   * sur un terrain voisin en vente, après janvier.
+   */
+  agrandissementPossible(reserve: 'propre_parcelle' | 'reserve_achetee_au_depart' | 'terrain_voisin_en_vente' | null): boolean;
+  /** D-0334 P6 : capacité d'une place de dépôt = surface × `stock_par_m2_place_depot` (2 m³/m²). */
+  capaciteDUnePlaceSelonSaSurface(surfaceM2: number, stockParM2: number): number;
   /** D-0333 P2 : capacité d'une place de dépôt selon le relief (`capacite_place_depot_m3` : plaine 1 000, colline 700, montagne 400). */
   capaciteDUnePlaceDeDepot(relief: 'plaine' | 'colline' | 'montagne', table: Record<'plaine' | 'colline' | 'montagne', number>): number;
   /** D-0258 : le cheval a un entretien fixe par an (`entretien_cheval_an`), pas une part de son prix. */

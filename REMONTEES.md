@@ -6,60 +6,72 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-47 : D-0332 et D-0333 sont construites ; des feux rares mais immenses, un test contredit, lectures à confirmer
-Où : D-0332, D-0333, D-0232 I2, D-0247 P6 ; test `tests/recolte-supply/src/valeurs-d0247.test.ts`.
+### Remontée R-48 : taille des feux, valeurs proposées et lectures à confirmer
+Où : D-0334 P1 et P5, D-0326 P6 ; paramètres `chance_extinction_au_depart`, `chance_arret_sans_coupure`, `part_parcelle_feu_naissant`.
 
-Constat. Tout ce que ces deux décisions fixent est dans la partie complète, sauf le négociant. Quatre points demandent une réponse.
+Constat. D-0334 est dans la partie complète. Les trois valeurs provisoires du fichier donnent encore des feux trop grands : j'ai mesuré la taille des feux et je propose un autre réglage. Mesure sur 3 000 feux d'essai par ligne, au premier jour d'un bassin de 100 000 ha :
 
-1. **Les feux sont devenus rares et immenses.** Le feu passe maintenant à toutes les voisines sous le vent. Or, dans le bassin, plus de huit voisines sur dix se touchent sans route ni piste : rien n'y arrête le feu, sauf une végétation peu combustible. Mesure sur 400 feux d'essai, dans deux bassins de 30 000 ha :
+| Extinction au départ | Arrêt sans route ni piste | Part de la parcelle brûlée au départ | Occitanie, moyenne par feu | Nouvelle-Aquitaine, moyenne par feu | Plus grand feu vu en Occitanie |
+|---|---|---|---|---|---|
+| 0,90 | 0,10 | 0,10 (valeurs du fichier) | 61 ha | 21 ha | 8 700 ha |
+| 0,985 | 0,10 | 0,05 | 9,7 ha | 3,6 ha | 8 700 ha |
+| 0,99 | 0,10 | 0,05 | 6,7 ha | 2,7 ha | 8 700 ha |
+| 0,99 | 0,15 | 0,05 | 5,0 ha | 2,2 ha | 6 400 ha |
+| 0,985 | 0,20 | 0,05 | 5,4 ha | 2,5 ha | 5 600 ha |
+| 0,99 | 0,20 | 0,05 (calculé à partir de la ligne précédente) | 3,8 ha | 1,9 ha | 5 600 ha |
 
-   | | Auvergne-Rhône-Alpes | Nouvelle-Aquitaine |
-   |---|---|---|
-   | Surface moyenne d'un feu | 265 ha | 333 ha |
-   | Un feu sur deux dépasse | 60 ha | 101 ha |
-   | Un feu sur dix dépasse | 864 ha | 989 ha |
-
-   La surface brûlée par an reste celle du fichier, donc plus les feux sont grands, plus ils sont rares. Pour 100 000 ha, cela donne de l'ordre d'un feu tous les vingt ans en Auvergne-Rhône-Alpes, et d'un tous les quatre ou cinq ans en Nouvelle-Aquitaine. Un joueur n'en verra presque jamais, et celui qui en subit un peut perdre toute sa forêt d'un coup.
-2. **Un test du registre contredit D-0332.** « niveaux de desserte [D-0247 P6] : avec une piste, si » attend qu'un chantier reste possible sur piste en période humide. D-0332 dit le contraire, et le fichier de paramètres aussi. Le test n'a pas été modifié : il est listé comme rouge attendu.
-3. **La réduction d'activité en hiver ne sert plus.** `taux_reduction_hiver` ralentissait les chantiers en période humide. Ils s'arrêtent maintenant tout à fait, donc ce paramètre n'a plus d'effet.
-4. **Agrandir sur un terrain voisin en vente n'est pas construit.** D-0333 le permet, mais rien ne dit quand un terrain voisin est en vente ni à quelle taille. On agrandit seulement sur la réserve achetée au départ, ou dans sa propre parcelle.
-
-Mesure des scieries (Auvergne-Rhône-Alpes, 3 ans, trois tirages seulement : ce n'est pas encore la mesure sur 20 graines) :
-- Bassin de 100 000 ha, un tirage : les scieries scient 161 000 m³ la troisième année, contre 126 000 m³ avant ces décisions. Elles ne s'arrêtent plus en hiver.
-- Bassin de 50 000 ha, deux tirages : 54 200 contre 47 900 m³, et 47 300 contre 37 700 m³.
-- Une partie de la hausse vient de bois acheté hors du bassin. Monter le stock avant la période humide n'ajoute presque rien : 1 % de sciage la troisième année.
-- 95 à 97 % de la forêt est à moins de 500 m d'une route. Pourtant, dans le bassin de 100 000 ha, le bois qui attend sur une piste est presque tous les mois plus abondant que celui des places. Ce n'est donc pas la distance qui bloque le bois, ce sont les places, trop petites et vite pleines. J'en déduis que renforcer une piste servira rarement au joueur, et qu'un dépôt à lui servira bien plus.
+1. **Le repère de 4 ha est atteint** en Méditerranée avec 0,99, 0,20 et 0,05. Le code garde les valeurs du fichier, puisque les paramètres se décident au registre.
+2. **Un feu de 20 000 ha n'a pas été vu.** Le plus grand massif d'un bassin fait 25 000 ha en Nouvelle-Aquitaine et 37 000 ha en Occitanie. Un feu ne sort pas de son massif et suit un seul vent. Un feu de cette taille n'est pas interdit par le calcul, mais il brûlerait presque un massif entier : avec les réglages mesurés, je ne l'attends pas.
+3. **Le repère de 14 ha dans le Sud-Ouest en 2022 n'est pas reproduit.** Dans le jeu, une année sèche fait partir plus de feux, pas des feux plus grands. Il faudrait que l'extinction au départ baisse les années de danger extrême.
+4. **Quand la taille moyenne baisse, les feux deviennent plus nombreux**, puisque la surface brûlée par an reste celle du fichier. Presque tous n'abîment alors qu'un vingtième d'une parcelle.
 
 Lectures faites, à confirmer ou à corriger.
 
-Bois et chantiers :
-5. Chaque parcelle ne se sert que d'une place, la plus proche. Sa capacité suit le relief de la première parcelle qu'elle dessert.
-6. Un lot qui ne tient pas sur la place reste sur la piste jusqu'à son enlèvement, même si la place se vide ensuite.
-7. La distance va du milieu de la parcelle à la route la plus proche. Routes publiques et routes forestières comptent comme empierrées, pas les pistes.
-8. Un danger de feu extrême arrête les chantiers pour le mois entier : le jeu ne connaît le danger que mois par mois.
-9. Une scierie commence à monter son stock assez tôt pour laisser aux équipes le temps de couper : sa cible de stock en jours, plus la file d'attente des entreprises de travaux.
-10. Quand une scierie n'a aucun achat en attente, toute sa part est comptée comme bloquable.
-11. En période humide, le bois acheté sur pied et pas encore coupé compte toujours quand la scierie achète dans le bassin, mais plus quand elle achète ailleurs. Sinon elle achèterait deux fois les mêmes parcelles.
+Feux :
+5. L'essence d'un massif est celle qui couvre le plus de surface. En Nouvelle-Aquitaine, 46 % de la forêt se trouve ainsi dans un massif équipé.
+6. Dans un massif équipé, toutes les pistes comptent comme des pistes de défense contre l'incendie.
+7. Un feu qui échappe à l'extinction brûle toute la parcelle de départ. Un feu éteint n'en touche que la part donnée, avec les mêmes dégâts sur cette part.
+8. Plusieurs feux peuvent partir dans le même massif le même mois.
 
-Dépôts :
-12. Une place en forêt reçoit le bois des coupes du joueur jusqu'à 500 m, sans grue ni garde. Elle peut être volée. Une seule par parcelle ; elle part avec la parcelle et ne se vend pas seule. Les arbres de la surface empierrée ne sont pas vendus.
-13. Un terrain qui touche une zone d'activité se paie au prix de la zone d'activité, les autres au prix agricole.
-14. À la revente, qui se fait dépôt vide, le terrain garde son prix et l'équipement part au prix d'occasion.
-15. Un dépôt saisi part avec le bois qu'il contient.
-16. Renforcer une desserte se paie sur la longueur qui dépasse 500 m. L'effet vaut pour cette seule parcelle, et seulement pour la place où son bois attend.
-17. Les 2 m³ par m² et le seuil de danger extrême (1,5) n'ont pas de nom dans le fichier : ils sont écrits comme constantes, avec la décision citée. Mieux vaudrait des paramètres.
-18. Aucun massif du bassin n'est équipé contre le feu : la donnée n'existe pas, donc le bonus DFCI ne joue jamais.
+Réservation de camions (D-0326 P6), construite avec son écran :
+9. On réserve pour une de ses parcelles où du bois coupé attend déjà, pas pour une coupe à venir. Le prix est connu le jour de la réservation.
+10. Le bois réservé attend ses camions. Ce jour-là, il passe avant celui de tous les autres clients.
+11. Un camion qui repart vide se paie au prix du voyage, y compris quand la piste est fermée ou que le parc est plein. Il compte aussi comme une annulation.
+12. Une annulation gratuite compte aussi dans la mémoire du transporteur. Elle réduit le nombre de camions qu'on peut réserver, jamais à zéro.
+13. Un jour, on ne peut pas réserver plus de voyages que le transporteur n'a de camions.
 
-Ce qui est bloqué : rien pour la suite. Le point 1 pèse sur l'équilibre et sur l'assurance.
+Ce qui est bloqué : rien pour la suite. Les points 1 à 3 décident de la place du feu dans le jeu.
+
+Options vues pour les points 1 à 3 :
+- (a) Entrer 0,99, 0,20 et 0,05 au fichier. Beaucoup de petits feux, quelques feux de plusieurs milliers d'hectares, pas de Landiras.
+- (b) La même chose, et une extinction plus difficile les années de danger extrême. Les grands feux se concentrent sur les étés secs, comme en 2022. Il faut une valeur de plus.
+- (c) Garder les valeurs provisoires : des feux rares, de 20 à 60 ha en moyenne.
+
+Recommandation du développeur : (a) tout de suite, (b) ensuite si une source donne la valeur. Non décidée.
+
+### Remontée R-49 : le négociant ne peut pas encore être construit
+Où : U-0124, D-0145, D-0220, D-0221, D-0290 P2, D-0330 P3, D-0333 P3.
+
+Constat. Les calculs du négociant existent dans le noyau et passent leurs tests. Les brancher dans la partie complète demande ce que le registre ne donne pas.
+
+1. **Personne ne vend de bois au bord de la route.** Le négociant n'achète que du bois déjà coupé. Or les propriétaires du bassin ne vendent que des coupes sur pied. Seul le joueur a du bois au bord de la route. Un négociant, bot ou joueur, n'aurait donc rien à acheter. D-0142 permet la vente au bord de la route, mais rien ne dit quels propriétaires la choisissent, ni pour quelle part de leur récolte.
+2. **Trois valeurs manquent au fichier.** `cout_empotage` (mettre le bois en conteneur) n'a de valeur nulle part. La marge visée par un négociant n'est pas donnée, et rien ne dit si `marge_cible` (10 % de la valeur, réglée pour les scieries) vaut pour lui. La charge utile, le volume et la longueur d'un conteneur sont décidés, mais ne sont pas des paramètres.
+3. **Avec les valeurs actuelles, le négociant n'achèterait presque jamais.** Calcul pour du chêne au prix de référence, avec environ 28 € de coupe et de débardage : il vaut environ 218 € le m³ au bord de la route. L'extérieur le paie 1,25 fois ce prix, soit 273 €. Le transport sur 300 km coûte environ 50 € par m³. Il reste 5 € par m³, avant la mise en conteneur et la marge. Pour les autres essences, l'extérieur paie le prix de référence : il faudrait que le prix local baisse de tout le coût du transport, 35 à 55 € par m³.
+4. **À quel prix s'applique le 1,25 ?** Je l'ai appliqué au prix au bord de la route. Appliqué au prix sur pied, il ne reste rien.
+
+Ce qui est bloqué : U-0124, les bots exportateurs, les objectifs de départ du négociant.
 
 Options vues pour le point 1 :
-- (a) Une chance d'arrêt entre deux parcelles sans route ni piste (lisière, changement de peuplement, intervention à pied). Les feux deviennent plus petits et plus fréquents ; le joueur y est vraiment exposé. Il faut une valeur.
-- (b) Une taille moyenne de feu à atteindre, prise dans une statistique publique ; le jeu règle les arrêts dessus. Plus réaliste, plus long à instruire.
-- (c) Rien ne change : le feu reste un événement d'exception, qui peut ruiner un joueur.
+- (a) Les forêts publiques vendent une part de leurs coupes au bord de la route. L'ONF le fait vraiment, et le registre a une source sur cette part. Les scieries y gagnent aussi un second marché.
+- (b) Tous les propriétaires choisissent selon leur trésorerie, car il faut payer la coupe d'avance. Plus riche, plus long à régler.
+- (c) Pas de négociant en janvier. Le joueur vend son bois aux scieries et aux acheteurs d'industrie, comme aujourd'hui.
 
-Recommandation du développeur : (a) au point 1, avec une valeur calée sur la statistique de (b) ; corriger le test au point 2 ; retirer le paramètre au point 3 ; laisser le point 4 après janvier. Non décidée.
+Recommandation du développeur : (a), avec une valeur pour la mise en conteneur et un prix extérieur revu pour que l'export du chêne rapporte. Non décidée.
 
 ## Closes
+
+### Remontée R-47 : D-0332 et D-0333 sont construites ; des feux rares mais immenses, un test contredit, lectures à confirmer
+Close par D-0334 (2026-12-28), construite : un feu démarre sur une partie de la parcelle et peut être éteint à son départ, une petite chance d'arrêt existe entre deux parcelles sans route ni piste, et les massifs de pin maritime de Nouvelle-Aquitaine sont équipés contre le feu dès la création du bassin. Le test corrigé passe, `taux_reduction_hiver` est retiré, et les deux constantes sont devenues des paramètres. Les lectures 5 à 16 sont confirmées. Agrandir sur un terrain voisin attend après janvier. Mesure de la taille des feux et valeurs proposées dans R-48.
 
 ### Remontée R-46 : le dépôt, le feu et les pertes sont branchés ; lectures à confirmer
 Close par D-0333 (2026-12-28), construite : le dépôt est un terrain et un équipement, le joueur peut en avoir plusieurs, en forêt ou non, les agrandir, les revendre et les financer par un prêt, et la banque peut les saisir. Le feu passe à toutes les voisines sous le vent, et les secours peuvent l'arrêter sur une route. Les autres lectures sont confirmées. Reste le négociant (point 3). Mesures et lectures nouvelles dans R-47.

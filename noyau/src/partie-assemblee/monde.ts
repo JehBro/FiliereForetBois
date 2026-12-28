@@ -7,6 +7,7 @@ import type { PaquetDeBassin } from '../bassin/format';
 import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, nombreDeScieriesDuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
 import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
+import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
 import type { HauteursMedianes } from '../foret/hauteur';
 import { depuisM3, type Volume } from '../foret/grandeurs';
@@ -84,12 +85,16 @@ export interface Monde {
   // Ce que tient chaque place de dépôt au bord d'une route empierrée (D-0332 P2, D-0333 P2).
   capacitesDesPlaces: Volume[];
   distanceDebardageMaxM: number;
+  // Ce que tient un mètre carré empierré, en m³ (D-0334 P6).
+  stockParM2DeDepot: number;
   // Où un joueur peut acheter un terrain pour son dépôt, en mètres (D-0330 P2, D-0333 P1).
   sitesDeDepot: { x: number; y: number; terrain: 'agricole' | 'zone_activite' }[];
   // Par la route, d'un de ces emplacements à chaque unité et à chaque scierie.
   distancesDuSite(site: number): DistancesDuSite;
   // Rangs des unités de chaque massif.
   massifs: Map<number, number[]>;
+  // Équipés contre le feu dès la création du bassin (D-0334 P5).
+  massifsEquipesDfci: Set<number>;
   scieries: Scierie[];
   industriels: string[];
   etfs: string[];
@@ -181,9 +186,10 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     recolteDeReferenceM3: recolteAnnuelleM3,
     proprietaires,
     unites,
-    massifs: lesMassifs(unites),
+    ...lesMassifsEquipes(bassin, unites, region, p),
     capacitesDesPlaces: places.capacites,
     distanceDebardageMaxM: lireNombre(p, 'distance_debardage_max'),
+    stockParM2DeDepot: lireNombre(p, 'stock_par_m2_place_depot'),
     ...lesSitesDeDepot(bassin, scieries.length),
     scieries,
     industriels,
@@ -253,11 +259,23 @@ function lesMassifs(unites: UniteDuMonde[]): Map<number, number[]> {
   return massifs;
 }
 
-function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Record<string, number> {
+function lesMassifsEquipes(bassin: PaquetDeBassin, unites: UniteDuMonde[], region: string, p: Parametres): Pick<Monde, 'massifs' | 'massifsEquipesDfci'> {
+  const massifs = lesMassifs(unites);
+  const { massifEquipeDFCIAuDepart } = creerAleas(parametresAleasDepuis(p));
+  const table = lireValeur(p, 'massifs_equipes_dfci_depart') as Record<string, string[]>;
+  // L'essence d'un massif est celle qui y couvre le plus de surface.
+  const essenceDe = (rangs: number[]) => Object.entries(surfacesParEssence(bassin, unites, rangs)).reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0])[0];
+  return { massifs, massifsEquipesDfci: new Set([...massifs].filter(([, rangs]) => massifEquipeDFCIAuDepart(region, essenceDe(rangs), table)).map(([massif]) => massif)) };
+}
+
+function surfacesParEssence(bassin: PaquetDeBassin, unites: UniteDuMonde[], rangs: Iterable<number>): Record<string, number> {
   const surfaces: Record<string, number> = {};
-  bassin.unites.forEach(({ depart }, rang) => {
-    for (const { essence, dixMilliemes } of depart?.essences ?? []) surfaces[essence] = (surfaces[essence] ?? 0) + dixMilliemes * unites[rang].surfaceM2;
-  });
+  for (const rang of rangs) for (const { essence, dixMilliemes } of bassin.unites[rang].depart?.essences ?? []) surfaces[essence] = (surfaces[essence] ?? 0) + dixMilliemes * unites[rang].surfaceM2;
+  return surfaces;
+}
+
+function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Record<string, number> {
+  const surfaces = surfacesParEssence(bassin, unites, unites.keys());
   const total = Object.values(surfaces).reduce((s, x) => s + x, 0);
   return Object.fromEntries(Object.entries(surfaces).map(([essence, surface]) => [essence, surface / total]));
 }

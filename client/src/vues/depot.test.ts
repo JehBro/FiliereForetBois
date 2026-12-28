@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { coutDuProjet, emplacementLePlusProche, lignesDeMonDepot, lignesDuProjet, lireLaSurface, phraseDeLAutorisation, phraseDesCamions, phraseDuBoisSurPiste, reglageDesCamions, type MonDepot } from './depot';
+import { coutDuProjet, emplacementLePlusProche, ligneDeLaReservation, lignesDeMonDepot, lignesDuProjet, lireLaSurface, nomDuJour, nomDuTransport, phraseDesAnnulations, prixDeLaReservation, phraseDeLAutorisation, phraseDesCamions, phraseDuBoisSurPiste, reglageDesCamions, type MonDepot } from './depot';
 
 const BOIS = { entree: 200, garde: 50, sortie: 200 };
 const RIEN = { entree: 0, garde: 0, sortie: 0 };
@@ -49,6 +49,17 @@ describe('les dépôts (V5, D-0330, D-0333)', () => {
     expect(phraseDuBoisSurPiste({ surPiste: { volumeM3: 0, unites: [], pistesFermees: true } })).toBeNull();
     expect(phraseDuBoisSurPiste({ surPiste: { volumeM3: 120, unites: [4], pistesFermees: true } })).toContain('bloqués sur des pistes (Parcelle 5)');
     expect(phraseDuBoisSurPiste({ surPiste: { volumeM3: 120, unites: [1, 2, 3, 4], pistesFermees: false } })).toContain('(4 parcelles)');
+  });
+
+  it('réserver des camions : le bois, le jour, le prix et la mémoire du transporteur (D-0326 P6)', () => {
+    const jour = { annee: 2, mois: 3, jourDuMois: 4 };
+    expect(nomDuTransport({ unite: 4, volumeM3: 80, voyages: 3, tarifCentimes: 12_000, surPiste: true })).toBe('Parcelle 5 : 80 m³, sur piste, 3 camions');
+    expect(nomDuJour({ numero: 428, jour, places: 1 })).toBe('4 mars, année 2 (1 camion au plus)');
+    expect(lisible(prixDeLaReservation(12_000, 3))).toContain('360 €');
+    expect(prixDeLaReservation(null, 3)).toContain('nulle part où aller');
+    expect(phraseDesAnnulations({ annulations: 0, memoireSemaines: 12 })).toBeNull();
+    expect(phraseDesAnnulations({ annulations: 2, memoireSemaines: 12 })).toContain('12 semaines');
+    expect(ligneDeLaReservation({ id: 1, unite: 4, jour, voyages: 1, coutCentimes: 12_000, annulable: true }).map(lisible)).toEqual(['4 mars, année 2', 'Parcelle 5', '1 camion', '120 €']);
   });
 
   it('un clic choisit l\'emplacement le plus proche', () => {

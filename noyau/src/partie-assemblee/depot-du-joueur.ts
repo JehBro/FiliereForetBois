@@ -9,7 +9,7 @@
 
 import { depuisEuros, type Centimes } from '../argent/argent';
 import { dureesDepuis, prixDOccasion, valeurComptable } from '../economie/actifs';
-import { coutDUnDepot, prixDuTerrain, type TerrainDeDepot } from '../economie/depot';
+import { capaciteDUnePlaceSelonSaSurface, coutDUnDepot, prixDuTerrain, type TerrainDeDepot } from '../economie/depot';
 import type { Volume } from '../foret/grandeurs';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { Consigne } from '../supply/consignes';
@@ -59,7 +59,6 @@ export const MODULE_DU_DEPOT = 'depot_du_joueur';
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
-const M3_PAR_M2 = 2; // constante : D-0333 P2, aucun paramètre du registre ne porte cette valeur (R-47)
 
 export const depotsDuJoueur = (lire: LireModule): DepotDuJoueur[] => lire<EtatDesDepots>(MODULE_DU_DEPOT).depots;
 export const renforcementsDuJoueur = (lire: LireModule): Renforcement[] => lire<EtatDesDepots>(MODULE_DU_DEPOT).renforcements;
@@ -71,10 +70,9 @@ export const depotDuLot = ({ emplacement }: LotDeBois): number | null => (emplac
 export const volumeAuDepot = (lots: LotDeBois[], id: number): Volume => lots.reduce((s, l) => (depotDuLot(l) === id ? s + l.volume : s), 0);
 
 export const surfaceAmenageeM2 = ({ amenagements }: DepotDuJoueur): number => amenagements.reduce((s, a) => s + a.surfaceM2, 0);
-export const capaciteM3 = (surfaceM2: number): number => surfaceM2 * M3_PAR_M2;
 // Ce qu'il tient déjà, sans la partie qui attend son autorisation.
-export const capaciteOuverteM3 = ({ amenagements }: DepotDuJoueur, jour: number): number =>
-  capaciteM3(amenagements.filter((a) => a.ouvreLe <= jour).reduce((s, a) => s + a.surfaceM2, 0));
+export const capaciteOuverteM3 = ({ amenagements }: DepotDuJoueur, jour: number, stockParM2: number): number =>
+  capaciteDUnePlaceSelonSaSurface(amenagements.filter((a) => a.ouvreLe <= jour).reduce((s, a) => s + a.surfaceM2, 0), stockParM2);
 
 // D-0330 P3 : la consigne C4 dit où vont les camions. Éteinte, tout va à la scierie.
 export interface Enlevements {
@@ -99,6 +97,8 @@ export function creerReglesDuDepot(p: Parametres) {
     prixFoncierZoneActiviteM2: depuisEuros(lireNombre(p, 'prix_foncier_zone_activite_m2')),
     coutEmpierrementM2: depuisEuros(lireNombre(p, 'cout_empierrement_m2')),
   };
+  const stockParM2 = lireNombre(p, 'stock_par_m2_place_depot');
+  const capaciteM3 = (surfaceM2: number) => capaciteDUnePlaceSelonSaSurface(surfaceM2, stockParM2);
   const dureeAnnees = dureesDepuis(p).desserte;
   const decoteOccasion = lireNombre(p, 'decote_occasion');
   const age = (jour: number, achete: number) => (jour - achete) / JOURS_PAR_AN;
@@ -106,6 +106,7 @@ export function creerReglesDuDepot(p: Parametres) {
   const equipement = ({ amenagements }: DepotDuJoueur, jour: number): Centimes => amenagements.reduce((s, a) => s + comptableDe(a, jour), 0);
 
   return {
+    capaciteM3,
     capaciteMaxM3: lireNombre(p, 'capacite_depot'),
     seuilM3,
     delaiMois,

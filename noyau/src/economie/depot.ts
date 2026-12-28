@@ -30,7 +30,12 @@ export const valeurComptableDUnDepot = (foncier: Centimes, equipement: Centimes,
 
 export const surfaceProductiveApresUnePlace = (surfaceDeLaParcelleHa: number, surfaceDeLaPlaceM2: number): number => surfaceDeLaParcelleHa - surfaceDeLaPlaceM2 / M2_PAR_HA;
 
-export const agrandissementPossible = (reserveFonciereVoisine: boolean): boolean => reserveFonciereVoisine;
+// D-0334 P4 : un terrain voisin en vente attendra une version suivante.
+export type ReserveFonciere = 'propre_parcelle' | 'reserve_achetee_au_depart' | 'terrain_voisin_en_vente';
+export const agrandissementPossible = (reserve: ReserveFonciere | null): boolean => reserve === 'propre_parcelle' || reserve === 'reserve_achetee_au_depart';
+
+// D-0334 P6 : stock_par_m2_place_depot.
+export const capaciteDUnePlaceSelonSaSurface = (surfaceM2: number, stockParM2: number): number => surfaceM2 * stockParM2;
 
 // D-0333 P2 : capacite_place_depot_m3.
 export const capaciteDUnePlaceDeDepot = (relief: ReliefDUnePlace, table: Record<ReliefDUnePlace, number>): number => table[relief];

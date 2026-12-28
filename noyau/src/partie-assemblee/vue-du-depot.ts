@@ -9,8 +9,7 @@ import { lireNombre, type Parametres } from '../parametres';
 import { enPeriodeHumide } from './arrets-de-chantier';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
-import {
-  capaciteM3, capaciteOuverteM3, creerReglesDuDepot, depotsDuJoueur, distanceVersLaScierieM, enlevementsDeLaConsigne, parcelleDuDepot, renforcementsDuJoueur, surfaceAmenageeM2, volumeAuDepot,
+import { capaciteOuverteM3, creerReglesDuDepot, depotsDuJoueur, distanceVersLaScierieM, enlevementsDeLaConsigne, parcelleDuDepot, renforcementsDuJoueur, surfaceAmenageeM2, volumeAuDepot,
   type DepotDuJoueur, type Enlevements, type SorteDeDepot,
 } from './depot-du-joueur';
 import { creerVerificationDuDepot, parcellePossible, prixDuRenforcement, terrainDuLieu, type RefusDeDepot } from './depots-de-la-partie';
@@ -21,6 +20,7 @@ import { metresARenforcer } from './places-de-depot';
 import type { EtatDesForets } from './proprietes';
 import type { EtatDesStocks } from './stocks-et-transport';
 import { creerVentesAuBordDeLaRoute, type BoisAuBordDeLaRoute } from './ventes-au-bord-de-la-route';
+import { creerReglesDeVoyage, MODULE_DES_VOYAGES, voyagesDuLot, type EtatDesVoyages } from './voyages-reserves';
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
@@ -77,6 +77,18 @@ export interface VueDuDepot<Date = number> {
   // Ce que dit la consigne C4.
   enlevements: Enlevements;
   aUneScierie: boolean;
+  voyages: VueDesVoyages<Date>;
+}
+
+// D-0326 P6 : les camions du transporteur, réservés d'avance.
+export interface VueDesVoyages<Date = number> {
+  // Son bois coupé qui attend, parcelle par parcelle ; prix null si les camions n'ont nulle part où le porter.
+  parcelles: { unite: number; volumeM3: number; voyages: number; tarifCentimes: Centimes | null; surPiste: boolean }[];
+  // Les jours où le transporteur a encore des camions à réserver ; `numero` est le jour de jeu.
+  jours: { numero: number; jour: Date; places: number }[];
+  reservations: { id: number; unite: number; jour: Date; voyages: number; coutCentimes: Centimes; annulable: boolean }[];
+  annulations: number;
+  memoireSemaines: number;
 }
 
 export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
@@ -99,14 +111,34 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
       terrain: terrainDuLieu(depot.lieu, monde()),
       unite,
       lieu: 'site' in depot.lieu ? { x: monde().sitesDeDepot[depot.lieu.site].x, y: monde().sitesDeDepot[depot.lieu.site].y } : monde().unites[depot.lieu.unite].centre,
-      capaciteM3: capaciteOuverteM3(depot, jour),
+      capaciteM3: capaciteOuverteM3(depot, jour, monde().stockParM2DeDepot),
       volumeM3: versM3(volumeAuDepot(lire<EtatDesStocks>('stocks').lots, depot.id)),
-      aOuvrir: depot.amenagements.filter((a) => a.ouvreLe > jour).map((a) => ({ capaciteM3: capaciteM3(a.surfaceM2), le: a.ouvreLe })),
+      aOuvrir: depot.amenagements.filter((a) => a.ouvreLe > jour).map((a) => ({ capaciteM3: regles.capaciteM3(a.surfaceM2), le: a.ouvreLe })),
       valeurCentimes: depot.foncier + regles.equipementComptable(depot, jour),
       reventeCentimes: unite === null ? depot.foncier + regles.reventeDeLEquipement(depot, jour) : null,
       refusDeRevente: verification.refusDeRevendre(depot.id, lire),
-      reserveM2: Math.max(0, Math.min(verification.reserveM2(depot, lire), Math.floor(regles.capaciteMaxM3 / capaciteM3(1)) - surfaceAmenageeM2(depot))),
+      reserveM2: Math.max(0, Math.min(verification.reserveM2(depot, lire), Math.floor(regles.capaciteMaxM3 / regles.capaciteM3(1)) - surfaceAmenageeM2(depot))),
       kmDeMaScierie: scierie === null ? null : enKm(distanceVersLaScierieM(depot, scierie.rang, monde())),
+    };
+  }
+
+  const voyages = creerReglesDeVoyage(monde, p);
+
+  function vueDesVoyages(jour: number, lire: LireModule): VueDesVoyages {
+    const attend = voyages.boisCoupe(lire);
+    const parcelles = [...new Set(attend.map((l) => l.unite))].map((unite) => {
+      const lots = attend.filter((l) => l.unite === unite);
+      return {
+        unite, volumeM3: versM3(lots.reduce((s, l) => s + l.volume, 0)), voyages: lots.reduce((s, l) => s + voyagesDuLot(l, monde()), 0),
+        tarifCentimes: voyages.tarifDepuis(unite, lire), surPiste: lots.some((l) => l.surPiste === true),
+      };
+    });
+    return {
+      parcelles,
+      jours: voyages.joursPossibles(jour).map((j) => ({ numero: j, jour: j, places: voyages.placesLe(j, jour, lire) })).filter((j) => j.places > 0),
+      reservations: lire<EtatDesVoyages>(MODULE_DES_VOYAGES).reservations.map(({ tarif, ...r }) => ({ ...r, coutCentimes: r.voyages * tarif, annulable: r.jour > jour })),
+      annulations: voyages.annulationsRetenues(lire, jour),
+      memoireSemaines: voyages.memoireSemaines,
     };
   }
 
@@ -127,11 +159,11 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
         // Au m², un prix agricole n'est pas un nombre entier de centimes : le client l'arrondit après coup.
         terrainM2: { parcelle_du_joueur: 0, agricole: regles.prixDuTerrain(M2_PAR_HA, 'agricole') / M2_PAR_HA, zone_activite: regles.prixDuTerrain(1, 'zone_activite') },
         empierrementCentimesM2: regles.prixDeLAmenagement('sec', 1),
-        m3ParM2: capaciteM3(1),
+        m3ParM2: regles.capaciteM3(1),
         sec: tarifs('sec'),
         arrose: tarifs('arrose'),
       },
-      surfaceMaxM2: Math.floor(regles.capaciteMaxM3 / capaciteM3(1)),
+      surfaceMaxM2: Math.floor(regles.capaciteMaxM3 / regles.capaciteM3(1)),
       autorisation: { auDelaDeM3: regles.seuilM3, mois: regles.delaiMois },
       conservationArroseAns: lireNombre(p, 'duree_suspension_arrose'),
       porteeDuDebardeurM: monde().distanceDebardageMaxM,
@@ -149,6 +181,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
       }),
       enlevements: enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p)),
       aUneScierie: scierieDuJoueur(lire, monde()) !== null,
+      voyages: vueDesVoyages(jour, lire),
     };
   };
 }

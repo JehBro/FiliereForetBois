@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
-import { Miniflare, Response as ReponseLocale, type Request as RequeteLocale } from 'miniflare';
+import { Miniflare, type MiniflareOptions, Response as ReponseLocale, type Request as RequeteLocale } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { paquetDePartie } from '../../noyau/src/bassin/paquet-de-partie';
 import type { FichierParametres } from '../../noyau/src/parametres/fichier';
@@ -33,6 +33,7 @@ function bassinCompresse(): Uint8Array {
 }
 
 let serveur: Miniflare;
+let options: MiniflareOptions & { bindings: Record<string, string> };
 let dernierCourriel = '';
 
 beforeAll(async () => {
@@ -45,7 +46,7 @@ beforeAll(async () => {
     external: ['cloudflare:workers'],
   });
   const bassin = bassinCompresse();
-  serveur = new Miniflare({
+  options = {
     modules: [{ type: 'ESModule', path: 'worker.js', contents: outputFiles[0].text }],
     compatibilityDate: DATE_DU_MOTEUR_LOCAL,
     compatibilityFlags: ['nodejs_compat'],
@@ -67,7 +68,8 @@ beforeAll(async () => {
       dernierCourriel = ((await requete.json()) as { textContent: string }).textContent;
       return ReponseLocale.json({});
     },
-  });
+  };
+  serveur = new Miniflare(options);
   await serveur.ready;
 }, 60_000);
 
@@ -257,7 +259,9 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await commander(projet)).corps).toEqual({ erreur: 'tresorerie_insuffisante' });
     expect((await commander({ ...projet, surfaceM2: 50, terrainM2: 50 })).statut).toBe(202);
     expect((await commander({ type: 'regler_consigne', consigne: { code: 'C4', active: true, parametres: { priorite: 'plus_anciens', destination: 'depot' } } })).statut).toBe(202);
-    expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true });
+    expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true, voyageEnAttente: false, voyages: { parcelles: [], reservations: [], annulations: 0, memoireSemaines: 12 } });
+    expect((await commander({ type: 'reserver_des_voyages', unite: 0, jour: 400, voyages: 1 })).corps).toEqual({ erreur: 'aucun_bois_a_transporter' });
+    expect((await commander({ type: 'annuler_une_reservation', reservation: 1 })).corps).toEqual({ erreur: 'reservation_inconnue' });
   }, 30_000);
 
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {
@@ -364,4 +368,22 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', chef, depart);
     expect((await appeler('GET', '/api/partie', chef)).corps).toMatchObject({ essai: false, vitesses: { maximum: 10 } });
   });
+});
+
+// En dernier : le serveur redémarre avec de nouvelles conditions.
+describe('les conditions d\'utilisation (U-0004, D-0329 P1)', () => {
+  it('une inscription sans accord est refusée', async () => {
+    const reponse = await appeler('POST', '/api/compte', '', { email: 'refus@exemple.fr', pseudonyme: 'Refus', conditionsAcceptees: false });
+    expect(reponse).toMatchObject({ statut: 400, corps: { erreur: 'conditions_non_acceptees' } });
+  });
+
+  it('une nouvelle version s\'accepte avant de jouer ; qui refuse garde l\'accès à ses données', async () => {
+    const session = await connecter('accord@exemple.fr', 'Accord');
+    await serveur.setOptions({ ...options, bindings: { ...options.bindings, VERSION_DES_CONDITIONS: 'v2' } });
+    expect(await appeler('GET', '/api/depart', session)).toMatchObject({ statut: 403, corps: { erreur: 'conditions_a_accepter' } });
+    expect((await appeler('GET', '/api/compte', session)).corps).toMatchObject({ pseudonyme: 'Accord' });
+    expect((await appeler('GET', '/api/compte/export', session)).statut).toBe(200);
+    expect((await appeler('POST', '/api/conditions', session)).corps).toEqual({ acceptees: true });
+    expect((await appeler('GET', '/api/depart', session)).statut).toBe(200);
+  }, 30_000);
 });

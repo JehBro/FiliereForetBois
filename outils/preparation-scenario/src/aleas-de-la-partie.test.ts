@@ -140,10 +140,13 @@ it('un été sec lance une épidémie de scolytes, qui tue 3 % des épicéas et 
   expect(Object.keys(aleas(apres).scolytes.epidemies).length).toBeGreaterThan(0);
 }, 60_000);
 
-it('un feu détruit 70 % des arbres de la parcelle ; le bois brûlé ne se vend pas encore', () => {
-  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: 1 } });
+it.each([
+  ['éteint à son départ ne détruit que 70 % des arbres du dixième qui a brûlé', 1, 0.07],
+  ['que personne n\'éteint détruit 70 % des arbres de la parcelle', 0, 0.7],
+])('un feu %s ; le bois brûlé ne se vend pas encore (D-0334 P1)', (_, extinction, detruite) => {
+  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: 0.2 }, chance_extinction_au_depart: extinction, part_parcelle_feu_naissant: 0.1 });
   const depart = partie.nouvellePartie(1);
-  // Les feux sont rares et grands : on attend le premier.
+  // On attend le premier.
   let etat = jusquA(depart, 1);
   while (foret(etat).every((u) => u.chablis === undefined) && etat.jourCourant < UN_AN) etat = jusquA(etat, etat.jourCourant + 1);
   const brulees = foret(etat).flatMap((u, rang) => (u.chablis !== undefined ? [{ u, avant: foret(depart)[rang] }] : []));
@@ -151,7 +154,7 @@ it('un feu détruit 70 % des arbres de la parcelle ; le bois brûlé ne se vend 
   for (const { u } of brulees) {
     const brule = u.chablis!.reduce((s, c) => s + volumeSurPied(c), 0);
     expect(u.chablis!.every((c) => c.cause === 'feu')).toBe(true);
-    if (u.peuplement.traitement !== 'irregulier') expect(brule / (brule + volumeSurPied(u.peuplement))).toBeCloseTo(0.7, 2);
+    if (u.peuplement.traitement !== 'irregulier') expect(brule / (brule + volumeSurPied(u.peuplement))).toBeCloseTo(detruite, 2);
     expect(chablisAVendre(u)).toEqual([]);
   }
 }, 60_000);
@@ -163,11 +166,11 @@ it('un vol au bord de la route se compte', () => {
   rienNeSePerd(partie, etat);
 }, 60_000);
 
-describe('la propagation d\'un feu', () => {
+describe('la propagation d\'un feu que personne n\'éteint à son départ', () => {
   const PART_BRULEE = 0.03;
   // Quelques feux seulement, certains très grands : il faut beaucoup d'années pour une moyenne.
   const GRAINES = Array.from({ length: 40 }, (_, i) => i + 1);
-  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: PART_BRULEE } });
+  const { partie, jusquA } = monter({ part_foret_brulee_an: { auvergne_rhone_alpes: PART_BRULEE }, chance_extinction_au_depart: 0 });
   let fins: EtatPartie[];
   beforeAll(() => {
     fins = GRAINES.map((graine) => jusquA(partie.nouvellePartie(graine), UN_AN));
@@ -193,3 +196,9 @@ describe('la propagation d\'un feu', () => {
   });
 });
 
+
+it('seuls les massifs de pin maritime de Nouvelle-Aquitaine sont équipés contre le feu au départ (D-0334 P5)', () => {
+  const landes = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 5_000);
+  expect(assemblerLaPartie(() => landes, COMPLETS).monde().massifsEquipesDfci.size).toBeGreaterThan(0);
+  expect(monter({}).partie.monde().massifsEquipesDfci.size).toBe(0);
+}, 60_000);

@@ -4,7 +4,6 @@ import { depuisM3, versM3 } from '../foret/grandeurs';
 import { decouper } from './billonnage';
 import { convertir } from './conversions';
 import { avancerUnJour } from './exploitation';
-import { facteurCapacite } from './hiver';
 import { coutDuChantier, type ChaineExploitation } from './operations';
 
 const MECANISEE: ChaineExploitation = { nom: 'mecanisee', postes: [{ nom: 'abatteuse', coutCentimesParM3: 1000 }], rendementM3ParJour: 100 };
@@ -52,11 +51,5 @@ describe('chantiers', () => {
       chantiers: [{ id: 5, chaine: 'cable' as const, region: 'nord', entreEnFile: 0, volumeRestant: depuisM3(80) }],
     };
     expect(() => avancerUnJour(etat, 0, [MECANISEE], 1)).toThrow();
-  });
-});
-
-describe('hiver', () => {
-  it('refuse un taux de réduction hors de [0, 1]', () => {
-    expect(() => facteurCapacite(0, { premierJour: 0, dernierJour: 10 }, { tauxReduction: 1.2 })).toThrow();
   });
 });

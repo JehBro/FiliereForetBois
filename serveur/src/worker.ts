@@ -327,13 +327,16 @@ async function routerModeTest(requete: Request, env: Env, chemin: string, { comp
 
 // ---------------------------------------------------------------- entrée
 
+// Qui n'accepte pas les nouvelles conditions peut encore partir avec ses données (U-0013, U-0014).
+const OUVERT_SANS_ACCORD: ReadonlySet<string> = new Set(['/api/deconnexion', '/api/compte', '/api/compte/export', '/api/compte/suppression']);
+
 async function router(requete: Request, env: Env, chemin: string, jeton: string, session: Session): Promise<Response> {
   // U-0004 : une nouvelle version des conditions doit être acceptée avant de jouer.
   if (requete.method === 'POST' && chemin === '/api/conditions') {
     await objetDesComptes(env).accepterLesConditions(session.compte);
     return json({ acceptees: true });
   }
-  if (session.doitAccepterLesConditions) return json({ erreur: 'conditions_a_accepter' }, 403);
+  if (session.doitAccepterLesConditions && !OUVERT_SANS_ACCORD.has(chemin)) return json({ erreur: 'conditions_a_accepter' }, 403);
   const reponse = (await routerAdministrateur(requete, env, chemin, session.compte)) ?? (await routerModeTest(requete, env, chemin, session)) ?? (await routerJoueur(requete, env, chemin, jeton, session));
   return reponse ?? json({ erreur: 'inconnu' }, 404);
 }

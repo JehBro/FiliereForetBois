@@ -53,10 +53,11 @@ describe('niveaux de desserte [D-0247 P6]', () => {
     expect(Recolte.facteurDebardage('route_empierree')).toBe(1);
   });
 
-  it('sans desserte, pas de chantier en période humide ; avec une piste, si', () => {
+  it('pas de chantier en période humide, avec ou sans piste (D-0332, D-0334 P2)', () => {
     expect(Recolte.chantierPossible('sans_desserte', true)).toBe(false);
     expect(Recolte.chantierPossible('sans_desserte', false)).toBe(true);
-    expect(Recolte.chantierPossible('piste', true)).toBe(true);
+    expect(Recolte.chantierPossible('piste', true)).toBe(false);
+    expect(Recolte.chantierPossible('piste', false)).toBe(true);
   });
 
   it('création : piste 15 €/m, route empierrée 50 €/m', () => {

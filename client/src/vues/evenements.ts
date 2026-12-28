@@ -77,6 +77,9 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   depot_saisi: (m) => `la banque a saisi un dépôt et le bois qu’il contenait. Le dépôt a été vendu ${m}.`,
   desserte_renforcee: (m) => `piste changée en route empierrée, pour ${m}.`,
   bois_bloque_sur_piste: () => 'les pistes sont fermées par la période humide : le bois qui y attend est bloqué jusqu’à ce qu’elles sèchent.',
+  camions_reserves: (m) => `camions réservés auprès du transporteur, pour ${m}. Ils se paient le jour du voyage.`,
+  reservation_annulee: () => 'camions décommandés à temps : rien à payer.',
+  camion_reparti_vide: (m) => `un camion réservé est reparti vide, faute de bois à charger ou de place à l’arrivée. Il vous est facturé ${m}.`,
   camion_achete: (m) => `camion acheté pour ${m}.`,
   deuxieme_camion_achete: (m) => `deuxième camion acheté pour ${m}.`,
   premier_voyage_vendu: (m) => `premier voyage vendu, pour ${m}.`,
@@ -133,6 +136,9 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   depot_saisi: 'argent',
   desserte_renforcee: 'supply',
   bois_bloque_sur_piste: 'supply',
+  camions_reserves: 'supply',
+  reservation_annulee: 'supply',
+  camion_reparti_vide: 'supply',
   camion_achete: 'supply',
   deuxieme_camion_achete: 'supply',
   premier_voyage_vendu: 'supply',
@@ -168,7 +174,7 @@ const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_ache
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

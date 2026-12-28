@@ -23,6 +23,7 @@ import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from
 import { EXTERIEUR, payer, tirage } from './ordres';
 import { creerDepose } from './places-de-depot';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
+import { MODULE_DES_VOYAGES, reservationsAVenir, reservationsDuJour, voyagesDuLot, type Reservation } from './voyages-reserves';
 
 export interface LotDeBois extends LotEnStock {
   proprietaire: string;
@@ -177,7 +178,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const parId = new Map(depotsDuJoueur(lire).map((depot) => [depot.id, {
       depot,
       arrose: depot.sorte === 'arrose',
-      place: depuisM3(capaciteOuverteM3(depot, jourDeJeu)) - volumeAuDepot(lots, depot.id),
+      place: depuisM3(capaciteOuverteM3(depot, jourDeJeu, monde().stockParM2DeDepot)) - volumeAuDepot(lots, depot.id),
       parM3: regles.parM3(depot.sorte, parcelleDuDepot(depot) !== null),
     }]));
     const recoivent = parId.size > 0 && enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p)).destination === 'depot';
@@ -224,8 +225,13 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const humide = enPeriodeHumide(contexte.lire, monde(), contexte.jourDeJeu);
     const factures = new Map<string, Centimes>();
     let recuParLeJoueur = 0;
-    for (const id of ordreDesEnlevements(etat, contexte)) {
+    const reservations = reservationsDuJour(contexte.lire, contexte.jourDeJeu).map((r) => ({ ...r, vides: r.voyages }));
+    const partis = new Set<number>();
+    const ordre = ordreDesEnlevements(etat, contexte);
+    const enAttenteDeSesCamions = lotsPromis(reservationsAVenir(contexte.lire, contexte.jourDeJeu), ordre, parId);
+    for (const { id, reservation } of [...lotsReserves(reservations, ordre, parId), ...ordre.map((id) => ({ id, reservation: null }))]) {
       if (camions <= 0 && flotteDuJoueur.partLibre() === 0) break;
+      if (partis.has(id) || (reservation === null && enAttenteDeSesCamions.has(id))) continue;
       const lot = parId.get(id)!;
       const { proprietaire } = lot;
       const origine = depots.parId.get(depotDuLot(lot)!) ?? null;
@@ -235,17 +241,20 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       // D-0330 P1 : une piste ne porte pas un grumier quand le sol est mouillé.
       if (!enlevementParGrumierPossible(origine !== null ? 'depot' : lot.surPiste === true ? 'piste' : 'route_empierree', humide)) continue;
       const distanceM = arrivee !== null ? arrivee.distanceM : origine !== null ? distanceVersLaScierieM(origine.depot, scierie!.rang, monde()) : scierie!.distancesM[lot.unite];
-      const voyages = Math.ceil(versM3(lot.volume) / monde().essences[lot.essence].chargeCamionM3);
+      const voyages = voyagesDuLot(lot, monde());
+      if (reservation !== null && voyages > reservation.vides) continue;
       const toursParJour = voyagesParJour(enKm(distanceM), monde().journeeDeCamion);
       const tarifDuVoyage = coutDuTrajet(monde(), distanceM);
       const joursDeCamion = voyages / toursParJour;
       // Un lot voyage entier (A-0003) : il attend s'il manque de la place ou des camions.
       if (arrivee === null && lot.volume > place.get(proprietaire)!) continue;
       const aTransporter = { client: proprietaire, voyages, toursParJour, tarifDuVoyage };
-      const parLeService = joursDeCamion <= camions && !(proprietaire === joueur && flotteDuJoueur.attendSesCamions(aTransporter));
-      const chezLeJoueur = proprietaire === joueur || !parLeService || flotteDuJoueur.partLibre() > camions / camionsLeMatin;
+      const parLeService = reservation !== null || (joursDeCamion <= camions && !(proprietaire === joueur && flotteDuJoueur.attendSesCamions(aTransporter)));
+      const chezLeJoueur = reservation === null && (proprietaire === joueur || !parLeService || flotteDuJoueur.partLibre() > camions / camionsLeMatin);
       const courses = chezLeJoueur ? flotteDuJoueur.prendre(aTransporter) : null;
       if (courses === null && !parLeService) continue;
+      partis.add(id);
+      if (reservation !== null) reservation.vides -= voyages;
       if (courses === null) camions -= joursDeCamion;
       if (arrivee !== null) arrivee.vers.place -= lot.volume;
       else place.set(proprietaire, place.get(proprietaire)! - lot.volume);
@@ -272,7 +281,27 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
     if (manutention.length > 0) payer(contexte, { de: joueur, vers: EXTERIEUR, montant: manutention.reduce((s, m) => s + m, 0), motif: { poste: 'depot' } });
     payerLesCourses(flotteDuJoueur.courses, contexte);
+    if (reservations.length > 0) contexte.ordonner(MODULE_DES_VOYAGES, { type: 'solder', vides: Object.fromEntries(reservations.map((r) => [r.id, r.vides])) });
     return { ...etat, recuParLeJoueur, lots: [...parId.values()] };
+  }
+
+  // D-0326 P6 : le bois des parcelles réservées passe avant tous les autres.
+  function lotsReserves<R extends { unite: number }>(reservations: R[], ordre: number[], parId: Map<number, LotDeBois>): { id: number; reservation: R }[] {
+    const attend = (l: LotDeBois, unite: number) => l.proprietaire === monde().joueur && l.emplacement.type === 'bord_de_route' && l.unite === unite;
+    return reservations.flatMap((reservation) => ordre.filter((id) => attend(parId.get(id)!, reservation.unite)).map((id) => ({ id, reservation })));
+  }
+
+  // Le bois pour lequel des camions viendront un autre jour les attend, sinon ils repartiraient vides.
+  function lotsPromis(aVenir: Reservation[], ordre: number[], parId: Map<number, LotDeBois>): Set<number> {
+    const promis = new Set<number>();
+    const reste = new Map(aVenir.map((r) => [r.id, r.voyages]));
+    for (const { id, reservation } of lotsReserves(aVenir, ordre, parId)) {
+      const voyages = voyagesDuLot(parId.get(id)!, monde());
+      if (promis.has(id) || voyages > reste.get(reservation.id)!) continue;
+      promis.add(id);
+      reste.set(reservation.id, reste.get(reservation.id)! - voyages);
+    }
+    return promis;
   }
 
   // Le client paie au tarif du service (U-0047) ; les frais de route sont au joueur (D-0259).

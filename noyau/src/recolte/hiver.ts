@@ -1,6 +1,4 @@
-// Ralentissement d'hiver de l'exploitation (D-0012, R04-10).
-//
-// Pendant la période de ralentissement, la capacité baisse de taux_reduction_hiver.
+// Période humide de l'exploitation (D-0012, R04-10) : les chantiers s'y arrêtent (D-0332, D-0334 P3).
 // D-0205 G1 : la durée de la période suit une loi uniforme.
 
 export interface PeriodeDeRalentissement {
@@ -8,22 +6,13 @@ export interface PeriodeDeRalentissement {
   dernierJour: number;
 }
 
-export interface ParametresReductionHiver {
-  tauxReduction: number;
-}
-
 export function enRalentissement(jour: number, periode: PeriodeDeRalentissement | null): boolean {
   return periode !== null && jour >= periode.premierJour && jour <= periode.dernierJour;
 }
 
-export function facteurCapacite(jour: number, periode: PeriodeDeRalentissement, parametres: ParametresReductionHiver): number {
-  if (!(parametres.tauxReduction >= 0 && parametres.tauxReduction <= 1)) {
-    throw new RangeError(`taux de réduction d'hiver refusé : ${parametres.tauxReduction}`);
-  }
-  return enRalentissement(jour, periode) ? 1 - parametres.tauxReduction : 1;
-}
+export const facteurCapacite = (jour: number, periode: PeriodeDeRalentissement): number => (enRalentissement(jour, periode) ? 0 : 1);
 
-export interface ParametresHiver extends ParametresReductionHiver {
+export interface ParametresHiver {
   // Jour de l'année (0 à 364) où commence le ralentissement (mois_ralentissement).
   premierJourDansLAnnee: number;
   dureeMinJours: number;

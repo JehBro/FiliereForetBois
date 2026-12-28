@@ -77,7 +77,12 @@ export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes
 }
 
 export function daterLeDepot(vue: VueDuDepot, dater: Dater): VueDuDepot<DateDuJoueur> {
-  return { ...vue, depots: vue.depots.map((d) => ({ ...d, aOuvrir: d.aOuvrir.map(({ capaciteM3, le }) => ({ capaciteM3, le: dater(le) })) })) };
+  const { voyages } = vue;
+  return {
+    ...vue,
+    depots: vue.depots.map((d) => ({ ...d, aOuvrir: d.aOuvrir.map(({ capaciteM3, le }) => ({ capaciteM3, le: dater(le) })) })),
+    voyages: { ...voyages, jours: voyages.jours.map((j) => ({ ...j, jour: dater(j.jour) })), reservations: voyages.reservations.map((r) => ({ ...r, jour: dater(r.jour) })) },
+  };
 }
 
 export function daterLaFlotte(vue: VueDeLaFlotte, dater: Dater): VueDeLaFlotte<DateDuJoueur> {

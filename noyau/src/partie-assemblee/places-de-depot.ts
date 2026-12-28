@@ -29,7 +29,7 @@ export function creerDepose(lots: LotDeBois[], monde: Monde, { depots, renforcem
   for (const { emplacement, surPiste, unite, volume } of lots) if (emplacement.type === 'bord_de_route' && surPiste !== true) libreAuxPlaces[monde.unites[unite].place] -= volume;
   const enForet = depots.flatMap((depot) => {
     const parcelle = parcelleDuDepot(depot);
-    return parcelle === null ? [] : [{ id: depot.id, parcelle, libre: depuisM3(capaciteOuverteM3(depot, jour)) - volumeAuDepot(lots, depot.id) }];
+    return parcelle === null ? [] : [{ id: depot.id, parcelle, libre: depuisM3(capaciteOuverteM3(depot, jour, monde.stockParM2DeDepot)) - volumeAuDepot(lots, depot.id) }];
   });
   const tient = (volume: Volume, libre: Volume) => ouAttendLeLot(versM3(volume), versM3(libre)) === 'place_route_empierree';
 

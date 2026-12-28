@@ -2,7 +2,7 @@
 // module concerné change son propre état (foret/aleas.ts et etat/valeurs.ts donnent les règles).
 
 import type { ModuleDuNoyau, ContexteDePas } from '../ordonnanceur/ordonnanceur';
-import { lireNombre, type Parametres } from '../parametres';
+import type { Parametres } from '../parametres';
 import { periodeDeRalentissement, type PeriodeDeRalentissement } from '../recolte/hiver';
 import { anneeDe, estPremierJourDeLAnnee, estPremierJourDuMois, longueurDuMois, positionDansLAnnee } from '../temps/calendrier';
 import { creerFeux } from './feux-de-la-partie';
@@ -33,7 +33,7 @@ export function creerAleasDeLaPartie(monde: () => Monde, p: Parametres): ModuleD
     const { moisDeDebut, dureeMin, dureeMax } = periodeDHiver(p);
     let premierJourDansLAnnee = 0;
     for (let mois = 1; mois < moisDeDebut; mois++) premierJourDansLAnnee += longueurDuMois(mois);
-    const reglages = { tauxReduction: 1 - lireNombre(p, 'taux_reduction_hiver'), premierJourDansLAnnee, dureeMinJours: dureeMin, dureeMaxJours: dureeMax };
+    const reglages = { premierJourDansLAnnee, dureeMinJours: dureeMin, dureeMaxJours: dureeMax };
     return periodeDeRalentissement(anneeDe(contexte.jourDeJeu) - 1, reglages, tirage(contexte));
   }
 

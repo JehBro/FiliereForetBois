@@ -22,6 +22,7 @@ import { creerExploitation, creerReglesDeChantier, type CommandeDeChantier, type
 import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe } from './equipes-du-joueur';
 import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
 import { creerDepotsDuJoueur, creerVerificationDuDepot, type CommandeDeDepot } from './depots-de-la-partie';
+import { creerReglesDeVoyage, creerVoyagesReserves, type CommandeDeVoyage } from './voyages-reserves';
 import { creerVueDeLaFlotte } from './vue-de-la-flotte';
 import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type CommandeDeCoupe } from './coupes-achetees-par-le-joueur';
 import { parcellesAvecDuBoisAuSol, creerVueDesBoisExposes } from './vue-de-l-absence';
@@ -92,6 +93,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerEquipesDuJoueur(monde, parametres, refusDEquipe),
     creerFlotteDuJoueur(monde, parametres, refusDeCamion),
     creerDepotsDuJoueur(monde, parametres, refusDeDepot),
+    creerVoyagesReserves(monde, parametres),
     creerForets(monde, parametres),
     creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
     creerBots(monde, parametres),
@@ -128,6 +130,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
     refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, etat.jourCourant, lecteur(etat)),
+    refusDeVoyage: (etat: EtatPartie, commande: CommandeDeVoyage) => creerReglesDeVoyage(monde, parametres).refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, lecteur(etat)),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),

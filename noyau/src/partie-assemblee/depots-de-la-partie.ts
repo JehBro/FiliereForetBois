@@ -12,8 +12,7 @@ import type { Parametres } from '../parametres';
 import { estPremierJourDuMois } from '../temps/calendrier';
 import { enPeriodeHumide } from './arrets-de-chantier';
 import type { LireModule } from './commandes-de-foret';
-import {
-  capaciteM3, creerReglesDuDepot, depotsDuJoueur, MODULE_DU_DEPOT, parcelleDuDepot, renforcementsDuJoueur, surfaceAmenageeM2, volumeAuDepot,
+import { creerReglesDuDepot, depotsDuJoueur, MODULE_DU_DEPOT, parcelleDuDepot, renforcementsDuJoueur, surfaceAmenageeM2, volumeAuDepot,
   type Amenagement, type DepotDuJoueur, type EtatDesDepots, type LieuDuDepot, type SorteDeDepot,
 } from './depot-du-joueur';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
@@ -91,7 +90,7 @@ export function creerVerificationDuDepot(monde: () => Monde, p: Parametres, disp
   }
 
   function refusDeConstruire({ sorte, lieu, surfaceM2, terrainM2, pret }: Construction, jour: number, lire: LireModule): RefusDeDepot | null {
-    if (capaciteM3(surfaceM2) > regles.capaciteMaxM3) return 'surface_hors_bornes';
+    if (regles.capaciteM3(surfaceM2) > regles.capaciteMaxM3) return 'surface_hors_bornes';
     if ('unite' in lieu) {
       if (monde().unites[lieu.unite] === undefined || !parcellePossible(lieu.unite, monde(), lire)) return 'emplacement_impossible';
       // Une parcelle n'a qu'une place ; elle s'agrandit.
@@ -100,15 +99,16 @@ export function creerVerificationDuDepot(monde: () => Monde, p: Parametres, disp
       return refusDePaiement(regles.prixDeLAmenagement(sorte, surfaceM2), pret, jour, lire);
     }
     if (monde().sitesDeDepot[lieu.site] === undefined || depotsDuJoueur(lire).some((d) => 'site' in d.lieu && d.lieu.site === lieu.site)) return 'emplacement_impossible';
-    if (terrainM2 < surfaceM2 || capaciteM3(terrainM2) > regles.capaciteMaxM3) return 'surface_hors_bornes';
+    if (terrainM2 < surfaceM2 || regles.capaciteM3(terrainM2) > regles.capaciteMaxM3) return 'surface_hors_bornes';
     return refusDePaiement(regles.prixDuTerrain(terrainM2, terrainDuLieu(lieu, monde())) + regles.prixDeLAmenagement(sorte, surfaceM2), pret, jour, lire);
   }
 
   function refusDAgrandir({ depot: id, surfaceM2, pret }: Agrandissement, jour: number, lire: LireModule): RefusDeDepot | null {
     const depot = depotsDuJoueur(lire).find((d) => d.id === id);
     if (depot === undefined) return 'depot_inconnu';
-    if (capaciteM3(surfaceAmenageeM2(depot) + surfaceM2) > regles.capaciteMaxM3) return 'surface_hors_bornes';
-    if (!agrandissementPossible(surfaceM2 <= reserveM2(depot, lire))) return 'pas_de_reserve';
+    if (regles.capaciteM3(surfaceAmenageeM2(depot) + surfaceM2) > regles.capaciteMaxM3) return 'surface_hors_bornes';
+    const reserve = parcelleDuDepot(depot) === null ? 'reserve_achetee_au_depart' : 'propre_parcelle';
+    if (!agrandissementPossible(surfaceM2 <= reserveM2(depot, lire) ? reserve : null)) return 'pas_de_reserve';
     return refusDePaiement(regles.prixDeLAmenagement(depot.sorte, surfaceM2), pret, jour, lire);
   }
 
