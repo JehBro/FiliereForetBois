@@ -238,12 +238,15 @@ describe('le bois au dépôt', () => {
   });
 
   it('arrosé, il ne vieillit pas ; sec, il s\'abîme comme ailleurs', () => {
+    // Du bois frais, encore sain.
+    const sain = { ...stocks(rempli).lots[0].degats.coloration, installe: false, intensite: 0 };
+    const frais = stocks(rempli).lots.map((l) => ({ ...l, jourAbattage: rempli.jourCourant, degats: { coloration: sain, pourriture: sain }, qualite: l.qualiteALAbattage }));
     const [sec, arrose] = (['sec', 'arrose'] as const).map((sorte) => {
-      const depose = { ...rempli, modules: { ...rempli.modules, depot_du_joueur: { ...(rempli.modules.depot_du_joueur as EtatDesDepots), depots: depots(rempli).map((d) => ({ ...d, sorte })) } } };
+      const depose = { ...rempli, modules: { ...rempli.modules, stocks: { ...stocks(rempli), lots: frais }, depot_du_joueur: { ...(rempli.modules.depot_du_joueur as EtatDesDepots), depots: depots(rempli).map((d) => ({ ...d, sorte })) } } };
       return attendre(depose, 150);
     });
     const touches = (etat: EtatPartie) => auDepot(etat).filter((l) => l.degats.coloration.installe || l.degats.pourriture.installe).length;
-    expect(touches(arrose)).toBe(auDepot(rempli).filter((l) => l.degats.coloration.installe || l.degats.pourriture.installe).length);
+    expect(touches(arrose)).toBe(0);
     // Le bois sec trop abîmé est parti : on compte ce qui reste intact.
     const intacts = (etat: EtatPartie) => auDepot(etat).length - touches(etat);
     expect(intacts(sec)).toBeLessThan(intacts(arrose));

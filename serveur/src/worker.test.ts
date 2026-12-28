@@ -243,8 +243,17 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/marche', session)).corps).toMatchObject({ contrats: [], contratEnAttente: false, reglesDesContrats: { dureesAnnees: [1, 2, 3] } });
     const contrat = { type: 'signer_un_contrat', scierie: 0, vendeur: 'joueur', essence: 'inconnue', volumeAnnuelM3: 50, dureeAns: 1 };
     expect((await commander(contrat)).corps).toEqual({ erreur: 'contrat_impossible' });
-    expect((await commander({ ...contrat, dureeAns: 9 })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ ...contrat, dureeAns: 9 })).corps).toEqual({ erreur: 'contrat_impossible' });
     expect((await commander({ type: 'rompre_un_contrat', contrat: 1 })).corps).toEqual({ erreur: 'contrat_inconnu' });
+  }, 30_000);
+
+  it('V4 : sans scierie, ni transfert de grumes ni commande de sciages', async () => {
+    const session = await connecter('basile@exemple.fr', 'Basile');
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await commander({ type: 'transferer_des_grumes', de: 0, vers: 1, essence: 'chene_sessile', classe: null })).corps).toEqual({ erreur: 'scierie_inconnue' });
+    expect((await commander({ type: 'repondre_a_une_commande', scierie: 0, commande: 1, accepter: true })).corps).toEqual({ erreur: 'scierie_inconnue' });
+    expect((await commander({ type: 'repondre_a_une_commande', scierie: 0, commande: 1 })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
   it('V13 : une fiche lue attend sa carte, sans bloquer les autres demandes', async () => {
@@ -262,7 +271,7 @@ describe('premier lancement (V16), de bout en bout', () => {
 
   it('la boutique donne ses réglages et ne compte que des nombres (D-0312)', async () => {
     const session = await connecter('rita@exemple.fr', 'Rita');
-    expect((await appeler('GET', '/api/boutique', session)).corps).toMatchObject({ offre: 'sans_avantage', lienSoutien: null, prixEuros: { region: null } });
+    expect((await appeler('GET', '/api/boutique', session)).corps).toMatchObject({ offre: 'sans_avantage', lienSoutien: null, prixEuros: { region: expect.any(Number) } });
     const passer = (passage: unknown) => appeler('POST', '/api/boutique/passage', session, passage);
     expect((await passer({ etape: 'moyen_de_paiement', moyen: 'paypal' })).statut).toBe(202);
     expect((await passer({ etape: 'caisse' })).statut).toBe(400);

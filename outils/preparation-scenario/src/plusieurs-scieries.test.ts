@@ -153,8 +153,11 @@ describe('envoyer des grumes d\'un parc à l\'autre (D-0341 P2)', () => {
     const annule = demander(partis, 'stocks', { ...commande, vers: 0 });
     expect(auParc(annule, 0).some((l) => l.transfertVers !== undefined && l.essence === essence && concernes.includes(l.id) && marques.some((m) => m.id === l.id))).toBe(false);
 
-    const plusTard = attendre(partis, 21);
-    expect(auParc(plusTard, 0).filter((l) => l.transfertVers !== undefined)).toEqual([]);
+    // Un parc plein les fait attendre : il en arrive au moins une partie.
+    const arrive = (e: EtatPartie) => auParc(e, 1).some((l) => concernes.includes(l.id));
+    let plusTard = partis;
+    for (let jour = 0; jour < 21 && !arrive(plusTard); jour++) plusTard = attendre(plusTard, 1);
+    expect(arrive(plusTard)).toBe(true);
     rienNeSePerd(plusTard);
   }, 60_000);
 });

@@ -218,7 +218,7 @@ function carnet(scierie: MaScierie, repondre: AccesAuxScieries['repondre']): HTM
   return [
     aide(CE_QU_EST_LE_CARNET),
     element('h2', {}, 'Commandes à livrer'),
-    acceptees.length === 0 ? element('p', {}, 'Vous n’avez accepté aucune commande.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement'], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c)]), 1),
+    acceptees.length === 0 ? element('p', {}, 'Aucune commande à livrer.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement'], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c)]), 1),
     element('p', {}, phraseDesRetards(scierie)),
     element('h2', {}, 'Commandes proposées cette semaine'),
     propositions.length === 0 ? element('p', {}, 'Aucune pour l’instant. Il faut avoir scié la semaine passée.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', '', ''], propositions.map((c) => [...ligneDeLaCommande(c), avisSurUneProposition(c), choix(c)]), 1),

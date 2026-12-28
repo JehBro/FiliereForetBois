@@ -72,7 +72,12 @@ describe('les contrats des scieries du bassin (D-0144 P8)', () => {
 });
 
 describe('le joueur sans scierie vend par contrat (U-0122)', () => {
-  const possibles = () => partie.vueDuMarche(arrivee).contratsPossibles;
+  // Aucune scierie n'a encore de contrat : toutes en cherchent.
+  let libres: EtatPartie;
+  beforeAll(() => {
+    libres = { ...arrivee, modules: { ...arrivee.modules, contrats_d_appro: { ...(arrivee.modules.contrats_d_appro as EtatDesContratsDAppro), contrats: [] } } };
+  });
+  const possibles = () => partie.vueDuMarche(libres).contratsPossibles;
   const demande = (change: object = {}) => {
     const { scierie, vendeur, essence, maxAnnuelM3 } = possibles()[0];
     return { type: 'signer_un_contrat' as const, scierie, vendeur, essence, volumeAnnuelM3: maxAnnuelM3, dureeAns: 1, ...change };
@@ -81,15 +86,15 @@ describe('le joueur sans scierie vend par contrat (U-0122)', () => {
   it('seules les scieries sous leur tiers en veulent, dans la limite de ce qui leur manque', () => {
     expect(possibles().length).toBeGreaterThan(0);
     expect(possibles().every((c) => c.jeVends)).toBe(true);
-    expect(partie.refusDeContrat(arrivee, demande())).toBeNull();
-    expect(partie.refusDeContrat(arrivee, demande({ volumeAnnuelM3: possibles()[0].maxAnnuelM3 + 1 }))).toBe('contrat_trop_gros');
-    expect(partie.refusDeContrat(arrivee, demande({ dureeAns: 4 }))).toBe('contrat_impossible');
-    expect(partie.refusDeContrat(arrivee, demande({ vendeur: [...publiques][0] }))).toBe('contrat_impossible');
-    expect(partie.refusDeContrat(arrivee, { type: 'rompre_un_contrat', contrat: 99_999 })).toBe('contrat_inconnu');
+    expect(partie.refusDeContrat(libres, demande())).toBeNull();
+    expect(partie.refusDeContrat(libres, demande({ volumeAnnuelM3: possibles()[0].maxAnnuelM3 + 1 }))).toBe('contrat_trop_gros');
+    expect(partie.refusDeContrat(libres, demande({ dureeAns: 4 }))).toBe('contrat_impossible');
+    expect(partie.refusDeContrat(libres, demande({ vendeur: [...publiques][0] }))).toBe('contrat_impossible');
+    expect(partie.refusDeContrat(libres, { type: 'rompre_un_contrat', contrat: 99_999 })).toBe('contrat_inconnu');
   });
 
   it('sans bois, il paie un dixième de la valeur de l’année, et le contrat s’arrête', () => {
-    const signe = demander(arrivee, demande());
+    const signe = demander(libres, demande());
     const [contrat] = partie.vueDuMarche(signe).contrats;
     expect(contrat).toMatchObject({ jeVends: true, livreM3: 0, volumeAnnuelM3: demande().volumeAnnuelM3 });
     const [veille] = contrats(signe).filter((c) => c.vendeur === 'joueur').map((c) => finDeLAnnee(c));
@@ -103,7 +108,7 @@ describe('le joueur sans scierie vend par contrat (U-0122)', () => {
   }, 60_000);
 
   it('ses lots partent chez son client, payés plus tard au prix du contrat', () => {
-    const signe = demander(arrivee, demande());
+    const signe = demander(libres, demande());
     const [contrat] = contrats(signe).filter((c) => c.vendeur === 'joueur');
     const bois = { ...lots(signe)[0], id: 9_999_999, proprietaire: 'joueur', essence: contrat.essence, volume: 100_000, qualite: 'Q2' as const, emplacement: { type: 'bord_de_route' as const } };
     const stocks = signe.modules.stocks as EtatDesStocks;
@@ -115,7 +120,7 @@ describe('le joueur sans scierie vend par contrat (U-0122)', () => {
   });
 
   it('rompre coûte un dixième de ce qui restait à livrer (D-0292 P3)', () => {
-    const signe = demander(arrivee, demande());
+    const signe = demander(libres, demande());
     const [{ id, penaliteDeRuptureCentimes }] = partie.vueDuMarche(signe).contrats;
     const rompu = demander(signe, { type: 'rompre_un_contrat', contrat: id });
     const sansRompre = attendre(signe, 1);
@@ -125,7 +130,7 @@ describe('le joueur sans scierie vend par contrat (U-0122)', () => {
   });
 
   it('le prix ne change qu’à la révision, tous les six mois (I-0043 P4)', () => {
-    const signe = avec(demander(arrivee, demande()), (c) => (c.vendeur === 'joueur' ? { livreM3: 1e9 } : {}));
+    const signe = avec(demander(libres, demande()), (c) => (c.vendeur === 'joueur' ? { livreM3: 1e9 } : {}));
     const prix = (etat: EtatPartie) => partie.vueDuMarche(etat).contrats[0].prixParQualite;
     expect(prix(attendre(signe, 170))).toEqual(prix(signe));
     const revise = attendre(signe, 200);

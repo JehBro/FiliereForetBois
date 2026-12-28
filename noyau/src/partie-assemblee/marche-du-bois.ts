@@ -185,11 +185,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // D-0336 P1 : le bois reste à son propriétaire, qui paie la coupe d'avance (bois-faconne.ts).
   function faireCouper(etat: EtatDuMarche, lot: LotSurPied, contexte: ContexteDePas): EtatDuMarche {
-    const diametreCm = diametreDuLot(lot, contexte);
+    const diametre = diametreDuLot(lot, contexte);
     const composants = sortirDeForet(etat, lot, contexte);
     if (composants.length > 0) {
       const vente = { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix: 0 };
-      contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id: lot.id, unite: lot.unite, acheteur: lot.vendeur, composants, diametreCm, coutM3: lot.exploitationM3, vente } });
+      contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id: lot.id, unite: lot.unite, acheteur: lot.vendeur, composants, ...diametre, coutM3: lot.exploitationM3, vente } });
     }
     return { ...etat, lots: etat.lots.filter((l) => l.id !== lot.id) };
   }
@@ -210,7 +210,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const lot = etat.lots.find((l) => l.id === id);
     if (lot === undefined) throw new RangeError(`lot ${id} absent du marché`);
     if (lot.revente !== undefined) return cederLaCoupe(etat, lot, lot.revente, achat, contexte);
-    const diametreCm = diametreDuLot(lot, contexte);
+    const diametre = diametreDuLot(lot, contexte);
     const bois = sortirDeForet(etat, lot, contexte);
     // Trop vieux, les derniers chablis ont rejoint le bois mort depuis la mise en vente.
     if (lot.chablis && bois.length === 0) return { ...etat, lots: etat.lots.filter((l) => l.id !== id) };
@@ -218,7 +218,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = bois.map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
     const prixDuBoisM3 = pourLIndustrie ? undefined : prixDuBoisASciageM3(prix, composants, lot.exploitationM3);
-    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, diametreCm, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat) } });
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, ...diametre, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat) } });
     if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
     if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
@@ -299,7 +299,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
   }
 
-  function diametreDuLot({ chablis, unite, prelevement }: LotSurPied, { lire }: ContexteDePas): number {
+  function diametreDuLot({ chablis, unite, prelevement }: LotSurPied, { lire }: ContexteDePas): { diametreCm?: number } {
     if (!chablis) return diametreDeLaCoupe(prelevement, monde());
     const auSol = chablisAVendre(lire<EtatDeLaForet>('croissance').unites[unite]).map((c) => c.volumeParClasse);
     return diametreDeLaCoupe(monde().diametresCm.map((_, classe) => auSol.reduce((s, volumes) => s + volumes[classe], 0)), monde());
