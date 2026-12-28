@@ -87,7 +87,7 @@ export function phraseDuPretPourLaScierie({ pretMaximumCentimes }: AVendre): str
   return `La banque prête jusqu’à ${montantExact(pretMaximumCentimes)} : la scierie achetée sert de garantie. Sans remboursement, elle peut la saisir.`;
 }
 
-export const CE_QUI_VIENT_AVEC = 'Le vendeur part avec son bois et ses contrats : le parc est vide le premier jour. Gardez de quoi acheter du bois et payer les chantiers avant vos premières ventes.';
+export const CE_QUI_VIENT_AVEC = 'Le vendeur part avec son bois : le parc est vide le premier jour. Les contrats d’approvisionnement de la scierie, eux, passent à votre nom. Gardez de quoi acheter du bois et payer les chantiers avant vos premières ventes.';
 
 // ---------------------------------------------------------------- la scierie du joueur
 
