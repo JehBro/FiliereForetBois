@@ -23,3 +23,77 @@
   background: none;
   cursor: pointer;
 }
+
+/* V13 : une grille par collection ; la rareté se lit au cadre et au mot. */
+.grille-de-cartes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.75rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.carte-a-collectionner {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.25rem;
+  height: 100%;
+  padding: 0.75rem;
+  border: 2px solid var(--contour);
+  border-radius: var(--arrondi);
+  text-align: center;
+}
+
+.rarete-rare {
+  border: 4px double var(--foret);
+}
+
+.rarete-tres_rare {
+  border: 5px solid var(--foret-sombre);
+}
+
+.manquante {
+  border-style: dashed;
+}
+
+.carte-image {
+  color: var(--foret);
+}
+
+.carte-image svg {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.manquante .carte-image {
+  color: var(--lointain);
+}
+
+.manquante .carte-image * {
+  fill: var(--lointain);
+}
+
+.carte-rarete {
+  margin: 0;
+}
+
+.collection-complete {
+  font-weight: 700;
+}
+
+/* La boutique (D-0312). */
+.boutique-produits {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.boutique-produits li {
+  padding: 1rem;
+  border: 1px solid var(--contour);
+  border-radius: var(--arrondi);
+}

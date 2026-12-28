@@ -36,10 +36,26 @@ export function ouvrirLesScieries(acces: AccesAuxScieries, liens: LiensDesScieri
       fermer();
       action(...a);
     };
-    const { mienne } = lues;
+    const { miennes } = lues;
     const voir = puis(liens.voirSurLaCarte);
-    if (mienne !== null && (rang === null || rang === mienne.rang)) return maScierie(mienne, voir, puis(liens.voirLesConsignes));
-    return lesScieries(lues, rang, acces.offrir, voir);
+    const mienne = rang === null ? miennes[0] : miennes.find((s) => s.rang === rang);
+    const page = element('div', {});
+    const montrerLesAutres = () => page.replaceChildren(...lesScieries(lues, rang, acces.offrir, voir, montrer));
+    if (mienne === undefined) montrerLesAutres();
+    else montrer(mienne);
+    return [page];
+
+    // D-0329 P5 : le joueur passe d'une de ses scieries à l'autre, et peut en acheter une de plus.
+    function montrer(choisie: MaScierie): void {
+      const choix = miennes.map((s) => {
+        const b = bouton(nomDeLaScierie(s.rang), () => montrer(s));
+        b.setAttribute('aria-pressed', String(s === choisie));
+        return b;
+      });
+      page.replaceChildren(
+        element('nav', { class: 'mes-scieries', 'aria-label': 'Mes scieries' }, ...(miennes.length > 1 ? choix : []), bouton('Toutes les scieries du bassin', montrerLesAutres)),
+        ...maScierie(choisie, voir, puis(liens.voirLesConsignes)));
+    }
   });
 }
 
@@ -51,15 +67,15 @@ function bouton(texte: string, action: () => void): HTMLElement {
 
 // ---------------------------------------------------------------- acheter
 
-function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | null, offrir: AccesAuxScieries['offrir'], voir: (rang: number) => void): HTMLElement[] {
+function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: number | null, offrir: AccesAuxScieries['offrir'], voir: (rang: number) => void, montrerLaMienne: (scierie: MaScierie) => void): HTMLElement[] {
   const fiche = element('section', { class: 'scieries-fiche', 'aria-live': 'polite' });
   const boutons = scieries.map((s) => {
     const choisir = element('button', { class: 'scieries-choix', type: 'button' },
-      element('strong', {}, nomDeLaScierie(s.rang)), element('span', {}, nomDeLaLigne(s.ligne)), element('span', {}, etatDeLaScierie(s)));
+      element('strong', {}, nomDeLaScierie(s.rang)), element('span', {}, nomDeLaLigne(s.ligne)), element('span', {}, miennes.some((m) => m.rang === s.rang) ? 'À vous' : etatDeLaScierie(s)));
     choisir.addEventListener('click', () => montrer(s.rang));
     return choisir;
   });
-  montrer(rang ?? 0);
+  montrer(rang ?? scieries.find((s) => s.aVendre !== null)?.rang ?? 0);
   return [element('div', { class: 'scieries' }, element('nav', { class: 'scieries-liste', 'aria-label': 'Scieries du bassin' }, ...boutons), fiche)];
 
   function montrer(choisie: number): void {
@@ -75,8 +91,9 @@ function lesScieries({ scieries, demandeEnAttente }: Scieries, rang: number | nu
 
   function pourLAcheter(scierie: ScierieDuBassin): HTMLElement[] {
     if (scierie.fermee) return [aide('Cette scierie a fermé. Elle n’achète plus de bois et n’est plus à vendre.')];
-    if (demandeEnAttente) return [aide(EN_ATTENTE)];
-    return scierie.aVendre === null ? [aide('Vous avez déjà une scierie. Une seule à la fois pour l’instant.')] : [offre(scierie, scierie.aVendre)];
+    const mienne = miennes.find((s) => s.rang === scierie.rang);
+    if (mienne !== undefined) return [element('p', {}, 'Cette scierie est à vous. ', bouton('L’ouvrir', () => montrerLaMienne(mienne)))];
+    return demandeEnAttente ? [aide(EN_ATTENTE)] : [offre(scierie, scierie.aVendre!)];
   }
 
   function offre({ rang: scierie, encheres }: ScierieDuBassin, aVendre: NonNullable<ScierieDuBassin['aVendre']>): HTMLElement {

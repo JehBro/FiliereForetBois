@@ -12,7 +12,7 @@ import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, lireValeur, type Parametres } from '../parametres';
 import type { EtatDesEmprunts } from './emprunts';
-import { estSonAnniversaire, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scierieDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDuParc, type LigneInstallee, type MargesDUneAnnee } from './exploitants';
+import { estSonAnniversaire, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDuParc, type LigneInstallee, type MargesDUneAnnee } from './exploitants';
 import type { Monde, Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import type { EtatDesScieries } from './sciage';
@@ -84,10 +84,10 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
   function jugerLesScieries(etat: EtatDuParc, contexte: ContexteDePas): EtatDuParc {
     const { jourDeJeu: jour, lire } = contexte;
     if (jour < JOURS_PAR_AN) return etat;
-    const duJoueur = scierieDuJoueur(lire, monde())?.id;
+    const duJoueur = scieriesDuJoueur(lire, monde());
     const enVente = new Set(etat.encheres.map((e) => e.scierie));
     let suivant = etat;
-    for (const scierie of scieriesOuvertes(lire, monde()).filter((s) => estSonAnniversaire(lire, s, jour) && s.id !== duJoueur && !enVente.has(s.id))) {
+    for (const scierie of scieriesOuvertes(lire, monde()).filter((s) => estSonAnniversaire(lire, s, jour) && !duJoueur.includes(s) && !enVente.has(s.id))) {
       suivant = deciderDeLaLigne(suivant, scierie, contexte);
       if (suivant.fermees.some((f) => f.scierie === scierie.id)) continue;
       if (departSansRepreneur(scierie.ligne, uniformePour(contexte, `depart:${scierie.id}`), chances)) suivant = ouvrirUneEnchere(suivant, scierie, 'depart_sans_repreneur', contexte);
@@ -98,20 +98,20 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
   // ---------------------------------------------------------------- clôture des enchères
 
   // La scierie change de main avec le bois de son parc (D-0315 P3).
-  const cederLeParc = (de: string, vers: string, contexte: ContexteDePas) => contexte.ordonner('stocks', { type: 'ceder_le_parc', de, vers });
+  const cederLeParc = ({ rang }: Scierie, vers: string, contexte: ContexteDePas) => contexte.ordonner('stocks', { type: 'ceder_le_parc', scierie: rang, vers });
 
   // La banque se paie sur le prix ; son ancien exploitant la fait tourner pour l'acheteur d'occasion.
   function vendreLaScierieSaisie(scierie: Scierie, contexte: ContexteDePas): void {
     const { joueur } = monde();
     const { prix } = encheresDUneScierieSaisie([], valeurs.comptable(scierie, contexte.jourDeJeu, contexte.lire), decoteOccasion, 0);
-    cederLeParc(joueur, scierie.id, contexte);
-    contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'ceder' });
+    cederLeParc(scierie, scierie.id, contexte);
+    contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'ceder', scierie: scierie.id });
     annoncer(contexte, { unite: null, scierie: scierie.rang, nom: 'scierie_saisie_vendue', montant: prix });
     payer(contexte, { de: EXTERIEUR, vers: joueur, montant: prix, motif: { poste: 'vente_de_scierie' } });
     contexte.ordonner('emprunts', { type: 'encaisser', montant: prix });
   }
 
-  // Le joueur a pu dépenser son argent, ou acheter une autre scierie, depuis son offre.
+  // Le joueur a pu dépenser son argent depuis son offre.
   function offreTenable({ offreDuJoueur: offre }: EnchereDeScierie, scierie: Scierie, contexte: ContexteDePas): Omit<CommandeDeScierie, 'type'> | null {
     if (offre === null) return null;
     const demande = { ...offre, scierie: scierie.rang };
@@ -131,7 +131,7 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     const issue = issueDesEncheresApresDepart(offre === null ? 0 : 1);
     if (offre === null || issue === 'fermeture') return fermer(suivant, scierie, contexte);
     contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'acheter', achat: offre });
-    cederLeParc(scierie.id, monde().joueur, contexte);
+    cederLeParc(scierie, monde().joueur, contexte);
     return suivant;
   }
 

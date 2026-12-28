@@ -1,4 +1,4 @@
-// Les scieries du bassin et celle du joueur (V4, D-0271, U-0099) : textes et nombres, sans
+// Les scieries du bassin et celles du joueur (V4, D-0271, U-0099) : textes et nombres, sans
 // dessin. Tout est calculé par le serveur.
 
 import type { Goulot, MaScierie as MaScierieDuNoyau, ScierieDuBassin as ScierieDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
@@ -11,7 +11,8 @@ export type MaScierie = MaScierieDuNoyau<DateDeJeu>;
 
 export interface Scieries {
   scieries: ScierieDuBassin[];
-  mienne: MaScierie | null;
+  // Dans l'ordre d'achat.
+  miennes: MaScierie[];
   demandeEnAttente: boolean;
 }
 
@@ -86,7 +87,7 @@ export function phraseDuPretPourLaScierie({ pretMaximumCentimes }: AVendre): str
   return `La banque prête jusqu’à ${montantExact(pretMaximumCentimes)} : la scierie achetée sert de garantie. Sans remboursement, elle peut la saisir.`;
 }
 
-export const CE_QUI_VIENT_AVEC = 'Le vendeur part avec son bois et ses contrats : le parc est vide le premier jour. Gardez de quoi acheter du bois et payer les chantiers avant vos premières ventes.';
+export const CE_QUI_VIENT_AVEC = 'Le vendeur part avec son bois : le parc est vide le premier jour. Les contrats d’approvisionnement de la scierie, eux, passent à votre nom. Gardez de quoi acheter du bois et payer les chantiers avant vos premières ventes.';
 
 // ---------------------------------------------------------------- la scierie du joueur
 
@@ -198,6 +199,7 @@ export function phraseDuBoisDuDehors({ achats: { lignes, horsDuBassin: { acheteM
 
 export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt, de salaires et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';
 
+// Ses scieries ont la même caisse : ce qu'il doit est compté pour toutes.
 export function phraseDuBoisAPayer({ achats: { boisAPayerCentimes: du } }: MaScierie): string {
   return du === 0 ? 'Vous ne devez rien à vos vendeurs de bois.' : `Vous devez encore ${montantExact(du)} à vos vendeurs de bois. Ces paiements partent à leur date.`;
 }

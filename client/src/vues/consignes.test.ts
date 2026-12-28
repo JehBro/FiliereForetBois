@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consignesParDefaut, lireConsigne } from '../../../noyau/src/supply/consignes';
-import { brouillonDe, champAffiche, consigneSaisie, consignesDuMetier, estModifiee, memeConsigne, phraseDuPlafond, protectionsEnPlace } from './consignes';
+import { brouillonDe, champAffiche, consigneSaisie, consignesDuMetier, estModifiee, memeConsigne, ongletsDesConsignes, phraseDuPlafond, protectionsEnPlace } from './consignes';
 
 const PAR_DEFAUT = consignesParDefaut({ version: 'essai', valeurs: { stock_hiver_defaut_semaines: 4, mois_debut_stock_hiver: 11 } });
 const BOIS = { essences: ['epicea'], classesDeDiametre: ['30', '70'] };
@@ -32,6 +32,12 @@ describe('écran des consignes (V6)', () => {
     expect(protectionsEnPlace(PAR_DEFAUT, PAR_DEFAUT)).toHaveLength(3);
     expect(protectionsEnPlace([{ ...c1, active: false, parametres: {} }], PAR_DEFAUT)).toEqual([]);
     expect(phraseDuPlafond(0.02)).toContain('2 %');
+  });
+
+  it('avec deux scieries, un onglet pour chacune ; avec une seule, un onglet « Scieur »', () => {
+    const joueur = (rangs: number[]) => ongletsDesConsignes({ metiers: ['exploitant', 'scieur'], consignes: PAR_DEFAUT, scieries: rangs.map((rang) => ({ rang, consignes: PAR_DEFAUT })) });
+    expect(joueur([4]).map((o) => o.scierie)).toEqual([null, 4]);
+    expect(joueur([4, 1]).map((o) => [o.nom, o.scierie]).slice(1)).toEqual([['Scierie 5', 4], ['Scierie 2', 1]]);
   });
 
   it('range les consignes par métier et nomme les choix en français', () => {

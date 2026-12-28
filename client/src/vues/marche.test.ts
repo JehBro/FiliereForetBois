@@ -7,12 +7,12 @@ import { MESSAGES_DE_REFUS } from './premier-lancement';
 const jour = (mois: number, jourDuMois = 1, annee = 2) => ({ annee, mois, jourDuMois });
 const COUPE: Coupe = {
   lot: 1, unite: 11, essencePrincipale: 'douglas', volumeM3: 200, bois: [{ essence: 'douglas', aScierM3: 150, industrieM3: 50 }], foretPublique: false, mortsLe: null,
-  exploitationM3Centimes: 2_000, transportM3Centimes: 900, distanceKm: 12.4, valeurAuCoursCentimes: 1_234_500, seanceLe: null, prixDemandeCentimes: 1_300_000, offreCentimes: null, negociation: null, empechement: null,
+  exploitationM3Centimes: 2_000, versMesScieries: [{ scierie: 0, distanceKm: 12.4, transportM3Centimes: 900, empechement: null }], valeurAuCoursCentimes: 1_234_500, seanceLe: null, prixDemandeCentimes: 1_300_000, offreCentimes: null, negociation: null, empechement: null,
 };
 const enSeance = { ...COUPE, lot: 2, prixDemandeCentimes: null, seanceLe: jour(3, 5), essencePrincipale: 'hetre', volumeM3: 80 };
 const TOUTES: FiltreDeCoupes = { canal: null, essence: null, pourMaScierie: false, mesOffres: false };
 const marche = (change: Partial<Marche>): Marche => ({
-  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, derniereSeance: null, lotsEnAttente: [], ...change,
+  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, contrats: [], contratsPossibles: [], reglesDesContrats: { dureesAnnees: [1, 2, 3], penaliteEnPart: 0.1, revisionEnMois: 6 }, derniereSeance: null, lotsEnAttente: [], contratEnAttente: false, ...change,
 });
 const brut = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 
@@ -56,7 +56,7 @@ describe('les coupes à vendre', () => {
 
   it('la ligne et le détail portent volume, prix et frais à venir', () => {
     expect(ligneDeLaCoupe(COUPE).map(brut)).toEqual(['Douglas', 'Gré à gré', '', '200 m³', '12 000 €', '12 km']);
-    expect(ligneDeLaCoupe({ ...COUPE, distanceKm: null })).toHaveLength(5);
+    expect(ligneDeLaCoupe({ ...COUPE, versMesScieries: [] })).toHaveLength(5);
     const detail = Object.fromEntries(detailDeLaCoupe(COUPE).map(([nom, valeur]) => [nom, brut(valeur)]));
     expect(detail['Prix demandé']).toBe('13 000 €, soit 65 € par m³');
     expect(detail['Coupe et débardage']).toBe('environ 4 000 €, soit 20 € par m³');

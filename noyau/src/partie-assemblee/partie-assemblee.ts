@@ -14,7 +14,10 @@ import { creerContrats, creerEconomie } from './argent-de-la-partie';
 import { creerReglementation } from './autorisations';
 import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
-import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
+import { creerCartesDuJoueur, creerReglesDesCartes, type CommandeDeCarte } from './cartes-du-joueur';
+import type { Notion } from '../encyclopedie/encyclopedie';
+import { creerContratsDAppro, creerVerificationDesContrats, type CommandeDeContrat } from './contrats-d-appro';
+import { consignesDeLaScierie, consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
 import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScierie } from './scierie-du-joueur';
@@ -66,7 +69,7 @@ export interface BilanArgent {
   fluxExterieurs: Centimes;
 }
 
-export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Parametres) {
+export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Parametres, notions: () => Notion[] = () => []) {
   let construit: Monde | undefined;
   const monde = (): Monde => {
     if (construit === undefined) {
@@ -82,6 +85,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   const refusDeCamion = creerVerificationDesCamions(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const { refus: refusDeDepot } = creerVerificationDuDepot(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const coupes = creerVerificationDesCoupes(monde, parametres);
+  const cartes = creerReglesDesCartes(notions, parametres, (lire) => disponibleDuJoueur(lire, monde()));
+  const refusDeContrat = creerVerificationDesContrats(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
@@ -96,6 +101,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerVoyagesReserves(monde, parametres),
     creerForets(monde, parametres),
     creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
+    creerContratsDAppro(monde, parametres),
+    creerCartesDuJoueur(monde, parametres, cartes),
     creerBots(monde, parametres),
     reglementation,
     creerMarche(monde, parametres),
@@ -117,6 +124,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     modules: () => modules,
     boisDuBassin: (): BoisDuBassin => ({ essences: Object.keys(monde().essences), classesDeDiametre: monde().classesDeDiametre }),
     consignes: (etat: EtatPartie): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, JOUEUR, parametres),
+    consignesDeLaScierie: (etat: EtatPartie, rang: number): Consigne[] => consignesDeLaScierie(etat.modules.consignes as EtatDesConsignes, JOUEUR, { rang }, parametres),
     // D-0299 P5 : ce que vaut aujourd'hui le délai « automatique » de C1, essence par essence.
     delaisDeVente: (etat: EtatPartie): Record<string, number> => {
       const lois = degradationDuMonde(monde(), parametres);
@@ -131,6 +139,9 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
     refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, etat.jourCourant, lecteur(etat)),
     refusDeVoyage: (etat: EtatPartie, commande: CommandeDeVoyage) => creerReglesDeVoyage(monde, parametres).refus(commande, etat.jourCourant, lecteur(etat)),
+    refusDeCarte: (etat: EtatPartie, commande: CommandeDeCarte) => cartes.refus(commande, lecteur(etat)),
+    vueDesCartes: (etat: EtatPartie) => cartes.vue(lecteur(etat)),
+    refusDeContrat: (etat: EtatPartie, commande: CommandeDeContrat) => refusDeContrat(commande, etat.jourCourant, lecteur(etat)),
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, lecteur(etat)),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),

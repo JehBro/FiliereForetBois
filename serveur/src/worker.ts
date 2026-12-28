@@ -5,7 +5,8 @@
 // Le navigateur n'envoie que des commandes et ne reçoit que sa vue (D-0051, D-0134 R1).
 
 import * as comptes from './comptes/comptes';
-import { MS_PAR_JOUR, parametresComptes, parametresDuJeu, type Env } from './configuration';
+import { lirePassage } from '../../noyau/src/economie/boutique';
+import { MS_PAR_JOUR, parametresComptes, parametresDuJeu, reglagesDeLaBoutique, type Env } from './configuration';
 import { expediteurBrevo } from './courriel/courriel';
 import type { SorteDeDifficulte } from './journal/journal-technique';
 import { Comptes, type Session } from './objets/comptes-objet';
@@ -151,6 +152,19 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     const vue = await partie.marche(compte);
     return vue === null ? departAChoisir() : json(vue);
   }
+  // V13 (D-0274 point 3).
+  if (methode === 'GET' && chemin === '/api/cartes') {
+    const vue = await partie.cartes(compte);
+    return vue === null ? departAChoisir() : json(vue);
+  }
+  // D-0312.
+  if (methode === 'GET' && chemin === '/api/boutique') return json(reglagesDeLaBoutique(env));
+  if (methode === 'POST' && chemin === '/api/boutique/passage') {
+    const passage = lirePassage(await requete.json());
+    if (passage === null) return json({ erreur: 'passage_inconnu' }, 400);
+    await objetDesComptes(env).compterUnPassageEnBoutique(passage);
+    return json({ compte: true }, 202);
+  }
   // V9, V8 et V10 (D-0268 à D-0270).
   if (methode === 'GET' && chemin === '/api/avant-de-partir') {
     const vue = await partie.avantDePartir();
@@ -277,6 +291,7 @@ async function routerAdministrateur(requete: Request, env: Env, chemin: string, 
     await objet.marquerTraite(auteur, (await corps<{ id: string }>(requete)).id);
     return json({ traite: true });
   }
+  if (methode === 'GET' && chemin === '/api/admin/boutique') return json(await objet.parcoursEnBoutique(auteur));
   if (methode === 'GET' && chemin === '/api/admin/difficultes') return json(await objet.difficultes(auteur));
   if (methode === 'GET' && chemin === '/api/admin/journal') return json(await objet.journalAdministrateur(auteur));
   if (methode === 'GET' && chemin === '/api/admin/compte') return json(await objet.fiche(auteur, url.searchParams.get('id') ?? ''));

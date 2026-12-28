@@ -4,7 +4,7 @@ import type { BoisExpose } from '../../../noyau/src/partie-assemblee/vue-de-l-ab
 import type { CodeConsigne } from '../../../noyau/src/supply/consignes';
 import { dateEnClair } from './bassin';
 import { consignesDuMetier, protectionsEnPlace, TEXTES, type ConsignesDuJoueur } from './consignes';
-import { nomDeLaParcelle } from './evenements';
+import { nomDeLaParcelle, nomDeLaScierie } from './evenements';
 import { nomDeLEssence } from './fiche-de-parcelle';
 import { phraseDuRetard, type Finances } from './finances';
 import { montantExact } from './montants';
@@ -14,8 +14,8 @@ export interface AvantDePartir {
   vitesses: VitessesDuTemps;
   bois: BoisExpose[];
   parcellesAvecDuBoisAuSol: number[];
-  // Jours de travail que couvre le parc de sa scierie ; null sans scierie.
-  joursDeSciage: number | null;
+  // Jours de travail que couvre le parc de chacune de ses scieries.
+  scieries: { rang: number; joursDeSciage: number }[];
 }
 
 export interface Risque {
@@ -29,8 +29,8 @@ const JOURS_A_VENIR = 60; // ce que le serveur annonce des paiements (D-0270)
 const volume = (m3: number) => `${m3.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} m³`;
 const jours = (nombre: number) => `${nombre} jour${nombre > 1 ? 's' : ''}`;
 
-export function risquesDeLAbsence({ bois, parcellesAvecDuBoisAuSol, joursDeSciage }: AvantDePartir, finances: Finances): Risque[] {
-  return [...paiements(finances), ...parcellesAvecDuBoisAuSol.map(boisAuSol), ...bois.map(boisQuiAttend), ...rupture(joursDeSciage)];
+export function risquesDeLAbsence({ bois, parcellesAvecDuBoisAuSol, scieries }: AvantDePartir, finances: Finances): Risque[] {
+  return [...paiements(finances), ...parcellesAvecDuBoisAuSol.map(boisAuSol), ...bois.map(boisQuiAttend), ...scieries.map((s) => rupture(s, scieries.length === 1))];
 }
 
 function paiements({ aVenir, disponibleCentimes, emprunts }: Finances): Risque[] {
@@ -59,10 +59,9 @@ function boisQuiAttend({ essence, lieu, volumeM3, declasseM3, surPisteM3, joursA
   return { titre: `${nomDeLEssence(essence)} ${ou}`, texte: `${volume(volumeM3)} attendent.${delai}${deja}${piste}${lieu === 'bord_de_route' ? ' Un vol est rare, mais possible.' : ''}`, consigne: lieu === 'bord_de_route' ? 'C4' : null };
 }
 
-function rupture(joursDeSciage: number | null): Risque[] {
-  if (joursDeSciage === null) return [];
+function rupture({ rang, joursDeSciage }: AvantDePartir['scieries'][number], seule: boolean): Risque {
   const texte = joursDeSciage === 0 ? 'Le parc n’a pas de quoi tenir une journée de travail.' : `Le parc contient de quoi scier pendant ${jours(joursDeSciage)} de travail.`;
-  return [{ titre: 'Bois de votre scierie', texte: `${texte} Ensuite, la scierie s’arrête si rien n’arrive.`, consigne: 'C2' }];
+  return { titre: seule ? 'Bois de votre scierie' : `Bois de votre ${nomDeLaScierie(rang).toLowerCase()}`, texte: `${texte} Ensuite, la scierie s’arrête si rien n’arrive.`, consigne: 'C2' };
 }
 
 // Seulement celles que ses métiers lui donnent à régler ; sans actif, ce qui le protège déjà.

@@ -28,6 +28,9 @@ import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirAvantDePartir, type AccesAuDepart } from './avant-de-partir';
+import iconeBoutique from 'lucide-static/icons/shopping-bag.svg';
+import { ouvrirLaBoutique, type AccesALaBoutique } from './boutique';
+import type { AccesAuxCartes } from './cartes';
 import { ouvrirLeCompte, type AccesAuCompte } from './compte';
 import { ouvrirLesConsignes, type AccesAuxConsignes } from './consignes';
 import { ouvrirLEncyclopedie } from './encyclopedie';
@@ -77,10 +80,9 @@ export interface Situation {
   objectifsAtteints: string[];
   // Un monde d'essai d'administrateur (D-0139).
   essai: boolean;
-  // Rang de la scierie du joueur.
-  scierie: number | null;
-  // Le parc de sa scierie est plein.
-  parcSature: boolean;
+  // Rangs des scieries du joueur, et de celles dont le parc est plein.
+  scieries: number[];
+  parcsSatures: number[];
   retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
 }
 
@@ -128,11 +130,13 @@ export function afficherCarte(
   depart: AccesAuDepart,
   compte: AccesAuCompte,
   encyclopedie: Encyclopedie,
+  cartes: AccesAuxCartes,
+  boutique: AccesALaBoutique,
 ): CarteOuverte {
   let selection = new Set<number>();
   // Le joueur cherche où construire son dépôt : la carte ne sert plus qu'à cela.
   let placement: { emplacements: Lieu[]; choisi: (site: number | null) => void; survole: number | null } | null = null;
-  let scierieSaturee: number | null = null;
+  let scieriesSaturees: number[] = [];
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
   const ongletOuvert = { rang: 0 };
 
@@ -247,7 +251,7 @@ export function afficherCarte(
     void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA);
   }
 
-  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, scierie, parcSature, objectifsAtteints, retardDePret }: Situation): void {
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, scieries: mesScieries, parcsSatures, objectifsAtteints, retardDePret }: Situation): void {
     bassin.miennes = new Set(miennes);
     date.textContent = jour;
     const reserve = tresorerieCentimes - disponibleCentimes;
@@ -256,10 +260,10 @@ export function afficherCarte(
     // D-0253 P3 : l'urgent s'affiche au bandeau.
     alerte.hidden = retardDePret === null;
     if (retardDePret !== null) alerte.replaceChildren(niveauDAlerte('urgent'), element('span', {}, phraseDuRetard(retardDePret)));
-    mesActifs.replaceChildren(listeDeMesActifs(scierie));
+    mesActifs.replaceChildren(listeDeMesActifs(mesScieries));
     // D-0254 P3 bis : l'état d'un objet qui demande une action se voit sur la carte.
-    scierieSaturee = parcSature ? scierie : null;
-    reperes.forEach(({ bouton }, rang) => bouton.classList.toggle('a-decider', rang === scierieSaturee));
+    scieriesSaturees = parcsSatures;
+    reperes.forEach(({ bouton }, rang) => bouton.classList.toggle('a-decider', scieriesSaturees.includes(rang)));
     placerLesReperes();
     atteindre(objectifsAtteints);
   }
@@ -321,7 +325,8 @@ export function afficherCarte(
       acces(iconeFinances, 'Finances', () => versLesFinances()),
       acces(iconeJournal, 'Journal', () => versLeJournal()),
       // Sans fiche publiée, il n'y a rien à ouvrir.
-      ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie))]),
+      ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie, cartes))]),
+      acces(iconeBoutique, 'Boutique', () => void ouvrirLaBoutique(boutique)),
       acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte, { rejouerLeTutoriel, revoirLesTutoriels: () => { revoirLesTutoriels(); expliquerLaCarte(); } })),
       rouvrirLesObjectifs);
   }
@@ -338,15 +343,15 @@ export function afficherCarte(
   }
 
   // D-0264 point 6 : un clic dans la liste centre la carte.
-  function listeDeMesActifs(scierie: number | null): HTMLElement {
-    if (bassin.miennes.size === 0 && scierie === null) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
+  function listeDeMesActifs(mesScieries: number[]): HTMLElement {
+    if (bassin.miennes.size === 0 && mesScieries.length === 0) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
     const actif = (nom: string, aller: () => void) => {
       const bouton = element('button', { type: 'button' }, nom);
       bouton.addEventListener('click', aller);
       return element('li', {}, bouton);
     };
-    const usine = scierie === null ? [] : [actif(nomDeLaScierie(scierie), () => allerALaScierie(scierie))];
-    return element('ul', { class: 'carte-actifs' }, ...usine, ...[...bassin.miennes].map((unite) => actif(bassin.infoBulle(unite)[0], () => allerA(unite))));
+    const usines = mesScieries.map((rang) => actif(nomDeLaScierie(rang), () => allerALaScierie(rang)));
+    return element('ul', { class: 'carte-actifs' }, ...usines, ...[...bassin.miennes].map((unite) => actif(bassin.infoBulle(unite)[0], () => allerA(unite))));
   }
 
   function allerA(unite: number): void {
@@ -448,7 +453,7 @@ export function afficherCarte(
     for (const { px, py, nombre, repere } of places) {
       const { bouton, nom, scierie } = repere;
       nom.textContent = nombre === 1 ? scierie.nom : `${nombre} scieries`;
-      const sature = reperes.indexOf(repere) === scierieSaturee ? ', parc plein : elle ne reçoit plus de bois' : '';
+      const sature = scieriesSaturees.includes(reperes.indexOf(repere)) ? ', parc plein : elle ne reçoit plus de bois' : '';
       bouton.title = nombre === 1 ? `${scierie.nom}, taille ${scierie.detail}${sature}` : 'Zoomer pour les séparer';
       bouton.style.transform = `translate(${Math.round(px)}px, ${Math.round(py)}px)`;
     }

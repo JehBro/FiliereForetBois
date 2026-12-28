@@ -2,7 +2,6 @@
 // au prix du premier jour. Q-0334 réexamine ces règles : elles tiennent toutes à des paramètres.
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
-import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterieure, volumeAchetableALExterieur } from '../marche/exterieur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
@@ -30,14 +29,14 @@ export interface LotDuDehors {
 export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const prixSurPied = lireTable(p, 'prix_reference_sur_pied');
   const partMax = lireNombre(p, 'part_max_appro_exterieur');
-  const { prixExterieur } = creerDebouchesExterieurs(p);
   const distanceKm = lireNombre(p, 'distance_exterieur_km');
   const distanceDeLaGrandeLigneKm = lireNombre(p, 'distance_grande_ligne_exterieure_km');
   const transportM3 = (essence: string, km: number): Centimes => Math.round(coutDuTrajet(monde(), km * METRES_PAR_KM) / monde().essences[essence].chargeCamionM3);
 
+  // Ce que vaut dehors le bois qu'une scierie fait venir. Le prix du chêne au port (D-0336 P2) ne vaut que pour l'export.
   function prixDe(essence: string, qualite: ClasseQualite): Centimes {
     const { scie, groupe } = monde().essences[essence];
-    return prixExterieur(Math.round(monde().recolte.prixDeReferenceDeLaClasse(depuisEuros(prixSurPied[scie!.prixSurPied]), qualite, groupe)), scie!.prixSurPied);
+    return Math.round(monde().recolte.prixDeReferenceDeLaClasse(depuisEuros(prixSurPied[scie!.prixSurPied]), qualite, groupe));
   }
 
   // Abattre et débarder coûte dehors ce que cela coûte en moyenne ici.
@@ -81,6 +80,8 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
       return limite < montant ? null : { volumeM3, montant: Math.round(montant), bois };
     },
 
+    travauxMoyensM3: travauxM3,
+
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 
     resteAchetableM3: (consommationJourM3: number, dejaAcheteM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, dejaAcheteM3, partMax),
@@ -98,7 +99,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
           total += versM3(volume) * Math.max(0, prixIndustrieM3 - exploitationM3);
           continue;
         }
-        const prixMoyen = prixExterieur(appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(qualiteDuComposant(composant, monde()))), scie!.prixSurPied);
+        const prixMoyen = appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(qualiteDuComposant(composant, monde())));
         const prixM3 = rachatParLaGrandeLigneExterieure(lot, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
         if (prixM3 === null) return null;
         total += versM3(volume) * Math.max(0, prixM3);

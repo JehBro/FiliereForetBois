@@ -12,7 +12,8 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import type { Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
 import type { LireModule } from './commandes-de-foret';
-import { scierieDuJoueur } from './exploitants';
+import type { ChoisirUnePreneuse } from './bois-faconne';
+import { scieriesDuJoueur } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, parcelleDuDepot } from './depot-du-joueur';
@@ -54,7 +55,7 @@ export interface BoisAuBordDeLaRoute {
 }
 
 export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
-  const reserveALaScierie = (lieu: LieuDeVente, lire: LireModule) => lieu === 'bord_de_route' && scierieDuJoueur(lire, monde()) !== null;
+  const reserveALaScierie = (lieu: LieuDeVente, lire: LireModule) => lieu === 'bord_de_route' && scieriesDuJoueur(lire, monde()).length > 0;
   const lotsAVendre = (lieu: LieuDeVente, lire: LireModule): LotDeBois[] =>
     (reserveALaScierie(lieu, lire) ? [] : lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === monde().joueur && l.emplacement.type === lieu));
 
@@ -108,7 +109,7 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
       return [...lots.values()].sort((a, b) => b.volumeM3 - a.volumeM3);
     },
 
-    vendre({ essence, qualite, acheteurs, lieu }: CommandeDeVente, choisirUneScierie: (lot: LotDeBois, prix: Centimes) => { id: string } | null, contexte: ContexteDePas): void {
+    vendre({ essence, qualite, acheteurs, lieu }: CommandeDeVente, choisirUnePreneuse: ChoisirUnePreneuse, contexte: ContexteDePas): void {
       const { joueur } = monde();
       const lots = lotsAVendre(lieu, contexte.lire).filter((l) => l.essence === essence && l.qualite === qualite);
       if (acheteurs === 'industrie') {
@@ -123,10 +124,10 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
       const vendus: LotDeBois[] = [];
       for (const lot of lots) {
         const prix = prixDuJour(lot, contexte.lire);
-        const scierie = choisirUneScierie(lot, prix);
-        if (scierie === null) continue;
-        contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: scierie.id, coutM3: Math.round(prix / versM3(lot.volume)) });
-        payer(contexte, { de: scierie.id, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
+        const preneuse = choisirUnePreneuse(lot, prix);
+        if (preneuse === null) continue;
+        contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: preneuse.acheteur, pour: preneuse.pour, coutM3: Math.round(prix / versM3(lot.volume)) });
+        payer(contexte, { de: preneuse.acheteur, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
         recette += prix;
         vendus.push(lot);
       }

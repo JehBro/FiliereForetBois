@@ -582,7 +582,7 @@ export interface ParametresDepart {
   volumeInterieurM3: number; // 67,3
   tauxRemplissageConteneur: number; // 0,6
   longueurMaxBillonM: number; // 11,9
-  coutEmpotage: Centimes; // par conteneur
+  coutEmpotage: Centimes; // par conteneur, `cout_empotage` 150 € (D-0336 P5)
   coutConteneurVide: Centimes; // par conteneur parti vide
   stockMaxNegociantDeparts: number; // 2 départs pleins (D-0221, non sourcé)
 }
@@ -989,8 +989,15 @@ export interface ModuleDebouchesExterieurs {
   capaciteAcheteurIndustrie(volumeNonSciableDeReferenceM3: number, marge: number): number;
   /** P1 : demande d'énergie × 1,3 d'octobre à mars, × 0,7 d'avril à septembre. */
   facteurSaisonEnergie(mois: number): number;
-  /** P2 : prix extérieur = prix de référence, sauf chêne × `prime_export_chene` (1,25). */
-  prixExterieur(prixDeReference: Centimes, essence: string): Centimes;
+  /**
+   * D-0290 P2 remplacé par D-0336 P2 (`prime_export_chene` retiré) : en attendant la série du scénario du dehors, le chêne de qualité C et D
+   * exporté vaut `prix_export_chene_cd` (133 €/m³ au port) ; les autres essences gardent le prix de référence.
+   */
+  prixExterieur(prixDeReference: Centimes, essence: string, qualite: 'A' | 'B' | 'C' | 'D', prixExportCheneCD: Centimes): Centimes;
+  /** D-0336 P3 : un négociant qui exporte n'achète pas le chêne A et B des forêts publiques ; il achète tout le reste. */
+  negociantPeutAcheter(essence: string, qualite: 'A' | 'B' | 'C' | 'D', vendeur: 'publique' | 'prive' | 'joueur'): boolean;
+  /** D-0336 P1 : part des lots vendus bord de route (`part_vente_faconnee`) : forêts publiques 0,47 ; les privés vendent sur pied (0). */
+  partVenteFaconnee(proprietaire: 'publique' | 'prive', table: { publique: number }): number;
   /** P2 : le négociant achète quand le prix local tombe sous le prix extérieur moins le transport. */
   negociantAchete(prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean;
 }

@@ -332,8 +332,13 @@ export interface ModuleAleas {
   dangerDeFeuExtreme(poidsDuMois: number, effetAnnee: number, ecartTypeEffetAnnee: number, seuilDanger: number): boolean;
   /** D-0334 P1 : un feu démarre sur `part_parcelle_feu_naissant` de la parcelle de départ. Rend la surface brûlée au départ, en ha. */
   surfaceDuFeuNaissant(surfaceDeLaParcelleHa: number, partFeuNaissant: number): number;
-  /** D-0334 P1 : une attaque au départ éteint le feu avant les voisines si tirage < `chance_extinction_au_depart`. */
-  eteintAuDepart(tirage: number, chanceExtinction: number): boolean;
+  /**
+   * D-0334 P1, D-0335 P2 : une attaque au départ éteint le feu avant les voisines si tirage < `chance_extinction_au_depart` (0,99) ;
+   * les jours de danger extrême, `chance_extinction_danger_extreme` (0,95) la remplace.
+   */
+  eteintAuDepart(tirage: number, chanceExtinction: number, chanceExtinctionDangerExtreme: number, dangerExtreme: boolean): boolean;
+  /** D-0335 P5 : un feu éteint au départ brûle `part_parcelle_feu_naissant` de la parcelle ; non éteint, il la brûle toute. Rend des ha. */
+  surfaceBruleeDansLaParcelleDeDepart(surfaceDeLaParcelleHa: number, partFeuNaissant: number, eteintAuDepart: boolean): number;
   /** D-0334 P5 : à la création du bassin, massif équipé DFCI selon `massifs_equipes_dfci_depart` (pin maritime de Nouvelle-Aquitaine). */
   massifEquipeDFCIAuDepart(region: string, essenceDuMassif: string, table: Record<string, string[]>): boolean;
 }

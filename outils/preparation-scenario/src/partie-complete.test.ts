@@ -103,7 +103,8 @@ it('sur quatre ans, un industriel ne reçoit jamais de grumes et le bois reste c
   const region = assemblerLaPartie(() => bassinDEssai(PARAMETRES_DU_JEU, 'auvergne_rhone_alpes', 10_000), P);
   const etat = avancer(region.modules(), region.nouvellePartie(42), [], 4 * UN_AN, P).etat;
   const { lots } = etat.modules.stocks as EtatDesStocks;
-  expect(lots.every((l) => l.proprietaire.startsWith('scierie-'))).toBe(true);
+  // Une forêt publique garde un temps le bois qu'elle vend au bord de la route (D-0336 P1).
+  expect(lots.filter((l) => region.monde().industriels.includes(l.proprietaire))).toEqual([]);
   const b = region.bilanMatiere(etat);
   // Une scierie qui ferme laisse partir le bois qui n’est pas à son parc (D-0316 P3).
   expect(b.stockInitial + b.abattu + b.entre).toBe(b.enStock + b.consomme + b.sorti + b.perdu);

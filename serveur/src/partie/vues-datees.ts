@@ -109,6 +109,7 @@ export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateD
       mortsLe: siConnu(c.mortsLe),
       negociation: c.negociation && { ...c.negociation, jour: dater(c.negociation.jour), relancePossibleLe: siConnu(c.negociation.relancePossibleLe) },
     })),
+    contrats: vue.contrats.map((c) => ({ ...c, finDuTrimestreLe: dater(c.finDuTrimestreLe), finitLe: dater(c.finitLe) })),
     derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },
   };
 }
@@ -125,7 +126,7 @@ export function daterLesFinances(vue: VueDesFinances, dater: Dater): VueDesFinan
       prets: vue.emprunts.prets.map((x) => ({ ...x, signeLe: dater(x.signeLe), prochaineEcheance: { ...x.prochaineEcheance, jour: dater(x.prochaineEcheance.jour) } })),
     },
     patrimoine: vue.patrimoine.map((f) => ({ ...f, acheteeLe: dater(f.acheteeLe) })),
-    scierie: vue.scierie && { ...vue.scierie, acheteeLe: dater(vue.scierie.acheteeLe) },
+    scieries: vue.scieries.map((s) => ({ ...s, acheteeLe: dater(s.acheteeLe) })),
   };
 }
 

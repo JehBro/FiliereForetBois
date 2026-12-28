@@ -6,69 +6,139 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-48 : taille des feux, valeurs proposées et lectures à confirmer
-Où : D-0334 P1 et P5, D-0326 P6 ; paramètres `chance_extinction_au_depart`, `chance_arret_sans_coupure`, `part_parcelle_feu_naissant`.
+### Remontée R-50 : le carnet de commandes n'a pas de commandes
+Où : U-0122, D-0243, D-0244 P3, D-0326 P7 ; paramètres `taux_confirmation`, `penalite_retard`.
 
-Constat. D-0334 est dans la partie complète. Les trois valeurs provisoires du fichier donnent encore des feux trop grands : j'ai mesuré la taille des feux et je propose un autre réglage. Mesure sur 3 000 feux d'essai par ligne, au premier jour d'un bassin de 100 000 ha :
+Constat. Les contrats d'approvisionnement sont construits, pas le carnet de commandes d'une scierie. Le registre dit ce qui arrive à une commande (elle est confirmée sept fois sur dix, un retard coûte 10 %), mais pas d'où elle vient. Il manque :
+1. **À quel rythme les clients commandent.** `frequence_commandes` a été retiré par D-0244 P3.
+2. **La taille d'une commande**, et le produit demandé (essence, qualité, famille de sciages).
+3. **Le délai de livraison.** `delai_commande` a été retiré par la même décision.
+4. **Le prix** : celui du jour, ou un peu mieux pour qui s'engage à livrer à date.
+5. **Un stock de sciages.** Aujourd'hui les planches se vendent le jour où elles sont sciées. Sans stock, livrer en retard ou d'avance n'a pas de sens.
+6. **Ce que fait un retard au-delà de la pénalité.** La réputation (U-0114) n'est pas branchée.
 
-| Extinction au départ | Arrêt sans route ni piste | Part de la parcelle brûlée au départ | Occitanie, moyenne par feu | Nouvelle-Aquitaine, moyenne par feu | Plus grand feu vu en Occitanie |
-|---|---|---|---|---|---|
-| 0,90 | 0,10 | 0,10 (valeurs du fichier) | 61 ha | 21 ha | 8 700 ha |
-| 0,985 | 0,10 | 0,05 | 9,7 ha | 3,6 ha | 8 700 ha |
-| 0,99 | 0,10 | 0,05 | 6,7 ha | 2,7 ha | 8 700 ha |
-| 0,99 | 0,15 | 0,05 | 5,0 ha | 2,2 ha | 6 400 ha |
-| 0,985 | 0,20 | 0,05 | 5,4 ha | 2,5 ha | 5 600 ha |
-| 0,99 | 0,20 | 0,05 (calculé à partir de la ligne précédente) | 3,8 ha | 1,9 ha | 5 600 ha |
+Ce qui est bloqué : le carnet de la scierie du joueur, son onglet au marché, et le choix entre scier pour une commande et scier pour le marché du jour.
 
-1. **Le repère de 4 ha est atteint** en Méditerranée avec 0,99, 0,20 et 0,05. Le code garde les valeurs du fichier, puisque les paramètres se décident au registre.
-2. **Un feu de 20 000 ha n'a pas été vu.** Le plus grand massif d'un bassin fait 25 000 ha en Nouvelle-Aquitaine et 37 000 ha en Occitanie. Un feu ne sort pas de son massif et suit un seul vent. Un feu de cette taille n'est pas interdit par le calcul, mais il brûlerait presque un massif entier : avec les réglages mesurés, je ne l'attends pas.
-3. **Le repère de 14 ha dans le Sud-Ouest en 2022 n'est pas reproduit.** Dans le jeu, une année sèche fait partir plus de feux, pas des feux plus grands. Il faudrait que l'extinction au départ baisse les années de danger extrême.
-4. **Quand la taille moyenne baisse, les feux deviennent plus nombreux**, puisque la surface brûlée par an reste celle du fichier. Presque tous n'abîment alors qu'un vingtième d'une parcelle.
+Options vues :
+- (a) **Carnet simple.** Chaque semaine, la scierie du joueur reçoit quelques propositions, pour une part à fixer de sa production de la semaine, dans les bois qu'elle scie déjà. Délai de quelques semaines, prix du jour plus une petite prime. Il faut trois valeurs (part, délai, prime) et un stock de sciages par famille. Le joueur doit choisir ses bois en fonction de ses commandes.
+- (b) **Carnet complet**, avec des clients nommés, chacun sa mémoire des retards. Plus vivant, mais il faut aussi la réputation et des profils de clients. Peu probable avant fin janvier.
+- (c) **Pas de carnet en janvier.** Les sciages se vendent au jour le jour, comme aujourd'hui, et le contrat d'approvisionnement reste le seul engagement.
+
+Recommandation du développeur : (a). C'est le plus court chemin vers une vraie décision de scieur : que scier cette semaine, et avec quel bois ? Non décidée.
+
+### Remontée R-51 : le négociant, ce qui manque encore après D-0336
+Où : D-0336, D-0290 P3, U-0124.
+
+Constat. Le bois au bord de la route existe maintenant, et le négociant pourrait l'acheter. Trois points l'arrêtent encore :
+1. **Sa trésorerie de départ.** Un bot part avec six mois de charges d'avance. Un négociant n'a ni machine ni salarié dans le fichier : il partirait avec zéro.
+2. **Ses qualités.** Il raisonne en A, B, C, D ; le jeu connaît trois qualités à scier et le rebut. Lecture naturelle, à confirmer : A = première qualité, B = deuxième, C = troisième, D = rebut.
+3. **La distance du port.** Lecture naturelle, à confirmer : `distance_exterieur_km`, comme pour les autres échanges avec l'extérieur.
+
+À savoir : avec le chêne C et D exporté à 133 €/m³ au port, un chêne payé plus cher que cela au bord de la route ne lui laisse rien. Il n'achèterait donc presque jamais aux prix de départ, ce que D-0336 accepte.
+
+Ce qui est bloqué : les négociants bots, puis le métier de négociant du joueur (U-0124).
+
+Options vues pour le point 1 :
+- (a) Une somme de départ fixe, en paramètre.
+- (b) De quoi payer un nombre donné de mois d'achats, comme le scieur joueur (D-0289 P2). Il faut alors dire quel volume il vise par mois.
+
+Recommandation du développeur : (a), plus simple à régler. Non décidée.
+
+### Remontée R-52 : contrats, bois façonné des forêts publiques, cartes et boutique ; mesures et lectures à confirmer
+Où : D-0335, D-0336, D-0144 P4 et P8, D-0292 P3, D-0329 P2 et P3, D-0312, U-0122.
+
+**Mesure des feux.** Avec 0,95 d'extinction les jours de danger extrême, un feu brûle 6,8 ha en moyenne en Nouvelle-Aquitaine ces jours-là, et 1,9 ha les autres jours (6 000 feux d'essai). Pour atteindre les 14 ha de 2022, il faut environ 0,89. Le code garde la valeur du fichier.
+
+**Mesure du bois façonné.** Sur trois ans et 100 000 ha, 89 % du bois à scier que les forêts publiques vendent au bord de la route va à des scieries en Nouvelle-Aquitaine, 83 % en Auvergne-Rhône-Alpes. Le reste n'a pas trouvé preneur à temps et part à l'industrie. Dans un petit bassin de 25 000 ha en Nouvelle-Aquitaine, avec deux scieries, plus de la moitié part à l'industrie : une scierie y achète chaque mois dans une limite vite atteinte.
+
+**Mesure des contrats.** Plus de la moitié des contrats s'arrêtent dès leur premier trimestre. Une forêt publique promet sa récolte moyenne, mais ses coupes tombent quand elles tombent. Elle manque un trimestre, paie, et le contrat baisse à ce qu'elle a livré, parfois à zéro. J'ai essayé de ne lui laisser promettre que du bois déjà coupé : il ne se signe alors presque plus rien.
+
+Ce qui est bloqué : rien. Trois points sont à trancher :
+1. **Entrer 0,89 au fichier** pour `chance_extinction_danger_extreme` ? Recommandé.
+2. **Comment garder des contrats en vie ?** (a) Laisser ainsi : le contrat est risqué, on le voit. (b) Juger la livraison sur l'année au lieu du trimestre : les à-coups se compensent. (c) Laisser la forêt publique avancer ou retarder ses coupes pour tenir ses contrats. Recommandation du développeur : (b), le plus simple. Non décidée.
+3. **La durée des contrats** (un à trois ans) est écrite dans I-0043, sans paramètre au fichier. Peut-elle y entrer ?
 
 Lectures faites, à confirmer ou à corriger.
 
-Feux :
-5. L'essence d'un massif est celle qui couvre le plus de surface. En Nouvelle-Aquitaine, 46 % de la forêt se trouve ainsi dans un massif équipé.
-6. Dans un massif équipé, toutes les pistes comptent comme des pistes de défense contre l'incendie.
-7. Un feu qui échappe à l'extinction brûle toute la parcelle de départ. Un feu éteint n'en touche que la part donnée, avec les mêmes dégâts sur cette part.
-8. Plusieurs feux peuvent partir dans le même massif le même mois.
+Contrats :
+4. Seules les forêts publiques vendent par contrat, puisque les propriétaires privés ne vendent que sur pied. Le joueur sans scierie peut vendre son bois coupé par contrat ; le joueur scieur peut en acheter.
+5. Le prix est celui du bois sur pied, plus la coupe et le débardage au coût moyen du bassin.
+6. Un lot livré n'est pas partagé : ce qui dépasse le trimestre compte pour le suivant.
+7. Une scierie du bassin signe toujours pour un an : rien ne dit quand elle préférerait trois ans.
+8. La pénalité d'un trimestre mal livré est celle de la rupture, 10 % de la valeur manquante.
+9. Le contrat suit la scierie si elle change de propriétaire. Il s'éteint sans pénalité si elle ferme.
 
-Réservation de camions (D-0326 P6), construite avec son écran :
-9. On réserve pour une de ses parcelles où du bois coupé attend déjà, pas pour une coupe à venir. Le prix est connu le jour de la réservation.
-10. Le bois réservé attend ses camions. Ce jour-là, il passe avant celui de tous les autres clients.
-11. Un camion qui repart vide se paie au prix du voyage, y compris quand la piste est fermée ou que le parc est plein. Il compte aussi comme une annulation.
-12. Une annulation gratuite compte aussi dans la mémoire du transporteur. Elle réduit le nombre de camions qu'on peut réserver, jamais à zéro.
-13. Un jour, on ne peut pas réserver plus de voyages que le transporteur n'a de camions.
+Bois et exportations :
+10. Un lot public façonné dont personne ne veut part à l'industrie juste avant de perdre une classe de qualité.
+11. Une scierie qui achète dehors paie le prix de référence du bassin ; le prix au port ne sert qu'à l'exportation du chêne.
+12. Quand le danger de feu change la taille des feux, leur nombre s'ajuste : la surface brûlée en moyenne reste celle du fichier.
 
-Ce qui est bloqué : rien pour la suite. Les points 1 à 3 décident de la place du feu dans le jeu.
+Fiches et cartes :
+13. Les titres des fiches de remplissage sont les exemples de notions de B-0003, soit 54 fiches. Leurs niveaux varient, sinon toutes les cartes seraient très rares.
+14. La carte du jour est toujours une carte qui manque encore. Le jour change à minuit, heure universelle.
+15. Une fiche est « lue jusqu'au bout » quand sa dernière ligne passe à l'écran, quel que soit le niveau choisi.
 
-Options vues pour les points 1 à 3 :
-- (a) Entrer 0,99, 0,20 et 0,05 au fichier. Beaucoup de petits feux, quelques feux de plusieurs milliers d'hectares, pas de Landiras.
-- (b) La même chose, et une extinction plus difficile les années de danger extrême. Les grands feux se concentrent sur les étés secs, comme en 2022. Il faut une valeur de plus.
-- (c) Garder les valeurs provisoires : des feux rares, de 20 à 60 ha en moyenne.
+Boutique :
+16. Tant que `lien_soutien` est vide, la dernière fenêtre remercie sans la phrase qui annonce le lien. Un prix vide s'affiche « prix pas encore fixé ». **L'adresse et les prix sont à fournir par le fondateur.**
+17. Le joueur ne compte qu'une fois par étape : c'est son navigateur qui s'en souvient, le serveur ne garde que des nombres.
 
-Recommandation du développeur : (a) tout de suite, (b) ensuite si une source donne la valeur. Non décidée.
+### Remontée R-53 : plusieurs scieries, lectures à confirmer
+Où : D-0329 P5, D-0256, D-0315 P3, D-0289 P2, D-0144.
 
-### Remontée R-49 : le négociant ne peut pas encore être construit
-Où : U-0124, D-0145, D-0220, D-0221, D-0290 P2, D-0330 P3, D-0333 P3.
+Constat : D-0329 P5 permet au joueur d'avoir plusieurs scieries et lui fait choisir, à l'achat d'une coupe, celle qui reçoit le bois. Elle ne dit rien des cas ci-dessous.
 
-Constat. Les calculs du négociant existent dans le noyau et passent leurs tests. Les brancher dans la partie complète demande ce que le registre ne donne pas.
+Ce qui est bloqué : rien. C'est construit avec les lectures suivantes, à confirmer ou à corriger :
+1. **Le bois sans destination** (ses propres forêts, un bois acheté avant d'avoir une scierie, une scierie perdue entre-temps) va à la plus proche de ses scieries.
+2. **Les consignes d'achat, de stock et de stock d'hiver** se règlent scierie par scierie. Vendre ses coupes, trier ses bois et faire tourner ses camions restent réglés une fois pour toutes. Une scierie qu'il vient d'acheter part des consignes par défaut.
+3. **Ses scieries ne se font pas concurrence.** Quand deux d'entre elles veulent le même lot, seule la plus haute des deux offres compte.
+4. **La caisse est commune.** La somme que chacune garde pour ses achats et ses charges s'additionne.
+5. **La saisie** prend les scieries dans l'ordre d'achat, comme les forêts, et s'arrête dès que le retard est couvert.
+6. **La trésorerie de départ d'un scieur** ne se touche qu'une fois, à la première scierie.
+7. **Un contrat d'approvisionnement** reste attaché à sa scierie : il est repris avec elle.
 
-1. **Personne ne vend de bois au bord de la route.** Le négociant n'achète que du bois déjà coupé. Or les propriétaires du bassin ne vendent que des coupes sur pied. Seul le joueur a du bois au bord de la route. Un négociant, bot ou joueur, n'aurait donc rien à acheter. D-0142 permet la vente au bord de la route, mais rien ne dit quels propriétaires la choisissent, ni pour quelle part de leur récolte.
-2. **Trois valeurs manquent au fichier.** `cout_empotage` (mettre le bois en conteneur) n'a de valeur nulle part. La marge visée par un négociant n'est pas donnée, et rien ne dit si `marge_cible` (10 % de la valeur, réglée pour les scieries) vaut pour lui. La charge utile, le volume et la longueur d'un conteneur sont décidés, mais ne sont pas des paramètres.
-3. **Avec les valeurs actuelles, le négociant n'achèterait presque jamais.** Calcul pour du chêne au prix de référence, avec environ 28 € de coupe et de débardage : il vaut environ 218 € le m³ au bord de la route. L'extérieur le paie 1,25 fois ce prix, soit 273 €. Le transport sur 300 km coûte environ 50 € par m³. Il reste 5 € par m³, avant la mise en conteneur et la marge. Pour les autres essences, l'extérieur paie le prix de référence : il faudrait que le prix local baisse de tout le coût du transport, 35 à 55 € par m³.
-4. **À quel prix s'applique le 1,25 ?** Je l'ai appliqué au prix au bord de la route. Appliqué au prix sur pied, il ne reste rien.
+Options vues pour le point 2 : (a) comme aujourd'hui ; (b) tout régler une seule fois, plus simple, mais une petite scierie de chêne et une ligne de résineux achèteraient alors le même bois ; (c) tout régler scierie par scierie, camions compris, ce qui double les écrans.
+Recommandation du développeur : (a), non décidée.
 
-Ce qui est bloqué : U-0124, les bots exportateurs, les objectifs de départ du négociant.
+### Remontée R-54 : mesures d'équilibre, les coupes se vendent mal et une tempête ne fait pas baisser les prix
+Où : D-0327 point 2, D-0324 points 4 et 7, D-0331 point 9, D-0211 (T2a, T2d), D-0289 P5, D-0294 P3, banc B6.
 
-Options vues pour le point 1 :
-- (a) Les forêts publiques vendent une part de leurs coupes au bord de la route. L'ONF le fait vraiment, et le registre a une source sur cette part. Les scieries y gagnent aussi un second marché.
-- (b) Tous les propriétaires choisissent selon leur trésorerie, car il faut payer la coupe d'avance. Plus riche, plus long à régler.
-- (c) Pas de négociant en janvier. Le joueur vend son bois aux scieries et aux acheteurs d'industrie, comme aujourd'hui.
+**Conditions.** Nouvelle-Aquitaine, 50 000 ha, dix ans, 20 parties sans joueur et 20 par joueur scripté. Les autres mesures ont été faites sur 25 000 ha. Le Grand Est n'a pas été mesuré sur 20 parties.
 
-Recommandation du développeur : (a), avec une valeur pour la mise en conteneur et un prix extérieur revu pour que l'export du chêne rapporte. Non décidée.
+**Ce qui va.** Aucun bois ni argent créé ou perdu dans les 80 parties, aucune partie bloquée. 2,9 % des scieries ferment par an, juste sous les 3 à 5 % attendus.
+
+**1. Les coupes trouvent peu d'acheteurs.** Sur deux ans, 16 à 28 % des lots mis en vente trouvent preneur (huit parties, deux régions ; un lot remis en vente compte de nouveau, et les lots façonnés des forêts publiques sont compris parmi ceux mis en vente). Le joueur le subit aussi : au prix minimum proposé par le jeu, dix mois après la mise en vente :
+
+| | en séance | de gré à gré |
+| --- | --- | --- |
+| Nouvelle-Aquitaine | 12 vendues sur 36 | 4 sur 36 |
+| Grand Est | 10 sur 36 | 2 sur 36 |
+
+Le joueur vendait 24 coupes à la fois, ce qui pèse sur un petit bassin.
+
+**2. Une tempête ne fait pas baisser le prix du bois sur pied.** Sur 19 tempêtes majeures, deux ans après, les prix ont monté de 14 à 46 %, à peu près comme sans tempête. Après Klaus, le pin maritime a perdu près de 60 % (T2a demande au moins 30 % de baisse). Il reste au sol 81 % du bois tombé (66 à 93 %), alors qu'après Klaus les deux tiers ont été récoltés en trois ans environ (T2d, T2e).
+
+Cause, au sens de D-0324 point 7 : je penche pour un mécanisme faux. Le prix du jour est la moyenne des ventes conclues. Un lot resté sans acheteur ne compte pas. Le prix ignore donc l'abondance, alors que D-0324 point 4 veut un bois sur pied formé par l'offre et la demande.
+
+**3. Le destructeur de forêt gagne autant que le prudent.** Partis de la même somme, ils finissent à 302 000 € et 294 000 € (valeur nette médiane, dix ans). Couper tout sans replanter ne coûte donc rien au joueur en dix ans.
+
+**4. Le prix des forêts.** 78 % des ventes de forêts sont entre 720 et 14 400 €/ha, pour 90 % attendus. Tout l'écart est au-dessus.
+
+Ce qui est bloqué : rien, mais ces points pèsent sur l'intérêt du jeu pour un propriétaire.
+
+Options vues, pour les points 1 et 2 :
+- (a) Un vendeur bot baisse son prix demandé à chaque fois que son lot revient sans acheteur. Le prix du jour suit les ventes conclues plus bas. Il faut dire de combien et jusqu'où.
+- (b) Le prix du jour baisse avec la part des lots restés sans acheteur. Plus direct, mais il faut une élasticité, donc une source.
+- (c) L'extérieur achète aussi des coupes sur pied quand elles sont moins chères. Cela vide le bassin sans corriger le prix.
+
+Recommandation du développeur : (a), qui imite un vendeur réel et ne pose pas de borne, puis refaire la mesure. Non décidée. Pour le point 3, je recommande de vérifier d'abord avec l'étape (a) : le destructeur vend au premier prix venu, il serait le plus touché.
 
 ## Closes
+
+### Remontée R-49 : le négociant ne peut pas encore être construit
+Close par D-0336 (2026-12-28). Construit : les forêts publiques vendent 47 % de leurs lots coupés, au bord de la route, et le chêne exporté est payé au prix du port. Ce qui manque encore au négociant est dans R-51.
+
+### Remontée R-48 : taille des feux, valeurs proposées et lectures à confirmer
+Close par D-0335 (2026-12-28), construite : les trois valeurs proposées sont au fichier, le repère de 20 000 ha est retiré, et un départ s'éteint plus difficilement les jours de danger extrême. Les lectures 5 à 13 sont confirmées. La mesure demandée pour le Sud-Ouest est dans R-52.
 
 ### Remontée R-47 : D-0332 et D-0333 sont construites ; des feux rares mais immenses, un test contredit, lectures à confirmer
 Close par D-0334 (2026-12-28), construite : un feu démarre sur une partie de la parcelle et peut être éteint à son départ, une petite chance d'arrêt existe entre deux parcelles sans route ni piste, et les massifs de pin maritime de Nouvelle-Aquitaine sont équipés contre le feu dès la création du bassin. Le test corrigé passe, `taux_reduction_hiver` est retiré, et les deux constantes sont devenues des paramètres. Les lectures 5 à 16 sont confirmées. Agrandir sur un terrain voisin attend après janvier. Mesure de la taille des feux et valeurs proposées dans R-48.

@@ -1,4 +1,4 @@
-/* V4 : les scieries du bassin et celle du joueur. */
+/* V4 : les scieries du bassin et celles du joueur. */
 .scieries {
   display: grid;
   grid-template-columns: 17rem 1fr;
@@ -121,4 +121,15 @@
   display: flex;
   gap: 0.5rem;
   align-items: baseline;
+}
+
+.mes-scieries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.mes-scieries [aria-pressed='true'] {
+  font-weight: 700;
+  text-decoration: none;
 }

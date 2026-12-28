@@ -197,11 +197,16 @@ describe('les chantiers du joueur', () => {
     expect((rendu.modules.exploitation as EtatDeLExploitation).bois.find((b) => b.id === id)?.enPropre).toBeUndefined();
   }, 100_000);
 
-  it('une prévision tient : le chantier démarre le jour dit quand rien d\'autre n\'entre en file', () => {
-    const etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1) || chantiers(e).some((c) => c.etat === 'au_travail' && c.finPrevueLe !== null));
-    const suivi = chantiers(etat).find((c) => c.finPrevueLe !== null)!;
-    const veille = attendre(etat, Math.max(0, suivi.finPrevueLe! - etat.jourCourant - 1));
-    // L'hiver ou une revente peuvent le déplacer : au pire, il est encore là.
-    expect(chantiers(veille).some((c) => c.id === suivi.id)).toBe(true);
+  it('une prévision tient : le chantier démarre le jour annoncé la veille', () => {
+    const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
+    let etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1));
+    const { id } = chantiers(etat).find((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null)!;
+    // Une revente ou un arrêt déplacent les dates en route : seule l'annonce de la veille compte.
+    let annonce = suivre(etat, id).debutPrevuLe;
+    while (suivre(etat, id).etat === 'en_attente') {
+      annonce = suivre(etat, id).debutPrevuLe;
+      etat = attendre(etat, 1);
+    }
+    expect(etat.jourCourant).toBe(annonce);
   }, 100_000);
 });

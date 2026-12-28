@@ -15,7 +15,7 @@ import type { LireModule } from './commandes-de-foret';
 import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, MODULE_DU_DEPOT, parcelleDuDepot } from './depot-du-joueur';
 import type { EtatDesStocks } from './stocks-et-transport';
 import { versM3 } from '../foret/grandeurs';
-import { estSaisie, MODULE_DU_PARC, scierieDuJoueur } from './exploitants';
+import { estSaisie, MODULE_DU_PARC, scieriesDuJoueur } from './exploitants';
 import { camionsDuJoueur, MODULE_DE_LA_FLOTTE } from './flotte-du-joueur';
 import { creerMateriel, equipesDuJoueur, MODULE_DU_MATERIEL } from './materiel-du-joueur';
 import type { Monde } from './monde';
@@ -25,7 +25,8 @@ import { creerPatrimoineDuJoueur, detteTotale } from './patrimoine-du-joueur';
 import type { EtatDesForets, PretDemande } from './proprietes';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
-const LA_SCIERIE = -1; // les forêts ont pour numéro leur rang, à partir de 0
+// Les forêts ont pour numéro leur rang, à partir de 0 ; les scieries, un nombre négatif.
+const numeroDeLaScierie = (rang: number) => -1 - rang;
 
 export type NatureDePret = 'pret' | 'credit_de_tresorerie';
 
@@ -206,28 +207,29 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   // La banque compte chaque bien à sa valeur comptable × decote_saisie, et s'arrête dès que
   // l'impayé est couvert. Les forêts choisies par le joueur d'abord, puis camions, machines,
-  // dépôts, scierie, et forêts dans l'ordre d'achat (ordre_saisie). Chaque forêt ou scierie bien saisi part aux enchères (D-0315 P3,
+  // dépôts, scieries, et forêts dans l'ordre d'achat (ordre_saisie). Chaque forêt ou scierie saisie part aux enchères (D-0315 P3,
   // D-0316 P2) ; en attendant, ce qu'il couvre n'est pas saisi une seconde fois.
   function saisirDesBiens(etat: EtatDesEmprunts, contexte: ContexteDePas): EtatDesEmprunts {
     const { lire, jourDeJeu } = contexte;
     const forets = lire<EtatDesForets>('forets');
-    const scierie = scierieDuJoueur(lire, monde());
-    const actif = (id: number) => ({ id, valeurCentimes: id === LA_SCIERIE ? scieries.comptable(scierie!, jourDeJeu, lire) : forets.achetees[id].prix });
+    // Dans l'ordre d'achat, comme les forêts.
+    const siennes = scieriesDuJoueur(lire, monde()).map((scierie) => ({ id: numeroDeLaScierie(scierie.rang), scierie, saisie: estSaisie(lire, scierie.id) }));
+    const scierieDe = new Map(siennes.map(({ id, scierie }) => [id, scierie]));
+    const actif = (id: number) => ({ id, valeurCentimes: scierieDe.has(id) ? scieries.comptable(scierieDe.get(id)!, jourDeJeu, lire) : forets.achetees[id].prix });
     const libres = patrimoine.foretsDuJoueur(forets).filter((rang) => !forets.saisies.includes(rang));
     const choisies = etat.choix.filter((rang) => libres.includes(rang));
-    const scierieLibre = scierie !== null && !estSaisie(lire, scierie.id);
     const autres = libres.filter((rang) => !choisies.includes(rang)).map((id) => ({ id, categorie: 'foret' as CategorieSaisissable }));
-    const suivantes = finances.ordreDeSaisie([...autres, ...(!scierieLibre ? [] : [{ id: LA_SCIERIE, categorie: 'ligne_scierie' as const }])]);
-    const dejaSaisis = [...forets.saisies, ...(scierie === null || scierieLibre ? [] : [LA_SCIERIE])];
+    const suivantes = finances.ordreDeSaisie([...autres, ...siennes.filter((s) => !s.saisie).map(({ id }) => ({ id, categorie: 'ligne_scierie' as const }))]);
+    const dejaSaisis = [...forets.saisies, ...siennes.filter((s) => s.saisie).map((s) => s.id)];
     const { produitCentimes: dejaCouvert } = saisir(dejaSaisis.map(actif), etat.impayeCentimes, decoteSaisie, dejaSaisis);
     const aCouvrir = etat.impayeCentimes - dejaCouvert;
     const surChoix = saisir(choisies.map(actif), aCouvrir, decoteSaisie, choisies);
     const duMateriel = saisirLeMateriel(aCouvrir - surChoix.produitCentimes, contexte);
     const ensuite = saisir(suivantes.map(actif), aCouvrir - surChoix.produitCentimes - duMateriel, decoteSaisie, suivantes);
     const saisis = [...surChoix.saisis, ...ensuite.saisis];
-    const unites = saisis.filter((id) => id !== LA_SCIERIE);
+    const unites = saisis.filter((id) => !scierieDe.has(id));
     if (unites.length > 0) contexte.ordonner('forets', { type: 'saisir', unites });
-    if (saisis.includes(LA_SCIERIE)) contexte.ordonner(MODULE_DU_PARC, { type: 'saisir', scierie });
+    for (const { id, scierie } of siennes) if (saisis.includes(id)) contexte.ordonner(MODULE_DU_PARC, { type: 'saisir', scierie });
     return encaisserUneSaisie({ ...etat, saisieLe: null, choix: [] }, duMateriel, contexte);
   }
 

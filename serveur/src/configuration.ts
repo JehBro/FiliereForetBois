@@ -37,6 +37,12 @@ export function fichierDuJeu(env: Env): FichierParametres {
   return completerFichier(publique, privee);
 }
 
+// D-0312 : ce que montre la boutique. Un prix ou une adresse que personne n'a fixés valent null.
+export function reglagesDeLaBoutique(env: Env): { offre: string; prixEuros: Record<string, number | null>; lienSoutien: string | null } {
+  const { valeurs } = parametresDuJeu(env);
+  return { offre: valeurs.offre_boutique as string, prixEuros: valeurs.prix_boutique as Record<string, number | null>, lienSoutien: (valeurs.lien_soutien ?? null) as string | null };
+}
+
 export function parametresDuJeu(env: Env): Parametres {
   return parametresEffectifs(fichierDuJeu(env), 'publique', []);
 }

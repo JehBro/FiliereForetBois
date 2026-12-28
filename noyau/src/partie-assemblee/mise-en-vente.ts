@@ -21,13 +21,15 @@ export interface VenteDeCoupe {
   // Quand une partie des lots a déjà été vendue.
   partRestante: number;
   enSeance: boolean;
+  // D-0336 P1 : part des lots que le propriétaire fait couper lui-même, pour les vendre au bord de la route.
+  partFaconnee?: number;
   // Prix en dessous duquel le joueur ne vend pas, pour toute la coupe.
   prixMinimum?: Centimes;
 }
 
 export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
   // Rend le nombre de lots mis en vente.
-  return function mettreEnVente({ unite: rang, vendeur, coupe, partRestante, enSeance, prixMinimum }: VenteDeCoupe, contexte: ContexteDePas): number {
+  return function mettreEnVente({ unite: rang, vendeur, coupe, partRestante, enSeance, partFaconnee = 0, prixMinimum }: VenteDeCoupe, contexte: ContexteDePas): number {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
     const { terrain, desserte } = monde().unites[rang];
     const { repartDeZero } = coupe;
@@ -55,7 +57,10 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
       enGreAGre: !enSeance,
       ...(prixMinimum === undefined ? {} : { prixMinimum: Math.ceil(prixMinimum / nombre) }),
     };
-    for (let i = 0; i < nombre; i++) contexte.ordonner('marche', { type: 'creer_lot', lot });
+    for (let i = 0; i < nombre; i++) {
+      const faconne = partFaconnee > 0 && uniformePour(contexte, `faconne:${rang}:${i}`) < partFaconnee;
+      contexte.ordonner('marche', { type: 'creer_lot', lot: faconne ? { ...lot, enSeance: false, enGreAGre: false, faconne: true } : lot });
+    }
     return nombre;
   };
 }

@@ -6,6 +6,8 @@ import type { LireModule } from './commandes-de-foret';
 export interface OffreDeCoupe {
   lot: number;
   prix: Centimes;
+  // Rang de sa scierie qui recevra le bois ; null s'il n'en a pas (D-0329 P5).
+  pour: number | null;
   // Jour de la séance où l'enveloppe est partie ; null tant qu'elle attend.
   enSeanceLe: number | null;
 }
