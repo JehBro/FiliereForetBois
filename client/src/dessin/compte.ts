@@ -1,6 +1,7 @@
 // Dessin de V14 et V20 : mon compte, mes données, et les réglages d'affichage.
 
 import { choixDeLaTaille, CE_QUE_NOUS_GARDONS, nomDuFichier, PHRASE_DU_RECOMMENCEMENT, reglagesDeV20, phraseDeLaSuppression, type Compte } from '../vues/compte';
+import { boutonDesConditions } from './conditions';
 import { ouvrirEcran } from './ecran';
 import { element } from './elements';
 import { enregistrer } from './enregistrer';
@@ -31,7 +32,7 @@ export function ouvrirLeCompte(acces: AccesAuCompte, tutoriels: TutorielsDuJeu):
   return ouvrirEcran('Mon compte', 'Chargement de votre compte…', 'Votre compte n’a pas pu être chargé.', acces.lire, (compte, fermer) =>
     onglets('Mon compte', 'compte', [
       { nom: 'Compte', contenu: () => identite(compte, acces) },
-      { nom: 'Mes données', contenu: () => donnees(compte, acces) },
+      { nom: 'Mes données', contenu: () => mesDonnees(compte, acces) },
       { nom: 'Ma partie', contenu: () => partie(acces) },
       { nom: 'Réglages', contenu: () => [...reglagesDeV20().map((nom) => REGLAGES[nom]()), reglagesDesTutoriels(tutoriels, fermer)] },
       ...(compte.administrateur ? [{ nom: 'Mode test', contenu: () => ongletDuModeTest(acces.modeTest, fermer) }] : []),
@@ -81,7 +82,7 @@ function champ(intitule: string, valeur: string, attributs: Record<string, strin
   return formulaire;
 }
 
-function donnees(compte: Compte, acces: AccesAuCompte): HTMLElement[] {
+export function mesDonnees(compte: Compte, acces: Pick<AccesAuCompte, 'donnees' | 'supprimer'>): HTMLElement[] {
   const message = element('p', { class: 'message', role: 'alert' });
   const telecharger = async () => {
     try {
@@ -92,7 +93,7 @@ function donnees(compte: Compte, acces: AccesAuCompte): HTMLElement[] {
     }
   };
   return [
-    section('Ce que le jeu garde sur vous', element('ul', {}, ...CE_QUE_NOUS_GARDONS.map((t) => element('li', {}, t))), element('p', {}, 'Nous ne vous demandons ni votre nom, ni votre âge.')),
+    section('Ce que le jeu garde sur vous', element('ul', {}, ...CE_QUE_NOUS_GARDONS.map((t) => element('li', {}, t))), element('p', {}, 'Nous ne vous demandons ni votre nom, ni votre âge.'), boutonDesConditions()),
     section('Récupérer mes données', element('p', {}, 'Un fichier avec votre adresse, votre pseudonyme, votre partie et vos décisions.'), bouton('Télécharger mes données', 'bouton', () => void telecharger()), message),
     aConfirmer('Supprimer mon compte', phraseDeLaSuppression(compte), 'Supprimer mon compte pour toujours', acces.supprimer),
   ];

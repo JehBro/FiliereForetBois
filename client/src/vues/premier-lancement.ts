@@ -218,6 +218,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   pas_d_equipe: 'Aucune de vos équipes au complet ne sait faire ce chantier.',
   reglage_impossible: 'Le jeu ne peut pas tourner avec cette valeur, ou elle n’a pas la même forme que celle du fichier.',
   vitesse_refusee: 'Cette vitesse n’est pas permise.',
+  conditions_non_acceptees: 'Lisez les conditions d’utilisation, puis cochez la case pour les accepter.',
   adresse_invalide: 'Cette adresse n’a pas la forme d’une adresse e-mail.',
   adresse_prise: 'Un autre compte utilise déjà cette adresse.',
   non_connecte: 'Il faut d’abord vous connecter : ouvrez le lien reçu par e-mail.',

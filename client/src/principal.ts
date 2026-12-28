@@ -4,7 +4,9 @@
 import type { FondDeCarte } from '../../noyau/src/bassin/fond-de-carte';
 import type { Consigne } from '../../noyau/src/supply/consignes';
 import { element } from './dessin/elements';
-import { afficherLaConnexion } from './dessin/connexion';
+import { afficherLaConnexion, type AccesAuxComptes } from './dessin/connexion';
+import { mesDonnees } from './dessin/compte';
+import { demanderLAccord } from './dessin/conditions';
 import { afficherPremierLancement } from './dessin/premier-lancement';
 import { rendreLesMotsCliquables } from './dessin/encyclopedie';
 import { Encyclopedie, type ContenuDeLEncyclopedie } from './vues/encyclopedie';
@@ -253,7 +255,13 @@ function avis(titre: string, texte: string): void {
 }
 
 // Sans session, ou avec un lien qui a déjà servi, le joueur demande un nouveau lien.
-const demanderUnLien = (email: string) => essayer(() => appeler('POST', '/api/connexion', { email }));
+const comptes: AccesAuxComptes = {
+  demanderUnLien: (email) => essayer(() => appeler('POST', '/api/connexion', { email })),
+  inscrire: (inscription) => essayer(() => appeler('POST', '/api/compte', inscription)),
+};
+
+// Une nouvelle version des conditions doit être acceptée avant de jouer (U-0004).
+const accord = { accepter: () => puisRepartir('/api/conditions'), refuser: () => void puisRepartir('/api/deconnexion') };
 
 appliquerLaTailleDuTexte();
 appliquerLesAnimations();
@@ -262,7 +270,8 @@ try {
   await afficher();
 } catch (erreur) {
   const code = erreur instanceof RefusDuServeur ? erreur.code : 'reseau';
-  if (code === 'non_connecte') afficherLaConnexion(page, null, demanderUnLien);
-  else if (code === 'lien_invalide_ou_expire') afficherLaConnexion(page, messageDeRefus(code), demanderUnLien);
+  if (code === 'non_connecte') afficherLaConnexion(page, null, comptes);
+  else if (code === 'conditions_a_accepter') demanderLAccord(page, mesDonnees(await compte.lire(), compte), accord);
+  else if (code === 'lien_invalide_ou_expire') afficherLaConnexion(page, messageDeRefus(code), comptes);
   else avis('ForetBois', messageDeRefus(code));
 }
