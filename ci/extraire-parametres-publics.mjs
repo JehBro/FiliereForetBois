@@ -8,8 +8,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Sources d'usage interne au projet (témoignages) : à revoir à chaque nouvelle version du fichier.
-const SOURCES_PRIVEES = ['S-0001', 'S-0023', 'S-0024', 'S-0150', 'S-0393', 'S-0413', 'S-0418'];
+// Sources d'usage interne au projet (témoignages), et prix dont l'éditeur interdit la diffusion (D-0355 P5) : à revoir à chaque nouvelle version du fichier.
+const SOURCES_PRIVEES = ['S-0001', 'S-0023', 'S-0024', 'S-0150', 'S-0393', 'S-0413', 'S-0418', 'S-0153', 'S-0345', 'S-0395', 'S-0419'];
 
 const [entree, sortie] = process.argv.slice(2);
 if (!entree || !sortie) {

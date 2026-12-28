@@ -125,6 +125,9 @@ export function valeurAuM3(prixExterieurM3: number, transportAuPortM3: number, c
   return prixExterieurM3 - transportAuPortM3 - empotageAuM3(capacite, p);
 }
 
+// D-0357 : pour l'impôt, son stock compte au prix payé, ou à ce qu'il peut en tirer si c'est moins.
+export const valeurDuStockPourLImpot = (prixPaye: Centimes, valeurRealisable: Centimes): Centimes => Math.min(prixPaye, valeurRealisable);
+
 // D-0351 P1 : son port d'export dépend de la région, pas de la distance des autres échanges.
 export function distanceAuPortDExport(region: string, distancePortKm: Record<string, number>): number {
   const distance = distancePortKm[region];

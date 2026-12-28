@@ -38,9 +38,14 @@ export interface EtatDuCarnet {
   semainePassee: ProductionDeSciages;
   // Sciages en stock sans commande, en m³, par essence et par qualité.
   stock: ProductionDeSciages;
+  // Dans les séchoirs, du premier entré au dernier (D-0352 P4).
+  enSechage: LotEnSechage[];
   reglages: ReglagesDuCarnet;
   // Ce qui n'a pas rempli une commande entière compte pour la semaine d'après, par famille et essence.
   reliquatsM3: Record<string, number>;
+}
+export interface LotEnSechage extends TasDeSciages {
+  sortLe: number;
 }
 export interface ReglagesDuCarnet {
   // Chaque semaine, prend les commandes que la scierie peut tenir (D-0344 P3).
@@ -50,7 +55,7 @@ export interface ReglagesDuCarnet {
 }
 export type ProductionDeSciages = Record<string, Partial<Record<QualiteSciable, number>>>;
 
-export const CARNET_VIDE: EtatDuCarnet = { prochaine: 1, propositions: [], acceptees: [], retards: [], enCours: {}, semainePassee: {}, stock: {}, reglages: { accepterCeQuiTient: false, garderEnStock: false }, reliquatsM3: {} };
+export const CARNET_VIDE: EtatDuCarnet = { prochaine: 1, propositions: [], acceptees: [], retards: [], enCours: {}, semainePassee: {}, stock: {}, enSechage: [], reglages: { accepterCeQuiTient: false, garderEnStock: false }, reliquatsM3: {} };
 
 export interface ReponseAUneCommande {
   type: 'repondre_a_une_commande';
@@ -123,6 +128,12 @@ const totalM3 = (tas: { volumeM3: number }[]): number => tas.reduce((s, { volume
 // Tout ce qui occupe le stock de sciages : ce qui est libre, et ce qui est prêt pour une commande.
 export const enStockM3 = ({ stock, acceptees }: EtatDuCarnet): number => totalM3(tasDeSciages(stock)) + acceptees.reduce((s, c) => s + c.pretM3, 0);
 
+// Le séchoir prend ce que ses cellules peuvent encore contenir. Rend ce qui reste dehors, encore vert.
+export function mettreAuSechoir(carnet: EtatDuCarnet, tas: TasDeSciages, sortLe: number, capaciteM3: number): { carnet: EtatDuCarnet; entreM3: number } {
+  const entreM3 = Math.min(tas.volumeM3, Math.max(0, capaciteM3 - totalM3(carnet.enSechage)));
+  return { carnet: entreM3 === 0 ? carnet : { ...carnet, enSechage: [...carnet.enSechage, { ...tas, volumeM3: entreM3, sortLe }] }, entreM3 };
+}
+
 // Range ce qui n'est pas commandé, si le joueur le garde et s'il reste de la place. Rend ce qui
 // part au comptant.
 export function ranger(carnet: EtatDuCarnet, { essence, qualite, volumeM3 }: TasDeSciages, capaciteM3: number): { carnet: EtatDuCarnet; auComptantM3: number } {
@@ -185,33 +196,46 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
   const estDuProduit = ({ famille, essence }: Pick<CommandeDeSciages, 'famille' | 'essence'>) => (tas: TasDeSciages): boolean =>
     tas.essence === essence && monde().essences[essence].scie!.familles[tas.qualite] === famille;
 
+  const seVendSeche = ({ famille, essence }: Pick<CommandeDeSciages, 'famille' | 'essence'>): boolean => {
+    const { familles, seVendSec } = monde().essences[essence].scie!;
+    return (Object.keys(familles) as QualiteSciable[]).some((q) => familles[q] === famille && seVendSec[q]);
+  };
+
   // Produit par produit : du chêne ne livre pas une commande de sapin.
   function peutTenir(carnet: EtatDuCarnet, commande: CommandeDeSciages, grumes: ProductionDeSciages): boolean {
     const duProduit = estDuProduit(commande);
     const memes = carnet.acceptees.filter((c) => c.famille === commande.famille && c.essence === commande.essence);
-    const vertM3 = totalM3(tasDeSciages(carnet.stock).filter(duProduit)) + memes.reduce((s, c) => s + c.pretM3, 0);
-    return accepterCeQueLaScieriePeutTenir(totalM3(memes), { volumeM3: commande.volumeM3, sorte: 'vert' }, totalM3(tasDeSciages(grumes).filter(duProduit)), { vertM3, secM3: 0 });
+    const enStock = totalM3(tasDeSciages(carnet.stock).filter(duProduit)) + memes.reduce((s, c) => s + c.pretM3, 0);
+    const deLaLigneM3 = totalM3(tasDeSciages(grumes).filter(duProduit));
+    if (!seVendSeche(commande)) return accepterCeQueLaScieriePeutTenir(totalM3(memes), { volumeM3: commande.volumeM3, sorte: 'vert' }, deLaLigneM3, { vertM3: enStock, secM3: 0 });
+    const secsATempsM3 = totalM3(carnet.enSechage.filter((l) => l.sortLe <= commande.echeance).filter(duProduit));
+    const sechagePossibleAvantLaLivraison = commande.proposeeLe + monde().essences[commande.essence].scie!.sechage.cycleJours <= commande.echeance;
+    return accepterCeQueLaScieriePeutTenir(totalM3(memes), { volumeM3: commande.volumeM3, sorte: 'sec', sechagePossibleAvantLaLivraison }, deLaLigneM3, { vertM3: 0, secM3: enStock + secsATempsM3 });
   }
 
   return {
-    // Les commandes acceptées prennent d'abord ce qui attend en stock. Un stock que le joueur ne garde
-    // plus part au comptant.
-    servirDepuisLeStock(depart: EtatDuCarnet): { carnet: EtatDuCarnet; valeur: number; auComptant: TasDeSciages[] } {
-      let carnet: EtatDuCarnet = { ...depart, stock: {} };
+    // Les commandes acceptées prennent d'abord ce qui attend en stock et ce qui sort ce matin du séchoir.
+    // Le reste se range si le joueur le garde et s'il y a de la place, ou part au comptant.
+    servirDepuisLeStock(depart: EtatDuCarnet, jour: number, capaciteM3: number): { carnet: EtatDuCarnet; valeur: number; auComptant: TasDeSciages[] } {
+      let carnet: EtatDuCarnet = { ...depart, stock: {}, enSechage: depart.enSechage.filter((l) => l.sortLe > jour) };
       let valeur = 0;
-      const restes = tasDeSciages(depart.stock).flatMap(({ essence, qualite, volumeM3 }) => {
+      const sortis = depart.enSechage.filter((l) => l.sortLe <= jour);
+      const auComptant: TasDeSciages[] = [];
+      for (const { essence, qualite, volumeM3 } of [...tasDeSciages(depart.stock), ...sortis]) {
         const mis = mettreDeCote(carnet, monde().essences[essence].scie!.familles[qualite], essence, volumeM3);
         carnet = mis.carnet;
         valeur += mis.valeur;
-        return mis.reserveM3 === volumeM3 ? [] : [{ essence, qualite, volumeM3: volumeM3 - mis.reserveM3 }];
-      });
-      if (!depart.reglages.garderEnStock) return { carnet, valeur, auComptant: restes };
-      return { carnet: { ...carnet, stock: restes.reduce((s, t) => ajouter(s, t.essence, t.qualite, t.volumeM3), {}) }, valeur, auComptant: [] };
+        if (mis.reserveM3 === volumeM3) continue;
+        const range = ranger(carnet, { essence, qualite, volumeM3: volumeM3 - mis.reserveM3 }, capaciteM3);
+        ({ carnet } = range);
+        if (range.auComptantM3 > 0) auComptant.push({ essence, qualite, volumeM3: range.auComptantM3 });
+      }
+      return { carnet, valeur, auComptant };
     },
 
-    // Le stock libre, à ce qu'il rapporterait au comptant aujourd'hui.
-    valeurDuStock: ({ stock }: EtatDuCarnet): Centimes =>
-      tasDeSciages(stock).reduce((s, { essence, qualite, volumeM3 }) => s + Math.round(volumeM3 * prixAuComptant(prixDuJour(essence, qualite), decote)), 0),
+    // Le stock libre et ce qui sèche, à ce qu'ils rapporteraient au comptant aujourd'hui.
+    valeurDuStock: ({ stock, enSechage }: EtatDuCarnet): Centimes =>
+      [...tasDeSciages(stock), ...enSechage].reduce((s, { essence, qualite, volumeM3 }) => s + Math.round(volumeM3 * prixAuComptant(prixDuJour(essence, qualite), decote)), 0),
 
     // `grumes` : ce que donnera, une fois scié, le bois déjà sur le parc (D-0354 P3).
     appliquerLaConsigne: (carnet: EtatDuCarnet, grumes: ProductionDeSciages): EtatDuCarnet =>

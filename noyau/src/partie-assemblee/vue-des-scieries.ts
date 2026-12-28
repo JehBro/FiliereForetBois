@@ -21,6 +21,7 @@ import { coutDuTrajet, enKm, sciagesParSemaineM3, type Monde, type Scierie } fro
 import { classeDuLot } from './transferts-entre-parcs';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import type { EtatDesPlans, EtatDesScieries } from './sciage';
+import { creerReglesDeSechage } from './sechage-des-scieries';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { achatsDeBoisMensuels, creditDeLaBanque } from './scierie-du-joueur';
 import type { QualiteSciable, TailleDeLigne } from './valeurs';
@@ -35,6 +36,7 @@ export interface ScierieDuBassin<Date = number> {
   // À l'âge de sa ligne.
   capaciteM3ParJour: number;
   seuilDiametreCm: number;
+  cellulesDeSechoir: number;
   fermee: boolean;
   // Son dirigeant est parti sans repreneur, ou la banque l'a saisie.
   encheres: { motif: EnchereDeScierie['motif']; clotureLe: Date; offreCentimes: Centimes | null } | null;
@@ -121,6 +123,8 @@ export interface MaScierie<Date = number> {
     enStockM3: number;
     capaciteM3: number;
     stock: { famille: FamilleDeSciage; essence: string; volumeM3: number }[];
+    // D-0352 : une famille qui se vend sèche passe au séchoir ; ce qui n'y tient pas part vert, moins cher.
+    sechoirs: { cellules: number; capaciteM3: number; occupeM3: number };
     decoteComptant: number;
   };
   achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
@@ -162,6 +166,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         ageDeLaLigneAnnees: valeurs.age(s, etat.jourCourant, lire),
         capaciteM3ParJour: versM3(valeurs.capaciteJour(s, etat.jourCourant, lire)),
         seuilDiametreCm: seuil(s),
+        cellulesDeSechoir: s.cellulesDeSechoir,
         fermee,
         encheres: enchere && { motif: enchere.motif, clotureLe: enchere.clotureLe, offreCentimes: enchere.offreDuJoueur?.prix ?? null },
         aVendre: siennes.includes(s) || fermee ? null : {
@@ -275,24 +280,32 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       const avantM3 = (promis.get(cle) ?? 0) + c.volumeM3 - c.pretM3;
       promis.set(cle, avantM3);
       const parJour = sciesParSemaine(semainePassee, c) / JOURS_PAR_SEMAINE;
-      return { id: c.id, famille: c.famille, essence: c.essence, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > parJour * (c.echeance - jour) };
+      const { sechage } = monde().essences[c.essence].scie!;
+      const joursDeSciage = Math.max(0, c.echeance - jour - (seVendSeche(c) ? sechage.cycleJours : 0));
+      const secheATempsM3 = carnet.enSechage.filter((l) => l.essence === c.essence && l.sortLe <= c.echeance && familleDe(l) === c.famille).reduce((s, l) => s + l.volumeM3, 0);
+      return { id: c.id, famille: c.famille, essence: c.essence, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > secheATempsM3 + parJour * joursDeSciage };
     };
     return {
       acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois'),
-      reglages: carnet.reglages, enStockM3: enStockM3(carnet), stock: stockParProduit(carnet), decoteComptant: lireNombre(p, 'decote_comptant'),
+      reglages: carnet.reglages, enStockM3: enStockM3(carnet), stock: stockParProduit(carnet), sechoirs: { cellules: scierie.cellulesDeSechoir, capaciteM3: scierie.cellulesDeSechoir * lireNombre(p, 'capacite_sechoir_m3'), occupeM3: carnet.enSechage.reduce((s, l) => s + l.volumeM3, 0) }, decoteComptant: lireNombre(p, 'decote_comptant'),
       capaciteM3: capaciteDuStockDeSciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_stock_sciages_semaines')),
     };
   }
 
+  const familleDe = ({ essence, qualite }: { essence: string; qualite: QualiteSciable }): FamilleDeSciage => monde().essences[essence].scie!.familles[qualite];
+
   function stockParProduit({ stock }: EtatDuCarnet): MaScierie['carnet']['stock'] {
     const produits = new Map<string, MaScierie['carnet']['stock'][number]>();
     for (const { essence, qualite, volumeM3 } of tasDeSciages(stock)) {
-      const famille = monde().essences[essence].scie!.familles[qualite];
+      const famille = familleDe({ essence, qualite });
       const cle = `${famille}:${essence}`;
       produits.set(cle, { famille, essence, volumeM3: (produits.get(cle)?.volumeM3 ?? 0) + volumeM3 });
     }
     return [...produits.values()].sort((a, b) => b.volumeM3 - a.volumeM3);
   }
+
+  const sechoirs = creerReglesDeSechage(p);
+  const seVendSeche = ({ famille }: CommandeDeSciages): boolean => sechoirs.seDemandeSeche(famille);
 
   const sciesParSemaine = (production: EtatDuCarnet['semainePassee'], { famille, essence }: CommandeDeSciages): number =>
     Object.entries(production[essence] ?? {}).filter(([q]) => monde().essences[essence].scie!.familles[q as QualiteSciable] === famille).reduce((s, [, m3]) => s + m3, 0);

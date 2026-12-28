@@ -352,12 +352,16 @@ describe('Banc complet, sans joueur, avec les paramètres de la version', () => 
   });
 });
 
-describe('Repère de lots vendus [D-0343 P4, précision]', () => {
-  it('84 % des lots vendus (S-0174), à ±25 % : tenu entre 63 % et 100 %', () => {
+describe('Repère de lots vendus [D-0343 P4, précision, D-0356 P1]', () => {
+  it('84 % des lots vendus à la séance (S-0174), à ±25 % : tenu entre 63 % et 100 %', () => {
     expect(repere('D-0343 lots vendus')).toMatchObject({ reference: 0.84 });
     expect(passe('D-0343 lots vendus', 0.84)).toBe(true);
     expect(passe('D-0343 lots vendus', 0.64)).toBe(true);
     expect(passe('D-0343 lots vendus', 1)).toBe(true);
     expect(passe('D-0343 lots vendus', 0.62)).toBe(false);
+  });
+
+  it('la part vendue sur la vie du lot est affichée, sans borne [D-0356 P1]', () => {
+    expect(repere('D-0343 lots vendus sur leur vie').borne).toBeUndefined();
   });
 });

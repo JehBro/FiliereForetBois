@@ -37,12 +37,13 @@ const pourCent = (part: number) => `${Math.round(part * 100)} %`;
 
 // ---------------------------------------------------------------- une scierie à vendre
 
-export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm }: ScierieDuBassin): Ligne[] {
+export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm, cellulesDeSechoir }: ScierieDuBassin): Ligne[] {
   return [
     ['Taille', nomDeLaLigne(ligne)],
     ['Âge de la ligne', ageEnClair(ageDeLaLigneAnnees)],
     ['Sciage au plus', `${volume(capaciteM3ParJour)} de bois par jour`],
     ['Diamètre des bois', `${seuilDiametreCm} cm au plus`],
+    ['Séchoir', nombreDeCellules(cellulesDeSechoir)],
     ...(aVendre === null ? [] : [['Valeur comptable', montantExact(aVendre.valeurComptableCentimes)], [encheres === null ? 'Prix demandé' : 'Prix de repère', montantExact(aVendre.prixDemandeCentimes)]] as Ligne[]),
   ];
 }
@@ -199,6 +200,13 @@ export const CE_QUE_FAIT_LE_STOCK = (decoteComptant: number) => `Des sciages san
 
 export const phraseDuStockDeSciages = ({ carnet: { enStockM3, capaciteM3 } }: MaScierie): string => `${volume(enStockM3)} de sciages attendent, pour ${volume(capaciteM3)} de place. Les sciages prêts pour une commande comptent aussi.`;
 
+const nombreDeCellules = (n: number): string => (n === 0 ? 'aucun' : `${n} cellule${n > 1 ? 's' : ''}`);
+
+// D-0352.
+export const phraseDesSechoirs = ({ carnet: { sechoirs: { cellules, capaciteM3, occupeM3 } } }: MaScierie): string => (cellules === 0
+  ? 'Pas de séchoir : les sciages que les clients veulent secs partent verts, moins cher, chez un sécheur.'
+  : `Séchoir (${nombreDeCellules(cellules)}) : ${volume(occupeM3)} de sciages y sèchent, pour ${volume(capaciteM3)} de place. Ce qui n’y tient pas part vert, moins cher, chez un sécheur.`);
+
 export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map(({ essence, famille, volumeM3 }) => [nomDuProduit(essence, famille), volume(volumeM3)]);
 
 export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, memoireDesRetardsMois } }: MaScierie): string {
@@ -221,7 +229,7 @@ export function detailDuCout({ coutM3Centimes: cout, prixDeVenteM3Centimes: prix
   if (cout === null || prix === null) return [];
   return [
     ['Bois, rendu à la scierie', montantExact(cout.bois)],
-    ['Sciage', montantExact(cout.transformation)],
+    ['Sciage et séchage', montantExact(cout.transformation)],
     ['Salaires', montantExact(cout.salaires)],
     ['Entretien', montantExact(cout.entretien)],
     ['Connexes vendus', ecart(-cout.connexes)],

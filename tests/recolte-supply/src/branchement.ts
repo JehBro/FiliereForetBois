@@ -90,6 +90,8 @@ export const Transformation: ModuleTransformation = {
       enregistrementCoderst: DELAIS_ICPE.enregistrement_coderst,
     }),
 };
-export const Recolte: ModuleRecolte = { ...creerRecolte(PARAMETRES_DU_JEU), ...creerEquipes(PARAMETRES_DU_JEU), lotsBordDeRouteDeLExploitant };
+// Prix d'essai : le vrai n'est pas publié (D-0355 P5).
+const AVEC_UN_PRIX_DESSAI = { ...PARAMETRES_DU_JEU, valeurs: { ...PARAMETRES_DU_JEU.valeurs, prix_bois_industrie_t: 40 } };
+export const Recolte: ModuleRecolte = { ...creerRecolte(AVEC_UN_PRIX_DESSAI), ...creerEquipes(PARAMETRES_DU_JEU), lotsBordDeRouteDeLExploitant };
 export const Pilotage: ModulePilotage = pilotage;
 export const Carnet: ModuleCarnet = carnet;

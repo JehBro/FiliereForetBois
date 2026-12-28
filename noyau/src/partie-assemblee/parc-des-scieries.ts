@@ -72,7 +72,7 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     const annees = [...etat.margesPassees![scierie.rang], ...(lire<EtatDesScieries>('scierie').annees[scierie.rang] ?? [])];
     if (!ligneEnFinDeVie(annees.map((a) => a.marge), anneesDeJugement)) return etat;
     const avantCharges = margeMoyenne(annees.map((a) => a.avantChargesFixes), anneesDeJugement)!;
-    const attendue = Math.round(avantCharges / valeurs.partDeCadence(scierie, jour, lire)) - (scierie.entretienMensuel + scierie.salairesMensuels) * MOIS_PAR_AN;
+    const attendue = Math.round(avantCharges / valeurs.partDeCadence(scierie, jour, lire)) - (scierie.entretienMensuel + scierie.entretienMensuelDesSechoirs + scierie.salairesMensuels) * MOIS_PAR_AN;
     const taux = lire<EtatDesEmprunts>('emprunts').tauxAnnuel + banque.ecart_taux;
     const parMois = mensualite(valeurs.prixDesLignesNeuves(scierie), taux, valeurs.dureeDAmortissement);
     if (racheterOuFermer(attendue, parMois * MOIS_PAR_AN) === 'fermer') return fermer(etat, scierie, contexte);

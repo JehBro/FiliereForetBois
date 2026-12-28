@@ -25,6 +25,7 @@ import type { ClasseQualite } from '../supply/stocks';
 import { bornesDeSciage, finBoutDesBilles, facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
 import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
+import { creerReglesDeSechage, type Sechage } from './sechage-des-scieries';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
 
@@ -40,7 +41,9 @@ export interface Scierie {
   coutVariableM3: Centimes;
   salairesMensuels: Centimes; // des permanents, payés même sans bois à scier (D-0319 P2)
   sciagesParAnM3: number; // à pleine cadence
-  entretienMensuel: Centimes;
+  entretienMensuel: Centimes; // de la ligne
+  cellulesDeSechoir: number; // D-0352 P1
+  entretienMensuelDesSechoirs: Centimes;
   distancesM: number[]; // par unité, en mètres par la route
 }
 
@@ -54,7 +57,9 @@ export interface BoisScie {
   prixSurPied: string;
   partSciee: number; // sciages étiquetés par m³ rond (D-0243 P2)
   partTransformee: number; // sciages sortis de la ligne par m³ rond, avant tri
-  prixSciagesM3: Record<QualiteSciable, Centimes>;
+  prixSciagesM3: Record<QualiteSciable, Centimes>; // verts
+  seVendSec: Record<QualiteSciable, boolean>;
+  sechage: Sechage;
   connexesM3: Centimes; // valeur des connexes par m³ rond scié
   familles: Record<QualiteSciable, FamilleDeSciage>;
 }
@@ -174,7 +179,8 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
   const foretsDeLaRegionHa = valeurDeLaTable(lireTable(p, 'surface_forestiere_region_ha'), region, 'surface_forestiere_region_ha');
   const nombrePrevu = Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'scieries_bots_par_bassin'), region, 'scieries_bots_par_bassin') * echelle));
   const capaciteMaxM3 = capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, lireNombre(p, 'marge_capacite_sciage'));
-  const scieries = lesScieries(bassin, nombrePrevu, capaciteMaxM3, essences, valeurs, p);
+  const partsDesEssences = lesPartsDesEssences(bassin, unites);
+  const scieries = lesScieries(bassin, nombrePrevu, capaciteMaxM3, essences, partsDesEssences, valeurs, p);
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
   const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, creerCable(p).equipesAuCable(region), p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
@@ -222,7 +228,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     essences,
     classesDeDiametre,
     diametresCm,
-    partsDesEssences: lesPartsDesEssences(bassin, unites),
+    partsDesEssences,
     partsSciables: partsSciables(Object.keys(essences), scieries.map((s) => s.ligne), diametresCm, p),
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
@@ -313,7 +319,7 @@ function rendementMoyen(essences: Record<string, EssenceDuMonde>, part: 'partSci
 }
 
 // D-0318 P1 : autant de scieries que dans la région, à la taille de ce qu'elle scie.
-function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3: number, essences: Record<string, EssenceDuMonde>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
+function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3: number, essences: Record<string, EssenceDuMonde>, partsDesEssences: Record<string, number>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
   const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { debit_ligne_m3_jour: number }>;
   const joursParAn = lireNombre(p, 'jours_travailles_an');
   const joursDeParc = lireNombre(p, 'capacite_stock_entree_jours') + lireNombre(p, 'capacite_boxes_jours');
@@ -327,6 +333,7 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
   // Un petit bassin d'essai garde toujours une scierie.
   const nombre = Math.max(1, nombreDeScieriesDuBassin(nombrePrevu, capaciteMaxM3, capacites.petite));
   const tailles = taillesDesScieries(nombre, capaciteMaxM3, capacites, lireNombre(p, 'grandes_lignes_max_par_bassin'));
+  const sechoirs = creerReglesDeSechage(p);
   const { noeuds, troncons, usines } = bassin.reseau;
   if (usines === undefined || usines.length === 0) throw new Error('bassin sans emplacement d\'usine');
   const connus = new Set(noeuds.map((n) => n.id));
@@ -344,6 +351,7 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
     const permanents = salariesDUneLigne(ligne, salaries, lireNombre(p, 'part_saisonniere_petite'))?.permanents ?? 0;
     const salairesMensuels = Math.round(permanents * salaire);
     const salairesParM3 = (salairesMensuels * MOIS_PAR_AN) / (boisSciePar(ligne) * rendementMoyen(essences, 'partTransformee'));
+    const cellulesDeSechoir = sechoirs.cellulesAuDepart(sciagesASecherParAn(capacites[taille], ligne, essences, partsDesEssences));
     return {
       id: `scierie-${rang + 1}`,
       rang,
@@ -357,6 +365,8 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
       salairesMensuels,
       sciagesParAnM3: capacites[taille],
       entretienMensuel: Math.round((depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf')) * entretien) / MOIS_PAR_AN),
+      cellulesDeSechoir,
+      entretienMensuelDesSechoirs: Math.round((cellulesDeSechoir * sechoirs.entretienAnnuel) / MOIS_PAR_AN),
       distancesM: bassin.unites.map((u) => {
         const metres = distances.get(u.placeDeDepot ?? '');
         if (metres === undefined) throw new Error(`unité ${u.id} : place de dépôt non reliée à ${usine}`);
@@ -364,6 +374,23 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
       }),
     };
   });
+}
+
+// Une scierie bot scie le mélange des forêts du bassin ; la grande ligne, ses seuls résineux (D-0243 P1).
+function sciagesASecherParAn(sciagesParAnM3: number, ligne: TailleDeLigne, essences: Record<string, EssenceDuMonde>, partsDesEssences: Record<string, number>): Record<'feuillus' | 'resineux', number> {
+  const [parGroupe, qualites] = [{ feuillus: 0, resineux: 0 }, ['Q1', 'Q2', 'Q3'] as const];
+  let total = 0;
+  for (const [essence, part] of Object.entries(partsDesEssences)) {
+    const { scie, groupe, qualites: moyennes } = essences[essence];
+    if (scie === undefined || (ligne === 'grande_canter' && groupe === 'feuillus')) continue;
+    for (const q of qualites) {
+      const sciages = part * moyennes[q] * scie.partSciee;
+      total += sciages;
+      if (scie.seVendSec[q]) parGroupe[groupe] += sciages;
+    }
+  }
+  if (total === 0) return parGroupe;
+  return { feuillus: (sciagesParAnM3 * parGroupe.feuillus) / total, resineux: (sciagesParAnM3 * parGroupe.resineux) / total };
 }
 
 const usineDe = ({ reseau: { usines = [] } }: PaquetDeBassin, rang: number): string => usines[rang % usines.length];
@@ -427,13 +454,17 @@ function leSciage(essence: string, c: CorrespondanceDEssence, groupe: 'feuillus'
   const partTransformee = lireNombre(p, 'rendement_parc') * valeurDeLaTable(lireTable(p, 'rendement_sciage'), c.rendement, 'rendement_sciage');
   // R-36 : aucune vente en extérieur n'est encore distinguée des autres.
   const famille = (choix: 1 | 2 | 3) => familleDeSciage({ essence, groupe: essence === 'peuplier' ? 'peuplier' : groupe, choix, enExterieur: false }); // constante : choix 1 à 3
+  const familles = { Q1: famille(1), Q2: famille(2), Q3: famille(3) }; // constante : la qualité donne le rang du choix de sciage
+  const regles = creerReglesDeSechage(p);
   return {
     prixSurPied: c.prix_sur_pied,
     partTransformee,
     partSciee: partTransformee * lireNombre(p, 'rendement_tri'),
     connexesM3: Math.round((1 - partTransformee) * (densiteKgM3 / KG_PAR_TONNE) * prixDesConnexesT(groupe, p)),
     prixSciagesM3: { Q1: prixDe('Q1'), Q2: prixDe('Q2'), Q3: prixDe('Q3') },
-    familles: { Q1: famille(1), Q2: famille(2), Q3: famille(3) }, // constante : la qualité donne le rang du choix de sciage
+    familles,
+    seVendSec: { Q1: regles.seDemandeSeche(familles.Q1), Q2: regles.seDemandeSeche(familles.Q2), Q3: regles.seDemandeSeche(familles.Q3) },
+    sechage: regles.sechage(groupe),
   };
 }
 
@@ -474,7 +505,7 @@ function lesClasses(p: Parametres): string[] {
 function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const charges: Record<string, Centimes> = { [monde.joueur]: 0 };
   for (const pr of monde.proprietaires) charges[pr.id] = chargesDUneForet(pr, p);
-  for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel + sc.salairesMensuels;
+  for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel + sc.entretienMensuelDesSechoirs + sc.salairesMensuels;
   for (const id of monde.industriels) charges[id] = 0;
   for (const etf of monde.etfs) charges[etf] = 0;
   for (const equipe of monde.equipes) charges[equipe.etf] += chargesDUneEquipe(equipe.chaine, p);
@@ -527,7 +558,7 @@ function tresorerieDUnNegociant({ essences, partsDesEssences, recolte, unites }:
 
 export function chargesMensuellesDeLaScierie(monde: Monde, scierie: Scierie): Centimes {
   const m3ParMois = (scierie.consommationJour / depuisM3(1)) * (JOURS_PAR_AN / MOIS_PAR_AN);
-  return scierie.entretienMensuel + scierie.salairesMensuels + Math.round(m3ParMois * rendementMoyen(monde.essences, 'partTransformee') * scierie.coutVariableM3);
+  return scierie.entretienMensuel + scierie.entretienMensuelDesSechoirs + scierie.salairesMensuels + Math.round(m3ParMois * rendementMoyen(monde.essences, 'partTransformee') * scierie.coutVariableM3);
 }
 
 export function periodeDHiver(p: Parametres): { moisDeDebut: number; dureeMin: number; dureeMax: number } {

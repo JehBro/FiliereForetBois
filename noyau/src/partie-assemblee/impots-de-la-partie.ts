@@ -7,6 +7,7 @@
 // aussi (D-0351 P3) ; il n'a pas de matériel, mais le bois qu'il a payé et pas encore vendu compte.
 
 import type { Centimes } from '../argent/argent';
+import { valeurDuStockPourLImpot } from '../bots/departs';
 import { depuisEuros } from '../argent/argent';
 import { amortissementDuMaterielDUnPrestataire, beneficeImposable, deductionDesDeficits, impotSocietes, type ReportDesDeficits } from '../etat/taxes';
 import { dureesDepuis } from '../economie/actifs';
@@ -20,7 +21,7 @@ import type { EtatDesEmprunts } from './emprunts';
 import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { EtatDeLExploitation } from './chantiers';
 import type { Monde } from './monde';
-import type { EtatDesStocks } from './stocks-et-transport';
+import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
 import { categorieDuMateriel, type Materiel } from './materiel-du-joueur';
 import { annoncer, EXTERIEUR, payer, tresorerie, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
@@ -41,7 +42,7 @@ export interface EtatDesImpots {
 }
 
 const RECETTES: Poste[] = ['vente_de_bois_abattu', 'vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'vente_de_depot', 'aide_aux_machines'];
-const DEPENSES: Poste[] = ['depot', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard', 'penalite_de_contrat', 'penalite_de_commande'];
+const DEPENSES: Poste[] = ['depot', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'sechage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard', 'penalite_de_contrat', 'penalite_de_commande'];
 // Un achat de matériel se déduit sur sa durée, par l'amortissement. Un terrain ne s'amortit pas.
 const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion', 'achat_de_depot'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -60,7 +61,7 @@ export function creerCalculDeLImpot(p: Parametres): (benefice: Centimes, deficit
   };
 }
 
-export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
+export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois) => Centimes, p: Parametres): ModuleDuNoyau {
   const impot = creerCalculDeLImpot(p);
   const catalogue = creerCatalogue(p);
   const durees = dureesDepuis(p);
@@ -104,9 +105,10 @@ export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     ]);
   }
 
-  // Au prix qu'il l'a payé, travaux compris une fois coupé, moins ce qu'il doit encore aux vendeurs.
+  // Au prix qu'il l'a payé, travaux compris une fois coupé, ou à ce qu'il peut en tirer si c'est moins
+  // (D-0357 P2) ; moins ce qu'il doit encore aux vendeurs.
   function boisDuNegociant(negociant: string, lire: ContexteDePas['lire']): Centimes {
-    const coupe = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === negociant ? s + versM3(l.volume) * (l.coutM3 ?? 0) : s), 0);
+    const coupe = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === negociant ? s + valeurDuStockPourLImpot(Math.round(versM3(l.volume) * (l.coutM3 ?? 0)), valeurAuDepart(l)) : s), 0);
     const surPied = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === negociant).reduce((s, b) =>
       s + b.composants.reduce((t, c) => t + versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : monde().essences[c.essence].prixIndustrieM3 - b.coutM3), 0), 0);
     const aPayer = lire<EtatDesContrats>('contrats').echeances.reduce((s, e) => (e.de === negociant ? s + e.montant : s), 0);

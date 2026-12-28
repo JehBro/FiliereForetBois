@@ -23,7 +23,7 @@ const SCIERIE: MaScierie = {
   ],
   carnet: {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
-    reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, decoteComptant: 0.05,
+    reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, sechoirs: { cellules: 1, capaciteM3: 250, occupeM3: 40 }, decoteComptant: 0.05,
     stock: [{ famille: 'construction', essence: 'pin_maritime', volumeM3: 20 }],
     acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
   },
@@ -98,7 +98,7 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
 
   it('une scierie aux enchères, fermée ou saisie le dit (D-0315, D-0316)', () => {
     const encheres = { motif: 'depart_sans_repreneur', clotureLe: date(2), offreCentimes: null } as const;
-    const scierie: ScierieDuBassin = { rang: 1, ligne: 'petite_ruban', ageDeLaLigneAnnees: 12, capaciteM3ParJour: 30, seuilDiametreCm: 90, fermee: false, encheres, aVendre: null };
+    const scierie: ScierieDuBassin = { rang: 1, ligne: 'petite_ruban', ageDeLaLigneAnnees: 12, capaciteM3ParJour: 30, seuilDiametreCm: 90, cellulesDeSechoir: 1, fermee: false, encheres, aVendre: null };
     expect(etatDeLaScierie(scierie)).toBe('Aux enchères');
     expect(etatDeLaScierie({ ...scierie, encheres: null, fermee: true })).toBe('Fermée');
     expect(phraseDesEncheres(encheres)).toContain('sans offre, elle fermera. Les enchères se terminent le 3 février, année 1.');
