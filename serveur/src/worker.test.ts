@@ -175,7 +175,10 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     // Pas d'absence, donc rien à raconter.
     expect((await appeler('GET', '/api/partie', session)).corps.retour).toBeNull();
-    expect((await appeler('GET', '/api/journal', session)).corps).toEqual({ evenements: [], bilans: [], absence: null });
+    const journal = (await appeler('GET', '/api/journal', session)).corps;
+    expect(journal).toMatchObject({ bilans: [], absence: null });
+    // La graine change à chaque partie : une scierie du bassin a pu fermer juste avant l'arrivée du joueur.
+    expect(journal.evenements.filter((e: { unite: number | null }) => e.unite !== null)).toEqual([]);
     const finances = (await appeler('GET', '/api/finances', session)).corps;
     expect(finances).toMatchObject({ aVenir: [], patrimoine: [], creancesCentimes: 0, emprunts: { capaciteCentimes: 0, prets: [] }, carboneTonnes: 0 });
     expect(finances.valeurNetteCentimes).toBe(finances.tresorerieCentimes);
