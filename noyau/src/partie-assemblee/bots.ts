@@ -241,6 +241,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   function offrirEnSeance(contexte: ContexteDePas): void {
     const marche = contexte.lire<EtatDuMarche>('marche');
     const catalogue = lotsDeLaSeance(marche, contexte.jourDeJeu, monde());
+    const affiches = new Map(catalogue.map((lot) => [lot.id, vendeurs.prixAfficheM3(lot, contexte)]));
     const offrir = (acheteur: string, lot: number, montantCentimes: Centimes, pour?: number) =>
       contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: acheteurs(monde()).indexOf(acheteur), lot, montantCentimes, ...(pour === undefined ? {} : { pour }) } });
 
@@ -257,20 +258,15 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
         if (offre <= 0) return [];
         montants.set(lot.id, auLot(offre, lot));
         const suites = suitesDeLAchat(lot, scierie, contexte);
-        return [{ lot: lot.id, limite: auLot(limite, lot) + suites, offre: auLot(offre, lot) + suites }];
+        return [{ lot: lot.id, limite: auLot(limite, lot) + suites, offre: auLot(offre, lot) + suites, offreBasse: offre < affiches.get(lot.id)!, volumeM3: aScierM3(lot.composants) }];
       });
       const budget = disponible(tresorerieLibre(contexte, monde(), acheteur, horizonDesEngagements(acheteur)), plancher, 0);
       const deCeMois = achetesCeMoisM3(scierie, contexte);
       // Une consigne dit déjà combien acheter.
-      let resteM3 = consigneDe(scierie, contexte) === null ? reaction(scierie, contexte).plafondDuMoisM3 - deCeMois : Infinity;
-      for (const id of choisirLots(candidats, budget)) {
-        const m3 = aScierM3(catalogue.find((lot) => lot.id === id)!.composants);
-        if (m3 > resteM3) continue;
-        resteM3 -= m3;
-        offrir(acheteur, id, montants.get(id)!, scierie.rang);
-      }
+      const resteM3 = consigneDe(scierie, contexte) === null ? reaction(scierie, contexte).plafondDuMoisM3 - deCeMois : Infinity;
+      for (const id of choisirLots(candidats, budget, resteM3)) offrir(acheteur, id, montants.get(id)!, scierie.rang);
     }
-    negociants.offrirEnSeance(catalogue, (lot) => plancherObserveM3(lot, marche, contexte.jourDeJeu), contexte);
+    negociants.offrirEnSeance(catalogue, { plancherObserveM3: (lot) => plancherObserveM3(lot, marche, contexte.jourDeJeu), affiches }, contexte);
     // D-0288 P7 : l'industrie prend tout ce qui n'est pas sciable, à son prix.
     for (const lot of industriePleine(contexte) ? [] : catalogue.filter(sansSciage)) {
       const montant = auLot(valeurDuLotM3(lot, null, contexte), lot);

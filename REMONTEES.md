@@ -6,176 +6,105 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-61 : la tempête fait baisser les résineux et le destructeur perd, mais les lots se vendent moins ; deux tests contredits
-Où : D-0343 P1, P2 et P4, D-0184 (tests/bots, decider.test.ts), D-0317 P4, D-0211 T2a.
+### Remontée R-67 : audit de la chaîne de valeur, le hêtre se vend trop cher et le frêne pas assez
+Où : D-0350, `prix_reference_sciages`, `correspondance_essences`, `cout_transformation_m3`, S-0153, S-0343.
 
-**Deux tests contredits.** D-0343 P1 dit qu'un acheteur offre toujours ce qu'il peut payer, même quand sa limite passe sous le prix plancher. Deux tests plus anciens demandent le contraire, « pas d'offre sur un lot dont le plancher la dépasse » pour une scierie et « rien au-delà de sa limite » pour un industriel. Je les ai laissés tels quels et déclarés comme rouges attendus.
+Constat. L'audit demandé est fait pour les dix essences principales. Le détail terme par terme est remis au fondateur à part, parce qu'il contient un paramètre privé. Rapport entre ce qu'une petite scierie peut payer sur pied au premier jour et le prix de référence :
 
-**La tempête.** Mêmes parties avec et sans tempête majeure, bassins de 100 000 ha, six parties, deux régions. Le bois tombé représente deux ans et demi à sept ans de récolte.
+| Hêtre | Chêne, pin sylvestre | Peuplier, pin maritime, douglas | Sapin, châtaignier | Épicéa | Frêne |
+| --- | --- | --- | --- | --- | --- |
+| environ 2 | environ 1,4 | 1,2 à 1,3 | environ 1 | environ 0,8 | environ 0,6 |
 
-| Prix du bois sur pied, départ = 1 | un an après, avec | sans | deux ans après, avec | sans |
-| --- | --- | --- | --- | --- |
-| Résineux (épicéa, sapin, pin maritime) | 0,91 | 1,03 | 0,94 | 1,09 |
-| Feuillus (hêtre, chêne, châtaignier) | 1,13 | 1,10 | 1,20 | 1,15 |
+1. **Un seul prix pour toute la production.** Le hêtre se vend en entier au prix du plot de choix. Le frêne et le châtaignier se vendent aussi à ce prix, faute du leur. Le chêne de qualité Q3 se vend au prix de Q2.
+2. **Le coût de sciage a un paramètre**, `cout_transformation_m3`, contrairement à ce que D-0350 supposait. Mais sa source décrit des gros bois résineux vers 2012, et le jeu l'applique aux feuillus et à des prix de 2025.
+3. **Le coût de sciage n'explique pas le hêtre à lui seul** : il faudrait le tripler. Et l'augmenter baisserait encore le frêne et l'épicéa, déjà trop bas.
+4. L'écorce est comptée au prix des plaquettes et des sciures (R-22), ce qui gonfle un peu les connexes de toutes les essences.
 
-Les résineux baissent donc, de 12 % au bout d'un an par rapport à la même partie sans tempête, et jusqu'à 31 % dans le cas le plus fort. D-0211 T2a attend au moins 30 %. Les feuillus ne baissent pas. Deux ans après, 66 à 79 % du bois tombé est encore au sol.
-
-**Les lots vendus.** Quatre parties de deux ans, 100 000 ha, sans tempête. Le repère de D-0343 P4 est de 84 % des lots vendus et 4,18 offres par lot.
-
-| | N.-Aquitaine avant | après | Auvergne-Rhône-Alpes avant | après |
-| --- | --- | --- | --- | --- |
-| Lots à scier vendus à une séance | 37 et 27 % | 21 et 13 % | 37 et 29 % | 34 et 29 % |
-| Lots de la première année vendus en fin de compte | 42 et 31 % | 38 et 29 % | 83 et 72 % | 75 et 71 % |
-| Offres par lot qui en reçoit au moins une | non mesuré | 2,8 et 3,4 | non mesuré | 5,2 et 4,6 |
-
-Par séance, aucune région n'est dans les 63 à 100 % de la tolérance. En fin de compte, l'Auvergne-Rhône-Alpes y est. Deux causes se voient dans les relevés :
-1. **Les offres trop basses occupent la place.** Une scierie au stock plein n'achète qu'un volume limité par mois (D-0317 P4), et son argent est compté. Elle remplit maintenant ce volume et ce budget avec des offres basses que le vendeur refusera. Les lots écartés pour cette raison passent, en Nouvelle-Aquitaine, de 70 et 113 à 800 et 275 pour le volume, et de 93 et 229 à 213 et 1 210 pour le budget.
-2. **Les forêts publiques reportent beaucoup moins de coupes** (D-0343 P3), donc il y a plus de lots en vente pour les mêmes scieries. Elles vendent davantage au bord de la route, 42 000 à 51 000 m³ la deuxième année en Nouvelle-Aquitaine au lieu de 2 000 à 3 000.
-
-**Destructeur contre prudent (D-0343 P5).** Nouvelle-Aquitaine, 100 000 ha, 30 ans, une seule partie par joueur, départ à 200 000 €. Le prudent finit à 526 000 €, le destructeur à 120 000 €. Le destructeur est devant pendant dix ans (316 000 € contre 292 000 €), puis tombe à 88 000 € à quinze ans et ne remonte pas. **Replanter à ses frais suffit donc à punir la coupe rase répétée, sans prime à la prudence.** À confirmer avec d'autres graines et une autre région.
-
-Sur ces 30 ans sans joueur, aucun bois ni argent créé ou perdu, et le bois sur pied tient (180 m³/ha au départ, 171 vers la fin). La récolte fait 257 000 m³ par an, pour 361 000 de référence.
-
-**Le prix des forêts (D-0343 P6).** Corrigé le 2026-12-28 : j'avais comparé à un repère remplacé (4 850 €/ha) et écrit que l'écart était là dès les premières ventes. C'est faux. La mesure juste et sa cause sont dans R-65.
-
-Ce qui est bloqué : le repère d'invendus du banc B2, et T2a pour les feuillus.
-
-Options vues pour les lots :
-- (a) **Une scierie remplit d'abord son mois et son budget avec les lots où son offre atteint le prix demandé au départ**, puis dépose ses offres basses avec ce qui lui reste. Les vendeurs entendent toujours les offres basses.
-- (b) **Une offre basse ne compte ni dans le mois ni dans le budget.** Si plusieurs passent d'un coup, la scierie achète trop.
-- (c) Laisser ainsi : le bois mal placé reste invendu, surtout en Nouvelle-Aquitaine.
-
-Recommandation du développeur : (a), et corriger les deux tests selon D-0343. Non décidée.
-
-### Remontée R-62 : le séchage a sa demande, il lui manque les séchoirs du premier jour et une raison d'en acheter
-Où : D-0348 P2, D-0182, D-0344, U-0134, D-0243 P6.
-
-Constat. Les règles pures sont écrites et testées (part de la demande séchée, prix de départ du sec), mais le séchage n'est pas branché dans la partie. Il manque :
-1. **Qui a un séchoir le premier jour.** Quand une famille de sciages ne se demande plus que sèche, une scierie sans séchoir n'a plus d'acheteur pour elle. Rien ne dit si les scieries du bassin en ont, ni si le joueur en trouve un dans celle qu'il achète.
-2. **Ce que devient un sciage vert dont personne ne veut** : se vend-il moins cher à quelqu'un qui le sèche, ou pas du tout ?
-3. **Ce que le séchoir rapporte.** Le prix de départ du sec est celui du vert plus l'énergie dépensée. Le joueur récupère donc son énergie, et jamais le prix du séchoir (300 000 € dans les paramètres). L'écart ne se creuse que si le sec manque.
-4. **La place.** Le séchage à l'air dure 6 à 32 semaines et occupe le parc à sciages. À confronter à la place de ce parc.
-5. La story U-0134 est toujours marquée « à réécrire ».
-
-Ce qui est bloqué : U-0134.
+Ce qui est bloqué : D-0343 P6 (prix des forêts sur la durée d'une partie).
 
 Options vues :
-- (a) **Chaque scierie du bassin, celles à vendre comprises, a au départ le séchoir qu'il faut pour sa production.** Le marché démarre à l'équilibre. Le joueur gère ses cellules et en achète s'il s'agrandit.
-- (b) **Personne n'en a, et le vert se vend avec une décote à un sécheur du dehors.** Acheter un séchoir devient un vrai choix, payé par cette décote. Il faut donner la décote.
-- (c) Pas de séchage en janvier : tout se vend comme aujourd'hui.
+- (a) **Donner un prix de sciage par qualité au hêtre, au chêne, au frêne et au châtaignier**, avec une source. C'est ce qui agit dans le bon sens pour toutes.
+- (b) Donner un coût de sciage propre aux feuillus, et réévaluer celui des résineux.
+- (c) Les deux, dans cet ordre, avec une mesure entre les deux.
 
-Recommandation du développeur : (b), parce que la décision d'investir y a un sens pour le joueur et que les scieries bots n'ont rien de plus à gérer. Non décidée.
+Recommandation du développeur : (c), en commençant par les prix. Non décidée.
 
-### Remontée R-63 : parc à sciages, reports, aide et assurance, lectures à confirmer
-Où : D-0343 P3, D-0344, D-0347, D-0348 P1, U-0154, U-0140.
+### Remontée R-68 : revendre et certifier une forêt, lectures à confirmer
+Où : D-0353 (P1, P2), U-0045, U-0136.
 
 Ce qui est bloqué : rien. C'est construit avec les lectures suivantes.
 
-Parc à sciages :
-1. **Rien ne change tant que le joueur ne règle rien** : les sciages sans commande partent tout de suite, 5 % moins cher. Deux cases dans l'onglet « Carnet » : accepter seul ce que la scierie peut tenir, garder au parc ce qui n'est pas commandé. Quand le parc est plein, le surplus part au comptant.
-2. Les 5 % de moins ne touchent que les scieries du joueur. Les autres n'ont pas de carnet : leur appliquer la baisse reviendrait à changer le prix de tout le bassin.
-3. « Ce que la scierie peut tenir » se juge produit par produit (une famille dans une essence), au rythme de la semaine passée. **La consigne peut donc se tromper** : si l'essence manque la semaine suivante, la commande part en retard. C'est arrivé lors de l'essai dans le navigateur.
-4. Les sciages mis de côté pour une commande occupent aussi le parc.
-5. Un stock de sciages compte dans la valeur nette au prix du comptant.
+Revendre une forêt :
+1. **Le joueur fixe le prix minimum qu'il accepte**, et peut retirer sa forêt de la vente tant qu'aucun acheteur n'est engagé.
+2. La vente rembourse le prêt qui a payé cette forêt, et lui seul. Le reste va au joueur.
+3. Une forêt dont une coupe est en cours ne peut pas être mise en vente avant la fin de cette coupe.
+4. **Vendre une scierie n'est pas encore possible pour le joueur** : c'est l'autre moitié de U-0045.
 
-Reports :
-6. La part de coupes reportée d'un petit propriétaire est celle de ses lots invendus parmi ses lots invendus et ses ventes récentes. Chaque coupe est tirée au sort avec cette chance.
-7. Une forêt publique ou un grand propriétaire ne représente pas la coupe d'une unité tant que son lot invendu est là.
+Certifier une forêt :
+5. Chaque forêt se certifie à part, et la cotisation se paie chaque année. FSC coûte le même prix que PEFC, faute d'un tarif FSC.
+6. Une coupe rase au-delà de la surface permise n'est jamais bloquée. Le jeu avertit avant, et **l'infraction reste au dossier jusqu'au prochain audit**.
+7. Un seul tirage d'audit par an et par forêt. S'il trouve une infraction, la certification est suspendue un an.
+8. La part de forêts privées déjà certifiées est tirée par propriétaire, pas par parcelle.
+9. Le bois certifié ne se vend pas encore plus cher : c'est U-0137 et U-0138.
 
-Aide au renouvellement :
-8. Un bot dépose toujours son dossier. **Le joueur a trois ans pour cliquer**, depuis la fiche de sa forêt. Passé ce délai, il perd l'aide. Un dossier demandé est toujours accordé.
-9. Une forêt qui se ressème seule n'ouvre pas de dossier : il n'y a pas de travaux à payer.
-10. La fiche d'encyclopédie de l'aide n'est pas écrite.
+Négociants (D-0351) :
+10. Le bénéfice imposable d'un négociant compte son stock de bois au prix payé.
 
-Assurance :
-11. La valeur des arbres détruits est celle de la forêt (D-0303) moins son sol nu, au prorata du bois tombé. Elle comprend ce que de jeunes arbres vaudront plus tard.
+Recommandation du développeur : garder ces lectures, non décidée.
 
-Recommandation du développeur : garder ces lectures, non décidée. Pour le point 3, la consigne pourrait ne compter que le bois déjà au parc de la scierie.
+### Remontée R-69 : nouvelles mesures, plus de lots vendus, et des négociants encore rares
+Où : D-0349, D-0343 P4 (84 % des lots vendus, tolérance 63 à 100 %), D-0351, D-0345.
 
-### Remontée R-64 : les négociants sont branchés, mais presque inactifs même après une tempête
-Où : D-0345 (P1 à P4 et condition de réouverture « Les négociants restent inactifs, même après une tempête »), D-0340.
+**Les lots en séance.** Deux ans, sans tempête, bassins de 100 000 ha, deux graines par région. Les relevés d'avant avaient été faits avec un autre programme, au comptage proche mais peut-être pas identique : l'ordre de grandeur se compare, pas le point près.
 
-Constat. Trois négociants par région achètent au bord de la route et expédient en conteneurs, avec leurs comptes. Mesures sur deux ans, bassins de 100 000 ha :
+| | N.-Aquitaine avant | maintenant | Auvergne-Rhône-Alpes avant | maintenant |
+| --- | --- | --- | --- | --- |
+| Lots vendus à une séance | 21 et 13 % | 31 et 24 % | 34 et 29 % | 38 et 33 % |
+| Lots de la première année vendus en fin de compte | 38 et 29 % | 75 et 68 % | 75 et 71 % | 87 et 88 % |
+| Offres par lot qui en reçoit au moins une | 2,8 et 3,4 | 3,0 et 2,8 | 5,2 et 4,6 | 4,9 et 4,7 |
 
-| Bois acheté en deux ans | sans tempête | avec une tempête majeure |
-| --- | --- | --- |
-| Nouvelle-Aquitaine | 0 à 100 m³ | 0 à 580 m³, aucun départ de conteneur |
-| Auvergne-Rhône-Alpes | 0 à 100 m³ | environ 120 à 1 000 m³, 1 à 8 départs réservés |
+**En fin de compte, les deux régions sont dans la tolérance. À une séance donnée, aucune ne l'est.** Un lot invendu en séance se vend donc plus tard, à une autre séance ou de gré à gré.
 
-Aucun ne fait faillite, aucun bois ni argent créé ou perdu. La cause est le prix : le trajet de 300 km jusqu'au port, l'empotage et la marge coûtent plus que l'écart entre le prix du bassin et celui de l'export, même quand la tempête fait baisser les résineux. La condition de réouverture est donc atteinte.
+**La récolte.** En Auvergne-Rhône-Alpes, 242 000 et 249 000 m³ par an pour 251 000 de référence. En Nouvelle-Aquitaine, 243 000 et 247 000 pour 361 000, soit un tiers de moins. Je n'ai pas encore cherché pourquoi.
 
-Lectures que j'ai faites, à confirmer :
-1. Le prix à l'export est le prix de référence sur pied augmenté du coût moyen d'exploitation.
-2. Un conteneur peut mélanger les essences ; on compte en équivalents-conteneurs.
-3. Le nombre de négociants ne suit pas la taille du bassin.
-4. À prix égal, une scierie passe avant un négociant.
-5. Un négociant ne paie pas d'impôt sur ses bénéfices.
-6. Il n'achète pas les coupes publiques sur pied qui contiennent du chêne, ni le bois bloqué sur une piste en saison humide.
+**Les négociants**, deux ans avec une tempête majeure, une graine par région :
 
-Ce qui est bloqué : rien. Le débouché après tempête n'existe presque pas.
+| | Bois rond reçu avant | maintenant | Départs de conteneurs |
+| --- | --- | --- | --- |
+| Nouvelle-Aquitaine | 0 à 580 m³ | environ 660 m³ | 6, aucun avant |
+| Auvergne-Rhône-Alpes | 120 à 1 000 m³ | 300 à 400 m³ | 3, 1 à 8 avant |
 
-Options vues :
-- (a) **Laisser ainsi.** Le négociant est un acheteur de secours, rare. Après une tempête, le joueur ne peut pas compter sur lui.
-- (b) **Faire monter le prix à l'export quand le bassin est saturé**, avec une source sur les volumes exportés après Klaus ou Lothar.
-- (c) **Une distance au port propre à chaque région.** Un bassin proche d'un port en profiterait, un bassin de montagne non.
+La distance au port a donc réveillé ceux de Nouvelle-Aquitaine, mais ils restent un débouché de secours.
 
-Recommandation du développeur : (c), parce que c'est un fait vérifiable et non un réglage. Non décidée.
+Pas encore remesurés : la baisse des résineux après une tempête, et le prudent contre le destructeur sur d'autres parties.
 
-### Remontée R-65 : les forêts sont au bon prix au départ, puis montent avec le bois sur pied
-Où : D-0343 P6, D-0313 P2 (`fourchette_prix_forets_ha`, 90 % des ventes entre 720 et 14 400 €/ha), D-0307 P4.
-
-Constat.
-- **Au départ, le repère est tenu** : sur les deux premières années, 91 % des ventes (Auvergne-Rhône-Alpes) et 93 % (Nouvelle-Aquitaine) sont dans la fourchette, médiane de 3 400 à 4 700 €/ha.
-- **Les volumes sont bons** : 177 m³/ha en Nouvelle-Aquitaine comme à l'inventaire forestier, 237 en Auvergne-Rhône-Alpes pour 244. Les prix de départ du bois sur pied sont ceux de la source S-0151.
-- **Après 30 ans, il ne reste que 64 % des ventes dans la fourchette**, médiane 9 900 €/ha.
-- **La cause est le prix du bois sur pied.** En deux ans environ, il monte jusqu'à ce que les scieries peuvent payer, puis il y reste : le hêtre finit autour de trois fois son prix de départ, le chêne autour de deux fois, les pins entre 1,5 et 2 fois. Le frêne, lui, baisse. Les prix de départ des sciages et ceux du bois sur pied ne vont donc pas ensemble, essence par essence.
-
-Ce qui est bloqué : D-0343 P6 sur la durée d'une partie, et l'équilibre entre le propriétaire et le scieur, puisque tout l'écart passe au premier.
+Ce qui est bloqué : le repère d'invendus du banc B2.
 
 Options vues :
-- (a) **Recaler, essence par essence, le prix de départ des sciages ou le rendement de sciage** pour qu'une scierie moyenne puisse payer juste le prix de départ du bois sur pied. Les prix restent alors stables sans choc.
-- (b) **Partir du prix du bois sur pied que les scieries peuvent payer.** Les forêts valent alors plus cher dès le premier jour, au-dessus de la fourchette.
-- (c) **Diviser par deux les prix du bois sur pied** : 94 à 96 % des forêts sont dans la fourchette au départ, mais le prix remonte ensuite de la même façon.
-- (d) **Faire suivre à la fourchette le prix du bois.** Le repère passe, le déséquilibre reste.
+- (a) **Lire le repère de 84 % sur la vie du lot** et non sur une séance : il est alors tenu.
+- (b) Garder le repère par séance, et baisser le prix demandé à la première présentation.
+- (c) Attendre la correction des prix (R-67) avant de juger : le frêne et l'épicéa, trop peu payés aujourd'hui, comptent dans les invendus.
 
-Recommandation du développeur : (a), en commençant par le hêtre. Non décidée.
+Recommandation du développeur : (c), puis (a) si l'écart demeure. Non décidée.
+## Closes
 
 ### Remontée R-66 : ce qui manque aux stories dont la règle est déjà écrite
-Où : U-0045, U-0080, U-0110, U-0111, U-0132, U-0136, U-0152, U-0167, U-0171, U-0172.
+Close par D-0353 (2026-12-28). Revendre et certifier une forêt sont construits, lectures dans R-68. **Gérer la forêt d'un autre et redécouper ses parcelles ont maintenant leurs règles et ne sont pas encore construits.** Surveillance, gibier et plateforme de fret passent après janvier.
 
-**Stories non branchées, et pourquoi :**
-1. **Revendre une forêt (U-0045).** `decote_revente` vaut 0,5 : le joueur vendrait sa forêt à la moitié de sa valeur. Or une forêt saisie par la banque se vend à sa pleine estimation (D-0309, D-0316) : mieux vaudrait se laisser saisir que vendre. La décote vaut-elle pour les forêts, ou seulement pour le matériel ?
-2. **Certifier sa forêt (U-0136).** Il manque au fichier les surfaces maximales de coupe rase (S-0194 donne 2, 5 et 10 ha), ce que sont les « conditions » qui permettent 10 ha, et la durée d'une suspension. Sans ces règles, la certification serait un cadeau : 20 € d'entrée pour dix points d'aide en plus.
-3. **Surveiller par satellite et par LiDAR (U-0171, U-0172).** Aucune valeur au fichier pour `delai_carte_publique_deperissement`, `avance_detection_jours`, `cout_surveillance_ha_an`, `cout_lidar_ha` et `reduction_erreur_estimation`.
-4. **Gérer la forêt d'un autre, ou confier la sienne (U-0110, U-0111).** Durée, préavis et taux sont écrits (D-0226). Rien ne dit comment un propriétaire bot fixe ses objectifs, en particulier le volume maximal par an, ni combien d'offres il publie.
-5. **Dégâts de gibier (U-0080).** La pression de gibier par massif n'est pas dans le bassin.
-6. **Redécouper ses parcelles (U-0167).** Rien ne dit ce que devient l'âge quand on réunit deux peuplements différents.
-7. **Plateforme de fret (U-0132).** Elle a besoin des prévisions de production, pas construites.
+### Remontée R-65 : les forêts sont au bon prix au départ, puis montent avec le bois sur pied
+Close par D-0350 (2026-12-28), qui demande un audit de la chaîne de valeur avant toute correction. L'audit est fait, ses résultats sont dans R-67.
 
-**Couper sans autorisation (U-0152), construit, avec ces lectures :**
-1. Le contrôle vient à une date tirée dans l'année qui suit la première vente, et une seule fois.
-2. L'amende vaut 4,5 fois le prix de vente des bois, sans dépasser le plafond par hectare. C'est le maximum légal, pris à chaque fois.
-3. Une coupe retirée avant d'être vendue ne laisse pas de trace.
-4. Un contrat, une aide ou une autorisation future n'en souffrent pas.
+### Remontée R-64 : les négociants sont branchés, mais presque inactifs même après une tempête
+Close par D-0351 (2026-12-28), construite : une distance au port propre à chaque région, et l'impôt sur les bénéfices. Nouvelles mesures dans R-69.
 
-Pas construits : l'arrêt du chantier et la saisie du matériel ; le défrichement, car rien ne dit à quoi sert un terrain défriché ; la non-reconstitution, car le jeu replante d'office après une coupe finale.
+### Remontée R-63 : parc à sciages, reports, aide et assurance, lectures à confirmer
+Close par D-0354 (2026-12-28), construite : la consigne du carnet ne promet plus que ce qui est au stock ou dans le bois déjà au parc à grumes.
 
-**Changer de traitement (U-0038), construit, avec ces lectures :**
-1. Vers l'irrégulier, le changement vaut tout de suite et ne coûte rien. Vers le régulier, il commence à la coupe finale.
-2. Le choix n'existe que pour les chênaies, les autres feuillus et les résineux de montagne (D-0020).
-3. Une forêt de feuillus irrégulière redevient une chênaie si le chêne y domine, et sinon un peuplement d'autres feuillus.
-4. La fertilité du terrain ne change pas ; seule sa traduction dans la nouvelle loi de croissance change.
+### Remontée R-62 : le séchage a sa demande, il lui manque les séchoirs du premier jour et une raison d'en acheter
+Close par D-0352 (2026-12-28) : chaque scierie a ses séchoirs au premier jour. Les règles pures sont écrites et testées. **Les séchoirs ne sont pas encore dans la partie** : c'est la prochaine étape, rien ne la bloque.
 
-Ce qui est bloqué : les sept stories du premier point.
-
-Options vues, pour la plus gênante, la revente d'une forêt :
-- (a) **Aucune décote** : le vendeur paie ses frais de vente et attend un acheteur, comme n'importe quel propriétaire du bassin.
-- (b) La décote de 0,5 s'applique, et une forêt saisie la subit aussi.
-- (c) Une décote plus faible, propre aux forêts, à sourcer.
-
-Recommandation du développeur : (a). La machine est déjà là, puisque les forêts saisies passent par le même marché. Non décidée.
-
-## Closes
+### Remontée R-61 : la tempête fait baisser les résineux et le destructeur perd, mais les lots se vendent moins ; deux tests contredits
+Close par D-0349 (2026-12-28), construite : une scierie sert d'abord les lots où son offre atteint le prix demandé. Les deux tests sont corrigés par le registre et passent. Nouvelles mesures dans R-69.
 
 ### Remontée R-60 : l'aide au renouvellement et le séchage ne peuvent pas encore être construits
 Close par D-0348 (2026-12-28). L'aide est construite : un dossier après un feu, une tempête ou des scolytes, plus rien après une coupe ordinaire. Le séchage n'a que ses règles pures ; ce qui manque pour le brancher est dans R-62.

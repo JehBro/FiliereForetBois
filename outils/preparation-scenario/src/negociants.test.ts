@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { depuisM3 } from '../../../noyau/src/foret/grandeurs';
 import { avancer, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { capaciteConteneurM3, parametresDesDeparts } from '../../../noyau/src/bots/departs';
+import { estPremierJourDeLAnnee } from '../../../noyau/src/temps/calendrier';
+import type { EtatDesImpots } from '../../../noyau/src/partie-assemblee/impots-de-la-partie';
 import type { EtatDesNegociants } from '../../../noyau/src/partie-assemblee/negociants';
 import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
@@ -65,5 +67,23 @@ describe('un négociant du bassin', () => {
     const reste = aLui(etat).reduce((s, l) => s + l.volume, 0);
     expect(reste).toBeGreaterThan(0);
     expect(depart(etat)).toBeGreaterThan(etat.jourCourant);
+  });
+
+  it('paie l’impôt sur son bénéfice le 31 décembre, bois en stock compris (D-0351 P3)', () => {
+    const { impots, economie } = debut.modules as { impots: EtatDesImpots; economie: EtatDeLEconomie };
+    const rang = partie.monde().rangsDesComptes.get(negociant)!;
+    const gagne = (benefice: number): EtatPartie => {
+      const soldes = economie.soldes.map((s, r) => (r === rang ? s + benefice : s));
+      return { ...debut, modules: { ...debut.modules, economie: { ...economie, soldes }, impots } };
+    };
+    const jourDeLAn = [...Array(366).keys()].find((n) => n > 0 && estPremierJourDeLAnnee(debut.jourCourant + n))!;
+    const impotPaye = (benefice: number) => {
+      const avant = gagne(benefice);
+      return solde(avant) - solde(attendre(avant, jourDeLAn));
+    };
+    const { reduit, plafond_reduit: plafond } = P.valeurs.taux_impot_societes as Record<string, number>;
+    // Le reste de son année ne change pas : l'écart entre les deux parties est l'impôt sur ce gain.
+    const benefice = (plafond * 100) / 2;
+    expect(impotPaye(benefice) - impotPaye(0)).toBe(Math.round(benefice * reduit));
   });
 });

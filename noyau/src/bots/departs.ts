@@ -125,6 +125,13 @@ export function valeurAuM3(prixExterieurM3: number, transportAuPortM3: number, c
   return prixExterieurM3 - transportAuPortM3 - empotageAuM3(capacite, p);
 }
 
+// D-0351 P1 : son port d'export dépend de la région, pas de la distance des autres échanges.
+export function distanceAuPortDExport(region: string, distancePortKm: Record<string, number>): number {
+  const distance = distancePortKm[region];
+  if (distance === undefined) throw new RangeError(`aucune distance au port pour la région ${region}`);
+  return distance;
+}
+
 const MOIS_D_ACHATS_DE_DEPART = 2; // constante : règle de D-0340 P1, un départ par mois
 
 // D-0340 P1 : de quoi acheter le bois de ses deux premiers départs, au bord de la route.

@@ -75,8 +75,8 @@ describe('droits de priorité sur une petite forêt [D-0163 J1, S-0205]', () => 
     expect(Forets.emporteLaVente(Forets.droitsDePriorite(2, true), [], 7)).toBe(7);
   });
 
-  it('la revente suit les mêmes droits, plus une décote [D-0163 J5]', () => {
-    expect(Forets.valeurDeRevente(euros(125_000), 0.1)).toBe(euros(112_500));
+  it('une forêt se revend sans décote [D-0353 P1]', () => {
+    expect(Forets.valeurDeRevente(euros(125_000))).toBe(euros(125_000));
   });
 });
 
@@ -87,6 +87,10 @@ describe('assurance forêt [D-0163 J2, S-0206]', () => {
 
   it('jamais plus que la valeur du peuplement détruit : le plus petit des deux [D-0347 P1]', () => {
     expect(Assurance.indemnite('incendie', euros(3_000), 'incendie', 12.5, euros(20_000))).toBe(euros(20_000));
+  });
+
+  it('valeur détruite = (forêt − sol nu) × part du bois tombé [D-0354 P6]', () => {
+    expect(Assurance.valeurDuPeuplementDetruit(euros(100_000), euros(30_000), 0.4)).toBe(euros(28_000));
   });
 
   it('la formule « incendie » ne couvre pas la tempête', () => {

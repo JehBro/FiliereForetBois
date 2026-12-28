@@ -1,13 +1,13 @@
 // Le carnet de commandes des scieries du joueur (D-0338, U-0140), tenu avec le sciage : des clients du
 // dehors proposent chaque semaine des commandes fermes, à livrer à une date promise.
 //
-// Les sciages d'une commande acceptée attendent au parc. Le reste part au comptant, un peu moins cher,
+// Les sciages d'une commande acceptée attendent au stock de sciages. Le reste part au comptant, un peu moins cher,
 // ou attend une commande si le joueur le demande (D-0338 P3, D-0344).
 
 import type { Centimes } from '../argent/argent';
 import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import { lireNombre, type Parametres } from '../parametres';
-import { accepterCeQueLaScieriePeutTenir, echeanceDUneCommande, entreeAuParcASciages, facteurDeReputation, prixAuComptant, prixDUneCommande, volumeProposeEnCommandes } from '../scierie/carnet';
+import { accepterCeQueLaScieriePeutTenir, echeanceDUneCommande, entreeAuStockDeSciages, facteurDeReputation, prixAuComptant, prixDUneCommande, volumeProposeEnCommandes } from '../scierie/carnet';
 import type { LireModule } from './commandes-de-foret';
 import { estSaisie, scieriesDuJoueur } from './exploitants';
 import type { Monde } from './monde';
@@ -36,7 +36,7 @@ export interface EtatDuCarnet {
   // Sciages de la semaine en cours et de la précédente, en m³, par essence et par qualité.
   enCours: ProductionDeSciages;
   semainePassee: ProductionDeSciages;
-  // Sciages au parc sans commande, en m³, par essence et par qualité.
+  // Sciages en stock sans commande, en m³, par essence et par qualité.
   stock: ProductionDeSciages;
   reglages: ReglagesDuCarnet;
   // Ce qui n'a pas rempli une commande entière compte pour la semaine d'après, par famille et essence.
@@ -45,7 +45,7 @@ export interface EtatDuCarnet {
 export interface ReglagesDuCarnet {
   // Chaque semaine, prend les commandes que la scierie peut tenir (D-0344 P3).
   accepterCeQuiTient: boolean;
-  // Ce qui n'est pas commandé attend au parc au lieu de partir au comptant (D-0338 P3).
+  // Ce qui n'est pas commandé attend en stock au lieu de partir au comptant (D-0338 P3).
   garderEnStock: boolean;
 }
 export type ProductionDeSciages = Record<string, Partial<Record<QualiteSciable, number>>>;
@@ -101,7 +101,7 @@ function repondre(carnet: EtatDuCarnet, { commande: id, accepter }: Pick<Reponse
   return { ...carnet, propositions: carnet.propositions.filter((c) => c !== choisie), acceptees: accepter ? acceptees : carnet.acceptees };
 }
 
-function ajouter(sciages: ProductionDeSciages, essence: string, qualite: QualiteSciable, volumeM3: number): ProductionDeSciages {
+export function ajouter(sciages: ProductionDeSciages, essence: string, qualite: QualiteSciable, volumeM3: number): ProductionDeSciages {
   const deLEssence = sciages[essence] ?? {};
   return { ...sciages, [essence]: { ...deLEssence, [qualite]: (deLEssence[qualite] ?? 0) + volumeM3 } };
 }
@@ -120,14 +120,14 @@ export const tasDeSciages = (sciages: ProductionDeSciages): TasDeSciages[] =>
 
 const totalM3 = (tas: { volumeM3: number }[]): number => tas.reduce((s, { volumeM3 }) => s + volumeM3, 0);
 
-// Tout ce qui occupe le parc : le stock libre, et ce qui est prêt pour une commande.
-export const auParcM3 = ({ stock, acceptees }: EtatDuCarnet): number => totalM3(tasDeSciages(stock)) + acceptees.reduce((s, c) => s + c.pretM3, 0);
+// Tout ce qui occupe le stock de sciages : ce qui est libre, et ce qui est prêt pour une commande.
+export const enStockM3 = ({ stock, acceptees }: EtatDuCarnet): number => totalM3(tasDeSciages(stock)) + acceptees.reduce((s, c) => s + c.pretM3, 0);
 
-// Range ce qui n'est pas commandé, si le joueur le garde et si le parc a de la place. Rend ce qui
+// Range ce qui n'est pas commandé, si le joueur le garde et s'il reste de la place. Rend ce qui
 // part au comptant.
 export function ranger(carnet: EtatDuCarnet, { essence, qualite, volumeM3 }: TasDeSciages, capaciteM3: number): { carnet: EtatDuCarnet; auComptantM3: number } {
   if (!carnet.reglages.garderEnStock) return { carnet, auComptantM3: volumeM3 };
-  const auComptantM3 = Math.min(volumeM3, entreeAuParcASciages(auParcM3(carnet), volumeM3, capaciteM3).surplusVenduAuComptantM3);
+  const auComptantM3 = Math.min(volumeM3, entreeAuStockDeSciages(enStockM3(carnet), volumeM3, capaciteM3).surplusVenduAuComptantM3);
   return { carnet: auComptantM3 === volumeM3 ? carnet : { ...carnet, stock: ajouter(carnet.stock, essence, qualite, volumeM3 - auComptantM3) }, auComptantM3 };
 }
 
@@ -185,17 +185,16 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
   const estDuProduit = ({ famille, essence }: Pick<CommandeDeSciages, 'famille' | 'essence'>) => (tas: TasDeSciages): boolean =>
     tas.essence === essence && monde().essences[essence].scie!.familles[tas.qualite] === famille;
 
-  // Produit par produit : du chêne ne livre pas une commande de sapin. La scierie compte sur son
-  // rythme de la semaine passée.
-  function peutTenir(carnet: EtatDuCarnet, commande: CommandeDeSciages): boolean {
+  // Produit par produit : du chêne ne livre pas une commande de sapin.
+  function peutTenir(carnet: EtatDuCarnet, commande: CommandeDeSciages, grumes: ProductionDeSciages): boolean {
     const duProduit = estDuProduit(commande);
     const memes = carnet.acceptees.filter((c) => c.famille === commande.famille && c.essence === commande.essence);
-    const stockM3 = totalM3(tasDeSciages(carnet.stock).filter(duProduit)) + memes.reduce((s, c) => s + c.pretM3, 0);
-    return accepterCeQueLaScieriePeutTenir(totalM3(memes), commande.volumeM3, totalM3(tasDeSciages(carnet.semainePassee).filter(duProduit)) * delai, stockM3);
+    const vertM3 = totalM3(tasDeSciages(carnet.stock).filter(duProduit)) + memes.reduce((s, c) => s + c.pretM3, 0);
+    return accepterCeQueLaScieriePeutTenir(totalM3(memes), { volumeM3: commande.volumeM3, sorte: 'vert' }, totalM3(tasDeSciages(grumes).filter(duProduit)), { vertM3, secM3: 0 });
   }
 
   return {
-    // Les commandes acceptées prennent d'abord ce qui attend au parc. Un stock que le joueur ne garde
+    // Les commandes acceptées prennent d'abord ce qui attend en stock. Un stock que le joueur ne garde
     // plus part au comptant.
     servirDepuisLeStock(depart: EtatDuCarnet): { carnet: EtatDuCarnet; valeur: number; auComptant: TasDeSciages[] } {
       let carnet: EtatDuCarnet = { ...depart, stock: {} };
@@ -214,8 +213,9 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
     valeurDuStock: ({ stock }: EtatDuCarnet): Centimes =>
       tasDeSciages(stock).reduce((s, { essence, qualite, volumeM3 }) => s + Math.round(volumeM3 * prixAuComptant(prixDuJour(essence, qualite), decote)), 0),
 
-    appliquerLaConsigne: (carnet: EtatDuCarnet): EtatDuCarnet =>
-      (carnet.reglages.accepterCeQuiTient ? carnet.propositions.reduce((suivant, c) => (peutTenir(suivant, c) ? repondre(suivant, { commande: c.id, accepter: true }) : suivant), carnet) : carnet),
+    // `grumes` : ce que donnera, une fois scié, le bois déjà sur le parc (D-0354 P3).
+    appliquerLaConsigne: (carnet: EtatDuCarnet, grumes: ProductionDeSciages): EtatDuCarnet =>
+      (carnet.reglages.accepterCeQuiTient ? carnet.propositions.reduce((suivant, c) => (peutTenir(suivant, c, grumes) ? repondre(suivant, { commande: c.id, accepter: true }) : suivant), carnet) : carnet),
 
     // Le premier jour de la semaine : les propositions suivent ce que la scierie a scié la semaine passée.
     nouvelleSemaine(carnet: EtatDuCarnet, jour: number): EtatDuCarnet {

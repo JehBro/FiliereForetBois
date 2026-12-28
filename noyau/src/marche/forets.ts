@@ -1,7 +1,7 @@
 // Marché des forêts et joueur investisseur (D-0061, D-0163 J1 et J5).
 //
 // Le prix de référence : le sol nu et le peuplement (D-0303) ; le prix payé est majoré de
-// `frais_acquisition_foret` ; la revente suit les mêmes règles, plus une décote.
+// `frais_acquisition_foret` ; la revente suit les mêmes règles, sans décote (D-0353 P1).
 // Sous 4 ha, trois acteurs bots ont un droit de priorité, l'État en premier
 // lorsqu'il en a un (S-0205, code forestier).
 
@@ -82,7 +82,25 @@ export function emporteLaVente(
   return premier === undefined ? acheteur : premier.titulaire;
 }
 
-export function valeurDeRevente(prixDeReference: Centimes, decote: number): Centimes {
-  if (decote < 0 || decote > 1) throw new RangeError(`décote de revente hors de 0 à 1 : ${decote}`);
-  return prixDeReference - appliquerTaux(prixDeReference, tauxEnDixMilliemes(decote));
+// D-0353 P1 : une forêt se revend au prix de référence ; les frais de vente se paient à part.
+export const valeurDeRevente = (prixDeReference: Centimes): Centimes => prixDeReference;
+
+// D-0353 P4 : qui gère pour autrui ne coupe pas plus que ce que la forêt produit.
+export const volumeMaxParAnEnGestionPourAutrui = (accroissementAnnuelM3: number): number => accroissementAnnuelM3;
+
+// D-0353 P4 : seuls les petits propriétaires confient leur forêt. `tirage` est dans [0, 1[.
+export const publieUneOffreDeGestion = (archetype: 'A1' | 'A2' | 'A3' | 'A4', gereLuiMeme: boolean, tirage: number, probaOffreGestion: number): boolean =>
+  (archetype === 'A1' || archetype === 'A2') && !gereLuiMeme && tirage < probaOffreGestion;
+
+export interface PeuplementAReunir {
+  type: string;
+  ageAns: number;
+  surfaceHa: number;
+}
+
+// D-0353 P5.
+export function reunirDeuxPeuplements(a: PeuplementAReunir, b: PeuplementAReunir): PeuplementAReunir {
+  if (a.type !== b.type) throw new RangeError(`peuplements de types différents : ${a.type} et ${b.type}`);
+  const surfaceHa = a.surfaceHa + b.surfaceHa;
+  return { type: a.type, ageAns: (a.ageAns * a.surfaceHa + b.ageAns * b.surfaceHa) / surfaceHa, surfaceHa };
 }

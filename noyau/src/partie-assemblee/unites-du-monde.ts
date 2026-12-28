@@ -28,6 +28,7 @@ export interface UniteDuMonde {
   // Faux là où le relief interdit toute exploitation (D-0301 P5).
   exploitable: boolean;
   classe: ClasseDExploitabilite;
+  enMontagne: boolean;
   // Rangs des unités qui la touchent.
   voisines: number[];
   // Ce qui la sépare de chaque voisine, dans le même ordre.
@@ -118,6 +119,7 @@ export function lesUnites(bassin: PaquetDeBassin, places: Map<string, number>, p
       terrain: recolte.cableNecessaire(pente, pisteAPortee(u)) ? 'cable' : 'mecanisable',
       desserte: recolte.niveauDeDepart(classe),
       classe,
+      enMontagne: u.relief === 'montagne',
       voisines: u.voisines ?? [],
       separations: u.separations ?? [],
       bordeUneRoute: u.bordeUneRoute ?? false,

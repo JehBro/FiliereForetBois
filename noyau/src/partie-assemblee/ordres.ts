@@ -23,7 +23,7 @@ export type Poste = 'vente_de_bois' | 'contributions' | 'replantation' | 'aide_a
   | 'achat_de_scierie' | 'vente_de_scierie' | 'aide_au_depart' | 'achat_de_bois' | 'travaux_en_foret' | 'transport' | 'sciage' | 'salaires' | 'entretien'
   | 'achat_de_machines' | 'vente_de_machines' | 'vente_de_camion' | 'licenciements' | 'aide_aux_machines' | 'achat_de_camion' | 'achat_de_terrain' | 'vente_de_terrain' | 'achat_de_depot' | 'vente_de_depot' | 'renforcement_de_desserte' | 'depot' | 'vente_de_voyages' | 'frais_des_camions'
   | 'vente_de_sciages' | 'vente_de_connexes' | 'vente_de_bois_d_industrie' | 'relance'
-  | 'vente_de_bois_abattu' | 'cvo_de_la_scierie' | 'impot_sur_les_societes' | 'degagement' | 'amende' | 'prime_d_assurance' | 'indemnite_d_assurance' | 'penalite_de_retard' | 'penalite_de_contrat' | 'penalite_de_commande' | 'achat_de_carte' | 'collection_complete'
+  | 'vente_de_bois_abattu' | 'cvo_de_la_scierie' | 'impot_sur_les_societes' | 'degagement' | 'amende' | 'prime_d_assurance' | 'certification' | 'indemnite_d_assurance' | 'penalite_de_retard' | 'penalite_de_contrat' | 'penalite_de_commande' | 'achat_de_carte' | 'collection_complete'
   | 'vente_de_foret' | 'frais_de_vente' | 'pret_recu' | 'echeance_de_pret' | 'remboursement_de_pret';
 
 export interface Motif {
@@ -108,10 +108,12 @@ export function uniformePour(contexte: ContexteDePas, objet: string): number {
 }
 
 // Le même acteur négocie toujours avec le même caractère (D-0208 N3).
-export function caractere(acteur: string, graine: number, p: Parametres): number {
-  const mot = tirerEntier(creerHasard(deriverGraine(graine, `caractere:${acteur}`, 0)), 0, NOMBRE_DE_MOTS_32 - 1).valeur;
-  return caractereALaCreation(lireNombre(p, 'caractere_min'), lireNombre(p, 'caractere_max'), { uniforme: () => mot / NOMBRE_DE_MOTS_32 });
-}
+export const caractere = (acteur: string, graine: number, p: Parametres): number =>
+  caractereALaCreation(lireNombre(p, 'caractere_min'), lireNombre(p, 'caractere_max'), { uniforme: () => tirageDUnActeur(`caractere:${acteur}`, graine) });
+
+// Ce qu'un acteur est depuis le début de la partie, dans [0, 1[ : le même à chaque appel.
+export const tirageDUnActeur = (nom: string, graine: number): number =>
+  tirerEntier(creerHasard(deriverGraine(graine, nom, 0)), 0, NOMBRE_DE_MOTS_32 - 1).valeur / NOMBRE_DE_MOTS_32;
 
 // Rapport entre le bois qu'un acteur croit voir et le bois vrai (D-0205, D-0304 P4).
 export function erreurDEstimation(p: Parametres, avecExpertise: boolean, contexte: ContexteDePas): number {

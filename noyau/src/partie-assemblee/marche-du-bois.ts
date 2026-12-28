@@ -10,6 +10,7 @@ import { chablisAVendre } from '../foret/chablis';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3, type Volume, type VolumeParHa } from '../foret/grandeurs';
 import { limiteProprietaire } from '../bots/limites';
+import { compteDansLaLimiteDeCoupeRase } from '../marche/certification';
 import { prixDemandeApresInvendus } from '../marche/invendus';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
@@ -201,7 +202,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[lot.unite];
     const lotsRestants = etat.lots.filter((l) => l.unite === lot.unite && l.revente === undefined).length;
     const bois = lot.chablis ? ramasser(lot, lotsRestants, contexte) : couper(lot, lotsRestants, contexte);
-    if (lot.repartDeZero && lotsRestants === 1) renouvellement.replanter('coupe_finale', vendeurDe(lot, contexte), lot.unite, unite, contexte);
+    if (lot.repartDeZero && lotsRestants === 1) {
+      const vendeur = vendeurDe(lot, contexte);
+      renouvellement.replanter('coupe_finale', vendeur, lot.unite, unite, contexte);
+      if (vendeur.id === monde().joueur && compteDansLaLimiteDeCoupeRase(lot.chablis === true)) contexte.ordonner('forets', { type: 'coupe_rase_faite', unite: lot.unite });
+    }
     return bois;
   }
 

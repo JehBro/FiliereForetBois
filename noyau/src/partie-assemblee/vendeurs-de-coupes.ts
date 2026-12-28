@@ -43,6 +43,12 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
     return { espoir: prixM3, limite: prixM3, urgence: 0, caractere: 1 };
   }
 
+  // Ce que le vendeur affiche, au m³ : il baisse après chaque séance sans acheteur (D-0307 P2).
+  function prixAfficheM3(lot: LotSurPied, { lire, jourDeJeu }: Pick<VueDUnVendeur, 'lire' | 'jourDeJeu'>): number {
+    const { indices, lots } = lire<EtatDuMarche>('marche');
+    return prixDemande(estimationM3(lot, indices), partAttendue(lot.vendeur, lots, jourDeJeu, p), lot.seancesPassees, p);
+  }
+
   // Prix au m³ de bois annoncé.
   function position(lot: LotSurPied, vue: VueDUnVendeur): Position {
     const { lire, graine } = vue;
@@ -51,7 +57,7 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
     const estimation = estimationM3(lot, indices);
     const part = partAttendue(lot.vendeur, lots, vue.jourDeJeu, p);
     const presse = urgence(lot, vue);
-    const demande = prixDemande(estimation, part, lot.seancesPassees, p);
+    const demande = prixAfficheM3(lot, vue);
     const remiseMax = nombre('remise_max_proprietaire');
     const boisEnDanger = lot.chablis === true;
     const calculee = boisEnDanger ? Math.round(boisMenace.limite(lot, vue) / versM3(volumeTotal(lot.composants))) : limiteProprietaire(estimation * part, remiseMax, presse);
@@ -76,5 +82,5 @@ export function creerVendeursDeCoupes(monde: () => Monde, p: Parametres) {
   const besoinsSansVente = (besoins: Record<string, number>, lire: VueDUnVendeur['lire']): Record<string, number> =>
     Object.fromEntries(Object.entries(besoins).filter(([vendeur, debut]) => prochaineVente(vendeur, debut, lire) === Infinity));
 
-  return { besoinsSansVente, estimationM3, position, neMarchandePas, reponse };
+  return { besoinsSansVente, estimationM3, prixAfficheM3, position, neMarchandePas, reponse };
 }

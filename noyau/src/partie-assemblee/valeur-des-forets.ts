@@ -89,9 +89,10 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
     fraisDuVendeur: (prix: Centimes): Centimes => appliquerTaux(prix, tauxEnDixMilliemes(lireNombre(p, 'frais_vente_pct'))),
 
     // Le prix affiché est l'espoir du vendeur ; ce dont il se contenterait reste caché.
-    prixDemande: (annonce: Annonce): Centimes => espoirVendeur(annonce.estimation, ecartEspoir),
+    prixDemande: (annonce: Annonce): Centimes => annonce.prixMinimum ?? espoirVendeur(annonce.estimation, ecartEspoir),
 
     position(annonce: Annonce, jour: number, caractere: number): Position {
+      if (annonce.prixMinimum !== undefined) return { espoir: annonce.prixMinimum, limite: annonce.prixMinimum, urgence: 0, caractere };
       const urgence = urgenceVendeur('evenement_de_vie', (jour - annonce.depuis) / JOURS_PAR_AN, { ...parametres } as ParametresMarcheDesForets);
       return { espoir: espoirVendeur(annonce.estimation, ecartEspoir), limite: limiteProprietaire(annonce.estimation, remiseMax, urgence), urgence, caractere };
     },

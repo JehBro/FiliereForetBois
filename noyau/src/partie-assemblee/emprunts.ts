@@ -45,7 +45,7 @@ export interface Pret {
 }
 
 export interface Gage {
-  bien: 'camion' | 'depot';
+  bien: 'camion' | 'depot' | 'foret';
   numero: number;
 }
 
@@ -272,7 +272,8 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       if (remboursementDuPret > 0) verser(contexte, remboursementDuPret, 'remboursement_de_pret');
       return { ...pret, restantDu: pretEncoreDu };
     });
-    return { ...etat, prets: solder(prets, contexte) };
+    // Le module des forêts ne reçoit pas de nouvelle pendant qu'il signe : il dit lui-même que le prêt est payé.
+    return { ...etat, prets: vendu.bien === 'foret' ? prets.filter((x) => x.restantDu > 0) : solder(prets, contexte) };
   }
 
   return {

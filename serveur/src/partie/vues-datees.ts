@@ -25,7 +25,7 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat, degagement, aide, assurance } = vue;
+  const { expertise, negociation, achat, degagement, aide, assurance, certification, venteDeMaForet: vente } = vue;
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
@@ -33,6 +33,15 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
     negociation: negociation && { ...negociation, relancePossibleLe: siConnu(negociation.relancePossibleLe) },
     achat: achat && { ...achat, signatureLe: dater(achat.signatureLe) },
     assurance: assurance && { ...assurance, echeanceLe: dater(assurance.echeanceLe) },
+    certification: certification && {
+      ...certification,
+      engagement: certification.engagement && { ...certification.engagement, echeanceLe: dater(certification.engagement.echeanceLe), suspendueJusquAu: siConnu(certification.engagement.suspendueJusquAu) },
+    },
+    venteDeMaForet: vente && {
+      ...vente,
+      annonce: vente.annonce && { ...vente.annonce, depuis: dater(vente.annonce.depuis) },
+      promesse: vente.promesse && { ...vente.promesse, signatureLe: dater(vente.promesse.signatureLe) },
+    },
     aide: aide && { ...aide, jusquAu: dater(aide.jusquAu), travauxFinisLe: dater(aide.travauxFinisLe) },
     degagement: degagement && { ...degagement, jusquAu: dater(degagement.jusquAu) },
     ventes: vue.ventes.map((v) => ({ jour: dater(v.jour) })),

@@ -674,14 +674,24 @@ export interface ModuleCarnet {
    * les deux valeurs de `saisonnalite_demande_sciages` (v2026-12-28.7 : 1,0833 et 0,8833) sont déjà normalisées : moyenne des 12 mois = 1. `mois` de 1 à 12.
    */
   facteurSaisonnierDeLaDemande(mois: number, table: { avril_octobre: number; novembre_mars: number }): number;
-  /** P3, D-0338 (précision) : parc à sciages plein : le surplus se vend au comptant, au prix du scénario ; la ligne ne ralentit pas. */
-  entreeAuParcASciages(stockM3: Volume, productionM3: Volume, capaciteM3: Volume): { stockM3: Volume; surplusVenduAuComptantM3: Volume };
-  /** D-0344 P1 : capacité du parc à sciages = `capacite_parc_sciages_semaines` semaines de production de la ligne. */
-  capaciteDuParcASciages(productionParSemaineM3: Volume, semaines: number): Volume;
+  /** P3, D-0338 (précision), D-0354 P1 (« stock de sciages », vert et sec ensemble) : stock de sciages plein : le surplus se vend au comptant, au prix du scénario ; la ligne ne ralentit pas. */
+  entreeAuStockDeSciages(stockM3: Volume, productionM3: Volume, capaciteM3: Volume): { stockM3: Volume; surplusVenduAuComptantM3: Volume };
+  /** D-0344 P1, D-0354 P1 : capacité du stock de sciages, vert et sec ensemble = `capacite_stock_sciages_semaines` semaines de production de la ligne. */
+  capaciteDuStockDeSciages(productionParSemaineM3: Volume, semaines: number): Volume;
   /** D-0344 P2 : vente au comptant = prix du scénario × (1 − `decote_comptant`) (0,05) ; la commande se paie au prix plein. */
   prixAuComptant(prixDuScenario: Centimes, decoteComptant: number): Centimes;
-  /** D-0344 P3 : consigne « accepter ce que ma scierie peut tenir » : déjà promis sur 4 semaines + nouvelle commande ≤ production prévue + stock. */
-  accepterCeQueLaScieriePeutTenir(dejaPromisM3: Volume, nouvelleCommandeM3: Volume, productionPrevueM3: Volume, stockM3: Volume): boolean;
+  /**
+   * D-0344 P3, D-0354 P3 : consigne « accepter ce que ma scierie peut tenir » : déjà promis + nouvelle commande ≤ sciages tirés du bois
+   * déjà sur le parc à grumes + sciages en stock de la sorte demandée (vert ou sec). Le rythme de la semaine passée ne compte plus.
+   * D-0354 (précision) : le déjà promis = toutes les commandes acceptées non livrées ; le bois du parc à grumes compte en sciages verts
+   * (après rendements) ; pour une commande de sec, il ne compte que si le séchage peut finir avant la livraison.
+   */
+  accepterCeQueLaScieriePeutTenir(
+    dejaPromisM3: Volume,
+    nouvelleCommande: { volumeM3: Volume; sorte: 'vert' | 'sec'; sechagePossibleAvantLaLivraison?: boolean },
+    sciagesDuParcAGrumesM3: Volume,
+    stock: { vertM3: Volume; secM3: Volume },
+  ): boolean;
   /** D-0344 P4 : à l'échéance, le client prend et paie ce qui est prêt ; pénalité sur la valeur manquante ; la commande est close. */
   clotureALEcheance(
     volumeCommandeM3: Volume,

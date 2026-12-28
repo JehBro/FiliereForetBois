@@ -23,7 +23,7 @@ const SCIERIE: MaScierie = {
   ],
   carnet: {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
-    reglages: { accepterCeQuiTient: false, garderEnStock: true }, auParcM3: 32, capaciteM3: 400, decoteComptant: 0.05,
+    reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, decoteComptant: 0.05,
     stock: [{ famille: 'construction', essence: 'pin_maritime', volumeM3: 20 }],
     acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
   },

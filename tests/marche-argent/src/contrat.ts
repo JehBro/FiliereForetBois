@@ -233,8 +233,19 @@ export interface ModuleMarche {
   prixDAchatDehorsAvecLaSerie(prixDuScenarioBordDeRoute: Centimes, transportExterieur: Centimes): Centimes;
   /** D-0348 P2 : part de la demande d'une famille de sciages qui part séchée (`part_demande_sechee`), lue dans la table. */
   partDemandeSechee(famille: string, table: Record<string, number>): number;
-  /** D-0348 P2 : le sec et le vert sont deux produits ; au départ, l'indice du sec = prix de référence vert + `cout_energie_sechage_m3`. */
-  indiceDeDepartDuSec(prixDeReferenceVert: Centimes, coutEnergieSechageM3: Centimes): Centimes;
+  /**
+   * D-0348 P2 corrigée par D-0352 P2 : le sec et le vert sont deux produits ; au départ, l'indice du sec = prix de référence vert
+   * + `cout_energie_sechage_m3` + coût complet du séchoir au m³ (`coutDuSechoirAuM3`).
+   */
+  indiceDeDepartDuSec(prixDeReferenceVert: Centimes, coutEnergieSechageM3: Centimes, coutDuSechoirAuM3: Centimes): Centimes;
+  /** D-0352 P2 : (prix du séchoir ÷ durée d'amortissement + entretien annuel) ÷ volume séché par cellule et par an. */
+  coutDuSechoirAuM3(prixSechoir: Centimes, dureeAmortissementAns: number, tauxEntretienAnnuel: number, volumeSecheParCelluleParAnM3: number): Centimes;
+  /** D-0352 P3 : un sciage vert d'une famille qui ne se vend que sèche part au dehors, au prix du sec moins le coût complet du séchage (énergie + séchoir). */
+  prixDuVertVenduAuSecheur(prixDuSec: Centimes, coutEnergieSechageM3: Centimes, coutDuSechoirAuM3: Centimes): Centimes;
+  /** D-0352 P2 (précision) : volume séché par cellule et par an = `capacite_sechoir_m3` × 365 ÷ `duree_cycle_sechage_j` (le séchoir tourne jour et nuit). */
+  volumeSecheParCelluleParAn(capaciteSechoirM3: number, dureeCycleJours: number): number;
+  /** D-0352 P1 : cellules de séchoir au premier jour : volume séché de l'année ÷ volume d'une cellule par an, arrondi au-dessus (précision) ; aucune si rien ne sèche. */
+  cellulesDeSechoirAuDepart(volumeSecheParAnM3: number, volumeSecheParCelluleParAnM3: number): number;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -537,8 +548,8 @@ export interface ModuleForets {
   droitsDePriorite(surfaceHa: number, jouxteUneForetDomaniale: boolean): DroitDePriorite[];
   /** Qui emporte la forêt : le premier titulaire qui exerce son droit, sinon l'acheteur. */
   emporteLaVente(droits: DroitDePriorite[], exercent: TitulaireDePriorite[], acheteur: IdActeur): IdActeur | TitulaireDePriorite;
-  /** Revente : mêmes règles qu'à l'achat, plus une décote (D-0163 J5). */
-  valeurDeRevente(prixDeReference: Centimes, decote: number): Centimes;
+  /** Revente d'une forêt : mêmes règles qu'à l'achat, SANS décote (D-0353 P1, qui remplace D-0163 J5) ; les frais de vente se paient à part (D-0224). */
+  valeurDeRevente(prixDeReference: Centimes): Centimes;
   /**
    * D-0308 P6 : pour la valeur d'une forêt, un bois est sciable s'il entre dans la fourchette [min, max] d'au moins une ligne du bassin
    * et atteint la qualité requise ; au-dessus de toutes les fourchettes, gros bois décoté ; en dessous, industrie ou énergie.
@@ -561,6 +572,12 @@ export interface ModuleForets {
    * Frais de vente = `frais_vente_pct` × recettes brutes (précision de D-0313).
    */
   valeurDeConsommationNette(recettes: Centimes, surfaceHa: number, coutPlantationHa: Centimes, partAide: number, fraisVentePct: number): Centimes;
+  /** D-0353 P4 : volume maximal par an coupé par un bot qui gère pour autrui = accroissement annuel de la forêt. */
+  volumeMaxParAnEnGestionPourAutrui(accroissementAnnuelM3: number): number;
+  /** D-0353 P4 : un A1 ou un A2 qui ne gère pas lui-même publie une offre de gestion si tirage < `proba_offre_gestion` (0,05 par an). */
+  publieUneOffreDeGestion(archetype: 'A1' | 'A2' | 'A3' | 'A4', gereLuiMeme: boolean, tirage: number, probaOffreGestion: number): boolean;
+  /** D-0353 P5 : réunir deux peuplements : même type seulement (refus sinon) ; âge = moyenne pondérée par la surface. */
+  reunirDeuxPeuplements(a: { type: string; ageAns: number; surfaceHa: number }, b: { type: string; ageAns: number; surfaceHa: number }): { type: string; ageAns: number; surfaceHa: number };
 }
 
 export interface ModuleAssurance {
@@ -568,6 +585,8 @@ export interface ModuleAssurance {
    * Indemnité, si la formule couvre le sinistre (D-0163 J2) : le plus petit du capital par hectare × surface sinistrée
    * et de la valeur du peuplement détruit au jour du sinistre (D-0303), principe indemnitaire (D-0347 P1).
    */
+  /** D-0354 P6 : valeur du peuplement détruit = (valeur de la forêt − sol nu, D-0303) × part du bois tombé. */
+  valeurDuPeuplementDetruit(valeurDeLaForet: Centimes, valeurDuSolNu: Centimes, partDuBoisTombe: number): Centimes;
   indemnite(formule: FormuleAssurance, capitalParHaCentimes: Centimes, nature: NatureDeSinistre, surfaceSinistreeHa: number, valeurDuPeuplementDetruit: Centimes): Centimes;
   /**
    * D-0246 P4 : prime annuelle par hectare selon la formule et le capital garanti (grille S-0206, capital de 1 000, 2 000 ou 5 000 €/ha) :
@@ -745,6 +764,14 @@ export interface ModuleCartes {
 export interface ModuleCertification {
   /** La mention « certifié » ne passe à l'acheteur que s'il est certifié en chaîne de contrôle. */
   mentionTransmise(lotCertifie: boolean, acheteurCertifieChaineDeControle: boolean): boolean;
+  /** D-0353 P2 : surface maximale d'une coupe rase en forêt certifiée : 5 ha en général, 2 ha en montagne, 10 ha pour taillis, peupleraies, plantations résineuses. */
+  surfaceMaxCoupeRaseCertifiee(cas: 'general' | 'montagne' | 'taillis_peupleraie_plantation_resineuse', table: Record<string, number>): number;
+  /** D-0353 P2 : une coupe sanitaire ne compte pas dans la limite de coupe rase. */
+  compteDansLaLimiteDeCoupeRase(coupeSanitaire: boolean): boolean;
+  /** D-0353 P2 (précision) : pour une forêt qui cumule les cas, le seuil le plus strict l'emporte (plantation résineuse en montagne : 2 ha). */
+  surfaceMaxCoupeRasePourUneForet(enMontagne: boolean, taillisPeupleraieOuPlantationResineuse: boolean, table: Record<string, number>): number;
+  /** D-0353 P2 : une infraction suspend la certification `duree_suspension_certification_ans` (1) ; pendant la suspension, pas de bonus d'aide. */
+  certificationSuspendue(anneesDepuisLInfraction: number, dureeSuspensionAns: number): boolean;
 }
 
 /** Joueur et actifs (SP-08). */

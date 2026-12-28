@@ -3,20 +3,24 @@
 // Il porte sur ses entreprises : scierie, équipes, camions. Une forêt paie déjà son impôt
 // forfaitaire à l'hectare. Une scierie bot paie à la clôture de ses comptes (sciage.ts). Les ETF et
 // le transporteur du bassin paient le même jour que le joueur : leur bénéfice est ce que leur
-// trésorerie a gagné dans l'année, moins l'amortissement de leur matériel (D-0331 P6).
+// trésorerie a gagné dans l'année, moins l'amortissement de leur matériel (D-0331 P6). Un négociant
+// aussi (D-0351 P3) ; il n'a pas de matériel, mais le bois qu'il a payé et pas encore vendu compte.
 
 import type { Centimes } from '../argent/argent';
 import { depuisEuros } from '../argent/argent';
 import { amortissementDuMaterielDUnPrestataire, beneficeImposable, deductionDesDeficits, impotSocietes, type ReportDesDeficits } from '../etat/taxes';
 import { dureesDepuis } from '../economie/actifs';
 import { creerCatalogue } from '../economie/catalogue';
+import { versM3 } from '../foret/grandeurs';
 import type { NomDeChaine } from '../recolte/operations';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDeLAnnee } from '../temps/calendrier';
 import type { EtatDesEmprunts } from './emprunts';
 import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
+import type { EtatDeLExploitation } from './chantiers';
 import type { Monde } from './monde';
+import type { EtatDesStocks } from './stocks-et-transport';
 import { categorieDuMateriel, type Materiel } from './materiel-du-joueur';
 import { annoncer, EXTERIEUR, payer, tresorerie, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
@@ -30,7 +34,8 @@ export interface EtatDesImpots {
   interetsDus: Centimes;
   // Pertes des années passées, pas encore déduites (D-0331 P6).
   deficits: Centimes;
-  // Des ETF et du transporteur, par acteur : leur trésorerie au 1er janvier, et leurs pertes à déduire.
+  // Des ETF, du transporteur et des négociants, par acteur : leur trésorerie au 1er janvier, bois en
+  // stock compris, et leurs pertes à déduire.
   soldesDesPrestataires: Record<string, Centimes>;
   deficitsDesPrestataires: Record<string, Centimes>;
 }
@@ -90,12 +95,22 @@ export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // Le matériel de départ : une ETF n'en change pas pendant la partie.
   function amortissementsDesPrestataires(): Record<string, Centimes> {
-    const { equipes, etfs, transporteur, camionsParJour } = monde();
+    const { equipes, etfs, transporteur, camionsParJour, negociants } = monde();
     const deLEquipe = (chaine: NomDeChaine) => Object.entries(compositions[chaine]).reduce((s, [membre, nombre]) => (membre === 'salaries' ? s : s + amortissementParAn(membre as Materiel, nombre)), 0);
     return Object.fromEntries([
       ...etfs.map((etf) => [etf, equipes.filter((e) => e.etf === etf).reduce((s, e) => s + deLEquipe(e.chaine), 0)]),
       [transporteur, amortissementParAn('camion', camionsParJour)],
+      ...negociants.map((negociant) => [negociant, 0]),
     ]);
+  }
+
+  // Au prix qu'il l'a payé, travaux compris une fois coupé, moins ce qu'il doit encore aux vendeurs.
+  function boisDuNegociant(negociant: string, lire: ContexteDePas['lire']): Centimes {
+    const coupe = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === negociant ? s + versM3(l.volume) * (l.coutM3 ?? 0) : s), 0);
+    const surPied = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === negociant).reduce((s, b) =>
+      s + b.composants.reduce((t, c) => t + versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : monde().essences[c.essence].prixIndustrieM3 - b.coutM3), 0), 0);
+    const aPayer = lire<EtatDesContrats>('contrats').echeances.reduce((s, e) => (e.de === negociant ? s + e.montant : s), 0);
+    return Math.round(coupe + surPied) - aPayer;
   }
 
   // Rend leur trésorerie une fois l'impôt payé, et leurs pertes à reporter.
@@ -104,10 +119,11 @@ export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const deficitsDesPrestataires: Record<string, Centimes> = {};
     for (const [acteur, amortissement] of Object.entries(amortissementsDesPrestataires())) {
       const debut = avant.soldesDesPrestataires[acteur] ?? monde().tresoreriesDeDepart[acteur];
-      const gain = tresorerie(contexte, monde(), acteur) - debut - amortissement;
+      const stock = monde().negociants.includes(acteur) ? boisDuNegociant(acteur, contexte.lire) : 0;
+      const gain = tresorerie(contexte, monde(), acteur) + stock - debut - amortissement;
       const { impot: montant, deficits } = impot(gain, avant.deficitsDesPrestataires[acteur] ?? 0);
       if (montant > 0) payer(contexte, { de: acteur, vers: EXTERIEUR, montant });
-      soldesDesPrestataires[acteur] = tresorerie(contexte, monde(), acteur);
+      soldesDesPrestataires[acteur] = tresorerie(contexte, monde(), acteur) + stock;
       deficitsDesPrestataires[acteur] = deficits;
     }
     return { soldesDesPrestataires, deficitsDesPrestataires };

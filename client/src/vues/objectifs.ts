@@ -28,6 +28,7 @@ const CHEMINS: Record<string, string> = {
   remplir_une_semaine: 'Dans « Flotte », le calendrier montre les voyages de chaque camion. Il en faut au moins un vendu par camion, du lundi au vendredi d’une même semaine.',
   acheter_deuxieme_camion: 'Ouvrez « Flotte », en haut de l’écran, puis « Acheter un camion ».',
   commander_coupe: 'Cliquez sur votre forêt, sur la carte ou dans « Mes actifs ». Dans l’onglet Actions de sa fiche, choisissez une coupe et mettez-la en vente : les arbres à couper sont marqués.',
+  obtenir_pefc: 'Cliquez sur une de vos forêts, sur la carte ou dans « Mes actifs ». En bas de l’onglet Actions de sa fiche, choisissez PEFC et certifiez-la.',
   vendre_premiere_coupe: 'Cliquez sur une de vos parcelles, sur la carte ou dans « Mes actifs ». L’onglet Actions de sa fiche permet d’y vendre une coupe.',
 };
 
@@ -37,7 +38,7 @@ const OBJECTIFS: Record<RoleDEntree, [id: string, texte: string, ecran: string |
     ['acheter_foret', 'Acheter une première forêt', 'le panneau d’achat de forêt'],
     ['vendre_premiere_coupe', 'Faire marteler et vendre une première coupe', PARCELLE],
     ['reboiser_parcelle', 'Reboiser une parcelle coupée avec l’aide au renouvellement', PARCELLE],
-    ['obtenir_pefc', 'Obtenir la certification PEFC', null],
+    ['obtenir_pefc', 'Obtenir la certification PEFC', PARCELLE],
   ],
   scieur: [
     ['acheter_petite_scierie', 'Acheter une petite scierie à ruban avec un emprunt', SCIERIE],

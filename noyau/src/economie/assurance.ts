@@ -27,6 +27,10 @@ export function indemnite(
   return Math.min(Math.round(capitalParHaCentimes * surfaceSinistreeHa), valeurDuPeuplementDetruit);
 }
 
+// D-0354 P6 : le sol reste, seuls les arbres tombés sont perdus.
+export const valeurDuPeuplementDetruit = (valeurDeLaForet: Centimes, valeurDuSolNu: Centimes, partDuBoisTombe: number): Centimes =>
+  Math.round((valeurDeLaForet - valeurDuSolNu) * partDuBoisTombe);
+
 const CENTIMES_PAR_EURO = 100; // constante : D-0136, l'argent compte en centimes
 
 // D-0246 P4 : prime annuelle par hectare, lue dans grille_prime_assurance (S-0206)

@@ -10,13 +10,13 @@ import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
-import { auParcM3, carnetDe, tasDeSciages, type CommandeDeSciages, type EtatDuCarnet, type ReglagesDuCarnet } from './carnet-de-commandes';
+import { carnetDe, enStockM3, tasDeSciages, type CommandeDeSciages, type EtatDuCarnet, type ReglagesDuCarnet } from './carnet-de-commandes';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
 import { enchereDe, estPourLaScierie, estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
-import { capaciteDuParcASciages } from '../scierie/carnet';
+import { capaciteDuStockDeSciages } from '../scierie/carnet';
 import { coutDuTrajet, enKm, sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { classeDuLot } from './transferts-entre-parcs';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
@@ -117,8 +117,8 @@ export interface MaScierie<Date = number> {
     penaliteEnPart: number;
     memoireDesRetardsMois: number;
     reglages: ReglagesDuCarnet;
-    // D-0344 : ce que le parc à sciages contient, commandes prêtes comprises, et ce qu'il peut contenir.
-    auParcM3: number;
+    // D-0344 : ce que le stock de sciages contient, commandes prêtes comprises, et ce qu'il peut contenir.
+    enStockM3: number;
     capaciteM3: number;
     stock: { famille: FamilleDeSciage; essence: string; volumeM3: number }[];
     decoteComptant: number;
@@ -279,8 +279,8 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     };
     return {
       acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois'),
-      reglages: carnet.reglages, auParcM3: auParcM3(carnet), stock: stockParProduit(carnet), decoteComptant: lireNombre(p, 'decote_comptant'),
-      capaciteM3: capaciteDuParcASciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_parc_sciages_semaines')),
+      reglages: carnet.reglages, enStockM3: enStockM3(carnet), stock: stockParProduit(carnet), decoteComptant: lireNombre(p, 'decote_comptant'),
+      capaciteM3: capaciteDuStockDeSciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_stock_sciages_semaines')),
     };
   }
 
