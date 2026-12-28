@@ -7,13 +7,14 @@
 import { depuisEuros } from '../argent/argent';
 import { volumeAuCableMisEnVente } from '../bots/chantiers-etf';
 import { probabiliteMensuelleDeBase } from '../bots/coupes';
+import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { chablisAVendre } from '../foret/chablis';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { offreDeCoupesApresPrix } from '../marche/prix-des-produits';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
+import { composer, composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche } from './marche-du-bois';
 import { capaciteAnnuelleM3, type Monde } from './monde';
 import { creerMiseEnVente } from './mise-en-vente';
@@ -27,6 +28,8 @@ const TOUTE_LA_SURFACE = 10_000; // constante : parts d'essence en dix-millième
 export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
   const prixDeDepart = lireTable(p, 'prix_reference_sur_pied');
   const elasticite = lireNombre(p, 'elasticite_offre_coupes');
+  const { partVenteFaconnee } = creerDebouchesExterieurs(p);
+  const partsFaconnees = { publique: valeurDeLaTable(lireTable(p, 'part_vente_faconnee'), 'publique', 'part_vente_faconnee') };
 
   // D-0301 P5 : ce qui est trop escarpé n'est jamais mis en vente ; D-0300 P3 : au câble,
   // rien ne se vend sans équipe.
@@ -100,7 +103,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     // Le joueur vend lui-même ses coupes ; la suite d'un lot retiré avant son achat s'arrête là.
     if (archetype === 'joueur') return;
     const enSeance = uniformePour(contexte, `canal:${rang}`) < monde().ventes.partVendueEnSeance(archetype);
-    mettreEnVente({ unite: rang, vendeur: id, coupe, partRestante, enSeance }, contexte);
+    const partFaconnee = partVenteFaconnee(archetype === 'publique' ? 'publique' : 'prive', partsFaconnees);
+    mettreEnVente({ unite: rang, vendeur: id, coupe, partRestante, enSeance, partFaconnee }, contexte);
   }
 
   // Chaque premier du mois : les lots retirés dont le délai est passé reviennent, puis
@@ -142,5 +146,21 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     return Object.fromEntries(bots(contexte).filter((pr) => decideLuiMeme(pr) && uniformePour(contexte, `besoin:${pr.id}`) < chance).map((pr) => [pr.id, contexte.jourDeJeu]));
   }
 
-  return { rythmeDeLAnnee, deciderLesCoupes, besoinsDArgent };
+  // Par propriétaire et par essence, le bois à scier qu'il pense couper dans l'année, en m³, pour la
+  // part de ses lots qu'on demande.
+  function boisAScierAttenduM3(archetype: Proprietaire['archetype'], rythme: number, part: number, contexte: ContexteDePas): Record<string, Record<string, number>> {
+    const { unites } = contexte.lire<EtatDeLaForet>('croissance');
+    return Object.fromEntries(proprietes(contexte).proprietaires.filter((pr) => pr.archetype === archetype).map((proprietaire) => {
+      const parEssence: Record<string, number> = {};
+      const parAn = chanceDuMois(proprietaire) * rythme * MOIS_PAR_AN * part;
+      for (const rang of proprietaire.unites.filter(vendable)) {
+        const coupe = coupePossible(unites[rang], monde(), p);
+        if (coupe === null) continue;
+        for (const { essence, usage, volume } of composer(coupe.prelevement, unites[rang], monde())) if (usage === 'sciage') parEssence[essence] = (parEssence[essence] ?? 0) + versM3(volume) * parAn;
+      }
+      return [proprietaire.id, parEssence];
+    }));
+  }
+
+  return { rythmeDeLAnnee, deciderLesCoupes, besoinsDArgent, boisAScierAttenduM3 };
 }

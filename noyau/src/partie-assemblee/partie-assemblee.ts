@@ -14,6 +14,7 @@ import { creerContrats, creerEconomie } from './argent-de-la-partie';
 import { creerReglementation } from './autorisations';
 import { creerJournalDuMois } from './bilan-du-mois';
 import { creerBots } from './bots';
+import { creerContratsDAppro, creerVerificationDesContrats, type CommandeDeContrat } from './contrats-d-appro';
 import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
@@ -82,6 +83,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   const refusDeCamion = creerVerificationDesCamions(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const { refus: refusDeDepot } = creerVerificationDuDepot(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const coupes = creerVerificationDesCoupes(monde, parametres);
+  const refusDeContrat = creerVerificationDesContrats(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
@@ -96,6 +98,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerVoyagesReserves(monde, parametres),
     creerForets(monde, parametres),
     creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
+    creerContratsDAppro(monde, parametres),
     creerBots(monde, parametres),
     reglementation,
     creerMarche(monde, parametres),
@@ -131,6 +134,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
     refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, etat.jourCourant, lecteur(etat)),
     refusDeVoyage: (etat: EtatPartie, commande: CommandeDeVoyage) => creerReglesDeVoyage(monde, parametres).refus(commande, etat.jourCourant, lecteur(etat)),
+    refusDeContrat: (etat: EtatPartie, commande: CommandeDeContrat) => refusDeContrat(commande, etat.jourCourant, lecteur(etat)),
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, lecteur(etat)),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),

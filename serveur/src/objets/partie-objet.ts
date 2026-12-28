@@ -41,6 +41,7 @@ import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
 import { rattraper, recevoirCommande, reponseAuNavigateur, type Commande, type Noyau, type Partie as PartieDeJeu } from '../partie/serveur-de-partie';
 import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, type Visites } from '../partie/visites';
+import { lireCommandeDeContrat, MODULE_DES_CONTRATS, type CommandeDeContrat, type RefusDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
 import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
@@ -91,9 +92,9 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat;
 
-export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[] };
+export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[]; contratEnAttente: boolean };
 
 // V4 (D-0271) : les scieries du bassin, et celle du joueur s'il en a une.
 export interface ScieriesDuJoueur {
@@ -517,6 +518,7 @@ export class Partie extends DurableObject<Env> {
       return {
         ...daterLeMarche(jeu.vueDuMarche(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
         lotsEnAttente: commandesEnAttente(partie, joueur).flatMap((c) => (c.module === MODULE_DES_OFFRES ? [c.lot] : [])),
+        contratEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DES_CONTRATS),
       };
     });
   }
@@ -628,7 +630,7 @@ type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (Com
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
-  | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES });
+  | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES }) | (CommandeDeContrat & { module: typeof MODULE_DES_CONTRATS });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
@@ -649,6 +651,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (depot !== null) return { ...depot, module: MODULE_DU_DEPOT };
   const voyage = lireCommandeDeVoyage(recu);
   if (voyage !== null) return { ...voyage, module: MODULE_DES_VOYAGES };
+  const contrat = lireCommandeDeContrat(recu);
+  if (contrat !== null) return { ...contrat, module: MODULE_DES_CONTRATS };
   const coupe = lireCommandeDeCoupe(recu);
   if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
   // Ce sont les scieries du bassin qui répondent.
@@ -673,6 +677,8 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   if (commande.module === MODULE_DU_DEPOT) return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeDepot(partie.etat, commande);
   // Deux réservations du même jour se disputeraient les mêmes camions.
   if (commande.module === MODULE_DES_VOYAGES) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_VOYAGES) ? 'demande_en_attente' : jeu.refusDeVoyage(partie.etat, commande);
+  // Deux contrats du même jour se partageraient le même bois.
+  if (commande.module === MODULE_DES_CONTRATS) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_CONTRATS) ? 'demande_en_attente' : jeu.refusDeContrat(partie.etat, commande);
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);
   // Plusieurs coupes le même jour, mais une seule offre par coupe : le noyau revérifie la caisse à chacune.
   if (commande.module === MODULE_DES_OFFRES) {

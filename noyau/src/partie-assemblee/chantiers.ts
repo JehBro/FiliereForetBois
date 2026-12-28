@@ -261,8 +261,9 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     if (!estPremierJourDuMois(jour)) return etat;
     const enCours = new Set(etat.chantiers.chantiers.filter((c) => c.equipe !== undefined).map((c) => c.id));
     const bois = etat.bois.map((b): BoisDuChantier => {
-      if (b.entame || b.enVente || enCours.has(b.id)) return b;
       const { vendeur, prix } = b.vente;
+      // Qui fait couper son propre bois n'a de délai envers personne.
+      if (b.entame || b.enVente || enCours.has(b.id) || b.acheteur === vendeur) return b;
       const sort = nonExploitee.sortDUneCoupeNonExploitee(((jour - b.vente.jour) * MOIS_PAR_AN) / JOURS_PAR_AN);
       if (sort === 'dans_les_delais' || (sort === 'prolongee_avec_penalite' && b.prolonge)) return b;
       const { joueur } = monde();

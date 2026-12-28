@@ -46,6 +46,7 @@ const POSTES: Record<Poste, string> = {
   cvo_de_la_scierie: 'Contribution de la scierie (CVO)',
   impot_sur_les_societes: 'Impôt sur les bénéfices',
   degagement: 'Dégagement des jeunes plants',
+  penalite_de_contrat: 'Pénalités de contrat',
   penalite_de_retard: 'Pénalités pour coupe non commencée',
   relance: 'Aide de relance',
   vente_de_foret: 'Ventes de forêts',

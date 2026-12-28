@@ -108,7 +108,7 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
       return [...lots.values()].sort((a, b) => b.volumeM3 - a.volumeM3);
     },
 
-    vendre({ essence, qualite, acheteurs, lieu }: CommandeDeVente, choisirUneScierie: (lot: LotDeBois, prix: Centimes) => { id: string } | null, contexte: ContexteDePas): void {
+    vendre({ essence, qualite, acheteurs, lieu }: CommandeDeVente, choisirUnePreneuse: (lot: LotDeBois, prix: Centimes) => string | null, contexte: ContexteDePas): void {
       const { joueur } = monde();
       const lots = lotsAVendre(lieu, contexte.lire).filter((l) => l.essence === essence && l.qualite === qualite);
       if (acheteurs === 'industrie') {
@@ -123,10 +123,10 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
       const vendus: LotDeBois[] = [];
       for (const lot of lots) {
         const prix = prixDuJour(lot, contexte.lire);
-        const scierie = choisirUneScierie(lot, prix);
-        if (scierie === null) continue;
-        contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: scierie.id, coutM3: Math.round(prix / versM3(lot.volume)) });
-        payer(contexte, { de: scierie.id, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
+        const acheteur = choisirUnePreneuse(lot, prix);
+        if (acheteur === null) continue;
+        contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: acheteur, coutM3: Math.round(prix / versM3(lot.volume)) });
+        payer(contexte, { de: acheteur, vers: joueur, montant: prix, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
         recette += prix;
         vendus.push(lot);
       }

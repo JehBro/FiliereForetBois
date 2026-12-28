@@ -8,7 +8,7 @@ import { montantEstime, nomDeLEssence, type Ligne } from './fiche-de-parcelle';
 import { indicationDeClasseDeQualite } from './charte';
 import { ecartEnPourCent, montantExact } from './montants';
 
-export type Marche = VueDuMarche<DateDeJeu> & { lotsEnAttente: number[] };
+export type Marche = VueDuMarche<DateDeJeu> & { lotsEnAttente: number[]; contratEnAttente: boolean };
 export type Coupe = CoupeEnVente<DateDeJeu>;
 
 const MOIS_PAR_AN = 12;

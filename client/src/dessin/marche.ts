@@ -1,5 +1,6 @@
 // Dessin de V7 (D-0273 point 6) : prix, coupes à vendre, séances, forêts à vendre.
 
+import type { CommandeDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
 import type { CommandeDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
 import type { CommandeDeVente, LieuDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import { dateEnClair, type Bassin } from '../vues/bassin';
@@ -14,6 +15,7 @@ import {
 import { montantExact } from '../vues/montants';
 import { MESSAGES_DE_REFUS } from '../vues/premier-lancement';
 import { aide, bloc, champDeMontant, EN_ATTENTE, lignes } from './champs';
+import { mesContrats } from './contrats';
 import { ouvrirEcran } from './ecran';
 import { element } from './elements';
 import { table } from './finances';
@@ -24,7 +26,7 @@ import { onglets } from './onglets';
 export interface AccesAuMarche {
   lire(): Promise<Marche>;
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
-  offrir(demande: CommandeDeCoupe | CommandeDeVente): Promise<string | null>;
+  offrir(demande: CommandeDeCoupe | CommandeDeVente | CommandeDeContrat): Promise<string | null>;
 }
 
 const LIGNES_AFFICHEES_MAX = 100;
@@ -39,6 +41,7 @@ export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promis
       { nom: 'Prix', contenu: () => prix(marche) },
       { nom: 'Coupes à vendre', contenu: () => [coupes(marche, acces.offrir, voir)] },
       ...(marche.monBois === null ? [] : [{ nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois!, acces.offrir) }]),
+      { nom: 'Contrats', contenu: () => mesContrats(marche, acces.offrir) },
       { nom: 'Séances', contenu: () => seances(marche, voir) },
       { nom: 'Forêts à vendre', contenu: () => listeDesForetsAVendre(forets, bassin, voir) },
     ]);

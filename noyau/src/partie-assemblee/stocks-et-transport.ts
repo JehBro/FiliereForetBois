@@ -164,9 +164,10 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // D-0314 P6 : qui vend ou ferme sa scierie part avec son bois, celui du parc comme celui qui arrive encore
   // de ses coupes. Il le revend hors du bassin. Le joueur, lui, garde ce qui est au bord de la route
-  // et à son dépôt (D-0326 P4, D-0330 P3).
+  // et à son dépôt (D-0326 P4, D-0330 P3), comme une forêt publique celui qu'elle a fait couper (D-0336 P1).
   function sortirLeBoisSansScierie(etat: EtatDesStocks, exploitants: Set<string>): EtatDesStocks {
-    const reste = (l: LotDeBois) => exploitants.has(l.proprietaire) || (l.proprietaire === monde().joueur && l.emplacement.type !== 'stock_entree');
+    const estUneScierie = (id: string) => monde().scieries.some((s) => s.id === id);
+    const reste = (l: LotDeBois) => exploitants.has(l.proprietaire) || (!estUneScierie(l.proprietaire) && l.emplacement.type !== 'stock_entree');
     const partent = etat.lots.filter((l) => !reste(l));
     if (partent.length === 0) return etat;
     return { ...etat, lots: etat.lots.filter(reste), sorti: etat.sorti + partent.reduce((s, l) => s + l.volume, 0) };

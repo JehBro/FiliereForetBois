@@ -52,7 +52,7 @@ describe('Danger de feu extrême [D-0332 P4]', () => {
 });
 
 describe('Passage du feu et secours [D-0333 P4]', () => {
-  const p = { chanceArretSecours: 0.1, facteurMassifEquipe: 1.5, chanceArretSansCoupure: 0.1 };
+  const p = { chanceArretSecours: 0.1, facteurMassifEquipe: 1.5, chanceArretSansCoupure: 0.2 };
 
   it('le feu passe à toutes les voisines sous le vent', () => {
     expect([...Aleas.voisinesAtteintesParLeFeu([
@@ -80,23 +80,33 @@ describe('Passage du feu et secours [D-0333 P4]', () => {
     expect(Aleas.chanceDArretAvecSecours('autre_piste', false, p)).toBeCloseTo(0.3, 12);
   });
 
-  it('sans route ni piste, une petite chance d’arrêt reste : 0,1 [D-0334 P1]', () => {
-    expect(Aleas.chanceDArretAvecSecours(null, false, p)).toBeCloseTo(0.1, 12);
+  it('sans route ni piste, une petite chance d’arrêt reste : 0,20 [D-0334 P1, D-0335 P1]', () => {
+    expect(Aleas.chanceDArretAvecSecours(null, false, p)).toBeCloseTo(0.2, 12);
   });
 
-  it('en massif équipé, le facteur DFCI s’y applique : 0,1 × 1,5 = 0,15 [précision]', () => {
-    expect(Aleas.chanceDArretAvecSecours(null, true, p)).toBeCloseTo(0.15, 12);
+  it('en massif équipé, le facteur DFCI s’y applique : 0,20 × 1,5 = 0,30 [D-0334 précision]', () => {
+    expect(Aleas.chanceDArretAvecSecours(null, true, p)).toBeCloseTo(0.3, 12);
   });
 });
 
 describe('Feux naissants [D-0334 P1]', () => {
-  it('le feu démarre sur une partie de la parcelle : 10 % de 20 ha → 2 ha', () => {
-    expect(Aleas.surfaceDuFeuNaissant(20, 0.1)).toBeCloseTo(2, 12);
+  it('le feu démarre sur une partie de la parcelle : 5 % de 20 ha → 1 ha [D-0335 P1]', () => {
+    expect(Aleas.surfaceDuFeuNaissant(20, 0.05)).toBeCloseTo(1, 12);
   });
 
-  it('une attaque au départ peut l’éteindre avant les voisines', () => {
-    expect(Aleas.eteintAuDepart(0.5, 0.9)).toBe(true);
-    expect(Aleas.eteintAuDepart(0.95, 0.9)).toBe(false);
+  it('une attaque au départ peut l’éteindre avant les voisines : 0,99 [D-0335 P1]', () => {
+    expect(Aleas.eteintAuDepart(0.5, 0.99, 0.95, false)).toBe(true);
+    expect(Aleas.eteintAuDepart(0.995, 0.99, 0.95, false)).toBe(false);
+  });
+
+  it('les jours de danger extrême, plus difficile : 0,95 [D-0335 P2]', () => {
+    expect(Aleas.eteintAuDepart(0.97, 0.99, 0.95, true)).toBe(false);
+    expect(Aleas.eteintAuDepart(0.97, 0.99, 0.95, false)).toBe(true);
+  });
+
+  it('non éteint, le feu brûle toute la parcelle de départ [D-0335 P5]', () => {
+    expect(Aleas.surfaceBruleeDansLaParcelleDeDepart(20, 0.05, true)).toBeCloseTo(1, 12);
+    expect(Aleas.surfaceBruleeDansLaParcelleDeDepart(20, 0.05, false)).toBe(20);
   });
 });
 

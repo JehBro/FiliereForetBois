@@ -109,6 +109,7 @@ export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateD
       mortsLe: siConnu(c.mortsLe),
       negociation: c.negociation && { ...c.negociation, jour: dater(c.negociation.jour), relancePossibleLe: siConnu(c.negociation.relancePossibleLe) },
     })),
+    contrats: vue.contrats.map((c) => ({ ...c, finDuTrimestreLe: dater(c.finDuTrimestreLe), finitLe: dater(c.finitLe) })),
     derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },
   };
 }

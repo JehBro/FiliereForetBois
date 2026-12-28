@@ -12,7 +12,7 @@ const COUPE: Coupe = {
 const enSeance = { ...COUPE, lot: 2, prixDemandeCentimes: null, seanceLe: jour(3, 5), essencePrincipale: 'hetre', volumeM3: 80 };
 const TOUTES: FiltreDeCoupes = { canal: null, essence: null, pourMaScierie: false, mesOffres: false };
 const marche = (change: Partial<Marche>): Marche => ({
-  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, derniereSeance: null, lotsEnAttente: [], ...change,
+  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, contrats: [], contratsPossibles: [], reglesDesContrats: { dureesAnnees: [1, 2, 3], penaliteEnPart: 0.1, revisionEnMois: 6 }, derniereSeance: null, lotsEnAttente: [], contratEnAttente: false, ...change,
 });
 const brut = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 

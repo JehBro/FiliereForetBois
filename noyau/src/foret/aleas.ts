@@ -243,7 +243,9 @@ export function creerAleas(p: ParametresAleas) {
 
     // D-0334 P1 : un feu commence petit, et une attaque rapide peut l'éteindre là.
     surfaceDuFeuNaissant: (surfaceDeLaParcelleHa: number, partFeuNaissant: number): number => surfaceDeLaParcelleHa * partFeuNaissant,
-    eteintAuDepart: (tirage: number, chanceExtinction: number): boolean => tirage < chanceExtinction,
+    // D-0335 P2 : les jours de danger extrême, les secours éteignent moins souvent un départ.
+    eteintAuDepart: (tirage: number, chanceExtinction: number, chanceExtinctionDangerExtreme: number, dangerExtreme: boolean): boolean => tirage < (dangerExtreme ? chanceExtinctionDangerExtreme : chanceExtinction),
+    surfaceBruleeDansLaParcelleDeDepart: (surfaceDeLaParcelleHa: number, partFeuNaissant: number, eteintAuDepart: boolean): number => (eteintAuDepart ? surfaceDeLaParcelleHa * partFeuNaissant : surfaceDeLaParcelleHa),
 
     // D-0334 P5 : massifs_equipes_dfci_depart.
     massifEquipeDFCIAuDepart: (region: string, essenceDuMassif: string, table: Record<string, string[]>): boolean => (table[region] ?? []).includes(essenceDuMassif),
