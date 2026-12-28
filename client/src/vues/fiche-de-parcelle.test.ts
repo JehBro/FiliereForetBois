@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
-  additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLExpertise,
+  additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLExpertise,
   phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
 } from './fiche-de-parcelle';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
@@ -19,7 +19,7 @@ const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
   proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
-  demandeEnAttente: null, saisie: false,
+  demandeEnAttente: null, saisie: false, assurance: null, garantiesProposees: [],
 };
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -85,11 +85,18 @@ describe('la fiche d\'une parcelle', () => {
     expect(additionner([PARCELLE])).toBeNull();
   });
 
+  it('l’assurance dit ce qu’elle couvre, ce qu’elle coûtera, ou quand elle finit (U-0153)', () => {
+    const contrat = { garantie: { formule: 'incendie_tempete_neige', capitalParHa: 200_000 }, primeCentimes: 4_100, echeanceLe: date(5), resiliee: false } as const;
+    expect(espacesSimples(phraseDeLAssurance(contrat))).toMatch(/^Incendie, tempête et neige, 2 000 € par hectare\. Prochaine prime : 41 €, le 3 mai/);
+    expect(phraseDeLAssurance({ ...contrat, resiliee: true })).toMatch(/reste couverte jusqu’au 3 mai/);
+  });
+
   it('chaque refus du serveur a sa phrase', () => {
     const codes: Record<Exclude<RefusDeForet, 'parcelle_inconnue'>, true> = {
       tresorerie_insuffisante: true, expertise_en_cours: true, pas_a_vendre: true, achat_en_cours: true, vendeur_a_relancer: true, pas_a_vous: true,
       chantier_en_cours: true, deja_en_vente: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_en_vente: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
+      deja_assuree: true, pas_assuree: true, garantie_inconnue: true,
     };
     for (const code of [...Object.keys(codes), 'demande_en_attente']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
   });

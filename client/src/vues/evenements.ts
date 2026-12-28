@@ -74,6 +74,10 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   coupe_rendue: () => 'l’acheteur n’a jamais commencé la coupe. Elle vous revient, l’argent reçu aussi : elle est remise en vente.',
   degagement_a_decider: (m) => `jeune plantation : faut-il dégager les plants, pour ${m} ? Répondez sur la fiche de la parcelle.`,
   degagement_commande: (m) => `dégagement commandé, ${m} à payer avec la plantation.`,
+  assurance_souscrite: (m) => `forêt assurée pour un an, ${m}.`,
+  assurance_terminee: () => 'assurance arrêtée comme vous l’avez demandé. La forêt n’est plus couverte.',
+  assurance_impayee: (m) => `votre trésorerie ne suffisait pas pour la prime d’assurance de ${m}. La forêt n’est plus couverte.`,
+  indemnite_recue: (m) => `l’assurance vous verse ${m}.`,
   tempete: () => 'la tempête a abattu une partie des arbres. Le bois au sol perd de sa valeur chaque mois : vendez-le.',
   scolytes: () => 'des scolytes ont tué des arbres. Leur bois perd de sa valeur chaque mois : vendez-le.',
   incendie: () => 'un feu a détruit une partie des arbres.',
@@ -168,6 +172,10 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   coupe_perdue: 'supply',
   coupe_rendue: 'marche',
   coupe_autorisation_refusee: 'etat_et_aleas',
+  assurance_souscrite: 'argent',
+  assurance_terminee: 'argent',
+  assurance_impayee: 'argent',
+  indemnite_recue: 'argent',
   tempete: 'etat_et_aleas',
   scolytes: 'etat_et_aleas',
   incendie: 'etat_et_aleas',
@@ -183,12 +191,12 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 const URGENTS: ReadonlySet<NomDEvenement> = new Set(['tempete', 'scolytes', 'coupe_en_retard', 'echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi', 'depot_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'assurance_impayee']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee', 'indemnite_recue']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

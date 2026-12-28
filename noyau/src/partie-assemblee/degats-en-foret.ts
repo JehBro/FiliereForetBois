@@ -6,6 +6,7 @@ import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import type { Parametres } from '../parametres';
 import type { Monde } from './monde';
+import { creerAssurances } from './assurances-des-forets';
 import { annoncer } from './ordres';
 import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerRenouvellement } from './renouvellement';
@@ -20,6 +21,7 @@ const NOUVELLE: Record<CauseDeChablis, NomDeNouvelle> = { tempete: 'tempete', sc
 
 export function creerDegatsEnForet(monde: () => Monde, p: Parametres) {
   const renouvellement = creerRenouvellement(monde, p);
+  const assurances = creerAssurances(monde, p);
 
   return function abattreDesArbres(cause: CauseDeChablis, coups: Coup[], contexte: ContexteDePas): void {
     if (coups.length === 0) return;
@@ -28,9 +30,12 @@ export function creerDegatsEnForet(monde: () => Monde, p: Parametres) {
     contexte.ordonner('croissance', { type: 'abattre', cause, coups: coups.map((c) => ({ ...c, ...renouvellement.reprise(de(c.unite), avant[c.unite], contexte.jourDeJeu) })) });
     contexte.ordonner('marche', { type: 'retirer_apres_un_sinistre', unites: coups.map((c) => c.unite) });
     const apres = contexte.lire<EtatDeLaForet>('croissance').unites;
-    for (const { unite } of coups) {
+    for (const { unite, parts } of coups) {
       const proprietaire = de(unite);
-      if (proprietaire.id === monde().joueur) annoncer(contexte, { unite, nom: NOUVELLE[cause] });
+      if (proprietaire.id === monde().joueur) {
+        annoncer(contexte, { unite, nom: NOUVELLE[cause] });
+        assurances.indemniser(cause, unite, avant[unite], parts, contexte);
+      }
       // D-0331 P5 : ce qui est entièrement détruit se replante comme après une coupe finale.
       if (aRefaire(apres[unite]) && !aRefaire(avant[unite])) renouvellement.replanter(proprietaire, unite, avant[unite], contexte);
     }

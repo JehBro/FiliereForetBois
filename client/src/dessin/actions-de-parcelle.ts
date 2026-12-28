@@ -4,7 +4,7 @@
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  coutDeLAchat, effetDeLaCoupe, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_ASSURANCE, phraseDeLAssurance, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
@@ -28,8 +28,8 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   if (p.aVendre !== null) return [faireUneOffre(p, p.aVendre, commander)];
   if (p.saisie) return [aide('La banque a saisi cette forêt et cherche un acheteur. Le prix paiera votre dette ; ce qui dépasse sera à vous.')];
   if (p.proprietaire !== 'moi') return [aide('Cette forêt n’est ni à vous, ni à vendre. Vous pouvez seulement la faire expertiser.')];
-  if (p.degagement !== null) return [...deciderDuDegagement(p.unite, p.degagement, commander), ...vendreSesCoupes(p, commander)];
-  return vendreSesCoupes(p, commander);
+  const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
+  return [...degagement, ...vendreSesCoupes(p, commander), ...assurerLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -39,6 +39,21 @@ function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] 
   if (p.coupes.length === 0) return [aide('Il n’y a rien à couper ici pour l’instant.')];
   if (p.empechement !== null) return [aide(messageDeRefus(p.empechement))];
   return p.coupes.map((c) => vendreUneCoupe(p, c, commander));
+}
+
+// U-0153 : une prime par an, forêt par forêt.
+function assurerLaForet({ unite, assurance, garantiesProposees }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (assurance !== null) {
+    const phrase = element('p', {}, phraseDeLAssurance(assurance));
+    if (assurance.resiliee) return [element('h3', {}, 'Assurance'), phrase];
+    return [bloc<CommandeDeForet>('Assurance', [phrase], 'Arrêter à l’échéance', commander, () => ({ type: 'resilier_une_assurance', unite }))];
+  }
+  if (garantiesProposees.length === 0) return [];
+  const choix = element('select', {}, ...garantiesProposees.map((g, rang) => element('option', { value: String(rang) }, choixDeGarantie(g))));
+  return [bloc<CommandeDeForet>('Assurer cette forêt', [
+    element('label', { class: 'consigne-champ' }, element('span', {}, 'Garantie'), element('span', { class: 'consigne-saisie' }, choix)),
+    aide(PHRASE_DE_L_ASSURANCE),
+  ], 'Assurer', commander, () => ({ type: 'assurer_une_foret', unite, garantie: garantiesProposees[Number(choix.value)].garantie }))];
 }
 
 // D-0331 P7 : la question se pose à la plantation ; sans réponse, personne ne dégage.

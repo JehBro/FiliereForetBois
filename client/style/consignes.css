@@ -123,6 +123,8 @@
 
 .consigne-champ {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 100%;
   gap: 0.25rem;
 }
 
@@ -146,6 +148,10 @@
   background: var(--surface);
   color: var(--encre);
   font: inherit;
+}
+
+.consigne-saisie select {
+  min-width: 0;
 }
 
 .consigne-saisie input {

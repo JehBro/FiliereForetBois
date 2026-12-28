@@ -15,6 +15,7 @@ import { prixMinimumParDefaut } from '../marche/invendus';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
+import { creerAssurances, type Garantie } from './assurances-des-forets';
 import type { creerReglementation } from './autorisations';
 import type { EtatDeLExploitation } from './chantiers';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
@@ -97,6 +98,9 @@ export interface VueDeParcelle<Date = number> {
   empechement: RefusDeForet | null;
   // Sa jeune plantation attend sa réponse (D-0331 P7).
   degagement: { coutCentimes: Centimes; jusquAu: Date; retardAns: number } | null;
+  // Son contrat, et ce qu'il peut choisir s'il n'en a pas (U-0153).
+  assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
+  garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
   // Ce qui se voit ou s'affiche publiquement.
@@ -139,6 +143,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const projection = creerProjection(p);
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
+  const assurances = creerAssurances(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const partApresAide = tauxEnDixMilliemes(1 - lireNombre(p, 'taux_aide_renouvellement'));
@@ -247,6 +252,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const achat = forets.promesses.find((v) => v.unite === rang && v.acheteur === monde().joueur);
     const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 } as const;
     const coupes = aMoi ? coupesProposees(etat, rang, connue) : [];
+    const contrat = aMoi ? forets.assurances.find((a) => a.unite === rang) : undefined;
     const degagement = aMoi ? forets.degagements.find((d) => d.unite === rang) : undefined;
 
     return {
@@ -273,6 +279,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       coupes,
       empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
       degagement: degagement === undefined ? null : { coutCentimes: degagement.cout, jusquAu: degagement.jusquAu, retardAns: lireNombre(p, 'retard_sans_degagement_ans') },
+      assurance: contrat === undefined ? null : { garantie: { formule: contrat.formule, capitalParHa: contrat.capitalParHa }, primeCentimes: assurances.prime(rang, contrat), echeanceLe: contrat.echeanceLe, resiliee: contrat.resiliee },
+      garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
       saisie: forets.saisies.includes(rang),
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),

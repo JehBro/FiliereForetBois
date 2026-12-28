@@ -2,6 +2,7 @@
 // l'autre. Le bassin donne les propriétaires du départ ; la partie ne garde que les
 // unités qui ont changé de main.
 
+import type { AssuranceDeForet } from './assurances-des-forets';
 import type { Centimes } from '../argent/argent';
 import type { Chablis } from '../foret/chablis';
 import type { VolumeParHa } from '../foret/grandeurs';
@@ -66,7 +67,7 @@ export type NomDeNouvelle =
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
-  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'vol_au_bord_de_la_route'
+  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
@@ -141,6 +142,8 @@ export interface EtatDesForets {
   reussites: NomDeNouvelle[];
   // Jeunes plantations du joueur dont il n'a pas encore dit s'il les fait dégager (D-0331 P7).
   degagements: DegagementADecider[];
+  // Forêts que le joueur a assurées (U-0153).
+  assurances: AssuranceDeForet[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }
