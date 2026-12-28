@@ -142,6 +142,43 @@ Boutique :
 Options vues pour le point 5 : (a) comme aujourd'hui ; (b) aucune limite, et une réputation qui punit l'offre dérisoire (R07-12), à construire ; (c) ignorer les offres trop basses, sous un seuil à fixer.
 Recommandation du développeur : (a), non décidée.
 
+### Remontée R-59 : l'assurance des forêts est construite, lectures à confirmer
+Où : U-0153, D-0163 J2, D-0246 P4.
+
+Constat. Le joueur assure une forêt depuis l'onglet « Actions » de sa fiche. Il choisit la formule et le capital, paie une prime par an et reçoit une indemnité après un feu ou une tempête. La décision donne les tarifs et le calcul de l'indemnité, mais pas la vie du contrat. Lectures faites :
+1. **Un sinistre partiel est payé en partie.** Une tempête abat souvent une part des arbres seulement. Si 30 % du bois tombe, la surface sinistrée compte pour 30 % de la parcelle.
+2. La forêt est couverte dès le jour de la signature, sans délai d'attente.
+3. Le contrat dure un an et repart seul. Si la trésorerie ne suffit pas à l'échéance, il s'arrête et le joueur en est prévenu.
+4. Arrêté par le joueur, il couvre jusqu'à l'échéance. La prime n'est pas remboursée. Il se termine aussi si la forêt change de main.
+5. Le capital se choisit parmi les trois de la grille : 1 000, 2 000 ou 5 000 €/ha. Il peut dépasser la valeur des arbres.
+6. L'indemnité tombe le jour du sinistre, et le joueur garde son bois abattu.
+7. Les bots n'assurent pas leurs forêts.
+
+Ce qui est bloqué : rien.
+
+Options vues pour le point 5 : (a) comme aujourd'hui ; (b) une indemnité qui ne dépasse pas la valeur des arbres détruits, pour qu'un sinistre n'enrichisse jamais.
+Recommandation du développeur : (b), non décidée. Une jeune plantation assurée à 5 000 €/ha peut aujourd'hui rapporter plus que ses arbres ne valent.
+
+### Remontée R-60 : l'aide au renouvellement et le séchage ne peuvent pas encore être construits
+Où : U-0154, D-0164 K2, D-0314 P5 ; U-0134, D-0157 P2, D-0243 P6, D-0182.
+
+**L'aide au renouvellement.** Aujourd'hui, l'aide tombe toute seule à chaque replantation (D-0314 P5). La story la remplace par un dossier, pour trois motifs : forêt sinistrée, dépérissante ou pauvre. Il manque :
+1. **Le sort des coupes ordinaires.** Une coupe rase suivie d'une plantation n'est dans aucun des trois motifs. Appliquer la story retirerait donc l'aide que tous les propriétaires touchent aujourd'hui.
+2. **À quoi l'on reconnaît une forêt dépérissante ou pauvre** dans le jeu, et quels travaux on y paie.
+3. **Ce que le dossier demande au joueur**, à part un clic : un délai de réponse, un refus possible ?
+4. Le bonus de certification attend la certification des forêts (U-0136).
+
+**Le séchage.** Le séchoir a sa capacité, son cycle et son coût d'énergie. Il manque :
+5. **La demande de sciages secs.** D-0182 veut deux produits, avec chacun leur prix né de leur demande. Aucun paramètre ne donne celle du sec. Sans elle, sécher ne rapporte rien.
+6. **La place pour sécher.** Le bois sèche 6 à 32 semaines sur le parc à sciages, dont la capacité manque déjà (R-56).
+7. La story U-0134 est marquée « à réécrire ».
+
+Ce qui est bloqué : U-0154, U-0134.
+
+Options vues pour l'aide : (a) garder l'aide automatique en janvier, et le dossier plus tard ; (b) le dossier pour les forêts sinistrées seulement, et plus d'aide après une coupe ordinaire.
+Options vues pour le séchage : (a) donner la part de la demande de chaque famille de sciages qui exige du sec ; (b) pas de séchage en janvier.
+Recommandation du développeur : (a) pour l'aide, (b) pour le séchage, non décidées.
+
 ## Closes
 
 ### Remontée R-54 : mesures d'équilibre, les coupes se vendent mal et une tempête ne fait pas baisser les prix

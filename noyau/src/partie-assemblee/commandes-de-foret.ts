@@ -7,6 +7,7 @@ import type { Centimes } from '../argent/argent';
 import { peutRelancer } from '../bots/gre-a-gre';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
+import { creerAssurances, type Garantie } from './assurances-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
@@ -25,11 +26,15 @@ export type CommandeDeForet =
   | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes }
   | { type: 'retirer_la_coupe'; unite: number }
   // D-0331 P7 : dégager ou non les jeunes plants de sa plantation.
-  | { type: 'decider_du_degagement'; unite: number; accepte: boolean };
+  | { type: 'decider_du_degagement'; unite: number; accepte: boolean }
+  // U-0153.
+  | { type: 'assurer_une_foret'; unite: number; garantie: Garantie }
+  | { type: 'resilier_une_assurance'; unite: number };
 
 export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
   | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager'
+  | 'deja_assuree' | 'pas_assuree' | 'garantie_inconnue'
   | RefusDePret;
 
 export type LireModule = <T>(module: string) => T;
@@ -38,11 +43,15 @@ const montantPermis = (v: unknown): v is Centimes => Number.isSafeInteger(v) && 
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, accepte } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, accepte, garantie } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
-  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe') return { type, unite: rang };
+  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'resilier_une_assurance') return { type, unite: rang };
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
+  if (type === 'assurer_une_foret') {
+    const { formule, capitalParHa } = (garantie ?? {}) as Record<string, unknown>;
+    return typeof formule === 'string' && montantPermis(capitalParHa) ? { type, unite: rang, garantie: { formule: formule as Garantie['formule'], capitalParHa } } : null;
+  }
   if (type === 'faire_une_offre' && montantPermis(prix)) {
     const demande = pret === undefined || pret === null ? null : lirePretDemande(pret);
     return demande === null && pret ? null : { type, unite: rang, prix, pret: demande };
@@ -61,6 +70,7 @@ export const promisParLeJoueur = (lire: LireModule, { joueur }: Monde): Centimes
 
 export function creerVerification(monde: () => Monde, p: Parametres, expertises: ReturnType<typeof creerExpertises>, valeurs: ReturnType<typeof creerValeurDesForets>) {
   const prets = creerVerificationDesPrets(monde, p);
+  const assurances = creerAssurances(monde, p);
 
   const disponible = (lire: LireModule) => disponibleDuJoueur(lire, monde());
 
@@ -103,6 +113,15 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       case 'decider_du_degagement':
         if (!estAMoi) return 'pas_a_vous';
         return forets.degagements.some((d) => d.unite === unite) ? null : 'rien_a_degager';
+      case 'assurer_une_foret':
+        if (!estAMoi) return 'pas_a_vous';
+        if (forets.saisies.includes(unite)) return 'foret_saisie';
+        if (forets.assurances.some((a) => a.unite === unite)) return 'deja_assuree';
+        if (!assurances.estProposee(commande.garantie)) return 'garantie_inconnue';
+        return assurances.prime(unite, commande.garantie) > disponible(lire) ? 'tresorerie_insuffisante' : null;
+      case 'resilier_une_assurance':
+        if (!estAMoi) return 'pas_a_vous';
+        return forets.assurances.some((a) => a.unite === unite && !a.resiliee) ? null : 'pas_assuree';
       case 'retirer_la_coupe':
         if (!estAMoi) return 'pas_a_vous';
         return lots.some((l) => l.unite === unite) ? null : 'pas_en_vente';

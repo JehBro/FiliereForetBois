@@ -117,6 +117,23 @@ export function phraseDeLExpertise(e: VueDExpertise): string {
 
 export const phraseDuDegagement = (retardAns: number) => `Les herbes et les ronces étouffent les jeunes plants. Sans dégagement, la forêt repart avec ${retardAns} ans de retard.`;
 
+type Garantie = VueDeParcelle['garantiesProposees'][number]['garantie'];
+
+const NOMS_DES_FORMULES: Record<Garantie['formule'], string> = { incendie: 'Incendie', incendie_tempete_neige: 'Incendie, tempête et neige' };
+
+const nomDeLaGarantie = ({ formule, capitalParHa }: Garantie) => `${NOMS_DES_FORMULES[formule]}, ${montantExact(capitalParHa)} par hectare`;
+
+// Le prix d'abord : la liste est étroite.
+export const choixDeGarantie = ({ garantie: { formule, capitalParHa }, primeCentimes }: VueDeParcelle['garantiesProposees'][number]) =>
+  `${montantExact(primeCentimes)} par an : ${montantExact(capitalParHa)}/ha, ${NOMS_DES_FORMULES[formule].toLowerCase()}`;
+
+export const PHRASE_DE_L_ASSURANCE = 'Si un sinistre couvert détruit vos arbres, l’assureur verse ce capital pour la surface détruite. Aucune formule ne couvre les scolytes ni la sécheresse. Le contrat repart chaque année.';
+
+export function phraseDeLAssurance({ garantie, primeCentimes, echeanceLe, resiliee }: NonNullable<VueDeParcelle['assurance']>): string {
+  const fin = dateEnClair(echeanceLe);
+  return `${nomDeLaGarantie(garantie)}. ${resiliee ? `Contrat arrêté : la forêt reste couverte jusqu’au ${fin}.` : `Prochaine prime : ${montantExact(primeCentimes)}, le ${fin}.`}`;
+}
+
 export function phraseDuPrixDUneExpertise(p: VueDeParcelle): string {
   return `Un expert visite la parcelle et rend son rapport en ${p.delaiDUneExpertiseJours} jours de jeu : volumes, diamètres, qualité, valeur et évolution sur 25 ans.`;
 }

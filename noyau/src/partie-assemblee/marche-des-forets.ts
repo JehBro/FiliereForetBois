@@ -14,6 +14,7 @@ import { annonceRetiree, droitsDePriorite, titulaireTireAuSort, type TitulaireDe
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
+import { creerAssurances } from './assurances-des-forets';
 import { creerVerification, type CommandeDeForet } from './commandes-de-foret';
 import { coupeDuJoueur } from './coupes-du-joueur';
 import { creerAchatsDesBots } from './achats-de-forets-des-bots';
@@ -35,6 +36,7 @@ const M2_PAR_HA = 10_000; // constante : unité de surface
 export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
+  const assurances = creerAssurances(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const mettreEnVente = creerMiseEnVente(monde, p);
   const achatsDesBots = creerAchatsDesBots(monde, p, valeurs);
@@ -283,6 +285,10 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         payerPlusTard(contexte, jusquAu - jour, { de: joueur, vers: EXTERIEUR, montant: cout, motif: { poste: 'degagement', unite } });
         return noter(suivant, { jour, unite, nom: 'degagement_commande', montant: cout });
       }
+      case 'assurer_une_foret':
+        return noter({ ...etat, assurances: [...etat.assurances, assurances.souscrire(unite, commande.garantie, contexte)] }, { jour, unite, nom: 'assurance_souscrite', montant: assurances.prime(unite, commande.garantie) });
+      case 'resilier_une_assurance':
+        return { ...etat, assurances: etat.assurances.map((a) => (a.unite === unite ? { ...a, resiliee: true } : a)) };
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -300,15 +306,17 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], assurances: [], ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
       // Sans réponse le jour où la plantation se paie, ou après la vente de la forêt : personne ne dégage.
       const ouverts = connu.degagements.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
       const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts }, contexte), contexte), contexte), contexte);
-      if (!estPremierJourDuMois(jourDeJeu)) return signe;
-      const suivant = vendreAuxBots(retirerLesAnciennes(signe, jourDeJeu), contexte);
+      const renouvelees = assurances.renouveler(signe, contexte);
+      const assure = renouvelees.nouvelles.reduce(noter, { ...signe, assurances: renouvelees.assurances });
+      if (!estPremierJourDuMois(jourDeJeu)) return assure;
+      const suivant = vendreAuxBots(retirerLesAnciennes(assure, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
     },
     // Le contenu a été lu à la réception (lireCommandeDeForet).
