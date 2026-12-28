@@ -49,3 +49,7 @@ export function a1AccepteLaSollicitation(offre: number, estimation: number, prim
 export function payeLeDegagement(archetype: 'A1' | 'A2' | 'A3' | 'A4' | 'publique'): boolean {
   return archetype !== 'A1' && archetype !== 'A2';
 }
+
+// D-0337 P5 : tant qu'une coupe attend un acheteur, son propriétaire n'en prépare pas d'autre. Un
+// bois menacé n'attend pas.
+export const metEnVenteUneNouvelleCoupe = (lotsInvendus: number, boisMenace: boolean): boolean => boisMenace || lotsInvendus === 0;

@@ -37,8 +37,8 @@ describe('Calendrier des séances [D-0288 P5]', () => {
 
 describe('Lots invendus [D-0289 P5]', () => {
   it('retiré après 3 séances sans vente', () => {
-    expect(Marche.lotRetire(2)).toBe(false);
-    expect(Marche.lotRetire(3)).toBe(true);
+    expect(Marche.lotRetire(2, false)).toBe(false);
+    expect(Marche.lotRetire(3, false)).toBe(true);
   });
 
   it('représenté 12 mois plus tard', () => {

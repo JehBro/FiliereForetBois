@@ -3,7 +3,7 @@
 
 import type { Formule, Moyen, Passage } from '../../../noyau/src/economie/boutique';
 import {
-  descriptionDuProduit, fenetreDeRemerciement, FORMULES, formulesDuProduit, MOYENS, moyensDePaiement, nomDuProduit, prixAffiche, produitsDeLaBoutique, type Boutique, type Produit,
+  descriptionDuProduit, fenetreDeRemerciement, FORMULES, formulesDuProduit, MOYENS, moyensDePaiement, nomDuProduit, texteDuPrix, offresDeLaBoutique, type Boutique, type Produit,
 } from '../vues/boutique';
 import { aide, lignes } from './champs';
 import { ouvrirEcran } from './ecran';
@@ -32,18 +32,18 @@ function parcoursDAchat(boutique: Boutique, acces: AccesALaBoutique): HTMLElemen
   }
 
   function choisirUnProduit(): void {
-    montrer({ etape: 'boutique' }, 'Ce que vous pourriez acheter', element('ul', { class: 'boutique-produits' }, ...produitsDeLaBoutique(boutique).map((produit) =>
+    montrer({ etape: 'boutique' }, 'Ce que vous pourriez acheter', element('ul', { class: 'boutique-produits' }, ...offresDeLaBoutique(boutique.offre).map((produit) =>
       element('li', {}, element('h3', {}, nomDuProduit(produit)), aide(descriptionDuProduit(produit)), bouton('Choisir', 'bouton', () => choisirLaFormule(produit))))));
   }
 
   function choisirLaFormule(produit: Produit): void {
     montrer({ etape: 'formule' }, nomDuProduit(produit), aide('Comment voulez-vous l’acheter ?'),
-      element('div', { class: 'actions' }, ...formulesDuProduit(produit).map((formule) => bouton(`${FORMULES[formule]} : ${prixAffiche(boutique, produit, formule)}`, 'bouton', () => recapituler(produit, formule)))),
+      element('div', { class: 'actions' }, ...formulesDuProduit(produit).map((formule) => bouton(`${FORMULES[formule]} : ${texteDuPrix(boutique, produit, formule)}`, 'bouton', () => recapituler(produit, formule)))),
       bouton('Retour à la boutique', 'bouton-retour', choisirUnProduit));
   }
 
   function recapituler(produit: Produit, formule: Formule): void {
-    montrer({ etape: 'recapitulatif', formule }, 'Récapitulatif', lignes([['Votre choix', nomDuProduit(produit)], ['Formule', FORMULES[formule]], ['Prix', prixAffiche(boutique, produit, formule)]]),
+    montrer({ etape: 'recapitulatif', formule }, 'Récapitulatif', lignes([['Votre choix', nomDuProduit(produit)], ['Formule', FORMULES[formule]], ['Prix', texteDuPrix(boutique, produit, formule)]]),
       element('div', { class: 'actions' }, bouton('Continuer', 'bouton', () => choisirLeMoyen(produit, formule)), bouton('Changer de formule', 'bouton-retour', () => choisirLaFormule(produit))));
   }
 

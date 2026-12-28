@@ -2,13 +2,15 @@
 
 import goulot from 'lucide-static/icons/triangle-alert.svg';
 import type { CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
+import type { ReponseAUneCommande } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import type { CommandeDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import {
-  alerteDeSaisie, alerteDuParc, boisAuParc, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaReponse,
+  alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
   phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
-  type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
+  phraseDesRetards, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { ouvrirEcran } from './ecran';
@@ -22,6 +24,8 @@ export interface AccesAuxScieries {
   lire(): Promise<Scieries>;
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
   offrir(offre: OffreDeScierie): Promise<string | null>;
+  transferer(commande: CommandeDeTransfert): Promise<string | null>;
+  repondre(reponse: ReponseAUneCommande): Promise<string | null>;
 }
 
 export interface LiensDesScieries {
@@ -54,7 +58,7 @@ export function ouvrirLesScieries(acces: AccesAuxScieries, liens: LiensDesScieri
       });
       page.replaceChildren(
         element('nav', { class: 'mes-scieries', 'aria-label': 'Mes scieries' }, ...(miennes.length > 1 ? choix : []), bouton('Toutes les scieries du bassin', montrerLesAutres)),
-        ...maScierie(choisie, voir, puis(liens.voirLesConsignes)));
+        ...maScierie(choisie, voir, puis(liens.voirLesConsignes), acces));
     }
   });
 }
@@ -131,7 +135,7 @@ function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: nu
 
 // ---------------------------------------------------------------- la sienne
 
-function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void): HTMLElement[] {
+function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'transferer' | 'repondre'>): HTMLElement[] {
   const saisie = alerteDeSaisie(scierie);
   return [
     ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
@@ -139,7 +143,8 @@ function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: 
     schema(scierie),
     ...onglets('Ma scierie', 'scierie', [
       { nom: 'Ligne', contenu: () => ligneDeSciage(scierie) },
-      { nom: 'Parc', contenu: () => parc(scierie) },
+      { nom: 'Parc', contenu: () => parc(scierie, ordres.transferer) },
+      { nom: 'Carnet', contenu: () => carnet(scierie, ordres.repondre) },
       { nom: 'Production', contenu: () => production(scierie) },
       { nom: 'Achats de bois', contenu: () => achats(scierie, consignes) },
     ]),
@@ -170,7 +175,7 @@ function ligneDeSciage(scierie: MaScierie): HTMLElement[] {
   ];
 }
 
-function parc(scierie: MaScierie): HTMLElement[] {
+function parc(scierie: MaScierie, transferer: AccesAuxScieries['transferer']): HTMLElement[] {
   const { flux, parc: { capaciteM3 } } = scierie;
   const alerte = alerteDuParc(scierie);
   const remplissage = `${volume(flux.auParcM3)} sur ${volume(capaciteM3)}`;
@@ -179,6 +184,44 @@ function parc(scierie: MaScierie): HTMLElement[] {
     element('progress', { class: 'retour-barre', max: '1', value: String(remplissageDuParc(scierie)), 'aria-label': remplissage }),
     ...(scierie.parc.bois.length === 0 ? [element('p', {}, 'Aucun bois au parc.')] : [table(['Essence', 'Volume', 'Le plus vieux, depuis l’abattage', 'Déclassé'], boisAuParc(scierie), 1)]),
     ...(alerte === null ? [] : [element('p', { class: 'message' }, alerte)]),
+    ...(scierie.autresScieries.length === 0 || scierie.saisieVendueLe !== null ? [] : [envoyerDesGrumes(scierie, transferer)]),
+  ];
+}
+
+// D-0341 P2.
+function envoyerDesGrumes(scierie: MaScierie, transferer: AccesAuxScieries['transferer']): HTMLElement {
+  const reponse = element('p', { role: 'status' });
+  const lignesDuParc = grumesAEnvoyer(scierie).map(({ essence, classe, texte, enPartance }) => {
+    const envoyer = (vers: number, intitule: string) => bouton(intitule, () => void transferer({ type: 'transferer_des_grumes', de: scierie.rang, vers, essence, classe }).then((refus) => {
+      reponse.textContent = refus ?? EN_ATTENTE;
+    }));
+    const actions = enPartance === null ? scierie.autresScieries.map((s) => envoyer(s.rang, `Envoyer à la ${nomDeLaScierie(s.rang).toLowerCase()}`)) : [`${enPartance}. `, envoyer(scierie.rang, 'Garder ici')];
+    return element('tr', {}, ...texte.map((t) => element('td', {}, t)), element('td', {}, ...actions));
+  });
+  return element('section', {},
+    element('h2', {}, 'Envoyer des grumes à une autre de vos scieries'),
+    element('ul', {}, ...scierie.autresScieries.map((s) => element('li', {}, phraseDeLaDestination(s)))),
+    element('table', { class: 'ventes' }, element('thead', {}, element('tr', {}, ...['Essence', 'Diamètre', 'Volume', ''].map((t) => element('th', { scope: 'col' }, t)))), element('tbody', {}, ...lignesDuParc)),
+    reponse,
+    aide(CE_QUE_COUTE_UN_ENVOI));
+}
+
+// D-0338, U-0140.
+function carnet(scierie: MaScierie, repondre: AccesAuxScieries['repondre']): HTMLElement[] {
+  const { propositions, acceptees } = scierie.carnet;
+  const choix = (commande: Commande) => {
+    const cadre = element('div', { class: 'boutons-de-vente' });
+    const envoyer = (accepter: boolean, intitule: string) => bouton(intitule, () => void repondre({ type: 'repondre_a_une_commande', scierie: scierie.rang, commande: commande.id, accepter }).then((refus) => cadre.replaceChildren(aide(refus ?? EN_ATTENTE))));
+    cadre.append(envoyer(true, 'Accepter'), envoyer(false, 'Refuser'));
+    return cadre;
+  };
+  return [
+    aide(CE_QU_EST_LE_CARNET),
+    element('h2', {}, 'Commandes à livrer'),
+    acceptees.length === 0 ? element('p', {}, 'Aucune commande à livrer.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement'], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c)]), 1),
+    element('p', {}, phraseDesRetards(scierie)),
+    element('h2', {}, 'Commandes proposées cette semaine'),
+    propositions.length === 0 ? element('p', {}, 'Aucune pour l’instant. Il faut avoir scié la semaine passée.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', '', ''], propositions.map((c) => [...ligneDeLaCommande(c), avisSurUneProposition(c), choix(c)]), 1),
   ];
 }
 

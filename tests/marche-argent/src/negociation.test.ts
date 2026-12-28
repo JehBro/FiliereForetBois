@@ -103,8 +103,20 @@ describe('indice des prix [D-0182, D-0142, D-0207]', () => {
     expect(indice([transaction(1, 380, 210), transaction(2, 385, 260, { vendeur: 300, acheteur: 300 })])).toBe(euros(210));
   });
 
-  it('une transaction aberrante, trop loin de l\'indice précédent, ne compte pas [D-0207 M3]', () => {
-    expect(indice([transaction(1, 380, 210), transaction(2, 385, 500)])).toBe(euros(210));
+  it('une vente aberrante, trop loin des autres ventes du mois, ne compte pas [D-0207 M3, D-0337 P3]', () => {
+    expect(indice([transaction(1, 380, 210), transaction(2, 380, 220), transaction(3, 380, 500)])).toBe(euros(215));
+  });
+
+  it('deux ventes du mois trop éloignées s\'écartent l\'une l\'autre : l\'indice ne bouge pas [D-0337 précision]', () => {
+    expect(indice([transaction(1, 380, 210), transaction(2, 380, 500)])).toBe(PRECEDENT);
+  });
+
+  it('seule dans son mois, une vente trop loin de l\'indice précédent ne compte pas [D-0337 P3]', () => {
+    expect(indice([transaction(1, 380, 500)])).toBe(PRECEDENT);
+  });
+
+  it('des ventes qui s\'accordent entre elles font bouger l\'indice, même loin de l\'indice précédent [D-0337 P3]', () => {
+    expect(indice([transaction(1, 380, 300), transaction(2, 380, 310), transaction(3, 380, 320)])).toBe(euros(310));
   });
 
   it('le gré à gré compte comme les séances [D-0207 M3]', () => {

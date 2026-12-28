@@ -50,6 +50,7 @@ import * as debroussaillement from '../../../noyau/src/etat/debroussaillement';
 import * as protection from '../../../noyau/src/etat/forets-de-protection';
 import * as vol from '../../../noyau/src/etat/vol';
 import * as teledetection from '../../../noyau/src/geographie/teledetection';
+import { jourDeLaCarte } from '../../../serveur/src/partie/jour-de-la-carte';
 import * as cartes from '../../../noyau/src/cartes/cartes';
 import * as certification from '../../../noyau/src/marche/certification';
 import * as valeursDeLEtat from '../../../noyau/src/etat/valeurs';
@@ -69,8 +70,12 @@ export const Marche: ModuleMarche = {
   ouvrirGreAGre: greAGre.ouvrirGreAGre,
   repondre: greAGre.repondre,
   indice: indice.indice,
+  venteAberrante: indice.venteAberrante,
   signerContrat: contrats.signerContrat,
   prixDuContrat: contrats.prixDuContrat,
+  contratLivreSurLAnnee: contrats.contratLivreSurLAnnee,
+  boisFaconnePublic: contrats.boisFaconnePublic,
+  dureeDeContratAdmise: contrats.dureeDeContratAdmise,
   deposerPropositions: reservation.deposerPropositions,
   partVendueEnSeance: ventes.partVendueEnSeance,
   canalDUnInvendu: ventes.canalDUnInvendu,
@@ -184,5 +189,5 @@ export const Etat: ModuleEtat = {
 };
 
 export const Teledetection: ModuleTeledetection = teledetection;
-export const Cartes: ModuleCartes = { ...cartes, ...cartes.creerCartes(PRIX_DES_CARTES) };
+export const Cartes: ModuleCartes = { ...cartes, jourDeLaCarte, ...cartes.creerCartes(PRIX_DES_CARTES) };
 export const Certification: ModuleCertification = certification;

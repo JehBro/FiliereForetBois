@@ -72,7 +72,7 @@ export function creerReglesDeVoyage(monde: () => Monde, p: Parametres) {
     const { destination } = enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p));
     if (destination === 'depot' && sites.length > 0) return Math.min(...sites.map((site) => monde().distancesDuSite(site).unitesM[unite]));
     const lot = boisCoupe(lire).find((l) => l.unite === unite);
-    return lot === undefined ? null : scierieDestinataire(scieriesDuJoueur(lire, monde()), lot)?.distancesM[unite] ?? null;
+    return lot === undefined ? null : scierieDestinataire(scieriesDuJoueur(lire, monde()), lot, monde())?.distancesM[unite] ?? null;
   }
 
   const annulationsRetenues = (lire: LireModule, jour: number): number =>

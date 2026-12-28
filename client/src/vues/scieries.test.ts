@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
-import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaScierie, intituleDuCredit, lignesDesAchats, moisDeProduction, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuGoulot, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
+import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDesAchats, moisDeProduction, phraseDeLaDestination, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDesRetards, phraseDuBesoinDeTresorerie, phraseDuGoulot, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
 
 const espacesSimples = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 const date = (mois: number) => ({ annee: 1, mois, jourDuMois: 3 });
@@ -15,11 +15,16 @@ const SCIERIE: MaScierie = {
   valeurComptableCentimes: 35_000_000,
   flux: { enForetM3: 300, auBordDeLaRouteM3: 60, auParcM3: 12, recuM3: 9.5, sciage: { jour: date(6), prevuM3: 30, scieM3: 12, sciagesM3: 6, connexesM3: 5.5 }, goulot: 'transport' },
   reglages: { seuilDiametreCm: 90, capaciteM3ParJour: 30, joursTravaillesParAn: 250, coutTransformationM3Centimes: 6_000, salairesMensuelsCentimes: 500_000, entretienMensuelCentimes: 166_667, rendements: [{ essence: 'pin_maritime', part: 0.5 }] },
-  parc: { capaciteM3: 600, joursDeSciage: 0, bois: [{ essence: 'pin_maritime', volumeM3: 12, plusVieuxJours: 40, declasseM3: 0 }] },
+  parc: { capaciteM3: 600, joursDeSciage: 0, bois: [{ essence: 'pin_maritime', volumeM3: 12, plusVieuxJours: 40, declasseM3: 0 }], tris: [{ essence: 'pin_maritime', classe: '55', volumeM3: 8, partVers: null }, { essence: 'pin_maritime', classe: null, volumeM3: 4, partVers: 0 }] },
+  autresScieries: [{ rang: 0, ligne: 'moyenne', seuilDiametreCm: 70, distanceKm: 24.4, voyageCentimes: 32_000 }],
   mois: [
     { mois: date(6), scieM3: 0, sciagesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
     { mois: date(5), scieM3: 400, sciagesM3: 200, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
   ],
+  carnet: {
+    propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
+    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
+  },
   achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
 };
 
@@ -46,6 +51,23 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
     const attente = { ...SCIERIE, parc: { ...SCIERIE.parc, bois: [{ ...SCIERIE.parc.bois[0], declasseM3: 4 }] } };
     expect(espacesSimples(alerteDuParc(attente)!)).toContain('4 m³');
     expect(remplissageDuParc({ ...SCIERIE, flux: { ...SCIERIE.flux, auParcM3: 700 } })).toBe(1);
+  });
+
+  it('les grumes à envoyer à une autre de ses scieries, triées par diamètre (D-0341)', () => {
+    const [aEnvoyer, enPartance] = grumesAEnvoyer(SCIERIE);
+    expect(aEnvoyer.texte.slice(1).map(espacesSimples)).toEqual(['55 cm', '8 m³']);
+    expect(aEnvoyer.enPartance).toBeNull();
+    expect(enPartance.texte[1]).toBe('inconnu');
+    expect(enPartance.enPartance).toBe('Attend un camion pour la scierie 1');
+    expect(espacesSimples(phraseDeLaDestination(SCIERIE.autresScieries[0]))).toBe('Scierie 1 : scierie moyenne, bois de 70 cm au plus, à 24 km. Un camion coûte environ 320 €.');
+  });
+
+  it('le carnet dit où en est chaque commande, et ce que coûte un retard (D-0338)', () => {
+    const [commande] = SCIERIE.carnet.acceptees;
+    expect(ligneDeLaCommande(commande).map(espacesSimples)).toEqual(['Pin maritime, construction', '30 m³', '240 €', '3 juillet, année 1']);
+    expect(espacesSimples(etatDeLaCommande(commande))).toBe('12 m³ prêts sur 30 m³, retard possible');
+    expect(phraseDesRetards(SCIERIE)).toContain('10 % de sa valeur');
+    expect(phraseDesRetards(SCIERIE)).toContain('Vous avez eu 1 retard ');
   });
 
   it('sans consigne la scierie achète seule ; avec, l\'écran dit ce qu\'il reste à acheter', () => {

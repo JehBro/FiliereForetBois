@@ -25,7 +25,7 @@ export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: numb
   return { bassin, departs, pourLaPartie };
 }
 
-// Onze valeurs réelles sont privées et absentes du dépôt public. Là où elles manquent, comme
+// Douze valeurs réelles sont privées et absentes du dépôt public. Là où elles manquent, comme
 // en intégration continue, ces nombres ronds inventés les remplacent ; ils ne décrivent
 // aucune scierie.
 const REMPLACENT_LES_VALEURS_PRIVEES = {
@@ -39,6 +39,7 @@ const REMPLACENT_LES_VALEURS_PRIVEES = {
   duree_hiver_jours: [30, 60],
   mois_ralentissement: [1, 2],
   salaries_par_ligne: { grande_canter: 50, moyenne: 10, petite_ruban: 2 },
+  part_production_en_commandes: 0.5,
 };
 
 const VALEURS_PRIVEES = new URL('../../../parametres/parametres-prives.json', import.meta.url);

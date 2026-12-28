@@ -20,7 +20,7 @@ import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type Lot
 import { lignesDAchat, limiteDeLaConsigneM3 } from './achats-du-scieur';
 import { prochaineEcheance, type EtatDesEmprunts } from './emprunts';
 import { promisParLeJoueur } from './commandes-de-foret';
-import { estPourLaScierie, estSaisie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
+import { estPourLaScierie, estSaisie, exploitantDe, scieCetteEssence, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { creerBoisFaconne, type ChoisirUnePreneuse } from './bois-faconne';
 import { creerVentesAuBordDeLaRoute, type CommandeDeVente } from './ventes-au-bord-de-la-route';
@@ -35,7 +35,7 @@ import { enPeriodeHumide } from './arrets-de-chantier';
 import { creerVendeursDeCoupes } from './vendeurs-de-coupes';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { attenduParContratM3 } from './contrats-d-appro';
-import { creerValeurDuBoisAuParc, scieCetteEssence } from './valeur-du-bois-au-parc';
+import { creerValeurDuBoisAuParc } from './valeur-du-bois-au-parc';
 
 export interface EtatDesBots {
   // Jour du dernier échec, par « acheteur:lot » : on ne relance pas tout de suite.
@@ -46,6 +46,8 @@ export interface EtatDesBots {
   vendueAuCable: Volume;
   // Petits propriétaires qui ont besoin d'argent, et depuis quel jour (D-0290 P5).
   besoinsDArgent: Record<string, number>;
+  // Unités dont la coupe attend que les lots précédents de leur propriétaire soient vendus (D-0337 P5).
+  coupesReportees: number[];
   // Bois coupé acheté au bord de la route depuis le premier du mois, par scierie, en m³ (D-0326 P4, D-0336 P1).
   achetesAuBordM3: Record<string, number>;
   // Bois rond acheté hors du bassin depuis le 1er janvier, par scierie, en m³ (D-0321 P2).
@@ -118,7 +120,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return {
       stockM3: avantLHiver.stockDisponibleM3(scierie, contexte.lire, contexte.jourDeJeu),
       achetesNonLivresM3: versM3(attendu),
-      contratsAttendusM3: attenduParContratM3(contexte.lire, scierie),
+      contratsAttendusM3: attenduParContratM3(contexte.lire, scierie, contexte.jourDeJeu),
       consommationJourM3: versM3(valeurs.consommationJour(scierie, contexte.jourDeJeu, contexte.lire)),
     };
   }
@@ -191,7 +193,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const siennes = scieriesDuJoueur(lire, monde());
     const chargesFixes = siennes.reduce((s, sienne) => s + valeurs.chargesFixesDuMois(sienne, contexte.jourDeJeu, lire), 0);
     const chaqueMois = lire<EtatDesEmprunts>('emprunts').prets.reduce((s, pret) => s + prochaineEcheance(pret), chargesFixes);
-    const enForet = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === monde().joueur).reduce((s, b) => s + depensesDApres(b.composants, b.coutM3, b.unite, scierieDestinataire(siennes, b)!), 0);
+    const enForet = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === monde().joueur).reduce((s, b) => s + depensesDApres(b.composants, b.coutM3, b.unite, scierieDestinataire(siennes, b, monde())!), 0);
     const recu = siennes.reduce((s, sienne) => s + lotsDeLaScierie(lire, monde(), sienne).reduce((t, l) => t + versM3(l.volume) * coutDeSciageM3(l.essence, sienne), 0), 0);
     return Math.round(promisParLeJoueur(lire, monde()) + chaqueMois * nombre('horizon_engagements_mois') + enForet + recu);
   }
@@ -276,19 +278,22 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // ---------------------------------------------------------------- gré à gré
 
-  // null : pas d'accord. Le nombre de contre-propositions est borné (D-0142).
-  function negocier(lot: LotSurPied, acheteur: Position, vendeur: Position): number | null {
+  // Sans accord, `offerte` est ce que l'acheteur a proposé de mieux. Le nombre de contre-propositions
+  // est borné (D-0142).
+  function negocier(lot: LotSurPied, acheteur: Position, vendeur: Position): { prix: number } | { offerte: number } {
     let offre = prixDuMoment('acheteur', acheteur);
-    if (offre <= 0) return null;
-    if (vendeurs.neMarchandePas(lot)) return vendeurs.reponse(lot, vendeur, offre).action === 'accepte' ? offre : null;
+    if (offre <= 0) return { offerte: 0 };
+    if (vendeurs.neMarchandePas(lot)) return vendeurs.reponse(lot, vendeur, offre).action === 'accepte' ? { prix: offre } : { offerte: offre };
+    let offerte = offre;
     for (let echange = 0; echange <= nombre('echanges_max'); echange++) {
       const [cote, position] = echange % 2 === 0 ? (['vendeur', vendeur] as const) : (['acheteur', acheteur] as const); // constante : chacun son tour
       const reponse = repondre(cote, position, offre);
-      if (reponse.action === 'refuse') return null;
-      if (reponse.action === 'accepte') return offre;
+      if (reponse.action === 'refuse') break;
+      if (reponse.action === 'accepte') return { prix: offre };
       offre = reponse.prix;
+      if (cote === 'acheteur') offerte = offre;
     }
-    return null;
+    return { offerte };
   }
 
   function prospecter(scierie: Scierie, echecs: Record<string, number>, contexte: ContexteDePas): void {
@@ -321,8 +326,9 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     for (const { lot, limite, estimation } of destinataires(candidats, nombre('propositions_max_par_tour'))) {
       const vendeur = vendeurs.position(lot, contexte);
       // L'argent promis aux lots précédents n'est plus disponible.
-      const prixM3 = negocier(lot, positionDAchat(payable(lot, limite), estimation), vendeur);
-      const prix = prixM3 === null ? 0 : auLot(prixM3, lot);
+      const issue = negocier(lot, positionDAchat(payable(lot, limite), estimation), vendeur);
+      const prix = 'prix' in issue ? auLot(issue.prix, lot) : 0;
+      if ('offerte' in issue && issue.offerte > 0) contexte.ordonner('marche', { type: 'refuser_une_offre', lot: lot.id, montant: auLot(issue.offerte, lot) });
       const suites = suitesDeLAchat(lot, scierie, contexte);
       if (prix <= 0 || prix + suites > budget || prix < (lot.prixMinimum ?? 0)) {
         echecs[cle(lot)] = contexte.jourDeJeu;
@@ -408,13 +414,13 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     nom: 'bots',
     rythme: 'jour',
     etape: 'bots',
-    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null, vendueAuCable: 0, besoinsDArgent: {}, acheteDehorsM3: {}, achetesAuBordM3: {} }),
+    etatInitial: (): EtatDesBots => ({ echecs: {}, rythmeDesCoupes: null, vendueAuCable: 0, besoinsDArgent: {}, coupesReportees: [], acheteDehorsM3: {}, achetesAuBordM3: {} }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const delai = nombre('delai_relance_jours');
       // Un échec plus vieux que le délai de relance ne sert plus à rien.
       const echecs = Object.fromEntries(Object.entries((etat as EtatDesBots).echecs).filter(([, jour]) => !peutRelancer(jour, jourDeJeu, delai)));
-      let { rythmeDesCoupes, vendueAuCable, besoinsDArgent } = etat as EtatDesBots;
+      let { rythmeDesCoupes, vendueAuCable, besoinsDArgent, coupesReportees } = etat as EtatDesBots;
       if (rythmeDesCoupes === null || estPremierJourDeLAnnee(jourDeJeu)) rythmeDesCoupes = proprietaires.rythmeDeLAnnee(contexte);
       if (estPremierJourDeLAnnee(jourDeJeu)) {
         vendueAuCable = 0;
@@ -423,7 +429,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       }
       const acheteDehorsM3 = estPremierJourDeLAnnee(jourDeJeu) ? {} : { ...(etat as EtatDesBots).acheteDehorsM3 };
       if (estPremierJourDuMois(jourDeJeu)) {
-        vendueAuCable = proprietaires.deciderLesCoupes(rythmeDesCoupes, vendueAuCable, contexte);
+        ({ vendueAuCable, coupesReportees } = proprietaires.deciderLesCoupes(rythmeDesCoupes, { vendueAuCable, coupesReportees }, contexte));
         for (const scierie of quiAchetent(contexte)) revendreDesCoupes(scierie, contexte);
       }
       if (estJourDeSeance(jourDeJeu, monde(), p)) offrirEnSeance(contexte);
@@ -436,7 +442,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       vendreALIndustrie(contexte);
       const achetesAuBordM3 = estPremierJourDuMois(jourDeJeu) ? {} : { ...(etat as EtatDesBots).achetesAuBordM3 };
       if (boisFaconne.estJourDeVente(jourDeJeu)) boisFaconne.vendreLaSemaine(preneuses(achetesAuBordM3, contexte), contexte);
-      return { echecs, rythmeDesCoupes, vendueAuCable, besoinsDArgent, acheteDehorsM3, achetesAuBordM3 };
+      return { echecs, rythmeDesCoupes, vendueAuCable, besoinsDArgent, coupesReportees, acheteDehorsM3, achetesAuBordM3 };
     },
     // Le contenu a été lu à la réception (lireCommandeDeVente).
     appliquerCommande(etat, recue: CommandeDatee, contexte) {

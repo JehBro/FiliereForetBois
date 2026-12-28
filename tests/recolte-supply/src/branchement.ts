@@ -18,6 +18,7 @@ import type {
   ModuleStocks,
   ModuleTransport,
   ModuleRecolte,
+  ModuleCarnet,
 } from './contrat';
 import * as grandeurs from '../../../noyau/src/foret/grandeurs';
 import * as conversions from '../../../noyau/src/recolte/conversions';
@@ -27,6 +28,7 @@ import * as exploitation from '../../../noyau/src/recolte/exploitation';
 import * as hiver from '../../../noyau/src/recolte/hiver';
 import * as estimation from '../../../noyau/src/recolte/estimation';
 import * as reception from '../../../noyau/src/scierie/reception';
+import * as carnet from '../../../noyau/src/scierie/carnet';
 import * as stocks from '../../../noyau/src/supply/stocks';
 import * as depot from '../../../noyau/src/supply/depot';
 import * as transport from '../../../noyau/src/supply/transport';
@@ -73,6 +75,7 @@ const PREMIER_MOIS = { hiver: 12, printemps: 3, ete: 6, automne: 9 };
 export const Consignes: ModuleConsignes = {
   reglerUneConsigneDeScierie: consignes.reglerUneConsigneDeScierie,
   destinationsDeC4: consignes.destinationsDeC4,
+  scierieDuBoisSansDestination: consignes.scierieDuBoisSansDestination,
   consignesParDefaut: () => consignes.consignesParDefaut(PARAMETRES_DU_JEU),
   delaiC1ParDefaut: (essence, saison) => ({ automatique: true, jours: delaiAvantPerte(essence, PREMIER_MOIS[saison], EPICEA) }),
 };
@@ -89,3 +92,4 @@ export const Transformation: ModuleTransformation = {
 };
 export const Recolte: ModuleRecolte = { ...creerRecolte(PARAMETRES_DU_JEU), ...creerEquipes(PARAMETRES_DU_JEU), lotsBordDeRouteDeLExploitant };
 export const Pilotage: ModulePilotage = pilotage;
+export const Carnet: ModuleCarnet = carnet;

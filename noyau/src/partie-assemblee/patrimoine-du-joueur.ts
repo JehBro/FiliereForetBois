@@ -2,7 +2,7 @@
 // accepte de lui prêter (D-0064, D-0256).
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
-import { creancesDeVentes, scoreCarboneS1, valeurDUneForet } from '../economie/patrimoine';
+import { creancesDeVentes, scoreCarboneS1, valeurDUneForet, valeurDuBoisCoupeInvendu } from '../economie/patrimoine';
 import { laBanque } from '../economie/preteurs';
 import { volumeSurPied } from '../foret/croissance';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
@@ -20,7 +20,11 @@ import type { EtatDesForets } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerReglesDuDepot, depotsDuJoueur, renforcementsDuJoueur } from './depot-du-joueur';
 import { estSaisie, scieriesDuJoueur } from './exploitants';
-import type { EtatDesStocks } from './stocks-et-transport';
+import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
+import { creerValeurDuBoisAuParc } from './valeur-du-bois-au-parc';
+import type { EtatDesScieries } from './sciage';
+import type { QualiteSciable } from './valeurs';
+import { creerVentesAuBordDeLaRoute } from './ventes-au-bord-de-la-route';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -36,6 +40,8 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   const scieries = creerValeurDesScieries(p);
   const materiel = creerMateriel(p);
   const depots = creerReglesDuDepot(p);
+  const auParc = creerValeurDuBoisAuParc(monde, p);
+  const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
   const co2ParM3 = lireNombre(p, 'co2_par_m3_sur_pied');
 
   // Dans l'ordre d'achat.
@@ -66,10 +72,14 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
 
   const valeurDesForets = (lire: LireModule, rangs: number[], jour: number) => rangs.reduce((s, rang) => s + valeurDeMarche(lire, rang, jour), 0);
 
+  // Déjà sciés pour une commande ferme, qui part quand elle est complète (D-0338).
+  const sciagesEnAttente = (lire: LireModule): Centimes =>
+    Object.values(lire<EtatDesScieries>('scierie').carnets).flatMap((c) => c.acceptees).reduce((s, c) => s + Math.round(c.pretM3 * c.prixM3), 0);
+
   function creances(lire: LireModule): Centimes {
     const { echeances } = lire<EtatDesContrats>('contrats');
     const ventes = echeances.filter((e) => e.vers === monde().joueur && VENTES.includes(e.motif!.poste));
-    return creancesDeVentes(ventes.map(({ montant }) => ({ montant, signee: true, payee: false })));
+    return creancesDeVentes(ventes.map(({ montant }) => ({ montant, signee: true, payee: false }))) + sciagesEnAttente(lire);
   }
 
   const valeurDesScieries = (lire: LireModule, jour: number): Centimes => scieriesDuJoueur(lire, monde()).reduce((s, scierie) => s + scieries.comptable(scierie, jour, lire), 0);
@@ -86,10 +96,19 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   const gageDesScieries = (lire: LireModule, jour: number): Centimes =>
     scieriesDuJoueur(lire, monde()).filter((s) => !estSaisie(lire, s.id)).reduce((s, scierie) => s + scieries.comptable(scierie, jour, lire), 0);
 
-  // Au prix qu'il lui a coûté : au parc, au bord des routes, et sur les chantiers à venir.
+  // Ce que rapporterait un lot coupé : une fois scié s'il est à son parc, sinon vendu au bord de la route.
+  function valeurDeVente(lot: LotDeBois, lire: LireModule): Centimes {
+    const { emplacement, essence, qualite, volume } = lot;
+    if (emplacement.type !== 'stock_entree') return auBordDeLaRoute.prixDuJour(lot, lire);
+    return Math.round(versM3(volume) * auParc.valeurAuParcM3(essence, qualite as QualiteSciable, monde().scieries[emplacement.scierie], lire));
+  }
+
+  // Au prix qu'il lui a coûté, au parc, au bord des routes et sur les chantiers à venir. Un bois déjà
+  // coupé ne compte pas pour plus que ce qu'il peut rapporter (D-0337 P6).
   function valeurDuBoisAchete(lire: LireModule): Centimes {
     const { joueur, essences } = monde();
-    const stock = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === joueur ? s + versM3(l.volume) * (l.coutM3 ?? 0) : s), 0);
+    const siens = lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === joueur);
+    const stock = siens.reduce((s, l) => s + valeurDuBoisCoupeInvendu(Math.round(versM3(l.volume) * (l.coutM3 ?? 0)), valeurDeVente(l, lire)), 0);
     const surPied = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === joueur).flatMap((b) =>
       b.composants.map((c) => versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : essences[c.essence].prixIndustrieM3 - b.coutM3)));
     return Math.round(surPied.reduce((s, v) => s + v, stock));
@@ -110,6 +129,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     boisAPayer,
     valeurDeMarche,
     creances,
+    sciagesEnAttente,
 
     valeurNette(lire: LireModule, jour: number): Centimes {
       const solde = lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde(), monde().joueur)];

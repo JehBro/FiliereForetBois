@@ -3,6 +3,8 @@
 
 import type { Goulot, MaScierie as MaScierieDuNoyau, ScierieDuBassin as ScierieDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 import { dateEnClair, nomDuMois, type DateDeJeu } from './bassin';
+import { nomDeLaScierie } from './evenements';
+import { NOMS_DES_FAMILLES } from './marche';
 import { nomDeLEssence, type Ligne } from './fiche-de-parcelle';
 import { ecart, montantExact } from './montants';
 
@@ -147,6 +149,26 @@ export const rendementsEnClair = ({ reglages }: MaScierie): Ligne[] => reglages.
 export const boisAuParc = ({ parc }: MaScierie): string[][] =>
   parc.bois.map((b) => [nomDeLEssence(b.essence), volume(b.volumeM3), `${b.plusVieuxJours} jours`, b.declasseM3 === 0 ? 'aucun' : volume(b.declasseM3)]);
 
+export interface GrumesAuParc {
+  essence: string;
+  classe: string | null;
+  texte: string[];
+  // Où elles partent, quand le joueur l'a déjà demandé.
+  enPartance: string | null;
+}
+
+// D-0341 P2 : chaque ligne scie ses diamètres ; le joueur envoie le reste à une autre de ses scieries.
+export const grumesAEnvoyer = ({ parc }: MaScierie): GrumesAuParc[] =>
+  parc.tris.map(({ essence, classe, volumeM3, partVers }) => ({
+    essence, classe, texte: [nomDeLEssence(essence), classe === null ? 'inconnu' : `${classe} cm`, volume(volumeM3)],
+    enPartance: partVers === null ? null : `Attend un camion pour la ${nomDeLaScierie(partVers).toLowerCase()}`,
+  }));
+
+export const phraseDeLaDestination = ({ rang, ligne, seuilDiametreCm, distanceKm, voyageCentimes }: MaScierie['autresScieries'][number]): string =>
+  `${nomDeLaScierie(rang)} : ${nomDeLaLigne(ligne).toLowerCase()}, bois de ${seuilDiametreCm} cm au plus, à ${distanceKm.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} km. Un camion coûte environ ${montantExact(voyageCentimes)}.`;
+
+export const CE_QUE_COUTE_UN_ENVOI = 'Vos camions passent d’abord, puis ceux des transporteurs. Le voyage se paie au prix habituel et s’ajoute au coût du bois. Le diamètre est la moyenne des arbres de la coupe.';
+
 // Un bois déclassé se vend moins cher une fois scié.
 export function alerteDuParc({ parc }: MaScierie): string | null {
   const declasse = parc.bois.reduce((s, b) => s + b.declasseM3, 0);
@@ -154,6 +176,27 @@ export function alerteDuParc({ parc }: MaScierie): string | null {
 }
 
 export const remplissageDuParc = ({ flux, parc }: MaScierie) => Math.min(1, flux.auParcM3 / parc.capaciteM3);
+
+export type Commande = MaScierie['carnet']['acceptees'][number];
+
+const CENT = 100;
+
+export const ligneDeLaCommande = ({ essence, famille, volumeM3, prixM3Centimes, echeanceLe }: Commande): string[] =>
+  [`${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}`, volume(volumeM3), montantExact(prixM3Centimes), dateEnClair(echeanceLe)];
+
+// D-0271 : le joueur voit venir un retard.
+export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande): string =>
+  `${volume(pretM3)} prêts sur ${volume(volumeM3)}${retardPossible ? ', retard possible' : ''}`;
+
+export const avisSurUneProposition = ({ retardPossible }: Commande): string =>
+  (retardPossible ? 'Au rythme de la semaine passée, elle ne serait pas prête à temps.' : '');
+
+export const CE_QU_EST_LE_CARNET = 'Chaque semaine, des clients vous proposent des commandes de sciages, selon ce que votre ligne a scié la semaine passée. Le prix est fixé le jour de la proposition. Les sciages d’une commande acceptée attendent au parc qu’elle soit complète ; les autres partent au prix du jour.';
+
+export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, memoireDesRetardsMois } }: MaScierie): string {
+  const regle = `Une commande qui n’est pas prête à temps coûte ${penaliteEnPart * CENT} % de sa valeur, et les clients vous en proposent moins pendant ${memoireDesRetardsMois} mois.`;
+  return n === 0 ? regle : `${regle} Vous avez eu ${n} retard${n > 1 ? 's' : ''} sur cette période.`;
+}
 
 export type BilanDuMois = MaScierie['mois'][number];
 

@@ -334,7 +334,7 @@ export interface ModuleAleas {
   surfaceDuFeuNaissant(surfaceDeLaParcelleHa: number, partFeuNaissant: number): number;
   /**
    * D-0334 P1, D-0335 P2 : une attaque au départ éteint le feu avant les voisines si tirage < `chance_extinction_au_depart` (0,99) ;
-   * les jours de danger extrême, `chance_extinction_danger_extreme` (0,95) la remplace.
+   * les jours de danger extrême, `chance_extinction_danger_extreme` (0,89, D-0339) la remplace.
    */
   eteintAuDepart(tirage: number, chanceExtinction: number, chanceExtinctionDangerExtreme: number, dangerExtreme: boolean): boolean;
   /** D-0335 P5 : un feu éteint au départ brûle `part_parcelle_feu_naissant` de la parcelle ; non éteint, il la brûle toute. Rend des ha. */

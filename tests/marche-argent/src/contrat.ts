@@ -120,9 +120,10 @@ export interface ModuleMarche {
   /**
    * Indice d'un produit fin dans une région (D-0207 M1 à M4) : moyenne pondérée par le volume des
    * transactions de la fenêtre [jour − fenetreJours, jour], bords compris, hors ventes à soi-même et
-   * hors transactions à plus de `ecartAberrant` de l'indice précédent ; sans transaction, l'indice
-   * précédent (au départ, le prix de référence réel).
-   * [CONTRAT PROPOSÉ] `ecartAberrant` est un écart relatif (0,5 = 50 % de l'indice précédent).
+   * hors ventes aberrantes ; sans transaction, l'indice précédent (au départ, le prix de référence réel).
+   * D-0337 P3 : une vente est aberrante si elle s'éloigne de plus de `ecartAberrant` de la médiane des autres ventes
+   * du même produit, de la même région, le même mois ; seule ce mois-là, elle est comparée à l'indice précédent.
+   * [CONTRAT PROPOSÉ] `ecartAberrant` est un écart relatif (0,5 = 50 % de la valeur comparée).
    */
   indice(
     transactions: Transaction[],
@@ -151,8 +152,8 @@ export interface ModuleMarche {
   lotPublicAdmis(mois: number): boolean;
   /** P5 : catalogue publié 30 jours avant la séance (date ISO). */
   dateDePublicationDuCatalogue(dateDeSeance: string): string;
-  /** D-0289 P5 : un lot invendu après `seances_avant_retrait` (3) séances est retiré... */
-  lotRetire(seancesSansVente: number): boolean;
+  /** D-0289 P5 : un lot invendu après `seances_avant_retrait` (3) séances est retiré... sauf le bois menacé, qui revient à chaque séance (D-0337 P2). */
+  lotRetire(seancesSansVente: number, boisMenace: boolean): boolean;
   /** ... et représenté `delai_representation_mois` (12) mois plus tard (date ISO du premier jour du mois). */
   moisDeRepresentation(moisDuRetrait: string): string;
   /** D-0293 P3 : variation mensuelle de l'indice des sciages : 5 % pour 10 % d'écart offre-demande, bornée à ± 3 % par mois. Écart positif = la demande dépasse l'offre, l'indice monte (précision de D-0293). */
@@ -202,8 +203,8 @@ export interface ModuleMarche {
   /** D-0320 P1 : volume annuel du sur-mesure du bassin = `part_sur_mesure_production` (0,04) × production réelle de sciages rapportée au bassin. */
   volumeSurMesureDuBassin(productionRapporteeAuBassinM3: number, partSurMesure: number): number;
   /**
-   * D-0321 P2, D-0322 P2 [EN ATTENTE Q-0334] : prix du bois rond acheté à l'extérieur, rendu bord de route = prix extérieur
-   * + coût moyen d'abattage et de débardage du bassin + transport extérieur (par essence et qualité).
+   * D-0321 P2, D-0322 P2, D-0339 P5 (précision) : prix du bois rond acheté à l'extérieur, valeur de repli tant que la série
+   * du scénario n'est pas branchée = prix de référence sur pied + coût moyen d'abattage et de débardage du bassin + transport extérieur.
    */
   prixDAchatALExterieur(prixExterieur: Centimes, abattageEtDebardageMoyenDuBassin: Centimes, transportExterieur: Centimes): Centimes;
   /** D-0322 P1 [EN ATTENTE Q-0334] : le volume acheté dehors suit le mélange d'essences et de qualités des lots du bassin (parts dont la somme vaut 1). */
@@ -217,6 +218,19 @@ export interface ModuleMarche {
    * à la fin d'une vente, au prix extérieur moins le transport (située à `distance_grande_ligne_exterieure_km`, 100, D-0322 P3). null pour un autre lot.
    */
   rachatParLaGrandeLigneExterieure(lot: { resineux: boolean; sciable: boolean; invendu: boolean }, prixExterieur: Centimes, transportExterieur: Centimes): Centimes | null;
+  /**
+   * D-0337 P3 : vente aberrante. `prixDesAutresVentesDuMois` = les autres ventes du même produit, de la même région, le même mois.
+   * Vide : comparaison à l'indice précédent. D-0337 (précision) : la vente jugée n'entre pas dans la médiane.
+   */
+  venteAberrante(prix: Centimes, prixDesAutresVentesDuMois: Centimes[], indicePrecedent: Centimes, ecartAberrant: number): boolean;
+  /** D-0339 P2 : la livraison d'un contrat d'appro est jugée sur l'année : respecté si le volume livré atteint au moins le volume annuel (précision). */
+  contratLivreSurLAnnee(livraisonsDeLAnneeM3: number[], volumeAnnuelDuContratM3: number): boolean;
+  /** D-0339 P2 : le bois façonné d'une forêt publique va d'abord à ses contrats ; le reste est mis en vente. */
+  boisFaconnePublic(volumeM3: number, resteDuAuxContratsM3: number): { auxContrats: number; misEnVente: number };
+  /** D-0339 P3 : durée d'un contrat d'appro admise dans `duree_contrat_appro` (1 à 3 ans, bornes comprises). */
+  dureeDeContratAdmise(ans: number, bornes: { min: number; max: number }): boolean;
+  /** D-0339 P5 (précision) : avec la série branchée, prix d'achat dehors = prix du scénario, déjà bord de route (S-0404), + transport ; ni abattage ni débardage ajoutés. */
+  prixDAchatDehorsAvecLaSerie(prixDuScenarioBordDeRoute: Centimes, transportExterieur: Centimes): Centimes;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -385,6 +399,8 @@ export interface ModuleEconomie {
    * Vendu moins cher que le prêt, le reste du prêt reste dû, comme pour une saisie.
    */
   reventeDUnCamionGage(prixDeVente: Centimes, resteDuPret: Centimes): { remboursementDuPret: Centimes; auVendeur: Centimes; pretEncoreDu: Centimes };
+  /** D-0337 P6 : un bois coupé et invendu compte dans la valeur nette comme un stock, au plus bas entre son coût et ce qu'il peut rapporter ; jamais comme de l'argent. */
+  valeurDuBoisCoupeInvendu(coutCentimes: Centimes, valeurDeVenteCentimes: Centimes): Centimes;
 }
 
 // ---------------------------------------------------------------- taxes (D-0162)
@@ -711,6 +727,8 @@ export interface ModuleCartes {
    * Le gain quotidien (carte au hasard) reste `gainALaConnexion` (D-0117).
    */
   carteGagnee(evenement: 'lecture_jusqu_au_bout' | 'action_de_la_fiche', carteDejaGagneeParCetteFiche: boolean): boolean;
+  /** D-0339 P6 : la carte du jour change à minuit, heure de Paris. Rend la date de Paris (AAAA-MM-JJ) d'un instant UTC ISO (précision). */
+  jourDeLaCarte(instantUtc: string): string;
 }
 
 /** Certification et chaîne de contrôle (R07-16). */

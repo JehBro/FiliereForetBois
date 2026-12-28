@@ -25,3 +25,15 @@ export function prixDuContrat(contrat: ContratAppro, jour: number, indice: Indic
   if (revisionsPassees === 0) return { ...contrat.prixParQualite };
   return { ...indice(contrat.signeLe + revisionsPassees * contrat.periodeRevisionJours) };
 }
+
+// D-0339 P2 : un trimestre maigre se rattrape dans l'année.
+export const contratLivreSurLAnnee = (livraisonsDeLAnneeM3: number[], volumeAnnuelM3: number): boolean =>
+  livraisonsDeLAnneeM3.reduce((s, v) => s + v, 0) >= volumeAnnuelM3;
+
+// D-0339 P2 : une forêt publique sert ses contrats avant de mettre son bois en vente.
+export function boisFaconnePublic(volumeM3: number, resteDuAuxContratsM3: number): { auxContrats: number; misEnVente: number } {
+  const auxContrats = Math.min(volumeM3, resteDuAuxContratsM3);
+  return { auxContrats, misEnVente: volumeM3 - auxContrats };
+}
+
+export const dureeDeContratAdmise = (ans: number, { min, max }: { min: number; max: number }): boolean => ans >= min && ans <= max;

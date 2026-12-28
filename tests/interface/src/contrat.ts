@@ -230,6 +230,12 @@ export interface ModuleInterface {
   fenetreDeRemerciement(lienSoutien: string): { texte: string; lien: string };
   /** D-0312 : réglage `offre_boutique`, « sans_avantage » par défaut. */
   offreBoutiqueParDefaut(): 'sans_avantage' | 'avec_credits';
+  /** D-0342 P1 : offres de la boutique ; les crédits de jeu n'apparaissent qu'avec `offre_boutique` = « avec_credits ». */
+  offresDeLaBoutique(offre: 'sans_avantage' | 'avec_credits'): string[];
+  /** D-0342 P1 : une région de lancement est gratuite ; une région ajoutée après le lancement s'achète. */
+  regionPayante(region: string, regionsDeLancement: string[]): boolean;
+  /** D-0342 P2 : prix affiché d'une offre, en € TTC, lu dans `prix_boutique`. */
+  prixAffiche(offre: string, prixBoutique: Record<string, number>): number;
   /** D-0329 P4 : réglages de V20 : « animations » se construit (D-0276) ; pas de son en janvier. */
   reglagesDeV20(): string[];
   /**

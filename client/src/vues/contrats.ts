@@ -11,10 +11,10 @@ export type Contrat = ContratDuJoueur<DateDeJeu>;
 
 const CENT = 100;
 
-export const CE_QU_EST_UN_CONTRAT = 'Un contrat fixe d’avance un volume de bois à scier par trimestre, livré au bord de la route. Celui qui a un contrat est servi avant les autres.';
+export const CE_QU_EST_UN_CONTRAT = 'Un contrat fixe d’avance un volume de bois à scier par an, livré au bord de la route. Celui qui a un contrat est servi avant les autres.';
 
 export const commentMarcheUnContrat = ({ reglesDesContrats: { revisionEnMois, penaliteEnPart } }: Marche): string =>
-  `Le prix est celui du marché le jour de la signature, puis il est revu tous les ${revisionEnMois} mois. Si le vendeur ne livre pas tout dans le trimestre, il paie ${penaliteEnPart * CENT} % de la valeur manquante, et le contrat baisse à ce qu’il a livré. Celui qui rompt paie ${penaliteEnPart * CENT} % de ce qui restait à livrer.`;
+  `Le prix est celui du marché le jour de la signature, puis il est revu tous les ${revisionEnMois} mois. Si le vendeur ne livre pas tout dans l’année, il paie ${penaliteEnPart * CENT} % de la valeur manquante, et le contrat baisse à ce qu’il a livré. Celui qui rompt paie ${penaliteEnPart * CENT} % de ce qui restait à livrer.`;
 
 export function aucunContratPossible({ monBois }: Marche): string {
   return monBois === null
@@ -28,7 +28,7 @@ export const sensDuContrat = ({ jeVends, scierie }: Pick<Contrat, 'jeVends' | 's
   jeVends ? `Vous livrez la ${nomDeLaScierie(scierie).toLowerCase()}` : `Une forêt publique livre votre ${nomDeLaScierie(scierie).toLowerCase()}`;
 
 export const ligneDuContrat = (c: Contrat): string[] => [
-  sensDuContrat(c), metresCubes(c.volumeTrimestreM3), metresCubes(Math.min(c.livreM3, c.volumeTrimestreM3)), dateEnClair(c.finDuTrimestreLe), dateEnClair(c.finitLe),
+  sensDuContrat(c), metresCubes(c.volumeAnnuelM3), metresCubes(Math.min(c.livreM3, c.volumeAnnuelM3)), dateEnClair(c.finDeLAnneeLe), dateEnClair(c.finitLe),
 ];
 
 export const ceQueCouteLaRupture = ({ penaliteDeRuptureCentimes }: Contrat): string => `Rompre vous coûterait ${montantExact(penaliteDeRuptureCentimes)}.`;
@@ -38,7 +38,7 @@ export const nomDuContratPossible = ({ essence, scierie, jeVends, distanceKm }: 
 
 export const detailDuContratPossible = (c: ContratPossible): Ligne[] => [
   ['Sens', sensDuContrat(c)],
-  ['Au plus', `${metresCubes(c.maxTrimestreM3)} par trimestre`],
+  ['Au plus', `${metresCubes(c.maxAnnuelM3)} par an`],
   ['Prix aujourd’hui', prixParQualite(c.prixParQualite)],
   ['Distance moyenne', `${Math.round(c.distanceKm)} km`],
 ];

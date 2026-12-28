@@ -21,7 +21,7 @@ import { familleDeSciage, type FamilleDeSciage } from '../marche/prix-des-produi
 import { creerAttenteEnForet, type AttenteEnForet } from '../supply/attente-en-foret';
 import { degradationDesEssences } from '../supply/degradation';
 import type { ClasseQualite } from '../supply/stocks';
-import { facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
+import { bornesDeSciage, finBoutDesBilles, facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
 import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
 import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
@@ -96,6 +96,10 @@ export interface Monde {
   // Équipés contre le feu dès la création du bassin (D-0334 P5).
   massifsEquipesDfci: Set<number>;
   scieries: Scierie[];
+  // Par la route, en mètres, de la première à la seconde (par rang).
+  distancesEntreScieriesM: number[][];
+  bornesDeSciage: ReturnType<typeof bornesDeSciage>;
+  finBoutDesBilles: ReturnType<typeof finBoutDesBilles>;
   industriels: string[];
   etfs: string[];
   equipes: EquipeDEtf[];
@@ -192,6 +196,9 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     stockParM2DeDepot: lireNombre(p, 'stock_par_m2_place_depot'),
     ...lesSitesDeDepot(bassin, scieries.length),
     scieries,
+    distancesEntreScieriesM: lesDistancesEntreScieries(bassin, scieries.length),
+    bornesDeSciage: bornesDeSciage(p),
+    finBoutDesBilles: finBoutDesBilles(p),
     industriels,
     etfs,
     equipes,
@@ -323,7 +330,7 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
   return tailles.map((taille, rang): Scierie => {
     const ligne = LIGNE_DE_LA_TAILLE[taille];
     const debit = catalogue[ligne].debit_ligne_m3_jour;
-    const usine = usines[rang % usines.length];
+    const usine = usineDe(bassin, rang);
     if (!connus.has(usine)) throw new Error(`usine ${usine} absente du réseau`);
     const distances = distancesDepuis(usine, routes, longueurs);
     // cout_transformation_m3 comprend déjà les salaires : les permanents en sortent, pour être payés
@@ -350,6 +357,23 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
         return metres;
       }),
     };
+  });
+}
+
+const usineDe = ({ reseau: { usines = [] } }: PaquetDeBassin, rang: number): string => usines[rang % usines.length];
+
+// D-0341 P2 : des grumes passent du parc d'une scierie à celui d'une autre.
+function lesDistancesEntreScieries(bassin: PaquetDeBassin, nombre: number): number[][] {
+  const routes = bassin.reseau.troncons.filter((t) => t.type !== 'piste');
+  const longueurs = routes.map((t) => t.longueurM);
+  const rangs = Array.from({ length: nombre }, (_, rang) => rang);
+  return rangs.map((de) => {
+    const distances = distancesDepuis(usineDe(bassin, de), routes, longueurs);
+    return rangs.map((vers) => {
+      const metres = distances.get(usineDe(bassin, vers));
+      if (metres === undefined) throw new Error(`usine ${usineDe(bassin, vers)} non reliée à ${usineDe(bassin, de)}`);
+      return metres;
+    });
   });
 }
 

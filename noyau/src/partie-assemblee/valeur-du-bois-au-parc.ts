@@ -20,7 +20,3 @@ export function creerValeurDuBoisAuParc(monde: () => Monde, p: Parametres) {
     transportM3: (essence: string, distanceM: number): number => coutDuTrajet(monde(), distanceM) / monde().essences[essence].chargeCamionM3,
   };
 }
-
-// D-0243 P1 : la grande ligne ne scie que des résineux.
-export const scieCetteEssence = ({ ligne }: Scierie, essence: string, monde: Monde): boolean =>
-  monde.essences[essence].scie !== undefined && (ligne !== 'grande_canter' || monde.essences[essence].groupe === 'resineux');

@@ -6,6 +6,9 @@ import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/arge
 // D-0322 P2 : rendu bord de route, donc abattu et débardé, puis transporté.
 export const prixDAchatALExterieur = (prixExterieur: Centimes, abattageEtDebardage: Centimes, transport: Centimes): Centimes => prixExterieur + abattageEtDebardage + transport;
 
+// D-0339 P5 : le prix du scénario est déjà un prix au bord de la route.
+export const prixDAchatDehorsAvecLaSerie = (prixDuScenario: Centimes, transport: Centimes): Centimes => prixDuScenario + transport;
+
 // D-0322 P1 : dehors aussi, le bois se vend en lots mélangés. Les parts font 1 en tout.
 export const lotsAchetesDehors = (volumeM3: number, melange: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(melange).map(([sorte, part]) => [sorte, volumeM3 * part]));
 

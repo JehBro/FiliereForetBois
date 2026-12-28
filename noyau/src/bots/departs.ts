@@ -4,6 +4,7 @@
 // avec une date. Les volumes sont en m³ ; les comparaisons de place se font en
 // unités entières de volume (D-0136), pour qu'un départ plein le soit exactement.
 
+import type { Centimes } from '../argent/argent';
 import { depuisM3, versM3 } from '../foret/grandeurs';
 import { auCentime, borner } from './moule';
 
@@ -102,3 +103,9 @@ export function empotageAuM3(capacite: number, p: ParametresDepart): number {
 export function valeurAuM3(prixExterieurM3: number, transportAuPortM3: number, capacite: number, p: ParametresDepart): number {
   return prixExterieurM3 - transportAuPortM3 - empotageAuM3(capacite, p);
 }
+
+const MOIS_D_ACHATS_DE_DEPART = 2; // constante : règle de D-0340 P1, un départ par mois
+
+// D-0340 P1 : de quoi acheter le bois de ses deux premiers départs, au bord de la route.
+export const tresorerieDeDepartDuNegociant = (nbConteneursDepart: number, capaciteM3: number, prixBordDeRouteM3: Centimes): Centimes =>
+  Math.round(MOIS_D_ACHATS_DE_DEPART * nbConteneursDepart * capaciteM3 * prixBordDeRouteM3);

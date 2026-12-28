@@ -62,7 +62,7 @@ describe('les acheteurs d’industrie (D-0293 P4)', () => {
   }, 60_000);
 
   it('pleins, ils laissent le bois au bord des routes et n’achètent plus de coupes ; rien ne se perd', () => {
-    const { partie, jusquA } = monter({ marge_capacite_acheteurs_industrie: -0.8 });
+    const { partie, jusquA } = monter({ marge_capacite_acheteurs_industrie: -0.93 });
     const unAn = jusquA(partie.nouvellePartie(1), UN_AN);
     const etat = jusquA(unAn, UN_AN + 200);
     const attend = exploitation(etat).enAttente.reduce((s, b) => s + versM3(b.volume), 0);

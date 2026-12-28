@@ -248,7 +248,7 @@ describe('les scieries qui changent de main ou ferment (D-0316 P3)', () => {
   });
 
   it('avec une offre du joueur, elle est à lui à la clôture, bois du parc compris', () => {
-    const ouverte = auxEncheres(arrivee, VIEILLE);
+    const ouverte = auxEncheres(attendre(arrivee, 60), VIEILLE);
     expect(partie.refusDeScierie(ouverte, offre(arrivee, false, VIEILLE))).toBe('aux_encheres');
     expect(partie.refusDeScierie(arrivee, { ...offre(arrivee, false, VIEILLE), type: 'encherir_pour_une_scierie' })).toBe('pas_aux_encheres');
     const encheri = encherir(encherir(ouverte, 10_000), 20_000);

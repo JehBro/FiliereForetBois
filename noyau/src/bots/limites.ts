@@ -27,6 +27,10 @@ export function limiteProprietaire(estimation: number, remiseMax: number, urgenc
   return auCentime(estimation * (1 - remiseMax * urgence));
 }
 
+// D-0337 P2 : du bois qui se perd ne se garde pas pour plus tard. Il vaut ce qu'il vaudrait encore
+// s'il n'était pas vendu, sans le plancher de remise_max_proprietaire.
+export const limiteDuBoisMenace = (valeurApresDegradation: number, seraPerdu: boolean): number => (seraPerdu ? 0 : valeurApresDegradation);
+
 // B1 : un bois menacé (chablis, scolytes, dépérissement) presse au maximum.
 export function urgenceProprietaire(u: { besoinArgent: number; boisMenace: boolean; degradation: number }): number {
   if (u.boisMenace) return 1;

@@ -460,6 +460,14 @@ export interface ModuleConsignes {
   ): Record<string, Consigne[]>;
   /** D-0330 P3 : la consigne C4 reçoit une destination : scierie ou dépôt. */
   destinationsDeC4(): ('scierie' | 'depot')[];
+  /**
+   * D-0341 P1 : le bois sans destination va à la plus proche des scieries du joueur dont la ligne peut le scier
+   * (essence, diamètre entre le minimum et le maximum de sciage, D-0308 P6) ; si aucune ne le peut, à la plus proche. Rend son id.
+   */
+  scierieDuBoisSansDestination(
+    bois: { essence: string; diametreCm: number },
+    scieries: { id: number; distanceKm: number; essences: string[]; diametreMinCm: number; diametreMaxCm: number }[],
+  ): number;
 }
 
 // ---------------------------------------------------------------- transformation à la scierie (D-0157, lot FOR-13)
@@ -628,3 +636,29 @@ export interface ModuleRecolte {
 
 export type TypeDEquipe = 'mecanisee' | 'manuelle' | 'cable' | 'cheval';
 export type MembreDEquipe = 'abatteuse' | 'porteur' | 'debusqueur' | 'cable_mat' | 'equipement_bucheron' | 'cheval' | 'salaries';
+
+// ---------------------------------------------------------------- carnet de commandes de la scierie du joueur (D-0338)
+
+export interface ModuleCarnet {
+  /** P1 : une commande ne porte que sur une famille et une essence que la scierie scie déjà. */
+  commandeProposable(famille: string, essence: string, dejaSciees: { famille: string; essence: string }[]): boolean;
+  /** P1, P2 : prix d'une commande = prix du scénario au jour de la commande × (1 + `prime_commande`) (0). */
+  prixDUneCommande(prixDuScenarioDuJour: Centimes, primeCommande: number): Centimes;
+  /** P2 : échéance = jour de la commande + `delai_commande_semaines` (4) semaines. */
+  echeanceDUneCommande(jourDeCommande: number, delaiSemaines: number): number;
+  /**
+   * P4 : facteur de réputation sur la part proposée : chaque retard des `duree_memoire_retards_mois` (6) derniers mois
+   * la réduit de `baisse_commandes_par_retard` (0,1) ; jamais nul. `agesDesRetardsMois` : âge de chaque retard, en mois.
+   * D-0338 (précision) : les baisses se multiplient (0,9^n) ; un retard de 6 mois pile compte encore.
+   */
+  facteurDeReputation(agesDesRetardsMois: number[], baisseParRetard: number, dureeMemoireMois: number): number;
+  /** P2, P4 : volume proposé dans la semaine = production de la semaine × `part_production_en_commandes` × facteur de réputation. */
+  volumeProposeEnCommandes(productionDeLaSemaine: Volume, partEnCommandes: number, facteurDeReputation: number): Volume;
+  /**
+   * P2, D-0338 (précision) : facteur de saison sur la demande de sciages du scénario : fort d'avril à octobre inclus, faible le reste ;
+   * les deux valeurs de `saisonnalite_demande_sciages` (v2026-12-28.7 : 1,0833 et 0,8833) sont déjà normalisées : moyenne des 12 mois = 1. `mois` de 1 à 12.
+   */
+  facteurSaisonnierDeLaDemande(mois: number, table: { avril_octobre: number; novembre_mars: number }): number;
+  /** P3, D-0338 (précision) : parc à sciages plein : le surplus se vend au comptant, au prix du scénario ; la ligne ne ralentit pas. */
+  entreeAuParcASciages(stockM3: Volume, productionM3: Volume, capaciteM3: Volume): { stockM3: Volume; surplusVenduAuComptantM3: Volume };
+}

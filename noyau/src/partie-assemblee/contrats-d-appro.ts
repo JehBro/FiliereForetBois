@@ -1,9 +1,9 @@
-// Module « contrats_d_appro » : vendre ou acheter du bois d'avance, trimestre par trimestre
-// (D-0144 P4 et P8, D-0184 B11, D-0326 P7, U-0122).
+// Module « contrats_d_appro » : vendre ou acheter du bois d'avance, année par année
+// (D-0144 P4 et P8, D-0339 P2, D-0184 B11, D-0326 P7, U-0122).
 //
 // Le vendeur livre du bois coupé au bord de la route. Le prix est l'indice du jour de la signature,
-// révisé tous les six mois. Un trimestre mal servi coûte une pénalité, et le contrat baisse à ce qui
-// a été livré. Du côté des bots, seules les forêts publiques en vendent : les propriétaires privés
+// révisé tous les six mois. La livraison se juge sur l'année : une année mal servie coûte une
+// pénalité, et le contrat baisse à ce qui a été livré. Du côté des bots, seules les forêts publiques en vendent : les propriétaires privés
 // ne vendent que sur pied (D-0336 P1).
 
 import type { Centimes } from '../argent/argent';
@@ -11,7 +11,7 @@ import { doitProposerUnContrat, limiteContrat, rompreLeContrat } from '../bots/g
 import { limiteScierie } from '../bots/limites';
 import { versM3 } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
-import { signerContrat, type ContratAppro } from '../marche/contrats';
+import { boisFaconnePublic, contratLivreSurLAnnee, dureeDeContratAdmise, signerContrat, type ContratAppro } from '../marche/contrats';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
@@ -20,14 +20,14 @@ import { creerBoisFaconne } from './bois-faconne';
 import type { EtatDesBots } from './bots';
 import type { LireModule } from './commandes-de-foret';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
-import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
+import { estSaisie, exploitantDe, scieCetteEssence, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
 import { annoncer, payer } from './ordres';
 import type { EtatDesStocks } from './stocks-et-transport';
 import { creerValeurDesScieries } from './valeur-des-scieries';
-import { creerValeurDuBoisAuParc, scieCetteEssence } from './valeur-du-bois-au-parc';
+import { creerValeurDuBoisAuParc } from './valeur-du-bois-au-parc';
 import type { QualiteSciable } from './valeurs';
 
 export interface Contrat {
@@ -36,13 +36,13 @@ export interface Contrat {
   // Rang de la scierie qui achète. Le contrat suit la scierie si elle change de main.
   scierie: number;
   essence: string;
-  volumeTrimestreM3: number;
+  volumeAnnuelM3: number;
   dureeAns: number;
   signeLe: number;
   prix: ContratAppro;
-  // Trimestres finis depuis la signature.
-  trimestres: number;
-  // Livré dans le trimestre en cours, avance du précédent comprise.
+  // Années finies depuis la signature.
+  annees: number;
+  // Livré dans l'année en cours, avance de la précédente comprise.
   livreM3: number;
 }
 
@@ -56,7 +56,7 @@ export interface EtatDesContratsDAppro {
 }
 
 export type CommandeDeContrat =
-  | { type: 'signer_un_contrat'; scierie: number; vendeur: string; essence: string; volumeTrimestreM3: number; dureeAns: number }
+  | { type: 'signer_un_contrat'; scierie: number; vendeur: string; essence: string; volumeAnnuelM3: number; dureeAns: number }
   | { type: 'rompre_un_contrat'; contrat: number };
 export type RefusDeContrat = 'contrat_inconnu' | 'contrat_impossible' | 'contrat_trop_gros';
 
@@ -65,34 +65,41 @@ export interface PropositionDeContrat {
   scierie: number;
   vendeur: string;
   essence: string;
-  maxTrimestreM3: number;
+  maxAnnuelM3: number;
 }
 
 export const MODULE_DES_CONTRATS = 'contrats_d_appro';
-export const DUREES_POSSIBLES_ANS = [1, 2, 3]; // constante : D-0144 P4, un à trois ans ; duree_contrat_appro manque au fichier (R-52)
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const TRIMESTRES_PAR_AN = 4; // constante : calendrier
 
 export function lireCommandeDeContrat(recu: unknown): CommandeDeContrat | null {
-  const { type, contrat, scierie, vendeur, essence, volumeTrimestreM3, dureeAns } = (recu ?? {}) as Record<string, unknown>;
+  const { type, contrat, scierie, vendeur, essence, volumeAnnuelM3, dureeAns } = (recu ?? {}) as Record<string, unknown>;
   const entier = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
   if (type === 'rompre_un_contrat') return entier(contrat) ? { type, contrat: contrat as number } : null;
   if (type !== 'signer_un_contrat' || typeof vendeur !== 'string' || typeof essence !== 'string') return null;
-  if (!entier(scierie) || !entier(volumeTrimestreM3) || volumeTrimestreM3 === 0 || !DUREES_POSSIBLES_ANS.includes(dureeAns as number)) return null;
-  return { type, scierie: scierie as number, vendeur, essence, volumeTrimestreM3: volumeTrimestreM3 as number, dureeAns: dureeAns as number };
+  if (!entier(scierie) || !entier(volumeAnnuelM3) || volumeAnnuelM3 === 0 || !entier(dureeAns)) return null;
+  return { type, scierie: scierie as number, vendeur, essence, volumeAnnuelM3: volumeAnnuelM3 as number, dureeAns: dureeAns as number };
 }
 
 const contratsEnCours = (lire: LireModule): Contrat[] => lire<EtatDesContratsDAppro>(MODULE_DES_CONTRATS).contrats;
-const resteDuTrimestreM3 = ({ volumeTrimestreM3, livreM3 }: Contrat): number => Math.max(0, volumeTrimestreM3 - livreM3);
+const resteDeLAnneeM3 = ({ volumeAnnuelM3, livreM3 }: Contrat): number => Math.max(0, volumeAnnuelM3 - livreM3);
 
-// Ce qu'une scierie attend encore de ses contrats d'ici la fin du trimestre (D-0184 B2).
-export const attenduParContratM3 = (lire: LireModule, { rang }: Scierie): number =>
-  contratsEnCours(lire).filter((c) => c.scierie === rang).reduce((s, c) => s + resteDuTrimestreM3(c), 0);
+export const finDeLAnnee = ({ signeLe, annees }: Contrat): number => signeLe + (annees + 1) * JOURS_PAR_AN;
 
-export const finDuTrimestre = ({ signeLe, trimestres }: Contrat): number => signeLe + Math.round(((trimestres + 1) * JOURS_PAR_AN) / TRIMESTRES_PAR_AN);
+// Ce qu'une scierie attend de ses contrats dans les trois mois qui viennent (D-0184 B2) : ce qui
+// reste à livrer, réparti jusqu'à la fin de l'année du contrat.
+export const attenduParContratM3 = (lire: LireModule, { rang }: Scierie, jour: number): number =>
+  contratsEnCours(lire).filter((c) => c.scierie === rang).reduce((s, c) => s + resteDeLAnneeM3(c) * Math.min(1, JOURS_PAR_AN / TRIMESTRES_PAR_AN / Math.max(1, finDeLAnnee(c) - jour)), 0);
+
 export const finDuContrat = ({ signeLe, dureeAns }: Contrat): number => signeLe + dureeAns * JOURS_PAR_AN;
+
+// D-0339 P3, en années.
+export const dureesDesContrats = (p: Parametres): { min: number; max: number } => {
+  const { min, max } = lireTable(p, 'duree_contrat_appro');
+  return { min, max };
+};
 
 export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
   const periodeDeRevision = Math.round((lireNombre(p, 'periode_revision_contrat_mois') * JOURS_PAR_AN) / MOIS_PAR_AN);
@@ -122,25 +129,24 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
 
   // D-0292 P3 : une part de ce qui restait à livrer.
   const penaliteDeRupture = (contrat: Contrat): Centimes => {
-    const resteM3 = resteDuTrimestreM3(contrat) + (contrat.dureeAns * TRIMESTRES_PAR_AN - contrat.trimestres - 1) * contrat.volumeTrimestreM3;
+    const resteM3 = resteDeLAnneeM3(contrat) + (contrat.dureeAns - contrat.annees - 1) * contrat.volumeAnnuelM3;
     return Math.round(resteM3 * prixMoyen(contrat) * tauxDePenalite);
   };
-  const penaliteDeRetard = (contrat: Contrat): Centimes => Math.round(resteDuTrimestreM3(contrat) * prixMoyen(contrat) * tauxDePenalite);
+  const penaliteDeRetard = (contrat: Contrat): Centimes => Math.round(resteDeLAnneeM3(contrat) * prixMoyen(contrat) * tauxDePenalite);
 
-  const sousContratM3 = (contrats: Contrat[]): number => contrats.reduce((s, c) => s + c.volumeTrimestreM3 * TRIMESTRES_PAR_AN, 0);
+  const sousContratM3 = (contrats: Contrat[]): number => contrats.reduce((s, c) => s + c.volumeAnnuelM3, 0);
 
-  // Ce qu'une forêt publique peut encore promettre par trimestre : sa récolte moyenne. Ses coupes ne
-  // tombent pas régulièrement : elle manque des trimestres, et le paie.
-  function offreTrimestrielleM3(vendeur: string, essence: string, { offreAnnuelleM3, contrats }: EtatDesContratsDAppro): number {
+  // Ce qu'une forêt publique peut encore promettre par an : sa récolte moyenne.
+  function offreAnnuelleRestanteM3(vendeur: string, essence: string, { offreAnnuelleM3, contrats }: EtatDesContratsDAppro): number {
     const parAn = offreAnnuelleM3?.[vendeur]?.[essence] ?? 0;
-    return Math.max(0, Math.floor((parAn - sousContratM3(contrats.filter((c) => c.vendeur === vendeur && c.essence === essence))) / TRIMESTRES_PAR_AN));
+    return Math.max(0, Math.floor(parAn - sousContratM3(contrats.filter((c) => c.vendeur === vendeur && c.essence === essence))));
   }
 
   // D-0144 P8 : une scierie bot couvre ainsi un tiers de son besoin.
-  function besoinTrimestrielM3(scierie: Scierie, contrats: Contrat[], jour: number, lire: LireModule): number {
+  function besoinAnnuelM3(scierie: Scierie, contrats: Contrat[], jour: number, lire: LireModule): number {
     const parAn = versM3(valeurs.consommationJour(scierie, jour, lire)) * JOURS_PAR_AN;
     const dejaM3 = sousContratM3(contrats.filter((c) => c.scierie === scierie.rang));
-    return doitProposerUnContrat(dejaM3, parAn, partVisee) ? Math.floor((parAn * partVisee - dejaM3) / TRIMESTRES_PAR_AN) : 0;
+    return doitProposerUnContrat(dejaM3, parAn, partVisee) ? Math.floor(parAn * partVisee - dejaM3) : 0;
   }
 
   // Ce que ce bois laisse à la scierie par m³, au-dessus de son prix ; négatif, elle n'en veut pas.
@@ -167,7 +173,7 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
   const essencesDe = (scierie: Scierie) => Object.keys(monde().essences).filter((e) => scieCetteEssence(scierie, e, monde()));
 
   // Un partenaire ne signe pas pour moins d'un camion par trimestre.
-  const assez = (essence: string, m3: number) => m3 >= monde().essences[essence].chargeCamionM3;
+  const assez = (essence: string, m3: number) => m3 / TRIMESTRES_PAR_AN >= monde().essences[essence].chargeCamionM3;
 
   return {
     indiceAuBordDeLaRoute,
@@ -181,12 +187,12 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
 
     // Du plus intéressant au moins intéressant pour cette scierie bot.
     achatsPossibles(scierie: Scierie, etat: EtatDesContratsDAppro, { lire, jourDeJeu }: ContexteDePas): PropositionDeContrat[] {
-      const besoin = besoinTrimestrielM3(scierie, etat.contrats, jourDeJeu, lire);
+      const besoin = besoinAnnuelM3(scierie, etat.contrats, jourDeJeu, lire);
       if (besoin === 0) return [];
       const vendeurs = foretsPubliques();
       return essencesDe(scierie)
-        .flatMap((essence) => vendeurs.map((vendeur) => ({ scierie: scierie.rang, vendeur, essence, maxTrimestreM3: Math.min(besoin, offreTrimestrielleM3(vendeur, essence, etat)) })))
-        .filter((c) => assez(c.essence, c.maxTrimestreM3))
+        .flatMap((essence) => vendeurs.map((vendeur) => ({ scierie: scierie.rang, vendeur, essence, maxAnnuelM3: Math.min(besoin, offreAnnuelleRestanteM3(vendeur, essence, etat)) })))
+        .filter((c) => assez(c.essence, c.maxAnnuelM3))
         .map((c) => ({ ...c, interet: interetM3(scierie, c.essence, distanceMoyenneM(scierie, c.vendeur), lire) }))
         .filter((c) => c.interet >= 0)
         .sort((a, b) => b.interet - a.interet)
@@ -202,11 +208,11 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
       return scieriesOuvertes(lire, monde()).filter((s) => !estSaisie(lire, s.id)).flatMap((scierie) => {
         const siennes = exploitantDe(lire, monde(), scierie) === joueur;
         if (!siennes && !vendSonBois) return [];
-        const besoin = siennes ? 0 : besoinTrimestrielM3(scierie, etat.contrats, jour, lire);
+        const besoin = siennes ? 0 : besoinAnnuelM3(scierie, etat.contrats, jour, lire);
         return essencesDe(scierie).flatMap((essence): PropositionDeContrat[] => {
-          if (siennes) return foretsPubliques().map((vendeur) => ({ scierie: scierie.rang, vendeur, essence, maxTrimestreM3: offreTrimestrielleM3(vendeur, essence, etat) }));
-          return interetM3(scierie, essence, distanceMoyenneM(scierie, joueur), lire) < 0 ? [] : [{ scierie: scierie.rang, vendeur: joueur, essence, maxTrimestreM3: besoin }];
-        }).filter((c) => assez(c.essence, c.maxTrimestreM3));
+          if (siennes) return foretsPubliques().map((vendeur) => ({ scierie: scierie.rang, vendeur, essence, maxAnnuelM3: offreAnnuelleRestanteM3(vendeur, essence, etat) }));
+          return interetM3(scierie, essence, distanceMoyenneM(scierie, joueur), lire) < 0 ? [] : [{ scierie: scierie.rang, vendeur: joueur, essence, maxAnnuelM3: besoin }];
+        }).filter((c) => assez(c.essence, c.maxAnnuelM3));
       });
     },
 
@@ -215,8 +221,8 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
     veutRompre(contrat: Contrat, jour: number, lire: LireModule): 'vendeur' | 'acheteur' | null {
       const indice = indiceAuBordDeLaRoute(contrat.essence, lire);
       const ailleurs = moyenM3(contrat.essence, (q) => indice[q]);
-      const partAvantRevision = Math.max(0, contrat.prix.signeLe + periodeDeRevision - jour) / (JOURS_PAR_AN / TRIMESTRES_PAR_AN);
-      const m3 = contrat.volumeTrimestreM3 * partAvantRevision;
+      const partAvantRevision = Math.max(0, contrat.prix.signeLe + periodeDeRevision - jour) / JOURS_PAR_AN;
+      const m3 = contrat.volumeAnnuelM3 * partAvantRevision;
       const penalite = penaliteDeRupture(contrat);
       const joueurVend = contrat.vendeur === monde().joueur;
       if (!joueurVend && rompreLeContrat((limiteContrat(Math.round(ailleurs), primeDeSecurite) - prixMoyen(contrat)) * m3, penalite)) return 'vendeur';
@@ -228,11 +234,12 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
 
 export function creerVerificationDesContrats(monde: () => Monde, p: Parametres) {
   const regles = creerReglesDesContrats(monde, p);
+  const durees = dureesDesContrats(p);
   return function refus(commande: CommandeDeContrat, jour: number, lire: LireModule): RefusDeContrat | null {
     if (commande.type === 'rompre_un_contrat') return contratsDuJoueur(lire, monde()).some((c) => c.id === commande.contrat) ? null : 'contrat_inconnu';
     const offerte = regles.propositionsAuJoueur(jour, lire).find((o) => o.scierie === commande.scierie && o.vendeur === commande.vendeur && o.essence === commande.essence);
-    if (offerte === undefined) return 'contrat_impossible';
-    return commande.volumeTrimestreM3 > offerte.maxTrimestreM3 ? 'contrat_trop_gros' : null;
+    if (offerte === undefined || !dureeDeContratAdmise(commande.dureeAns, durees)) return 'contrat_impossible';
+    return commande.volumeAnnuelM3 > offerte.maxAnnuelM3 ? 'contrat_trop_gros' : null;
   };
 }
 
@@ -251,7 +258,8 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
   const concerneLeJoueur = (contrat: Contrat, contexte: ContexteDePas) => contrat.vendeur === monde().joueur || acheteurDe(contrat, contexte) === monde().joueur;
 
   // D-0181 : ceux qui ont un contrat sont servis avant tous les autres. Un lot ne se partage pas : ce
-  // qu'il livre en trop compte pour le trimestre suivant.
+  // qu'il livre en trop compte pour l'année suivante. Une forêt publique ne met en vente que le reste
+  // (D-0339 P2).
   function livrer(contrats: Contrat[], contexte: ContexteDePas): Contrat[] {
     const vendus = new Set<number>();
     const lots = contexte.lire<EtatDesStocks>('stocks').lots.filter((l) => l.emplacement.type === 'bord_de_route').sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
@@ -259,10 +267,10 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
       let { livreM3 } = contrat;
       const preneuse = { acheteur: acheteurDe(contrat, contexte), pour: contrat.scierie };
       for (const lot of lots) {
-        if (livreM3 >= contrat.volumeTrimestreM3) break;
         if (vendus.has(lot.id) || lot.proprietaire !== contrat.vendeur || lot.essence !== contrat.essence) continue;
-        vendus.add(lot.id);
         const m3 = versM3(lot.volume);
+        if (boisFaconnePublic(m3, resteDeLAnneeM3({ ...contrat, livreM3 })).auxContrats === 0) break;
+        vendus.add(lot.id);
         livreM3 += m3;
         boisFaconne.vendre(lot, preneuse, Math.round(m3 * contrat.prix.prixParQualite[lot.qualite]), contexte);
       }
@@ -276,18 +284,18 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     payer(contexte, { de, vers, montant, motif: { poste: 'penalite_de_contrat' } });
   }
 
-  // Rend le contrat du trimestre suivant, ou null s'il est fini.
-  function finirLeTrimestre(contrat: Contrat, contexte: ContexteDePas): Contrat | null {
-    if (contexte.jourDeJeu < finDuTrimestre(contrat)) return contrat;
-    const { livreM3, volumeTrimestreM3 } = contrat;
-    const complet = livreM3 >= volumeTrimestreM3;
+  // Rend le contrat de l'année suivante, ou null s'il est fini.
+  function finirLAnnee(contrat: Contrat, contexte: ContexteDePas): Contrat | null {
+    if (contexte.jourDeJeu < finDeLAnnee(contrat)) return contrat;
+    const { livreM3, volumeAnnuelM3 } = contrat;
+    const complet = contratLivreSurLAnnee([livreM3], volumeAnnuelM3);
     if (!complet) {
       const montant = regles.penaliteDeRetard(contrat);
       payerLaPenalite(contrat, montant, 'vendeur', contexte);
       if (concerneLeJoueur(contrat, contexte)) annoncer(contexte, { unite: null, nom: 'contrat_mal_livre', montant });
     }
-    const suivant = { ...contrat, trimestres: contrat.trimestres + 1, volumeTrimestreM3: complet ? volumeTrimestreM3 : Math.floor(livreM3), livreM3: complet ? livreM3 - volumeTrimestreM3 : 0 };
-    if (suivant.volumeTrimestreM3 > 0 && contexte.jourDeJeu < finDuContrat(suivant)) return suivant;
+    const suivant = { ...contrat, annees: contrat.annees + 1, volumeAnnuelM3: complet ? volumeAnnuelM3 : Math.floor(livreM3), livreM3: complet ? livreM3 - volumeAnnuelM3 : 0 };
+    if (suivant.volumeAnnuelM3 > 0 && contexte.jourDeJeu < finDuContrat(suivant)) return suivant;
     if (concerneLeJoueur(contrat, contexte)) annoncer(contexte, { unite: null, nom: 'contrat_termine' });
     return null;
   }
@@ -302,8 +310,8 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     if (concerneLeJoueur(contrat, contexte)) annoncer(contexte, { unite: null, nom: 'contrat_rompu', montant });
   }
 
-  function ajouter(etat: EtatDesContratsDAppro, { scierie, vendeur, essence }: PropositionDeContrat, volumeTrimestreM3: number, dureeAns: number, { jourDeJeu, lire }: ContexteDePas): EtatDesContratsDAppro {
-    const contrat: Contrat = { id: etat.dernier + 1, vendeur, scierie, essence, volumeTrimestreM3, dureeAns, signeLe: jourDeJeu, prix: regles.signer(essence, jourDeJeu, lire), trimestres: 0, livreM3: 0 };
+  function ajouter(etat: EtatDesContratsDAppro, { scierie, vendeur, essence }: PropositionDeContrat, volumeAnnuelM3: number, dureeAns: number, { jourDeJeu, lire }: ContexteDePas): EtatDesContratsDAppro {
+    const contrat: Contrat = { id: etat.dernier + 1, vendeur, scierie, essence, volumeAnnuelM3, dureeAns, signeLe: jourDeJeu, prix: regles.signer(essence, jourDeJeu, lire), annees: 0, livreM3: 0 };
     return { ...etat, dernier: contrat.id, contrats: [...etat.contrats, contrat] };
   }
 
@@ -314,7 +322,7 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     for (const scierie of scieriesOuvertes(lire, monde())) {
       if (estSaisie(lire, scierie.id) || exploitantDe(lire, monde(), scierie) === monde().joueur) continue;
       for (let choix = regles.achatsPossibles(scierie, suivant, contexte)[0]; choix !== undefined; choix = regles.achatsPossibles(scierie, suivant, contexte)[0]) {
-        suivant = ajouter(suivant, choix, choix.maxTrimestreM3, DUREES_POSSIBLES_ANS[0], contexte);
+        suivant = ajouter(suivant, choix, choix.maxAnnuelM3, dureesDesContrats(p).min, contexte);
       }
     }
     return suivant;
@@ -323,7 +331,7 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
   function agir(etat: EtatDesContratsDAppro, contexte: ContexteDePas): EtatDesContratsDAppro {
     const { jourDeJeu, lire } = contexte;
     const ouvertes = new Set(scieriesOuvertes(lire, monde()).map((s) => s.rang));
-    let contrats = etat.contrats.filter((c) => ouvertes.has(c.scierie)).flatMap((c) => finirLeTrimestre(c, contexte) ?? []).map((c) => reviser(c, contexte));
+    let contrats = etat.contrats.filter((c) => ouvertes.has(c.scierie)).flatMap((c) => finirLAnnee(c, contexte) ?? []).map((c) => reviser(c, contexte));
     if (estPremierJourDuMois(jourDeJeu)) {
       contrats = contrats.filter((contrat) => {
         const fautif = regles.veutRompre(contrat, jourDeJeu, lire);
@@ -356,7 +364,7 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
       }
       if (commande.type === 'signer_un_contrat') {
         annoncer(contexte, { unite: null, nom: 'contrat_signe' });
-        return ajouter(etat, { ...commande, maxTrimestreM3: commande.volumeTrimestreM3 }, commande.volumeTrimestreM3, commande.dureeAns, contexte);
+        return ajouter(etat, { ...commande, maxAnnuelM3: commande.volumeAnnuelM3 }, commande.volumeAnnuelM3, commande.dureeAns, contexte);
       }
       const contrat = etat.contrats.find((c) => c.id === commande.contrat)!;
       rompre(contrat, contrat.vendeur === monde().joueur ? 'vendeur' : 'acheteur', contexte);

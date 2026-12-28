@@ -99,9 +99,9 @@ describe('Feux naissants [D-0334 P1]', () => {
     expect(Aleas.eteintAuDepart(0.995, 0.99, 0.95, false)).toBe(false);
   });
 
-  it('les jours de danger extrême, plus difficile : 0,95 [D-0335 P2]', () => {
-    expect(Aleas.eteintAuDepart(0.97, 0.99, 0.95, true)).toBe(false);
-    expect(Aleas.eteintAuDepart(0.97, 0.99, 0.95, false)).toBe(true);
+  it('les jours de danger extrême, plus difficile : 0,89 [D-0335 P2, D-0339 P1]', () => {
+    expect(Aleas.eteintAuDepart(0.9, 0.99, 0.89, true)).toBe(false);
+    expect(Aleas.eteintAuDepart(0.9, 0.99, 0.89, false)).toBe(true);
   });
 
   it('non éteint, le feu brûle toute la parcelle de départ [D-0335 P5]', () => {
