@@ -1,0 +1,4 @@
+# D-0343 P1 remplace la règle vérifiée ici : un acheteur dont la limite passe sous le prix de
+# départ offre sa limite, il ne se tait plus. Ces deux tests attendent la remontée R-61.
+Decider d’une scierie : assemblage des règles (D-0184) jamais d’offre au-delà de la limite : pas d’offre sur un lot dont le plancher la dépasse
+Decider d’un acheteur d’industrie ou d’énergie (B5) rien au-delà de sa limite

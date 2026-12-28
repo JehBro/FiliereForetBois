@@ -183,18 +183,30 @@ describe('le carnet de commandes (D-0338, U-0140)', () => {
   });
 
   it('une commande acceptée reçoit les sciages du jour, part complète, et se paie au prix promis', () => {
-    const { id, prixM3Centimes, volumeM3 } = carnet(proposees).propositions[0];
-    let etat = demander(proposees, 'scierie', repondre(id));
-    const attendu = Math.round(volumeM3 * prixM3Centimes);
-    const promis = (e: EtatPartie) => (e.modules.contrats as EtatDesContrats).echeances.some((x) => x.vers === 'joueur' && x.montant === attendu);
-    for (let jour = 0; jour < 28 && !promis(etat); jour++) etat = attendre(etat, 1);
-    expect(promis(etat)).toBe(true);
+    // Toutes ne se tiennent pas : le bois peut manquer dans une essence.
+    const tenue = (depart: EtatPartie, commande: { id: number; prixM3Centimes: number; volumeM3: number }): EtatPartie | null => {
+      const attendu = Math.round(commande.volumeM3 * commande.prixM3Centimes);
+      let etat = demander(depart, 'scierie', repondre(commande.id));
+      for (let jour = 0; jour < 28; jour++) {
+        if ((etat.modules.contrats as EtatDesContrats).echeances.some((x) => x.vers === 'joueur' && x.montant === attendu)) return etat;
+        etat = attendre(etat, 1);
+      }
+      return null;
+    };
+    let semaine = proposees;
+    let trouvee: EtatPartie | null = null;
+    for (let n = 0; n < 20 && trouvee === null; n++) {
+      trouvee = carnet(semaine).propositions.map((c) => tenue(semaine, c)).find((e) => e !== null) ?? null;
+      semaine = attendre(semaine, 7);
+    }
+    expect(trouvee).not.toBeNull();
+    const etat = trouvee!;
     expect(carnet(etat).acceptees).toEqual([]);
     expect(noms(etat)).not.toContain('commande_en_retard');
     rienNeSePerd(etat);
   }, 60_000);
 
-  it('en retard, elle coûte un dixième de sa valeur et réduit les propositions pendant six mois', () => {
+  it('en retard, elle coûte un dixième de ce qui manque et réduit les propositions pendant six mois', () => {
     const { id, prixM3Centimes, volumeM3 } = carnet(proposees).propositions[0];
     const acceptee = demander(proposees, 'scierie', repondre(id));
     // Bien trop grosse pour la ligne.
@@ -202,12 +214,45 @@ describe('le carnet de commandes (D-0338, U-0140)', () => {
     const enorme = scierie.carnets[0].acceptees.map((c) => ({ ...c, volumeM3: 100 * volumeM3 }));
     const debordee: EtatPartie = { ...acceptee, modules: { ...acceptee.modules, scierie: { ...scierie, carnets: { ...scierie.carnets, 0: { ...scierie.carnets[0], acceptees: enorme } } } } };
     expect(carnet(debordee).acceptees[0].retardPossible).toBe(true);
-    const etat = attendre(debordee, 29);
-    expect(partie.journalDuJoueur(etat).evenements.find((e) => e.nom === 'commande_en_retard')!.montant).toBe(Math.round(100 * volumeM3 * prixM3Centimes * 0.1));
+    // La veille de la livraison promise, puis le lendemain.
+    let etat = debordee;
+    let pretM3 = 0;
+    for (let jour = 0; jour < 35 && carnet(etat).acceptees.length > 0; jour++) {
+      pretM3 = carnet(etat).acceptees[0].pretM3;
+      etat = attendre(etat, 1);
+    }
+    const penalite = partie.journalDuJoueur(etat).evenements.find((e) => e.nom === 'commande_en_retard')!.montant!;
+    const toutManque = 100 * volumeM3 * prixM3Centimes * 0.1;
+    expect(Math.abs(penalite - (toutManque - pretM3 * prixM3Centimes * 0.1))).toBeLessThan(0.02 * toutManque);
     expect(carnet(etat)).toMatchObject({ acceptees: [], retardsRecents: 1 });
     expect(carnet(attendre(etat, 200)).retardsRecents).toBe(0);
     rienNeSePerd(etat);
   }, 60_000);
+
+  describe('le parc à sciages (D-0344)', () => {
+    const regler = (etat: EtatPartie, accepterCeQuiTient: boolean, garderEnStock: boolean) => demander(etat, 'scierie', { type: 'regler_le_carnet', scierie: 0, accepterCeQuiTient, garderEnStock });
+
+    it('sans réglage, rien n\'attend au parc ; gardés, les sciages s\'y accumulent sans dépasser la place', () => {
+      expect(carnet(attendre(proposees, 14))).toMatchObject({ stock: [], reglages: { accepterCeQuiTient: false, garderEnStock: false } });
+      const garde = attendre(regler(proposees, false, true), 14);
+      expect(carnet(garde).auParcM3).toBeGreaterThan(0);
+      const plein = attendre(garde, 120);
+      expect(carnet(plein).auParcM3).toBeLessThanOrEqual(carnet(plein).capaciteM3 + 1e-6);
+      rienNeSePerd(plein);
+    }, 60_000);
+
+    it('le stock que le joueur ne garde plus part au comptant', () => {
+      const garde = attendre(regler(proposees, false, true), 14);
+      expect(carnet(attendre(regler(garde, false, false), 1)).stock).toEqual([]);
+    }, 60_000);
+
+    it('la consigne prend seule les commandes que la scierie peut tenir', () => {
+      let etat = regler(proposees, true, true);
+      for (let jour = 0; jour < 200 && carnet(etat).acceptees.length === 0; jour++) etat = attendre(etat, 1);
+      expect(carnet(etat).acceptees.length).toBeGreaterThan(0);
+      rienNeSePerd(etat);
+    }, 60_000);
+  });
 });
 
 describe('la saisie', () => {

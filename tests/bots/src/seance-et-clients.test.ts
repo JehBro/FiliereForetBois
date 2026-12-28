@@ -18,20 +18,20 @@ describe('offre sous pli d\'un bot [D-0184, S-0239]', () => {
     expect(SeanceBot.offreSousPli(euros(200), euros(100), 4.18)).toBe(17_608);
   });
 
-  it('il n\'offre rien si sa limite est sous le plancher observé', () => {
-    expect(SeanceBot.offreSousPli(euros(100), euros(120), 4.18)).toBeNull();
+  it('sous le plancher observé, il offre quand même L × (n − 1)/n [D-0343 P1]', () => {
+    expect(SeanceBot.offreSousPli(euros(100), euros(120), 5)).toBe(euros(80));
   });
 
   it('en séance, une offre ne dépasse jamais la limite du bot [D-0184, précise P5]', () => {
     for (const n of [1, 2, 4.18, 10, 1_000]) {
-      const o = SeanceBot.offreSousPli(euros(200), euros(120), n)!;
+      const o = SeanceBot.offreSousPli(euros(200), euros(120), n);
       expect(o).toBeLessThanOrEqual(euros(200));
     }
   });
 
   it('moins il attend de concurrents, moins il offre', () => {
-    const peu = SeanceBot.offreSousPli(euros(200), euros(120), 2)!;
-    const beaucoup = SeanceBot.offreSousPli(euros(200), euros(120), 8)!;
+    const peu = SeanceBot.offreSousPli(euros(200), euros(120), 2);
+    const beaucoup = SeanceBot.offreSousPli(euros(200), euros(120), 8);
     expect(peu).toBeLessThan(beaucoup);
   });
 

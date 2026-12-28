@@ -2,7 +2,7 @@
 //
 // Deux formules : incendie seul, ou incendie, tempête et neige. Les scolytes et la
 // sécheresse ne sont couverts par aucune. Indemnité = capital par hectare choisi ×
-// surface sinistrée.
+// surface sinistrée, sans dépasser la valeur des arbres détruits (D-0347 P1) : un sinistre n'enrichit pas.
 
 import type { Centimes } from '../argent/argent';
 import { lireValeur, type Parametres } from '../parametres';
@@ -20,10 +20,11 @@ export function indemnite(
   capitalParHaCentimes: Centimes,
   nature: NatureDeSinistre,
   surfaceSinistreeHa: number,
+  valeurDuPeuplementDetruit: Centimes,
 ): Centimes {
   if (capitalParHaCentimes < 0 || surfaceSinistreeHa < 0) throw new RangeError('indemnité : capital ou surface négatifs');
   if (!SINISTRES_COUVERTS[formule].includes(nature)) return 0;
-  return Math.round(capitalParHaCentimes * surfaceSinistreeHa);
+  return Math.min(Math.round(capitalParHaCentimes * surfaceSinistreeHa), valeurDuPeuplementDetruit);
 }
 
 const CENTIMES_PAR_EURO = 100; // constante : D-0136, l'argent compte en centimes

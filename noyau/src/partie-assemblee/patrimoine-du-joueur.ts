@@ -9,6 +9,8 @@ import { versM3, versM3ParHa } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
+import { creerCarnetDeCommandes } from './carnet-de-commandes';
+import { creerMarcheDesSciages } from './marche-des-sciages';
 import type { EtatDesEmprunts } from './emprunts';
 import { uniteExpertisee } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
@@ -42,6 +44,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   const depots = creerReglesDuDepot(p);
   const auParc = creerValeurDuBoisAuParc(monde, p);
   const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
+  const sciagesVendus = creerMarcheDesSciages(monde, p);
   const co2ParM3 = lireNombre(p, 'co2_par_m3_sur_pied');
 
   // Dans l'ordre d'achat.
@@ -72,9 +75,14 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
 
   const valeurDesForets = (lire: LireModule, rangs: number[], jour: number) => rangs.reduce((s, rang) => s + valeurDeMarche(lire, rang, jour), 0);
 
-  // Déjà sciés pour une commande ferme, qui part quand elle est complète (D-0338).
-  const sciagesEnAttente = (lire: LireModule): Centimes =>
-    Object.values(lire<EtatDesScieries>('scierie').carnets).flatMap((c) => c.acceptees).reduce((s, c) => s + Math.round(c.pretM3 * c.prixM3), 0);
+  // Les sciages au parc : ceux d'une commande ferme à son prix, les autres au comptant (D-0338, D-0344).
+  function sciagesEnAttente(lire: LireModule): Centimes {
+    const { carnets, sciages } = lire<EtatDesScieries>('scierie');
+    const siens = Object.values(carnets);
+    if (siens.length === 0) return 0;
+    const regles = creerCarnetDeCommandes(monde, p, (essence, qualite) => sciagesVendus.debouche(monde().essences[essence].scie!, qualite, sciages).prixM3);
+    return siens.reduce((s, carnet) => carnet.acceptees.reduce((t, c) => t + Math.round(c.pretM3 * c.prixM3), s + regles.valeurDuStock(carnet)), 0);
+  }
 
   function creances(lire: LireModule): Centimes {
     const { echeances } = lire<EtatDesContrats>('contrats');

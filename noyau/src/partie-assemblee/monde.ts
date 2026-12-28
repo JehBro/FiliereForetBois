@@ -10,7 +10,7 @@ import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
 import type { HauteursMedianes } from '../foret/hauteur';
-import { depuisM3, type Volume } from '../foret/grandeurs';
+import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
 import { distancesDepuis } from '../geographie/reseau';
 import { lireListe, lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
@@ -515,3 +515,6 @@ export function periodeDHiver(p: Parametres): { moisDeDebut: number; dureeMin: n
   const [dureeMin, dureeMax] = lireListe(p, 'duree_hiver_jours');
   return { moisDeDebut: Math.min(...lireListe(p, 'mois_ralentissement')), dureeMin, dureeMax };
 }
+
+// Une semaine de sciage à plein régime, en m³ de sciages, au rendement moyen des essences.
+export const sciagesParSemaineM3 = ({ essences }: Monde, { capaciteJour }: Scierie): number => versM3(capaciteJour) * JOURS_OUVRES * rendementMoyen(essences, 'partSciee');

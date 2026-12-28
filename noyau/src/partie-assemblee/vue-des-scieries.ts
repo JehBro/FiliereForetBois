@@ -10,13 +10,14 @@ import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
-import { carnetDe, type CommandeDeSciages, type EtatDuCarnet } from './carnet-de-commandes';
+import { auParcM3, carnetDe, tasDeSciages, type CommandeDeSciages, type EtatDuCarnet, type ReglagesDuCarnet } from './carnet-de-commandes';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
 import { enchereDe, estPourLaScierie, estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
-import { coutDuTrajet, enKm, type Monde, type Scierie } from './monde';
+import { capaciteDuParcASciages } from '../scierie/carnet';
+import { coutDuTrajet, enKm, sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { classeDuLot } from './transferts-entre-parcs';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import type { EtatDesPlans, EtatDesScieries } from './sciage';
@@ -115,6 +116,12 @@ export interface MaScierie<Date = number> {
     retardsRecents: number;
     penaliteEnPart: number;
     memoireDesRetardsMois: number;
+    reglages: ReglagesDuCarnet;
+    // D-0344 : ce que le parc à sciages contient, commandes prêtes comprises, et ce qu'il peut contenir.
+    auParcM3: number;
+    capaciteM3: number;
+    stock: { famille: FamilleDeSciage; essence: string; volumeM3: number }[];
+    decoteComptant: number;
   };
   achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
 }
@@ -258,8 +265,9 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     };
   }
 
-  function leCarnet({ rang }: Scierie, jour: number, lire: LireModule): MaScierie['carnet'] {
-    const { propositions, acceptees, retards, semainePassee } = carnetDe(lire<EtatDesScieries>('scierie'), rang);
+  function leCarnet(scierie: Scierie, jour: number, lire: LireModule): MaScierie['carnet'] {
+    const carnet = carnetDe(lire<EtatDesScieries>('scierie'), scierie.rang);
+    const { propositions, acceptees, retards, semainePassee } = carnet;
     // Ce que les commandes déjà vues prendront de chaque produit, dans l'ordre des échéances.
     const promis = new Map<string, number>();
     const voir = (c: CommandeDeSciages): CommandeDuJoueur => {
@@ -269,7 +277,21 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       const parJour = sciesParSemaine(semainePassee, c) / JOURS_PAR_SEMAINE;
       return { id: c.id, famille: c.famille, essence: c.essence, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > parJour * (c.echeance - jour) };
     };
-    return { acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois') };
+    return {
+      acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois'),
+      reglages: carnet.reglages, auParcM3: auParcM3(carnet), stock: stockParProduit(carnet), decoteComptant: lireNombre(p, 'decote_comptant'),
+      capaciteM3: capaciteDuParcASciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_parc_sciages_semaines')),
+    };
+  }
+
+  function stockParProduit({ stock }: EtatDuCarnet): MaScierie['carnet']['stock'] {
+    const produits = new Map<string, MaScierie['carnet']['stock'][number]>();
+    for (const { essence, qualite, volumeM3 } of tasDeSciages(stock)) {
+      const famille = monde().essences[essence].scie!.familles[qualite];
+      const cle = `${famille}:${essence}`;
+      produits.set(cle, { famille, essence, volumeM3: (produits.get(cle)?.volumeM3 ?? 0) + volumeM3 });
+    }
+    return [...produits.values()].sort((a, b) => b.volumeM3 - a.volumeM3);
   }
 
   const sciesParSemaine = (production: EtatDuCarnet['semainePassee'], { famille, essence }: CommandeDeSciages): number =>

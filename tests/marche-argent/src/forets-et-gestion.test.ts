@@ -82,22 +82,26 @@ describe('droits de priorité sur une petite forêt [D-0163 J1, S-0205]', () => 
 
 describe('assurance forêt [D-0163 J2, S-0206]', () => {
   it('indemnité = capital par hectare × surface sinistrée', () => {
-    expect(Assurance.indemnite('incendie', euros(3_000), 'incendie', 12.5)).toBe(euros(37_500));
+    expect(Assurance.indemnite('incendie', euros(3_000), 'incendie', 12.5, euros(1_000_000))).toBe(euros(37_500));
+  });
+
+  it('jamais plus que la valeur du peuplement détruit : le plus petit des deux [D-0347 P1]', () => {
+    expect(Assurance.indemnite('incendie', euros(3_000), 'incendie', 12.5, euros(20_000))).toBe(euros(20_000));
   });
 
   it('la formule « incendie » ne couvre pas la tempête', () => {
-    expect(Assurance.indemnite('incendie', euros(3_000), 'tempete', 10)).toBe(0);
+    expect(Assurance.indemnite('incendie', euros(3_000), 'tempete', 10, euros(1_000_000))).toBe(0);
   });
 
   it('la formule « incendie, tempête et neige » couvre les trois', () => {
     for (const n of ['incendie', 'tempete', 'neige'] as const) {
-      expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), n, 1)).toBe(euros(2_000));
+      expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), n, 1, euros(1_000_000))).toBe(euros(2_000));
     }
   });
 
   it('aucune formule ne couvre les scolytes ni la sécheresse', () => {
-    expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), 'scolytes', 5)).toBe(0);
-    expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), 'secheresse', 5)).toBe(0);
+    expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), 'scolytes', 5, euros(1_000_000))).toBe(0);
+    expect(Assurance.indemnite('incendie_tempete_neige', euros(2_000), 'secheresse', 5, euros(1_000_000))).toBe(0);
   });
 });
 

@@ -31,6 +31,10 @@ export function limiteProprietaire(estimation: number, remiseMax: number, urgenc
 // s'il n'était pas vendu, sans le plancher de remise_max_proprietaire.
 export const limiteDuBoisMenace = (valeurApresDegradation: number, seraPerdu: boolean): number => (seraPerdu ? 0 : valeurApresDegradation);
 
+// D-0346 P2 : des offres basses ne font pas descendre plus bas un vendeur que rien ne presse.
+export const limiteBorneeParLePlancher = (limiteCalculee: number, indice: number, remiseMax: number, boisMenace: boolean): number =>
+  (boisMenace ? limiteCalculee : Math.max(limiteCalculee, limiteProprietaire(indice, remiseMax, 1)));
+
 // B1 : un bois menacé (chablis, scolytes, dépérissement) presse au maximum.
 export function urgenceProprietaire(u: { besoinArgent: number; boisMenace: boolean; degradation: number }): number {
   if (u.boisMenace) return 1;

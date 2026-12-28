@@ -2,7 +2,7 @@
 
 import goulot from 'lucide-static/icons/triangle-alert.svg';
 import type { CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
-import type { ReponseAUneCommande } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import type { OrdreDuCarnet } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
 import type { CommandeDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -10,7 +10,7 @@ import { montantExact } from '../vues/montants';
 import {
   alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
   phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
-  phraseDesRetards, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
+  CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDuParcASciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { ouvrirEcran } from './ecran';
@@ -25,7 +25,7 @@ export interface AccesAuxScieries {
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
   offrir(offre: OffreDeScierie): Promise<string | null>;
   transferer(commande: CommandeDeTransfert): Promise<string | null>;
-  repondre(reponse: ReponseAUneCommande): Promise<string | null>;
+  ordonner(ordre: OrdreDuCarnet): Promise<string | null>;
 }
 
 export interface LiensDesScieries {
@@ -135,7 +135,7 @@ function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: nu
 
 // ---------------------------------------------------------------- la sienne
 
-function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'transferer' | 'repondre'>): HTMLElement[] {
+function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'transferer' | 'ordonner'>): HTMLElement[] {
   const saisie = alerteDeSaisie(scierie);
   return [
     ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
@@ -144,7 +144,7 @@ function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: 
     ...onglets('Ma scierie', 'scierie', [
       { nom: 'Ligne', contenu: () => ligneDeSciage(scierie) },
       { nom: 'Parc', contenu: () => parc(scierie, ordres.transferer) },
-      { nom: 'Carnet', contenu: () => carnet(scierie, ordres.repondre) },
+      { nom: 'Carnet', contenu: () => carnet(scierie, ordres.ordonner) },
       { nom: 'Production', contenu: () => production(scierie) },
       { nom: 'Achats de bois', contenu: () => achats(scierie, consignes) },
     ]),
@@ -207,22 +207,39 @@ function envoyerDesGrumes(scierie: MaScierie, transferer: AccesAuxScieries['tran
 }
 
 // D-0338, U-0140.
-function carnet(scierie: MaScierie, repondre: AccesAuxScieries['repondre']): HTMLElement[] {
+function carnet(scierie: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTMLElement[] {
   const { propositions, acceptees } = scierie.carnet;
   const choix = (commande: Commande) => {
     const cadre = element('div', { class: 'boutons-de-vente' });
-    const envoyer = (accepter: boolean, intitule: string) => bouton(intitule, () => void repondre({ type: 'repondre_a_une_commande', scierie: scierie.rang, commande: commande.id, accepter }).then((refus) => cadre.replaceChildren(aide(refus ?? EN_ATTENTE))));
+    const envoyer = (accepter: boolean, intitule: string) => bouton(intitule, () => void ordonner({ type: 'repondre_a_une_commande', scierie: scierie.rang, commande: commande.id, accepter }).then((refus) => cadre.replaceChildren(aide(refus ?? EN_ATTENTE))));
     cadre.append(envoyer(true, 'Accepter'), envoyer(false, 'Refuser'));
     return cadre;
   };
   return [
     aide(CE_QU_EST_LE_CARNET),
+    reglerLeCarnet(scierie, ordonner),
     element('h2', {}, 'Commandes à livrer'),
     acceptees.length === 0 ? element('p', {}, 'Aucune commande à livrer.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement'], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c)]), 1),
     element('p', {}, phraseDesRetards(scierie)),
+    element('h2', {}, 'Parc à sciages'),
+    element('p', {}, phraseDuParcASciages(scierie)),
+    ...(scierie.carnet.stock.length === 0 ? [] : [table(['Sciages sans commande', 'Volume'], lignesDuStock(scierie), 1)]),
     element('h2', {}, 'Commandes proposées cette semaine'),
     propositions.length === 0 ? element('p', {}, 'Aucune pour l’instant. Il faut avoir scié la semaine passée.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', '', ''], propositions.map((c) => [...ligneDeLaCommande(c), avisSurUneProposition(c), choix(c)]), 1),
   ];
+}
+
+// D-0344 : ce que la scierie fait sans attendre le joueur.
+function reglerLeCarnet({ rang, carnet: { reglages, decoteComptant } }: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTMLElement {
+  const caseACocher = (intitule: string, cochee: boolean) => {
+    const saisie = element('input', { type: 'checkbox' });
+    saisie.checked = cochee;
+    return { saisie, bloc: element('label', { class: 'case-a-cocher' }, saisie, element('span', {}, intitule)) };
+  };
+  const accepter = caseACocher('Accepter chaque semaine les commandes que ma scierie peut tenir', reglages.accepterCeQuiTient);
+  const garder = caseACocher('Garder au parc les sciages sans commande', reglages.garderEnStock);
+  return bloc<OrdreDuCarnet>('Vos consignes', [accepter.bloc, garder.bloc, aide(CE_QUE_FAIT_LE_STOCK(decoteComptant))], 'Appliquer', async (ordre) => (await ordonner(ordre)) ?? EN_ATTENTE,
+    () => ({ type: 'regler_le_carnet', scierie: rang, accepterCeQuiTient: accepter.saisie.checked, garderEnStock: garder.saisie.checked }));
 }
 
 function production(scierie: MaScierie): HTMLElement[] {

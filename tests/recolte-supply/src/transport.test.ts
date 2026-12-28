@@ -133,3 +133,33 @@ describe('consignes par défaut [D-0122, D-0131]', () => {
     expect(c4.parametres.priorite).toBe('plus_anciens');
   });
 });
+
+describe('Transfert entre les parcs du joueur [D-0341 P2, D-0346 précision]', () => {
+  const sienne = { proprietaire: 7, saisie: false };
+
+  it('entre deux scieries du même joueur, non saisies, pour du bois déjà au parc', () => {
+    expect(Transport.transfertAdmis(sienne, sienne, 7, 500, 200)).toBe(true);
+  });
+
+  it('refusé vers la scierie d’un autre', () => {
+    expect(Transport.transfertAdmis(sienne, { proprietaire: 8, saisie: false }, 7, 500, 200)).toBe(false);
+  });
+
+  it('refusé si l’une des deux est saisie', () => {
+    expect(Transport.transfertAdmis({ proprietaire: 7, saisie: true }, sienne, 7, 500, 200)).toBe(false);
+    expect(Transport.transfertAdmis(sienne, { proprietaire: 7, saisie: true }, 7, 500, 200)).toBe(false);
+  });
+
+  it('refusé au-delà du bois présent dans le parc de départ', () => {
+    expect(Transport.transfertAdmis(sienne, sienne, 7, 150, 200)).toBe(false);
+  });
+
+  it('se paie au prix du transport', () => {
+    expect(Transport.coutDuTransfert(1, 9, GEOGRAPHIE, TARIF)).toBe(Transport.coutDuVoyage(1, 9, GEOGRAPHIE, TARIF));
+  });
+
+  it('bilan matière conservé : arrivé = parti − dégradation', () => {
+    expect(Transport.volumeArriveDuTransfert(200, 0)).toBe(200);
+    expect(Transport.volumeArriveDuTransfert(200, 3)).toBe(197);
+  });
+});

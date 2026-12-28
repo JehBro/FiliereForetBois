@@ -54,7 +54,7 @@ describe('gros bois hors seuil [D-0243 P4]', () => {
 });
 
 describe('commandes [D-0243 P8]', () => {
-  it('une commande en retard coûte 10 % de sa valeur', () => {
+  it('pénalité de retard : 10 % de la valeur manquante à l’échéance [D-0243 P8, D-0344 P4]', () => {
     expect(Transformation.penaliteDeRetard(1_500_000, 0.1)).toBe(150_000);
   });
 });

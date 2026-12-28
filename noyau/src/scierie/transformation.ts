@@ -165,9 +165,9 @@ export function delaiDeReventeGrosBoisJours(tirage: number, bornesSemaines: [num
   return minimum + Math.floor(tirage * (maximum - minimum + 1));
 }
 
-// D-0243 P8 : une commande livrée en retard coûte penalite_retard × sa valeur.
-export function penaliteDeRetard(valeurCommandeCentimes: Centimes, taux: number): Centimes {
-  return appliquerTaux(valeurCommandeCentimes, tauxEnDixMilliemes(taux));
+// D-0243 P8, D-0344 P4 : ce qui manque à l'échéance coûte penalite_retard × sa valeur.
+export function penaliteDeRetard(valeurManquanteCentimes: Centimes, taux: number): Centimes {
+  return appliquerTaux(valeurManquanteCentimes, tauxEnDixMilliemes(taux));
 }
 
 export interface RendementsDeLaLigne {

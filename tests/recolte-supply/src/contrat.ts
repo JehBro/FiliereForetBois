@@ -435,6 +435,21 @@ export interface ModuleTransport {
    * le lot attend sur une piste (bloqué en période humide, D-0330).
    */
   ouAttendLeLot(volumeDuLotM3: number, placeLibreSurLesPlacesAPorteeM3: number): 'place_route_empierree' | 'piste';
+  /**
+   * D-0341 P2, D-0346 (précision) : transfert de grumes triées du parc d'une scierie du joueur vers une autre de ses scieries :
+   * admis seulement entre deux scieries du même joueur, aucune saisie, et pour du bois déjà présent dans le parc de départ.
+   */
+  transfertAdmis(
+    de: { proprietaire: number; saisie: boolean },
+    vers: { proprietaire: number; saisie: boolean },
+    joueur: number,
+    volumeAuParcDeDepartM3: number,
+    volumeDemandeM3: number,
+  ): boolean;
+  /** D-0346 (précision) : un transfert se paie au prix du transport : le même coût qu'un voyage entre les deux scieries. */
+  coutDuTransfert(origine: number, destination: number, geographie: VueGeographie, parametres: ParametresCoutVoyage): Centimes;
+  /** D-0346 (précision) : bilan matière : volume arrivé = volume parti − dégradation éventuelle pendant le transfert. */
+  volumeArriveDuTransfert(volumePartiM3: number, degradationM3: number): number;
 }
 
 // ---------------------------------------------------------------- consignes (D-0037, D-0122)
@@ -531,8 +546,8 @@ export interface ModuleTransformation {
   prixDuGrosBois(prixDuLotCentimes: Centimes, tauxDecote: number): Centimes;
   /** D-0243 P4 : délai de revente en jours, tiré uniformément entre 2 et 12 semaines. */
   delaiDeReventeGrosBoisJours(tirage: number, bornesSemaines: [number, number]): number;
-  /** D-0243 P8 : pénalité d'une commande livrée en retard : `penalite_retard` × valeur de la commande. */
-  penaliteDeRetard(valeurCommandeCentimes: Centimes, taux: number): Centimes;
+  /** D-0243 P8, D-0344 P4 : pénalité d'une commande livrée en retard : `penalite_retard` × valeur MANQUANTE à l'échéance. */
+  penaliteDeRetard(valeurManquanteCentimes: Centimes, taux: number): Centimes;
   /** D-0243 P2 : sciages étiquetés d'une année = débit × jours × rendement de parc × rendement de sciage × rendement de tri. */
   sciagesEtiquetesParAn(debitM3Jour: number, jours: number, rendements: { parc: number; sciage: number; tri: number }): Volume;
 }
@@ -661,4 +676,17 @@ export interface ModuleCarnet {
   facteurSaisonnierDeLaDemande(mois: number, table: { avril_octobre: number; novembre_mars: number }): number;
   /** P3, D-0338 (précision) : parc à sciages plein : le surplus se vend au comptant, au prix du scénario ; la ligne ne ralentit pas. */
   entreeAuParcASciages(stockM3: Volume, productionM3: Volume, capaciteM3: Volume): { stockM3: Volume; surplusVenduAuComptantM3: Volume };
+  /** D-0344 P1 : capacité du parc à sciages = `capacite_parc_sciages_semaines` semaines de production de la ligne. */
+  capaciteDuParcASciages(productionParSemaineM3: Volume, semaines: number): Volume;
+  /** D-0344 P2 : vente au comptant = prix du scénario × (1 − `decote_comptant`) (0,05) ; la commande se paie au prix plein. */
+  prixAuComptant(prixDuScenario: Centimes, decoteComptant: number): Centimes;
+  /** D-0344 P3 : consigne « accepter ce que ma scierie peut tenir » : déjà promis sur 4 semaines + nouvelle commande ≤ production prévue + stock. */
+  accepterCeQueLaScieriePeutTenir(dejaPromisM3: Volume, nouvelleCommandeM3: Volume, productionPrevueM3: Volume, stockM3: Volume): boolean;
+  /** D-0344 P4 : à l'échéance, le client prend et paie ce qui est prêt ; pénalité sur la valeur manquante ; la commande est close. */
+  clotureALEcheance(
+    volumeCommandeM3: Volume,
+    volumePretM3: Volume,
+    prixM3: Centimes,
+    penaliteRetard: number,
+  ): { livreM3: Volume; payeCentimes: Centimes; penaliteCentimes: Centimes; close: true };
 }

@@ -10,6 +10,8 @@ import { lireValeur, type Parametres } from '../parametres';
 import type { Monde } from './monde';
 import { annoncer, EXTERIEUR, payer, tresorerie } from './ordres';
 import type { EtatDesForets, Nouvelle } from './proprietes';
+import type { EtatDuMarche } from './marche-du-bois';
+import { creerValeurDesForets } from './valeur-des-forets';
 
 export interface Garantie {
   formule: FormuleAssurance;
@@ -32,6 +34,7 @@ const NATURE: Record<CauseDeChablis, NatureDeSinistre> = { feu: 'incendie', temp
 export function creerAssurances(monde: () => Monde, p: Parametres) {
   const grille = lireValeur(p, 'grille_prime_assurance') as Record<FormuleAssurance, Record<string, number>>;
   const { primeParHa } = creerPrimes(p);
+  const valeurs = creerValeurDesForets(monde, p);
   const surfaceHa = (unite: number) => monde().unites[unite].surfaceM2 / M2_PAR_HA;
 
   // Tout ce que la grille permet de choisir.
@@ -72,12 +75,15 @@ export function creerAssurances(monde: () => Monde, p: Parametres) {
   }
 
   // Un sinistre n'emporte souvent qu'une partie des arbres : la surface sinistrée est la même part
-  // de la parcelle (lecture à confirmer, R-59).
+  // de la parcelle, et la valeur détruite aussi (D-0347).
   function indemniser(cause: CauseDeChablis, rang: number, avant: UniteForestiere, parts: Record<string, number>, contexte: ContexteDePas): void {
     const contrat = contexte.lire<EtatDesForets>('forets').assurances.find((a) => a.unite === rang);
     if (contrat === undefined) return;
     const partDetruite = avant.essences.reduce((s, { essence, dixMilliemes }) => s + (dixMilliemes / TOUT_LE_VOLUME) * (parts[essence] ?? 0), 0);
-    const montant = indemnite(contrat.formule, contrat.capitalParHa, NATURE[cause], surfaceHa(rang) * partDetruite);
+    // D-0303 : une forêt vaut son sol nu et ses arbres.
+    const { indices } = contexte.lire<EtatDuMarche>('marche');
+    const valeurDesArbres = Math.max(0, valeurs.valeurDeLaForet(avant, rang, indices, 'joueur') - valeurs.valeurDuSolNu(rang));
+    const montant = indemnite(contrat.formule, contrat.capitalParHa, NATURE[cause], surfaceHa(rang) * partDetruite, Math.round(valeurDesArbres * partDetruite));
     if (montant === 0) return;
     payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant, motif: { poste: 'indemnite_d_assurance', unite: rang } });
     annoncer(contexte, { unite: rang, nom: 'indemnite_recue', montant });

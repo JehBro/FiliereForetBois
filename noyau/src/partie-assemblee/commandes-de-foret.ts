@@ -27,13 +27,15 @@ export type CommandeDeForet =
   | { type: 'retirer_la_coupe'; unite: number }
   // D-0331 P7 : dégager ou non les jeunes plants de sa plantation.
   | { type: 'decider_du_degagement'; unite: number; accepte: boolean }
+  // U-0154.
+  | { type: 'demander_l_aide'; unite: number }
   // U-0153.
   | { type: 'assurer_une_foret'; unite: number; garantie: Garantie }
   | { type: 'resilier_une_assurance'; unite: number };
 
 export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
-  | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager'
+  | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager' | 'pas_d_aide'
   | 'deja_assuree' | 'pas_assuree' | 'garantie_inconnue'
   | RefusDePret;
 
@@ -46,7 +48,7 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   const { type, unite, prix, pret, coupe, enSeance, prixMinimum, accepte, garantie } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
-  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'resilier_une_assurance') return { type, unite: rang };
+  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'resilier_une_assurance' || type === 'demander_l_aide') return { type, unite: rang };
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
   if (type === 'assurer_une_foret') {
     const { formule, capitalParHa } = (garantie ?? {}) as Record<string, unknown>;
@@ -113,6 +115,9 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       case 'decider_du_degagement':
         if (!estAMoi) return 'pas_a_vous';
         return forets.degagements.some((d) => d.unite === unite) ? null : 'rien_a_degager';
+      case 'demander_l_aide':
+        if (!estAMoi) return 'pas_a_vous';
+        return forets.dossiersDAide.some((d) => d.unite === unite) ? null : 'pas_d_aide';
       case 'assurer_une_foret':
         if (!estAMoi) return 'pas_a_vous';
         if (forets.saisies.includes(unite)) return 'foret_saisie';

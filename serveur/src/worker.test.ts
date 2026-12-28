@@ -271,7 +271,7 @@ describe('premier lancement (V16), de bout en bout', () => {
 
   it('la boutique donne ses réglages et ne compte que des nombres (D-0312)', async () => {
     const session = await connecter('rita@exemple.fr', 'Rita');
-    expect((await appeler('GET', '/api/boutique', session)).corps).toMatchObject({ offre: 'sans_avantage', lienSoutien: null, prixEuros: { region: expect.any(Number) } });
+    expect((await appeler('GET', '/api/boutique', session)).corps).toMatchObject({ offre: 'sans_avantage', lienSoutien: expect.stringMatching(/^https:/), prixEuros: { region: expect.any(Number) } });
     const passer = (passage: unknown) => appeler('POST', '/api/boutique/passage', session, passage);
     expect((await passer({ etape: 'moyen_de_paiement', moyen: 'paypal' })).statut).toBe(202);
     expect((await passer({ etape: 'caisse' })).statut).toBe(400);

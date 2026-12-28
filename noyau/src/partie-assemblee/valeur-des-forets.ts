@@ -17,6 +17,7 @@ import type { Archetype } from './valeurs';
 import { creerValeurDAvenir } from './valeur-d-avenir';
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
+const AUCUNE_AIDE = 0; // constante : D-0348 P1, rien après une coupe ordinaire
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 export const MILIEU_DE_LA_PLAGE = 0.5; // constante : coût d'exploitation moyen, faute de chantier précis
@@ -33,7 +34,6 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
 
   const taux = lireTable(p, 'taux_actualisation');
   const valeurDAvenir = creerValeurDAvenir(monde, p);
-  const partAide = lireNombre(p, 'taux_aide_renouvellement');
   const fraisVentePct = lireNombre(p, 'frais_vente_pct');
 
   // D-0308 P5 : le joueur et les propriétaires publics comptent comme les investisseurs.
@@ -60,7 +60,7 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
     // D-0313 P1. Une coupe future se compte de même : sinon, celle d'une forêt déjà mûre vaudrait
     // plus que la même coupe faite aujourd'hui.
     const valoriser = (prelevement: VolumeParHa[], onReplante: boolean) =>
-      valeurDeConsommationNette(Math.round(valeurDuBois(unite, rang, indices, prelevement) * erreur), surfaceHa, onReplante ? plantationHa : 0, partAide, fraisVentePct);
+      valeurDeConsommationNette(Math.round(valeurDuBois(unite, rang, indices, prelevement) * erreur), surfaceHa, onReplante ? plantationHa : 0, AUCUNE_AIDE, fraisVentePct);
     // Personne n'est obligé de couper à perte.
     const consommation = Math.max(0, valoriser(unite.peuplement.volumeParClasse, true));
     return estimation(solNuHa, surfaceHa, consommation, valeurDAvenir(unite, tauxDe(acteur), valoriser));
@@ -83,6 +83,7 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
     },
 
     valeurDeLaForet,
+    valeurDuSolNu: (rang: number): Centimes => Math.round((solNuHa * monde().unites[rang].surfaceM2) / M2_PAR_HA),
 
     fraisDeLAcheteur: (prix: Centimes): Centimes => Object.values(frais).reduce((s, taux) => s + appliquerTaux(prix, tauxEnDixMilliemes(taux)), 0),
     fraisDuVendeur: (prix: Centimes): Centimes => appliquerTaux(prix, tauxEnDixMilliemes(lireNombre(p, 'frais_vente_pct'))),

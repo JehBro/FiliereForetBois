@@ -234,7 +234,8 @@ it('une forêt se paie au moins son bois et son sol, à l\'erreur du vendeur pr�
   const jeunes = unites.flatMap((u, rang) => (u.peuplement.traitement === 'regulier' && u.peuplement.ageJours < 5 * 365 ? [{ u, rang }] : []));
   expect(jeunes.length).toBeGreaterThan(0);
   const parRapportAuSol = jeunes.map(({ u, rang }) => valeurs.valeurDeLaForet(u, rang, indices, 'A4') / ((u.surfaceM2 / 10_000) * 100_000));
-  expect(Math.min(...parRapportAuSol)).toBeGreaterThanOrEqual(1);
+  // Une plantation sans valeur vaut son sol, à l'arrondi de la machine près.
+  expect(Math.min(...parRapportAuSol)).toBeGreaterThan(1 - 1e-9);
   expect(parRapportAuSol.reduce((s, r) => s + r, 0) / jeunes.length).toBeGreaterThan(1.2);
 });
 

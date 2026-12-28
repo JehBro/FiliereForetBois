@@ -5,12 +5,18 @@ import { euros } from './fixtures';
 
 const report = { plafond_annuel_euros: 1_000_000, part_du_benefice_au_dela: 0.5 };
 
-describe('Reconstitution après une tempête ou un feu [D-0331 P5]', () => {
-  it('obligatoire, avec l’aide automatique, comme après une coupe finale', () => {
-    const attendu = Etat.reconstitutionApres('coupe_finale');
-    expect(Etat.reconstitutionApres('tempete')).toEqual(attendu);
-    expect(Etat.reconstitutionApres('feu')).toEqual(attendu);
-    expect(attendu).toEqual({ obligatoire: true, aideAutomatique: true });
+describe('Reconstitution et aide sur dossier [D-0331 P5, D-0348 P1]', () => {
+  it('obligatoire après une coupe finale, sans aide : plus d’aide automatique', () => {
+    expect(Etat.reconstitutionApres('coupe_finale')).toEqual({ obligatoire: true, dossierDAideOuvert: false });
+  });
+
+  it('après une tempête ou un feu : obligatoire, et dossier d’aide ouvert', () => {
+    expect(Etat.reconstitutionApres('tempete')).toEqual({ obligatoire: true, dossierDAideOuvert: true });
+    expect(Etat.reconstitutionApres('feu')).toEqual({ obligatoire: true, dossierDAideOuvert: true });
+  });
+
+  it('après des scolytes, le dossier d’aide est ouvert', () => {
+    expect(Etat.reconstitutionApres('scolytes').dossierDAideOuvert).toBe(true);
   });
 });
 

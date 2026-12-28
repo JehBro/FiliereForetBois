@@ -12,10 +12,11 @@ export interface LotCandidat {
 }
 
 // P0 : prix gagnant le plus bas observé sur des lots semblables ; n : concurrents attendus.
-export function offreSousPli(limite: number, plancher: number, concurrents: number): number | null {
+// D-0343 P1 : une limite sous ce prix ne le fait pas taire. Le vendeur doit entendre les offres basses.
+export function offreSousPli(limite: number, plancher: number, concurrents: number): number {
   if (!(concurrents >= 1)) throw new RangeError(`nombre de concurrents refusé : ${concurrents}`);
-  if (limite < plancher) return null;
-  return auCentime(plancher + ((limite - plancher) * (concurrents - 1)) / concurrents);
+  const depart = limite < plancher ? 0 : plancher;
+  return auCentime(depart + ((limite - depart) * (concurrents - 1)) / concurrents);
 }
 
 // Par marge espérée décroissante (à égalité, le plus petit lot d'abord) ; un lot que

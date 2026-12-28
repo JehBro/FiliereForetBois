@@ -190,7 +190,7 @@ function offresEnSeance(vue: VueDAcheteur, limiteDuLot: (lot: LotVu) => number, 
   for (const lot of vue.lotsEnSeance) {
     const limite = limiteDuLot(lot);
     const offre = offreSousPli(limite, lot.plancherObserveM3, lot.concurrentsAttendus);
-    if (offre === null) continue;
+    if (offre <= 0) continue;
     offresAuM3.set(lot.lot, offre);
     // Montants du lot entier : le disponible se compare à ce qu'on paierait.
     candidats.push({ lot: lot.lot, limite: auCentime(limite * lot.volumeEstimeM3), offre: auCentime(offre * lot.volumeEstimeM3) });

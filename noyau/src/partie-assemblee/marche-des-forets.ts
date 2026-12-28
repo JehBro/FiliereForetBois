@@ -24,7 +24,7 @@ import { resumerLesVieillesAnnees } from './journal-du-joueur';
 import { creerMiseEnVente } from './mise-en-vente';
 import type { Monde } from './monde';
 import { caractere, erreurDEstimation, EXTERIEUR, payer, payerPlusTard, tresorerie, uniformePour } from './ordres';
-import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type DegagementADecider, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
+import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type DegagementADecider, type DossierDAide, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -285,6 +285,11 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         payerPlusTard(contexte, jusquAu - jour, { de: joueur, vers: EXTERIEUR, montant: cout, motif: { poste: 'degagement', unite } });
         return noter(suivant, { jour, unite, nom: 'degagement_commande', montant: cout });
       }
+      case 'demander_l_aide': {
+        const { montant, travauxFinisLe } = etat.dossiersDAide.find((d) => d.unite === unite)!;
+        payerPlusTard(contexte, Math.max(0, travauxFinisLe - jour), { de: EXTERIEUR, vers: joueur, montant, motif: { poste: 'aide_a_la_replantation', unite } });
+        return noter({ ...etat, dossiersDAide: etat.dossiersDAide.filter((d) => d.unite !== unite) }, { jour, unite, nom: 'aide_accordee', montant });
+      }
       case 'assurer_une_foret':
         return noter({ ...etat, assurances: [...etat.assurances, assurances.souscrire(unite, commande.garantie, contexte)] }, { jour, unite, nom: 'assurance_souscrite', montant: assurances.prime(unite, commande.garantie) });
       case 'resilier_une_assurance':
@@ -306,13 +311,14 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], assurances: [], ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
       // Sans réponse le jour où la plantation se paie, ou après la vente de la forêt : personne ne dégage.
       const ouverts = connu.degagements.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
-      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts }, contexte), contexte), contexte), contexte);
+      const dossiersDAide = connu.dossiersDAide.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
+      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts, dossiersDAide }, contexte), contexte), contexte), contexte);
       const renouvelees = assurances.renouveler(signe, contexte);
       const assure = renouvelees.nouvelles.reduce(noter, { ...signe, assurances: renouvelees.assurances });
       if (!estPremierJourDuMois(jourDeJeu)) return assure;
@@ -327,6 +333,11 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const demande = ordre.degagement as DegagementADecider;
         const { degagements } = etat as EtatDesForets;
         return { ...(etat as EtatDesForets), degagements: [...degagements.filter((d) => d.unite !== demande.unite), demande] };
+      }
+      if (ordre.type === 'ouvrir_un_dossier_d_aide') {
+        const dossier = ordre.dossier as DossierDAide;
+        const { dossiersDAide } = etat as EtatDesForets;
+        return { ...(etat as EtatDesForets), dossiersDAide: [...dossiersDAide.filter((d) => d.unite !== dossier.unite), dossier] };
       }
       return noter(etat as EtatDesForets, ordre.nouvelle as Nouvelle);
     },

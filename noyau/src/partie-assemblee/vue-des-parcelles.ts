@@ -3,7 +3,7 @@
 // D-0302 : sans expertise, même chez soi, on ne connaît que ce qui se voit du chemin. Une
 // expertise donne l'état complet, figé et daté.
 
-import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import type { Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
@@ -69,7 +69,7 @@ export interface CoupeProposee {
   valeurCentimes: Centimes | null;
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
   autorisationMois: number;
-  // Plantation, aide déduite (D-0314 P5), et dégagement des jeunes plants (D-0292 P1).
+  // Plantation, sans aide après une coupe (D-0348 P1), et dégagement des jeunes plants (D-0292 P1).
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
   prixMinimumCentimes: Centimes | null;
@@ -98,6 +98,8 @@ export interface VueDeParcelle<Date = number> {
   empechement: RefusDeForet | null;
   // Sa jeune plantation attend sa réponse (D-0331 P7).
   degagement: { coutCentimes: Centimes; jusquAu: Date; retardAns: number } | null;
+  // Replanter après un sinistre donne droit à une aide, qu'il doit demander (U-0154).
+  aide: { montantCentimes: Centimes; jusquAu: Date; travauxFinisLe: Date } | null;
   // Son contrat, et ce qu'il peut choisir s'il n'en a pas (U-0153).
   assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
   garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
@@ -146,7 +148,6 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const assurances = creerAssurances(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
-  const partApresAide = tauxEnDixMilliemes(1 - lireNombre(p, 'taux_aide_renouvellement'));
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
 
@@ -207,7 +208,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         volumeM3: bois === null ? null : versM3(volumeTotal(bois)),
         valeurCentimes,
         autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
-        renouvellementCentimes: repartDeZero ? appliquerTaux(coutDeRenouvellement(vraie, monde()), partApresAide) + coutDuDegagement(vraie, monde()) : 0,
+        renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
       }];
     });
@@ -255,6 +256,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const contrat = aMoi ? forets.assurances.find((a) => a.unite === rang) : undefined;
     const degagement = aMoi ? forets.degagements.find((d) => d.unite === rang) : undefined;
 
+    const dossier = aMoi ? forets.dossiersDAide.find((d) => d.unite === rang) : undefined;
+
     return {
       unite: rang,
       surfaceHa: surfaceHa(rang),
@@ -279,6 +282,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       coupes,
       empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
       degagement: degagement === undefined ? null : { coutCentimes: degagement.cout, jusquAu: degagement.jusquAu, retardAns: lireNombre(p, 'retard_sans_degagement_ans') },
+      aide: dossier === undefined ? null : { montantCentimes: dossier.montant, jusquAu: dossier.jusquAu, travauxFinisLe: dossier.travauxFinisLe },
       assurance: contrat === undefined ? null : { garantie: { formule: contrat.formule, capitalParHa: contrat.capitalParHa }, primeCentimes: assurances.prime(rang, contrat), echeanceLe: contrat.echeanceLe, resiliee: contrat.resiliee },
       garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
       saisie: forets.saisies.includes(rang),

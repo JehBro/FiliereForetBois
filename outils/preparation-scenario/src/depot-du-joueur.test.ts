@@ -231,9 +231,9 @@ describe('le bois au dépôt', () => {
     // Vendu à une scierie, il part de là avec un camion, dès que son parc a de la place.
     const aux = partie.vueDuDepot(rempli).bois.reduce((etat, { essence, qualite }) => demander(etat, 'bots', { type: 'vendre_au_bord_de_la_route', essence, qualite, acheteurs: 'scieries', lieu: 'depot' }), rempli);
     const parti = attendre(aux, 20);
-    const vendus = stocks(aux).lots.filter((l) => l.emplacement.type === 'depot' && l.proprietaire !== 'joueur').map((l) => l.id);
+    const auDepart = auDepot(rempli).map((l) => l.id);
     const restent = new Set(stocks(parti).lots.filter((l) => l.emplacement.type === 'depot').map((l) => l.id));
-    expect(vendus.some((id) => !restent.has(id))).toBe(true);
+    expect(auDepart.some((id) => !restent.has(id))).toBe(true);
     rienNeSePerd(parti);
   });
 

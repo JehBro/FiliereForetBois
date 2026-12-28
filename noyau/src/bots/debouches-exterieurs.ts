@@ -25,9 +25,10 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
       return valeurDeLaTable(saison, chauffe ? 'octobre_mars' : 'avril_septembre', 'saison_chauffe_energie');
     },
 
-    // En attendant la série du scénario du dehors, seul le chêne C et D a son propre prix au port.
-    prixExterieur: (prixDeReference: Centimes, essence: string, qualite: QualiteDeGrume, prixExportCheneCD: Centimes): Centimes =>
-      estDuChene(essence) && !estDeQualite(qualite) ? prixExportCheneCD : prixDeReference,
+    // D-0345 P3 : en attendant la série du scénario du dehors, seul le chêne C et D se paie autrement au
+    // port, un peu au-dessus de l'intérieur.
+    prixExterieur: (prixDeReference: Centimes, essence: string, qualite: QualiteDeGrume, rapportExportInterieurChene: number): Centimes =>
+      estDuChene(essence) && !estDeQualite(qualite) ? Math.round(prixDeReference * rapportExportInterieurChene) : prixDeReference,
 
     // Le chêne de qualité des forêts publiques est réservé à qui le transforme (S-0152).
     negociantPeutAcheter: (essence: string, qualite: QualiteDeGrume, vendeur: 'publique' | 'prive' | 'joueur'): boolean =>

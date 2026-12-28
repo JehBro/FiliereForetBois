@@ -251,7 +251,7 @@ export function creerBots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const candidats = catalogue.filter((lot) => interesse(lot, scierie, contexte)).flatMap((lot) => {
         const limite = limiteM3(lot, scierie, urgence, contexte);
         const offre = offreSousPli(limite, plancherObserveM3(lot, marche, contexte.jourDeJeu), nombre('concurrents_depart'));
-        if (offre === null || offre <= 0) return [];
+        if (offre <= 0) return [];
         montants.set(lot.id, auLot(offre, lot));
         const suites = suitesDeLAchat(lot, scierie, contexte);
         return [{ lot: lot.id, limite: auLot(limite, lot) + suites, offre: auLot(offre, lot) + suites }];

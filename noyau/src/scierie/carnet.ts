@@ -2,6 +2,7 @@
 // à livrer à une date promise.
 
 import type { Centimes } from '../argent/argent';
+import { penaliteDeRetard } from './transformation';
 
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const AVRIL = 4; // constante : calendrier
@@ -39,4 +40,20 @@ export const facteurSaisonnierDeLaDemande = (mois: number, table: SaisonnaliteDe
 export function entreeAuParcASciages(stockM3: number, productionM3: number, capaciteM3: number): { stockM3: number; surplusVenduAuComptantM3: number } {
   const surplusVenduAuComptantM3 = Math.max(0, stockM3 + productionM3 - capaciteM3);
   return { stockM3: stockM3 + productionM3 - surplusVenduAuComptantM3, surplusVenduAuComptantM3 };
+}
+
+// D-0344 P1.
+export const capaciteDuParcASciages = (productionParSemaineM3: number, semaines: number): number => productionParSemaineM3 * semaines;
+
+// D-0344 P2 : au comptant, on brade un peu ; une commande se paie au prix du scénario.
+export const prixAuComptant = (prixDuScenario: Centimes, decoteComptant: number): Centimes => Math.round(prixDuScenario * (1 - decoteComptant));
+
+// D-0344 P3 : la consigne ne promet que ce que la scierie sciera d'ici l'échéance ou possède déjà.
+export const accepterCeQueLaScieriePeutTenir = (dejaPromisM3: number, nouvelleCommandeM3: number, productionPrevueM3: number, stockM3: number): boolean =>
+  dejaPromisM3 + nouvelleCommandeM3 <= productionPrevueM3 + stockM3;
+
+// D-0344 P4 : le client prend et paie ce qui est prêt ; seul ce qui manque coûte une pénalité.
+export function clotureALEcheance(volumeCommandeM3: number, volumePretM3: number, prixM3: Centimes, penaliteRetard: number): { livreM3: number; payeCentimes: Centimes; penaliteCentimes: Centimes; close: true } {
+  const manquant = Math.round((volumeCommandeM3 - volumePretM3) * prixM3);
+  return { livreM3: volumePretM3, payeCentimes: Math.round(volumePretM3 * prixM3), penaliteCentimes: penaliteDeRetard(manquant, penaliteRetard), close: true };
 }

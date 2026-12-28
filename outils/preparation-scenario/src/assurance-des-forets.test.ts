@@ -4,11 +4,13 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type ContexteDePas, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { creerAssurances } from '../../../noyau/src/partie-assemblee/assurances-des-forets';
 import { lireCommandeDeForet, type CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { coutDeRenouvellement } from '../../../noyau/src/partie-assemblee/coupes';
 import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import type { CauseDeChablis } from '../../../noyau/src/foret/chablis';
-import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres';
+import { creerRenouvellement } from '../../../noyau/src/partie-assemblee/renouvellement';
+import type { EtatDeLEconomie, EtatDesContrats } from '../../../noyau/src/partie-assemblee/ordres';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
-import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
+import type { DossierDAide, EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
@@ -99,9 +101,10 @@ describe('à l’échéance', () => {
 
 describe('après un sinistre', () => {
   // Les ordres passés aux autres modules, sans jouer de vrai sinistre.
-  function indemniser(cause: CauseDeChablis, part: number) {
+  function indemniser(cause: CauseDeChablis, part: number, capitalParHa: number = COMPLETE.capitalParHa) {
     const ordres: Record<string, unknown>[] = [];
-    const contexte = { jourDeJeu: assuree.jourCourant, lire: (module: string) => assuree.modules[module], ordonner: (_: string, ordre: Record<string, unknown>) => ordres.push(ordre) } as unknown as ContexteDePas;
+    const modules: Record<string, unknown> = { ...assuree.modules, forets: { ...forets(assuree), assurances: forets(assuree).assurances.map((a) => ({ ...a, capitalParHa })) } };
+    const contexte = { jourDeJeu: assuree.jourCourant, lire: (module: string) => modules[module], ordonner: (_: string, ordre: Record<string, unknown>) => ordres.push(ordre) } as unknown as ContexteDePas;
     const avant = (assuree.modules.croissance as EtatDeLaForet).unites[UNITE];
     creerAssurances(partie.monde, P).indemniser(cause, UNITE, avant, Object.fromEntries(avant.essences.map((e) => [e.essence, part])), contexte);
     return ordres;
@@ -115,7 +118,61 @@ describe('après un sinistre', () => {
     expect(nouvelle).toMatchObject({ nouvelle: { nom: 'indemnite_recue', montant: virement.montant } });
   });
 
+  it('elle ne dépasse jamais la valeur des arbres détruits (D-0347)', () => {
+    const montantAvec = (capitalParHa: number) => indemniser('tempete', 1, capitalParHa)[0].montant as number;
+    // Un capital démesuré ne rapporte pas plus que les arbres.
+    const plafond = montantAvec(1_000_000_000);
+    expect(plafond).toBeLessThan(1_000_000_000 * surfaceHa());
+    expect(montantAvec(2_000_000_000)).toBe(plafond);
+  });
+
   it('les scolytes ne sont pas couverts', () => {
     expect(indemniser('scolytes', 1)).toEqual([]);
+  });
+});
+
+describe('l’aide au renouvellement (U-0154, D-0348 P1)', () => {
+  // Une forêt qu'il faut planter : une autre se ressème seule, et n'a rien à aider.
+  const unites = () => (depart.modules.croissance as EtatDeLaForet).unites;
+  const aPlanter = () => unites().find((u) => coutDeRenouvellement(u, partie.monde()) > 0)!;
+  const seRessemeSeule = () => unites().find((u) => coutDeRenouvellement(u, partie.monde()) === 0)!;
+  function replanter(cause: 'coupe_finale' | CauseDeChablis, id = 'joueur', avant = aPlanter()) {
+    const ordres: Record<string, any>[] = [];
+    const contexte = { jourDeJeu: depart.jourCourant, lire: (module: string) => depart.modules[module], ordonner: (_: string, ordre: Record<string, unknown>) => ordres.push(ordre) } as unknown as ContexteDePas;
+    const proprietaire = { ...partie.monde().proprietaires[0], id, ...(id === 'joueur' ? { archetype: 'joueur' as const } : {}) };
+    creerRenouvellement(partie.monde, P).replanter(cause, proprietaire, UNITE, avant, contexte);
+    return ordres;
+  }
+  const dossier = () => replanter('tempete').find((o) => o.type === 'ouvrir_un_dossier_d_aide')!.dossier as DossierDAide;
+  const avecDossier = (jusquAu?: number): EtatPartie => ({ ...depart, modules: { ...depart.modules, forets: { ...forets(depart), dossiersDAide: [{ ...dossier(), ...(jusquAu === undefined ? {} : { jusquAu }) }] } } });
+
+  it('une coupe finale ordinaire n’ouvre aucun droit', () => {
+    expect(JSON.stringify(replanter('coupe_finale'))).not.toContain('aide');
+    expect(JSON.stringify(replanter('coupe_finale', partie.monde().proprietaires[0].id))).not.toContain('aide');
+  });
+
+  it('une forêt qui se ressème seule non plus', () => {
+    expect(JSON.stringify(replanter('tempete', 'joueur', seRessemeSeule()))).not.toContain('aide');
+  });
+
+  it('après une tempête, un bot touche l’aide ; le joueur doit la demander', () => {
+    expect(JSON.stringify(replanter('tempete', partie.monde().proprietaires[0].id))).toContain('aide_a_la_replantation');
+    const siens = JSON.stringify(replanter('tempete'));
+    expect(siens).not.toContain('aide_a_la_replantation');
+    expect(siens).toContain('aide_a_demander');
+  });
+
+  it('demandée une fois, l’aide est promise ; une seconde demande est refusée', () => {
+    const etat = avecDossier();
+    expect(partie.vueDeLaParcelle(etat, UNITE).aide).toMatchObject({ montantCentimes: dossier().montant });
+    const suite = demander(etat, { type: 'demander_l_aide', unite: UNITE });
+    expect(noms(suite)).toContain('aide_accordee');
+    expect((suite.modules.contrats as EtatDesContrats).echeances.some((e) => e.vers === 'joueur' && e.montant === dossier().montant)).toBe(true);
+    expect(partie.refus(suite, { type: 'demander_l_aide', unite: UNITE })).toBe('pas_d_aide');
+    expect(partie.refus(depart, { type: 'demander_l_aide', unite: UNITE })).toBe('pas_d_aide');
+  });
+
+  it('passé le délai, le droit est perdu', () => {
+    expect(partie.vueDeLaParcelle(attendre(avecDossier(depart.jourCourant), 1), UNITE).aide).toBeNull();
   });
 });
