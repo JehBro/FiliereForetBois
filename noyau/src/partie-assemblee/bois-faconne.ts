@@ -16,8 +16,13 @@ import { EXTERIEUR, payerPlusTard } from './ordres';
 import { degradationDuMonde, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
 import { creerVentesAuBordDeLaRoute } from './ventes-au-bord-de-la-route';
 
-// Rend l'exploitant de la scierie qui prend ce lot à ce prix, ou null.
-export type ChoisirUnePreneuse = (lot: LotDeBois, prix: Centimes) => string | null;
+// La scierie qui prend ce lot à ce prix, ou null.
+export interface Preneuse {
+  acheteur: string;
+  // Son rang.
+  pour: number;
+}
+export type ChoisirUnePreneuse = (lot: LotDeBois, prix: Centimes) => Preneuse | null;
 
 export function creerBoisFaconne(monde: () => Monde, p: Parametres) {
   const { prixDuJour } = creerVentesAuBordDeLaRoute(monde, p);
@@ -28,8 +33,8 @@ export function creerBoisFaconne(monde: () => Monde, p: Parametres) {
 
   // Un propriétaire verse ses contributions sur chaque encaissement, comme pour une coupe sur pied
   // (D-0290 P6). Le joueur qui vend le bois d'une coupe achetée n'en doit pas.
-  function vendre(lot: LotDeBois, acheteur: string, prix: Centimes, contexte: ContexteDePas): void {
-    contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: acheteur, coutM3: Math.round(prix / versM3(lot.volume)) });
+  function vendre(lot: LotDeBois, { acheteur, pour }: Preneuse, prix: Centimes, contexte: ContexteDePas): void {
+    contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: acheteur, pour, coutM3: Math.round(prix / versM3(lot.volume)) });
     const delai = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'bois_rond', 'delai_paiement_jours');
     const parLeJoueur = lot.proprietaire === monde().joueur;
     payerPlusTard(contexte, delai, { de: acheteur, vers: lot.proprietaire, montant: prix, motif: { poste: parLeJoueur ? 'vente_de_bois_abattu' : 'achat_de_bois', unite: lot.unite } });
@@ -53,8 +58,8 @@ export function creerBoisFaconne(monde: () => Monde, p: Parametres) {
       const pourLIndustrie: LotDeBois[] = [];
       for (const lot of this.aVendre(contexte)) {
         const prix = prixDuJour(lot, contexte.lire);
-        const acheteur = choisir(lot, prix);
-        if (acheteur !== null) vendre(lot, acheteur, prix, contexte);
+        const preneuse = choisir(lot, prix);
+        if (preneuse !== null) vendre(lot, preneuse, prix, contexte);
         else if (attendTropLongtemps(lot, contexte.jourDeJeu)) pourLIndustrie.push(lot);
       }
       if (pourLIndustrie.length === 0) return;

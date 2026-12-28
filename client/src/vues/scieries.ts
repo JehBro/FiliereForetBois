@@ -1,4 +1,4 @@
-// Les scieries du bassin et celle du joueur (V4, D-0271, U-0099) : textes et nombres, sans
+// Les scieries du bassin et celles du joueur (V4, D-0271, U-0099) : textes et nombres, sans
 // dessin. Tout est calculé par le serveur.
 
 import type { Goulot, MaScierie as MaScierieDuNoyau, ScierieDuBassin as ScierieDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
@@ -11,7 +11,8 @@ export type MaScierie = MaScierieDuNoyau<DateDeJeu>;
 
 export interface Scieries {
   scieries: ScierieDuBassin[];
-  mienne: MaScierie | null;
+  // Dans l'ordre d'achat.
+  miennes: MaScierie[];
   demandeEnAttente: boolean;
 }
 
@@ -198,6 +199,7 @@ export function phraseDuBoisDuDehors({ achats: { lignes, horsDuBassin: { acheteM
 
 export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt, de salaires et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';
 
+// Ses scieries ont la même caisse : ce qu'il doit est compté pour toutes.
 export function phraseDuBoisAPayer({ achats: { boisAPayerCentimes: du } }: MaScierie): string {
   return du === 0 ? 'Vous ne devez rien à vos vendeurs de bois.' : `Vous devez encore ${montantExact(du)} à vos vendeurs de bois. Ces paiements partent à leur date.`;
 }

@@ -244,7 +244,9 @@ describe('le bois au dépôt', () => {
     });
     const touches = (etat: EtatPartie) => auDepot(etat).filter((l) => l.degats.coloration.installe || l.degats.pourriture.installe).length;
     expect(touches(arrose)).toBe(auDepot(rempli).filter((l) => l.degats.coloration.installe || l.degats.pourriture.installe).length);
-    expect(touches(sec) + stocks(sec).perdu - stocks(arrose).perdu).toBeGreaterThan(touches(arrose));
+    // Le bois sec trop abîmé est parti : on compte ce qui reste intact.
+    const intacts = (etat: EtatPartie) => auDepot(etat).length - touches(etat);
+    expect(intacts(sec)).toBeLessThan(intacts(arrose));
   });
 });
 
@@ -259,7 +261,14 @@ describe('la période humide (D-0330 P1, D-0332)', () => {
     const sec = { ...ete, modules: { ...ete.modules, stocks: { ...stocks(ete), lots } } };
     const surPiste = new Set(lots.filter((l) => l.surPiste).map((l) => l.id));
     const auBord = new Set(lots.filter((l) => l.emplacement.type === 'bord_de_route').map((l) => l.id));
-    const livres = (etat: EtatPartie) => stocks(attendre(etat, 30)).lots.filter((l) => l.emplacement.type === 'stock_entree' && auBord.has(l.id)).map((l) => l.id);
+    // Un parc scie vite ce qu'il reçoit : on regarde chaque jour ce qui y arrive.
+    const livres = (depart: EtatPartie) => {
+      const vus = new Set<number>();
+      for (let etat = depart; etat.jourCourant < depart.jourCourant + 30; etat = attendre(etat, 1)) {
+        for (const l of stocks(etat).lots) if (l.emplacement.type === 'stock_entree' && auBord.has(l.id)) vus.add(l.id);
+      }
+      return [...vus];
+    };
     expect(livres(pendant(sec, humide)).length).toBeGreaterThan(0);
     expect(livres(pendant(sec, humide)).some((id) => surPiste.has(id))).toBe(false);
     expect(livres(sec).some((id) => surPiste.has(id))).toBe(true);
@@ -276,16 +285,16 @@ describe('la période humide (D-0330 P1, D-0332)', () => {
   it('avant la saison, une scierie vise un stock plus haut ; pendant, le bois sur piste ne compte plus (D-0332 P5)', () => {
     const scieries = creerPreparationDeLHiver(partie.monde, P, 20);
     const lire = (<T>(module: string) => ete.modules[module] as T) as LireModule;
-    const { proprietaire } = stocks(ete).lots.find((l) => l.emplacement.type === 'bord_de_route')!;
+    const scierie = partie.monde().scieries.find((s) => stocks(ete).lots.some((l) => l.emplacement.type === 'bord_de_route' && l.proprietaire === s.id))!;
     const lots = stocks(ete).lots.map((l): LotDeBois => ({ ...l, surPiste: true }));
     const sousLaPluie = pendant({ ...ete, modules: { ...ete.modules, stocks: { ...stocks(ete), lots } } }, humide);
     const lireHumide = (<T>(module: string) => sousLaPluie.modules[module] as T) as LireModule;
     // Tout son bois attend sur des pistes : elle vise plus haut quand la saison approche, pas avant.
-    const cibles = Array.from({ length: 365 }, (_, jour) => scieries.cibleM3(proprietaire, 100, lireHumide, 365 + jour));
+    const cibles = Array.from({ length: 365 }, (_, jour) => scieries.cibleM3(scierie, 100, lireHumide, 365 + jour));
     expect(Math.min(...cibles)).toBe(2000);
     expect(Math.max(...cibles)).toBeGreaterThan(2000);
-    expect(scieries.stockDisponibleM3(proprietaire, lireHumide, ete.jourCourant)).toBe(0);
-    expect(scieries.stockDisponibleM3(proprietaire, lire, ete.jourCourant)).toBeGreaterThan(0);
+    expect(scieries.stockDisponibleM3(scierie, lireHumide, ete.jourCourant)).toBe(0);
+    expect(scieries.stockDisponibleM3(scierie, lire, ete.jourCourant)).toBeGreaterThan(0);
   });
 
   it('le jour où les pistes se ferment, le joueur apprend que son bois y est bloqué', () => {

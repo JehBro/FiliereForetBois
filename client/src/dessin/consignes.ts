@@ -5,8 +5,8 @@ import retirer from 'lucide-static/icons/trash-2.svg';
 import bouclier from 'lucide-static/icons/shield-check.svg';
 import { champsUtiles, formeDeLaConsigne, lireConsigne, type Champ, type Consigne } from '../../../noyau/src/supply/consignes';
 import {
-  brouillonDe, champAffiche, consigneSaisie, consignesDuMetier, estModifiee, memeConsigne, NOMS_DES_METIERS, phraseDuDelai, phraseDuPlafond, protectionsEnPlace, TEXTES,
-  type ConsignesDuJoueur, type Saisie,
+  brouillonDe, champAffiche, consigneSaisie, estModifiee, memeConsigne, ongletsDesConsignes, phraseDuDelai, phraseDuPlafond, protectionsEnPlace, TEXTES,
+  type ConsignesDuJoueur, type OngletDeConsignes, type Saisie,
 } from '../vues/consignes';
 import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
@@ -15,7 +15,7 @@ import { onglets } from './onglets';
 export interface AccesAuxConsignes {
   lire(): Promise<ConsignesDuJoueur>;
   // Rend null si la consigne est enregistrée, sinon la phrase à montrer.
-  regler(consigne: Consigne): Promise<string | null>;
+  regler(consigne: Consigne, scierie: number | null): Promise<string | null>;
 }
 
 export function ouvrirLesConsignes(acces: AccesAuxConsignes): Promise<void> {
@@ -38,16 +38,17 @@ function sansActif({ consignes, parDefaut, pertesMaximalesParSemaine }: Consigne
 }
 
 function parMetier(joueur: ConsignesDuJoueur, acces: AccesAuxConsignes): HTMLElement[] {
-  let { consignes } = joueur;
   const plafond = element('p', { class: 'aide' }, phraseDuPlafond(joueur.pertesMaximalesParSemaine));
-  const enregistrer = async (reglee: Consigne) => {
-    const refus = await acces.regler(reglee);
-    if (refus === null) consignes = consignes.map((c) => (c.code === reglee.code ? reglee : c));
+  const enregistrer = async (reglee: Consigne, onglet: OngletDeConsignes) => {
+    const refus = await acces.regler(reglee, onglet.scierie);
+    // Une même consigne peut servir à deux métiers.
+    if (refus === null) for (const o of tous.filter((o) => o.scierie === onglet.scierie)) o.consignes = o.consignes.map((c) => (c.code === reglee.code ? reglee : c));
     return refus;
   };
-  return [plafond, ...onglets('Mes métiers', 'consignes', joueur.metiers.map((metier) => ({
-    nom: NOMS_DES_METIERS[metier],
-    contenu: () => consignesDuMetier(metier, consignes).map((c) => ficheDeConsigne(c, joueur, enregistrer)),
+  const tous = ongletsDesConsignes(joueur);
+  return [plafond, ...onglets('Mes métiers', 'consignes', tous.map((onglet) => ({
+    nom: onglet.nom,
+    contenu: () => onglet.consignes.map((c) => ficheDeConsigne(c, joueur, (reglee) => enregistrer(reglee, onglet))),
   })))];
 }
 

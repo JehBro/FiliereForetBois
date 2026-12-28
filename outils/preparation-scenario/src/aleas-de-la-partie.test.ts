@@ -126,7 +126,8 @@ it('le bois au sol que personne n\'a pris perd de sa valeur, puis devient du boi
 }, 90_000);
 
 it('un été sec lance une épidémie de scolytes, qui tue 3 % des épicéas et des sapins la première année', () => {
-  const { partie, jusquA } = monter({ seuil_annee_seche_z: 100 });
+  // Les forêts publiques qui font couper elles-mêmes sortent le bois mort le jour même : on compterait trop peu.
+  const { partie, jusquA } = monter({ seuil_annee_seche_z: 100, part_vente_faconnee: { ...(COMPLETS.valeurs.part_vente_faconnee as object), publique: 0 } });
   const veille = jusquA(partie.nouvellePartie(1), 243);
   const apres = jusquA(veille, 244);
   // L'année est sèche : le sapin est attaqué comme l'épicéa (D-0231 S1).

@@ -3,10 +3,13 @@
 
 import { champsUtiles, formeDeLaConsigne, type BoisDuBassin, type Champ, type CodeConsigne, type Consigne } from '../../../noyau/src/supply/consignes';
 import { nomDeLEssence } from './fiche-de-parcelle';
+import { nomDeLaScierie } from './evenements';
 import { consignesDuRole, type Role } from './pilotage';
 
 export interface ConsignesDuJoueur {
   consignes: Consigne[];
+  // Celles de chacune de ses scieries (D-0329 P5).
+  scieries: { rang: number; consignes: Consigne[] }[];
   parDefaut: Consigne[];
   // Jours avant qu'un bois abattu aujourd'hui s'abîme, par essence (D-0299).
   delaisDeVente: Record<string, number>;
@@ -164,6 +167,21 @@ export function estModifiee(consigne: Consigne, parDefaut: Consigne[]): boolean 
 export function consignesDuMetier(metier: Role, consignes: Consigne[]): Consigne[] {
   const codes = consignesDuRole(metier);
   return consignes.filter((c) => codes.includes(c.code));
+}
+
+export interface OngletDeConsignes {
+  nom: string;
+  consignes: Consigne[];
+  // La scierie que l'onglet règle ; null pour les consignes qui valent pour tout son bois.
+  scierie: number | null;
+}
+
+// Un onglet par métier, et par scierie quand il en a plusieurs.
+export function ongletsDesConsignes({ metiers, consignes, scieries }: Pick<ConsignesDuJoueur, 'metiers' | 'consignes' | 'scieries'>): OngletDeConsignes[] {
+  return metiers.flatMap((metier): OngletDeConsignes[] =>
+    (metier !== 'scieur'
+      ? [{ nom: NOMS_DES_METIERS[metier], consignes: consignesDuMetier(metier, consignes), scierie: null }]
+      : scieries.map((s) => ({ nom: scieries.length === 1 ? NOMS_DES_METIERS.scieur : nomDeLaScierie(s.rang), consignes: consignesDuMetier(metier, s.consignes), scierie: s.rang }))));
 }
 
 // Les protections encore en place, avec le plafond de pertes qu'elles assurent (D-0122, D-0240).

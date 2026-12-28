@@ -17,7 +17,7 @@ import { creerBots } from './bots';
 import { creerCartesDuJoueur, creerReglesDesCartes, type CommandeDeCarte } from './cartes-du-joueur';
 import type { Notion } from '../encyclopedie/encyclopedie';
 import { creerContratsDAppro, creerVerificationDesContrats, type CommandeDeContrat } from './contrats-d-appro';
-import { consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
+import { consignesDeLaScierie, consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
 import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScierie } from './scierie-du-joueur';
@@ -124,6 +124,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     modules: () => modules,
     boisDuBassin: (): BoisDuBassin => ({ essences: Object.keys(monde().essences), classesDeDiametre: monde().classesDeDiametre }),
     consignes: (etat: EtatPartie): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, JOUEUR, parametres),
+    consignesDeLaScierie: (etat: EtatPartie, rang: number): Consigne[] => consignesDeLaScierie(etat.modules.consignes as EtatDesConsignes, JOUEUR, { rang }, parametres),
     // D-0299 P5 : ce que vaut aujourd'hui le délai « automatique » de C1, essence par essence.
     delaisDeVente: (etat: EtatPartie): Record<string, number> => {
       const lois = degradationDuMonde(monde(), parametres);

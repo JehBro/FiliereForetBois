@@ -4,7 +4,8 @@ import type { CommandeDeContrat } from '../../../noyau/src/partie-assemblee/cont
 import type { CommandeDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
 import type { CommandeDeVente, LieuDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import { dateEnClair, type Bassin } from '../vues/bassin';
-import { nomDeLaParcelle } from '../vues/evenements';
+import { nomDeLaParcelle, nomDeLaScierie } from '../vues/evenements';
+import { scierieALAchat } from '../vues/scieries';
 import { lireMontant, nomDeLEssence } from '../vues/fiche-de-parcelle';
 import { repereDeLaCourbe } from '../vues/finances';
 import type { ForetAVendre } from '../vues/forets-a-vendre';
@@ -88,7 +89,7 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
   let tri: TriDeCoupes = 'date';
   const { coupes: toutes, lotsEnAttente } = marche;
   if (toutes.length === 0) return element('p', {}, 'Aucune coupe n’est à vendre en ce moment.');
-  const possedeUneScierie = toutes.some((c) => c.distanceKm !== null);
+  const possedeUneScierie = toutes.some((c) => c.versMesScieries.length > 0);
   const nombre = element('p', { class: 'aide', role: 'status' });
   const cadre = element('div', {});
 
@@ -134,9 +135,14 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
     const reponse = reponseDuVendeur(coupe);
     const { negociation, prixDemandeCentimes, offreCentimes } = coupe;
     const montant = champDeMontant('Votre offre', offreCentimes ?? negociation?.contrePropositionCentimes ?? prixDemandeCentimes);
+    const possibles = coupe.versMesScieries.filter((s) => s.empechement === null).map((s) => String(s.scierie));
+    // D-0329 P5 : une seule scierie possible se prend sans question.
+    const destination = scierieALAchat(possibles);
+    const choix = element('select', {}, ...possibles.map((rang) => element('option', { value: rang }, nomDeLaScierie(Number(rang)))));
     const formulaire = bloc<CommandeDeCoupe>('Faire une offre', [
       ...(reponse === null ? [] : [element('p', { class: 'fiche-reponse' }, reponse)]),
-      element('div', { class: 'consigne-reglages' }, montant.bloc),
+      element('div', { class: 'consigne-reglages' }, montant.bloc,
+        ...(destination !== null && 'aChoisir' in destination ? [element('label', { class: 'consigne-champ' }, element('span', {}, 'Pour ma scierie'), element('span', { class: 'consigne-saisie' }, choix))] : [])),
       aide(`Vous pouvez engager ${montantExact(marche.disponibleCentimes)}, une fois compté ce que vous devez déjà. ${CE_QUI_SE_PAIE_PLUS_TARD}`),
     ], 'Faire cette offre', async (offre) => {
       const refus = await offrir(offre);
@@ -146,7 +152,7 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
       return null;
     }, () => {
       const lu = lireMontant(montant.saisie.value);
-      return lu === null ? null : { type: 'offrir_pour_une_coupe', lot: coupe.lot, prix: lu };
+      return lu === null ? null : { type: 'offrir_pour_une_coupe', lot: coupe.lot, prix: lu, scierie: destination === null ? null : Number(choix.value) };
     });
     return formulaire;
   }

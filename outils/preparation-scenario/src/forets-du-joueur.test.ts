@@ -46,8 +46,8 @@ function choisir(etat: EtatPartie) {
     .sort((a, b) => b.surfaceHa - a.surfaceHa)[0];
 }
 
-// Une vieille forêt facile d'accès : sa coupe trouve preneur.
-const boisMur = (etat: EtatPartie) => partie.foretsAVendre(etat).find((f) => f.classe.min >= 80 && !f.exploitabilite.endsWith('difficile') && f.prixDemandeCentimes < 10_000_000)!;
+// Une forêt mûre facile d'accès, hors chêne : sa coupe trouve preneur.
+const boisMur = (etat: EtatPartie) => partie.foretsAVendre(etat).find((f) => !f.essencePrincipale.startsWith('chene') && f.classe.min >= 40 && !f.exploitabilite.endsWith('difficile') && f.prixDemandeCentimes < 10_000_000)!;
 
 // Achète au prix demandé, qu'un vendeur accepte toujours, et attend la signature.
 function acheter(etat: EtatPartie, choix = choisir) {

@@ -31,7 +31,7 @@ import type { ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-asse
 import { lireCommandeDeScierie, moduleDeLaCommande, type CommandeDeScierie, type RefusDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
-import { consignesParDefaut, lireConsigne, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
+import { consignesParDefaut, lireConsigne, seRegleParScierie, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
 import { joursParAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, fichierDuJeu, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
@@ -102,10 +102,10 @@ export type CartesDuJoueur = VueDesCartes & { enAttente: string[] };
 
 export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number[]; contratEnAttente: boolean };
 
-// V4 (D-0271) : les scieries du bassin, et celle du joueur s'il en a une.
+// V4 (D-0271) : les scieries du bassin, et celles du joueur, dans l'ordre d'achat (D-0329 P5).
 export interface ScieriesDuJoueur {
   scieries: ScierieDuBassin<DateDuJoueur>[];
-  mienne: MaScierie<DateDuJoueur> | null;
+  miennes: MaScierie<DateDuJoueur>[];
   demandeEnAttente: boolean;
 }
 
@@ -137,7 +137,7 @@ export interface AvantDePartir {
   vitesses: VitessesDuTemps;
   bois: BoisExpose[];
   parcellesAvecDuBoisAuSol: number[];
-  joursDeSciage: number | null;
+  scieries: { rang: number; joursDeSciage: number }[];
 }
 
 // V10 : ce qui s'est passé pendant l'absence du joueur, et où en est le rattrapage.
@@ -156,6 +156,8 @@ export type JournalDuJoueur = VueDuJournal<DateDuJoueur> & { absence: { depuis: 
 // Ce que l'écran V6 montre (D-0267).
 export interface ConsignesDuJoueur {
   consignes: Consigne[];
+  // Celles de chacune de ses scieries (D-0329 P5).
+  scieries: { rang: number; consignes: Consigne[] }[];
   parDefaut: Consigne[];
   delaisDeVente: Record<string, number>;
   bois: BoisDuBassin;
@@ -383,7 +385,7 @@ export class Partie extends DurableObject<Env> {
         vitesses: vitessesDuTemps(entete.horloge, ouverte.parametres),
         bois: jeu.boisExposes(partie.etat),
         parcellesAvecDuBoisAuSol: jeu.parcellesAvecDuBoisAuSol(partie.etat),
-        joursDeSciage: jeu.maScierie(partie.etat)?.parc.joursDeSciage ?? null,
+        scieries: jeu.mesScieries(partie.etat).map(({ rang, parc }) => ({ rang, joursDeSciage: parc.joursDeSciage })),
       };
     });
   }
@@ -465,10 +467,9 @@ export class Partie extends DurableObject<Env> {
       const { jeu, partie } = ouverte;
       const parametres = ouverte.parametres;
       const dater = (jour: number) => dateDuJoueur(jour, parametres);
-      const mienne = jeu.maScierie(partie.etat);
       return {
         scieries: jeu.scieriesDuBassin(partie.etat).map((s) => daterLaScierieDuBassin(s, dater)),
-        mienne: mienne && daterMaScierie(mienne, dater),
+        miennes: jeu.mesScieries(partie.etat).map((s) => daterMaScierie(s, dater)),
         demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DE_LA_SCIERIE || c.module === MODULE_DU_PARC),
       };
     });
@@ -552,10 +553,10 @@ export class Partie extends DurableObject<Env> {
       const { jeu, partie } = ouverte;
       const { etat } = partie;
       const consignes = consignesReglees(ouverte, joueur);
-      const { miennes, scierie } = jeu.situationDuJoueur(etat);
-      const metiers = [...(miennes.length > 0 ? ['forestier'] : []), ...(jeu.vueDesEquipes(etat).equipes.length > 0 ? ['exploitant'] : []), ...(jeu.vueDeLaFlotte(etat).camions.length > 0 ? ['transporteur'] : []), ...(scierie !== null ? ['scieur'] : [])];
+      const { miennes, scieries } = jeu.situationDuJoueur(etat);
+      const metiers = [...(miennes.length > 0 ? ['forestier'] : []), ...(jeu.vueDesEquipes(etat).equipes.length > 0 ? ['exploitant'] : []), ...(jeu.vueDeLaFlotte(etat).camions.length > 0 ? ['transporteur'] : []), ...(scieries.length > 0 ? ['scieur'] : [])];
       const parametres = ouverte.parametres;
-      return { consignes, parDefaut: consignesParDefaut(parametres), delaisDeVente: jeu.delaisDeVente(etat), bois: jeu.boisDuBassin(), metiers, pertesMaximalesParSemaine: lireNombre(parametres, 'plafond_perte_absence') };
+      return { consignes, scieries: scieries.map((rang) => ({ rang, consignes: consignesReglees(ouverte, joueur, rang) })), parDefaut: consignesParDefaut(parametres), delaisDeVente: jeu.delaisDeVente(etat), bois: jeu.boisDuBassin(), metiers, pertesMaximalesParSemaine: lireNombre(parametres, 'plafond_perte_absence') };
     });
   }
 
@@ -568,7 +569,7 @@ export class Partie extends DurableObject<Env> {
       if (ouverte === null) return null;
       const { partie, jeu } = ouverte;
       const contenu = lireCommande(recu, jeu.boisDuBassin(), ouverte.entete.depart.metier === 'scieur');
-      const refus = contenu === null ? 'commande_refusee' : 'consigne' in contenu ? null : refusDuJeu(ouverte, acteur, contenu);
+      const refus = contenu === null ? 'commande_refusee' : 'consigne' in contenu ? refusDeConsigne(ouverte, contenu) : refusDuJeu(ouverte, acteur, contenu);
       if (refus !== null) {
         await this.consigner({ sorte: 'commande_refusee', motif: refus });
         return { refus };
@@ -652,7 +653,9 @@ function donnerLaCarteDuJour(partie: PartieDeJeu<EtatPartie>, acteur: string, jo
   return recevoirCommande(partie, { id: partie.journal.length + 1, acteur, jour: partie.jourCalcule + 1, contenu });
 }
 
-type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
+// `scierie` : le rang de celle que la consigne règle.
+type ConsigneLue = typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne; scierie?: number };
+type CommandeLue = ConsigneLue | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
@@ -661,10 +664,11 @@ type CommandeLue = (typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne }) | (Com
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
 function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean): CommandeLue | null {
-  const { type, consigne } = (recu ?? {}) as { type?: unknown; consigne?: unknown };
+  const { type, consigne, scierie: pour } = (recu ?? {}) as { type?: unknown; consigne?: unknown; scierie?: unknown };
   if (type === COMMANDE_DE_CONSIGNE.type) {
     const lue = lireConsigne(consigne, bois);
-    return lue === null ? null : { ...COMMANDE_DE_CONSIGNE, consigne: lue };
+    if (lue === null || pour === undefined) return lue && { ...COMMANDE_DE_CONSIGNE, consigne: lue };
+    return Number.isSafeInteger(pour) && seRegleParScierie(lue.code) ? { ...COMMANDE_DE_CONSIGNE, consigne: lue, scierie: pour as number } : null;
   }
   const pret = lireCommandeDePret(recu);
   if (pret !== null) return { ...pret, module: 'emprunts' };
@@ -692,6 +696,9 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   const commande = lireCommandeDeForet(recu);
   return commande === null ? null : { ...commande, module: 'forets' };
 }
+
+const refusDeConsigne = ({ partie, jeu }: PartieOuverte, { scierie }: ConsigneLue): RefusDeCommande | null =>
+  (scierie === undefined || jeu.situationDuJoueur(partie.etat).scieries.includes(scierie) ? null : 'commande_refusee');
 
 // Une seule demande par forêt et par jour de jeu, un seul prêt, une seule offre de scierie : la suivante dépend de la réponse.
 function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Exclude<CommandeLue, { consigne: Consigne }>): RefusDeCommande | null {
@@ -725,10 +732,10 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   return commande.module === MODULE_DE_LA_FLOTTE ? jeu.refusDeCamion(partie.etat, commande) : jeu.refusDeScierie(partie.etat, commande);
 }
 
-// Les consignes du joueur, avec les changements qui attendent le prochain jour de jeu.
-function consignesReglees({ partie, jeu }: PartieOuverte, joueur: string): Consigne[] {
-  const enAttente = contenusEnAttente(partie, joueur) as { type: string; consigne: Consigne }[];
-  return enAttente.filter((c) => c.type === COMMANDE_DE_CONSIGNE.type).reduce((liste, c) => regler(liste, c.consigne), jeu.consignes(partie.etat));
+// Les consignes du joueur, ou d'une de ses scieries, avec les changements qui attendent le prochain jour de jeu.
+function consignesReglees({ partie, jeu }: PartieOuverte, joueur: string, scierie?: number): Consigne[] {
+  const enAttente = (contenusEnAttente(partie, joueur) as ConsigneLue[]).filter((c) => c.type === COMMANDE_DE_CONSIGNE.type && c.scierie === scierie);
+  return enAttente.reduce((liste, c) => regler(liste, c.consigne), scierie === undefined ? jeu.consignes(partie.etat) : jeu.consignesDeLaScierie(partie.etat, scierie));
 }
 
 // Reçues, mais le jour où elles s'appliquent n'est pas encore calculé.

@@ -20,7 +20,7 @@ const partie = assemblerLaPartie(() => bassin, P);
 const attendre = (etat: EtatPartie, jours: number) => avancer(partie.modules(), etat, [], etat.jourCourant + jours, P).etat;
 const demander = (etat: EtatPartie, module: string, commande: object) =>
   avancer(partie.modules(), etat, [{ ...commande, module, id: 1, acteur: 'joueur', jourDeJeu: etat.jourCourant } as unknown as CommandeDatee], etat.jourCourant + 1, P).etat;
-const offrir = (etat: EtatPartie, lot: number, prix: number) => demander(etat, 'offres_du_joueur', { type: 'offrir_pour_une_coupe', lot, prix });
+const offrir = (etat: EtatPartie, lot: number, prix: number) => demander(etat, 'offres_du_joueur', { type: 'offrir_pour_une_coupe', lot, prix, scierie: null });
 const enCaisse = (etat: EtatPartie, montant: number): EtatPartie => {
   const economie = etat.modules.economie as { soldes: number[]; fluxExterieurs: number };
   const rang = partie.monde().rangsDesComptes.get('joueur')!;
@@ -39,7 +39,7 @@ beforeAll(() => {
   arrivee = enCaisse(avancer(partie.modules(), partie.nouvellePartie(2), [], ARRIVEE, P).etat, RICHE);
   const scierie = partie.scieriesDuBassin(arrivee).find((s) => s.ligne === 'petite_ruban')!;
   scieur = demander(sansAchatsAutomatiques(arrivee), 'scierie_du_joueur', { type: 'offrir_pour_une_scierie', scierie: scierie.rang, prix: scierie.aVendre!.prixDemandeCentimes * 2, pret: null, credit: false, scieurDeDepart: false });
-  expect(partie.maScierie(scieur)).not.toBeNull();
+  expect(partie.mesScieries(scieur)).toHaveLength(1);
 }, 120_000);
 
 const achetable = (c: CoupeEnVente) => c.empechement === null;
@@ -51,10 +51,10 @@ const jusquaLaSeance = (etat: EtatPartie, lot: CoupeEnVente) => attendre(etat, l
 describe('faire une offre sur une coupe', () => {
   it('elle est permise même sans scierie ; une demande illisible ou trop tardive est refusée', () => {
     const { lot } = marche(arrivee).coupes[0];
-    expect(partie.refusDeCoupe(arrivee, { type: 'offrir_pour_une_coupe', lot, prix: 100 })).toBeNull();
-    expect(partie.refusDeCoupe(scieur, { type: 'offrir_pour_une_coupe', lot: 999_999, prix: 100 })).toBe('coupe_plus_a_vendre');
-    expect(lireCommandeDeCoupe({ type: 'offrir_pour_une_coupe', lot: 3, prix: -5 })).toBeNull();
-    expect(lireCommandeDeCoupe({ type: 'offrir_pour_une_coupe', lot: 3, prix: 5, acheteur: 'autre' })).toEqual({ type: 'offrir_pour_une_coupe', lot: 3, prix: 5 });
+    expect(partie.refusDeCoupe(arrivee, { type: 'offrir_pour_une_coupe', lot, prix: 100, scierie: null })).toBeNull();
+    expect(partie.refusDeCoupe(scieur, { type: 'offrir_pour_une_coupe', lot: 999_999, prix: 100, scierie: null })).toBe('coupe_plus_a_vendre');
+    expect(lireCommandeDeCoupe({ type: 'offrir_pour_une_coupe', lot: 3, prix: -5, scierie: null })).toBeNull();
+    expect(lireCommandeDeCoupe({ type: 'offrir_pour_une_coupe', lot: 3, prix: 5, acheteur: 'autre' })).toEqual({ type: 'offrir_pour_une_coupe', lot: 3, prix: 5, scierie: null });
   });
 
   it('en séance, l’offre attend son jour, puis la plus haute l’emporte', () => {
@@ -88,7 +88,7 @@ describe('faire une offre sur une coupe', () => {
     expect(marche(achete).coupes.some((c) => c.lot === lot.lot)).toBe(false);
     const refusee = offrir(scieur, lot.lot, 100);
     expect(noms(refusee)).toContain('offre_de_coupe_refusee');
-    expect(partie.refusDeCoupe(refusee, { type: 'offrir_pour_une_coupe', lot: lot.lot, prix: lot.prixDemandeCentimes! })).toBe('vendeur_a_relancer');
+    expect(partie.refusDeCoupe(refusee, { type: 'offrir_pour_une_coupe', lot: lot.lot, prix: lot.prixDemandeCentimes!, scierie: null })).toBe('vendeur_a_relancer');
   });
 
   it('un peu sous le prix demandé, le vendeur contre-propose, et tient sa parole', () => {
@@ -104,9 +104,9 @@ describe('faire une offre sur une coupe', () => {
     const [un, deux] = marche(scieur).coupes.filter((c) => achetable(c) && enSeance(c));
     const { disponibleCentimes } = marche(scieur);
     const engage = offrir(scieur, un.lot, disponibleCentimes);
-    expect(partie.refusDeCoupe(engage, { type: 'offrir_pour_une_coupe', lot: deux.lot, prix: marche(engage).disponibleCentimes + 1 })).toBe('tresorerie_insuffisante');
+    expect(partie.refusDeCoupe(engage, { type: 'offrir_pour_une_coupe', lot: deux.lot, prix: marche(engage).disponibleCentimes + 1, scierie: null })).toBe('tresorerie_insuffisante');
     // Une nouvelle offre remplace l'ancienne.
-    expect(partie.refusDeCoupe(engage, { type: 'offrir_pour_une_coupe', lot: un.lot, prix: disponibleCentimes - 200_000 })).toBeNull();
+    expect(partie.refusDeCoupe(engage, { type: 'offrir_pour_une_coupe', lot: un.lot, prix: disponibleCentimes - 200_000, scierie: null })).toBeNull();
   });
 });
 

@@ -15,7 +15,7 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDeLAnnee } from '../temps/calendrier';
 import type { EtatDesEmprunts } from './emprunts';
-import { MODULE_DE_LA_SCIERIE, scierieDuJoueur, type EtatDeLaScierieDuJoueur } from './exploitants';
+import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { Monde } from './monde';
 import { categorieDuMateriel, type Materiel } from './materiel-du-joueur';
 import { annoncer, EXTERIEUR, payer, tresorerie, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
@@ -76,12 +76,12 @@ export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     };
   }
 
-  // Ce que la scierie a perdu de sa valeur depuis le début de l'année, ou depuis son achat.
-  function amortissementDeLaScierie({ lire, jourDeJeu }: ContexteDePas): Centimes {
-    const scierie = scierieDuJoueur(lire, monde());
-    if (scierie === null) return 0;
-    const depuis = Math.max(jourDeJeu - JOURS_PAR_AN, lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).possedee!.acheteeLe);
-    return scieries.comptable(scierie, depuis, lire) - scieries.comptable(scierie, jourDeJeu, lire);
+  // Ce que ses scieries ont perdu de leur valeur depuis le début de l'année, ou depuis leur achat.
+  function amortissementDesScieries({ lire, jourDeJeu }: ContexteDePas): Centimes {
+    return lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).possedees.reduce((somme, { scierie: id, acheteeLe }) => {
+      const scierie = monde().scieries.find((s) => s.id === id)!;
+      return somme + scieries.comptable(scierie, Math.max(jourDeJeu - JOURS_PAR_AN, acheteeLe), lire) - scieries.comptable(scierie, jourDeJeu, lire);
+    }, 0);
   }
 
   const amortissementParAn = (actif: Materiel, nombre: number): Centimes =>
@@ -119,7 +119,7 @@ export function creerImpots(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return beneficeImposable({
       recettes: total(RECETTES),
       depenses: -total(DEPENSES) + maintenant.interetsDus - avant.interetsDus,
-      amortissements: avant.materiel - total(ACHATS_DE_MATERIEL) - maintenant.materiel + amortissementDeLaScierie(contexte),
+      amortissements: avant.materiel - total(ACHATS_DE_MATERIEL) - maintenant.materiel + amortissementDesScieries(contexte),
       variationDesStocks: maintenant.stocks - avant.stocks,
     });
   }

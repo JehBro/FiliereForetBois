@@ -82,6 +82,23 @@ Boutique :
 16. Tant que `lien_soutien` est vide, la dernière fenêtre remercie sans la phrase qui annonce le lien. Un prix vide s'affiche « prix pas encore fixé ». **L'adresse et les prix sont à fournir par le fondateur.**
 17. Le joueur ne compte qu'une fois par étape : c'est son navigateur qui s'en souvient, le serveur ne garde que des nombres.
 
+### Remontée R-53 : plusieurs scieries, lectures à confirmer
+Où : D-0329 P5, D-0256, D-0315 P3, D-0289 P2, D-0144.
+
+Constat : D-0329 P5 permet au joueur d'avoir plusieurs scieries et lui fait choisir, à l'achat d'une coupe, celle qui reçoit le bois. Elle ne dit rien des cas ci-dessous.
+
+Ce qui est bloqué : rien. C'est construit avec les lectures suivantes, à confirmer ou à corriger :
+1. **Le bois sans destination** (ses propres forêts, un bois acheté avant d'avoir une scierie, une scierie perdue entre-temps) va à la plus proche de ses scieries.
+2. **Les consignes d'achat, de stock et de stock d'hiver** se règlent scierie par scierie. Vendre ses coupes, trier ses bois et faire tourner ses camions restent réglés une fois pour toutes. Une scierie qu'il vient d'acheter part des consignes par défaut.
+3. **Ses scieries ne se font pas concurrence.** Quand deux d'entre elles veulent le même lot, seule la plus haute des deux offres compte.
+4. **La caisse est commune.** La somme que chacune garde pour ses achats et ses charges s'additionne.
+5. **La saisie** prend les scieries dans l'ordre d'achat, comme les forêts, et s'arrête dès que le retard est couvert.
+6. **La trésorerie de départ d'un scieur** ne se touche qu'une fois, à la première scierie.
+7. **Un contrat d'approvisionnement** reste attaché à sa scierie : il est repris avec elle.
+
+Options vues pour le point 2 : (a) comme aujourd'hui ; (b) tout régler une seule fois, plus simple, mais une petite scierie de chêne et une ligne de résineux achèteraient alors le même bois ; (c) tout régler scierie par scierie, camions compris, ce qui double les écrans.
+Recommandation du développeur : (a), non décidée.
+
 ## Closes
 
 ### Remontée R-49 : le négociant ne peut pas encore être construit

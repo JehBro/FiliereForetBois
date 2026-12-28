@@ -134,7 +134,8 @@ async function afficherLeBassin(): Promise<void> {
   };
   const consignes = {
     lire: () => appeler<ConsignesDuJoueur>('GET', '/api/consignes'),
-    regler: (consigne: Consigne) => essayer(() => appeler('POST', '/api/partie/commandes', { type: 'regler_consigne', consigne })),
+    regler: (consigne: Consigne, scierie: number | null) =>
+      essayer(() => appeler('POST', '/api/partie/commandes', { type: 'regler_consigne', consigne, ...(scierie === null ? {} : { scierie }) })),
   };
   const forets = {
     parcelles: async (unites: number[]) => (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles,

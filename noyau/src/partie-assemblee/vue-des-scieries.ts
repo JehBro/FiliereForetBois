@@ -1,4 +1,4 @@
-// Ce que le joueur voit des scieries du bassin, et de la sienne (V4, U-0099, D-0271).
+// Ce que le joueur voit des scieries du bassin, et des siennes (V4, U-0099, D-0271).
 //
 // D'une scierie qu'il ne possède pas : sa taille, sa ligne et le prix demandé, rien de ses comptes.
 
@@ -7,12 +7,12 @@ import { laBanque } from '../economie/preteurs';
 import { versM3 } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
-import { cleDuBois, lignesDAchat, type LigneDAchat } from './achats-du-scieur';
+import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
-import { enchereDe, MODULE_DE_LA_SCIERIE, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
+import { enchereDe, estPourLaScierie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
@@ -32,7 +32,7 @@ export interface ScierieDuBassin<Date = number> {
   fermee: boolean;
   // Son dirigeant est parti sans repreneur, ou la banque l'a saisie.
   encheres: { motif: EnchereDeScierie['motif']; clotureLe: Date; offreCentimes: Centimes | null } | null;
-  // null : c'est celle du joueur, il en a déjà une, ou elle a fermé. Aux enchères, le prix
+  // null : elle est au joueur, ou elle a fermé. Aux enchères, le prix
   // demandé n'est qu'un repère.
   aVendre: {
     prixDemandeCentimes: Centimes;
@@ -85,7 +85,8 @@ export interface MaScierie<Date = number> {
     bois: { essence: string; volumeM3: number; plusVieuxJours: number; declasseM3: number }[];
   };
   mois: BilanDuMois<Date>[];
-  // `horsDuBassin` : depuis le 1er janvier (D-0321 P2).
+  // `horsDuBassin` : depuis le 1er janvier (D-0321 P2). Le bois à payer est celui de toutes ses
+  // scieries, qui ont la même caisse.
   achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
 }
 
@@ -109,7 +110,8 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
 
   function scieriesDuBassin(etat: EtatPartie): ScierieDuBassin[] {
     const lire = lecteur(etat);
-    const { possedee, negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
+    const siennes = scieriesDuJoueur(lire, monde());
+    const { negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
     const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
     const ouvertes = scieriesOuvertes(lire, monde());
     return monde().scieries.map((s) => {
@@ -126,7 +128,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         seuilDiametreCm: seuil(s),
         fermee,
         encheres: enchere && { motif: enchere.motif, clotureLe: enchere.clotureLe, offreCentimes: enchere.offreDuJoueur?.prix ?? null },
-        aVendre: possedee !== null || fermee ? null : {
+        aVendre: siennes.includes(s) || fermee ? null : {
           prixDemandeCentimes,
           valeurComptableCentimes: valeurs.comptable(s, etat.jourCourant, lire),
           pretMaximumCentimes: enRetard ? 0 : Math.floor(Math.min(prixDemandeCentimes, patrimoine.capaciteDEmprunt(lire, etat.jourCourant, prixDemandeCentimes)) / CENTIMES_PAR_EURO) * CENTIMES_PAR_EURO,
@@ -154,23 +156,26 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     maximumM3: exterieur.maximumParAnM3(versM3(valeurs.consommationJour(scierie, jour, lire))),
   });
 
-  function maScierie(etat: EtatPartie): MaScierie | null {
+  // Dans l'ordre d'achat.
+  const mesScieries = (etat: EtatPartie): MaScierie[] =>
+    lecteur(etat)<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).possedees.map((possedee) => maScierie(etat, monde().scieries.find((s) => s.id === possedee.scierie)!, possedee));
+
+  function maScierie(etat: EtatPartie, scierie: Scierie, possedee: EtatDeLaScierieDuJoueur['possedees'][number]): MaScierie {
     const lire = lecteur(etat);
-    const { possedee, resteAAcheterM3 } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
-    if (possedee === null) return null;
-    const { joueur, essences } = monde();
-    const scierie = monde().scieries.find((s) => s.id === possedee.scierie)!;
+    const { essences } = monde();
+    const estPourElle = estPourLaScierie(lire, monde(), scierie);
     const stocks = lire<EtatDesStocks>('stocks');
-    const auParc = lotsDuParc(stocks, joueur);
+    const auParc = lotsDuParc(stocks, scierie);
     const total = (lots: { volume: number }[]) => versM3(lots.reduce((s, l) => s + l.volume, 0));
-    const enForet = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === joueur).flatMap((b) => b.composants.filter((c) => c.usage === 'sciage'));
-    const auBord = stocks.lots.filter((l) => l.proprietaire === joueur && l.emplacement.type === 'bord_de_route');
-    const { dernierJour, mois } = lire<EtatDesScieries>('scierie').duJoueur;
+    const enForet = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => estPourElle(b.acheteur, b)).flatMap((b) => b.composants.filter((c) => c.usage === 'sciage'));
+    const auBord = stocks.lots.filter((l) => l.emplacement.type === 'bord_de_route' && estPourElle(l.proprietaire, l));
+    const { dernierJour, mois } = lire<EtatDesScieries>('scierie').duJoueur[scierie.rang] ?? { dernierJour: null, mois: [] };
     const auParcM3 = total(auParc);
     const { plans } = lire<EtatDesPlans>('plans');
     const prevuM3 = versM3(plans.find((pl) => pl.scierie === scierie.id && pl.dernierJour >= etat.jourCourant)?.volumeParJour ?? 0);
     const capaciteM3ParJour = versM3(valeurs.capaciteJour(scierie, etat.jourCourant, lire));
-    const lignes = lignesDAchat(lire, joueur, p);
+    const lignes = lignesDAchat(lire, monde(), scierie, p);
+    const reste = resteAAcheter(lire, scierie);
 
     // Assez de bois au parc pour la prochaine journée : c'est la ligne qui limite. Sinon, le bois
     // attend plus haut, au bord des routes ou en forêt, ou n'est pas encore acheté.
@@ -194,7 +199,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       valeurComptableCentimes: valeurs.comptable(scierie, etat.jourCourant, lire),
       ageDeLaLigneAnnees: valeurs.age(scierie, etat.jourCourant, lire),
       saisieVendueLe: enchereDe(lire, scierie.id)?.clotureLe ?? null,
-      flux: { enForetM3: total(enForet), auBordDeLaRouteM3: total(auBord), auParcM3, recuM3: versM3(stocks.recuParLeJoueur), sciage: dernierJour, goulot },
+      flux: { enForetM3: total(enForet), auBordDeLaRouteM3: total(auBord), auParcM3, recuM3: versM3(stocks.recuParLeJoueur[scierie.rang] ?? 0), sciage: dernierJour, goulot },
       reglages: {
         seuilDiametreCm: seuil(scierie),
         capaciteM3ParJour,
@@ -206,9 +211,9 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       },
       parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3) },
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
-      achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: resteAAcheterM3[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
+      achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: reste[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
     };
   }
 
-  return { scieriesDuBassin, maScierie };
+  return { scieriesDuBassin, mesScieries };
 }

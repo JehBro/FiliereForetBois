@@ -20,7 +20,7 @@ import { creerBoisFaconne } from './bois-faconne';
 import type { EtatDesBots } from './bots';
 import type { LireModule } from './commandes-de-foret';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
-import { estSaisie, exploitantDe, scierieDuJoueur, scieriesOuvertes } from './exploitants';
+import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
@@ -193,12 +193,12 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
         .map(({ interet: _, ...c }) => c);
     },
 
-    // Le joueur achète pour sa scierie, ou, s'il n'en a pas, vend son bois coupé à une scierie bot. Le
+    // Le joueur achète pour ses scieries, ou, s'il n'en a pas, vend son bois coupé à une scierie bot. Le
     // prix est l'indice pour tous.
     propositionsAuJoueur(jour: number, lire: LireModule): PropositionDeContrat[] {
       const etat = lire<EtatDesContratsDAppro>(MODULE_DES_CONTRATS);
       const { joueur } = monde();
-      const vendSonBois = scierieDuJoueur(lire, monde()) === null;
+      const vendSonBois = scieriesDuJoueur(lire, monde()).length === 0;
       return scieriesOuvertes(lire, monde()).filter((s) => !estSaisie(lire, s.id)).flatMap((scierie) => {
         const siennes = exploitantDe(lire, monde(), scierie) === joueur;
         if (!siennes && !vendSonBois) return [];
@@ -257,14 +257,14 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     const lots = contexte.lire<EtatDesStocks>('stocks').lots.filter((l) => l.emplacement.type === 'bord_de_route').sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
     return contrats.map((contrat) => {
       let { livreM3 } = contrat;
-      const acheteur = acheteurDe(contrat, contexte);
+      const preneuse = { acheteur: acheteurDe(contrat, contexte), pour: contrat.scierie };
       for (const lot of lots) {
         if (livreM3 >= contrat.volumeTrimestreM3) break;
         if (vendus.has(lot.id) || lot.proprietaire !== contrat.vendeur || lot.essence !== contrat.essence) continue;
         vendus.add(lot.id);
         const m3 = versM3(lot.volume);
         livreM3 += m3;
-        boisFaconne.vendre(lot, acheteur, Math.round(m3 * contrat.prix.prixParQualite[lot.qualite]), contexte);
+        boisFaconne.vendre(lot, preneuse, Math.round(m3 * contrat.prix.prixParQualite[lot.qualite]), contexte);
       }
       return { ...contrat, livreM3 };
     });

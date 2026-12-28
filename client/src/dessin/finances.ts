@@ -85,11 +85,12 @@ function tresorerie(finances: Finances, voir: (unite: number) => void): HTMLElem
   ];
 }
 
-function patrimoine({ patrimoine: biens, scierie }: Finances, voir: (unite: number) => void, acheter: () => void): HTMLElement[] {
+function patrimoine({ patrimoine: biens, scieries }: Finances, voir: (unite: number) => void, acheter: () => void): HTMLElement[] {
   const versLesForets = element('button', { class: 'bouton', type: 'button' }, 'Acheter une forêt');
   versLesForets.addEventListener('click', acheter);
-  const usine = scierie === null ? [] : [table(['Scierie', 'Achetée le', 'Prix d’achat', 'Valeur comptable'], [[nomDeLaScierie(scierie.rang), dateEnClair(scierie.acheteeLe), montantExact(scierie.prixDAchatCentimes), montantExact(scierie.valeurComptableCentimes)]], 2)];
-  if (biens.length === 0) return [...(scierie === null ? [element('p', {}, 'Vous ne possédez encore ni forêt ni usine.')] : usine), versLesForets];
+  const lignesDesUsines = scieries.map((s) => [nomDeLaScierie(s.rang), dateEnClair(s.acheteeLe), montantExact(s.prixDAchatCentimes), montantExact(s.valeurComptableCentimes)]);
+  const usine = scieries.length === 0 ? [] : [table(['Scierie', 'Achetée le', 'Prix d’achat', 'Valeur comptable'], lignesDesUsines, 2)];
+  if (biens.length === 0) return [...(scieries.length === 0 ? [element('p', {}, 'Vous ne possédez encore ni forêt ni usine.')] : usine), versLesForets];
   const lignes = biens.map((f) => [
     lienVersLaParcelle(f.unite, voir), nombreHa(f.surfaceHa), dateEnClair(f.acheteeLe), montantExact(f.prixDAchatCentimes), montantExact(f.valeurComptableCentimes), f.saisie ? `${montantExact(f.valeurDeMarcheCentimes)}, saisie` : montantExact(f.valeurDeMarcheCentimes),
   ]);

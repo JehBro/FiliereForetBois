@@ -8,7 +8,7 @@ import { phraseDeLAbsence, phraseDuTemps, vitesseEnClair, vitessesProposees } fr
 
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 const JOUR = { annee: 2, mois: 3, jourDuMois: 4 };
-const AVANT: AvantDePartir = { vitesses: { connecte: 1, absence: 1, minimumAbsence: 0, maximum: 10 }, bois: [], parcellesAvecDuBoisAuSol: [], joursDeSciage: null };
+const AVANT: AvantDePartir = { vitesses: { connecte: 1, absence: 1, minimumAbsence: 0, maximum: 10 }, bois: [], parcellesAvecDuBoisAuSol: [], scieries: [] };
 const FINANCES = { aVenir: [], disponibleCentimes: 100_000, emprunts: { impayeCentimes: 0, saisieLe: null } } as unknown as Finances;
 const parDefaut = consignesParDefaut({ version: 'essai', valeurs: { stock_hiver_defaut_semaines: 4, mois_debut_stock_hiver: 11 } });
 const joueur = (metiers: ConsignesDuJoueur['metiers']) => ({ consignes: parDefaut, parDefaut, metiers }) as unknown as ConsignesDuJoueur;
@@ -33,7 +33,7 @@ describe('avant de partir (V11)', () => {
         { essence: 'epicea', lieu: 'bord_de_route', volumeM3: 120, declasseM3: 0, surPisteM3: 0, joursAvantPerte: 12, unite: 3 },
         { essence: 'chene', lieu: 'parc', volumeM3: 40, declasseM3: 40, surPisteM3: 0, joursAvantPerte: null, unite: null },
       ],
-      joursDeSciage: 1,
+      scieries: [{ rang: 0, joursDeSciage: 1 }],
     }, FINANCES);
     expect(bord.texte).toContain('dans 12 jours');
     expect(parc.texte).toContain('ont déjà perdu');

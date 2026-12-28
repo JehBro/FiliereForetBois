@@ -62,7 +62,7 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
     expect(phraseDeLaReponse({ ...aVendre, negociation: null })).toBeNull();
     expect(espacesSimples(phraseDeLaReponse({ ...aVendre, negociation })!)).toBe('Votre offre de 300 000 € le 3 avril, année 1 a été refusée.');
     expect(espacesSimples(phraseDeLaReponse({ ...aVendre, negociation: { ...negociation, contrePropositionCentimes: 36_000_000 } })!)).toContain('demande 360 000 €');
-    for (const code of ['scierie_inconnue', 'deja_une_scierie', 'vendeur_a_relancer']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
+    for (const code of ['scierie_inconnue', 'deja_la_votre', 'scierie_a_choisir', 'vendeur_a_relancer']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
   });
 
   it('avant l\'achat, l\'écran prévient du besoin de trésorerie et propose le crédit (D-0314)', () => {

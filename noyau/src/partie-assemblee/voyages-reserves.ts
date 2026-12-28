@@ -15,7 +15,7 @@ import { jourDeLaSemaine } from '../temps/calendrier';
 import type { LireModule } from './commandes-de-foret';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
 import { depotsDuJoueur, enlevementsDeLaConsigne } from './depot-du-joueur';
-import { scierieDuJoueur } from './exploitants';
+import { scierieDestinataire, scieriesDuJoueur } from './exploitants';
 import { coutDuTrajet, profilHebdomadaire, type Monde } from './monde';
 import { annoncer, payer } from './ordres';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
@@ -71,7 +71,8 @@ export function creerReglesDeVoyage(monde: () => Monde, p: Parametres) {
     const sites = depotsDuJoueur(lire).flatMap(({ lieu }) => ('site' in lieu ? [lieu.site] : []));
     const { destination } = enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p));
     if (destination === 'depot' && sites.length > 0) return Math.min(...sites.map((site) => monde().distancesDuSite(site).unitesM[unite]));
-    return scierieDuJoueur(lire, monde())?.distancesM[unite] ?? null;
+    const lot = boisCoupe(lire).find((l) => l.unite === unite);
+    return lot === undefined ? null : scierieDestinataire(scieriesDuJoueur(lire, monde()), lot)?.distancesM[unite] ?? null;
   }
 
   const annulationsRetenues = (lire: LireModule, jour: number): number =>

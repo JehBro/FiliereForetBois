@@ -13,7 +13,7 @@ import { capaciteOuverteM3, creerReglesDuDepot, depotsDuJoueur, distanceVersLaSc
   type DepotDuJoueur, type Enlevements, type SorteDeDepot,
 } from './depot-du-joueur';
 import { creerVerificationDuDepot, parcellePossible, prixDuRenforcement, terrainDuLieu, type RefusDeDepot } from './depots-de-la-partie';
-import { scierieDuJoueur } from './exploitants';
+import { scieriesDuJoueur } from './exploitants';
 import { enKm, type Monde } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { metresARenforcer } from './places-de-depot';
@@ -103,7 +103,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
   });
 
   function vu(depot: DepotDuJoueur, jour: number, lire: LireModule): DepotVu {
-    const scierie = scierieDuJoueur(lire, monde());
+    const distances = scieriesDuJoueur(lire, monde()).map((s) => enKm(distanceVersLaScierieM(depot, s.rang, monde())));
     const unite = parcelleDuDepot(depot);
     return {
       id: depot.id,
@@ -118,7 +118,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
       reventeCentimes: unite === null ? depot.foncier + regles.reventeDeLEquipement(depot, jour) : null,
       refusDeRevente: verification.refusDeRevendre(depot.id, lire),
       reserveM2: Math.max(0, Math.min(verification.reserveM2(depot, lire), Math.floor(regles.capaciteMaxM3 / regles.capaciteM3(1)) - surfaceAmenageeM2(depot))),
-      kmDeMaScierie: scierie === null ? null : enKm(distanceVersLaScierieM(depot, scierie.rang, monde())),
+      kmDeMaScierie: distances.length === 0 ? null : Math.min(...distances),
     };
   }
 
@@ -180,7 +180,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
         return metres === 0 ? [] : [{ unite, metres, prixCentimes: prixDuRenforcement(metres, monde()) }];
       }),
       enlevements: enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p)),
-      aUneScierie: scierieDuJoueur(lire, monde()) !== null,
+      aUneScierie: scieriesDuJoueur(lire, monde()).length > 0,
       voyages: vueDesVoyages(jour, lire),
     };
   };

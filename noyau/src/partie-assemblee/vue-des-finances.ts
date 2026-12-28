@@ -15,6 +15,7 @@ import { rangDuMois, type MouvementDuMois } from './mouvements-du-joueur';
 import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
 import type { EtatDesForets, NomDeNouvelle, Nouvelle, Promesse } from './proprietes';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
+import { creerValeurDesScieries } from './valeur-des-scieries';
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 const MOIS_PAR_AN = 12; // constante : calendrier
@@ -59,13 +60,13 @@ export interface VueDesFinances<Date = number> {
   // Ventes conclues, pas encore payées, à toute échéance (U-0103).
   creancesCentimes: Centimes;
   patrimoine: ForetDuPatrimoine<Date>[];
-  scierie: { rang: number; acheteeLe: Date; prixDAchatCentimes: Centimes; valeurComptableCentimes: Centimes } | null;
+  scieries: { rang: number; acheteeLe: Date; prixDAchatCentimes: Centimes; valeurComptableCentimes: Centimes }[];
   // Machines de ses équipes, à leur valeur comptable.
   materielCentimes: Centimes;
   depotCentimes: Centimes;
   // Pistes changées en routes empierrées.
   desserteCentimes: Centimes;
-  // Bois acheté par sa scierie, au prix payé, et ce qu'elle en doit encore.
+  // Bois acheté par ses scieries, au prix payé, et ce qu'elle en doit encore.
   boisAcheteCentimes: Centimes;
   boisAPayerCentimes: Centimes;
   emprunts: VueDesEmprunts<Date>;
@@ -117,6 +118,7 @@ const premierDuMoisSuivant = (jour: number) => premierJourDuMois(jour) + joursDu
 
 export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
   const biensDuJoueur = creerPatrimoineDuJoueur(monde, p);
+  const valeursDesScieries = creerValeurDesScieries(p);
   const { dureePermise } = creerVerificationDesPrets(monde, p);
 
   const achatsAvecPret = (promesses: Promesse[]) => promesses.filter((v) => v.acheteur === monde().joueur && v.pret !== null);
@@ -182,11 +184,11 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
     });
   }
 
-  function scierie(etat: EtatPartie): VueDesFinances['scierie'] {
-    const { possedee } = etat.modules[MODULE_DE_LA_SCIERIE] as EtatDeLaScierieDuJoueur;
-    if (possedee === null) return null;
-    const { rang } = monde().scieries.find((s) => s.id === possedee.scierie)!;
-    return { rang, acheteeLe: possedee.acheteeLe, prixDAchatCentimes: possedee.prix, valeurComptableCentimes: biensDuJoueur.valeurDeLaScierie(lecteur(etat), etat.jourCourant) };
+  function scieries(etat: EtatPartie): VueDesFinances['scieries'] {
+    return (etat.modules[MODULE_DE_LA_SCIERIE] as EtatDeLaScierieDuJoueur).possedees.map(({ scierie: id, acheteeLe, prix }) => {
+      const scierie = monde().scieries.find((s) => s.id === id)!;
+      return { rang: scierie.rang, acheteeLe, prixDAchatCentimes: prix, valeurComptableCentimes: valeursDesScieries.comptable(scierie, etat.jourCourant, lecteur(etat)) };
+    });
   }
 
   const tauxDUnNouveauPret = (etat: EtatPartie) => (etat.modules.emprunts as EtatDesEmprunts).tauxAnnuel + laBanque(p).ecart_taux;
@@ -232,7 +234,7 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
         aVenir: paiementsAVenir(etat),
         creancesCentimes: biensDuJoueur.creances(lire),
         patrimoine: patrimoine(etat),
-        scierie: scierie(etat),
+        scieries: scieries(etat),
         materielCentimes: biensDuJoueur.valeurDuMateriel(lire, etat.jourCourant),
         depotCentimes: biensDuJoueur.valeurDesDepots(lire, etat.jourCourant),
         desserteCentimes: biensDuJoueur.valeurDesRenforcements(lire, etat.jourCourant),

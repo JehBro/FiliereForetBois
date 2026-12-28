@@ -1,5 +1,6 @@
 // Module « scierie_du_joueur » : acheter une scierie à un bot, avec un prêt gagé sur elle
-// (U-0036, D-0256, D-0257, D-0314), et suivre ce qu'il lui reste à acheter chaque semaine.
+// (U-0036, D-0256, D-0257, D-0314), et suivre ce qu'il lui reste à acheter chaque semaine. Il peut en
+// avoir plusieurs (D-0329 P5).
 //
 // Pas encore construits : la revente (U-0045), le changement de ligne (U-0070), le séchoir, le
 // carnet de commandes et le tronçonnage.
@@ -11,10 +12,10 @@ import { creditDeTresorerieScierie } from '../economie/preteurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { jourDeLaSemaine } from '../temps/calendrier';
-import { cleDuBois, lignesDAchat } from './achats-du-scieur';
+import { cleDuBois, lignesDAchat, resteAAcheter } from './achats-du-scieur';
 import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
-import { enchereDe, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesOuvertes, type EtatDeLaScierieDuJoueur, type NegociationDeScierie } from './exploitants';
+import { enchereDe, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesDuJoueur, scieriesOuvertes, type EtatDeLaScierieDuJoueur, type NegociationDeScierie } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
 import { annoncer, caractere, EXTERIEUR, payer } from './ordres';
@@ -35,7 +36,7 @@ export interface CommandeDeScierie {
 export type OffreAuxEncheres = CommandeDeScierie & { type: 'encherir_pour_une_scierie' };
 type Achat = Omit<CommandeDeScierie, 'type'>;
 
-export type RefusDeScierie = 'scierie_inconnue' | 'scierie_fermee' | 'aux_encheres' | 'pas_aux_encheres' | 'deja_une_scierie' | 'vendeur_a_relancer' | 'tresorerie_insuffisante' | RefusDePret;
+export type RefusDeScierie = 'scierie_inconnue' | 'scierie_fermee' | 'aux_encheres' | 'pas_aux_encheres' | 'deja_la_votre' | 'vendeur_a_relancer' | 'tresorerie_insuffisante' | RefusDePret;
 
 // Celui qui applique la commande.
 export const moduleDeLaCommande = ({ type }: Pick<CommandeDeScierie, 'type'>) => (type === 'encherir_pour_une_scierie' ? MODULE_DU_PARC : MODULE_DE_LA_SCIERIE);
@@ -58,8 +59,8 @@ export function creerVerificationDesScieries(monde: () => Monde, p: Parametres, 
   return function refus({ type, scierie: rang, prix, pret }: CommandeDeScierie, jour: number, lire: LireModule): RefusDeScierie | null {
     const scierie = monde().scieries[rang];
     if (scierie === undefined) return 'scierie_inconnue';
-    const { possedee, negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
-    if (possedee !== null) return 'deja_une_scierie';
+    const { negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
+    if (scieriesDuJoueur(lire, monde()).includes(scierie)) return 'deja_la_votre';
     if (!scieriesOuvertes(lire, monde()).includes(scierie)) return 'scierie_fermee';
     const enchere = enchereDe(lire, scierie.id) !== null;
     if (type === 'encherir_pour_une_scierie' && !enchere) return 'pas_aux_encheres';
@@ -89,7 +90,7 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
   const tresorerieDeDepart = (scierie: Scierie, { jourDeJeu, lire }: ContexteDePas): Centimes =>
     achatsDeBoisMensuels(scierie, jourDeJeu, lire) * lireNombre(p, 'tresorerie_depart_scieur_joueur_mois_achats');
 
-  function acheter({ scierie: rang, prix, pret, credit, scieurDeDepart }: Achat, contexte: ContexteDePas): EtatDeLaScierieDuJoueur {
+  function acheter(etat: EtatDeLaScierieDuJoueur, { scierie: rang, prix, pret, credit, scieurDeDepart }: Achat, contexte: ContexteDePas): EtatDeLaScierieDuJoueur {
     const { joueur, scieries } = monde();
     const scierie = scieries[rang];
     if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret });
@@ -97,9 +98,15 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     const avance = credit ? creditDeLaBanque(scierie, contexte.jourDeJeu, contexte.lire, p) : 0;
     if (avance > 0) contexte.ordonner('emprunts', { type: 'signer', nature: 'credit_de_tresorerie', pret: { montant: avance, dureeAnnees: lireNombre(p, 'duree_credit_tresorerie_mois') / MOIS_PAR_AN } });
     payer(contexte, { de: joueur, vers: scierie.id, montant: prix, motif: { poste: 'achat_de_scierie' } });
-    if (scieurDeDepart) payer(contexte, { de: EXTERIEUR, vers: joueur, montant: tresorerieDeDepart(scierie, contexte), motif: { poste: 'aide_au_depart' } });
+    const aideDue = scieurDeDepart && !etat.aideAuDepartRecue;
+    if (aideDue) payer(contexte, { de: EXTERIEUR, vers: joueur, montant: tresorerieDeDepart(scierie, contexte), motif: { poste: 'aide_au_depart' } });
     annoncer(contexte, { unite: null, scierie: scierie.rang, nom: 'scierie_achetee', montant: prix });
-    return { possedee: { scierie: scierie.id, acheteeLe: contexte.jourDeJeu, prix }, negociations: [], resteAAcheterM3: {} };
+    return {
+      ...etat,
+      possedees: [...etat.possedees, { scierie: scierie.id, acheteeLe: contexte.jourDeJeu, prix }],
+      negociations: etat.negociations.filter((n) => n.scierie !== scierie.id),
+      aideAuDepartRecue: etat.aideAuDepartRecue || aideDue,
+    };
   }
 
   // I-0061 §2, comme pour une forêt : le vendeur accepte, demande plus, ou refuse net.
@@ -108,7 +115,7 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     const scierie = monde().scieries[commande.scierie];
     const { prix: offre } = commande;
     const reponse = repondre('vendeur', valeurs.position(scierie, jour, caractere(scierie.id, graine, p), contexte.lire), offre);
-    if (reponse.action === 'accepte') return acheter(commande, contexte);
+    if (reponse.action === 'accepte') return acheter(etat, commande, contexte);
     const derniere = etat.negociations.find((n) => n.scierie === scierie.id);
     const echanges = (derniere?.echanges ?? 0) + 1;
     const rompt = reponse.action === 'refuse' || echanges > lireNombre(p, 'echanges_max');
@@ -119,17 +126,23 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
 
   // Le lundi, la consigne ajoute la semaine à ce qu'il reste à acheter.
   function ajouterLaSemaine(etat: EtatDeLaScierieDuJoueur, contexte: ContexteDePas): EtatDeLaScierieDuJoueur {
-    if (etat.possedee === null || jourDeLaSemaine(contexte.jourDeJeu, p) !== 0) return etat;
-    const lignes = lignesDAchat(contexte.lire, monde().joueur, p) ?? [];
-    return { ...etat, resteAAcheterM3: Object.fromEntries(lignes.map((l) => [cleDuBois(l), (etat.resteAAcheterM3[cleDuBois(l)] ?? 0) + l.volumeM3ParSemaine])) };
+    if (jourDeLaSemaine(contexte.jourDeJeu, p) !== 0) return etat;
+    const deLaSemaine = (scierie: Scierie) => {
+      const reste = resteAAcheter(contexte.lire, scierie);
+      const lignes = lignesDAchat(contexte.lire, monde(), scierie, p) ?? [];
+      return Object.fromEntries(lignes.map((l) => [cleDuBois(l), (reste[cleDuBois(l)] ?? 0) + l.volumeM3ParSemaine]));
+    };
+    return { ...etat, resteAAcheterM3: Object.fromEntries(scieriesDuJoueur(contexte.lire, monde()).map((s) => [s.id, deLaSemaine(s)])) };
   }
 
   function executer(etat: EtatDeLaScierieDuJoueur, ordre: Ordre, contexte: ContexteDePas): EtatDeLaScierieDuJoueur {
-    if (ordre.type === 'ceder') return { ...etat, possedee: null, resteAAcheterM3: {} };
+    if (ordre.type === 'ceder') return { ...etat, possedees: etat.possedees.filter((s) => s.scierie !== ordre.scierie) };
     // Il a remporté une enchère.
-    if (ordre.type === 'acheter') return acheter(ordre.achat as Achat, contexte);
+    if (ordre.type === 'acheter') return acheter(etat, ordre.achat as Achat, contexte);
     const bois = ordre.bois as Record<string, number>;
-    return { ...etat, resteAAcheterM3: Object.fromEntries(Object.entries(etat.resteAAcheterM3).map(([cle, reste]) => [cle, reste - (bois[cle] ?? 0)])) };
+    const { id } = monde().scieries[ordre.pour as number];
+    const reste = Object.fromEntries(Object.entries(etat.resteAAcheterM3[id] ?? {}).map(([cle, m3]) => [cle, m3 - (bois[cle] ?? 0)]));
+    return { ...etat, resteAAcheterM3: { ...etat.resteAAcheterM3, [id]: reste } };
   }
 
   return {
@@ -137,7 +150,7 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     rythme: 'jour',
     // Avant que les bots décident : les achats de la scierie partent avec les leurs.
     etape: 'bots',
-    etatInitial: (): EtatDeLaScierieDuJoueur => ({ possedee: null, negociations: [], resteAAcheterM3: {} }),
+    etatInitial: (): EtatDeLaScierieDuJoueur => ({ possedees: [], negociations: [], resteAAcheterM3: {}, aideAuDepartRecue: false }),
     agir: (etat, contexte) => ajouterLaSemaine(etat as EtatDeLaScierieDuJoueur, contexte),
     // Le contenu a été lu à la réception (lireCommandeDeScierie).
     appliquerCommande(recu, commande: CommandeDatee, contexte) {

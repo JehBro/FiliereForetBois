@@ -10,7 +10,7 @@ import type { Parametres } from '../parametres';
 import { chargesDUneForet, type Monde } from './monde';
 import { AUCUN_MOUVEMENT, inscrire } from './mouvements-du-joueur';
 import { annoncer, EXTERIEUR, payer, rangDuCompte, type Echeance, type EtatDeLEconomie, type EtatDesContrats, type Virement } from './ordres';
-import { exploitantDe, MODULE_DU_PARC, scierieDuJoueur, scieriesOuvertes, type EtatDuParc } from './exploitants';
+import { exploitantDe, MODULE_DU_PARC, scieriesDuJoueur, scieriesOuvertes, type EtatDuParc } from './exploitants';
 import { camionsDuJoueur } from './flotte-du-joueur';
 import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { creerValeurDesScieries } from './valeur-des-scieries';
@@ -57,8 +57,8 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function chargesDuMois(contexte: ContexteDePas): Record<string, Centimes> {
     const forets = contexte.lire<EtatDesForets>('forets');
     const charges = { ...monde().chargesMensuelles };
-    // Les salariés permanents se paient chaque mois ; l'entretien suit l'âge de la ligne ; un bot rembourse aussi celle qu'il a remplacée. La
-    // scierie du joueur se paie à part, une scierie fermée ne coûte plus rien.
+    // Les salariés permanents se paient chaque mois ; l'entretien suit l'âge de la ligne ; un bot rembourse aussi celle qu'il a remplacée. Les
+    // scieries du joueur se paient à part, une scierie fermée ne coûte plus rien.
     const { lire, jourDeJeu: jour } = contexte;
     const { lignes } = lire<EtatDuParc>(MODULE_DU_PARC);
     const auxBots = scieriesOuvertes(lire, monde()).filter((s) => exploitantDe(lire, monde(), s) === s.id);
@@ -74,10 +74,9 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   // Une équipe coûte autant quand elle n'a pas de chantier.
   function chargesDuJoueur({ lire, jourDeJeu: jour }: ContexteDePas): Virement[] {
-    const scierie = scierieDuJoueur(lire, monde());
     const charge = (poste: 'entretien' | 'salaires', montant: Centimes): Virement => ({ de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste } });
     return [
-      ...(scierie === null ? [] : [charge('entretien', scieries.entretienDuMois(scierie, jour, lire)), charge('salaires', scierie.salairesMensuels)]),
+      ...scieriesDuJoueur(lire, monde()).flatMap((s) => [charge('entretien', scieries.entretienDuMois(s, jour, lire)), charge('salaires', s.salairesMensuels)]),
       ...equipesDuJoueur(lire).flatMap((e) => [charge('entretien', materiel.entretienDuMois(e, jour)), charge('salaires', materiel.salairesDuMois(e, jour))]),
       ...camionsDuJoueur(lire).map((c) => charge('entretien', materiel.entretienDuBien(c, jour))),
     ].filter(({ montant }) => montant !== 0);

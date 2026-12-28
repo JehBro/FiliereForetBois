@@ -103,7 +103,7 @@ describe('acheter une petite scierie (D-0256)', () => {
     expect(partie.refusDeScierie(refusee, demande)).toBe('vendeur_a_relancer');
     const discutee = demander(arrivee, 'scierie_du_joueur', { ...demande, prix: Math.round(demande.prix * 0.94), pret: null });
     expect(noms(discutee)[0]).toBe('contre_proposition');
-    expect(suivi(discutee).possedee).toBeNull();
+    expect(suivi(discutee).possedees).toEqual([]);
     expect(caisse(discutee)).toBe(caisse(arrivee));
   });
 
@@ -115,16 +115,16 @@ describe('acheter une petite scierie (D-0256)', () => {
     expect(mouvements).toEqual(expect.arrayContaining([
       { poste: 'achat_de_scierie', montantCentimes: -prix },
       { poste: 'pret_recu', montantCentimes: pret!.montant },
-      { poste: 'entretien', montantCentimes: -partie.maScierie(sansAide)!.reglages.entretienMensuelCentimes },
-      { poste: 'salaires', montantCentimes: -partie.maScierie(sansAide)!.reglages.salairesMensuelsCentimes },
+      { poste: 'entretien', montantCentimes: -partie.mesScieries(sansAide)[0].reglages.entretienMensuelCentimes },
+      { poste: 'salaires', montantCentimes: -partie.mesScieries(sansAide)[0].reglages.salairesMensuelsCentimes },
     ]));
     expect(mouvements.map((m) => m.poste)).not.toContain('aide_au_depart');
     expect(caisse(sansAide)).toBe(CREDIT_INITIAL + mouvements.reduce((s, m) => s + m.montantCentimes, 0));
     const { ventes } = arrivee.modules.marche as EtatDuMarche;
     const achats = ventes.filter((v) => v.acheteur === `scierie-${scierie + 1}`).reduce((s, v) => s + v.prix, 0);
     expect(mouvement(scieur, 'aide_au_depart')).toBeCloseTo(achats / 6, -1);
-    expect(partie.refusDeScierie(scieur, offre(arrivee))).toBe('deja_une_scierie');
-    expect(partie.maScierie(scieur)).toMatchObject({ rang: scierie });
+    expect(partie.refusDeScierie(scieur, offre(arrivee))).toBe('deja_la_votre');
+    expect(partie.mesScieries(scieur)[0]).toMatchObject({ rang: scierie });
     // Le vendeur est parti avec son bois : tout ce que le joueur a, il l'a acheté depuis.
     const auJoueur = (scieur.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur');
     expect(auJoueur.every((l) => l.jourAbattage >= ARRIVEE)).toBe(true);
@@ -133,7 +133,7 @@ describe('acheter une petite scierie (D-0256)', () => {
 
 describe('la faire tourner (D-0271)', () => {
   it('sans rien régler, elle achète, scie et vend ; le vendeur est parti avec son bois', () => {
-    const { mois, flux } = partie.maScierie(unAnPlusTard)!;
+    const { mois, flux } = partie.mesScieries(unAnPlusTard)[0];
     expect((unAnPlusTard.modules.stocks as EtatDesStocks).sorti).toBeGreaterThan(0);
     expect((unAnPlusTard.modules.marche as EtatDuMarche).ventes.some((v) => v.acheteur === 'joueur')).toBe(true);
     const scie = mois.reduce((s, m) => s + m.scieM3, 0);
@@ -143,7 +143,7 @@ describe('la faire tourner (D-0271)', () => {
   });
 
   it('le coût de revient additionne bois, sciage, salaires et entretien, connexes déduits', () => {
-    const plein = partie.maScierie(unAnPlusTard)!.mois.find((m) => m.sciagesM3 > 50)!;
+    const plein = partie.mesScieries(unAnPlusTard)[0].mois.find((m) => m.sciagesM3 > 50)!;
     const { bois, transformation, salaires, entretien, connexes, total } = plein.coutM3Centimes!;
     expect(Math.min(bois, transformation, salaires, entretien, connexes)).toBeGreaterThan(0);
     expect(total).toBe(bois + transformation + salaires + entretien - connexes);
@@ -168,11 +168,15 @@ describe('la faire tourner (D-0271)', () => {
   it('même avec peu d\'argent, elle n\'achète pas plus de bois qu\'elle ne peut en payer', () => {
     const { prix, pret } = offre(arrivee, false);
     let etat = acheter(enCaisse(arrivee, prix - pret!.montant + 10_000_000), false);
-    for (let mois = 0; mois < 6; mois++) {
-      etat = attendre(etat, 30);
+    const achats = () => (etat.modules.marche as EtatDuMarche).ventes.filter((v) => v.acheteur === 'joueur').length;
+    for (let jour = 0; jour < 180; jour++) {
+      const avant = achats();
+      etat = attendre(etat, 1);
+      if (achats() === avant) continue;
       const { tresorerieCentimes, creancesCentimes, boisAPayerCentimes } = partie.finances(etat);
       expect(boisAPayerCentimes).toBeLessThanOrEqual(tresorerieCentimes + creancesCentimes);
     }
+    expect(achats()).toBeGreaterThan(0);
   });
 
   it('la consigne C2 n\'achète que le bois demandé, et bien moins si le prix fixé est dérisoire', () => {
@@ -192,14 +196,14 @@ describe('la faire tourner (D-0271)', () => {
   it('en défaut de paiement, la banque prend la scierie, l\'enchère dure quatre semaines, puis elle se rembourse (D-0315)', () => {
     let etat = attendre(enCaisse(scieur, -50_000_000), 32);
     while (!noms(etat).includes('scierie_saisie')) etat = attendre(etat, 1);
-    expect(suivi(etat).possedee).not.toBeNull();
-    expect(partie.maScierie(etat)!.saisieVendueLe).toBe(etat.jourCourant - 1 + 28);
+    expect(suivi(etat).possedees).toHaveLength(1);
+    expect(partie.mesScieries(etat)[0].saisieVendueLe).toBe(etat.jourCourant - 1 + 28);
     const achats = (e: EtatPartie) => (e.modules.marche as EtatDuMarche).ventes.filter((v) => v.acheteur === 'joueur').length;
     const vendue = attendre(etat, 28);
     expect(achats(vendue)).toBe(achats(etat));
-    expect(suivi(vendue).possedee).toBeNull();
+    expect(suivi(vendue).possedees).toEqual([]);
     expect(noms(vendue)).toContain('scierie_saisie_vendue');
-    expect(partie.maScierie(vendue)).toBeNull();
+    expect(partie.mesScieries(vendue)).toEqual([]);
     aucunBoisPerdu(vendue);
     // Son ancien exploitant la fait tourner de nouveau.
     expect(partie.scieriesDuBassin(attendre(vendue, 200))[JEUNE].fermee).toBe(false);
@@ -251,8 +255,8 @@ describe('les scieries qui changent de main ou ferment (D-0316 P3)', () => {
     expect(partie.scieriesDuBassin(encheri)[VIEILLE].encheres!.offreCentimes).toBe(20_000);
     expect(caisse(encheri)).toBe(CREDIT_INITIAL);
     const gagnee = attendre(encheri, 27);
-    expect(suivi(gagnee).possedee).toMatchObject({ scierie: `scierie-${VIEILLE + 1}`, prix: 20_000 });
-    expect(partie.maScierie(gagnee)!.flux.auParcM3).toBeGreaterThan(0);
+    expect(suivi(gagnee).possedees[0]).toMatchObject({ scierie: `scierie-${VIEILLE + 1}`, prix: 20_000 });
+    expect(partie.mesScieries(gagnee)[0].flux.auParcM3).toBeGreaterThan(0);
     rienNeSePerd(gagnee);
   });
 
@@ -414,8 +418,11 @@ describe('le filet de relance (U-0041, D-0246 P8, D-0313 P7)', () => {
 describe('avant de partir (V11, U-0095)', () => {
   it('les bois du joueur qui attendent se disent par essence et par lieu, le plus pressé d\'abord', () => {
     expect(partie.boisExposes(arrivee)).toEqual([]);
-    const bois = partie.boisExposes(scieur);
-    const lots = (scieur.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur');
+    // Un parc jeune tient en quelques jours : on attend ses premiers achats.
+    let livree = scieur;
+    while (partie.boisExposes(livree).length === 0 && livree.jourCourant < ARRIVEE + 120) livree = attendre(livree, 5);
+    const bois = partie.boisExposes(livree);
+    const lots = (livree.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur');
     const volume = lots.reduce((s, l) => s + l.volume, 0);
     expect(bois.length).toBeGreaterThan(0);
     expect(bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(versM3(volume), 3);

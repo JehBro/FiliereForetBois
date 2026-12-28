@@ -3,7 +3,7 @@
 
 import type { CoupeEnVente, LotJuge, VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import { dateEnClair, type DateDeJeu } from './bassin';
-import { nomDeLaParcelle } from './evenements';
+import { nomDeLaParcelle, nomDeLaScierie } from './evenements';
 import { montantEstime, nomDeLEssence, type Ligne } from './fiche-de-parcelle';
 import { indicationDeClasseDeQualite } from './charte';
 import { ecartEnPourCent, montantExact } from './montants';
@@ -63,7 +63,7 @@ export type TriDeCoupes = 'essence' | 'volume' | 'distance' | 'date';
 export interface FiltreDeCoupes {
   canal: Canal | null;
   essence: string | null;
-  // Seulement celles que la scierie du joueur peut acheter.
+  // Seulement celles qu'une scierie du joueur peut scier.
   pourMaScierie: boolean;
   mesOffres: boolean;
 }
@@ -85,7 +85,7 @@ export function filtrerLesCoupes(coupes: Coupe[], { canal, essence, pourMaScieri
   const cles: Record<TriDeCoupes, (c: Coupe) => number | string> = {
     essence: (c) => nomDeLEssence(c.essencePrincipale),
     volume: (c) => -c.volumeM3,
-    distance: (c) => c.distanceKm ?? 0,
+    distance: (c) => distanceDeMaScierie(c) ?? 0,
     // De gré à gré, une coupe s'achète aujourd'hui.
     date: (c) => (c.seanceLe === null ? 0 : rangDeLaDate(c.seanceLe)),
   };
@@ -96,14 +96,21 @@ export function filtrerLesCoupes(coupes: Coupe[], { canal, essence, pourMaScieri
     .sort((a, b) => (cle(a) < cle(b) ? -1 : cle(a) > cle(b) ? 1 : a.lot - b.lot));
 }
 
+// La plus proche de celles qui peuvent scier ce bois, ou de toutes si aucune ne le peut.
+export function distanceDeMaScierie({ versMesScieries }: Coupe): number | null {
+  return (versMesScieries.find((s) => s.empechement === null) ?? versMesScieries[0])?.distanceKm ?? null;
+}
+
 export function suiviDeLaCoupe({ offreCentimes, negociation }: Coupe): string {
   if (offreCentimes !== null) return `Offre de ${montantExact(offreCentimes)}`;
   if (negociation === null) return '';
   return negociation.contrePropositionCentimes === null ? 'Refusée' : `On vous demande ${montantExact(negociation.contrePropositionCentimes)}`;
 }
 
-export const ligneDeLaCoupe = (c: Coupe): string[] =>
-  [nomDeLEssence(c.essencePrincipale), canalDe(c), suiviDeLaCoupe(c), metresCubes(c.volumeM3), montantEstime(c.valeurAuCoursCentimes), ...(c.distanceKm === null ? [] : [`${Math.round(c.distanceKm)} km`])];
+export function ligneDeLaCoupe(c: Coupe): string[] {
+  const distanceKm = distanceDeMaScierie(c);
+  return [nomDeLEssence(c.essencePrincipale), canalDe(c), suiviDeLaCoupe(c), metresCubes(c.volumeM3), montantEstime(c.valeurAuCoursCentimes), ...(distanceKm === null ? [] : [`${Math.round(distanceKm)} km`])];
+}
 
 export function detailDeLaCoupe(c: Coupe): Ligne[] {
   return [
@@ -114,7 +121,8 @@ export function detailDeLaCoupe(c: Coupe): Ligne[] {
     ['Valeur au cours du jour', montantEstime(c.valeurAuCoursCentimes)],
     ...(c.prixDemandeCentimes === null ? [] : [['Prix demandé', `${montantExact(c.prixDemandeCentimes)}, soit ${parM3(c.prixDemandeCentimes, c.volumeM3)} par m³`]] as Ligne[]),
     ['Coupe et débardage', `environ ${montantExact(c.exploitationM3Centimes * c.volumeM3)}, soit ${montantExact(c.exploitationM3Centimes)} par m³`],
-    ...(c.transportM3Centimes === null || c.distanceKm === null ? [] : [['Transport', `environ ${montantExact(c.transportM3Centimes)} par m³, ${Math.round(c.distanceKm)} km jusqu’à votre scierie`]] as Ligne[]),
+    ...c.versMesScieries.map(({ scierie, distanceKm, transportM3Centimes }): Ligne =>
+      ['Transport', `environ ${montantExact(transportM3Centimes)} par m³, ${Math.round(distanceKm)} km jusqu’à ${c.versMesScieries.length === 1 ? 'votre scierie' : `la ${nomDeLaScierie(scierie).toLowerCase()}`}`]),
   ];
 }
 
@@ -135,7 +143,7 @@ export function reponseDuVendeur({ negociation, offreCentimes }: Coupe): string 
   return `${debut} a été refusée.${relancePossibleLe === null ? '' : ` Vous pourrez en refaire une le ${dateEnClair(relancePossibleLe)}.`}`;
 }
 
-export const CE_QUI_SE_PAIE_PLUS_TARD = 'Le prix se paie en plusieurs fois, la coupe et le transport en plus. Le bois va à votre scierie. Si vous n’en avez pas, il attend au bord de la route, et vous le vendez dans l’onglet « Mon bois coupé ».';
+export const CE_QUI_SE_PAIE_PLUS_TARD = 'Le prix se paie en plusieurs fois, la coupe et le transport en plus. Le bois va à la scierie que vous choisissez parmi les vôtres. Si vous n’en avez pas, il attend au bord de la route, et vous le vendez dans l’onglet « Mon bois coupé ».';
 
 // ---------------------------------------------------------------- le bois coupé du joueur sans scierie
 

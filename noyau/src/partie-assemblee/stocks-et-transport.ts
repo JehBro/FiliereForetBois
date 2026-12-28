@@ -11,13 +11,14 @@ import { parametresDeDegradation } from '../supply/degradation';
 import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDegradation } from '../supply/stocks';
 import { camionsDuJour, choisirLesEnlevements, enlevementParGrumierPossible, voyagesParJour } from '../supply/transport';
 import { enPeriodeHumide } from './arrets-de-chantier';
+import type { LireModule } from './commandes-de-foret';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
 import {
   capaciteOuverteM3, creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, enlevementsDeLaConsigne, estAuDepot, MODULE_DU_DEPOT, parcelleDuDepot, volumeAuDepot, type DepotDuJoueur, type EtatDesDepots,
 } from './depot-du-joueur';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { exploitantDe, scierieDuJoueur, scieriesOuvertes } from './exploitants';
+import { estPourLaScierie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerJourneeDeLaFlotte, MODULE_DE_LA_FLOTTE, type Course } from './flotte-du-joueur';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { EXTERIEUR, payer, tirage } from './ordres';
@@ -36,6 +37,8 @@ export interface LotDeBois extends LotEnStock {
   auDepotDepuis?: number;
   // Acheté hors du bassin (D-0321 P2) ; son unité ne dit alors rien.
   venuDehors?: true;
+  // Rang de la scierie du joueur à laquelle il le destine (D-0329 P5).
+  pour?: number;
 }
 
 export interface EtatDesStocks {
@@ -48,8 +51,8 @@ export interface EtatDesStocks {
   sorti: Volume;
   // Bois rond venu d'ailleurs depuis le début de la partie.
   entre: Volume;
-  // Livré aujourd'hui à la scierie du joueur.
-  recuParLeJoueur: Volume;
+  // Livré aujourd'hui aux scieries du joueur, par rang.
+  recuParLeJoueur: Record<number, Volume>;
 }
 
 export interface Arrivage {
@@ -62,15 +65,16 @@ export interface Arrivage {
   // Arbre mort avant la coupe : son bois se dégrade depuis ce jour.
   mortLe?: number;
   attaque?: true;
+  pour?: number;
 }
 
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
   | { type: 'livrer_de_l_exterieur'; scierie: number; arrivages: Omit<Arrivage, 'unite'>[] }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
-  | { type: 'ceder_le_parc'; de: string; vers: string }
+  | { type: 'ceder_le_parc'; scierie: number; vers: string }
   // Un joueur exploitant vend son bois au bord de la route (D-0326 P4).
-  | { type: 'vendre'; lot: number; vers: string; coutM3: Centimes }
+  | { type: 'vendre'; lot: number; vers: string; pour: number; coutM3: Centimes }
   | { type: 'retirer'; lots: number[] }
   // Une parcelle vendue garde sa place de dépôt, la banque garde le bois d'un dépôt saisi.
   | { type: 'vider_les_depots'; depots: number[]; saisis: boolean }
@@ -80,10 +84,18 @@ export type OrdreDesStocks =
 const HORS_DU_BASSIN = -1; // constante : rang d'une unité qui n'existe pas
 const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
 
-export function lotsDuParc(etat: EtatDesStocks, exploitant: string): LotDeBois[] {
+export const estAuParc = ({ emplacement }: LotDeBois, { rang }: Scierie): boolean => emplacement.type === 'stock_entree' && emplacement.scierie === rang;
+
+export function lotsDuParc(etat: EtatDesStocks, scierie: Scierie): LotDeBois[] {
   return etat.lots
-    .filter((l) => l.proprietaire === exploitant && l.emplacement.type === 'stock_entree')
+    .filter((l) => estAuParc(l, scierie))
     .sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
+}
+
+// Son bois : au parc, à un dépôt et au bord des routes.
+export function lotsDeLaScierie(lire: LireModule, monde: Monde, scierie: Scierie): LotDeBois[] {
+  const estPourElle = estPourLaScierie(lire, monde, scierie);
+  return lire<EtatDesStocks>('stocks').lots.filter((l) => (l.emplacement.type === 'stock_entree' ? estAuParc(l, scierie) : estPourElle(l.proprietaire, l)));
 }
 
 export function degradationDuMonde(monde: Monde, p: Parametres): ParametresDegradation {
@@ -103,6 +115,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       attaque: arrivage.attaque === true,
       sec: false,
       ...(coutM3 === undefined ? {} : { coutM3 }),
+      ...(arrivage.pour === undefined ? {} : { pour: arrivage.pour }),
     };
   }
 
@@ -147,7 +160,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         lots.push(tientAuParc ? { ...lot, emplacement: { type: 'stock_entree', scierie: scierie.rang } } : poser(lot));
       }
     }
-    return { prochainLot: lots.length + 1, lots, stockInitial: lots.reduce((s, l) => s + l.volume, 0), perdu: 0, sorti: 0, entre: 0, recuParLeJoueur: 0 };
+    return { prochainLot: lots.length + 1, lots, stockInitial: lots.reduce((s, l) => s + l.volume, 0), perdu: 0, sorti: 0, entre: 0, recuParLeJoueur: {} };
   }
 
   function degrader(etat: EtatDesStocks, contexte: ContexteDePas): EtatDesStocks {
@@ -197,13 +210,13 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // Les plus anciens d'abord. Entre ses propres lots, le joueur choisit l'ordre (C4).
   function ordreDesEnlevements({ lots }: EtatDesStocks, { lire }: ContexteDePas): number[] {
     const { joueur } = monde();
-    const scierie = scierieDuJoueur(lire, monde());
+    const siennes = scieriesDuJoueur(lire, monde());
     const attente = lots.filter((l) => l.emplacement.type !== 'stock_entree').map((l) => ({ id: l.id, jourAbattage: l.jourAbattage, distanceKm: 0 }));
     const rangs = choisirLesEnlevements(attente, 'plus_anciens', attente.length);
     const siens = new Map(lots.filter((l) => l.proprietaire === joueur).map((l) => [l.id, l]));
     const { active, parametres } = consignesDuJoueur(lire<EtatDesConsignes>('consignes'), joueur, p).find((c) => c.code === 'C4')!;
-    if (siens.size === 0 || !active || parametres.priorite !== 'plus_proches' || scierie === null) return rangs;
-    const distanceKm = (l: LotDeBois) => (estAuDepot(l) ? 0 : enKm(scierie.distancesM[l.unite]));
+    if (siens.size === 0 || !active || parametres.priorite !== 'plus_proches' || siennes.length === 0) return rangs;
+    const distanceKm = (l: LotDeBois) => (estAuDepot(l) ? 0 : enKm(scierieDestinataire(siennes, l)!.distancesM[l.unite]));
     const choisis = choisirLesEnlevements(attente.filter((l) => siens.has(l.id)).map((l) => ({ ...l, distanceKm: distanceKm(siens.get(l.id)!) })), 'plus_proches', siens.size);
     return rangs.map((id) => (siens.has(id) ? choisis.shift()! : id));
   }
@@ -213,19 +226,22 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // Un lot part avec les camions du joueur ou avec ceux du transporteur du bassin. Le tarif est le même :
   // un client va chez qui a la plus grande part de camions libres. Le joueur se sert d'abord des siens.
   function livrer(tous: EtatDesStocks, contexte: ContexteDePas): EtatDesStocks {
-    const scieries = new Map(scieriesOuvertes(contexte.lire, monde()).map((s) => [exploitantDe(contexte.lire, monde(), s), s]));
+    const ouvertes = scieriesOuvertes(contexte.lire, monde());
+    const scieries = new Map(ouvertes.map((s) => [exploitantDe(contexte.lire, monde(), s), s]));
     const etat = sortirLeBoisSansScierie(tous, new Set(scieries.keys()));
     const { joueur } = monde();
+    const siennes = scieriesDuJoueur(contexte.lire, monde());
+    const quiLAttend = (lot: LotDeBois) => (lot.proprietaire === joueur ? scierieDestinataire(siennes, lot) : scieries.get(lot.proprietaire) ?? null);
     const flotteDuJoueur = (flotte ??= creerJourneeDeLaFlotte(monde, p))(contexte.lire, contexte.jourDeJeu);
     const camionsLeMatin = camionsDuJour(jourDeLaSemaine(contexte.jourDeJeu, p), { camionsParJour: monde().camionsParJour, profilHebdomadaire: profilHebdomadaire(p) });
     let camions = camionsLeMatin;
-    const place = new Map([...scieries].map(([exploitant, s]) => [exploitant, s.capaciteParc - lotsDuParc(etat, exploitant).reduce((v, l) => v + l.volume, 0)]));
+    const place = new Map(ouvertes.map((s) => [s, s.capaciteParc - lotsDuParc(etat, s).reduce((v, l) => v + l.volume, 0)]));
     const parId = new Map(etat.lots.map((l) => [l.id, l]));
     const depots = lesDepots(etat, contexte);
     const manutention: Centimes[] = [];
     const humide = enPeriodeHumide(contexte.lire, monde(), contexte.jourDeJeu);
     const factures = new Map<string, Centimes>();
-    let recuParLeJoueur = 0;
+    const recuParLeJoueur: Record<number, Volume> = {};
     const reservations = reservationsDuJour(contexte.lire, contexte.jourDeJeu).map((r) => ({ ...r, vides: r.voyages }));
     const partis = new Set<number>();
     const ordre = ordreDesEnlevements(etat, contexte);
@@ -237,8 +253,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const { proprietaire } = lot;
       const origine = depots.parId.get(depotDuLot(lot)!) ?? null;
       const arrivee = origine === null && proprietaire === joueur ? depots.lePlusProche(lot) : null;
-      const scierie = scieries.get(proprietaire);
-      if (arrivee === null && scierie === undefined) continue;
+      const scierie = quiLAttend(lot);
+      if (arrivee === null && scierie === null) continue;
       // D-0330 P1 : une piste ne porte pas un grumier quand le sol est mouillé.
       if (!enlevementParGrumierPossible(origine !== null ? 'depot' : lot.surPiste === true ? 'piste' : 'route_empierree', humide)) continue;
       const distanceM = arrivee !== null ? arrivee.distanceM : origine !== null ? distanceVersLaScierieM(origine.depot, scierie!.rang, monde()) : scierie!.distancesM[lot.unite];
@@ -248,7 +264,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const tarifDuVoyage = coutDuTrajet(monde(), distanceM);
       const joursDeCamion = voyages / toursParJour;
       // Un lot voyage entier (A-0003) : il attend s'il manque de la place ou des camions.
-      if (arrivee === null && lot.volume > place.get(proprietaire)!) continue;
+      if (arrivee === null && lot.volume > place.get(scierie!)!) continue;
       const aTransporter = { client: proprietaire, voyages, toursParJour, tarifDuVoyage };
       const parLeService = reservation !== null || (joursDeCamion <= camions && !(proprietaire === joueur && flotteDuJoueur.attendSesCamions(aTransporter)));
       const chezLeJoueur = reservation === null && (proprietaire === joueur || !parLeService || flotteDuJoueur.partLibre() > camions / camionsLeMatin);
@@ -258,7 +274,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       if (reservation !== null) reservation.vides -= voyages;
       if (courses === null) camions -= joursDeCamion;
       if (arrivee !== null) arrivee.vers.place -= lot.volume;
-      else place.set(proprietaire, place.get(proprietaire)! - lot.volume);
+      else place.set(scierie!, place.get(scierie!)! - lot.volume);
       const aSesFrais = courses !== null && proprietaire === joueur;
       const montant = aSesFrais ? courses.reduce((s, c) => s + c.cout, 0) : voyages * tarifDuVoyage;
       // D-0330 P4 : la grue, à l'entrée comme à la sortie. Qui achète au dépôt laisse la sortie au vendeur.
@@ -268,7 +284,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const { auDepotDepuis: _, surPiste: __, ...nu } = lot;
       if (arrivee !== null) parId.set(id, { ...nu, ...cout, emplacement: { type: 'depot', depot: arrivee.depot.id }, auDepotDepuis: contexte.jourDeJeu });
       else {
-        if (proprietaire === joueur) recuParLeJoueur += lot.volume;
+        if (proprietaire === joueur) recuParLeJoueur[scierie!.rang] = (recuParLeJoueur[scierie!.rang] ?? 0) + lot.volume;
         // Sorti de l'eau, le bois recommence à vieillir (D-0206).
         const reparti = origine !== null && origine.arrose ? { jourAbattage: contexte.jourDeJeu } : {};
         parId.set(id, { ...nu, ...cout, ...reparti, emplacement: { type: 'stock_entree', scierie: scierie!.rang } });
@@ -342,9 +358,9 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       return { ...etat, prochainLot: etat.prochainLot + lots.length, lots: [...etat.lots, ...lots], entre: etat.entre + lots.reduce((s, l) => s + l.volume, 0) };
     }
     if (ordre.type === 'ceder_le_parc') {
-      return { ...etat, lots: etat.lots.map((l) => (l.proprietaire === ordre.de && l.emplacement.type === 'stock_entree' ? { ...l, proprietaire: ordre.vers } : l)) };
+      return { ...etat, lots: etat.lots.map((l) => (l.emplacement.type === 'stock_entree' && l.emplacement.scierie === ordre.scierie ? { ...l, proprietaire: ordre.vers } : l)) };
     }
-    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, proprietaire: ordre.vers, coutM3: ordre.coutM3 } : l)) };
+    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, proprietaire: ordre.vers, pour: ordre.pour, coutM3: ordre.coutM3 } : l)) };
     if (ordre.type === 'retirer') return { ...etat, lots: etat.lots.filter((l) => !ordre.lots.includes(l.id)) };
     if (ordre.type === 'vider_les_depots') return viderLesDepots(etat, ordre.depots, ordre.saisis, contexte);
     if (ordre.type === 'voler') {

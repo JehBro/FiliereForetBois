@@ -68,6 +68,18 @@ export interface Vente {
   acheteur: string;
   prix: Centimes;
   aScierM3: number;
+  // Rang de la scierie à laquelle l'acheteur destine ce bois.
+  pour?: number;
+}
+
+// L'offre d'une scierie dit pour laquelle elle est : le joueur peut en avoir plusieurs (D-0329 P5).
+export type OffreEnSeance = OffreSousPli & { pour?: number };
+
+// Qui achète, à quel prix, et pour quelle scierie.
+interface Achat {
+  acheteur: string;
+  prix: Centimes;
+  pour?: number;
 }
 
 // D-0144 (I-0043 P9) : ce que chacun peut lire après une séance.
@@ -89,7 +101,7 @@ export interface EtatDuMarche {
   lots: LotSurPied[];
   // Unités dont le lot n'a trouvé personne, en attente d'une nouvelle présentation.
   retires: UniteRetiree[];
-  offres: OffreSousPli[];
+  offres: OffreEnSeance[];
   indices: Record<string, Centimes>;
   cotations: Cotation[];
   ventes: Vente[];
@@ -102,8 +114,8 @@ export type OrdreDuMarche =
   | { type: 'retirer'; lot: number }
   // Une tempête, des scolytes ou un feu ont changé ce qu'il y a à vendre sur ces unités.
   | { type: 'retirer_apres_un_sinistre'; unites: number[] }
-  | { type: 'offrir'; offre: OffreSousPli }
-  | { type: 'conclure'; lot: number; acheteur: string; prix: Centimes };
+  | { type: 'offrir'; offre: OffreEnSeance }
+  | { type: 'conclure'; lot: number } & Achat;
 
 // Les acheteurs ont un rang pour les séances : les scieries, les industriels, puis le joueur.
 export function acheteurs(monde: Monde): string[] {
@@ -131,6 +143,13 @@ export function lotsDeLaSeance(marche: EtatDuMarche, jour: number, monde: Monde)
 export function prixDemande(estimation: Centimes, seancesSansAcheteur: number, p: Parametres): Centimes {
   const limite = limiteProprietaire(estimation, lireNombre(p, 'remise_max_proprietaire'), 1);
   return prixDemandeApresInvendus(estimation, seancesSansAcheteur, limite, lireNombre(p, 'baisse_prix_coupe_invendue'));
+}
+
+// Deux scieries du même joueur ne montent pas l'une contre l'autre : seule la meilleure offre reste.
+function ajouterLOffre(offres: OffreEnSeance[], offre: OffreEnSeance): OffreEnSeance[] {
+  const deja = offres.find((o) => o.lot === offre.lot && o.acheteur === offre.acheteur);
+  if (deja !== undefined && deja.montantCentimes >= offre.montantCentimes) return offres;
+  return [...offres.filter((o) => o !== deja), offre];
 }
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -166,26 +185,31 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // Le bois est prélevé en forêt et le chantier s'ouvre dès la vente conclue. L'offre
   // porte sur le lot entier : le prix ne change pas si le volume vrai diffère de l'annonce.
-  function conclure(etat: EtatDuMarche, id: number, acheteur: string, prix: Centimes, contexte: ContexteDePas): EtatDuMarche {
+  function conclure(etat: EtatDuMarche, id: number, achat: Achat, contexte: ContexteDePas): EtatDuMarche {
+    const { acheteur, prix } = achat;
     const lot = etat.lots.find((l) => l.id === id);
     if (lot === undefined) throw new RangeError(`lot ${id} absent du marché`);
-    if (lot.revente !== undefined) return cederLaCoupe(etat, lot, lot.revente, acheteur, prix, contexte);
+    if (lot.revente !== undefined) return cederLaCoupe(etat, lot, lot.revente, achat, contexte);
     const bois = sortirDeForet(etat, lot, contexte);
     // Trop vieux, les derniers chablis ont rejoint le bois mort depuis la mise en vente.
     if (lot.chablis && bois.length === 0) return { ...etat, lots: etat.lots.filter((l) => l.id !== id) };
     // Des arbres ont pu grossir depuis la mise en vente : un industriel ne scie pas pour autant.
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = bois.map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
-    const auJoueur = acheteur === monde().joueur;
     const prixDuBoisM3 = pourLIndustrie ? undefined : prixDuBoisASciageM3(prix, composants, lot.exploitationM3);
-    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }) } });
-    if (auJoueur) {
-      contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', bois: boisDuLot(lot, monde(), contexte.lire) });
-      annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
-    }
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat) } });
+    if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
     if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
-    return inscrireLaVente(etat, lot, acheteur, prix, contexte);
+    return inscrireLaVente(etat, lot, achat, contexte);
+  }
+
+  const pour = (achat: Achat) => (achat.pour === undefined ? {} : { pour: achat.pour });
+
+  // Sa consigne d'achat compte ce bois en moins.
+  function raconterLAchat(lot: LotSurPied, { prix, pour: rang }: Achat, contexte: ContexteDePas): void {
+    if (rang !== undefined) contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', pour: rang, bois: boisDuLot(lot, monde(), contexte.lire) });
+    annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
   }
 
   // Une forêt ne change pas de main pendant que ses coupes sont en vente.
@@ -208,24 +232,23 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   // Les arbres ont déjà quitté le compte de la forêt : seul le bois du chantier change de mains.
-  function cederLaCoupe(etat: EtatDuMarche, lot: LotSurPied, { chantier }: NonNullable<LotSurPied['revente']>, acheteur: string, prix: Centimes, contexte: ContexteDePas): EtatDuMarche {
+  function cederLaCoupe(etat: EtatDuMarche, lot: LotSurPied, { chantier }: NonNullable<LotSurPied['revente']>, achat: Achat, contexte: ContexteDePas): EtatDuMarche {
+    const { acheteur, prix } = achat;
     const pourLIndustrie = monde().industriels.includes(acheteur);
-    contexte.ordonner('exploitation', { type: 'ceder', id: chantier, acheteur, prix, ...(pourLIndustrie ? {} : { prixDuBoisM3: prixDuBoisASciageM3(prix, lot.composants, lot.exploitationM3) }) });
-    if (acheteur === monde().joueur) {
-      contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', bois: boisDuLot(lot, monde(), contexte.lire) });
-      annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
-    }
+    contexte.ordonner('exploitation', { type: 'ceder', id: chantier, acheteur, prix, ...pour(achat), ...(pourLIndustrie ? {} : { prixDuBoisM3: prixDuBoisASciageM3(prix, lot.composants, lot.exploitationM3) }) });
+    if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
-    return inscrireLaVente(etat, lot, acheteur, prix, contexte);
+    return inscrireLaVente(etat, lot, achat, contexte);
   }
 
-  function inscrireLaVente(etat: EtatDuMarche, lot: LotSurPied, acheteur: string, prix: Centimes, { jourDeJeu: jour }: ContexteDePas): EtatDuMarche {
+  function inscrireLaVente(etat: EtatDuMarche, lot: LotSurPied, achat: Achat, { jourDeJeu: jour }: ContexteDePas): EtatDuMarche {
+    const { acheteur, prix } = achat;
     const cotations = coter(etat, lot, acheteur, prix, jour);
     const aScierM3 = versM3(volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')));
     return {
       ...etat,
       lots: etat.lots.filter((l) => l.id !== lot.id),
-      ventes: [...etat.ventes, { jour, lot: lot.id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix, aScierM3 }],
+      ventes: [...etat.ventes, { jour, lot: lot.id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix, aScierM3, ...pour(achat) }],
       cotations: [...etat.cotations, ...cotations],
       prochaineCotation: etat.prochaineCotation + cotations.length,
     };
@@ -307,14 +330,17 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const lots = catalogue.map((lot) => ({ id: lot.id, vendeur: lot.unite, prixRetraitCentimes: prixDeRetrait(lot, etat) }));
     const { attributions, invendus } = depouiller(lots, etat.offres, [], tirage(contexte));
     const rangs = acheteurs(monde());
-    const vendus = new Map(attributions.map((a) => [a.lot, { prix: a.prixCentimes, acheteur: rangs[a.acheteur] }]));
+    const vendus = new Map(attributions.map((a): [number, Achat] => {
+      const offre = etat.offres.find((o) => o.lot === a.lot && o.acheteur === a.acheteur)!;
+      return [a.lot, { prix: a.prixCentimes, acheteur: rangs[a.acheteur], ...(offre.pour === undefined ? {} : { pour: offre.pour }) }];
+    }));
     let suivant: EtatDuMarche = { ...etat, offres: [] };
-    for (const [lot, { acheteur, prix }] of vendus) suivant = conclure(suivant, lot, acheteur, prix, contexte);
+    for (const [lot, achat] of vendus) suivant = conclure(suivant, lot, achat, contexte);
     // D-0321 P4 : la grande ligne restée hors du bassin reprend ce qu'elle peut payer au vendeur.
     for (const lot of catalogue.filter((l) => invendus.includes(l.id))) {
       const offre = exterieur.offreDeLaGrandeLigne(lot);
       if (offre === null || offre <= prixDeRetrait(lot, etat)) continue;
-      suivant = conclure(suivant, lot.id, EXTERIEUR, offre, contexte);
+      suivant = conclure(suivant, lot.id, { acheteur: EXTERIEUR, prix: offre }, contexte);
       vendus.set(lot.id, { prix: offre, acheteur: EXTERIEUR });
     }
     const derniereSeance = { jour: contexte.jourDeJeu, lots: catalogue.map((lot) => resultat(lot, etat.offres, vendus.get(lot.id))) };
@@ -385,9 +411,9 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return { ...etat, lots: etat.lots.filter((l) => l.revente !== undefined || !touchees.has(l.unite)), retires: etat.retires.filter((r) => !touchees.has(r.unite)) };
       }
       case 'offrir':
-        return { ...etat, offres: [...etat.offres, ordre.offre] };
+        return { ...etat, offres: ajouterLOffre(etat.offres, ordre.offre) };
       case 'conclure':
-        return conclure(etat, ordre.lot, ordre.acheteur, ordre.prix, contexte);
+        return conclure(etat, ordre.lot, ordre, contexte);
     }
   }
 

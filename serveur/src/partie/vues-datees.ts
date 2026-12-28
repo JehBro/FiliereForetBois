@@ -126,7 +126,7 @@ export function daterLesFinances(vue: VueDesFinances, dater: Dater): VueDesFinan
       prets: vue.emprunts.prets.map((x) => ({ ...x, signeLe: dater(x.signeLe), prochaineEcheance: { ...x.prochaineEcheance, jour: dater(x.prochaineEcheance.jour) } })),
     },
     patrimoine: vue.patrimoine.map((f) => ({ ...f, acheteeLe: dater(f.acheteeLe) })),
-    scierie: vue.scierie && { ...vue.scierie, acheteeLe: dater(vue.scierie.acheteeLe) },
+    scieries: vue.scieries.map((s) => ({ ...s, acheteeLe: dater(s.acheteeLe) })),
   };
 }
 

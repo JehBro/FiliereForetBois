@@ -15,7 +15,7 @@ import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesCoupes, disponiblePourUneCoupe, type RefusDeCoupe } from './coupes-achetees-par-le-joueur';
 import { contratsDuJoueur, creerReglesDesContrats, DUREES_POSSIBLES_ANS, finDuContrat, finDuTrimestre } from './contrats-d-appro';
 import { essenceDominante, estimer, volumeTotal, type Composant } from './coupes';
-import { scierieDuJoueur } from './exploitants';
+import { scieriesDuJoueur } from './exploitants';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { coutDuTrajet, type Monde } from './monde';
 import { MODULE_DES_OFFRES, type EtatDesOffresDeCoupe } from './offres-de-coupe';
@@ -34,10 +34,10 @@ export interface CoupeEnVente<Date = number> {
   foretPublique: boolean;
   // Arbres déjà morts, par une tempête ou des scolytes : le jour des plus anciens. null : arbres vivants.
   mortsLe: Date | null;
-  // Ce qu'il faudra payer pour la couper et l'amener au bord de la route, puis à la scierie du joueur.
+  // Ce qu'il faudra payer pour la couper et l'amener au bord de la route.
   exploitationM3Centimes: Centimes;
-  transportM3Centimes: Centimes | null;
-  distanceKm: number | null;
+  // Vers chacune des scieries du joueur, la plus proche d'abord.
+  versMesScieries: { scierie: number; distanceKm: number; transportM3Centimes: Centimes; empechement: RefusDeCoupe | null }[];
   // Le bois annoncé, aux prix d'aujourd'hui.
   valeurAuCoursCentimes: Centimes;
   // Jour de sa prochaine séance ; null si elle se vend de gré à gré.
@@ -168,7 +168,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
     const jour = etat.jourCourant;
     const marche = lire<EtatDuMarche>('marche');
     const { offres, negociations } = lire<EtatDesOffresDeCoupe>(MODULE_DES_OFFRES);
-    const scierie = scierieDuJoueur(lire, monde());
+    const siennes = scieriesDuJoueur(lire, monde());
     const seances = prochainesSeances(jour);
     const { ventes } = monde();
     const estGrande = (j: number) => ventes.estUneGrandeSeance(positionDansLAnnee(j).mois);
@@ -179,7 +179,6 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
 
     function coupe(lot: LotSurPied): CoupeEnVente {
       const m3 = versM3(lot.volumeAnnonce);
-      const distanceM = scierie?.distancesM[lot.unite] ?? null;
       const negociation = negociations.find((n) => n.lot === lot.id);
       const sansPrix = !lot.enGreAGre || vendeurs.neMarchandePas(lot);
       return {
@@ -191,8 +190,9 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
         foretPublique: estPublic(lot, monde()),
         mortsLe: lot.chablis ? Math.min(...lot.composants.map((c) => c.mortLe!)) : null,
         exploitationM3Centimes: lot.exploitationM3,
-        transportM3Centimes: distanceM === null ? null : transportM3(lot, distanceM),
-        distanceKm: distanceM === null ? null : distanceM / METRES_PAR_KM,
+        versMesScieries: siennes.map((s) => ({
+          scierie: s.rang, distanceKm: s.distancesM[lot.unite] / METRES_PAR_KM, transportM3Centimes: transportM3(lot, s.distancesM[lot.unite]), empechement: verification.empechementDeLaScierie(lot, s, lire),
+        })).sort((a, b) => a.distanceKm - b.distanceKm),
         valeurAuCoursCentimes: Math.round((estimer(lot, marche.indices, monde()) * lot.volumeAnnonce) / volumeTotal(lot.composants)),
         seanceLe: lot.enGreAGre ? null : seanceDe(lot),
         prixDemandeCentimes: sansPrix ? null : enEurosPleins(vendeurs.position(lot, { lire, graine: etat.graine, jourDeJeu: jour }).espoir * m3),
@@ -217,7 +217,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       seances: seances.map((j) => ({ jour: j, grande: estGrande(j), lots: coupes.filter((c) => c.seanceLe === j).length })),
       joursDePublication: ventes.joursDePublication,
       coupes,
-      monBois: scierie === null ? auBordDeLaRoute.aVendre('bord_de_route', lire) : null,
+      monBois: siennes.length === 0 ? auBordDeLaRoute.aVendre('bord_de_route', lire) : null,
       contrats: sesContrats(lire),
       contratsPossibles: contratsPossibles(jour, lire),
       reglesDesContrats: { dureesAnnees: DUREES_POSSIBLES_ANS, penaliteEnPart: lireNombre(p, 'penalite_rupture_contrat'), revisionEnMois: lireNombre(p, 'periode_revision_contrat_mois') },

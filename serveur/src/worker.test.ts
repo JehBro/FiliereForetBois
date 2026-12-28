@@ -190,7 +190,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/scieries', session)).statut).toBe(409);
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const avant = (await appeler('GET', '/api/scieries', session)).corps;
-    expect(avant).toMatchObject({ mienne: null, demandeEnAttente: false });
+    expect(avant).toMatchObject({ miennes: [], demandeEnAttente: false });
     expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'ageDeLaLigneAnnees', 'capaciteM3ParJour', 'encheres', 'fermee', 'ligne', 'rang', 'seuilDiametreCm']);
     const { rang, aVendre } = avant.scieries.find((s: { ligne: string }) => s.ligne === 'petite_ruban');
     const offre = { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre.prixDemandeCentimes };
@@ -347,7 +347,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     const session = await connecter('marc@exemple.fr', 'Marc');
     expect((await appeler('GET', '/api/avant-de-partir', session)).statut).toBe(409);
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', metier: null, region: 'grand_est' });
-    expect((await appeler('GET', '/api/avant-de-partir', session)).corps).toMatchObject({ bois: [], joursDeSciage: null, vitesses: { absence: 1 } });
+    expect((await appeler('GET', '/api/avant-de-partir', session)).corps).toMatchObject({ bois: [], scieries: [], vitesses: { absence: 1 } });
   });
 
   it('V14 : le compte se lit, la partie se recommence, puis tout se supprime', async () => {

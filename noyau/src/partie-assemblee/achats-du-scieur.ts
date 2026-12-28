@@ -1,4 +1,4 @@
-// Les achats de la scierie du joueur quand il a réglé sa consigne C2 (D-0037, U-0029) : un
+// Les achats d'une scierie du joueur quand il a réglé sa consigne C2 (D-0037, U-0029) : un
 // volume par semaine et un prix maximal, bois par bois. Sans réglage, la scierie achète comme
 // le ferait un bot (D-0160 S7 : l'automatique est le réglage par défaut).
 
@@ -8,11 +8,11 @@ import { chablisAVendre } from '../foret/chablis';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
-import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
+import { consignesDeLaScierie, type EtatDesConsignes } from './consignes-du-joueur';
 import { sciagesParClasse, volumeTotal } from './coupes';
 import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { LotSurPied } from './marche-du-bois';
-import type { Monde } from './monde';
+import type { Monde, Scierie } from './monde';
 
 export interface LigneDAchat {
   essence: string;
@@ -24,8 +24,8 @@ export interface LigneDAchat {
 export const cleDuBois = ({ essence, classe }: Pick<LigneDAchat, 'essence' | 'classe'>): string => `${essence}|${classe}`;
 
 // null : le joueur laisse sa scierie acheter seule.
-export function lignesDAchat(lire: LireModule, joueur: string, p: Parametres): LigneDAchat[] | null {
-  const c2 = consignesDuJoueur(lire<EtatDesConsignes>('consignes'), joueur, p).find((c) => c.code === 'C2')!;
+export function lignesDAchat(lire: LireModule, monde: Monde, scierie: Scierie, p: Parametres): LigneDAchat[] | null {
+  const c2 = consignesDeLaScierie(lire<EtatDesConsignes>('consignes'), monde.joueur, scierie, p).find((c) => c.code === 'C2')!;
   return c2.active ? (c2.parametres.lignes as LigneDAchat[]) : null;
 }
 
@@ -39,10 +39,12 @@ export function boisDuLot(lot: LotSurPied, monde: Monde, lire: LireModule): Reco
   return bois;
 }
 
+export const resteAAcheter = (lire: LireModule, { id }: Scierie): Record<string, number> => lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).resteAAcheterM3[id] ?? {};
+
 // Le plus que la consigne permette de payer pour ce lot, par m³ ; 0 s'il ne contient rien de ce
 // qu'il reste à acheter. Le bois non demandé compte au prix de l'industrie, exploitation déduite.
-export function limiteDeLaConsigneM3(lot: LotSurPied, lignes: LigneDAchat[], monde: Monde, lire: LireModule): Centimes {
-  const { resteAAcheterM3 } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
+export function limiteDeLaConsigneM3(lot: LotSurPied, scierie: Scierie, lignes: LigneDAchat[], monde: Monde, lire: LireModule): Centimes {
+  const resteAAcheterM3 = resteAAcheter(lire, scierie);
   const bois = boisDuLot(lot, monde, lire);
   const voulues = lignes.filter((l) => (resteAAcheterM3[cleDuBois(l)] ?? 0) > 0 && (bois[cleDuBois(l)] ?? 0) > 0);
   if (voulues.length === 0) return 0;
