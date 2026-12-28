@@ -18,8 +18,8 @@ export const offreBoutiqueParDefaut = (): OffreBoutique => 'sans_avantage';
 
 const MERCI = 'Merci d’être allé jusqu’ici : pour l’instant le jeu est 100 % gratuit.';
 // Tant que l'adresse de soutien n'est pas connue, on ne promet pas de lien.
-export const fenetreDeRemerciement = (lienSoutien: string | null): { texte: string; lien: string | null } =>
-  lienSoutien === null ? { texte: MERCI, lien: null } : { texte: `${MERCI} Mais si vous voulez nous aider, rendez-vous sur`, lien: lienSoutien };
+export const fenetreDeRemerciement = <Lien extends string | null>(lienSoutien: Lien): { texte: string; lien: Lien } =>
+  ({ texte: lienSoutien === null ? MERCI : `${MERCI} Mais si vous voulez nous aider, rendez-vous sur`, lien: lienSoutien });
 
 // Ce que le serveur lit dans le fichier de paramètres ; un prix peut ne pas être fixé.
 export interface Boutique {
