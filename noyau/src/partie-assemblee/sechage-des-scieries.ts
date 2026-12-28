@@ -17,7 +17,6 @@ export interface Sechage {
 export const coutCompletM3 = ({ energieM3, sechoirM3 }: Sechage): Centimes => energieM3 + sechoirM3;
 
 export function creerReglesDeSechage(p: Parametres) {
-  const demande = lireTable(p, 'part_demande_sechee');
   const cycles = lireTable(p, 'duree_cycle_sechage_j');
   const capaciteM3 = lireNombre(p, 'capacite_sechoir_m3');
   const prixNeuf = depuisEuros(valeurDeLaTable(lireTable(p, 'prix_achat_neuf'), 'sechoir', 'prix_achat_neuf'));
@@ -35,7 +34,7 @@ export function creerReglesDeSechage(p: Parametres) {
 
     // Une famille se demande toute sèche ou toute verte : c'est un seul produit, à un seul prix.
     seDemandeSeche(famille: FamilleDeSciage): boolean {
-      const part = partDemandeSechee(famille, demande);
+      const part = partDemandeSechee(famille, lireTable(p, 'part_demande_sechee'));
       if (part !== 0 && part !== 1) throw new Error(`paramètre « part_demande_sechee » : « ${famille} » doit valoir 0 ou 1, lu ${part}`);
       return part === 1;
     },

@@ -78,7 +78,7 @@ Ce qui est bloqué : l'achat de cellules et le séchage à l'air, voir plus bas.
 
 Au départ :
 1. Chaque scierie a les cellules qu'il faut pour sécher ce qu'elle scie dans une année ordinaire, selon les forêts du bassin. Le nombre est arrondi au-dessus.
-2. Ces cellules ont l'âge de la ligne. Le prix demandé pour la scierie en tient compte.
+2. Ces cellules ont l'âge de la ligne. Le prix demandé pour la scierie en tient compte : une petite scierie de moins de dix ans coûte 50 à 120 % de plus qu'avant, une plus vieille le même prix.
 3. **Les séchoirs sont vides le jour du rachat** : l'ancien propriétaire part avec ses sciages, comme avec son bois.
 
 Chez le joueur :

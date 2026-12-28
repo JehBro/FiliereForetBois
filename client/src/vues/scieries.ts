@@ -116,7 +116,8 @@ export function schemaDuFlux({ flux, parc }: MaScierie): Etape[] {
 // Où va le bois scié le dernier jour.
 export function sortiesDeLaLigne({ flux: { sciage } }: MaScierie): { nom: string; valeur: string }[] {
   return [
-    { nom: 'Sciages vendus', valeur: volume(sciage?.sciagesM3 ?? 0) },
+    // Vendus le jour même, au séchoir ou en stock.
+    { nom: 'Sciages obtenus', valeur: volume(sciage?.sciagesM3 ?? 0) },
     { nom: 'Connexes vendus', valeur: volume(sciage?.connexesM3 ?? 0) },
   ];
 }
