@@ -28,7 +28,7 @@ Mesure des scieries (Auvergne-Rhône-Alpes, 3 ans, trois tirages seulement : ce 
 - Bassin de 100 000 ha, un tirage : les scieries scient 161 000 m³ la troisième année, contre 126 000 m³ avant ces décisions. Elles ne s'arrêtent plus en hiver.
 - Bassin de 50 000 ha, deux tirages : 54 200 contre 47 900 m³, et 47 300 contre 37 700 m³.
 - Une partie de la hausse vient de bois acheté hors du bassin. Monter le stock avant la période humide n'ajoute presque rien : 1 % de sciage la troisième année.
-- 97 % de la forêt est à moins de 500 m d'une route. Pourtant, dans le bassin de 100 000 ha, le bois qui attend sur une piste est presque tous les mois plus abondant que celui des places. Ce n'est donc pas la distance qui bloque le bois, ce sont les places, trop petites et vite pleines. Renforcer une piste sert rarement ; un dépôt à soi sert souvent.
+- 95 à 97 % de la forêt est à moins de 500 m d'une route. Pourtant, dans le bassin de 100 000 ha, le bois qui attend sur une piste est presque tous les mois plus abondant que celui des places. Ce n'est donc pas la distance qui bloque le bois, ce sont les places, trop petites et vite pleines. J'en déduis que renforcer une piste servira rarement au joueur, et qu'un dépôt à lui servira bien plus.
 
 Lectures faites, à confirmer ou à corriger.
 
