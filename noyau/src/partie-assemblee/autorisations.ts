@@ -1,28 +1,42 @@
 // Module « reglementation » : une coupe qui doit être autorisée attend la réponse.
 //
 // D-0164 K1, R09-02 bis : au-delà de seuil_psg_ha la forêt a son plan ; en dessous, seule
-// une coupe forte se demande. Les bots respectent la règle : ils ne coupent pas sans réponse.
+// une coupe forte se demande. Les bots respectent la règle : ils ne coupent pas sans réponse. Le
+// joueur peut passer outre (U-0152, D-0161) : un contrôle peut venir dans l'année qui suit la vente.
 
-import { depuisEuros } from '../argent/argent';
-import { verifierCoupe } from '../etat/reglementation';
+import { depuisEuros, type Centimes } from '../argent/argent';
+import { amendeInfligee, verifierCoupe, type Verdict } from '../etat/reglementation';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
-import { annoncer, uniformePour } from './ordres';
+import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 
 export interface EtatDesAutorisations {
   demandes: { lot: number; reponseLe: number }[];
+  infractions: CoupeIllicite[];
 }
+
+interface CoupeIllicite {
+  unite: number;
+  plafond: Centimes;
+  // Lots pas encore vendus.
+  lots: number[];
+  valeurDesBois: Centimes;
+  // Fixé à la première vente : une coupe sans acheteur n'a pas eu lieu.
+  controleLe: number | null;
+}
+
+type CoupeAVerifier = Pick<LotSurPied, 'unite' | 'repartDeZero'>;
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const PREMIERS_HECTARES = 2; // constante : L362-1 distingue les 2 premiers hectares
 
-export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDuNoyau & { permise(lot: Pick<LotSurPied, 'unite' | 'repartDeZero'>, contexte: Pick<ContexteDePas, 'lire'>): boolean } {
-  function permise(lot: Pick<LotSurPied, 'unite' | 'repartDeZero'>, contexte: Pick<ContexteDePas, 'lire'>): boolean {
+export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDuNoyau & { verifier(lot: CoupeAVerifier, contexte: Pick<ContexteDePas, 'lire'>): Verdict } {
+  function verifier(lot: CoupeAVerifier, contexte: Pick<ContexteDePas, 'lire'>): Verdict {
     const { surfaceM2 } = monde().unites[lot.unite];
     const proprietaire = proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets')).de(lot.unite);
     const seuilPsgHa = lireNombre(p, 'seuil_psg_ha');
@@ -30,7 +44,7 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
     // faire agréer un : au-delà du seuil, chaque coupe se demande (D-0082).
     const aUnPSG = proprietaire.archetype === 'publique' || (proprietaire.archetype !== 'joueur' && proprietaire.surfaceHa >= seuilPsgHa);
     const amende = lireTable(p, 'amende_coupe_illicite');
-    const verdict = verifierCoupe(
+    return verifierCoupe(
       { surfaceForetHa: proprietaire.surfaceHa, surfaceCoupeHa: surfaceM2 / M2_PAR_HA, coupeRase: lot.repartDeZero, aUnPSG, prevueAuPSG: aUnPSG, autorisee: false },
       { seuilPsgHa, seuilCoupeForteHa: lireNombre(p, 'seuil_coupe_forte_ha') },
       {
@@ -39,17 +53,50 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
         parHaAuDelaCentimes: depuisEuros(valeurDeLaTable(amende, 'par_ha_ensuite', 'amende_coupe_illicite')),
       },
     );
-    return verdict.statut === 'permise';
+  }
+
+  // Ce qui s'est vendu depuis hier, puis le contrôle s'il vient aujourd'hui.
+  function suivre(coupe: CoupeIllicite, contexte: ContexteDePas): CoupeIllicite[] {
+    const { jourDeJeu } = contexte;
+    const { ventes, lots } = contexte.lire<EtatDuMarche>('marche');
+    const vendus = ventes.filter((v) => coupe.lots.includes(v.lot));
+    let { controleLe } = coupe;
+    if (vendus.length > 0 && controleLe === null) {
+      controleLe = jourDeJeu + contexte.tirerEntierPourObjet(`jour_du_controle:${coupe.unite}`, 1, JOURS_PAR_AN);
+      annoncer(contexte, { unite: coupe.unite, nom: 'coupe_sans_autorisation' });
+    }
+    const suivie = {
+      ...coupe,
+      controleLe,
+      valeurDesBois: coupe.valeurDesBois + vendus.reduce((s, v) => s + v.prix, 0),
+      lots: coupe.lots.filter((id) => lots.some((l) => l.id === id)),
+    };
+    if (controleLe === null) return suivie.lots.length > 0 ? [suivie] : [];
+    if (jourDeJeu < controleLe) return [suivie];
+    const probabilite = valeurDeLaTable(lireTable(p, 'probabilite_controle'), 'coupe_illicite', 'probabilite_controle');
+    if (uniformePour(contexte, `controle:${coupe.unite}`) < probabilite) {
+      const montant = amendeInfligee(suivie.valeurDesBois, coupe.plafond);
+      payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste: 'amende', unite: coupe.unite } });
+      annoncer(contexte, { unite: coupe.unite, nom: 'amende_payee', montant });
+    }
+    return [];
   }
 
   function agir(etat: EtatDesAutorisations, contexte: ContexteDePas): EtatDesAutorisations {
     const { jourDeJeu } = contexte;
     const demandes = [...etat.demandes];
+    const infractions = etat.infractions.flatMap((coupe) => suivre(coupe, contexte));
     const lotsEnAttente = new Set(demandes.map((d) => d.lot));
     for (const lot of contexte.lire<EtatDuMarche>('marche').lots) {
       if (lot.enVenteDepuis !== null || lotsEnAttente.has(lot.id)) continue;
-      if (permise(lot, contexte)) contexte.ordonner('marche', { type: 'ouvrir_a_la_vente', lot: lot.id });
-      else demandes.push({ lot: lot.id, reponseLe: jourDeJeu + Math.round((lireNombre(p, 'delai_autorisation_coupe_mois') * JOURS_PAR_AN) / MOIS_PAR_AN) });
+      const verdict = verifier(lot, contexte);
+      if (verdict.statut === 'permise' || lot.sansAutorisation) contexte.ordonner('marche', { type: 'ouvrir_a_la_vente', lot: lot.id });
+      if (verdict.statut === 'permise') continue;
+      if (lot.sansAutorisation) {
+        const deLaCoupe = infractions.find((c) => c.unite === lot.unite && c.controleLe === null);
+        if (deLaCoupe === undefined) infractions.push({ unite: lot.unite, plafond: verdict.amendeEncourueCentimes, lots: [lot.id], valeurDesBois: 0, controleLe: null });
+        else deLaCoupe.lots.push(lot.id);
+      } else demandes.push({ lot: lot.id, reponseLe: jourDeJeu + Math.round((lireNombre(p, 'delai_autorisation_coupe_mois') * JOURS_PAR_AN) / MOIS_PAR_AN) });
     }
     const { lots } = contexte.lire<EtatDuMarche>('marche');
     for (const { lot, reponseLe } of demandes) {
@@ -61,15 +108,15 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
       if (refusee && vendeur === monde().joueur) annoncer(contexte, { unite, nom: 'coupe_autorisation_refusee' });
       contexte.ordonner('marche', { type: refusee ? 'retirer' : 'ouvrir_a_la_vente', lot });
     }
-    return { demandes: demandes.filter((d) => d.reponseLe > jourDeJeu) };
+    return { demandes: demandes.filter((d) => d.reponseLe > jourDeJeu), infractions };
   }
 
   return {
-    permise,
+    verifier,
     nom: 'reglementation',
     rythme: 'jour',
     etape: 'reglementation',
-    etatInitial: (): EtatDesAutorisations => ({ demandes: [] }),
+    etatInitial: (): EtatDesAutorisations => ({ demandes: [], infractions: [] }),
     agir: (etat, contexte) => agir(etat as EtatDesAutorisations, contexte),
   };
 }

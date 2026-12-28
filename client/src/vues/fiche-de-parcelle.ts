@@ -1,6 +1,7 @@
 // Ce que dit la fiche d'une parcelle (V2, D-0265, D-0302) : textes et nombres, sans dessin.
 
 import type { VueDeParcelle as VueDuNoyau, VueDExpertise as ExpertiseDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import { fenetreDAvertissement } from './avertissements';
 import { phraseDeLEvenement } from './evenements';
 import { montantExact } from './montants';
 import { dateEnClair, nombreHa, type DateDeJeu } from './bassin';
@@ -84,6 +85,7 @@ export function foncier(p: VueDeParcelle, nomDeLaDesserte: string): Ligne[] {
   return [
     ['Surface', nombreHa(p.surfaceHa)],
     ['Propriétaire', PROPRIETAIRES[p.proprietaire]],
+    ...(p.traitement === null ? [] : [['Traitement', nomDuTraitement(p.traitement)] as Ligne]),
     ['Desserte', nomDeLaDesserte],
     ['Exploitation', EXPLOITABILITES[p.exploitabilite]],
     ['Document de gestion', DOCUMENTS[p.documentDeGestion]],
@@ -118,6 +120,30 @@ export function phraseDeLExpertise(e: VueDExpertise): string {
 export const phraseDuDegagement = (retardAns: number) => `Les herbes et les ronces étouffent les jeunes plants. Sans dégagement, la forêt repart avec ${retardAns} ans de retard.`;
 
 export const PHRASE_DE_L_AIDE = 'Replanter une forêt détruite par le feu, la tempête ou les scolytes donne droit à une aide. Il faut la demander : elle ne vient pas toute seule. Elle est versée quand la plantation est payée.';
+
+type Traitement = NonNullable<VueDeParcelle['traitement']>;
+
+const TRAITEMENTS: Record<Traitement['actuel'], string> = { regulier: 'Futaie régulière', irregulier: 'Futaie irrégulière', taillis: 'Taillis' };
+
+export const nomDuTraitement = ({ actuel, conversion }: Traitement) =>
+  `${TRAITEMENTS[actuel]}${conversion === null ? '' : `, en conversion vers ${conversion === 'regulier' ? 'le régulier' : 'l’irrégulier'}`}`;
+
+// D-0233 : rien ne se paie, tout se joue dans les coupes à venir.
+export function phraseDuChangement({ autre, conversion }: Traitement): string {
+  if (autre === 'irregulier' && conversion === 'regulier') return 'Renoncer au passage en régulier : la forêt reste irrégulière, sans coupe finale.';
+  if (autre === 'irregulier') return 'Des arbres de tous les âges sur la même parcelle. Plus de coupe finale ni de replantation, mais des coupes plus petites. Le mélange des diamètres prend des dizaines d’années.';
+  return 'Des arbres du même âge, coupés ensemble puis replantés. Le changement commence à la coupe finale, que vous déciderez.';
+}
+
+export const nomDuChangement = ({ autre, conversion }: Traitement) =>
+  (autre === 'regulier' ? 'Passer en futaie régulière' : conversion === 'regulier' ? 'Garder en futaie irrégulière' : 'Passer en futaie irrégulière');
+
+export const fenetreDeLaCoupeSansAutorisation = (amendeEncourueCentimes: number) => fenetreDAvertissement({
+  motif: 'reglementation',
+  regle: 'cette coupe demande une autorisation (code forestier, L362-1).',
+  sanction: `En cas de contrôle, l’amende va jusqu’à 4,5 fois la valeur des bois coupés, ${montantExact(amendeEncourueCentimes)} au plus ici.`,
+  fiche: 'reglementation',
+});
 
 type Garantie = VueDeParcelle['garantiesProposees'][number]['garantie'];
 

@@ -89,6 +89,13 @@ export function amendeCoupeIllicite(surfaceHa: number, amende: AmendeCoupeIllici
   return centimes(Math.round(premiers * amende.parHaPremiersHectaresCentimes + auDela * amende.parHaAuDelaCentimes));
 }
 
+// D-0162 M10 : jusqu'à 4,5 fois la valeur des bois coupés, sans dépasser le plafond par hectare.
+const VALEURS_DES_BOIS_AU_PLUS = 4.5; // constante : plafond légal cité par D-0162 M10 (S-0200)
+
+export function amendeInfligee(valeurDesBoisCentimes: number, plafondCentimes: number): number {
+  return centimes(Math.min(Math.round(valeurDesBoisCentimes * VALEURS_DES_BOIS_AU_PLUS), plafondCentimes));
+}
+
 // R09-01 : coupe rase de plus du seuil, dans un massif de plus de la surface minimale,
 // sans régénération naturelle satisfaisante.
 export function obligeDeReconstituer(coupe: CoupeRase, seuils: SeuilsDuScenario): boolean {

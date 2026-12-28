@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
+  fenetreDeLaCoupeSansAutorisation, foncier, nomDuChangement, nomDuTraitement, phraseDuChangement,
   additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLExpertise,
   phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
 } from './fiche-de-parcelle';
@@ -19,7 +20,7 @@ const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
   proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, aide: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
-  demandeEnAttente: null, saisie: false, assurance: null, garantiesProposees: [],
+  demandeEnAttente: null, saisie: false, assurance: null, garantiesProposees: [], traitement: null,
 };
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -65,7 +66,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null } as const;
+    const coupe = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, amendeEncourueCentimes: null } as const;
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 
@@ -85,6 +86,23 @@ describe('la fiche d\'une parcelle', () => {
     expect(additionner([PARCELLE])).toBeNull();
   });
 
+  it('changer de traitement : chaque situation a son nom et son explication (U-0038)', () => {
+    const cas = [
+      { actuel: 'regulier', autre: 'irregulier', conversion: null }, { actuel: 'irregulier', autre: 'regulier', conversion: null }, { actuel: 'irregulier', autre: 'irregulier', conversion: 'regulier' },
+    ] as const;
+    expect(cas.map(nomDuChangement)).toEqual(['Passer en futaie irrégulière', 'Passer en futaie régulière', 'Garder en futaie irrégulière']);
+    expect(new Set(cas.map(phraseDuChangement)).size).toBe(3);
+    expect(nomDuTraitement(cas[2])).toBe('Futaie irrégulière, en conversion vers le régulier');
+    expect(foncier({ ...PARCELLE, proprietaire: 'moi', traitement: cas[0] }, 'Piste')).toContainEqual(['Traitement', 'Futaie régulière']);
+    expect(foncier(PARCELLE, 'Piste').map(([nom]) => nom)).not.toContain('Traitement');
+  });
+
+  it('couper sans autorisation : la règle et l’amende sont dites avant (U-0152)', () => {
+    const { motif, sanction } = fenetreDeLaCoupeSansAutorisation(12_000_000);
+    expect(motif).toContain('L362-1');
+    expect(espacesSimples(sanction)).toContain('120 000 € au plus');
+  });
+
   it('l’assurance dit ce qu’elle couvre, ce qu’elle coûtera, ou quand elle finit (U-0153)', () => {
     const contrat = { garantie: { formule: 'incendie_tempete_neige', capitalParHa: 200_000 }, primeCentimes: 4_100, echeanceLe: date(5), resiliee: false } as const;
     expect(espacesSimples(phraseDeLAssurance(contrat))).toMatch(/^Incendie, tempête et neige, 2 000 € par hectare\. Prochaine prime : 41 €, le 3 mai/);
@@ -94,7 +112,7 @@ describe('la fiche d\'une parcelle', () => {
   it('chaque refus du serveur a sa phrase', () => {
     const codes: Record<Exclude<RefusDeForet, 'parcelle_inconnue'>, true> = {
       tresorerie_insuffisante: true, expertise_en_cours: true, pas_a_vendre: true, achat_en_cours: true, vendeur_a_relancer: true, pas_a_vous: true,
-      chantier_en_cours: true, deja_en_vente: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true,
+      chantier_en_cours: true, deja_en_vente: true, traitement_impossible: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
       deja_assuree: true, pas_assuree: true, garantie_inconnue: true,
     };

@@ -80,6 +80,10 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   assurance_terminee: () => 'assurance arrêtée comme vous l’avez demandé. La forêt n’est plus couverte.',
   assurance_impayee: (m) => `votre trésorerie ne suffisait pas pour la prime d’assurance de ${m}. La forêt n’est plus couverte.`,
   indemnite_recue: (m) => `l’assurance vous verse ${m}.`,
+  passage_en_irregulier: () => 'forêt conduite en futaie irrégulière. Les diamètres mettront des dizaines d’années à se mélanger.',
+  passage_en_regulier: () => 'passage en futaie régulière décidé. Il commencera à la prochaine coupe finale.',
+  coupe_sans_autorisation: () => 'coupe vendue sans autorisation. Un contrôle peut venir pendant un an.',
+  amende_payee: (m) => `contrôle de la coupe faite sans autorisation : amende de ${m}.`,
   tempete: () => 'la tempête a abattu une partie des arbres. Le bois au sol perd de sa valeur chaque mois : vendez-le.',
   scolytes: () => 'des scolytes ont tué des arbres. Leur bois perd de sa valeur chaque mois : vendez-le.',
   incendie: () => 'un feu a détruit une partie des arbres.',
@@ -180,6 +184,10 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   assurance_terminee: 'argent',
   assurance_impayee: 'argent',
   indemnite_recue: 'argent',
+  passage_en_irregulier: 'foret',
+  passage_en_regulier: 'foret',
+  coupe_sans_autorisation: 'etat_et_aleas',
+  amende_payee: 'etat_et_aleas',
   tempete: 'etat_et_aleas',
   scolytes: 'etat_et_aleas',
   incendie: 'etat_et_aleas',
@@ -200,7 +208,7 @@ const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_ache
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee', 'indemnite_recue']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'amende_payee', 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee', 'indemnite_recue']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

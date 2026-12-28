@@ -6,7 +6,8 @@
 import type { Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
-import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
+import { autreTraitement, conversionEnCours, type TraitementChoisi } from '../foret/changement-de-traitement';
+import { lectureEnMemoire, type EtatDeLaForet, type UniteForestiere } from '../foret/module-croissance';
 import { creerProjection } from '../foret/projection';
 import { volumeSurPied } from '../foret/croissance';
 import type { ClasseDExploitabilite } from '../geographie/station';
@@ -69,6 +70,8 @@ export interface CoupeProposee {
   valeurCentimes: Centimes | null;
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
   autorisationMois: number;
+  // Le plus que coûterait un contrôle à qui coupe sans l'attendre (D-0161) ; null si elle est permise.
+  amendeEncourueCentimes: Centimes | null;
   // Plantation, sans aide après une coupe (D-0348 P1), et dégagement des jeunes plants (D-0292 P1).
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
@@ -100,6 +103,8 @@ export interface VueDeParcelle<Date = number> {
   degagement: { coutCentimes: Centimes; jusquAu: Date; retardAns: number } | null;
   // Replanter après un sinistre donne droit à une aide, qu'il doit demander (U-0154).
   aide: { montantCentimes: Centimes; jusquAu: Date; travauxFinisLe: Date } | null;
+  // Seulement chez le joueur : ce qu'il peut choisir à la place, et la conversion en cours (U-0038).
+  traitement: { actuel: UniteForestiere['peuplement']['traitement']; autre: TraitementChoisi | null; conversion: TraitementChoisi | null } | null;
   // Son contrat, et ce qu'il peut choisir s'il n'en a pas (U-0153).
   assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
   garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
@@ -142,6 +147,7 @@ const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
 const CLASSES: ClasseQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
 
 export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglementation: ReturnType<typeof creerReglementation>) {
+  const lois = lectureEnMemoire(p);
   const projection = creerProjection(p);
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
@@ -179,7 +185,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       jour,
       ageJours: etat.jourCourant - jour,
       marge: margeDUneExpertise(p),
-      ageAns: ageJours === null ? null : Math.floor(ageJours / JOURS_PAR_AN),
+      ageAns: ageJours === null || peuplement.traitement === 'irregulier' ? null : Math.floor(ageJours / JOURS_PAR_AN),
       volumeM3: volumeM3Ha * surfaceHa(rang),
       volumeM3Ha,
       essences: essences.map((e) => ({ essence: e.essence, part: e.dixMilliemes / TOUT_LE_VOLUME })).sort((a, b) => b.part - a.part),
@@ -201,13 +207,15 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       if (possible === null) return [];
       const estimee = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
       const { repartDeZero } = possible;
+      const verdict = reglementation.verifier({ unite: rang, repartDeZero }, { lire: lecteur(etat) });
       const bois = estimee === null || connue === null ? null : boisDeLaCoupe(estimee, connue, monde());
       const valeurCentimes = bois === null ? null : valeurs.valeurDesComposants(bois, rang, indices);
       return [{
         sorte,
         volumeM3: bois === null ? null : versM3(volumeTotal(bois)),
         valeurCentimes,
-        autorisationMois: reglementation.permise({ unite: rang, repartDeZero }, { lire: lecteur(etat) }) ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
+        autorisationMois: verdict.statut === 'permise' ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
+        amendeEncourueCentimes: verdict.statut === 'permise' ? null : verdict.amendeEncourueCentimes,
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
       }];
@@ -283,6 +291,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
       degagement: degagement === undefined ? null : { coutCentimes: degagement.cout, jusquAu: degagement.jusquAu, retardAns: lireNombre(p, 'retard_sans_degagement_ans') },
       aide: dossier === undefined ? null : { montantCentimes: dossier.montant, jusquAu: dossier.jusquAu, travauxFinisLe: dossier.travauxFinisLe },
+      traitement: aMoi ? { actuel: unite.peuplement.traitement, autre: autreTraitement(unite), conversion: conversionEnCours(unite, lois, lireNombre(p, 'tolerance_structure_irreguliere')) } : null,
       assurance: contrat === undefined ? null : { garantie: { formule: contrat.formule, capitalParHa: contrat.capitalParHa }, primeCentimes: assurances.prime(rang, contrat), echeanceLe: contrat.echeanceLe, resiliee: contrat.resiliee },
       garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
       saisie: forets.saisies.includes(rang),

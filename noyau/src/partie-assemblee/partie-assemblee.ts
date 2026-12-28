@@ -38,6 +38,7 @@ import { creerImpots } from './impots-de-la-partie';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
+import { creerNegociants } from './negociants';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
@@ -90,6 +91,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
   const cartes = creerReglesDesCartes(notions, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const refusDeContrat = creerVerificationDesContrats(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
+  const negociants = creerNegociants(monde, parametres);
   const modules: ModuleDuNoyau[] = [
     creerConsignes(parametres),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
@@ -105,7 +107,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerCoupesAcheteesParLeJoueur(monde, parametres, coupes),
     creerContratsDAppro(monde, parametres),
     creerCartesDuJoueur(monde, parametres, cartes),
-    creerBots(monde, parametres),
+    negociants.module,
+    creerBots(monde, parametres, negociants),
     reglementation,
     creerMarche(monde, parametres),
     creerContrats(),

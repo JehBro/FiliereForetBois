@@ -55,7 +55,7 @@ export interface EtatDesStocks {
   stockInitial: Volume;
   // Bois trop dégradé pour servir, depuis le début de la partie.
   perdu: Volume;
-  // Bois parti du bassin avec le vendeur d'une scierie, ou volé.
+  // Bois parti du bassin avec le vendeur d'une scierie, exporté ou volé.
   sorti: Volume;
   // Bois rond venu d'ailleurs depuis le début de la partie.
   entre: Volume;
@@ -83,7 +83,9 @@ export type OrdreDesStocks =
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; scierie: number; vers: string }
   // Un joueur exploitant vend son bois au bord de la route (D-0326 P4).
-  | { type: 'vendre'; lot: number; vers: string; pour: number; coutM3: Centimes }
+  | { type: 'vendre'; lot: number; vers: string; pour?: number; coutM3: Centimes }
+  // Un négociant envoie son bois hors du bassin (D-0220).
+  | { type: 'expedier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'retirer'; lots: number[] }
   // Une parcelle vendue garde sa place de dépôt, la banque garde le bois d'un dépôt saisi.
   | { type: 'vider_les_depots'; depots: number[]; saisis: boolean }
@@ -381,7 +383,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.emplacement.type === 'stock_entree' && l.emplacement.scierie === ordre.scierie ? { ...sansTransfert(l), proprietaire: ordre.vers } : l)) };
     }
-    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, proprietaire: ordre.vers, pour: ordre.pour, coutM3: ordre.coutM3 } : l)) };
+    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, proprietaire: ordre.vers, ...(ordre.pour === undefined ? {} : { pour: ordre.pour }), coutM3: ordre.coutM3 } : l)) };
     if (ordre.type === 'retirer') return { ...etat, lots: etat.lots.filter((l) => !ordre.lots.includes(l.id)) };
     if (ordre.type === 'vider_les_depots') return viderLesDepots(etat, ordre.depots, ordre.saisis, contexte);
     if (ordre.type === 'voler') {
@@ -392,8 +394,9 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
     const pris = new Map(ordre.prises.map((prise) => [prise.lot, prise.volume]));
     const lots = etat.lots.map((l) => ({ ...l, volume: l.volume - (pris.get(l.id) ?? 0) }));
-    if (lots.some((l) => l.volume < 0)) throw new RangeError('scierie : prise supérieure au volume du lot');
-    return { ...etat, lots: lots.filter((l) => l.volume > 0) };
+    if (lots.some((l) => l.volume < 0)) throw new RangeError('prise supérieure au volume du lot');
+    const sorti = ordre.type === 'expedier' ? ordre.prises.reduce((s, prise) => s + prise.volume, 0) : 0;
+    return { ...etat, sorti: etat.sorti + sorti, lots: lots.filter((l) => l.volume > 0) };
   }
 
   return {

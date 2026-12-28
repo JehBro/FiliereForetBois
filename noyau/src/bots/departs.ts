@@ -4,8 +4,9 @@
 // avec une date. Les volumes sont en m³ ; les comparaisons de place se font en
 // unités entières de volume (D-0136), pour qu'un départ plein le soit exactement.
 
-import type { Centimes } from '../argent/argent';
+import { depuisEuros, type Centimes } from '../argent/argent';
 import { depuisM3, versM3 } from '../foret/grandeurs';
+import { lireNombre, type Parametres } from '../parametres/lecture';
 import { auCentime, borner } from './moule';
 
 export interface ParametresDepart {
@@ -18,6 +19,21 @@ export interface ParametresDepart {
   coutEmpotage: number; // cout_empotage, par conteneur, en centimes
   coutConteneurVide: number; // cout_conteneur_vide, par conteneur, en centimes
   stockMaxNegociantDeparts: number; // stock_max_negociant, en départs pleins (D-0221)
+}
+
+export function parametresDesDeparts(p: Parametres): ParametresDepart {
+  const nombre = (nom: string) => lireNombre(p, nom);
+  return {
+    nbConteneursDepart: nombre('nb_conteneurs_depart'),
+    echeanceDepartJours: nombre('echeance_depart_jours'),
+    chargeUtileKg: nombre('charge_utile_conteneur_kg'),
+    volumeInterieurM3: nombre('volume_conteneur_m3'),
+    tauxRemplissageConteneur: nombre('taux_remplissage_conteneur'),
+    longueurMaxBillonM: nombre('longueur_max_billon_conteneur_m'),
+    coutEmpotage: depuisEuros(nombre('cout_empotage')),
+    coutConteneurVide: depuisEuros(nombre('cout_conteneur_vide')),
+    stockMaxNegociantDeparts: nombre('stock_max_negociant_departs'),
+  };
 }
 
 export interface DepartDeConteneurs {

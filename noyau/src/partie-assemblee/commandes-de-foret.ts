@@ -5,6 +5,7 @@
 
 import type { Centimes } from '../argent/argent';
 import { peutRelancer } from '../bots/gre-a-gre';
+import { autreTraitement, type TraitementChoisi } from '../foret/changement-de-traitement';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
@@ -23,8 +24,11 @@ export type CommandeDeForet =
   | { type: 'commander_une_expertise'; unite: number }
   // `pret` : versé à la signature, gagé sur la forêt achetée (D-0256).
   | { type: 'faire_une_offre'; unite: number; prix: Centimes; pret: PretDemande | null }
-  | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes }
+  // `sansAutorisation` : le joueur n'attend pas la réponse et risque une amende (D-0161).
+  | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes; sansAutorisation?: true }
   | { type: 'retirer_la_coupe'; unite: number }
+  // U-0038.
+  | { type: 'changer_de_traitement'; unite: number; vers: TraitementChoisi }
   // D-0331 P7 : dégager ou non les jeunes plants de sa plantation.
   | { type: 'decider_du_degagement'; unite: number; accepte: boolean }
   // U-0154.
@@ -36,7 +40,7 @@ export type CommandeDeForet =
 export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
   | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager' | 'pas_d_aide'
-  | 'deja_assuree' | 'pas_assuree' | 'garantie_inconnue'
+  | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'garantie_inconnue'
   | RefusDePret;
 
 export type LireModule = <T>(module: string) => T;
@@ -45,10 +49,11 @@ const montantPermis = (v: unknown): v is Centimes => Number.isSafeInteger(v) && 
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, accepte, garantie } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, vers, accepte, garantie } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
   if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'resilier_une_assurance' || type === 'demander_l_aide') return { type, unite: rang };
+  if (type === 'changer_de_traitement' && (vers === 'regulier' || vers === 'irregulier')) return { type, unite: rang, vers };
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
   if (type === 'assurer_une_foret') {
     const { formule, capitalParHa } = (garantie ?? {}) as Record<string, unknown>;
@@ -59,7 +64,7 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
     return demande === null && pret ? null : { type, unite: rang, prix, pret: demande };
   }
   if (type === 'vendre_une_coupe' && SORTES_DE_COUPE.includes(coupe as SorteDeCoupe) && typeof enSeance === 'boolean' && montantPermis(prixMinimum)) {
-    return { type, unite: rang, coupe: coupe as SorteDeCoupe, enSeance, prixMinimum };
+    return { type, unite: rang, coupe: coupe as SorteDeCoupe, enSeance, prixMinimum, ...(sansAutorisation === true ? { sansAutorisation } : {}) };
   }
   return null;
 }
@@ -111,6 +116,13 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (!uniteDuMonde.exploitable || auCable) return 'inexploitable';
         return coupeDuJoueur(commande.coupe, lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null ? 'rien_a_couper' : null;
       }
+      // Une coupe en vente ou en chantier a été préparée pour la forêt d'aujourd'hui.
+      case 'changer_de_traitement':
+        if (!estAMoi) return 'pas_a_vous';
+        if (forets.saisies.includes(unite)) return 'foret_saisie';
+        if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
+        if (lire<EtatDeLExploitation>('exploitation').bois.some((b) => b.unite === unite)) return 'chantier_en_cours';
+        return autreTraitement(lire<EtatDeLaForet>('croissance').unites[unite]) === commande.vers ? null : 'traitement_impossible';
       // Payé avec la plantation, plus tard : la trésorerie d'aujourd'hui n'y change rien.
       case 'decider_du_degagement':
         if (!estAMoi) return 'pas_a_vous';

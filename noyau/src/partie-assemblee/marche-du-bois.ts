@@ -46,6 +46,8 @@ export interface LotSurPied {
   enGreAGre: boolean;
   // Le propriétaire le fait couper dès que la coupe est permise, et vendra le bois au bord de la route (D-0336 P1).
   faconne?: true;
+  // Le joueur n'attend pas l'autorisation que cette coupe demande (D-0161).
+  sansAutorisation?: true;
   // Fixé par le joueur ; un bot s'en tient à son estimation.
   prixMinimum?: Centimes;
   // Le bois d'une coupe déjà vendue que son acheteur remet en vente (D-0317 P4) : son chantier attend.
@@ -122,9 +124,9 @@ export type OrdreDuMarche =
   | { type: 'refuser_une_offre'; lot: number; montant: Centimes }
   | { type: 'conclure'; lot: number } & Achat;
 
-// Les acheteurs ont un rang pour les séances : les scieries, les industriels, puis le joueur.
+// Les acheteurs ont un rang pour les séances : les scieries, les industriels, les négociants, puis le joueur.
 export function acheteurs(monde: Monde): string[] {
-  return [...monde.scieries.map((s) => s.id), ...monde.industriels, monde.joueur];
+  return [...monde.scieries.map((s) => s.id), ...monde.industriels, ...monde.negociants, monde.joueur];
 }
 
 export function estJourDeSeance(jour: number, monde: Monde, p: Parametres): boolean {
