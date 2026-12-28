@@ -74,15 +74,18 @@ describe('en avoir deux', () => {
 
 describe('choisir la scierie qui reçoit le bois', () => {
   it('avec deux scieries possibles, il faut dire laquelle ; le bois va à celle-là, même plus loin', () => {
-    const calme = sansAchats(deux);
+    // Réglées avant l'achat, elles n'ont rien acheté d'elles-mêmes.
+    const calme = acheter(acheter(sansAchats(arrivee), 0), 1);
     const lot = partie.vueDuMarche(calme).coupes.find((c) => c.essencePrincipale === 'pin_maritime' && c.empechement === null && c.prixDemandeCentimes !== null && c.versMesScieries.length === 2 && c.versMesScieries.every((s) => s.empechement === null))!;
     const [proche, loin] = lot.versMesScieries;
     expect(proche.distanceKm).toBeLessThanOrEqual(loin.distanceKm);
     const offre = { type: 'offrir_pour_une_coupe' as const, lot: lot.lot, prix: lot.prixDemandeCentimes! };
     expect(partie.refusDeCoupe(calme, { ...offre, scierie: null })).toBe('scierie_a_choisir');
+    const achats = (e: EtatPartie) => [sesAchats(e, loin.scierie), sesAchats(e, proche.scierie)];
+    const [auLoin, auPres] = achats(calme);
     let etat = demander(calme, 'offres_du_joueur', { ...offre, scierie: loin.scierie });
     expect(noms(etat)).toContain('bois_achete');
-    expect([sesAchats(etat, loin.scierie), sesAchats(etat, proche.scierie)]).toEqual([1, 0]);
+    expect(achats(etat)).toEqual([auLoin + 1, auPres]);
     // Le vendeur est parti avec son bois : elles ne scient que ce que le joueur achète.
     const scie = (rang: number) => partie.mesScieries(etat).find((s) => s.rang === rang)!.mois.reduce((s, m) => s + m.scieM3, 0);
     const avant = scie(proche.scierie);
