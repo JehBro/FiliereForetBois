@@ -2,7 +2,7 @@
 // forêt, et une indemnité versée le jour du sinistre.
 
 import { depuisEuros, type Centimes } from '../argent/argent';
-import { creerPrimes, indemnite, type FormuleAssurance, type NatureDeSinistre } from '../economie/assurance';
+import { creerPrimes, indemnite, valeurDuPeuplementDetruit, type FormuleAssurance, type NatureDeSinistre } from '../economie/assurance';
 import type { CauseDeChablis } from '../foret/chablis';
 import type { UniteForestiere } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
@@ -82,8 +82,8 @@ export function creerAssurances(monde: () => Monde, p: Parametres) {
     const partDetruite = avant.essences.reduce((s, { essence, dixMilliemes }) => s + (dixMilliemes / TOUT_LE_VOLUME) * (parts[essence] ?? 0), 0);
     // D-0303 : une forêt vaut son sol nu et ses arbres.
     const { indices } = contexte.lire<EtatDuMarche>('marche');
-    const valeurDesArbres = Math.max(0, valeurs.valeurDeLaForet(avant, rang, indices, 'joueur') - valeurs.valeurDuSolNu(rang));
-    const montant = indemnite(contrat.formule, contrat.capitalParHa, NATURE[cause], surfaceHa(rang) * partDetruite, Math.round(valeurDesArbres * partDetruite));
+    const valeurDetruite = Math.max(0, valeurDuPeuplementDetruit(valeurs.valeurDeLaForet(avant, rang, indices, 'joueur'), valeurs.valeurDuSolNu(rang), partDetruite));
+    const montant = indemnite(contrat.formule, contrat.capitalParHa, NATURE[cause], surfaceHa(rang) * partDetruite, valeurDetruite);
     if (montant === 0) return;
     payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant, motif: { poste: 'indemnite_d_assurance', unite: rang } });
     annoncer(contexte, { unite: rang, nom: 'indemnite_recue', montant });

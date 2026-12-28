@@ -72,28 +72,41 @@ describe('Saison de la demande [D-0338 P2, précision]', () => {
   });
 });
 
-describe('Parc à sciages plein [D-0338 P3, précision]', () => {
+describe('Stock de sciages plein [D-0338 P3, précision, D-0354 P1]', () => {
   it('le surplus se vend au comptant, le stock reste au plein', () => {
-    expect(Carnet.entreeAuParcASciages(900, 200, 1000)).toEqual({ stockM3: 1000, surplusVenduAuComptantM3: 100 });
+    expect(Carnet.entreeAuStockDeSciages(900, 200, 1000)).toEqual({ stockM3: 1000, surplusVenduAuComptantM3: 100 });
   });
 
   it('avec de la place, tout entre au parc', () => {
-    expect(Carnet.entreeAuParcASciages(500, 200, 1000)).toEqual({ stockM3: 700, surplusVenduAuComptantM3: 0 });
+    expect(Carnet.entreeAuStockDeSciages(500, 200, 1000)).toEqual({ stockM3: 700, surplusVenduAuComptantM3: 0 });
   });
 });
 
 describe('Parc, comptant, consigne et échéance [D-0344]', () => {
-  it('parc à sciages = un nombre de semaines de production', () => {
-    expect(Carnet.capaciteDuParcASciages(3_900, 5)).toBe(19_500);
+  it('stock de sciages, vert et sec ensemble = un nombre de semaines de production (inventé : le vrai est privé) [D-0354 P1]', () => {
+    expect(Carnet.capaciteDuStockDeSciages(3_900, 5)).toBe(19_500);
   });
 
   it('le comptant se vend 5 % sous le prix du scénario', () => {
     expect(Carnet.prixAuComptant(20_000, 0.05)).toBe(19_000);
   });
 
-  it('accepte tant que le promis tient dans la production prévue plus le stock', () => {
-    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, 500, 2_200, 300)).toBe(true);
-    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, 600, 2_200, 300)).toBe(false);
+  it('accepte tant que le promis tient dans le bois du parc à grumes plus le stock de la sorte demandée [D-0354 P3]', () => {
+    const stock = { vertM3: 300, secM3: 100 };
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, { volumeM3: 500, sorte: 'vert' }, 2_200, stock)).toBe(true);
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, { volumeM3: 600, sorte: 'vert' }, 2_200, stock)).toBe(false);
+  });
+
+  it('commande de sec : le stock vert ne compte pas ; le parc à grumes compte si le séchage finit avant la livraison [D-0354 P3, précision]', () => {
+    const stock = { vertM3: 300, secM3: 100 };
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, { volumeM3: 300, sorte: 'sec', sechagePossibleAvantLaLivraison: true }, 2_200, stock)).toBe(true);
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(2_000, { volumeM3: 400, sorte: 'sec', sechagePossibleAvantLaLivraison: true }, 2_200, stock)).toBe(false);
+  });
+
+  it('commande de sec dont le séchage ne finirait pas à temps : seul le stock sec compte [précision]', () => {
+    const stock = { vertM3: 300, secM3: 100 };
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(0, { volumeM3: 100, sorte: 'sec', sechagePossibleAvantLaLivraison: false }, 2_200, stock)).toBe(true);
+    expect(Carnet.accepterCeQueLaScieriePeutTenir(0, { volumeM3: 150, sorte: 'sec', sechagePossibleAvantLaLivraison: false }, 2_200, stock)).toBe(false);
   });
 
   it('à l’échéance, le client paie ce qui est prêt, pénalité sur le manquant, commande close', () => {

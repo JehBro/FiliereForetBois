@@ -3,7 +3,7 @@
 //
 // U-0036, D-0163 J1, D-0224, D-0273, D-0302 à D-0304. Pas encore construits, donc absents
 // d'ici : les ventes d'A4 pour rendement insuffisant, le réinvestissement des bots intégrés
-// (D-0225, R-36) et la revente par le joueur (U-0045, R-66).
+// (D-0225, R-36).
 
 import type { Centimes } from '../argent/argent';
 import { vendSurEvenementDeVie, type ArchetypeProprietaire } from '../bots/marche-des-forets';
@@ -18,6 +18,7 @@ import { creerAssurances } from './assurances-des-forets';
 import { creerVerification, type CommandeDeForet } from './commandes-de-foret';
 import { coupeDuJoueur } from './coupes-du-joueur';
 import { creerAchatsDesBots } from './achats-de-forets-des-bots';
+import { creerCertifications } from './certifications-des-forets';
 import { creerExpertises } from './expertises';
 import type { EtatDuMarche } from './marche-du-bois';
 import { resumerLesVieillesAnnees } from './journal-du-joueur';
@@ -37,6 +38,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
   const assurances = creerAssurances(monde, p);
+  const certifications = creerCertifications(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const mettreEnVente = creerMiseEnVente(monde, p);
   const achatsDesBots = creerAchatsDesBots(monde, p, valeurs);
@@ -92,8 +94,12 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function retirerLesAnciennes(etat: EtatDesForets, jour: number): EtatDesForets {
     const enMois = (depuis: number) => ((jour - depuis) * MOIS_PAR_AN) / JOURS_PAR_AN;
     const retirees = etat.annonces.filter((a) => !etat.saisies.includes(a.unite) && annonceRetiree(enMois(a.depuis), lireNombre(p, 'delai_retrait_annonce_foret_mois')));
-    return retirees.reduce((suivant, { unite }) => fermerLAnnonce(suivant, unite, { jour, unite, nom: 'annonce_retiree' }), etat);
+    return retirees.reduce((suivant, { unite, vendeur }) =>
+      (vendeur === monde().joueur ? retirerLaSienne(suivant, unite, jour) : fermerLAnnonce(suivant, unite, { jour, unite, nom: 'annonce_retiree' })), etat);
   }
+
+  const retirerLaSienne = (etat: EtatDesForets, unite: number, jour: number): EtatDesForets =>
+    noter({ ...etat, annonces: etat.annonces.filter((a) => a.unite !== unite) }, { jour, unite, nom: 'foret_retiree_de_la_vente' });
 
   function fermerLAnnonce(etat: EtatDesForets, unite: number, pourLeJoueur: Nouvelle): EtatDesForets {
     const negociait = etat.negociations.some((n) => n.unite === unite);
@@ -186,12 +192,14 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   // Le vendeur touche le prix moins ses frais ; l'acheteur paie le prix et les siens (D-0224 V4).
-  function regler(acheteur: string, { unite, vendeur, prix, frais }: Promesse, contexte: ContexteDePas): void {
+  function regler(acheteur: string, { unite, vendeur, prix, frais }: Promesse, saisie: boolean, contexte: ContexteDePas): void {
     const estAuJoueur = vendeur === monde().joueur;
+    const net = prix - valeurs.fraisDuVendeur(prix);
     payer(contexte, { de: acheteur, vers: vendeur, montant: prix, motif: { poste: estAuJoueur ? 'vente_de_foret' : 'achat_de_foret', unite } });
     if (acheteur !== EXTERIEUR) payer(contexte, { de: acheteur, vers: EXTERIEUR, montant: frais, motif: { poste: 'frais_d_achat', unite } });
     payer(contexte, { de: vendeur, vers: EXTERIEUR, montant: valeurs.fraisDuVendeur(prix), motif: { poste: 'frais_de_vente', unite } });
-    if (estAuJoueur) contexte.ordonner('emprunts', { type: 'encaisser', montant: prix - valeurs.fraisDuVendeur(prix) });
+    // Saisie, sa vente paie toute la dette ; vendue par lui, seulement le prêt qui l'a payée (D-0331 P8).
+    if (estAuJoueur) contexte.ordonner('emprunts', saisie ? { type: 'encaisser', montant: net } : { type: 'bien_vendu', gage: { bien: 'foret', numero: unite }, prix: net });
   }
 
   // Le premier du mois, les bots qui placent leur argent dans la forêt font leurs offres.
@@ -202,6 +210,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const promesse = promettre(annonce, acheteur, prix, null, suivant, contexte);
       suivant = fermerLAnnonce(suivant, unite, { jour: contexte.jourDeJeu, unite, nom: 'foret_vendue_a_un_autre' });
       suivant = { ...suivant, promesses: [...suivant.promesses, promesse] };
+      if (annonce.prixMinimum !== undefined) suivant = noter(suivant, { jour: contexte.jourDeJeu, unite, nom: 'acheteur_de_foret_trouve', montant: prix });
     }
     return suivant;
   }
@@ -210,17 +219,18 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const { jourDeJeu: jour } = contexte;
     let suivant = etat;
     for (const promesse of etat.promesses) {
-      const { unite, acheteur, prix, frais, pret, priorite } = promesse;
+      const { unite, vendeur, acheteur, prix, frais, pret, priorite } = promesse;
+      const saisie = suivant.saisies.includes(unite);
       // Le joueur ne reçoit que les nouvelles de ses propres achats.
       const dire = (nom: Nouvelle['nom'], montant?: Centimes) => {
         if (acheteur === monde().joueur) suivant = noter(suivant, { jour, unite, nom, ...(montant === undefined ? {} : { montant }) });
       };
       const transferer = (nouveau: string, payeur: string) => {
-        regler(payeur, promesse, contexte);
-        const vente = { jour, unite, vendeur: promesse.vendeur, acheteur: nouveau, prix, categorie: valeurs.categorie(contexte.lire<EtatDeLaForet>('croissance').unites[unite], unite) };
+        regler(payeur, promesse, saisie, contexte);
+        const vente = { jour, unite, vendeur, acheteur: nouveau, prix, categorie: valeurs.categorie(contexte.lire<EtatDeLaForet>('croissance').unites[unite], unite) };
         const recentes = suivant.ventes.filter((v) => v.jour > jour - valeurs.dureeMoyenneJours);
         suivant = { ...suivant, acquises: { ...suivant.acquises, [unite]: nouveau }, ventes: [...recentes, vente] };
-        if (promesse.vendeur === monde().joueur) suivant = noter({ ...suivant, saisies: suivant.saisies.filter((u) => u !== unite), sansOffre: suivant.sansOffre.filter((u) => u !== unite) }, { jour, unite, nom: 'foret_saisie_vendue', montant: prix });
+        if (vendeur === monde().joueur) suivant = noter({ ...suivant, saisies: suivant.saisies.filter((u) => u !== unite), sansOffre: suivant.sansOffre.filter((u) => u !== unite) }, { jour, unite, nom: saisie ? 'foret_saisie_vendue' : 'foret_vendue', montant: prix });
       };
       const prise = priorite !== null && priorite.jour <= jour;
       if (!prise && promesse.signatureLe > jour) continue;
@@ -232,8 +242,9 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         dire('priorite_exercee');
       } else if (tresorerie(contexte, monde(), acheteur) + (pret?.montant ?? 0) < prix + frais) {
         dire('signature_impossible');
+        if (vendeur === monde().joueur && !saisie) suivant = noter(suivant, { jour, unite, nom: 'vente_de_foret_annulee' });
       } else {
-        if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret });
+        if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret, gage: { bien: 'foret', numero: unite } });
         transferer(acheteur, acheteur);
         if (acheteur === monde().joueur) suivant = { ...suivant, achetees: { ...suivant.achetees, [unite]: { jour, prix, erreur: erreurDEstimation(p, false, contexte) } } };
         dire('foret_achetee', prix);
@@ -277,6 +288,12 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
         return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
+      case 'vendre_la_foret': {
+        const { prixMinimum } = commande;
+        return noter({ ...etat, annonces: [...etat.annonces, { unite, vendeur: joueur, depuis: jour, estimation: prixMinimum, prixMinimum }] }, { jour, unite, nom: 'foret_mise_en_vente', montant: prixMinimum });
+      }
+      case 'garder_la_foret':
+        return retirerLaSienne(etat, unite, jour);
       case 'changer_de_traitement':
         contexte.ordonner('croissance', { type: 'changer_de_traitement', unite });
         return noter(etat, { jour, unite, nom: commande.vers === 'irregulier' ? 'passage_en_irregulier' : 'passage_en_regulier' });
@@ -297,6 +314,12 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return noter({ ...etat, assurances: [...etat.assurances, assurances.souscrire(unite, commande.garantie, contexte)] }, { jour, unite, nom: 'assurance_souscrite', montant: assurances.prime(unite, commande.garantie) });
       case 'resilier_une_assurance':
         return { ...etat, assurances: etat.assurances.map((a) => (a.unite === unite ? { ...a, resiliee: true } : a)) };
+      case 'certifier_la_foret': {
+        const { referentiel } = commande;
+        return noter({ ...etat, certifications: [...etat.certifications, certifications.engager(unite, referentiel, contexte)] }, { jour, unite, nom: referentiel === 'pefc' ? 'foret_certifiee_pefc' : 'foret_certifiee_fsc', montant: certifications.coutParAn(unite) });
+      }
+      case 'arreter_la_certification':
+        return { ...etat, certifications: etat.certifications.map((c) => (c.unite === unite ? { ...c, arretee: true } : c)) };
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -306,7 +329,15 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // La forêt reste au joueur jusqu'à sa vente, mais il n'y coupe plus. Une coupe déjà en vente
   // ou en chantier va à son terme ; la banque met la forêt aux enchères ensuite.
   function saisir(etat: EtatDesForets, unites: number[], { jourDeJeu: jour }: ContexteDePas): EtatDesForets {
-    return unites.reduce((suivant, unite) => noter(suivant, { jour, unite, nom: 'foret_saisie' }), { ...etat, saisies: [...etat.saisies, ...unites] });
+    return unites.reduce((suivant, unite) => noter(suivant, { jour, unite, nom: 'foret_saisie' }), { ...etat, annonces: etat.annonces.filter((a) => !unites.includes(a.unite)), saisies: [...etat.saisies, ...unites] });
+  }
+
+  // La forêt a son type d'avant la coupe : replanter ne le change pas.
+  function apresUneCoupeRase(etat: EtatDesForets, rang: number, { lire, jourDeJeu: jour }: ContexteDePas): EtatDesForets {
+    const engagee = etat.certifications.find((c) => c.unite === rang);
+    if (engagee === undefined || !certifications.depasseLaLimite(rang, lire<EtatDeLaForet>('croissance').unites[rang])) return etat;
+    const suivantes = etat.certifications.map((c) => (c === engagee ? { ...c, enInfraction: true } : c));
+    return noter({ ...etat, certifications: suivantes }, { jour, unite: rang, nom: 'coupe_hors_certification' });
   }
 
   return {
@@ -314,7 +345,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
@@ -323,7 +354,8 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const dossiersDAide = connu.dossiersDAide.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
       const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts, dossiersDAide }, contexte), contexte), contexte), contexte);
       const renouvelees = assurances.renouveler(signe, contexte);
-      const assure = renouvelees.nouvelles.reduce(noter, { ...signe, assurances: renouvelees.assurances });
+      const certifiees = certifications.renouveler(signe, contexte);
+      const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles].reduce(noter, { ...signe, assurances: renouvelees.assurances, certifications: certifiees.certifications });
       if (!estPremierJourDuMois(jourDeJeu)) return assure;
       const suivant = vendreAuxBots(retirerLesAnciennes(assure, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
@@ -331,6 +363,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     // Le contenu a été lu à la réception (lireCommandeDeForet).
     appliquerCommande: (etat, commande: CommandeDatee, contexte) => appliquer(etat as EtatDesForets, commande as unknown as CommandeDeForet, contexte),
     executerOrdre(etat, ordre: Ordre, contexte) {
+      if (ordre.type === 'coupe_rase_faite') return apresUneCoupeRase(etat as EtatDesForets, ordre.unite as number, contexte);
       if (ordre.type === 'saisir') return saisir(etat as EtatDesForets, ordre.unites as number[], contexte);
       if (ordre.type === 'demander_le_degagement') {
         const demande = ordre.degagement as DegagementADecider;

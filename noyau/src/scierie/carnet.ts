@@ -36,21 +36,36 @@ export interface SaisonnaliteDeLaDemande {
 export const facteurSaisonnierDeLaDemande = (mois: number, table: SaisonnaliteDeLaDemande): number =>
   (mois >= AVRIL && mois <= OCTOBRE ? table.avril_octobre : table.novembre_mars);
 
-// P3 : parc plein, le surplus part au comptant ; la ligne ne ralentit pas.
-export function entreeAuParcASciages(stockM3: number, productionM3: number, capaciteM3: number): { stockM3: number; surplusVenduAuComptantM3: number } {
+// P3 : stock plein, le surplus part au comptant ; la ligne ne ralentit pas.
+export function entreeAuStockDeSciages(stockM3: number, productionM3: number, capaciteM3: number): { stockM3: number; surplusVenduAuComptantM3: number } {
   const surplusVenduAuComptantM3 = Math.max(0, stockM3 + productionM3 - capaciteM3);
   return { stockM3: stockM3 + productionM3 - surplusVenduAuComptantM3, surplusVenduAuComptantM3 };
 }
 
 // D-0344 P1.
-export const capaciteDuParcASciages = (productionParSemaineM3: number, semaines: number): number => productionParSemaineM3 * semaines;
+export const capaciteDuStockDeSciages = (productionParSemaineM3: number, semaines: number): number => productionParSemaineM3 * semaines;
 
 // D-0344 P2 : au comptant, on brade un peu ; une commande se paie au prix du scénario.
 export const prixAuComptant = (prixDuScenario: Centimes, decoteComptant: number): Centimes => Math.round(prixDuScenario * (1 - decoteComptant));
 
-// D-0344 P3 : la consigne ne promet que ce que la scierie sciera d'ici l'échéance ou possède déjà.
-export const accepterCeQueLaScieriePeutTenir = (dejaPromisM3: number, nouvelleCommandeM3: number, productionPrevueM3: number, stockM3: number): boolean =>
-  dejaPromisM3 + nouvelleCommandeM3 <= productionPrevueM3 + stockM3;
+export interface CommandeATenir {
+  volumeM3: number;
+  sorte: 'vert' | 'sec';
+  sechagePossibleAvantLaLivraison?: boolean;
+}
+
+// D-0354 P3 : la consigne ne promet que ce que la scierie possède déjà, en stock ou en grumes. Un
+// sciage vert n'est pas livrable en sec, et des grumes ne le sont que si le séchage finit à temps.
+export function accepterCeQueLaScieriePeutTenir(
+  dejaPromisM3: number,
+  { volumeM3, sorte, sechagePossibleAvantLaLivraison }: CommandeATenir,
+  sciagesDuParcAGrumesM3: number,
+  stock: { vertM3: number; secM3: number },
+): boolean {
+  const grumesUtiles = sorte === 'vert' || sechagePossibleAvantLaLivraison === true;
+  const possedeM3 = (sorte === 'vert' ? stock.vertM3 : stock.secM3) + (grumesUtiles ? sciagesDuParcAGrumesM3 : 0);
+  return dejaPromisM3 + volumeM3 <= possedeM3;
+}
 
 // D-0344 P4 : le client prend et paie ce qui est prêt ; seul ce qui manque coûte une pénalité.
 export function clotureALEcheance(volumeCommandeM3: number, volumePretM3: number, prixM3: Centimes, penaliteRetard: number): { livreM3: number; payeCentimes: Centimes; penaliteCentimes: Centimes; close: true } {

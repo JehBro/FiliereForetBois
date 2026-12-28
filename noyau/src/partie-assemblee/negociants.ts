@@ -117,20 +117,17 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
       };
     },
 
-    offrirEnSeance(catalogue: LotSurPied[], plancherObserveM3: (lot: LotSurPied) => number, contexte: ContexteDePas): void {
+    offrirEnSeance(catalogue: LotSurPied[], { plancherObserveM3, affiches }: { plancherObserveM3: (lot: LotSurPied) => number; affiches: Map<number, number> }, contexte: ContexteDePas): void {
       const interessants = catalogue.filter(interesse);
       for (const { id, presse, resteConteneurs, caisse } of situations(contexte)) {
         const auLot = (prixM3: number, lot: LotSurPied): Centimes => Math.round(prixM3 * versM3(lot.volumeAnnonce));
         const candidats = interessants.flatMap((lot) => {
           const limite = limiteDuLotM3(lot, presse);
           const offre = offreSousPli(limite, plancherObserveM3(lot), lireNombre(p, 'concurrents_depart'));
-          return offre <= 0 ? [] : [{ lot: lot.id, limite: auLot(limite, lot), offre: auLot(offre, lot) }];
+          return offre <= 0 ? [] : [{ lot: lot.id, limite: auLot(limite, lot), offre: auLot(offre, lot), offreBasse: offre < affiches.get(lot.id)!, volumeM3: enConteneurs(aExporter(lot)) }];
         });
-        let reste = resteConteneurs;
-        for (const choisi of choisirLots(candidats, caisse)) {
-          const conteneurs = enConteneurs(aExporter(interessants.find((l) => l.id === choisi)!));
-          if (conteneurs > reste) continue;
-          reste -= conteneurs;
+        // Sa place se compte en conteneurs.
+        for (const choisi of choisirLots(candidats, caisse, resteConteneurs)) {
           contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: acheteurs(monde()).indexOf(id), lot: choisi, montantCentimes: candidats.find((c) => c.lot === choisi)!.offre } });
         }
       }

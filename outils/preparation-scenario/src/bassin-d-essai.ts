@@ -40,7 +40,7 @@ const REMPLACENT_LES_VALEURS_PRIVEES = {
   mois_ralentissement: [1, 2],
   salaries_par_ligne: { grande_canter: 50, moyenne: 10, petite_ruban: 2 },
   part_production_en_commandes: 0.5,
-  capacite_parc_sciages_semaines: 10,
+  capacite_stock_sciages_semaines: 10,
 };
 
 const VALEURS_PRIVEES = new URL('../../../parametres/parametres-prives.json', import.meta.url);

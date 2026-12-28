@@ -1,6 +1,26 @@
-// Certification et chaîne de contrôle (R07-16).
+// Certification et chaîne de contrôle (R07-16, D-0353 P2).
+
+import { valeurDeLaTable } from '../parametres';
 
 // La mention « certifié » ne passe à l'acheteur que s'il est certifié en chaîne de contrôle.
 export function mentionTransmise(lotCertifie: boolean, acheteurCertifieChaineDeControle: boolean): boolean {
   return lotCertifie && acheteurCertifieChaineDeControle;
 }
+
+export type CasDeCoupeRase = 'general' | 'montagne' | 'taillis_peupleraie_plantation_resineuse';
+
+export const surfaceMaxCoupeRaseCertifiee = (cas: CasDeCoupeRase, table: Record<string, number>): number => valeurDeLaTable(table, cas, 'surface_max_coupe_rase_certifiee_ha');
+
+// D-0353 P2 : le seuil le plus strict l'emporte quand une forêt cumule deux cas.
+export function surfaceMaxCoupeRasePourUneForet(enMontagne: boolean, taillisPeupleraieOuPlantationResineuse: boolean, table: Record<string, number>): number {
+  const cas: CasDeCoupeRase[] = [];
+  if (enMontagne) cas.push('montagne');
+  if (taillisPeupleraieOuPlantationResineuse) cas.push('taillis_peupleraie_plantation_resineuse');
+  if (cas.length === 0) cas.push('general');
+  return Math.min(...cas.map((c) => surfaceMaxCoupeRaseCertifiee(c, table)));
+}
+
+// Un bois malade ou tombé se coupe sans compter.
+export const compteDansLaLimiteDeCoupeRase = (coupeSanitaire: boolean): boolean => !coupeSanitaire;
+
+export const certificationSuspendue = (anneesDepuisLInfraction: number, dureeSuspensionAns: number): boolean => anneesDepuisLInfraction < dureeSuspensionAns;

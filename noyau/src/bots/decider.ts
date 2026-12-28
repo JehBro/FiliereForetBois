@@ -48,6 +48,8 @@ export interface LotVu {
 export interface LotVuEnSeance extends LotVu {
   plancherObserveM3: number;
   concurrentsAttendus: number;
+  // Affiché pour la séance (D-0307 P2) ; le prix de retrait, lui, reste caché (D-0143).
+  prixDemandeM3?: number;
 }
 
 export interface PropositionRecue extends LotVu {
@@ -193,7 +195,7 @@ function offresEnSeance(vue: VueDAcheteur, limiteDuLot: (lot: LotVu) => number, 
     if (offre <= 0) continue;
     offresAuM3.set(lot.lot, offre);
     // Montants du lot entier : le disponible se compare à ce qu'on paierait.
-    candidats.push({ lot: lot.lot, limite: auCentime(limite * lot.volumeEstimeM3), offre: auCentime(offre * lot.volumeEstimeM3) });
+    candidats.push({ lot: lot.lot, limite: auCentime(limite * lot.volumeEstimeM3), offre: auCentime(offre * lot.volumeEstimeM3), offreBasse: offre < (lot.prixDemandeM3 ?? 0) });
   }
   const choisis = choisirLots(candidats, disponible(vue.tresorerie, vue.plancherTresorerie, vue.engagementsReserves));
   return choisis.map((lot) => ({ type: 'offre_sous_pli', acteur: vue.acteur, lot, prixM3: offresAuM3.get(lot)! }));

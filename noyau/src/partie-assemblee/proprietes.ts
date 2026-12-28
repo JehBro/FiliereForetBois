@@ -2,6 +2,7 @@
 // l'autre. Le bassin donne les propriétaires du départ ; la partie ne garde que les
 // unités qui ont changé de main.
 
+import type { CertificationDeForet } from './certifications-des-forets';
 import type { AssuranceDeForet } from './assurances-des-forets';
 import type { Centimes } from '../argent/argent';
 import type { Chablis } from '../foret/chablis';
@@ -15,6 +16,8 @@ export interface Annonce {
   depuis: number;
   // Ce que la forêt vaut aux yeux de son vendeur, le jour de la mise en vente.
   estimation: Centimes;
+  // Celui d'une forêt que le joueur vend lui-même (U-0045) : il ne le quitte pas.
+  prixMinimum?: Centimes;
 }
 
 // Un prêt demandé à la banque : pour lui-même, ou pour payer une forêt (D-0256).
@@ -61,6 +64,7 @@ export type NomDeNouvelle =
   | 'expertise_rendue' | 'offre_acceptee' | 'offre_refusee' | 'contre_proposition' | 'foret_achetee'
   | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
   | 'coupe_vendue' | 'coupe_invendue' | 'contrat_signe' | 'contrat_mal_livre' | 'contrat_rompu' | 'contrat_termine' | 'carte_gagnee' | 'collection_complete' | 'commande_sans_effet' | 'commande_en_retard' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
+  | 'foret_mise_en_vente' | 'foret_retiree_de_la_vente' | 'acheteur_de_foret_trouve' | 'foret_vendue' | 'vente_de_foret_annulee'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
@@ -68,6 +72,7 @@ export type NomDeNouvelle =
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
   | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
+  | 'foret_certifiee_pefc' | 'foret_certifiee_fsc' | 'coupe_hors_certification' | 'certification_suspendue' | 'certification_terminee' | 'certification_impayee'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
@@ -88,6 +93,7 @@ export const OBJECTIFS_ATTEINTS_PAR: Partial<Record<NomDeNouvelle, string[]>> = 
   bois_achete: ['acheter_lot_de_grumes', 'acheter_coupe_sur_pied'],
   coupe_exploitee: ['faire_exploiter'],
   bois_abattu_vendu: ['vendre_par_qualite'],
+  foret_certifiee_pefc: ['obtenir_pefc'],
 };
 
 // Ce qui est arrivé au joueur, pour sa fiche de parcelle puis son journal.
@@ -155,6 +161,8 @@ export interface EtatDesForets {
   dossiersDAide: DossierDAide[];
   // Forêts que le joueur a assurées (U-0153).
   assurances: AssuranceDeForet[];
+  // Forêts que le joueur a certifiées (U-0136).
+  certifications: CertificationDeForet[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

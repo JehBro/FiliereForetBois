@@ -5,6 +5,7 @@ import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/comman
 import { dateEnClair } from '../vues/bassin';
 import {
   coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, phraseDeLAssurance, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
@@ -28,8 +29,10 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   if (p.aVendre !== null) return [faireUneOffre(p, p.aVendre, commander)];
   if (p.saisie) return [aide('La banque a saisi cette forêt et cherche un acheteur. Le prix paiera votre dette ; ce qui dépasse sera à vous.')];
   if (p.proprietaire !== 'moi') return [aide('Cette forêt n’est ni à vous, ni à vendre. Vous pouvez seulement la faire expertiser.')];
+  // Une forêt à vendre ne change plus : seule la vente se montre.
+  if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...changerLeTraitement(p, commander), ...assurerLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...changerLeTraitement(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -73,6 +76,39 @@ function assurerLaForet({ unite, assurance, garantiesProposees }: VueDeParcelle,
     element('label', { class: 'consigne-champ' }, element('span', {}, 'Garantie'), element('span', { class: 'consigne-saisie' }, choix)),
     aide(PHRASE_DE_L_ASSURANCE),
   ], 'Assurer', commander, () => ({ type: 'assurer_une_foret', unite, garantie: garantiesProposees[Number(choix.value)].garantie }))];
+}
+
+// U-0136.
+function certifierLaForet({ unite, certification }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (certification === null) return [];
+  const engagement = phraseDeLEngagement(certification);
+  if (engagement !== null) {
+    if (certification.engagement!.arretee) return [element('h3', {}, 'Certification'), element('p', {}, engagement)];
+    return [bloc<CommandeDeForet>('Certification', [element('p', {}, engagement)], 'Arrêter à l’échéance', commander, () => ({ type: 'arreter_la_certification', unite }))];
+  }
+  const choix = element('select', {}, ...Object.entries(REFERENTIELS).map(([value, nom]) => element('option', { value }, nom)));
+  return [bloc<CommandeDeForet>('Certifier cette forêt', [
+    element('p', {}, phraseDeLaCertification(certification)),
+    element('label', { class: 'consigne-champ' }, element('span', {}, 'Référentiel'), element('span', { class: 'consigne-saisie' }, choix)),
+  ], `Certifier pour ${montantExact(certification.coutParAnCentimes)} par an`, commander, () => ({ type: 'certifier_la_foret', unite, referentiel: choix.value as Referentiel }))];
+}
+
+// U-0045, D-0353 P1 : sur le marché des forêts, comme toutes les autres.
+function vendreLaForet({ unite, venteDeMaForet: vente }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (vente === null) return [];
+  const enCours = phraseDeLaVenteDeForet(vente);
+  if (vente.promesse !== null) return [element('h3', {}, 'Vente de la forêt'), element('p', {}, enCours!)];
+  if (enCours !== null) return [bloc<CommandeDeForet>('Vente de la forêt', [element('p', {}, enCours)], 'La garder', commander, () => ({ type: 'garder_la_foret', unite }))];
+  if (vente.empechement !== null) return [element('h3', {}, 'Vendre cette forêt'), aide(messageDeRefus(vente.empechement))];
+  const minimum = champDeMontant('Prix minimum', vente.valeurCentimes);
+  return [bloc<CommandeDeForet>('Vendre cette forêt', [
+    lignes([['Valeur estimée', vente.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(vente.valeurCentimes)]]),
+    minimum.bloc,
+    aide(phraseDesFraisDeVente(vente)),
+  ], 'Mettre la forêt en vente', commander, () => {
+    const prixMinimum = lireMontant(minimum.saisie.value);
+    return prixMinimum === null ? null : { type: 'vendre_la_foret', unite, prixMinimum };
+  })];
 }
 
 // D-0331 P7 : la question se pose à la plantation ; sans réponse, personne ne dégage.
@@ -134,9 +170,11 @@ function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number]
     const prixMinimum = lireMontant(minimum.saisie.value);
     return prixMinimum === null ? null : { type: 'vendre_une_coupe', unite: p.unite, coupe: coupe.sorte, enSeance: canal.value === 'seance', prixMinimum, ...enPlus };
   };
+  const avertissement = avertissementDeCertification(coupe);
   const vente = bloc<CommandeDeForet>(nomDeLaCoupe(coupe.sorte), [
     element('p', {}, effetDeLaCoupe(coupe.sorte)),
     lignes(lignesDeLaCoupe(coupe)),
+    ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]),
     element('label', { class: 'consigne-champ' }, element('span', {}, 'Vente'), element('span', { class: 'consigne-saisie' }, canal)),
     minimum.bloc,
     aide('Un expert compte et marque les arbres avant la vente. Sous votre minimum, la coupe reste invendue.'),

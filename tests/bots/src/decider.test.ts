@@ -74,9 +74,9 @@ describe('Decider d’une scierie : assemblage des règles (D-0184)', () => {
     expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 7, lot: 1, prixM3: 12_375 }]);
   });
 
-  it('jamais d’offre au-delà de la limite : pas d’offre sur un lot dont le plancher la dépasse', () => {
+  it('plancher au-dessus de la limite : il offre quand même L × (n − 1)/n = 13 500 × 3/4 = 10 125 [D-0343 P1, D-0349 P1]', () => {
     const c = Decider.scierie(vue({ lotsEnSeance: [lotEnSeance(1, 14_000)] }), REGLE, tirageFixe());
-    expect(offres(c)).toEqual([]);
+    expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 7, lot: 1, prixM3: 10_125 }]);
   });
 
   it('aucune offre ne dépasse la limite, quels que soient les lots vus', () => {
@@ -97,6 +97,26 @@ describe('Decider d’une scierie : assemblage des règles (D-0184)', () => {
     // Disponible 1 500 000 : un seul lot de 100 m³ tient.
     const v = vue({ tresorerie: 2_500_000, plancherTresorerie: 1_000_000, lotsEnSeance: [lotEnSeance(2, 11_000), lotEnSeance(1, 9_000)] });
     expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot)).toEqual([1]);
+  });
+
+  it('le budget va d’abord aux lots où son offre atteint le prix demandé, même à moindre marge [D-0349 P2]', () => {
+    // Lot 1 : offre 12 375 sous le prix demandé de 13 000 ; lot 2 : offre 12 875 au-dessus du prix demandé de 12 000.
+    // Disponible 1 500 000 : un seul lot tient, c'est le lot 2.
+    const v = vue({
+      tresorerie: 2_500_000,
+      plancherTresorerie: 1_000_000,
+      lotsEnSeance: [lotEnSeance(1, 9_000, { prixDemandeM3: 13_000 }), lotEnSeance(2, 11_000, { prixDemandeM3: 12_000 })],
+    });
+    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot)).toEqual([2]);
+  });
+
+  it('avec ce qui reste, il dépose aussi ses offres basses [D-0349 P2]', () => {
+    const v = vue({
+      tresorerie: 4_000_000,
+      plancherTresorerie: 1_000_000,
+      lotsEnSeance: [lotEnSeance(1, 9_000, { prixDemandeM3: 13_000 }), lotEnSeance(2, 11_000, { prixDemandeM3: 12_000 })],
+    });
+    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot).sort()).toEqual([1, 2]);
   });
 
   it('les engagements déjà réservés réduisent le disponible', () => {
@@ -233,8 +253,9 @@ describe('Decider d’un acheteur d’industrie ou d’énergie (B5)', () => {
     expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 11, lot: 1, prixM3: 5_125 }]);
   });
 
-  it('rien au-delà de sa limite', () => {
-    expect(offres(Decider.acheteurIndustriel(vueI({ lotsEnSeance: [lotEnSeance(1, 6_000)] }), REGLE_I, tirageFixe()))).toEqual([]);
+  it('rien au-delà de sa limite : plancher 6 000 au-dessus, il offre 5 500 × 3/4 = 4 125 [D-0343 P1, D-0349 P1]', () => {
+    const c = Decider.acheteurIndustriel(vueI({ lotsEnSeance: [lotEnSeance(1, 6_000)] }), REGLE_I, tirageFixe());
+    expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 11, lot: 1, prixM3: 4_125 }]);
   });
 
   it('un stock qui baisse le presse : sa limite monte (stock vide : 5 000 + 2 000 = 7 000)', () => {

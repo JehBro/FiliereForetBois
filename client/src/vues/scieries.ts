@@ -193,11 +193,11 @@ export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande)
 export const avisSurUneProposition = ({ retardPossible }: Commande): string =>
   (retardPossible ? 'Au rythme de la semaine passée, elle ne serait pas prête à temps.' : '');
 
-export const CE_QU_EST_LE_CARNET = 'Chaque semaine, des clients vous proposent des commandes de sciages, selon ce que votre ligne a scié la semaine passée. Le prix est fixé le jour de la proposition. Les sciages d’une commande acceptée attendent au parc qu’elle soit complète. À la date promise, le client prend et paie ce qui est prêt.';
+export const CE_QU_EST_LE_CARNET = 'Chaque semaine, des clients vous proposent des commandes de sciages, selon ce que votre ligne a scié la semaine passée. Le prix est fixé le jour de la proposition. Les sciages d’une commande acceptée attendent en stock qu’elle soit complète. À la date promise, le client prend et paie ce qui est prêt.';
 
-export const CE_QUE_FAIT_LE_STOCK = (decoteComptant: number) => `Des sciages sans commande se vendent tout de suite, ${decoteComptant * CENT} % moins cher qu’en commande. Gardés au parc, ils attendent une commande, mais votre argent attend aussi. Quand le parc est plein, le surplus part.`;
+export const CE_QUE_FAIT_LE_STOCK = (decoteComptant: number) => `Des sciages sans commande se vendent tout de suite, ${decoteComptant * CENT} % moins cher qu’en commande. Gardés en stock, ils attendent une commande, mais votre argent attend aussi. Quand le stock est plein, le surplus part.`;
 
-export const phraseDuParcASciages = ({ carnet: { auParcM3, capaciteM3 } }: MaScierie): string => `${volume(auParcM3)} de sciages attendent, pour ${volume(capaciteM3)} de place. Les sciages prêts pour une commande comptent aussi.`;
+export const phraseDuStockDeSciages = ({ carnet: { enStockM3, capaciteM3 } }: MaScierie): string => `${volume(enStockM3)} de sciages attendent, pour ${volume(capaciteM3)} de place. Les sciages prêts pour une commande comptent aussi.`;
 
 export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map(({ essence, famille, volumeM3 }) => [nomDuProduit(essence, famille), volume(volumeM3)]);
 

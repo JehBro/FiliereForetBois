@@ -11,13 +11,14 @@ import { lectureEnMemoire, type EtatDeLaForet, type UniteForestiere } from '../f
 import { creerProjection } from '../foret/projection';
 import { volumeSurPied } from '../foret/croissance';
 import type { ClasseDExploitabilite } from '../geographie/station';
-import { droitsDePriorite } from '../marche/forets';
+import { droitsDePriorite, valeurDeRevente } from '../marche/forets';
 import { prixMinimumParDefaut } from '../marche/invendus';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
-import { lireListe, lireNombre, type Parametres } from '../parametres';
+import { lireListe, lireNombre, lireTable, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
 import type { creerReglementation } from './autorisations';
+import { creerCertifications, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
@@ -72,6 +73,8 @@ export interface CoupeProposee {
   autorisationMois: number;
   // Le plus que coûterait un contrôle à qui coupe sans l'attendre (D-0161) ; null si elle est permise.
   amendeEncourueCentimes: Centimes | null;
+  // Surface permise par la certification quand cette coupe rase la dépasse (U-0136) ; null sinon.
+  limiteDeCertificationHa: number | null;
   // Plantation, sans aide après une coupe (D-0348 P1), et dégagement des jeunes plants (D-0292 P1).
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
@@ -108,6 +111,12 @@ export interface VueDeParcelle<Date = number> {
   // Son contrat, et ce qu'il peut choisir s'il n'en a pas (U-0153).
   assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
   garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
+  // Ce qu'elle coûte par an, et la plus grande coupe rase permise (U-0136). `engagement` : null tant
+  // que la forêt n'est pas certifiée. Seulement chez le joueur.
+  certification: { coutParAnCentimes: Centimes; limiteDeCoupeRaseHa: number; engagement: { referentiel: Referentiel; echeanceLe: Date; arretee: boolean; suspendueJusquAu: Date | null } | null } | null;
+  // Le joueur vend sa forêt : rien, à vendre, ou promise (U-0045, D-0353 P1). `valeurCentimes` : null
+  // sans expertise.
+  venteDeMaForet: { valeurCentimes: Centimes | null; annonce: { prixMinimumCentimes: Centimes; depuis: Date } | null; promesse: { prixCentimes: Centimes; signatureLe: Date } | null; tauxDeFraisDuVendeur: number; tauxDeFraisDeLAcheteur: number; empechement: RefusDeForet | null } | null;
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
   // Ce qui se voit ou s'affiche publiquement.
@@ -152,9 +161,11 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
   const assurances = creerAssurances(monde, p);
+  const certifications = creerCertifications(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
+  const tauxDeFrais = Object.values(lireTable(p, 'frais_acquisition_foret')).reduce((s, taux) => s + taux, 0);
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
 
   function uniteDe(etat: EtatPartie, rang: number): UniteForestiere {
@@ -202,6 +213,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   function coupesProposees(etat: EtatPartie, rang: number, connue: UniteForestiere | null): CoupeProposee[] {
     const vraie = uniteDe(etat, rang);
     const { indices } = etat.modules.marche as EtatDuMarche;
+    const estCertifiee = (etat.modules.forets as EtatDesForets).certifications.some((c) => c.unite === rang);
     return SORTES_DE_COUPE.flatMap((sorte): CoupeProposee[] => {
       const possible = coupeDuJoueur(sorte, vraie, monde(), p);
       if (possible === null) return [];
@@ -216,6 +228,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         valeurCentimes,
         autorisationMois: verdict.statut === 'permise' ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         amendeEncourueCentimes: verdict.statut === 'permise' ? null : verdict.amendeEncourueCentimes,
+        limiteDeCertificationHa: repartDeZero && estCertifiee && certifications.depasseLaLimite(rang, vraie) ? certifications.limiteDeCoupeRaseHa(rang, vraie) : null,
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
       }];
@@ -232,11 +245,38 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const enRetard = (etat.modules.emprunts as EtatDesEmprunts).impayeCentimes > 0;
     return {
       prixDemandeCentimes,
-      tauxDeFrais: valeurs.fraisDeLAcheteur(TOUT_LE_VOLUME) / TOUT_LE_VOLUME,
+      tauxDeFrais,
       delaiMois: [min, max],
       droitDePriorite: droitsDePriorite(surfaceHa(rang), false).length > 0,
       pretMaximumCentimes: enRetard ? 0 : Math.min(cout, patrimoine.capaciteDEmprunt(lecteur(etat), etat.jourCourant, prixDemandeCentimes)),
       dureeDuPretAnnees: [dureeMin, dureeMax],
+    };
+  }
+
+  function certificationDe(etat: EtatPartie, rang: number): VueDeParcelle['certification'] {
+    const sienne = (etat.modules.forets as EtatDesForets).certifications.find((c) => c.unite === rang);
+    return {
+      coutParAnCentimes: certifications.coutParAn(rang),
+      limiteDeCoupeRaseHa: certifications.limiteDeCoupeRaseHa(rang, uniteDe(etat, rang)),
+      engagement: sienne === undefined ? null : {
+        referentiel: sienne.referentiel, echeanceLe: sienne.echeanceLe, arretee: sienne.arretee,
+        suspendueJusquAu: certifications.estSuspendue(sienne, etat.jourCourant) ? certifications.finDeSuspension(sienne) : null,
+      },
+    };
+  }
+
+  function venteParLeJoueur(etat: EtatPartie, rang: number, connue: UniteForestiere | null): VueDeParcelle['venteDeMaForet'] {
+    const { annonces, promesses } = etat.modules.forets as EtatDesForets;
+    const annonce = annonces.find((a) => a.unite === rang && a.prixMinimum !== undefined);
+    const promesse = promesses.find((v) => v.unite === rang);
+    const { indices } = etat.modules.marche as EtatDuMarche;
+    return {
+      valeurCentimes: connue === null ? null : valeurDeRevente(valeurs.valeurDeLaForet(connue, rang, indices, 'joueur')),
+      annonce: annonce === undefined ? null : { prixMinimumCentimes: annonce.prixMinimum!, depuis: annonce.depuis },
+      promesse: promesse === undefined ? null : { prixCentimes: promesse.prix, signatureLe: promesse.signatureLe },
+      tauxDeFraisDuVendeur: lireNombre(p, 'frais_vente_pct'),
+      tauxDeFraisDeLAcheteur: tauxDeFrais,
+      empechement: verification.refus({ type: 'vendre_la_foret', unite: rang, prixMinimum: 1 }, etat.jourCourant, lecteur(etat)),
     };
   }
 
@@ -294,6 +334,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       traitement: aMoi ? { actuel: unite.peuplement.traitement, autre: autreTraitement(unite), conversion: conversionEnCours(unite, lois, lireNombre(p, 'tolerance_structure_irreguliere')) } : null,
       assurance: contrat === undefined ? null : { garantie: { formule: contrat.formule, capitalParHa: contrat.capitalParHa }, primeCentimes: assurances.prime(rang, contrat), echeanceLe: contrat.echeanceLe, resiliee: contrat.resiliee },
       garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
+      certification: aMoi && !forets.saisies.includes(rang) ? certificationDe(etat, rang) : null,
+      venteDeMaForet: aMoi && !forets.saisies.includes(rang) ? venteParLeJoueur(etat, rang, connue) : null,
       saisie: forets.saisies.includes(rang),
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
@@ -308,7 +350,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
 
   // D-0273 point 1 : la liste des forêts à vendre.
   function foretsAVendre(etat: EtatPartie): ForetAVendre[] {
-    return (etat.modules.forets as EtatDesForets).annonces.map((annonce) => {
+    return (etat.modules.forets as EtatDesForets).annonces.filter((a) => a.prixMinimum === undefined).map((annonce) => {
       const unite = uniteDe(etat, annonce.unite);
       return {
         unite: annonce.unite,

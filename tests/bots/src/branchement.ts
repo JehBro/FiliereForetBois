@@ -46,6 +46,7 @@ import { lireNombre } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 import * as boisBrule from '../../../noyau/src/supply/bois-brule';
 import * as departs from '../../../noyau/src/bots/departs';
+import { impotSocietes } from '../../../noyau/src/etat/taxes';
 import * as marcheDesForets from '../../../noyau/src/bots/marche-des-forets';
 import * as reinvestissement from '../../../noyau/src/bots/reinvestissement';
 import * as plateforme from '../../../noyau/src/bots/plateforme';
@@ -72,7 +73,7 @@ export const Scenarios: ModuleScenarios = {
   sc3: (surfaceJoueurHa) => scenarios.sc3(surfaceJoueurHa, lireNombre(PARAMETRES_DU_JEU, 'part_detruite_sans_preparation')),
 };
 export const BoisBrule: ModuleBoisBrule = boisBrule;
-export const Departs: ModuleDeparts = departs;
+export const Departs: ModuleDeparts = { ...departs, impotDuNegociant: impotSocietes };
 export const MarcheDesForetsBot: ModuleMarcheDesForetsBot = marcheDesForets;
 export const Reinvestissement: ModuleReinvestissement = { ...reinvestissement, investit: reinvestissement.achatRentable };
 export const Plateforme: ModulePlateforme = plateforme;

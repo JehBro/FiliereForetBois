@@ -11,10 +11,11 @@ import { versM3, type Volume } from '../foret/grandeurs';
 import { prixSurMesure, volumeSurMesureDuBassin, volumeSurMesureVendu, type PrimesSurMesure } from '../marche/prix-des-produits';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { capaciteDuParcASciages, clotureALEcheance, prixAuComptant } from '../scierie/carnet';
+import { capaciteDuStockDeSciages, clotureALEcheance, prixAuComptant } from '../scierie/carnet';
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
 import { estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
-import { carnetDe, creerCarnetDeCommandes, estPrete, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type TasDeSciages } from './carnet-de-commandes';
+import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type ProductionDeSciages, type TasDeSciages } from './carnet-de-commandes';
+import type { LireModule } from './commandes-de-foret';
 import { aAccesAuSurMesure, estSaisie, estSonAnniversaire, exploitantDe, scieriesDuJoueur, scieriesOuvertes, MODULE_DU_PARC, type AnneeDeScierie, type EtatDuParc, type MoisDeSciage } from './exploitants';
 import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
 import { creerCalculDeLImpot } from './impots-de-la-partie';
@@ -163,7 +164,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   const prixDuSciage = (sciages: EtatDesSciages) => (essence: string, qualite: QualiteSciable) => marche.debouche(monde().essences[essence].scie!, qualite, sciages).prixM3;
   const reglesDuCarnet = (sciages: EtatDesSciages) => creerCarnetDeCommandes(monde, p, prixDuSciage(sciages));
-  const capaciteDuParcM3 = (scierie: Scierie) => capaciteDuParcASciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_parc_sciages_semaines'));
+  const capaciteEnSciagesM3 = (scierie: Scierie) => capaciteDuStockDeSciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_stock_sciages_semaines'));
 
   // Le bois du parc, du plus ancien au plus récent, jusqu'au volume du plan.
   function scier(scierie: Scierie, voulu: Volume, sciages: EtatDesSciages, surMesureM3: number, carnetDuMatin: EtatDuCarnet | null, contexte: ContexteDePas): Sciage {
@@ -210,7 +211,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       if (carnet !== null) {
         const mis = mettreDeCote(noterLaProduction(carnet, lot.essence, qualite, sciagesM3), scie.familles[qualite], lot.essence, sciagesM3);
         enCommande += mis.valeur;
-        const range = ranger(mis.carnet, { essence: lot.essence, qualite, volumeM3: sciagesM3 - mis.reserveM3 }, capaciteDuParcM3(scierie));
+        const range = ranger(mis.carnet, { essence: lot.essence, qualite, volumeM3: sciagesM3 - mis.reserveM3 }, capaciteEnSciagesM3(scierie));
         ({ carnet, auComptantM3: libreM3 } = range);
       }
       vendreAuComptant({ essence: lot.essence, qualite, volumeM3: libreM3 });
@@ -346,7 +347,13 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function semaineDuCarnet(scierie: Scierie, carnet: EtatDuCarnet, sciages: EtatDesSciages, { lire, jourDeJeu }: ContexteDePas): EtatDuCarnet {
     const regles = reglesDuCarnet(sciages);
     const suivant = regles.nouvelleSemaine(carnet, jourDeJeu);
-    return estSaisie(lire, scierie.id) ? { ...suivant, propositions: [] } : regles.appliquerLaConsigne(suivant);
+    return estSaisie(lire, scierie.id) ? { ...suivant, propositions: [] } : regles.appliquerLaConsigne(suivant, sciagesDesGrumes(scierie, lire));
+  }
+
+  // Une grume promise à une autre de ses scieries ne compte pas.
+  function sciagesDesGrumes(scierie: Scierie, lire: LireModule): ProductionDeSciages {
+    return lotsDuParc(lire<EtatDesStocks>('stocks'), scierie).filter((l) => l.transfertVers === undefined).reduce<ProductionDeSciages>((s, { essence, qualite, volume }) =>
+      ajouter(s, essence, qualite as QualiteSciable, versM3(volume) * monde().essences[essence].scie!.partSciee), {});
   }
 
   function sciageDuJour(etat: EtatDesScieries, contexte: ContexteDePas): EtatDesScieries {

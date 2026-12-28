@@ -163,3 +163,19 @@ describe('Trésorerie de départ du négociant [D-0340 P1]', () => {
     expect(Departs.tresorerieDeDepartDuNegociant(10, 40, 5_000)).toBe(4_000_000);
   });
 });
+
+describe('Port d’export et impôt du négociant [D-0351]', () => {
+  const ports = { nouvelle_aquitaine: 150, occitanie: 150, auvergne_rhone_alpes: 300, centre_val_de_loire: 300, grand_est: 400, bourgogne_franche_comte: 500 };
+
+  it('la distance au port dépend de la région, pas de la distance au dehors', () => {
+    expect(Departs.distanceAuPortDExport('nouvelle_aquitaine', ports, 250)).toBe(150);
+    expect(Departs.distanceAuPortDExport('bourgogne_franche_comte', ports, 250)).toBe(500);
+  });
+
+  it('il paie l’impôt sur les sociétés comme toute société : 100 000 € de bénéfice → 25 000 €, 20 750 € s’il est PME ; rien sur une perte', () => {
+    const IS = { tauxReduit: 0.15, plafondTauxReduitCentimes: 4_250_000, tauxNormal: 0.25 };
+    expect(Departs.impotDuNegociant(10_000_000, false, IS)).toBe(2_500_000);
+    expect(Departs.impotDuNegociant(10_000_000, true, IS)).toBe(2_075_000);
+    expect(Departs.impotDuNegociant(-500_000, false, IS)).toBe(0);
+  });
+});

@@ -11,6 +11,7 @@ import type { CauseDeChablis } from '../foret/chablis';
 import type { UniteForestiere } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
+import { creerCertifications } from './certifications-des-forets';
 import { coutDeRenouvellement, coutDuDegagement } from './coupes';
 import type { Monde } from './monde';
 import type { Proprietaire } from './unites-du-monde';
@@ -23,6 +24,7 @@ const DELAI_DE_L_AIDE_ANS = 3; // constante : D-0164 K2, des travaux finis en 3 
 
 export function creerRenouvellement(monde: () => Monde, p: Parametres) {
   const aide = { tauxAide: lireNombre(p, 'taux_aide_renouvellement'), bonusCertification: lireNombre(p, 'bonus_certification'), delaiAnnees: DELAI_DE_L_AIDE_ANS };
+  const certifications = creerCertifications(monde, p);
   const retardAns = lireNombre(p, 'retard_sans_degagement_ans');
 
   const degageLuiMeme = ({ archetype }: Proprietaire): boolean => archetype !== 'joueur' && payeLeDegagement(archetype);
@@ -55,7 +57,7 @@ export function creerRenouvellement(monde: () => Monde, p: Parametres) {
       payerPlusTard(contexte, dansJours, { de: id, vers: EXTERIEUR, montant: plantation, motif: { poste: 'replantation', unite: rang } });
       // Une forêt qui se ressème seule ne coûte rien à replanter : il n'y a rien à aider.
       if (plantation > 0 && reconstitutionApres(cause).dossierDAideOuvert) {
-        const montant = aideAuRenouvellement(plantation, false, dansJours / JOURS_PAR_AN, aide);
+        const montant = aideAuRenouvellement(plantation, certifications.estCertifiee(rang, proprietaire, contexte), dansJours / JOURS_PAR_AN, aide);
         // Un bot dépose toujours son dossier ; le joueur a le sien à déposer.
         if (id === monde().joueur) ouvrirUnDossier({ unite: rang, montant, travauxFinisLe: contexte.jourDeJeu + dansJours, jusquAu: contexte.jourDeJeu + DELAI_DE_L_AIDE_ANS * JOURS_PAR_AN }, contexte);
         else payerPlusTard(contexte, dansJours, { de: EXTERIEUR, vers: id, montant, motif: { poste: 'aide_a_la_replantation', unite: rang } });

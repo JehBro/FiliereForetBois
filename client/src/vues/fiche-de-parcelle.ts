@@ -162,6 +162,38 @@ export function phraseDeLAssurance({ garantie, primeCentimes, echeanceLe, resili
   return `${nomDeLaGarantie(garantie)}. ${resiliee ? `Contrat arrêté : la forêt reste couverte jusqu’au ${fin}.` : `Prochaine prime : ${montantExact(primeCentimes)}, le ${fin}.`}`;
 }
 
+// ---------------------------------------------------------------- vendre la forêt (U-0045)
+
+type VenteDeMaForet = NonNullable<VueDeParcelle['venteDeMaForet']>;
+
+export function phraseDeLaVenteDeForet({ annonce, promesse }: VenteDeMaForet): string | null {
+  if (promesse !== null) return `Un acheteur prend votre forêt à ${montantExact(promesse.prixCentimes)}. Signature le ${dateEnClair(promesse.signatureLe)}. D’ici là, elle ne change plus.`;
+  return annonce === null ? null : `En vente depuis le ${dateEnClair(annonce.depuis)}, ${montantExact(annonce.prixMinimumCentimes)} au minimum. Aucun acheteur pour l’instant.`;
+}
+
+export const phraseDesFraisDeVente = ({ tauxDeFraisDuVendeur, tauxDeFraisDeLAcheteur }: VenteDeMaForet): string =>
+  `Vous paierez ${enPourCent(tauxDeFraisDuVendeur)} de frais de vente. L’acheteur paie ${enPourCent(tauxDeFraisDeLAcheteur)} de taxes et de notaire en plus du prix : plus vous demandez, plus vous attendez. Le prêt qui a payé cette forêt est remboursé d’abord.`;
+
+// ---------------------------------------------------------------- la certification (U-0136)
+
+type Certification = NonNullable<VueDeParcelle['certification']>;
+export type Referentiel = NonNullable<Certification['engagement']>['referentiel'];
+
+export const REFERENTIELS: Record<Referentiel, string> = { pefc: 'PEFC', fsc: 'FSC' };
+
+export const phraseDeLaCertification = ({ limiteDeCoupeRaseHa }: Certification): string =>
+  `Une forêt certifiée reçoit plus d’aide pour replanter après un sinistre. En échange, une coupe finale n’y dépasse pas ${nombreHa(limiteDeCoupeRaseHa)}. Rien ne vous empêche d’aller au-delà, mais un audit peut suspendre la certification.`;
+
+export function phraseDeLEngagement({ coutParAnCentimes, engagement }: Certification): string | null {
+  if (engagement === null) return null;
+  const { referentiel, echeanceLe, arretee, suspendueJusquAu } = engagement;
+  const suspension = suspendueJusquAu === null ? '' : ` Un audit l’a suspendue jusqu’au ${dateEnClair(suspendueJusquAu)} : pas de supplément d’aide d’ici là.`;
+  return `Forêt certifiée ${REFERENTIELS[referentiel]}.${suspension} ${arretee ? `Elle ne le sera plus après le ${dateEnClair(echeanceLe)}.` : `Prochain paiement : ${montantExact(coutParAnCentimes)}, le ${dateEnClair(echeanceLe)}.`}`;
+}
+
+export const avertissementDeCertification = ({ limiteDeCertificationHa: limite }: Pick<VueDeParcelle['coupes'][number], 'limiteDeCertificationHa'>): string | null =>
+  (limite === null ? null : `Attention : la certification de cette forêt limite une coupe finale à ${nombreHa(limite)}. Si un audit trouve celle-ci, la certification sera suspendue, et l’aide pour replanter sera plus faible.`);
+
 export function phraseDuPrixDUneExpertise(p: VueDeParcelle): string {
   return `Un expert visite la parcelle et rend son rapport en ${p.delaiDUneExpertiseJours} jours de jeu : volumes, diamètres, qualité, valeur et évolution sur 25 ans.`;
 }

@@ -458,6 +458,8 @@ export interface LotVuEnSeance extends LotVu {
   /** P0 : prix gagnant le plus bas observé sur des lots semblables, au m³. */
   plancherObserveM3: Centimes;
   concurrentsAttendus: number;
+  /** D-0349 P2 (précision) : prix affiché pour la séance (D-0307 P2), au m³ ; à ne pas confondre avec le prix de retrait, caché (D-0143). */
+  prixDemandeM3?: Centimes;
 }
 
 /** Proposition de gré à gré reçue d'un vendeur. */
@@ -634,6 +636,10 @@ export interface ModuleDeparts {
   valeurAuM3(prixExterieurM3: Centimes, transportAuPortM3: Centimes, capaciteConteneurM3: number, p: ParametresDepart): Centimes;
   /** D-0340 P1 : trésorerie de départ d'un négociant bot = deux mois d'achats = 2 départs × conteneurs × m³ par conteneur × prix bord de route. */
   tresorerieDeDepartDuNegociant(nbConteneursDepart: number, capaciteConteneurM3: number, prixBordDeRouteM3: Centimes): Centimes;
+  /** D-0351 P1 : distance jusqu'au port d'export du négociant = `distance_port_km` de sa région (et non `distance_exterieur_km`). */
+  distanceAuPortDExport(region: string, distancePortKm: Record<string, number>, distanceExterieurKm: number): number;
+  /** D-0351 P3 : le négociant paie l'impôt sur les sociétés (`taux_impot_societes`, D-0290 P6) sur son bénéfice annuel, comme toute société ; rien sur une perte. D-0351 (précision) : il est PME (taux réduit de S-0202). */
+  impotDuNegociant(beneficeAnnuelCentimes: Centimes, pme: boolean, p: { tauxReduit: number; plafondTauxReduitCentimes: Centimes; tauxNormal: number }): Centimes;
 }
 
 /** [CONTRAT PROPOSÉ] Le `transportM3` d'un lot vu par un négociant est le transport jusqu'au port de son départ. */

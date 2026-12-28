@@ -75,6 +75,16 @@ describe('séance sous pli', () => {
     ];
     expect(choisirLots(candidats, 160)).toEqual([2, 3]);
   });
+
+  it('sert d’abord les lots dont l’offre atteint le prix demandé, en argent et en volume (D-0349)', () => {
+    const candidats = [
+      { lot: 1, limite: 300, offre: 100, offreBasse: true, volumeM3: 50 },
+      { lot: 2, limite: 120, offre: 100, offreBasse: false, volumeM3: 60 },
+      { lot: 3, limite: 150, offre: 40, offreBasse: true, volumeM3: 40 },
+    ];
+    expect(choisirLots(candidats, 1_000, 100)).toEqual([2, 3]);
+    expect(choisirLots(candidats, 150, 1_000)).toEqual([2, 3]);
+  });
 });
 
 describe('servir', () => {

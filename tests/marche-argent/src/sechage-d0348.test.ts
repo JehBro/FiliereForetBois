@@ -1,4 +1,4 @@
-/** Séchage : sec et vert, deux produits (D-0348 P2). La table vient d'un témoignage privé : ici, des nombres inventés. */
+/** Séchage : sec et vert, deux produits (D-0348 P2, D-0352). La table vient d'un témoignage privé : ici, des nombres inventés. */
 import { describe, expect, it } from 'vitest';
 import { Marche } from './branchement';
 
@@ -10,7 +10,31 @@ describe('Séchage [D-0348 P2]', () => {
     expect(Marche.partDemandeSechee('emballage', table)).toBe(0.2);
   });
 
-  it('au départ, l’indice du sec vaut le prix vert plus l’énergie du séchage : 200 + 15 €/m³', () => {
-    expect(Marche.indiceDeDepartDuSec(20_000, 1_500)).toBe(21_500);
+  it('au départ, l’indice du sec vaut le prix vert plus l’énergie plus le séchoir : 200 + 15 + 2,50 €/m³ [D-0352 P2]', () => {
+    expect(Marche.indiceDeDepartDuSec(20_000, 1_500, 250)).toBe(21_750);
+  });
+});
+
+describe('Coût du séchoir et séchoirs au départ [D-0352]', () => {
+  it('séchoir de 300 000 €, 10 ans, entretien 5 % par an, 18 000 m³ séchés par cellule et par an : 45 000 € / 18 000 = 2,50 €/m³', () => {
+    expect(Marche.coutDuSechoirAuM3(30_000_000, 10, 0.05, 18_000)).toBe(250);
+  });
+
+  it('un vert qu’on ne demande que sec part chez un sécheur : prix du sec − énergie − séchoir', () => {
+    expect(Marche.prixDuVertVenduAuSecheur(21_750, 1_500, 250)).toBe(20_000);
+  });
+
+  it('une ligne dont rien ne sèche n’a pas de séchoir', () => {
+    expect(Marche.cellulesDeSechoirAuDepart(0, 18_000)).toBe(0);
+  });
+
+  it('les autres ont les cellules qu’il faut pour leur part séchée, arrondi au-dessus [précision]', () => {
+    expect(Marche.cellulesDeSechoirAuDepart(36_000, 18_000)).toBe(2);
+    expect(Marche.cellulesDeSechoirAuDepart(40_000, 18_000)).toBe(3);
+  });
+
+  it('volume séché par cellule et par an : 250 m³ × 365 jours ÷ cycle (résineux 5 j, feuillus 40 j) [précision]', () => {
+    expect(Marche.volumeSecheParCelluleParAn(250, 5)).toBeCloseTo(18_250, 9);
+    expect(Marche.volumeSecheParCelluleParAn(250, 40)).toBeCloseTo(2_281.25, 9);
   });
 });

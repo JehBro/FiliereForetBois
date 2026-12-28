@@ -2,6 +2,7 @@
 // au prix du premier jour. Q-0334 réexamine ces règles : elles tiennent toutes à des paramètres.
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { distanceAuPortDExport } from '../bots/departs';
 import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterieure, volumeAchetableALExterieur } from '../marche/exterieur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
@@ -30,6 +31,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const prixSurPied = lireTable(p, 'prix_reference_sur_pied');
   const partMax = lireNombre(p, 'part_max_appro_exterieur');
   const distanceKm = lireNombre(p, 'distance_exterieur_km');
+  const distancesDesPorts = lireTable(p, 'distance_port_km');
   const distanceDeLaGrandeLigneKm = lireNombre(p, 'distance_grande_ligne_exterieure_km');
   const transportM3 = (essence: string, km: number): Centimes => Math.round(coutDuTrajet(monde(), km * METRES_PAR_KM) / monde().essences[essence].chargeCamionM3);
 
@@ -84,7 +86,8 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
 
     // D-0127 : un bois au bord de la route vaut son prix sur pied et ses travaux, dehors comme ici.
     prixAuPortM3: (essence: string, qualite: ClasseQualite): Centimes => prixDe(essence, qualite) + travauxM3(),
-    transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceKm),
+    // D-0351 P1.
+    transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceAuPortDExport(monde().region, distancesDesPorts)),
 
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 

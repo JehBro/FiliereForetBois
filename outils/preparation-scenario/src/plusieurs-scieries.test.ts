@@ -229,15 +229,15 @@ describe('le carnet de commandes (D-0338, U-0140)', () => {
     rienNeSePerd(etat);
   }, 60_000);
 
-  describe('le parc à sciages (D-0344)', () => {
+  describe('le stock de sciages (D-0344, D-0354)', () => {
     const regler = (etat: EtatPartie, accepterCeQuiTient: boolean, garderEnStock: boolean) => demander(etat, 'scierie', { type: 'regler_le_carnet', scierie: 0, accepterCeQuiTient, garderEnStock });
 
-    it('sans réglage, rien n\'attend au parc ; gardés, les sciages s\'y accumulent sans dépasser la place', () => {
+    it('sans réglage, rien n\'attend ; gardés, les sciages s\'accumulent sans dépasser la place', () => {
       expect(carnet(attendre(proposees, 14))).toMatchObject({ stock: [], reglages: { accepterCeQuiTient: false, garderEnStock: false } });
       const garde = attendre(regler(proposees, false, true), 14);
-      expect(carnet(garde).auParcM3).toBeGreaterThan(0);
+      expect(carnet(garde).enStockM3).toBeGreaterThan(0);
       const plein = attendre(garde, 120);
-      expect(carnet(plein).auParcM3).toBeLessThanOrEqual(carnet(plein).capaciteM3 + 1e-6);
+      expect(carnet(plein).enStockM3).toBeLessThanOrEqual(carnet(plein).capaciteM3 + 1e-6);
       rienNeSePerd(plein);
     }, 60_000);
 
