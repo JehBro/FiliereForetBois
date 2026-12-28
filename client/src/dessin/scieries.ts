@@ -10,7 +10,7 @@ import { montantExact } from '../vues/montants';
 import {
   alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
   phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
-  CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
+  CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { ouvrirEcran } from './ecran';
@@ -222,6 +222,7 @@ function carnet(scierie: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTM
     acceptees.length === 0 ? element('p', {}, 'Aucune commande à livrer.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement'], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c)]), 1),
     element('p', {}, phraseDesRetards(scierie)),
     element('h2', {}, 'Stock de sciages'),
+    element('p', {}, phraseDesSechoirs(scierie)),
     element('p', {}, phraseDuStockDeSciages(scierie)),
     ...(scierie.carnet.stock.length === 0 ? [] : [table(['Sciages sans commande', 'Volume'], lignesDuStock(scierie), 1)]),
     element('h2', {}, 'Commandes proposées cette semaine'),

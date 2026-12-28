@@ -117,7 +117,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerScieries(monde, parametres),
     creerEconomie(monde, parametres),
     creerEmprunts(monde, parametres),
-    creerImpots(monde, parametres),
+    creerImpots(monde, negociants.valeurAuDepart, parametres),
     creerJournalDuMois(monde, finances.valeurNette),
   ];
 

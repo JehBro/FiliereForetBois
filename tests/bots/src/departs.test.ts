@@ -179,3 +179,10 @@ describe('Port d’export et impôt du négociant [D-0351]', () => {
     expect(Departs.impotDuNegociant(-500_000, false, IS)).toBe(0);
   });
 });
+
+describe('Stock du négociant dans son bénéfice imposable [D-0357]', () => {
+  it('au prix payé, ou à ce qu’il peut en tirer si c’est moins', () => {
+    expect(Departs.valeurDuStockPourLImpot(1_000_000, 1_400_000)).toBe(1_000_000);
+    expect(Departs.valeurDuStockPourLImpot(1_000_000, 700_000)).toBe(700_000);
+  });
+});

@@ -108,6 +108,7 @@ const REPERES: RepereB2[] = [
   { id: 'M06-6', metrique: 'M06-6', banc: 'scierie', nature: 'valeur' },
   { id: 'D-0218 B4', metrique: 'D-0218 B4', banc: 'stocks', nature: 'valeur', borne: { min: 0.01, max: 0.15 } }, // constante : D-0218 B4 (S-0284)
   { id: 'D-0343 lots vendus', metrique: 'D-0343', banc: 'marche', nature: 'valeur', borne: { min: 0.63, max: 1 }, reference: 0.84 }, // constante : D-0343 P4 (S-0174), ±25 % de D-0240
+  { id: 'D-0343 lots vendus sur leur vie', metrique: 'D-0343', banc: 'marche', nature: 'valeur' },
 ];
 
 const DISTANCE_DE_LA_PREMIERE_TRANCHE_KM = 50; // constante : M05-3, tranches de R05-10

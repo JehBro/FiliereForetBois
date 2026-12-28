@@ -170,7 +170,7 @@ describe('l’impôt sur les bénéfices (D-0162 M9, D-0293 P9)', () => {
     let etat = demander(arrivee, 'scierie_du_joueur', { type: 'offrir_pour_une_scierie', scierie: scierie.rang, prix: scierie.aVendre!.prixDemandeCentimes * 2, pret: null, credit: false, scieurDeDepart: false });
     expect(partie.mesScieries(etat)).toHaveLength(1);
     etat = jusquA(etat, 2 * UN_AN);
-    const postes: Poste[] = ['vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'salaires', 'entretien', 'penalite_de_contrat'];
+    const postes: Poste[] = ['vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'sechage', 'salaires', 'entretien', 'penalite_de_contrat'];
     const encaisse = postes.reduce((s, poste) => s + verse(etat, poste), 0);
     // La scierie, trop vieille, ne perd plus de valeur.
     const benefice = encaisse + (etat.modules.impots as EtatDesImpots).stocks;

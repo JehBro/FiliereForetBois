@@ -80,7 +80,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     const { carnets, sciages } = lire<EtatDesScieries>('scierie');
     const siens = Object.values(carnets);
     if (siens.length === 0) return 0;
-    const regles = creerCarnetDeCommandes(monde, p, (essence, qualite) => sciagesVendus.debouche(monde().essences[essence].scie!, qualite, sciages).prixM3);
+    const regles = creerCarnetDeCommandes(monde, p, (essence, qualite) => sciagesVendus.debouche(monde().essences[essence].scie!, qualite, sciages).prixDeVenteM3);
     return siens.reduce((s, carnet) => carnet.acceptees.reduce((t, c) => t + Math.round(c.pretM3 * c.prixM3), s + regles.valeurDuStock(carnet)), 0);
   }
 

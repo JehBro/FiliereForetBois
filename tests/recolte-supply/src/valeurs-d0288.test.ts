@@ -15,8 +15,8 @@ describe('Bois d’industrie et d’énergie [D-0288 P7]', () => {
     expect(Recolte.destinationDuBois(40, 'feuillus', false, false)).toBe('industrie_energie');
   });
 
-  it('48,7 € la tonne bord de route (CEEB 2025-T3, D-0328)', () => {
-    expect(Recolte.prixBoisIndustrieParTonne()).toBe(48.7);
+  it('un prix à la tonne, bord de route (D-0328) : ici, un prix d’essai', () => {
+    expect(Recolte.prixBoisIndustrieParTonne()).toBe(40);
   });
 });
 

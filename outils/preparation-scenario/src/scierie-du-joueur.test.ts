@@ -78,17 +78,18 @@ describe('acheter une petite scierie (D-0256)', () => {
     expect(partie.refusDeScierie(arrivee, { ...demande, scierie: 99 })).toBe('scierie_inconnue');
   });
 
-  it('le prix demandé le premier jour : lignes, bâtiments et terrain, rien de plus (D-0320 P5)', () => {
+  it('le prix demandé le premier jour : lignes, séchoirs, bâtiments et terrain, rien de plus (D-0320 P5, D-0352 P1)', () => {
     const [jeune, vieille] = partie.scieriesDuBassin(arrivee);
     const neuf = 40_000_000;
     expect(jeune.ageDeLaLigneAnnees).toBeLessThan(10);
     const attendue = (age: number, ageDuSite: number) => neuf * (0.6 * Math.max(0, 1 - age / 10) + 0.3 * Math.max(0, 1 - ageDuSite / 30) + 0.1);
     const { sitesBatisLe } = arrivee.modules.parc_des_scieries as EtatDuParc;
-    for (const { rang, ageDeLaLigneAnnees, aVendre } of [jeune, vieille]) {
+    const sechoir = 30_000_000; // il s'amortit sur dix ans, comme la ligne
+    for (const { rang, ageDeLaLigneAnnees, cellulesDeSechoir, aVendre } of [jeune, vieille]) {
       const { valeurComptableCentimes: comptable, prixDemandeCentimes: prix } = aVendre!;
       const ageDuSite = (ARRIVEE - sitesBatisLe[rang]) / 365;
       expect(ageDuSite).toBeGreaterThanOrEqual(ageDeLaLigneAnnees);
-      expect(Math.abs(comptable - attendue(ageDeLaLigneAnnees, ageDuSite))).toBeLessThanOrEqual(1);
+      expect(Math.abs(comptable - attendue(ageDeLaLigneAnnees, ageDuSite) - cellulesDeSechoir * sechoir * Math.max(0, 1 - ageDeLaLigneAnnees / 10))).toBeLessThanOrEqual(1);
       expect(prix - comptable).toBeGreaterThanOrEqual(0);
       expect(prix - comptable).toBeLessThanOrEqual(100);
     }

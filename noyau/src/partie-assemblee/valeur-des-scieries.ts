@@ -4,12 +4,13 @@
 import { depuisEuros, type Centimes } from '../argent/argent';
 import { limiteProprietaire } from '../bots/limites';
 import type { Position } from '../bots/moule';
-import { creerAmortissement, dureesDepuis, entretienAvecLAge, partDeCadenceAvecLAge, prixDemandePourUneScierie, type PartsDUneScierie } from '../economie/actifs';
+import { creerAmortissement, dureesDepuis, entretienAvecLAge, partDeCadenceAvecLAge, valeurComptable, prixDemandePourUneScierie, type PartsDUneScierie } from '../economie/actifs';
 import type { Volume } from '../foret/grandeurs';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
 import { MODULE_DU_PARC, type EtatDuParc } from './exploitants';
 import type { Scierie } from './monde';
+import { creerReglesDeSechage } from './sechage-des-scieries';
 import type { EtatDesScieries } from './sciage';
 import { moduloPositif } from '../temps/calendrier';
 
@@ -19,6 +20,7 @@ export function creerValeurDesScieries(p: Parametres) {
   const durees = dureesDepuis(p);
   const duree = durees.ligne_scierie;
   const { valeurComptableDUneScierie } = creerAmortissement(durees);
+  const { prixNeuf: prixDUneCellule, dureeAns: dureeDUneCellule } = creerReglesDeSechage(p);
   const parts = lireTable(p, 'part_prix_scierie') as unknown as PartsDUneScierie;
   const anneesValeurRendement = lireNombre(p, 'annees_valeur_rendement');
   const anneesDePassage = lireNombre(p, 'annees_passage_valeur_rendement');
@@ -33,8 +35,12 @@ export function creerValeurDesScieries(p: Parametres) {
 
   const age = ({ rang }: Scierie, jour: number, lire: LireModule): number => (jour - lire<EtatDuParc>(MODULE_DU_PARC).lignes[rang].enServiceLe) / JOURS_PAR_AN;
   const prixNeuf = ({ ligne }: Scierie): Centimes => depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf'));
+  // Les séchoirs du premier jour ont l'âge de la ligne qu'ils servent. Une ligne ne se rachète qu'une
+  // fois amortie : ses séchoirs, que ce rachat ne remplace pas, ne valent alors plus rien dans les comptes.
+  const sechoirs = (scierie: Scierie, jour: number, lire: LireModule): Centimes =>
+    (lire<EtatDuParc>(MODULE_DU_PARC).lignes[scierie.rang].rachat !== null ? 0 : valeurComptable(scierie.cellulesDeSechoir * prixDUneCellule, dureeDUneCellule, age(scierie, jour, lire)));
   const comptable = (scierie: Scierie, jour: number, lire: LireModule): Centimes =>
-    valeurComptableDUneScierie(prixNeuf(scierie), age(scierie, jour, lire), (jour - lire<EtatDuParc>(MODULE_DU_PARC).sitesBatisLe[scierie.rang]) / JOURS_PAR_AN, parts);
+    sechoirs(scierie, jour, lire) + valeurComptableDUneScierie(prixNeuf(scierie), age(scierie, jour, lire), (jour - lire<EtatDuParc>(MODULE_DU_PARC).sitesBatisLe[scierie.rang]) / JOURS_PAR_AN, parts);
   // Années de comptes connues : la première s'est fermée au premier anniversaire de la ligne après
   // l'année des bots seuls (D-0326 P2, précision).
   function anneesReelles({ rang }: Scierie, jour: number, lire: LireModule): number {
@@ -51,7 +57,7 @@ export function creerValeurDesScieries(p: Parametres) {
 
   // Ce qu'une scierie scie, au regard d'une ligne neuve au prix de départ.
   const cadence = (scierie: Scierie, jour: number, lire: LireModule): number => partDeCadence(scierie, jour, lire) * (1 + (lire<EtatDesScieries>('scierie').hausses[scierie.rang] ?? 0));
-  const entretienDuMois = (scierie: Scierie, jour: number, lire: LireModule): Centimes => entretienAvecLAge(scierie.entretienMensuel, duree, age(scierie, jour, lire), hausse, plafondHausse);
+  const entretienDuMois = (scierie: Scierie, jour: number, lire: LireModule): Centimes => entretienAvecLAge(scierie.entretienMensuel, duree, age(scierie, jour, lire), hausse, plafondHausse) + scierie.entretienMensuelDesSechoirs;
 
   return {
     age,

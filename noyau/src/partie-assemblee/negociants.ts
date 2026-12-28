@@ -8,7 +8,7 @@
 import type { Centimes } from '../argent/argent';
 import { disponible } from '../bots/comptes';
 import { creerDebouchesExterieurs, type QualiteDeGrume } from '../bots/debouches-exterieurs';
-import { capaciteConteneurM3, empotageAuM3, parametresDesDeparts, partir, peutReserverUnDepart, repartirAchat, reserver, urgence, type DepartDeConteneurs } from '../bots/departs';
+import { capaciteConteneurM3, empotageAuM3, parametresDesDeparts, partir, peutReserverUnDepart, repartirAchat, reserver, urgence, valeurAuM3, type DepartDeConteneurs } from '../bots/departs';
 import { limiteNegociant } from '../bots/limites';
 import { choisirLots, offreSousPli } from '../bots/seance';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
@@ -102,6 +102,10 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
   }
 
   return {
+    // Ce que le port lui paierait de ce bois, une fois rendu et empoté.
+    valeurAuDepart: (lot: LotDeBois): Centimes =>
+      Math.round(versM3(lot.volume) * valeurAuM3(prixAuPortM3(lot.essence, lot.qualite), exterieur.transportAuPortM3(lot.essence), capaciteM3(lot.essence), reglage)),
+
     // Le bois coupé dont aucune scierie ne veut, au prix du jour.
     preneurs(contexte: ContexteDePas): ChoisirUnePreneuse {
       const candidats = situations(contexte);

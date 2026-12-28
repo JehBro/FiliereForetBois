@@ -41,6 +41,15 @@ const REMPLACENT_LES_VALEURS_PRIVEES = {
   salaries_par_ligne: { grande_canter: 50, moyenne: 10, petite_ruban: 2 },
   part_production_en_commandes: 0.5,
   capacite_stock_sciages_semaines: 10,
+  part_demande_sechee: { construction: 1, menuiserie: 1, exterieur: 0, divers: 0, emballage: 0 },
+  prix_bois_industrie_t: 40,
+  prix_reference_chutes_scierie: 25,
+  // Une seule échelle pour toutes les essences : aucun rapport avec les vrais prix.
+  prix_reference_sciages: {
+    sapin_epicea_choix_2: 300, sapin_epicea_choix_4: 225, pin_maritime_choix_1: 350, pin_maritime_choix_2: 275, douglas_choix_1: 350, douglas_choix_2: 300,
+    chene_plots_qba: 1200, chene_plateaux_qs2: 1000, chene_pieces_qp1: 600, hetre_plots: 450, hetre_plots_fb2: 350,
+    peuplier_choix_1: 275, peuplier_choix_2: 275, peuplier_choix_3: 225, frene_q1: 1000, frene_q2: 800, frene_q3: 500,
+  },
 };
 
 const VALEURS_PRIVEES = new URL('../../../parametres/parametres-prives.json', import.meta.url);

@@ -9,6 +9,7 @@
 import type { Centimes } from '../argent/argent';
 import { prixDeVenteDesSciagesALExterieur } from '../marche/exterieur';
 import { creerPrixDesProduits, demandeDeSciagesApresPrix, prixAvecImportations, sciagesImportes, type FamilleDeSciage } from '../marche/prix-des-produits';
+import { indiceDeDepartDuSec, prixDuVertVenduAuSecheur } from '../marche/sechage';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3 } from '../foret/grandeurs';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
@@ -41,9 +42,17 @@ const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 
 export interface DeboucheDuSciage {
+  // Ce que vaut un sciage à la sortie de la ligne, séchage déduit s'il se vend sec : c'est aussi ce
+  // qu'un sécheur du dehors en donne vert (D-0352 P3).
   prixM3: Centimes;
+  // Ce que paie l'acheteur, du sec ou du vert selon la famille.
+  prixDeVenteM3: Centimes;
   horsDuBassin: boolean;
 }
+
+// D-0352 P2 : au départ, le sec vaut le vert plus ce que sécher coûte.
+export const prixDeReferenceDuProduit = ({ prixSciagesM3, seVendSec, sechage }: BoisScie, qualite: QualiteSciable): Centimes =>
+  (seVendSec[qualite] ? indiceDeDepartDuSec(prixSciagesM3[qualite], sechage.energieM3, sechage.sechoirM3) : prixSciagesM3[qualite]);
 
 export function ajouterALaFamille(parFamille: ParFamille, famille: FamilleDeSciage, volumeM3: number): ParFamille {
   return { ...parFamille, [famille]: (parFamille[famille] ?? 0) + volumeM3 };
@@ -76,9 +85,13 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   return {
     // Une scierie vend là où le sciage se paie le mieux ; à prix égal, dans le bassin.
     debouche(scie: BoisScie, qualite: QualiteSciable, { indices }: EtatDesSciages): DeboucheDuSciage {
-      const dansLeBassin = scie.prixSciagesM3[qualite] * (indices[scie.familles[qualite]] ?? 1);
-      const dehors = prixDeVenteDesSciagesALExterieur(scie.prixSciagesM3[qualite], ecartExport);
-      return dehors > dansLeBassin ? { prixM3: dehors, horsDuBassin: true } : { prixM3: dansLeBassin, horsDuBassin: false };
+      const reference = prixDeReferenceDuProduit(scie, qualite);
+      const dansLeBassin = reference * (indices[scie.familles[qualite]] ?? 1);
+      const dehors = prixDeVenteDesSciagesALExterieur(reference, ecartExport);
+      const horsDuBassin = dehors > dansLeBassin;
+      const prixDeVenteM3 = horsDuBassin ? dehors : dansLeBassin;
+      const prixM3 = scie.seVendSec[qualite] ? prixDuVertVenduAuSecheur(prixDeVenteM3, scie.sechage.energieM3, scie.sechage.sechoirM3) : prixDeVenteM3;
+      return { prixM3, prixDeVenteM3, horsDuBassin };
     },
 
     cloreLeMois(sciages: EtatDesSciages, jour: number): EtatDesSciages {

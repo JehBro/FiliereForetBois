@@ -175,7 +175,10 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     // Pas d'absence, donc rien à raconter.
     expect((await appeler('GET', '/api/partie', session)).corps.retour).toBeNull();
-    expect((await appeler('GET', '/api/journal', session)).corps).toEqual({ evenements: [], bilans: [], absence: null });
+    const journal = (await appeler('GET', '/api/journal', session)).corps;
+    expect(journal).toMatchObject({ bilans: [], absence: null });
+    // La graine change à chaque partie : une scierie du bassin a pu fermer juste avant l'arrivée du joueur.
+    expect(journal.evenements.filter((e: { unite: number | null }) => e.unite !== null)).toEqual([]);
     const finances = (await appeler('GET', '/api/finances', session)).corps;
     expect(finances).toMatchObject({ aVenir: [], patrimoine: [], creancesCentimes: 0, emprunts: { capaciteCentimes: 0, prets: [] }, carboneTonnes: 0 });
     expect(finances.valeurNetteCentimes).toBe(finances.tresorerieCentimes);
@@ -191,7 +194,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const avant = (await appeler('GET', '/api/scieries', session)).corps;
     expect(avant).toMatchObject({ miennes: [], demandeEnAttente: false });
-    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'ageDeLaLigneAnnees', 'capaciteM3ParJour', 'encheres', 'fermee', 'ligne', 'rang', 'seuilDiametreCm']);
+    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'ageDeLaLigneAnnees', 'capaciteM3ParJour', 'cellulesDeSechoir', 'encheres', 'fermee', 'ligne', 'rang', 'seuilDiametreCm']);
     const { rang, aVendre } = avant.scieries.find((s: { ligne: string }) => s.ligne === 'petite_ruban');
     const offre = { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre.prixDemandeCentimes };
     const offrir = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
