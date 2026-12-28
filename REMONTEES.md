@@ -99,6 +99,39 @@ Ce qui est bloqué : rien. C'est construit avec les lectures suivantes, à confi
 Options vues pour le point 2 : (a) comme aujourd'hui ; (b) tout régler une seule fois, plus simple, mais une petite scierie de chêne et une ligne de résineux achèteraient alors le même bois ; (c) tout régler scierie par scierie, camions compris, ce qui double les écrans.
 Recommandation du développeur : (a), non décidée.
 
+### Remontée R-54 : mesures d'équilibre, les coupes se vendent mal et une tempête ne fait pas baisser les prix
+Où : D-0327 point 2, D-0324 points 4 et 7, D-0331 point 9, D-0211 (T2a, T2d), D-0289 P5, D-0294 P3, banc B6.
+
+**Conditions.** Nouvelle-Aquitaine, 50 000 ha, dix ans, 20 parties sans joueur et 20 par joueur scripté. Les autres mesures ont été faites sur 25 000 ha. Le Grand Est n'a pas été mesuré sur 20 parties.
+
+**Ce qui va.** Aucun bois ni argent créé ou perdu dans les 80 parties, aucune partie bloquée. 2,9 % des scieries ferment par an, juste sous les 3 à 5 % attendus.
+
+**1. Les coupes trouvent peu d'acheteurs.** Sur deux ans, 16 à 28 % des lots mis en vente trouvent preneur (huit parties, deux régions ; un lot remis en vente compte de nouveau, et les lots façonnés des forêts publiques sont compris parmi ceux mis en vente). Le joueur le subit aussi : au prix minimum proposé par le jeu, dix mois après la mise en vente :
+
+| | en séance | de gré à gré |
+| --- | --- | --- |
+| Nouvelle-Aquitaine | 12 vendues sur 36 | 4 sur 36 |
+| Grand Est | 10 sur 36 | 2 sur 36 |
+
+Le joueur vendait 24 coupes à la fois, ce qui pèse sur un petit bassin.
+
+**2. Une tempête ne fait pas baisser le prix du bois sur pied.** Sur 19 tempêtes majeures, deux ans après, les prix ont monté de 14 à 46 %, à peu près comme sans tempête. Après Klaus, le pin maritime a perdu près de 60 % (T2a demande au moins 30 % de baisse). Il reste au sol 81 % du bois tombé (66 à 93 %), alors qu'après Klaus les deux tiers ont été récoltés en trois ans environ (T2d, T2e).
+
+Cause, au sens de D-0324 point 7 : je penche pour un mécanisme faux. Le prix du jour est la moyenne des ventes conclues. Un lot resté sans acheteur ne compte pas. Le prix ignore donc l'abondance, alors que D-0324 point 4 veut un bois sur pied formé par l'offre et la demande.
+
+**3. Le destructeur de forêt gagne autant que le prudent.** Partis de la même somme, ils finissent à 302 000 € et 294 000 € (valeur nette médiane, dix ans). Couper tout sans replanter ne coûte donc rien au joueur en dix ans.
+
+**4. Le prix des forêts.** 78 % des ventes de forêts sont entre 720 et 14 400 €/ha, pour 90 % attendus. Tout l'écart est au-dessus.
+
+Ce qui est bloqué : rien, mais ces points pèsent sur l'intérêt du jeu pour un propriétaire.
+
+Options vues, pour les points 1 et 2 :
+- (a) Un vendeur bot baisse son prix demandé à chaque fois que son lot revient sans acheteur. Le prix du jour suit les ventes conclues plus bas. Il faut dire de combien et jusqu'où.
+- (b) Le prix du jour baisse avec la part des lots restés sans acheteur. Plus direct, mais il faut une élasticité, donc une source.
+- (c) L'extérieur achète aussi des coupes sur pied quand elles sont moins chères. Cela vide le bassin sans corriger le prix.
+
+Recommandation du développeur : (a), qui imite un vendeur réel et ne pose pas de borne, puis refaire la mesure. Non décidée. Pour le point 3, je recommande de vérifier d'abord avec l'étape (a) : le destructeur vend au premier prix venu, il serait le plus touché.
+
 ## Closes
 
 ### Remontée R-49 : le négociant ne peut pas encore être construit
