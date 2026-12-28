@@ -247,10 +247,11 @@ describe('le carnet de commandes (D-0338, U-0140)', () => {
     }, 60_000);
 
     it('la consigne prend seule les commandes que la scierie peut tenir', () => {
-      let etat = regler(proposees, true, true);
-      for (let jour = 0; jour < 200 && carnet(etat).acceptees.length === 0; jour++) etat = attendre(etat, 1);
-      expect(carnet(etat).acceptees.length).toBeGreaterThan(0);
-      rienNeSePerd(etat);
+      // Une commande déjà couverte par le stock est prise et livrée le même jour : elle se voit au stock.
+      const sansConsigne = attendre(regler(proposees, false, true), 45);
+      const avecConsigne = attendre(regler(proposees, true, true), 45);
+      expect(carnet(avecConsigne).enStockM3).toBeLessThan(carnet(sansConsigne).enStockM3);
+      rienNeSePerd(avecConsigne);
     }, 60_000);
   });
 });
