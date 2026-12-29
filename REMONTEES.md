@@ -6,6 +6,18 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
+### Remontée R-91 : deux données manquent pour construire « Scolytes dans l'Est »
+Où : U-0162, D-0216 P1, D-0196, D-0229, D-0175, D-0324 P2, D-0370 P1
+Constat : le moteur des scénarios datés et l'outil qui extrait un vrai territoire existent depuis « Après Klaus ». Presque tout le reste est tranché dans D-0216. Il manque :
+   a. **le prix du dehors pour l'épicéa, année par année**. On connaît environ 46 €/m³ en 2018 et 36 €/m³ en 2019 (S-0229). Il manque 2020 et 2021, sur pied et en bois sain, comme `serie_prix_pin_maritime_sc1` pour le pin ;
+   b. **le lieu**. D-0175 donne cinq départements (88, 57, 54, 67, 68), mais le territoire se bâtit autour d'une commune, comme Sabres dans les Landes, jusqu'à environ 100 000 ha de forêt.
+**Lecture à confirmer** : la scierie du joueur prend la ligne moyenne du jeu, et son volume et son parc suivent les paramètres de cette ligne (D-0289 P7, plus récente), au lieu des 100 000 m³ par an de D-0216 P2. `conso_scierie_sc2` ne servirait donc pas.
+Ce qui est bloqué : U-0162 et son territoire (U-0165).
+Options vues, pour le lieu :
+A. Je cherche, dans la carte forestière de l'IGN, la commune des cinq départements la plus entourée de sapin et d'épicéa purs, et je la propose. La carte ne sépare pas les deux essences : il faudra vérifier la part d'épicéa sur les placettes.
+B. Le fondateur choisit une commune des Vosges qu'il connaît : le lieu parle au joueur, sans garantie d'avoir assez d'épicéa.
+Recommandation du développeur : A, non décidée.
+
 ### Remontée R-90 : le test et la décision ne disent pas la même chose de la valeur d'un dépôt aidé
 Où : D-0371 P4, R-86 lecture d, test « l'aide ne compte pas dans la valeur du dépôt » (tests/marche-argent, `apres-klaus-d0369.test.ts`)
 Constat : la lecture d de R-86, confirmée par D-0371, disait que la part payée par l'État sort de la valeur du dépôt. Le jeu fait ainsi : un aménagement de 30 000 €, aidé de 15 000 €, sur un terrain de 10 000 €, vaut 25 000 €. Le test attend 40 000 €, « sans retrancher l'aide ». Je n'ai changé ni le jeu ni le test, qui est noté comme rouge attendu.
