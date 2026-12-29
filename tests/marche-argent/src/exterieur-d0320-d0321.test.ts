@@ -60,7 +60,10 @@ describe('Grande ligne extérieure, acheteur de dernier recours [D-0321 P4, D-03
 
   it('de toutes essences : feuillus et lots mixtes compris [D-0360 P2]', () => {
     expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: false, sciable: true, invendu: true }, euros(70), euros(15))).toBe(euros(55));
-    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: false, invendu: true }, euros(70), euros(15))).toBe(euros(55));
+  });
+
+  it('pas un lot sans bois d’œuvre [D-0363 P3]', () => {
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: false, invendu: true }, euros(70), euros(15))).toBeNull();
   });
 
   it('pas un lot encore en vente', () => {

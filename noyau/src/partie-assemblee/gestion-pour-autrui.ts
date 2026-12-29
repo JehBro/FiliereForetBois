@@ -11,7 +11,7 @@ import { versM3, versM3ParHa } from '../foret/grandeurs';
 import { volumeSurPied } from '../foret/croissance';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { creerProjection } from '../foret/projection';
-import { gestionnaireBotAccepte, publieUneOffreDeGestion, volumeMaxDuContratDeGestion } from '../marche/forets';
+import { gestionnaireBotAccepte, proprietaireBotDeMemeTaille, publieUneOffreDeGestion, volumeMaxDuContratDeGestion } from '../marche/forets';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee } from '../temps/calendrier';
@@ -116,7 +116,7 @@ export function creerGestionPourAutrui(monde: () => Monde, p: Parametres) {
   // Un gestionnaire bot connaît le volume vrai de ses coupes : il ne dépasse jamais (D-0226 G3).
   const volumeCompte = (l: LotSurPied) => (l.parLeGestionnaire ? volumeTotal(l.composants) : l.volumeAnnonce);
 
-  // Chez lui, le joueur peut vendre aussi sans son gestionnaire.
+  // Le joueur a pu mettre une coupe en vente avant de confier ses forêts : elle n'entame pas ce volume.
   function enVenteM3(contrat: ContratDeGestion, { lire }: Pick<ContexteDePas, 'lire'>): number {
     const compte = (l: LotSurPied) => l.vendeur === contrat.proprietaire && l.revente === undefined && (l.vendeur !== monde().joueur || l.parLeGestionnaire === true);
     return lire<EtatDuMarche>('marche').lots.filter(compte).reduce((s, l) => s + versM3(volumeCompte(l)), 0);
@@ -211,6 +211,5 @@ export function gerantDuJoueur(monde: Monde, forets: ForetsEtGestion): Proprieta
   const joueur = proprietesActuelles(monde, forets).proprietaires.find((pr) => pr.id === monde.joueur)!;
   const prives = monde.proprietaires.filter((pr) => pr.archetype !== 'publique');
   if (prives.length === 0) return null;
-  const ecart = (pr: Proprietaire) => Math.abs(pr.surfaceHa - joueur.surfaceHa);
-  return { ...joueur, archetype: prives.reduce((plus, pr) => (ecart(pr) < ecart(plus) ? pr : plus)).archetype };
+  return { ...joueur, archetype: prives[proprietaireBotDeMemeTaille(joueur.surfaceHa, prives)].archetype };
 }

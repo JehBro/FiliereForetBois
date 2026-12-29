@@ -180,3 +180,22 @@ export interface RendementsDeLaLigne {
 export function sciagesEtiquetesParAn(debitM3Jour: number, jours: number, rendements: RendementsDeLaLigne): number {
   return debitM3Jour * jours * rendements.parc * rendements.sciage * rendements.tri;
 }
+
+// D-0364 P1 et P2 : l'ancienne ligne ne se revend pas, ni le bâtiment quand la nouvelle est plus petite.
+export function prixDuChangementDeLigne(prixNouvelleLigne: Centimes, memeTaille: boolean, { batiment, parc, terrain }: { batiment: Centimes; parc: Centimes; terrain: Centimes }): Centimes {
+  return memeTaille ? prixNouvelleLigne : prixNouvelleLigne + Math.max(0, batiment) + Math.max(0, parc) + Math.max(0, terrain);
+}
+
+export type EtatDuChangementDeLigne = 'ancienne_ligne' | 'arret' | 'nouvelle_ligne';
+
+// D-0364 P3 : l'arrêt commence le lendemain de la fin du délai ICPE.
+export function etatPendantLeChangementDeLigne(memeTaille: boolean, jourDuDossier: number, delaiICPEJours: number, arretSemaines: number, jour: number): EtatDuChangementDeLigne {
+  if (memeTaille) return 'nouvelle_ligne';
+  const finDuDelai = jourDuDossier + delaiICPEJours;
+  if (jour <= finDuDelai) return 'ancienne_ligne';
+  return jour <= finDuDelai + arretSemaines * JOURS_PAR_SEMAINE ? 'arret' : 'nouvelle_ligne';
+}
+
+export const activitesPendantLArret = (): { scie: boolean; paieSesSalaires: boolean; livreSonStock: boolean } => ({ scie: false, paieSesSalaires: true, livreSonStock: true });
+
+export const salariesPayes = (effectifAncien: number, effectifNouveau: number, etat: EtatDuChangementDeLigne): number => (etat === 'nouvelle_ligne' ? effectifNouveau : effectifAncien);

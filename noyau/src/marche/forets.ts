@@ -126,3 +126,33 @@ export function reunirEssencesEtVolumes(a: BoisAReunir, b: BoisAReunir): { volum
   const essences = noms.map((e) => [e, ((a.essences[e] ?? 0) * volumeM3(a) + (b.essences[e] ?? 0) * volumeM3(b)) / totalM3]);
   return { volumeM3Ha: totalM3 / (a.surfaceHa + b.surfaceHa), essences: Object.fromEntries(essences) };
 }
+
+// D-0366 P1 : passé sa durée, le contrat se renouvelle d'année en année, avec chaque fois la pousse d'un an.
+export const volumeCumuleDuContratDeGestion = (accroissementAnnuelM3: number, dureeContratAns: number, anneesEcoulees: number): number =>
+  volumeMaxDuContratDeGestion(accroissementAnnuelM3, Math.max(dureeContratAns, anneesEcoulees));
+
+export const volumeEncorePermis = (volumeCumuleM3: number, dejaCoupeM3: number): number => volumeCumuleM3 - dejaCoupeM3;
+
+export const foretCouverteParLeContrat = (_acheteeApresLaSignature: boolean): boolean => true;
+
+export const venteAdmiseParLeGestionnaire = (partDeLaCoupeVendue: number): boolean => partDeLaCoupeVendue === 1;
+
+// D-0366 P1 : une coupe encore en vente à la reprise ne lui rapporte plus rien.
+export const partDuGestionnaire = (recette: Centimes, tauxRemunerationGestion: number, venteMiseAvantLaReprise: boolean, repriseAvantLaVente: boolean): Centimes =>
+  (venteMiseAvantLaReprise && !repriseAvantLaVente ? appliquerTaux(recette, tauxEnDixMilliemes(tauxRemunerationGestion)) : 0);
+
+// D-0366 P1 : la surface la plus proche ; la première de la liste à égalité.
+export function proprietaireBotDeMemeTaille(surfaceDuJoueurHa: number, proprietairesPrives: { surfaceHa: number }[]): number {
+  const ecart = (rang: number) => Math.abs(proprietairesPrives[rang].surfaceHa - surfaceDuJoueurHa);
+  return proprietairesPrives.reduce((proche, _, rang) => (ecart(rang) < ecart(proche) ? rang : proche), 0);
+}
+
+// D-0366 P2 : le mandat de gestion est exclusif.
+export const joueurPeutVendreLuiMeme = (foretConfiee: boolean): boolean => !foretConfiee;
+
+// D-0366 P3 et P4 : une seule scierie, qui sait scier tout le bois d'œuvre de la coupe.
+export const livraisonASaScierieAdmise = (essencesDuBoisDOeuvre: string[], essencesSciees: string[], autorisation: boolean): boolean =>
+  autorisation && essencesDuBoisDOeuvre.every((e) => essencesSciees.includes(e));
+
+export const partageDeLaCoupeLivree = ({ boisDOeuvreM3, industrieEtEnergieM3 }: { boisDOeuvreM3: number; industrieEtEnergieM3: number }): { versLaScierieM3: number; auBordDeLaRouteM3: number } =>
+  ({ versLaScierieM3: boisDOeuvreM3, auBordDeLaRouteM3: industrieEtEnergieM3 });

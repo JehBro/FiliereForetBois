@@ -89,3 +89,36 @@ describe('Redécoupage : essences et volumes au prorata de la surface [D-0361 P5
     expect(r.essences.chene).toBeCloseTo(0.4, 9);
   });
 });
+
+describe('Chaîne de contrôle [D-0365]', () => {
+  const bareme = [
+    { ca_min_meur: 0, ca_max_meur: 0.5, base_eur: 200, variable_eur_par_meur: 0 },
+    { ca_min_meur: 0.5, ca_max_meur: 2.5, base_eur: 200, variable_eur_par_meur: 400 },
+    { ca_min_meur: 2.5, ca_max_meur: 62.5, base_eur: 1000, variable_eur_par_meur: 75 },
+  ];
+
+  it('cotisation = base + (CA − début de tranche) × part variable : 1 M€ → 200 + 0,5 × 400 = 400 € ; 10 M€ → 1 000 + 7,5 × 75 = 1 562,50 € [P1]', () => {
+    expect(Certification.cotisationChaineDeControle(300_000, bareme)).toBe(20_000);
+    expect(Certification.cotisationChaineDeControle(1_000_000, bareme)).toBe(40_000);
+    expect(Certification.cotisationChaineDeControle(10_000_000, bareme)).toBe(156_250);
+  });
+
+  it('une scierie bot qui n’achète que du certifié est certifiée [P2]', () => {
+    expect(Certification.scierieBotCertifieeChaineDeControle(true)).toBe(true);
+    expect(Certification.scierieBotCertifieeChaineDeControle(false)).toBe(false);
+  });
+
+  it('un exploitant ou un négociant peut se certifier, et garde alors la mention en revendant [P3]', () => {
+    expect(Certification.peutSeCertifierEnChaineDeControle('exploitant')).toBe(true);
+    expect(Certification.peutSeCertifierEnChaineDeControle('negociant')).toBe(true);
+    expect(Certification.peutSeCertifierEnChaineDeControle('scierie')).toBe(true);
+    expect(Certification.mentionTransmise(true, true)).toBe(true);
+    expect(Certification.mentionTransmise(true, false)).toBe(false);
+  });
+
+  it('la demande certifiée est servie par toutes les scieries certifiées, celles du joueur comprises [P4]', () => {
+    expect(Certification.sertLaDemandeCertifiee(true, true)).toBe(true);
+    expect(Certification.sertLaDemandeCertifiee(true, false)).toBe(true);
+    expect(Certification.sertLaDemandeCertifiee(false, true)).toBe(false);
+  });
+});

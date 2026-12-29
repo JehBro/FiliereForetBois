@@ -19,9 +19,9 @@ export const volumeAchetableALExterieur = (capaciteAnnuelleM3: number, dejaAchet
 export const prixDeVenteDesSciagesALExterieur = (prixDeDepart: Centimes, ecartExport: number): Centimes => appliquerTaux(prixDeDepart, tauxEnDixMilliemes(ecartExport));
 
 // D-0321 P4, D-0360 P2 : la grande ligne restée hors du bassin n'achète qu'en dernier recours, toutes
-// essences ; null pour un lot encore en vente.
-export const rachatParLaGrandeLigneExterieure = ({ invendu }: { invendu: boolean }, prixExterieur: Centimes, transport: Centimes): Centimes | null =>
-  (invendu ? prixExterieur - transport : null);
+// essences ; null pour un lot encore en vente, ou sans bois d'œuvre (D-0363 P3).
+export const rachatParLaGrandeLigneExterieure = ({ invendu, sciable }: { invendu: boolean; sciable: boolean }, prixExterieur: Centimes, transport: Centimes): Centimes | null =>
+  (invendu && sciable ? prixExterieur - transport : null);
 
 // D-0360 P2 : à sa limite pile, il accepte.
 export const rachatAccepteParLeProprietaire = (offre: Centimes, limiteDuProprietaire: Centimes): boolean => offre >= limiteDuProprietaire;
