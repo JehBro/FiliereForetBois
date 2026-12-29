@@ -5,6 +5,7 @@
 // ou attend une commande si le joueur le demande (D-0338 P3, D-0344).
 
 import type { Centimes } from '../argent/argent';
+import { peutServirLaCommande } from '../marche/certification';
 import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import { lireNombre, type Parametres } from '../parametres';
 import { accepterCeQueLaScieriePeutTenir, echeanceDUneCommande, entreeAuStockDeSciages, facteurDeReputation, prixAuComptant, prixDUneCommande, volumeProposeEnCommandes } from '../scierie/carnet';
@@ -157,7 +158,7 @@ export function mettreDeCote(carnet: EtatDuCarnet, famille: FamilleDeSciage, { e
     valeur += pris * c.prixM3;
     return { ...c, pretM3: pris === manqueM3 ? c.volumeM3 : c.pretM3 + pris };
   });
-  const acceptees = servir(certifie ? servir(carnet.acceptees, true) : carnet.acceptees, false);
+  const acceptees = servir(peutServirLaCommande(certifie, true) ? servir(carnet.acceptees, true) : carnet.acceptees, false);
   return { carnet: { ...carnet, acceptees }, reserveM3: volumeM3 - reste, valeur };
 }
 

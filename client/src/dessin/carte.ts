@@ -10,6 +10,7 @@ import iconeDepot from 'lucide-static/icons/warehouse.svg';
 import iconeFlotte from 'lucide-static/icons/truck.svg';
 import iconeEquipes from 'lucide-static/icons/hard-hat.svg';
 import iconeFinances from 'lucide-static/icons/wallet.svg';
+import iconeScenario from 'lucide-static/icons/wind.svg';
 import iconeCompte from 'lucide-static/icons/circle-user-round.svg';
 import iconeEncyclopedie from 'lucide-static/icons/book-open.svg';
 import iconeJournal from 'lucide-static/icons/scroll-text.svg';
@@ -42,6 +43,8 @@ import { ouvrirLesEquipes, type AccesAuxEquipes } from './equipes';
 import { ouvrirLesFinances, type AccesAuxFinances } from './finances';
 import { ouvrirLesForetsAVendre } from './forets-a-vendre';
 import { niveauDAlerte, ouvrirLeJournal } from './journal';
+import { montrerSiNouvelle, ouvrirLaFicheDuScenario } from './scenario';
+import type { Scenario } from '../vues/scenario';
 import { encartDesObjectifs, type SuiviDesObjectifs } from './objectifs';
 import { ouvrirLeRetour } from './retour';
 import { ouvrirLeMarche, type AccesAuMarche } from './marche';
@@ -85,6 +88,8 @@ export interface Situation {
   scieries: number[];
   parcsSatures: number[];
   retardDePret: Parameters<typeof phraseDuRetard>[0] | null;
+  // null dans une partie ordinaire (U-0088).
+  scenario: Scenario | null;
 }
 
 export interface AccesAuxForets {
@@ -110,6 +115,8 @@ export interface CarteOuverte {
   actualiser(situation: Situation): void;
   // V10 : à chaque tranche du rattrapage, puis pour le résumé.
   montrerLeRetour(retour: Retour, termine: boolean): void;
+  // Sa fiche du moment, si le joueur ne l'a pas encore lue.
+  montrerLeScenario(): void;
 }
 
 export function afficherCarte(
@@ -138,6 +145,7 @@ export function afficherCarte(
   // Le joueur cherche où construire son dépôt : la carte ne sert plus qu'à cela.
   let placement: { emplacements: Lieu[]; choisi: (site: number | null) => void; survole: number | null } | null = null;
   let scieriesSaturees: number[] = [];
+  let { scenario } = situation;
   let calqueChoisi = CALQUES_DE_COULEUR[0].id;
   const ongletOuvert = { rang: 0 };
 
@@ -197,7 +205,7 @@ export function afficherCarte(
   brancherLeClavier();
   new ResizeObserver(() => scene.redimensionner()).observe(toile);
   expliquerLaCarte();
-  return { actualiser, montrerLeRetour };
+  return { actualiser, montrerLeRetour, montrerLeScenario };
 
   function expliquerLaCarte(): void {
     page.querySelector('.carte-ecran > .tutoriel')?.remove();
@@ -208,10 +216,16 @@ export function afficherCarte(
   function actualiser(suivante: Situation): void {
     const { miennes } = bassin;
     montrerLaSituation(suivante);
+    scenario = suivante.scenario;
     if (suivante.miennes.length !== miennes.size) scene.montrerMesParcelles();
     void chargerLeMarcheDesForets();
     // Le joueur est peut-être en train d'écrire une offre : sa fiche ne bouge pas sous ses doigts.
     if (selection.size === 1 && !panneau.contains(document.activeElement)) lireLeDetail();
+  }
+
+  // Une fiche neuve s'ouvre d'elle-même, mais jamais par-dessus un autre écran.
+  function montrerLeScenario(): void {
+    if (scenario !== null && document.querySelector('dialog[open]') === null) montrerSiNouvelle(scenario);
   }
 
   // Tant que le joueur n'a pas refermé son résumé, c'est le même qui se met à jour.
@@ -223,6 +237,8 @@ export function afficherCarte(
   function finDuRetour(): void {
     redessinerLeRetour = null;
     retour.resumeLu();
+    // Après le choix du joueur : s'il ouvre son journal, la fiche attend.
+    queueMicrotask(montrerLeScenario);
   }
 
   // D-0253 P4 : l'alerte la plus urgente, sinon mes actifs.
@@ -329,6 +345,7 @@ export function afficherCarte(
       acces(iconeJournal, 'Journal', () => versLeJournal()),
       // Sans fiche publiée, il n'y a rien à ouvrir.
       ...(encyclopedie.estVide() ? [] : [acces(iconeEncyclopedie, 'Encyclopédie', () => ouvrirLEncyclopedie(encyclopedie, cartes))]),
+      ...(scenario === null ? [] : [acces(iconeScenario, 'Scénario', () => ouvrirLaFicheDuScenario(scenario!))]),
       acces(iconeBoutique, 'Boutique', () => void ouvrirLaBoutique(boutique)),
       acces(iconeCompte, 'Compte', () => void ouvrirLeCompte(compte, { rejouerLeTutoriel, revoirLesTutoriels: () => { revoirLesTutoriels(); expliquerLaCarte(); } })),
       rouvrirLesObjectifs);

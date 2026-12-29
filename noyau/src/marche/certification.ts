@@ -52,3 +52,26 @@ export const peutSeCertifierEnChaineDeControle = (metier: 'scierie' | 'exploitan
 
 // D-0365 P4 : la scierie du joueur compte comme les autres.
 export const sertLaDemandeCertifiee = (scierieCertifiee: boolean): boolean => scierieCertifiee;
+
+// D-0368 P1.
+export const coutAnnuelDeLaChaineDeControle = (cotisation: Centimes, coutAudit: Centimes): Centimes => cotisation + coutAudit;
+
+const MOIS_COMPTES = 12; // constante : D-0368 P3, douze derniers mois
+
+export interface VenteDeBois {
+  montant: Centimes;
+  coupeSurPied: boolean;
+  ilYAMois: number;
+}
+
+// D-0368 P3 : une coupe vendue sur pied est une vente de forestier.
+export const chiffreDAffairesCompte = (ventes: VenteDeBois[]): Centimes =>
+  ventes.filter((v) => !v.coupeSurPied && v.ilYAMois < MOIS_COMPTES).reduce((s, { montant }) => s + montant, 0);
+
+// D-0368 P3 : le bois venu du dehors n'a pas de mention.
+export const mentionDuBoisAchete = (lotCertifie: boolean, achateHorsDuBassin: boolean): boolean => lotCertifie && !achateHorsDuBassin;
+
+export const peutServirLaCommande = (sciageCertifie: boolean, commandeCertifiee: boolean): boolean => sciageCertifie || !commandeCertifiee;
+
+// D-0368 P4 : pour janvier, aucune source ne dit lesquels se certifient.
+export const botCertifie = (_metier: 'exploitant' | 'negociant'): boolean => false;

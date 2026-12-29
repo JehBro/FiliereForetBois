@@ -21,14 +21,16 @@ const chemin = (relatif: string) => fileURLToPath(new URL(relatif, import.meta.u
 function fichierDuJeu(): string {
   const fichier = JSON.parse(readFileSync(chemin('../../parametres/parametres-foretbois.json'), 'utf8')) as FichierParametres;
   const connus = new Set(fichier.entrees.map((e) => e.nom));
-  const ajouts = Object.entries(parametresComplets(PARAMETRES_DU_JEU).valeurs).filter(([nom]) => !connus.has(nom));
+  // La surface de « Après Klaus », à l'échelle du petit bassin.
+  const valeurs = { ...parametresComplets(PARAMETRES_DU_JEU).valeurs, surface_joueur_sc1: 50 };
+  const ajouts = Object.entries(valeurs).filter(([nom]) => !connus.has(nom));
   const entrees = ajouts.map(([nom, valeur]) => ({ nom, valeur, unite: 'essai', source: 'sans source', version: fichier.version }));
   return JSON.stringify({ ...fichier, entrees: [...fichier.entrees, ...entrees] });
 }
 
-// Un petit bassin de 10 000 ha, le même pour toutes les régions.
-function bassinCompresse(): Uint8Array {
-  const essai = bassinDEssai(PARAMETRES_DU_JEU, 'grand_est', 10_000);
+// Un petit bassin, le même pour toutes les régions, sauf celle du scénario : il lui faut des pins.
+function bassinCompresse(region: string, surfaceHa: number): Uint8Array {
+  const essai = bassinDEssai(PARAMETRES_DU_JEU, region, surfaceHa);
   return gzipSync(JSON.stringify({ ...essai, paquet: paquetDePartie(essai.paquet) }));
 }
 
@@ -47,7 +49,8 @@ beforeAll(async () => {
     platform: 'node',
     external: ['cloudflare:workers'],
   });
-  const bassin = bassinCompresse();
+  const bassin = bassinCompresse('grand_est', 10_000);
+  const bassinDuScenario = bassinCompresse('nouvelle_aquitaine', 12_000);
   options = {
     modules: [{ type: 'ESModule', path: 'worker.js', contents: outputFiles[0].text }],
     compatibilityDate: DATE_DU_MOTEUR_LOCAL,
@@ -65,7 +68,7 @@ beforeAll(async () => {
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
     },
-    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => (requete.url.endsWith('/encyclopedie.json') ? ReponseLocale.json({ notions: NOTIONS }) : new ReponseLocale(bassin)) },
+    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => (requete.url.endsWith('/encyclopedie.json') ? ReponseLocale.json({ notions: NOTIONS }) : new ReponseLocale(requete.url.includes('nouvelle_aquitaine') ? bassinDuScenario : bassin)) },
     outboundService: async (requete: RequeteLocale) => {
       dernierCourriel = ((await requete.json()) as { textContent: string }).textContent;
       return ReponseLocale.json({});
@@ -129,6 +132,18 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('POST', '/api/objectifs', session, { piste: 'scieur' })).statut).toBe(200);
     expect((await appeler('GET', '/api/partie', session)).corps.piste).toBe('scieur');
   });
+
+  it('« Après Klaus » s\'ouvre le 1er octobre 2008, avec les forêts du joueur et sans annoncer la tempête (D-0214)', async () => {
+    const session = await connecter('maud@exemple.fr', 'Maud');
+    const { proposition } = (await appeler('GET', '/api/depart', session)).corps;
+    expect(proposition.scenarios).toEqual(['klaus']);
+    expect((await appeler('POST', '/api/depart', session, { entree: 'scenario', scenario: 'klaus' })).statut).toBe(201);
+    let { corps } = await appeler('GET', '/api/partie', session);
+    expect(corps.scenario).toBeNull();
+    for (let i = 0; i < 10 && !corps.termine; i++) corps = (await appeler('GET', '/api/partie', session)).corps;
+    expect(corps).toMatchObject({ termine: true, region: 'nouvelle_aquitaine', date: { annee: 2008, mois: 10, jourDuMois: 1 }, scenario: { id: 'klaus', tempete: null, bilan: null } });
+    expect(corps.situation.miennes).toHaveLength(10);
+  }, 60_000);
 
   it('V2 : une parcelle se lit avec une estimation, sans l\'état vrai', async () => {
     const session = await connecter('lea@exemple.fr', 'Lea');

@@ -32,6 +32,18 @@ describe('départ d\'une partie (V16)', () => {
     expect(lireDepart({ entree: 'carte_libre', metier: 'scieur', region: 'occitanie' }, P)).toEqual({ entree: 'carte_libre', metier: null, region: 'occitanie' });
   });
 
+  it('un scénario ne se propose que si le fichier donne la surface du joueur (D-0214 K2)', () => {
+    const { surface_joueur_sc1: _, ...valeurs } = P.valeurs as Record<string, unknown>;
+    const [sans, avec] = [{ ...P, valeurs }, { ...P, valeurs: { ...valeurs, surface_joueur_sc1: 150 } }];
+    const choix = { entree: 'scenario', scenario: 'klaus' };
+    expect(propositionDeDepart(sans).scenarios).toEqual([]);
+    expect(lireDepart(choix, sans)).toBeNull();
+    expect(propositionDeDepart(avec).scenarios).toEqual(['klaus']);
+    expect(lireDepart(choix, avec)).toEqual({ ...choix, metier: null, region: 'nouvelle_aquitaine' });
+    expect(lireDepart({ entree: 'scenario', scenario: 'autre' }, avec)).toBeNull();
+    expect(pisteDeDepart(lireDepart(choix, avec)!)).toBe('commune');
+  });
+
   it('chaque entrée a ses objectifs (D-0252, D-0266)', () => {
     const piste = (recu: object) => pisteDeDepart(lireDepart(recu, P)!);
     expect(piste({ entree: 'tutoriel' })).toBe('tutoriel');

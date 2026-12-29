@@ -5,8 +5,9 @@
 
 import { depuisEuros, type Centimes } from '../../../noyau/src/argent/argent';
 import { valeurDeLaTable, lireNombre, lireTable, lireTexte, lireValeur, type Parametres } from '../../../noyau/src/parametres/lecture';
+import { REGION_DU_SCENARIO, scenariosJouables, type NomDeScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 
-const ENTREES = ['metier', 'tutoriel', 'carte_libre'] as const;
+const ENTREES = ['metier', 'tutoriel', 'carte_libre', 'scenario'] as const;
 const METIERS = ['proprietaire', 'exploitant', 'transporteur', 'scieur', 'negociant'] as const;
 const RELIEFS = ['plaine', 'colline', 'montagne'] as const;
 
@@ -28,6 +29,8 @@ export interface Depart {
   // Seulement pour l'entrée « metier ».
   metier: Metier | null;
   region: string;
+  // Seulement pour l'entrée « scenario » (U-0088).
+  scenario?: NomDeScenario;
 }
 
 // Un achat par emprunt au plafond autorisé (D-0256, D-0261).
@@ -51,6 +54,7 @@ export interface PropositionDeDepart {
   camion: AchatDeDepart;
   petiteScierie: AchatDeDepart;
   regions: RegionProposee[];
+  scenarios: NomDeScenario[];
 }
 
 export function propositionDeDepart(p: Parametres): PropositionDeDepart {
@@ -60,18 +64,23 @@ export function propositionDeDepart(p: Parametres): PropositionDeDepart {
     camion: achatAvecEmprunt(p, valeurDeLaTable(prix, 'camion', 'prix_achat_neuf')),
     petiteScierie: achatAvecEmprunt(p, valeurDeLaTable(prix, 'petite_ruban', 'prix_achat_neuf')),
     regions: regionsJouables(p).map((id) => regionProposee(p, id)),
+    scenarios: scenariosJouables(p),
   };
 }
 
 // Le contenu vient du navigateur : rien n'est cru sur parole. Rend null si le choix ne tient pas.
 export function lireDepart(recu: unknown, p: Parametres): Depart | null {
   if (typeof recu !== 'object' || recu === null) return null;
-  const { entree, metier, region } = recu as Record<string, unknown>;
+  const { entree, metier, region, scenario } = recu as Record<string, unknown>;
   const entreeChoisie = ENTREES.find((e) => e === entree);
   const metierChoisi = METIERS.find((m) => m === metier) ?? null;
   if (entreeChoisie === undefined) return null;
   // La même pour tous (D-0286, D-0288 P10).
   if (entreeChoisie === 'tutoriel') return { entree: entreeChoisie, metier: null, region: lireTexte(p, 'region_tutoriel') };
+  if (entreeChoisie === 'scenario') {
+    const choisi = scenariosJouables(p).find((nom) => nom === scenario);
+    return choisi === undefined ? null : { entree: entreeChoisie, metier: null, region: REGION_DU_SCENARIO[choisi], scenario: choisi };
+  }
   const regionChoisie = regionsJouables(p).find((r) => r === region);
   if (regionChoisie === undefined) return null;
   if (entreeChoisie !== 'metier') return { entree: entreeChoisie, metier: null, region: regionChoisie };

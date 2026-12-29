@@ -284,14 +284,34 @@
   max-width: 42rem;
 }
 
-.conditions table {
+.conditions table,
+.scenario-chiffres {
   border-collapse: collapse;
 }
 
 .conditions th,
-.conditions td {
+.conditions td,
+.scenario-chiffres th,
+.scenario-chiffres td {
   padding: 0.5rem 0.75rem 0.5rem 0;
   border-bottom: 1px solid var(--lointain);
   text-align: left;
   vertical-align: top;
+}
+
+.scenario-chiffres {
+  margin-bottom: 1rem;
+}
+
+.scenario-chiffres tbody th {
+  font-weight: 400;
+}
+
+.scenario-chiffres td {
+  font-weight: 600;
+}
+
+.scenario-chiffres td:nth-child(3) {
+  color: var(--encre-douce);
+  font-weight: 400;
 }

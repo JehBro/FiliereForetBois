@@ -9,7 +9,7 @@ import { autreTraitement, type TraitementChoisi } from '../foret/changement-de-t
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
-import { joueurPeutVendreLuiMeme } from '../marche/forets';
+import { joueurPeutLivrerSaScierie, joueurPeutVendreLuiMeme } from '../marche/forets';
 import { creerCertifications, REFERENTIELS, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
 import { peutScier } from './bots';
@@ -131,7 +131,6 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
 
     // Pourquoi rien ne se coupe ici aujourd'hui, que le bois soit vendu ou livré.
     function refusDeCouper(sorte: SorteDeCoupe): RefusDeForet | null {
-      if (!joueurPeutVendreLuiMeme(estAMoi && forets.gestion.confiee !== null)) return 'foret_confiee';
       if (forets.saisies.includes(unite)) return 'foret_saisie';
       if (foretEnVente) return 'foret_en_vente';
       if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
@@ -162,6 +161,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       case 'vendre_une_coupe': {
         // Le risque d'une coupe sans autorisation serait pour le propriétaire.
         if (!estAMoi && (contrat === null || commande.sansAutorisation)) return 'pas_a_vous';
+        if (!joueurPeutVendreLuiMeme(estAMoi && forets.gestion.confiee !== null)) return 'foret_confiee';
         const cause = refusDeCouper(commande.coupe);
         if (cause !== null) return cause;
         const foret = lire<EtatDeLaForet>('croissance').unites[unite];
@@ -171,6 +171,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       }
       case 'livrer_une_coupe': {
         if (!estAMoi) return 'pas_a_vous';
+        if (!joueurPeutLivrerSaScierie(forets.gestion.confiee !== null, forets.gestion.confiee?.finLe != null)) return 'foret_confiee';
         const cause = refusDeCouper(commande.coupe);
         if (cause !== null) return cause;
         const scierie = scieriesDuJoueur(lire, monde()).find((s) => s.rang === commande.scierie);

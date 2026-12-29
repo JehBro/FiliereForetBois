@@ -122,3 +122,33 @@ describe('Chaîne de contrôle [D-0365]', () => {
     expect(Certification.sertLaDemandeCertifiee(false, true)).toBe(false);
   });
 });
+
+describe('Chaîne de contrôle, précisions [D-0368 P1, P3, P4]', () => {
+  it('coût annuel = cotisation + audit de 1 500 € [P1]', () => {
+    expect(Certification.coutAnnuelDeLaChaineDeControle(40_000, 150_000)).toBe(190_000);
+  });
+
+  it('chiffre d’affaires compté : douze derniers mois, sans les coupes sur pied [P3]', () => {
+    const ventes = [
+      { montant: 100_000, coupeSurPied: false, ilYAMois: 2 },
+      { montant: 50_000, coupeSurPied: true, ilYAMois: 3 },
+      { montant: 70_000, coupeSurPied: false, ilYAMois: 14 },
+    ];
+    expect(Certification.chiffreDAffairesCompte(ventes)).toBe(100_000);
+  });
+
+  it('le bois acheté hors du bassin ne porte pas la mention [P3]', () => {
+    expect(Certification.mentionDuBoisAchete(true, true)).toBe(false);
+    expect(Certification.mentionDuBoisAchete(true, false)).toBe(true);
+  });
+
+  it('un sciage certifié sert aussi une commande ordinaire, pas l’inverse [P3]', () => {
+    expect(Certification.peutServirLaCommande(true, false)).toBe(true);
+    expect(Certification.peutServirLaCommande(false, true)).toBe(false);
+  });
+
+  it('aucun exploitant ni négociant bot certifié pour janvier [P4]', () => {
+    expect(Certification.botCertifie('exploitant')).toBe(false);
+    expect(Certification.botCertifie('negociant')).toBe(false);
+  });
+});

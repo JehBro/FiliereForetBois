@@ -7,7 +7,7 @@ import { depuisEuros, type Centimes } from '../argent/argent';
 import type { PartsDUneScierie } from '../economie/actifs';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
-import { delaiICPEMois, etatPendantLeChangementDeLigne, prixDuChangementDeLigne, regimeICPE } from '../scierie/transformation';
+import { delaiICPEMois, dossierICPEPourLeChangement, etatPendantLeChangementDeLigne, prixDuChangementDeLigne, puissancePourLeDossier, regimeICPE } from '../scierie/transformation';
 import type { LireModule } from './commandes-de-foret';
 import { MODULE_DU_PARC, type ChantierDeLigne, type EtatDuParc } from './exploitants';
 import type { Scierie } from './monde';
@@ -40,10 +40,10 @@ export function creerChangementDeLigne(p: Parametres) {
   const chanceCoderst = lireNombre(p, 'chance_coderst');
   const arretSemaines = lireNombre(p, 'duree_arret_changement_ligne_semaines');
 
-  // Seule une ligne plus puissante demande un dossier. Il porte sur la puissance de toute la scierie.
   function delaiMois(scierie: Scierie, ligne: TailleDeLigne, tirage: number): number {
-    if (puissanceKw(ligne) <= puissanceKw(scierie.ligne)) return 0;
-    const regime = regimeICPE(puissanceKw(ligne) + scierie.cellulesDeSechoir * puissanceDUnSechoirKw, seuils);
+    if (!dossierICPEPourLeChangement(puissanceKw(scierie.ligne), puissanceKw(ligne))) return 0;
+    const sechoirsKw = Array.from({ length: scierie.cellulesDeSechoir }, () => puissanceDUnSechoirKw);
+    const regime = regimeICPE(puissancePourLeDossier(puissanceKw(ligne), sechoirsKw), seuils);
     return delaiICPEMois(regime, tirage, chanceCoderst, { declaration, enregistrement, enregistrementCoderst });
   }
 

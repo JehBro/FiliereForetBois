@@ -363,12 +363,22 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return noter({ ...etat, certifications: suivantes }, { jour, unite: rang, nom: 'coupe_hors_certification' });
   }
 
+  // Un scénario donne ses forêts au joueur dès le premier jour (D-0214 K2). Il les connaît : aucune erreur d'estimation.
+  function foretsDuDepart(jour: number): Pick<EtatDesForets, 'acquises' | 'achetees'> {
+    const { scenario, joueur } = monde();
+    const siennes = scenario?.foretsDuJoueur ?? [];
+    return {
+      acquises: Object.fromEntries(siennes.map(({ unite }) => [unite, joueur])),
+      achetees: Object.fromEntries(siennes.map(({ unite, valeur }) => [unite, { jour, prix: valeur, erreur: 1 }])),
+    };
+  }
+
   return {
     nom: 'forets',
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, ventes: [] }),
+    etatInitial: (jourDeDepart): EtatDesForets => ({ ...foretsDuDepart(jourDeDepart), annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };

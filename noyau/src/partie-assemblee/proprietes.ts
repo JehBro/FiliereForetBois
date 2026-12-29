@@ -77,6 +77,7 @@ export type NomDeNouvelle =
   | 'gestion_prise' | 'entreprise_certifiee' | 'certificat_termine' | 'certificat_impaye' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue' | 'gestion_confiee' | 'gestion_a_reprendre' | 'gestion_reprise' | 'coupe_du_gestionnaire'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
+  | 'scenario_termine'
   | 'livraison_demandee' | 'coupe_livree' | 'livraison_impossible'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';

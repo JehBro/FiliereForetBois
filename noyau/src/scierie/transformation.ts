@@ -199,3 +199,11 @@ export function etatPendantLeChangementDeLigne(memeTaille: boolean, jourDuDossie
 export const activitesPendantLArret = (): { scie: boolean; paieSesSalaires: boolean; livreSonStock: boolean } => ({ scie: false, paieSesSalaires: true, livreSonStock: true });
 
 export const salariesPayes = (effectifAncien: number, effectifNouveau: number, etat: EtatDuChangementDeLigne): number => (etat === 'nouvelle_ligne' ? effectifNouveau : effectifAncien);
+
+// D-0368 P5 : sans dossier, l'arrêt commence le lendemain.
+export const dossierICPEPourLeChangement = (puissanceAncienneKw: number, puissanceNouvelleKw: number): boolean => puissanceNouvelleKw > puissanceAncienneKw;
+
+export const puissancePourLeDossier = (puissanceLigneKw: number, puissancesSechoirsKw: number[]): number => puissancesSechoirsKw.reduce((s, kw) => s + kw, puissanceLigneKw);
+
+// D-0243 P1, D-0368 P2 : à canters, au joueur comme aux bots.
+export const grandeLigneScie = (essenceResineuse: boolean): boolean => essenceResineuse;

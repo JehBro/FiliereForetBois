@@ -6,69 +6,38 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-83 : d'où vient le bois d'industrie, six régions décomposées
-Où : D-0363 (points 1, 2 et 4), D-0360, D-0288 P7.
+### Remontée R-84 : « Après Klaus » est construit, mais ses prix de 2008 le rendent injouable
+Où : U-0088, U-0161, D-0174, D-0214 K1 à K7, D-0360 P2, fichier v2026-12-29.5
+Constat : le scénario se joue de bout en bout (ouverture le 1er octobre 2008, dix forêts de pin, tempête du 24 janvier 2009, bilan cinq ans après). Il reste caché au joueur tant que le fichier ne donne pas `surface_joueur_sc1`. Mesures sur le bassin de Nouvelle-Aquitaine (100 000 ha de forêt, graine 1, 140 ha au joueur, qui propose tout son bois couché à n'importe quel prix) :
 
-Deux ans de jeu sans tempête, bassins de 100 000 ha, une graine. Part de l'industrie et de l'énergie dans la récolte, puis ce qui compose ce bois, en points de pourcentage du bois vendu :
+| | Tous les prix ramenés à 2008 (K1, construit) | Bois sur pied seul ramené à 2008 | En vrai |
+|---|---|---|---|
+| Scieries fermées à l'arrivée du joueur | 4 sur 7 | 0 sur 7 | |
+| Bois du joueur vendu aux séances | 0 % | 75 % | 68 % des chablis d'Aquitaine exploités (S-0214) |
+| Bois du joueur vendu de gré à gré | 0 % | moins de 1 % | |
+| Prix du pin à l'ouverture | environ 22 €/m³ | environ 66 €/m³ | 28,7 €/m³ (S-0382) |
+| Baisse du prix du pin après la tempête | 22 % (61 % dans une autre partie) | 9 % | près de 60 % (S-0228) |
+| Bois couché, en années de récolte | 2,9 | 2,8 | près de 3 |
 
-| Région | Dans le jeu | Agreste | Feuillus trop petits (sous 25 cm) | Feuillus plus gros, bouts trop minces | Feuillus que personne ne scie | Taillis | Résineux |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Auvergne-Rhône-Alpes | 45 % | 28 % | 12 | 8 | 19 | 1 | 9 |
-| Bourgogne-Franche-Comté | 48 % | 41 % | 11 | 7 | 26 | 0 | 4 |
-| Grand Est | 55 % | 59 % | 12 | 8 | 34 | 0 | 4 |
-| Nouvelle-Aquitaine | 61 % | 53 % | 15 | 10 | 30 | 0 | 9 |
-| Occitanie | 67 % | 48 % | 12 | 11 | 37 | 7 | 4 |
-| Centre-Val de Loire | 72 % | 63 % | 21 | 12 | 39 | 1 | 3 |
-
-Le rebut et le bois à scier acheté par l'industrie comptent pour moins d'un demi-point chacun. Le total des colonnes dépasse un peu la part mesurée : une partie du bois vendu n'est pas encore coupée. Le jeu ne distingue pas le houppier du tronc : il est dans les colonnes « trop petits » et « bouts trop minces ».
-
-**Ce que cela dit.** L'écart ne vient pas du bois d'œuvre des résineux : la condition de réouverture de D-0363 n'est pas remplie. En Auvergne-Rhône-Alpes, plus de 80 % du bois d'industrie est du feuillu.
-
-**Ce que cela ne dit pas.** D-0363 P4 conclut que le jeu est juste si l'écart vient des petits bois et des houppiers de feuillus. C'est vrai pour la moitié de ce feuillu seulement. L'autre moitié vient d'essences que le jeu n'envoie jamais en scierie : le chêne pubescent, le charme et les « autres feuillus », gros arbres compris. Leur coupe finale pèse à elle seule 11 points en Auvergne-Rhône-Alpes et 25 en Occitanie, les deux régions les plus loin du repère.
-
-Ce qui est bloqué : rien. Le calage de la récolte par usage reste montré, pas jugé.
-
-Options vues :
-- (a) **Garder le jeu tel quel** : ces essences font surtout du bois de chauffage dans la réalité, et l'enquête Agreste ne compte pas celui que les gens coupent pour eux.
-- (b) Envoyer en scierie les gros arbres des « autres feuillus » (érable, merisier, tilleul, bouleau…), comme bois d'emballage ou de menuiserie. Le joueur aurait des coupes de feuillus plus rentables, mais il faut un prix et un rendement sourcés.
-
-Recommandation du développeur : (a), non décidée. (b) vaut la peine si une source donne la part de ces essences réellement sciée.
-
-### Remontée R-82 : entreprise certifiée et changement de ligne, lectures à confirmer et deux contradictions
-Où : D-0364, D-0365, D-0366, D-0322 P7, D-0243 P1, D-0244, U-0070, U-0137, U-0138.
-
-**Deux contradictions.**
-1. **Le prix de l'audit annuel.** D-0365 fait payer `cout_certification_structure_an` (5 000 €). Or ce paramètre est, dans R06-15 et U-0135, le coût du **marquage CE des bois de structure**, une autre certification. L'audit de chaîne de contrôle a le sien : `cout_audit_chaine_controle` (1 500 €, « en plus du barème PEFC », D-0244), cité par R07-16 et U-0137. J'applique D-0365, la plus récente, donc 5 000 €, mais je crois à une confusion de noms.
-2. **Les feuillus dans la grande ligne du joueur.** D-0243 P1 réserve la grande ligne aux résineux. D-0322 P7 dit pour celle du joueur « mêmes diamètres minimaux que les autres lignes, feuillus compris ». J'ai gardé D-0243 : elle ne scie que des résineux, et l'écran le dit avant l'achat.
-
-**Lectures, certification (D-0365).**
-3. Un seul certificat couvre toute l'entreprise du joueur, toutes ses scieries comprises. Il se renouvelle chaque année tant que le joueur peut payer.
-4. « L'année passée » : les douze derniers mois. Une vente de coupe sur pied n'est pas une vente de bois de l'entreprise.
-5. Aucun exploitant ni négociant bot n'est certifié : la règle ne dit pas lesquels le seraient.
-6. Le bois acheté hors du bassin par le joueur ne porte pas la mention.
-7. Le prix des sciages suit la même loi pour les sciages certifiés que pour les autres, chacun avec sa demande. Un sciage certifié ne se vend jamais moins cher qu'un autre, et il peut servir une commande ordinaire. Quand l'offre certifiée couvre toute la demande certifiée, il n'y a plus qu'un marché.
-
-**Lectures, changement de ligne (D-0364).**
-8. Une ligne plus petite, ou pas plus puissante, ne demande aucun dossier. L'arrêt de six semaines commence alors le lendemain.
-9. Le dossier porte sur la puissance de la ligne et des séchoirs réunis.
-10. La grande ligne installée dans une scierie du joueur suit D-0364 (dossier, puis six semaines). Les 18 mois de travaux de D-0322 P7 ne vaudraient que pour une scierie bâtie sur un terrain nu, qui n'est pas construite.
-
-**Lectures, forêt confiée (D-0366).**
-11. Le mandat exclusif interdit aussi de livrer une coupe à sa propre scierie. Il tient pendant le préavis.
-
-**Mesure.** Cinq ans, une graine, deux bassins de 100 000 ha. Les sciages certifiés manquent : la moitié des scieries bots en produit, mais seul un tiers du bois à scier est certifié. Leur prix atteint son plafond (+30 %) pour la construction et la menuiserie dans les deux régions. Les sciages ordinaires, eux, sont loin du plafond en construction. Un joueur scieur aura donc presque toujours intérêt à se certifier.
-
-Ce qui est bloqué : rien.
-
-Options vues, pour l'audit :
-- (a) **Prendre `cout_audit_chaine_controle` (1 500 €)**, et garder les 5 000 € pour le marquage CE. Une petite scierie se certifie plus facilement.
-- (b) Garder 5 000 €, et supprimer l'autre paramètre.
-
-Options vues, pour le prix des sciages certifiés :
-- (c) **Laisser faire, et regarder ce que font les joueurs en test.**
-- (d) Baisser `part_demande_certifiee`, dont la valeur pour la construction est la plus haute. Il faut une source.
-
-Recommandation du développeur : (a) et (c), non décidées.
+1. **Prix.** K1 ramène tous les prix à un peu moins de la moitié de ceux d'aujourd'hui, mais les coûts (sciage, abattage, transport, salaires) restent ceux d'aujourd'hui. Les scieries perdent de l'argent sur chaque mètre cube et ferment ; ensuite plus personne ne peut payer le bois couché. Si seul le bois sur pied baisse, les scieries le font remonter en quelques mois à son prix d'aujourd'hui.
+2. **Gré à gré.** La grande ligne du dehors (D-0360 P2) fait son offre à la fin d'une vente. Un lot de bois couché reste proposé jusqu'à ce qu'il ne vaille plus rien : de gré à gré, sa vente ne finit jamais, et cette offre ne vient pas. En séance, elle vient.
+3. **Aides (K5).** L'aide à la reconstitution existe déjà dans le jeu. Le transport longue distance et le stockage arrosé n'ont pas de montant : ils ne sont pas construits, alors que ce sont eux qui ont permis de sauver le bois en 2009.
+4. **Valeurs absentes du fichier** : `surface_joueur_sc1` (environ 150 ha, déjà décidés), et pour la suite `surface_joueur_sc3` et `conso_scierie_sc2`.
+5. **Territoire.** U-0161 et D-0173 demandent les Landes. Le territoire réel (U-0165) n'est pas extrait : le scénario tourne sur le bassin inventé de Nouvelle-Aquitaine.
+6. **Lectures à confirmer** :
+   a. « un an de frais de gestion » : les charges annuelles des forêts du joueur, soit environ 1 400 € pour 140 ha. C'est très peu pour replanter ;
+   b. la tempête passe au milieu du bassin, dans la direction moyenne des tempêtes ;
+   c. aucune autre grande tempête avant la fin du scénario, le hasard reprend ensuite ;
+   d. les dix forêts du joueur sont choisies dans le couloir, une par tranche d'âge, au plus près de 15 ha ;
+   e. la part sauvée compte le bois vendu, ou livré à sa propre scierie ;
+   f. les bots jouent seuls l'année précédente, comme dans une partie ordinaire.
+Ce qui est bloqué : la mise à disposition d'« Après Klaus » (U-0161), et pour les mêmes raisons de prix datés les scénarios « Scolytes dans l'Est » (U-0162) et « Feu des Corbières » (U-0163). Le moteur commun (U-0088) est prêt.
+Options vues, pour les prix :
+A. Ramener aussi les coûts à 2008, dans le même rapport : les marges d'aujourd'hui sont gardées, les prix affichés sont ceux de 2008. Le prêt, les salaires et les frais suivent. Une seule règle, aucune source nouvelle.
+B. Garder les prix et les coûts d'aujourd'hui, et n'afficher que l'année 2008 : le scénario se joue tout de suite, mais le pin part d'environ 70 €/m³ au lieu de 25.
+C. Chercher les prix et les coûts de 2008, produit par produit : le plus juste, le plus long.
+Options vues, pour le gré à gré : la grande ligne du dehors fait son offre à chaque séance pour un lot de bois couché proposé de gré à gré ; ou le joueur est prévenu que ce bois se vend en séance.
+Recommandation du développeur : A pour les prix, l'offre du dehors à chaque séance pour le gré à gré, et inscrire `surface_joueur_sc1` à 150 ha seulement quand la mesure aura été refaite ; non décidée.
 
 ### Remontée R-70 : le hêtre et le frêne sont corrigés, le chêne et trois pins restent payables trop cher
 Où : D-0355 (réouverture si un écart de plus de 25 % demeure), D-0356 (offres des lots invendus), D-0343 P4.
@@ -119,6 +88,12 @@ Recommandation du développeur : (a), non décidée.
 Ce qui est bloqué : le repère d'invendus du banc B2, et D-0343 P6 (prix des forêts sur la durée d'une partie).
 
 ## Closes
+
+### Remontée R-83 : d'où vient le bois d'industrie, six régions décomposées
+Close par D-0367 (2026-12-29) : le jeu reste tel quel pour janvier. Le chêne pubescent, le charme et les autres feuillus ne vont pas en scierie, et le banc B6 montre l'écart à Agreste sans le juger.
+
+### Remontée R-82 : entreprise certifiée et changement de ligne, lectures à confirmer et deux contradictions
+Close par D-0368 (2026-12-29), construite : l'audit de chaîne de contrôle coûte 1 500 € par an, la grande ligne du joueur ne scie que des résineux, et toutes les lectures sont confirmées. Le prix des sciages certifiés reste libre, à observer en test.
 
 ### Remontée R-81 : une ligne de sciage neuve de la même taille, et ce qui manque pour en changer
 Close par D-0364 (2026-12-29), construite : le joueur change la taille de sa ligne. Il paie la ligne et la différence de prix neuf du bâtiment, du parc et du terrain. L'ancienne ligne tourne pendant le délai du dossier ICPE, puis la scierie s'arrête six semaines. Lectures dans R-82.

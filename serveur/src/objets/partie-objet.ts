@@ -9,6 +9,7 @@ import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lectu
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
 import { lireCommandeDeForet, type CommandeDeForet, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { lireCommandeDePret, type CommandeDePret } from '../../../noyau/src/partie-assemblee/emprunts';
+import { fichierDuScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 import { rangDuMois } from '../../../noyau/src/partie-assemblee/mouvements-du-joueur';
 import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
@@ -48,7 +49,7 @@ import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, 
 import type { Notion } from '../../../noyau/src/encyclopedie/encyclopedie';
 import { lireCommandeDeCarte, MODULE_DES_CARTES, type CommandeDeCarte, type RefusDeCarte, type VueDesCartes } from '../../../noyau/src/partie-assemblee/cartes-du-joueur';
 import { lireCommandeDeContrat, MODULE_DES_CONTRATS, type CommandeDeContrat, type RefusDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
-import { dateDuJoueur, daterLaForetAGerer, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
+import { dateDuJoueur, daterLaForetAGerer, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLeScenario, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -193,12 +194,12 @@ export class Partie extends DurableObject<Env> {
     return essai === undefined ? parametresDuJeu(this.env) : parametresEffectifs(fichierDuJeu(this.env), 'essai', essai);
   }
 
-  private async assembler(region: string, parametres: Parametres) {
+  private async assembler({ region, scenario }: Depart, parametres: Parametres) {
     const reponse = await this.env.FICHIERS.fetch(`https://fichiers/bassins/${region}.json.gz`);
     if (!reponse.ok || reponse.body === null) throw new Error(`bassin « ${region} » absent du serveur`);
     const bassin = await decompresser<BassinDeLaPartie>(reponse.body);
     const { notions } = await (await this.env.FICHIERS.fetch('https://fichiers/encyclopedie.json')).json<{ notions: Notion[] }>();
-    return assemblerLaPartie(() => bassin, parametres, () => notions);
+    return assemblerLaPartie(() => bassin, parametres, () => notions, scenario === undefined ? null : fichierDuScenario(scenario, parametres));
   }
 
   // null tant que le joueur n'a pas choisi son départ (V16).
@@ -207,10 +208,10 @@ export class Partie extends DurableObject<Env> {
     const entete = await this.ctx.storage.get<Entete>(CLE_ENTETE);
     if (entete === undefined) return null;
     const parametres = this.parametresDe(entete);
-    const [assemblee, etat] = await Promise.all([this.assembler(entete.depart.region, parametres), lireLeCasier<EtatPartie>(this.ctx.storage, entete.etat)]);
+    const [assemblee, etat] = await Promise.all([this.assembler(entete.depart, parametres), lireLeCasier<EtatPartie>(this.ctx.storage, entete.etat)]);
     const { jourCalcule, journal } = entete;
     const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule, journal, photos: [], essai: entete.essai !== undefined };
-    this.ouverte = { entete, partie, ...jeuDeLaPartie(assemblee, parametres) };
+    this.ouverte = { entete, partie, ...jeuDeLaPartie(assemblee) };
     return this.ouverte;
   }
 
@@ -240,16 +241,18 @@ export class Partie extends DurableObject<Env> {
     return this.chacunSonTour(async () => {
       if (await this.estCommencee()) return false;
       const parametres = parametresDuJeu(this.env);
-      const assemblee = await this.assembler(depart.region, parametres);
+      const assemblee = await this.assembler(depart, parametres);
       const commune = creerHorloge(Date.now(), parametres);
-      const jour = dateCible(commune, Date.now());
-      const horloge = { ...commune, jourDeReference: commune.jourDeReference + JOURS_AVANT_LE_JOUEUR };
+      // Un scénario s'ouvre à sa date ; une partie ordinaire, à celle de tous les nouveaux joueurs.
+      const ouverture = assemblee.monde().scenario?.ouvertureLe;
+      const horloge = { ...commune, jourDeReference: ouverture ?? commune.jourDeReference + JOURS_AVANT_LE_JOUEUR };
+      const jour = dateCible(horloge, Date.now()) - JOURS_AVANT_LE_JOUEUR;
       // La graine vient de l'aléa du serveur, une fois pour toutes : ensuite tout est déterministe (D-0136).
       const graine = crypto.getRandomValues(new Uint32Array(1))[0];
       const etat = assemblee.nouvellePartie(graine, jour);
       const partie: PartieDeJeu<EtatPartie> = { etat, jourCalcule: jour, journal: [], photos: [{ jour, etat }], essai: estUnEssai };
       const entete: Entete = { depart, piste: pisteDeDepart(depart), arrivee: jour + JOURS_AVANT_LE_JOUEUR, jourCalcule: jour, horloge, journal: [], journalDesVitesses: [], visites: AUCUNE_VISITE, carteDuJour: null, etat: { nom: '', morceaux: 0 }, photos: [], ...(estUnEssai ? { essai: [] } : {}) };
-      await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee, parametres) });
+      await this.ranger({ entete, partie, ...jeuDeLaPartie(assemblee) });
       return true;
     });
   }
@@ -294,7 +297,7 @@ export class Partie extends DurableObject<Env> {
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, vitesses: vitessesDuTemps(horloge, parametres), essai: entete.essai !== undefined, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, scenario: daterLeScenario(jeu.vueDuScenario(partie.etat), (j) => dateDuJoueur(j, parametres)), vitesses: vitessesDuTemps(horloge, parametres), essai: entete.essai !== undefined, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
     });
   }
 
@@ -369,7 +372,7 @@ export class Partie extends DurableObject<Env> {
       if (actuel === undefined || !memeForme(actuel.valeurDuFichier, valeur)) return 'reglage_impossible';
       const suivant: Entete = { ...entete, essai: [...essai, { nom, ancienneValeur: actuel.valeur, valeur, auteur, instantReelMs: Date.now(), jourDeJeu: jourCalcule + 1 }] };
       try {
-        (await this.assembler(depart.region, this.parametresDe(suivant))).monde();
+        (await this.assembler(depart, this.parametresDe(suivant))).monde();
       } catch {
         return 'reglage_impossible';
       }
@@ -651,8 +654,9 @@ function retourDuJoueur({ retourDepuis }: Visites, vue: Visite, cible: number, j
   };
 }
 
-function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>, parametres: Parametres): Pick<PartieOuverte, 'noyau' | 'jeu' | 'parametres'> {
-  return { noyau: noyauDuJeu(jeu.modules(), parametres), jeu, parametres };
+// Un scénario a ses propres prix de départ et son année : la partie se lit avec ses paramètres à elle.
+function jeuDeLaPartie(jeu: ReturnType<typeof assemblerLaPartie>): Pick<PartieOuverte, 'noyau' | 'jeu' | 'parametres'> {
+  return { noyau: noyauDuJeu(jeu.modules(), jeu.parametres), jeu, parametres: jeu.parametres };
 }
 
 // D-0117 : à la première connexion d'un jour réel. Elle s'applique au prochain jour de jeu.

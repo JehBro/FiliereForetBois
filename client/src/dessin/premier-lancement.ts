@@ -1,6 +1,7 @@
 // Dessin de V16 : chaque étape remplace la précédente dans la page.
 
 import type { RoleDEntree } from '../vues/objectifs';
+import type { NomDeScenario } from '../vues/scenario';
 import * as vue from '../vues/premier-lancement';
 import { dessin, element } from './elements';
 import { iconesDEntree, iconesDeMetier, logo } from './icones';
@@ -9,8 +10,9 @@ import { paysage } from './paysage';
 export interface Depart {
   entree: vue.Entree;
   metier: RoleDEntree | null;
-  // null pour le tutoriel : sa région est imposée (D-0286).
+  // null pour le tutoriel et un scénario : leur région est imposée (D-0286, D-0173).
   region: string | null;
+  scenario?: NomDeScenario;
 }
 
 export interface ActionsDuPremierLancement {
@@ -74,7 +76,7 @@ export function afficherPremierLancement(
 
   function etapeEntree(): HTMLElement[] {
     const message = zoneDeMessage();
-    const cartes = vue.cartesDEntree().map((c) => {
+    const cartes = vue.cartesDEntree(proposition).map((c) => {
       const carte = element(
         'button',
         { class: c.miseEnAvant ? 'carte carte-en-avant' : 'carte', type: 'button' },
@@ -87,14 +89,14 @@ export function afficherPremierLancement(
         if (suivant.etape !== 'entree') return aller(suivant);
         // D-0286 : rien d'autre à choisir, la partie commence.
         carte.disabled = true;
-        message.textContent = (await actions.commencer({ entree: c.entree, metier: null, region: null })) ?? '';
+        message.textContent = (await actions.commencer({ entree: c.entree, metier: null, region: null, scenario: c.scenario })) ?? '';
         carte.disabled = false;
       });
       return carte;
     });
     return [
       titre(`${pseudonyme}, comment voulez-vous commencer ?`),
-      chapeau('Dans les trois cas, vous êtes libre d’acheter ce que vous voulez.'),
+      chapeau('Dans tous les cas, vous êtes libre d’acheter ce que vous voulez.'),
       element('div', { class: 'cartes-entree' }, ...cartes),
       message,
       boutonRetour(),

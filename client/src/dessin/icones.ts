@@ -6,6 +6,7 @@ import handshake from 'lucide-static/icons/handshake.svg';
 import map from 'lucide-static/icons/map.svg';
 import signpost from 'lucide-static/icons/signpost.svg';
 import trees from 'lucide-static/icons/trees.svg';
+import vent from 'lucide-static/icons/wind.svg';
 import truck from 'lucide-static/icons/truck.svg';
 import type { RoleDEntree } from '../vues/objectifs';
 import type { Entree } from '../vues/premier-lancement';
@@ -17,7 +18,7 @@ const lameDeScie =
 
 export const logo = trees;
 
-export const iconesDEntree: Record<Entree, string> = { metier: signpost, tutoriel: footprints, carte_libre: map };
+export const iconesDEntree: Record<Entree, string> = { metier: signpost, tutoriel: footprints, carte_libre: map, scenario: vent };
 
 export const iconesDeMetier: Record<RoleDEntree, string> = {
   proprietaire: trees,

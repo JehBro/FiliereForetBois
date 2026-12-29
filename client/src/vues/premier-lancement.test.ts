@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as v from './premier-lancement';
 
 const achat = { prix: 22_000_000, apport: 8_800_000, emprunt: 13_200_000, reste: 11_200_000 };
-const proposition: v.PropositionDeDepart = { creditInitial: 20_000_000, camion: achat, petiteScierie: achat, regions: [] };
+const proposition: v.PropositionDeDepart = { creditInitial: 20_000_000, camion: achat, petiteScierie: achat, regions: [], scenarios: [] };
 // Les nombres s'écrivent avec des espaces insécables.
 const simple = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -35,8 +35,14 @@ describe('V16 : étapes', () => {
 
 describe('V16 : textes', () => {
   it('trois entrées, « Choisir un métier » en avant (D-0263)', () => {
-    expect(v.cartesDEntree().map((c) => c.titre)).toEqual(['Choisir un métier', 'Apprendre pas à pas', 'Carte libre']);
-    expect(v.cartesDEntree().filter((c) => c.miseEnAvant).map((c) => c.entree)).toEqual(['metier']);
+    expect(v.cartesDEntree(proposition).map((c) => c.titre)).toEqual(['Choisir un métier', 'Apprendre pas à pas', 'Carte libre']);
+    expect(v.cartesDEntree(proposition).filter((c) => c.miseEnAvant).map((c) => c.entree)).toEqual(['metier']);
+  });
+
+  it('un scénario a sa carte quand le serveur le propose, et commence sans autre choix (U-0088)', () => {
+    const cartes = v.cartesDEntree({ scenarios: ['klaus'] });
+    expect(cartes.at(-1)).toMatchObject({ entree: 'scenario', scenario: 'klaus', titre: 'Après Klaus' });
+    expect(v.choisirEntree(v.pseudonymeValide(v.debutDuParcours()), 'scenario').etape).toBe('entree');
   });
 
   it('cinq métiers, chacun avec sa situation de départ et son premier objectif', () => {

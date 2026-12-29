@@ -150,6 +150,9 @@ export function proprietaireBotDeMemeTaille(surfaceDuJoueurHa: number, proprieta
 // D-0366 P2 : le mandat de gestion est exclusif.
 export const joueurPeutVendreLuiMeme = (foretConfiee: boolean): boolean => !foretConfiee;
 
+// D-0368 P6 : il tient jusqu'à la fin du préavis.
+export const joueurPeutLivrerSaScierie = (foretConfiee: boolean, _enPreavis: boolean): boolean => !foretConfiee;
+
 // D-0366 P3 et P4 : une seule scierie, qui sait scier tout le bois d'œuvre de la coupe.
 export const livraisonASaScierieAdmise = (essencesDuBoisDOeuvre: string[], essencesSciees: string[], autorisation: boolean): boolean =>
   autorisation && essencesDuBoisDOeuvre.every((e) => essencesSciees.includes(e));
