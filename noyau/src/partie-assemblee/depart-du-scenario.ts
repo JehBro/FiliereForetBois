@@ -4,8 +4,8 @@
 
 import type { Centimes } from '../argent/argent';
 import { foretDeDepart, type UniteForestiere } from '../foret/module-croissance';
-import { lireNombre, lireTable, type Parametres } from '../parametres';
-import { prixDeDepart, sc1, tresorerieDeDepart, type DateCivile, type FichierDeScenario } from '../scenarios/scenarios';
+import { lireNombre, type Parametres } from '../parametres';
+import { sc1, tresorerieDeDepart, type DateCivile, type FichierDeScenario } from '../scenarios/scenarios';
 import { joursParAnnee, longueurDuMois } from '../temps/calendrier';
 import { chargesDUneForet, creerMonde, sePeutCouper, type BassinDeLaPartie, type Monde } from './monde';
 import { creerCouloir, type AxeDeTempete } from './couloir-de-tempete';
@@ -29,7 +29,6 @@ const MOITIE = 0.5; // constante : D-0214 K4, « environ la moitié lourdement �
 const DIRECTION_MEDIANE = 0.5; // constante : milieu des directions de D-0230 T2, faute de précision dans D-0214
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
-const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
 // L'année des bots seuls précède l'ouverture.
@@ -39,27 +38,6 @@ export function jourDeJeuDe({ annee, mois, jour }: DateCivile, fichier: FichierD
   let rang = (annee - premiereAnnee(fichier)) * joursParAnnee() + jour - 1;
   for (let m = 1; m < mois; m++) rang += longueurDuMois(m);
   return rang;
-}
-
-// D-0214 K1 : le bois sur pied, les sciages, les connexes et le bois d'industrie gardent leur rapport
-// d'aujourd'hui au pin maritime.
-const REFERENCE = 'essence de référence';
-const TABLES_DE_PRIX = ['prix_reference_sur_pied', 'prix_reference_sciages', 'prix_reference_connexes'];
-const PRIX_SEULS = ['prix_bois_industrie_t', 'prix_reference_chutes_scierie'];
-
-export function parametresDuScenario(fichier: FichierDeScenario, p: Parametres): Parametres {
-  const prixDuPin = lireTable(p, 'prix_reference_sur_pied')[fichier.essenceDeReference] * CENTIMES_PAR_EURO;
-  const enCentimes = (euros: number) => euros * CENTIMES_PAR_EURO;
-  // Un prix privé peut manquer sur ce poste : il manquera à sa lecture, comme en partie ordinaire.
-  const convertir = (prix: Record<string, number>): Record<string, number> => {
-    const centimes = Object.fromEntries(Object.entries(prix).map(([produit, euros]) => [produit, enCentimes(euros)]));
-    const { [REFERENCE]: _, ...deDepart } = prixDeDepart({ ...centimes, [REFERENCE]: prixDuPin }, REFERENCE, fichier.prixDeReferenceM3);
-    return Object.fromEntries(Object.entries(deDepart).map(([produit, valeur]) => [produit, valeur / CENTIMES_PAR_EURO]));
-  };
-  const valeurs: Record<string, unknown> = { ...p.valeurs, annee_affichee_depart: fichier.anneeAfficheeDepart };
-  for (const nom of TABLES_DE_PRIX) if (nom in valeurs) valeurs[nom] = convertir(valeurs[nom] as Record<string, number>);
-  for (const nom of PRIX_SEULS) if (nom in valeurs) valeurs[nom] = convertir({ prix: valeurs[nom] as number }).prix;
-  return { ...p, valeurs };
 }
 
 export function mondeDuScenario(fichier: FichierDeScenario, bassin: BassinDeLaPartie, p: Parametres): Monde {

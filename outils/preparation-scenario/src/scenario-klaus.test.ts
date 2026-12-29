@@ -6,6 +6,7 @@ import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { EtatDuSuivi } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
+import { MODULE_DU_PARC, type EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
 import { fichierDuScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { sc1 } from '../../../noyau/src/scenarios/scenarios';
@@ -13,16 +14,13 @@ import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
 const UN_AN = 365;
+const SIX_MOIS = 180;
 const PREMIER_OCTOBRE = 273;
 const LE_24_JANVIER_2009 = 2 * UN_AN + 23;
 const SURFACE_HA = 50; // à l'échelle du bassin d'essai
 const COMPLETS = parametresComplets(PARAMETRES_DU_JEU);
 const partie = assemblerLaPartie(() => bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 12_000), COMPLETS, () => [], sc1(SURFACE_HA));
 const p = partie.parametres;
-// Aux prix de 2008, presque aucune scierie ne tient (R-84) : pour voir le bois se vendre, tout sauf le bois
-// sur pied garde ici son prix d'aujourd'hui.
-const DE_2008 = { ...p.valeurs };
-for (const nom of ['prix_reference_sciages', 'prix_reference_connexes', 'prix_bois_industrie_t', 'prix_reference_chutes_scierie']) (p.valeurs as Record<string, unknown>)[nom] = COMPLETS.valeurs[nom];
 const commencer = (graine: number) => partie.nouvellePartie(graine, PREMIER_OCTOBRE);
 // Le jour demandé n'est pas encore joué : l'état est celui de son matin.
 const jusquA = (etat: EtatPartie, jour: number, commandes: object[] = []) =>
@@ -44,13 +42,6 @@ it('ne se propose pas tant que le fichier ne donne pas la surface du joueur', ()
   expect(fichierDuScenario('klaus', { ...COMPLETS, valeurs: sansSurface })).toBeNull();
 });
 
-it('ramène tous les prix du bois à 2008, dans leur rapport d\'aujourd\'hui au pin maritime (D-0214 K1)', () => {
-  const surPied = (valeurs: typeof DE_2008) => valeurs.prix_reference_sur_pied as Record<string, number>;
-  const rapport = 25 / surPied(COMPLETS.valeurs).pin_maritime;
-  expect(DE_2008.prix_bois_industrie_t as number).toBeCloseTo((COMPLETS.valeurs.prix_bois_industrie_t as number) * rapport, 1);
-  for (const [essence, prix] of Object.entries(surPied(DE_2008))) expect(prix).toBeCloseTo(surPied(COMPLETS.valeurs)[essence] * rapport, 1);
-});
-
 describe('« Après Klaus »', () => {
   const { ouvertureLe, tempete, finLe, foretsDuJoueur } = partie.monde().scenario!;
   const siennes = foretsDuJoueur.map(({ unite }) => unite);
@@ -63,13 +54,27 @@ describe('« Après Klaus »', () => {
     lendemain = jusquA(veille, tempete.le + 1);
   }, 100_000);
 
-  it('s\'ouvre le 1er octobre 2008, après une année des bots seuls, avec le pin à 25 €/m³', () => {
+  it('s\'ouvre le 1er octobre 2008, après une année des bots seuls partie d\'un pin à 25 €/m³', () => {
     expect(ouvertureLe).toBe(UN_AN + PREMIER_OCTOBRE);
     expect(tempete.le).toBe(LE_24_JANVIER_2009);
     expect(finLe).toBe(tempete.le + 5 * UN_AN);
     expect(p.valeurs.annee_affichee_depart).toBe(2008);
     expect((p.valeurs.prix_reference_sur_pied as Record<string, number>).pin_maritime).toBeCloseTo(25, 6);
+    // La fiche montre le prix du jour, pas celui d'où les bots sont partis (D-0369 P1).
+    expect(partie.vueDuScenario(ouverture)!.ouverture.prixDuPinM3).toBe((ouverture.modules.marche as EtatDuMarche).indices.pin_maritime);
   });
+
+  it('garde ses scieries jusqu\'à la tempête : leurs coûts ont baissé avec leurs prix (D-0369 P1)', () => {
+    const { fermees } = veille.modules[MODULE_DU_PARC] as EtatDuParc;
+    expect(fermees.length).toBeLessThan(partie.monde().scieries.length / 2);
+  });
+
+  it('trouve un acheteur au bois couché proposé de gré à gré, une fois la coupe autorisée (D-0369 P2)', () => {
+    const deGreAGre = siennes.map((unite) => ({ module: 'forets', type: 'vendre_une_coupe', unite, coupe: 'chablis', enSeance: false, prixMinimum: 1 }));
+    const etat = jusquA(jusquA(lendemain, tempete.le + 2, deGreAGre), tempete.le + SIX_MOIS);
+    expect(suivi(etat).valorisesM3).toBeGreaterThan(0);
+    rienNeSePerd(etat);
+  }, 100_000);
 
   it('donne au joueur dix forêts de pin de 5 à 50 ans, sans dette, et un an de frais', () => {
     const { unites } = ouverture.modules.croissance as EtatDeLaForet;

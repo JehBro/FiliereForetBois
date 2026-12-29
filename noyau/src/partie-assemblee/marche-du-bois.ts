@@ -11,7 +11,7 @@ import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3, type Volume, type VolumeParHa } from '../foret/grandeurs';
 import { limiteProprietaire } from '../bots/limites';
 import { compteDansLaLimiteDeCoupeRase } from '../marche/certification';
-import { rachatAccepteParLeProprietaire } from '../marche/exterieur';
+import { grandeLigneOffreALaSeanceSurUnGreAGre, rachatAccepteParLeProprietaire } from '../marche/exterieur';
 import { prixDemandeApresInvendus } from '../marche/invendus';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
@@ -460,9 +460,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     // Une coupe rendue reste en vente : personne d'autre ne la fera.
     const aRetirer = (l: LotSurPied) => ventes.lotRetire(l.seancesPassees, l.chablis === true) && l.revente?.rendu === undefined;
     const retourLe = jour + enJours(ventes.moisAvantRepresentation);
-    // Un lot de gré à gré n'est jamais passé en séance : sa vente finit ici (D-0360 P2).
+    // Un lot de gré à gré n'est jamais passé en séance : sa vente finit ici (D-0360 P2), ou dès cette
+    // séance si c'est du bois couché (D-0369 P2).
+    const offertAuDehors = (l: LotSurPied) => !l.enSeance && (aRetirer(l) || (l.enGreAGre && l.seancesPassees > 0 && grandeLigneOffreALaSeanceSurUnGreAGre(l.chablis === true)));
     let suivant: EtatDuMarche = { ...etat, lots: vieillis };
-    for (const l of vieillis.filter((lot) => aRetirer(lot) && !lot.enSeance)) {
+    for (const l of vieillis.filter(offertAuDehors)) {
       const prix = offreDuDehors(l, suivant, contexte);
       if (prix !== null) suivant = conclure(suivant, l.id, { acheteur: EXTERIEUR, prix }, contexte);
     }

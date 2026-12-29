@@ -7,6 +7,7 @@ import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterieure, volumeAchetableALExterieur } from '../marche/exterieur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { qualiteDuComposant, type Composant } from './coupes';
+import { creerAidesAuxChablis } from './aides-aux-chablis';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import type { ClasseQualite } from '../supply/stocks';
 import type { QualiteSciable } from './valeurs';
@@ -33,6 +34,8 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const distanceKm = lireNombre(p, 'distance_exterieur_km');
   const distancesDesPorts = lireTable(p, 'distance_port_km');
   const distanceDeLaGrandeLigneKm = lireNombre(p, 'distance_grande_ligne_exterieure_km');
+  const aides = creerAidesAuxChablis(monde, p);
+  const distanceAuPortKm = () => distanceAuPortDExport(monde().region, distancesDesPorts);
   const transportM3 = (essence: string, km: number): Centimes => Math.round(coutDuTrajet(monde(), km * METRES_PAR_KM) / monde().essences[essence].chargeCamionM3);
 
   // Ce que vaut dehors le bois qu'une scierie fait venir. Le prix du chêne au port (D-0336 P2) ne vaut que pour l'export.
@@ -87,7 +90,8 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     // D-0127 : un bois au bord de la route vaut son prix sur pied et ses travaux, dehors comme ici.
     prixAuPortM3: (essence: string, qualite: ClasseQualite): Centimes => prixDe(essence, qualite) + travauxM3(),
     // D-0351 P1.
-    transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceAuPortDExport(monde().region, distancesDesPorts)),
+    transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceAuPortKm()),
+    aideJusquAuPortM3: (essence: string, mortLe: number | undefined, jour: number): Centimes => aides.jusquAuPortM3(essence, mortLe, distanceAuPortKm(), jour),
 
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 

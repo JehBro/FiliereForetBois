@@ -1,6 +1,6 @@
 // Aides, cotisations et recettes publiques d'une forêt (SP-08 R08-21, SP-09 R09-04, R09-11).
 
-import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { CauseDeChablis } from '../foret/chablis';
 
 export interface ParametresAideAuRenouvellement {
@@ -25,6 +25,31 @@ export function aideAuRenouvellement(
 // D-0066, D-0331 P5 : une forêt détruite se reconstitue comme une forêt coupée. D-0348 P1 : seule la
 // forêt détruite a droit à l'aide, sur dossier.
 export const reconstitutionApres = (cause: 'coupe_finale' | CauseDeChablis): { obligatoire: boolean; dossierDAideOuvert: boolean } => ({ obligatoire: true, dossierDAideOuvert: cause !== 'coupe_finale' });
+
+export interface AideAuTransportDesChablis {
+  distance_min_km: number;
+  distance_plafond_km: number;
+  montant_plafond_eur_t: number;
+}
+
+// D-0369 P3 : les aides de 2009. Le saut à la distance minimale est voulu, il vient de la circulaire.
+export function aideTransportChablisParTonne(distanceKm: number, parVoieDEau: boolean, p: AideAuTransportDesChablis): Centimes {
+  if (parVoieDEau || distanceKm >= p.distance_plafond_km) return depuisEuros(p.montant_plafond_eur_t);
+  if (distanceKm < p.distance_min_km) return 0;
+  return depuisEuros((p.montant_plafond_eur_t * distanceKm) / p.distance_plafond_km);
+}
+
+export const aideRuptureDeCharge = (tonnes: number, dejaAideePourCeVolume: boolean, montantEurParTonne: number): Centimes =>
+  (dejaAideePourCeVolume ? 0 : depuisEuros(tonnes * montantEurParTonne));
+
+// Le fichier de l'État plafonne l'aide par tonne stockée. Pas encore versée dans la partie : R-85.
+export const aideStockageChablis = (coutDeLAire: Centimes, tonnesStockees: number, taux: number, plafondEurParTonne: number): Centimes =>
+  Math.min(appliquerTaux(coutDeLAire, tauxEnDixMilliemes(taux)), depuisEuros(tonnesStockees * plafondEurParTonne));
+
+// Le même jour, à la fin de la durée, est exclu.
+export const aidesChablisEnVigueur = (anneesDepuisLaTempete: number, dureeAns: number): boolean => anneesDepuisLaTempete >= 0 && anneesDepuisLaTempete < dureeAns;
+
+export const tonnesEnM3 = (tonnes: number, densiteVerteTParM3: number): number => tonnes / densiteVerteTParM3;
 
 // R09-04, D-0084 : cotisation par hectare et par an, en zone à risque d'incendie seulement.
 export function cotisationDFCI(surfaceHa: number, enZoneARisque: boolean, cotisationParHa: Centimes): Centimes {

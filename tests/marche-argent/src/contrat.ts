@@ -221,6 +221,13 @@ export interface ModuleMarche {
   rachatParLaGrandeLigneExterieure(lot: { resineux: boolean; sciable: boolean; invendu: boolean }, prixExterieur: Centimes, transportExterieur: Centimes): Centimes | null;
   /** D-0360 P2 : le propriétaire peut refuser une offre de rachat sous sa limite ; il l'accepte à sa limite ou au-dessus (précision). */
   rachatAccepteParLeProprietaire(offre: Centimes, limiteDuProprietaire: Centimes): boolean;
+  /** D-0369 P2 : la grande ligne du dehors fait aussi son offre à chaque séance sur un lot de bois couché proposé de gré à gré. */
+  grandeLigneOffreALaSeanceSurUnGreAGre(boisCouche: boolean): boolean;
+  /**
+   * D-0369 P1 : dans un scénario historique, un coût (sciage, abattage, transport, salaires, prêts, frais) est ramené à l'année du scénario
+   * dans le même rapport que les prix : coût d'aujourd'hui × prix de l'année ÷ prix d'aujourd'hui. Les marges d'aujourd'hui sont gardées.
+   */
+  coutDuScenarioHistorique(coutDAujourdhui: Centimes, prixDeLAnneeDuScenario: Centimes, prixDAujourdhui: Centimes): Centimes;
   /**
    * D-0337 P3 : vente aberrante. `prixDesAutresVentesDuMois` = les autres ventes du même produit, de la même région, le même mois.
    * Vide : comparaison à l'indice précédent. D-0337 (précision) : la vente jugée n'entre pas dans la médiane.
@@ -234,10 +241,10 @@ export interface ModuleMarche {
   dureeDeContratAdmise(ans: number, bornes: { min: number; max: number }): boolean;
   /** D-0339 P5 (précision) : avec la série branchée, prix d'achat dehors = prix du scénario, déjà bord de route (S-0404), + transport ; ni abattage ni débardage ajoutés. */
   prixDAchatDehorsAvecLaSerie(prixDuScenarioBordDeRoute: Centimes, transportExterieur: Centimes): Centimes;
-  /** D-0348 P2 : part de la demande d'une famille de sciages qui part séchée (`part_demande_sechee`), lue dans la table. */
+  /** D-0348 P2 : part de la demande d'une famille de sciages qui part séchée (`part_demande_sechee`) : 1 sauf l'emballage, 0. */
   partDemandeSechee(famille: string, table: Record<string, number>): number;
   /**
-   * D-0362 P3, P5 : voies possibles pour des sciages. Une famille qui ne se vend pas sèche (`part_demande_sechee` = 0)
+   * D-0362 P3, P5 : voies possibles pour des sciages. Une famille qui ne se vend pas sèche (`part_demande_sechee` = 0, emballage et palette)
    * ne passe jamais au séchoir, ni chez un sécheur du dehors : elle se vend verte ou sèche à l'air dans le stock vert.
    * Une famille qui se vend sèche va au séchoir s'il y a la place ; sinon chez le sécheur du dehors (prix de D-0352 P3),
    * ou à l'air si le joueur le choisit.
@@ -254,7 +261,7 @@ export interface ModuleMarche {
   prixDuVertVenduAuSecheur(prixDuSec: Centimes, coutEnergieSechageM3: Centimes, coutDuSechoirAuM3: Centimes): Centimes;
   /** D-0352 P2 (précision) : volume séché par cellule et par an = `capacite_sechoir_m3` × 365 ÷ `duree_cycle_sechage_j` (le séchoir tourne jour et nuit). */
   volumeSecheParCelluleParAn(capaciteSechoirM3: number, dureeCycleJours: number): number;
-  /** D-0352 P1 : cellules de séchoir au premier jour : volume séché de l'année ÷ volume d'une cellule par an, arrondi au-dessus (précision) ; aucune si rien ne sèche. */
+  /** D-0352 P1 : cellules de séchoir au premier jour : volume séché de l'année ÷ volume d'une cellule par an, arrondi au-dessus (précision) ; aucune pour une ligne d'emballage. */
   cellulesDeSechoirAuDepart(volumeSecheParAnM3: number, volumeSecheParCelluleParAnM3: number): number;
 }
 
@@ -774,6 +781,19 @@ export interface ModuleEtat {
    * l'aide passe par un dossier, ouvert seulement aux forêts sinistrées par le feu, la tempête ou les scolytes.
    */
   reconstitutionApres(cause: 'coupe_finale' | 'tempete' | 'feu' | 'scolytes'): { obligatoire: boolean; dossierDAideOuvert: boolean };
+  /**
+   * D-0369 P3 : aide au transport des chablis, en centimes par tonne (`aide_transport_chablis`, montants de 2009 non actualisés) :
+   * rien sous 150 km ; 15 × d ÷ 600 €/t de 150 km inclus à 600 km (saut voulu, 3,75 €/t à 150 km, précision) ; 15 €/t à 600 km et plus, ou par voie d'eau.
+   */
+  aideTransportChablisParTonne(distanceKm: number, parVoieDEau: boolean, p: { distance_min_km: number; distance_plafond_km: number; montant_plafond_eur_t: number }): Centimes;
+  /** D-0369 P3 : aide à la rupture de charge (`aide_rupture_charge_chablis`, 5 €/t), une seule fois par volume. */
+  aideRuptureDeCharge(tonnes: number, dejaAideePourCeVolume: boolean, montantEurParTonne: number): Centimes;
+  /** D-0369 P3 : aide au stockage = `taux_aide_stockage_chablis` (0,5) × coût de l'aire d'aspersion, au plus `plafond_aide_stockage_chablis_t` (12 €/t) × tonnes stockées. */
+  aideStockageChablis(coutDeLAire: Centimes, tonnesStockees: number, taux: number, plafondEurParTonne: number): Centimes;
+  /** D-0369 P3 : les aides valent pendant `duree_aides_chablis_ans` (2) après la tempête, du jour de la tempête au même jour deux ans plus tard, ce dernier jour exclu (précision). */
+  aidesChablisEnVigueur(anneesDepuisLaTempete: number, dureeAns: number): boolean;
+  /** D-0369 P3 : les tonnes se convertissent en m³ par la densité verte du jeu (t/m³). */
+  tonnesEnM3(tonnes: number, densiteVerteTParM3: number): number;
 }
 
 /** Télédétection publique et payante (R18-07, D-0194). */
