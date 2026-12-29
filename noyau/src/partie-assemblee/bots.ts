@@ -373,7 +373,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     const volumeM3 = Math.min(manqueM3, placeM3, exterieur.resteAchetableM3(besoins.consommationJourM3, dejaAcheteM3));
     const arret = coutDUnArretM3(scierie, contexte);
     const certifie = boisCertifie.sciagesCertifies(scierie, null, contexte);
-    const achat = exterieur.lotDuDehors(scierie, volumeM3, (essence, qualite) => {
+    const achat = exterieur.lotDuDehors(scierie, volumeM3, contexte.jourDeJeu, (essence, qualite) => {
       const valeur = Math.round(valeurAuParcM3(essence, qualite, scierie, certifie, contexte));
       return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret, presse);
     });

@@ -8,6 +8,7 @@ import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterie
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { qualiteDuComposant, type Composant } from './coupes';
 import { creerAidesAuxChablis } from './aides-aux-chablis';
+import { prixDeLaSerie } from './prix-du-dehors';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import type { ClasseQualite } from '../supply/stocks';
 import type { QualiteSciable } from './valeurs';
@@ -38,10 +39,16 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const distanceAuPortKm = () => distanceAuPortDExport(monde().region, distancesDesPorts);
   const transportM3 = (essence: string, km: number): Centimes => Math.round(coutDuTrajet(monde(), km * METRES_PAR_KM) / monde().essences[essence].chargeCamionM3);
 
+  // Sur pied. Dans un scénario daté, l'essence de référence suit les prix réels de ses années (D-0370 P1).
+  function prixSurPiedDehors(essence: string, jour: number): Centimes {
+    const { scenario, essences } = monde();
+    const produit = essences[essence].scie!.prixSurPied;
+    return depuisEuros(scenario !== undefined && produit === scenario.fichier.essenceDeReference ? prixDeLaSerie(scenario, jour, p) : prixSurPied[produit]);
+  }
+
   // Ce que vaut dehors le bois qu'une scierie fait venir. Le prix du chêne au port (D-0336 P2) ne vaut que pour l'export.
-  function prixDe(essence: string, qualite: ClasseQualite): Centimes {
-    const { scie, groupe } = monde().essences[essence];
-    return Math.round(monde().recolte.prixDeReferenceDeLaClasse(depuisEuros(prixSurPied[scie!.prixSurPied]), qualite, groupe));
+  function prixDe(essence: string, qualite: ClasseQualite, jour: number): Centimes {
+    return Math.round(monde().recolte.prixDeReferenceDeLaClasse(prixSurPiedDehors(essence, jour), qualite, monde().essences[essence].groupe));
   }
 
   // Abattre et débarder coûte dehors ce que cela coûte en moyenne ici.
@@ -69,7 +76,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   return {
     // D-0322 P1 : le mélange des forêts du bassin, sans tri. null si le lot entier ne vaut pas son
     // prix, ou si aucun camion ne se remplit.
-    lotDuDehors(scierie: Scierie, manqueM3: number, limiteM3: (essence: string, qualite: QualiteSciable) => Centimes): LotDuDehors | null {
+    lotDuDehors(scierie: Scierie, manqueM3: number, jour: number, limiteM3: (essence: string, qualite: QualiteSciable) => Centimes): LotDuDehors | null {
       const melange = melangeDe(scierie);
       const chargeM3 = Object.entries(melange).reduce((s, [sorte, part]) => s + part * monde().essences[enSorte(sorte).essence].chargeCamionM3, 0);
       const volumeM3 = Math.floor(manqueM3 / chargeM3) * chargeM3;
@@ -77,7 +84,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
       let [montant, limite] = [0, 0];
       const bois = Object.entries(lotsAchetesDehors(volumeM3, melange)).map(([sorte, m3]) => {
         const { essence, qualite } = enSorte(sorte);
-        const prixM3 = prixDAchatALExterieur(prixDe(essence, qualite), travauxM3(), transportM3(essence, distanceKm));
+        const prixM3 = prixDAchatALExterieur(prixDe(essence, qualite, jour), travauxM3(), transportM3(essence, distanceKm));
         montant += m3 * prixM3;
         limite += m3 * limiteM3(essence, qualite);
         return { essence, qualite, volumeM3: m3, prixM3 };
@@ -88,7 +95,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     travauxMoyensM3: travauxM3,
 
     // D-0127 : un bois au bord de la route vaut son prix sur pied et ses travaux, dehors comme ici.
-    prixAuPortM3: (essence: string, qualite: ClasseQualite): Centimes => prixDe(essence, qualite) + travauxM3(),
+    prixAuPortM3: (essence: string, qualite: ClasseQualite, jour: number): Centimes => prixDe(essence, qualite, jour) + travauxM3(),
     // D-0351 P1.
     transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceAuPortKm()),
     aideJusquAuPortM3: (essence: string, mortLe: number | undefined, jour: number): Centimes => aides.jusquAuPortM3(essence, mortLe, distanceAuPortKm(), jour),
@@ -99,16 +106,16 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
 
     // D-0321 P4, D-0360 P2 : ce que la grande ligne extérieure paie un lot dont personne n'a voulu, toutes
     // essences. Le bois d'industrie du lot reste ici, au bord de la route ; null s'il n'y a que cela.
-    offreDeLaGrandeLigne({ composants, exploitationM3 }: { composants: Composant[]; exploitationM3: Centimes }): Centimes | null {
+    offreDeLaGrandeLigne({ composants, exploitationM3 }: { composants: Composant[]; exploitationM3: Centimes }, jour: number): Centimes | null {
       let total = 0;
       for (const composant of composants) {
         const { essence, usage, volume } = composant;
-        const { prixIndustrieM3, scie } = monde().essences[essence];
+        const { prixIndustrieM3 } = monde().essences[essence];
         if (usage === 'industrie') {
           total += versM3(volume) * Math.max(0, prixIndustrieM3 - exploitationM3);
           continue;
         }
-        const prixMoyen = appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(qualiteDuComposant(composant, monde())));
+        const prixMoyen = appliquerTaux(prixSurPiedDehors(essence, jour), tauxEnDixMilliemes(qualiteDuComposant(composant, monde())));
         const prixM3 = rachatParLaGrandeLigneExterieure({ invendu: true, sciable: true }, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
         total += versM3(volume) * Math.max(0, prixM3 ?? 0);
       }

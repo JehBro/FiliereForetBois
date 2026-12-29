@@ -6,6 +6,7 @@ import { laBanque } from '../economie/preteurs';
 import { versM3 } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
+import { creerAidesAuxChablis } from './aides-aux-chablis';
 import { enPeriodeHumide } from './arrets-de-chantier';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
@@ -62,6 +63,8 @@ export interface VueDuDepot<Date = number> {
   // Ses parcelles au bord d'une route empierrée, sans place de dépôt encore.
   parcelles: (Lieu & { unite: number })[];
   prix: { terrainM2: Record<TerrainDeDepot, Centimes>; empierrementCentimesM2: Centimes; m3ParM2: number } & Record<SorteDeDepot, TarifsDuDepot>;
+  // Ce que l'État paie par m² de dépôt arrosé, après une tempête de scénario ; 0 le reste du temps.
+  aideCentimesM2: Centimes;
   surfaceMaxM2: number;
   autorisation: { auDelaDeM3: number; mois: number };
   conservationArroseAns: number;
@@ -94,6 +97,7 @@ export interface VueDesVoyages<Date = number> {
 export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
   const regles = creerReglesDuDepot(p);
   const ventes = creerVentesAuBordDeLaRoute(monde, p);
+  const aides = creerAidesAuxChablis(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerificationDuDepot(monde, p, (lire) => disponibleDuJoueur(lire, monde()));
   const tarifs = (sorte: SorteDeDepot): TarifsDuDepot => ({
@@ -163,6 +167,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
         sec: tarifs('sec'),
         arrose: tarifs('arrose'),
       },
+      aideCentimesM2: aides.auStockage(regles.prixDeLAmenagement('arrose', 1), regles.capaciteM3(1), jour),
       surfaceMaxM2: Math.floor(regles.capaciteMaxM3 / regles.capaciteM3(1)),
       autorisation: { auDelaDeM3: regles.seuilM3, mois: regles.delaiMois },
       conservationArroseAns: lireNombre(p, 'duree_suspension_arrose'),

@@ -5,7 +5,7 @@
 import type { Centimes } from '../argent/argent';
 import { foretDeDepart, type UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
-import { sc1, tresorerieDeDepart, type DateCivile, type FichierDeScenario } from '../scenarios/scenarios';
+import { premiereAnnee, sc1, tresorerieDeDepart, type DateCivile, type FichierDeScenario } from '../scenarios/scenarios';
 import { joursParAnnee, longueurDuMois } from '../temps/calendrier';
 import { chargesDUneForet, creerMonde, sePeutCouper, type BassinDeLaPartie, type Monde } from './monde';
 import { creerCouloir, type AxeDeTempete } from './couloir-de-tempete';
@@ -22,6 +22,8 @@ export interface DepartDuScenario {
   // Le joueur arrive ce jour-là, après l'année des bots seuls (D-0290 P4).
   ouvertureLe: number;
   finLe: number;
+  // Les aides au transport et au stockage du bois couché.
+  aidesLe: number;
 }
 
 const NOMBRE_DE_PARCELLES = 10; // constante : D-0214 K2, « une dizaine de parcelles »
@@ -31,13 +33,17 @@ const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
-// L'année des bots seuls précède l'ouverture.
-const premiereAnnee = ({ ouverture }: FichierDeScenario): number => ouverture.annee - 1;
-
 export function jourDeJeuDe({ annee, mois, jour }: DateCivile, fichier: FichierDeScenario): number {
   let rang = (annee - premiereAnnee(fichier)) * joursParAnnee() + jour - 1;
   for (let m = 1; m < mois; m++) rang += longueurDuMois(m);
   return rang;
+}
+
+// D-0214 K5, D-0370 P5 : au début du 2e mois après la tempête. En 2009, les circulaires sont du 5 mars.
+export function ouvertureDesAides({ evenement: { date }, aides }: FichierDeScenario): DateCivile {
+  const { ouvertureMoisApres } = aides.find(({ sorte }) => sorte === 'transport_chablis')!;
+  const mois = date.mois - 1 + ouvertureMoisApres;
+  return { annee: date.annee + Math.floor(mois / MOIS_PAR_AN), mois: (mois % MOIS_PAR_AN) + 1, jour: 1 };
 }
 
 export function mondeDuScenario(fichier: FichierDeScenario, bassin: BassinDeLaPartie, p: Parametres): Monde {
@@ -59,6 +65,7 @@ function creerDepartDuScenario(fichier: FichierDeScenario, monde: Monde, unites:
     tempete: { ...axe, le: jourDeJeuDe(fichier.evenement.date, fichier) },
     ouvertureLe: jourDeJeuDe(fichier.ouverture, fichier),
     finLe: jourDeJeuDe(fichier.fin, fichier),
+    aidesLe: jourDeJeuDe(ouvertureDesAides(fichier), fichier),
   };
 }
 

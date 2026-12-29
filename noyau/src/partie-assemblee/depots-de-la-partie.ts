@@ -3,6 +3,7 @@
 //
 // Une place en forêt suit sa parcelle : elle ne se vend pas sans elle.
 
+import { creerAidesAuxChablis } from './aides-aux-chablis';
 import { depuisEuros, type Centimes } from '../argent/argent';
 import { agrandissementPossible, type TerrainDeDepot } from '../economie/depot';
 import type { EtatDeLaForet } from '../foret/module-croissance';
@@ -149,18 +150,22 @@ export const prixDuRenforcement = (metres: number, monde: Monde): Centimes => de
 
 export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: ReturnType<typeof creerVerificationDuDepot>['refus']): ModuleDuNoyau {
   const regles = creerReglesDuDepot(p);
+  const aides = creerAidesAuxChablis(monde, p);
   const depenser = (contexte: ContexteDePas, montant: Centimes, poste: 'achat_de_terrain' | 'achat_de_depot' | 'depot' | 'renforcement_de_desserte', unite: number | null = null) => {
     if (montant > 0) payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste, ...(unite === null ? {} : { unite }) } });
   };
 
-  // Empierre une surface de plus. En forêt, elle sort de la production.
+  // Empierre une surface de plus. En forêt, elle sort de la production. Ce que l'État a payé ne compte
+  // pas dans la valeur du dépôt : le joueur ne le revend pas.
   function amenager(depot: DepotDuJoueur, surfaceM2: number, contexte: ContexteDePas): DepotDuJoueur {
     const { jourDeJeu } = contexte;
     const prix = regles.prixDeLAmenagement(depot.sorte, surfaceM2);
     const parcelle = parcelleDuDepot(depot);
+    const aide = depot.sorte === 'arrose' ? aides.auStockage(prix, regles.capaciteM3(surfaceM2), jourDeJeu) : 0;
     depenser(contexte, prix, 'achat_de_depot');
+    if (aide > 0) payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant: aide, motif: { poste: 'aide_au_stockage' } });
     if (parcelle !== null) contexte.ordonner('croissance', { type: 'sortir_de_la_production', unite: parcelle, surfaceM2 });
-    const amenagement: Amenagement = { surfaceM2, achete: { jour: jourDeJeu, prix }, ouvreLe: jourDeJeu + regles.delaiJours(surfaceAmenageeM2(depot) + surfaceM2) };
+    const amenagement: Amenagement = { surfaceM2, achete: { jour: jourDeJeu, prix: prix - aide }, ouvreLe: jourDeJeu + regles.delaiJours(surfaceAmenageeM2(depot) + surfaceM2) };
     annoncer(contexte, { unite: parcelle, nom: amenagement.ouvreLe === jourDeJeu ? 'depot_ouvert' : 'depot_a_autoriser', montant: prix + (depot.amenagements.length === 0 ? depot.foncier : 0) });
     return { ...depot, amenagements: [...depot.amenagements, amenagement], ...(parcelle === null ? {} : { terrainM2: surfaceAmenageeM2(depot) + surfaceM2 }) };
   }

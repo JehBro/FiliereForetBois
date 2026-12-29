@@ -26,7 +26,7 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLeScenario(vue: VueDuScenario | null, dater: Dater): VueDuScenario<DateDuJoueur> | null {
   if (vue === null) return null;
-  return { ...vue, tempete: vue.tempete && { ...vue.tempete, le: dater(vue.tempete.le), finLe: dater(vue.tempete.finLe) } };
+  return { ...vue, tempete: vue.tempete && { ...vue.tempete, le: dater(vue.tempete.le), aidesLe: dater(vue.tempete.aidesLe), finLe: dater(vue.tempete.finLe) } };
 }
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {

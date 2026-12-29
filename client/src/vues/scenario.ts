@@ -67,7 +67,7 @@ function apresLaTempete(t: NonNullable<Scenario['tempete']>): ContenuDeFiche {
     phrases: [
       `Votre objectif, d’ici au ${dateEnClair(t.finLe)} : vendre ou scier le plus possible de ce bois, puis replanter.`,
       'Le bois au sol perd de sa valeur chaque mois, et tout le bassin vend en même temps. Vendez-le depuis la fiche de chaque parcelle.',
-      'Pendant un temps, l’État paie une part du trajet du bois tombé qui part au port. Un négociant peut alors vous en offrir un peu plus.',
+      `À partir du ${dateEnClair(t.aidesLe)}, et pour un temps, l’État paie une part de tout dépôt arrosé, où le bois s’abîme moins en attendant de meilleurs prix. Il paie aussi une part du trajet vers le port : un négociant peut alors vous offrir un peu plus.`,
       'L’État aide à replanter les parcelles détruites : la demande se fait aussi sur la fiche de la parcelle.',
     ],
     sources: [SENAT],

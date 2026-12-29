@@ -15,6 +15,7 @@ const PRIX = ['prix_reference_sur_pied', 'prix_reference_sciages', 'prix_referen
 const RESTENT_EN_EUROS_D_AUJOURD_HUI = [
   // D-0369 P3 : montants de 2009, jamais actualisés.
   'aide_transport_chablis', 'aide_rupture_charge_chablis', 'plafond_aide_stockage_chablis_t',
+  'serie_prix_pin_maritime_sc1', // D-0370 P1 : déjà en euros de chaque année
   'prix_boutique', // de l'argent réel
   'repere_ca_par_m3_scie', // un repère du banc B6, que la partie ne lit pas
 ];

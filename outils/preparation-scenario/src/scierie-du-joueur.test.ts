@@ -420,7 +420,7 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
   it('le bois du dehors est un vrai lot : le mélange du bassin, en camions pleins, travaux et route compris (D-0322 P1, P2)', () => {
     const { lotDuDehors } = creerExterieurDuBassin(partie.monde, P);
     const [petite] = partie.monde().scieries;
-    const lot = lotDuDehors(petite, 500, () => 1_000_000)!;
+    const lot = lotDuDehors(petite, 500, 0, () => 1_000_000)!;
     expect(lot.bois.length).toBeGreaterThan(3);
     expect(new Set(lot.bois.map((b) => b.qualite))).toEqual(new Set(['Q1', 'Q2', 'Q3']));
     expect(lot.bois.reduce((s, b) => s + b.volumeM3, 0)).toBeCloseTo(lot.volumeM3, 6);
@@ -431,8 +431,8 @@ describe('stocks, prix et débouchés des scieries bots (D-0317, D-0319)', () =>
     const partEnForet = (essence: string) => partsDesEssences[essence] * (['Q1', 'Q2', 'Q3'] as const).reduce((s, q) => s + essences[essence].qualites[q], 0);
     const [une, autre] = [...new Set(lot.bois.map((b) => b.essence))];
     expect(partDansLeLot(une) / partDansLeLot(autre)).toBeCloseTo(partEnForet(une) / partEnForet(autre), 6);
-    expect(lotDuDehors(petite, 500, () => 0)).toBeNull();
-    expect(lotDuDehors(petite, 1, () => 1_000_000)).toBeNull();
+    expect(lotDuDehors(petite, 500, 0, () => 0)).toBeNull();
+    expect(lotDuDehors(petite, 1, 0, () => 1_000_000)).toBeNull();
   });
 
   it('aucun prix de sciages au-dessus des importations, et une cadence qui suit les prix', () => {

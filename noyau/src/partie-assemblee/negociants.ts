@@ -50,7 +50,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
   // Un conteneur porte plus de m³ d'un bois léger : la place se compte en conteneurs, pas en m³.
   const enConteneurs = (bois: { essence: string; volume: Volume }[]): number => bois.reduce((s, b) => s + versM3(b.volume) / capaciteM3(b.essence), 0);
 
-  const prixAuPortM3 = (essence: string, qualite: ClasseQualite): Centimes => debouches.prixExterieur(exterieur.prixAuPortM3(essence, qualite), essence, LETTRES[qualite], rapportDuChene);
+  const prixAuPortM3 = (essence: string, qualite: ClasseQualite, jour: number): Centimes => debouches.prixExterieur(exterieur.prixAuPortM3(essence, qualite, jour), essence, LETTRES[qualite], rapportDuChene);
 
   const sonBoisCoupe = (negociant: string, lire: LireModule): LotDeBois[] =>
     lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === negociant && l.emplacement.type === 'bord_de_route').sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
@@ -78,8 +78,8 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
   const departCharge = (conteneurs: number, jour: number): DepartDeConteneurs => repartirAchat(reserver(PORT, jour, 1, reglage), conteneurs).depart;
 
   // `aideM3` : ce que l'État paie du trajet, pour le bois d'une tempête (D-0369 P3).
-  function limiteM3(essence: string, qualite: QualiteSciable, presse: number, aideM3: Centimes): Centimes {
-    const prix = prixAuPortM3(essence, qualite);
+  function limiteM3(essence: string, qualite: QualiteSciable, presse: number, aideM3: Centimes, jour: number): Centimes {
+    const prix = prixAuPortM3(essence, qualite, jour);
     return limiteNegociant(prix, exterieur.transportAuPortM3(essence) - aideM3, empotageAuM3(capaciteM3(essence), reglage), prix * margeCible, presse);
   }
 
@@ -89,7 +89,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
       if (c.usage === 'industrie') return s + versM3(c.volume) * prixIndustrieM3;
       const qualites = c.qualites ?? moyennes;
       const aideM3 = exterieur.aideJusquAuPortM3(c.essence, c.mortLe, jour);
-      return s + versM3(c.volume) * (QUALITES.reduce((m, q) => m + qualites[q] * limiteM3(c.essence, q, presse, aideM3), 0) + qualites.rebut * prixIndustrieM3);
+      return s + versM3(c.volume) * (QUALITES.reduce((m, q) => m + qualites[q] * limiteM3(c.essence, q, presse, aideM3, jour), 0) + qualites.rebut * prixIndustrieM3);
     }, 0);
     return Math.round(total / versM3(volumeTotal(lot.composants))) - lot.exploitationM3;
   }
@@ -105,8 +105,8 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
 
   return {
     // Ce que le port lui paierait de ce bois, une fois rendu et empoté.
-    valeurAuDepart: (lot: LotDeBois): Centimes =>
-      Math.round(versM3(lot.volume) * valeurAuM3(prixAuPortM3(lot.essence, lot.qualite), exterieur.transportAuPortM3(lot.essence), capaciteM3(lot.essence), reglage)),
+    valeurAuDepart: (lot: LotDeBois, jour: number): Centimes =>
+      Math.round(versM3(lot.volume) * valeurAuM3(prixAuPortM3(lot.essence, lot.qualite, jour), exterieur.transportAuPortM3(lot.essence), capaciteM3(lot.essence), reglage)),
 
     // Le bois coupé dont aucune scierie ne veut, au prix du jour.
     preneurs(contexte: ContexteDePas): ChoisirUnePreneuse {
@@ -116,7 +116,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
         if (!debouches.negociantPeutAcheter(lot.essence, LETTRES[lot.qualite], estAuJoueur ? 'joueur' : 'publique')) return null;
         const conteneurs = enConteneurs([lot]);
         const aideM3 = exterieur.aideJusquAuPortM3(lot.essence, lot.jourAbattage, contexte.jourDeJeu);
-        const preneur = candidats.find((c) => c.resteConteneurs >= conteneurs && c.caisse >= prix && limiteM3(lot.essence, lot.qualite as QualiteSciable, c.presse, aideM3) * versM3(lot.volume) >= prix);
+        const preneur = candidats.find((c) => c.resteConteneurs >= conteneurs && c.caisse >= prix && limiteM3(lot.essence, lot.qualite as QualiteSciable, c.presse, aideM3, contexte.jourDeJeu) * versM3(lot.volume) >= prix);
         if (preneur === undefined) return null;
         preneur.resteConteneurs -= conteneurs;
         preneur.caisse -= prix;
@@ -183,7 +183,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
       if (volume <= 0) continue;
       place = Math.max(0, place - enConteneurs([{ essence: lot.essence, volume }]));
       prises.push({ lot: lot.id, volume });
-      recette += versM3(volume) * prixAuPortM3(lot.essence, lot.qualite);
+      recette += versM3(volume) * prixAuPortM3(lot.essence, lot.qualite, contexte.jourDeJeu);
       transport += versM3(volume) * exterieur.transportAuPortM3(lot.essence);
       aide += versM3(volume) * exterieur.aideJusquAuPortM3(lot.essence, lot.jourAbattage, contexte.jourDeJeu);
     }
