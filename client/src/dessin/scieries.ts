@@ -1,7 +1,7 @@
 // Dessin de V4 (D-0271, U-0099) : les scieries du bassin, à acheter, puis la scierie du joueur.
 
 import goulot from 'lucide-static/icons/triangle-alert.svg';
-import type { CommandeDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
+import type { CommandeDeScierie, RemplacementDeLigne } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { OrdreDuCarnet } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
 import type { CommandeDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { nomDeLaScierie } from '../vues/evenements';
@@ -9,7 +9,7 @@ import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import {
   alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
-  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
+  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, phrasesDeLaLigneNeuve, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
   CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
@@ -26,6 +26,7 @@ export interface AccesAuxScieries {
   offrir(offre: OffreDeScierie): Promise<string | null>;
   transferer(commande: CommandeDeTransfert): Promise<string | null>;
   ordonner(ordre: OrdreDuCarnet): Promise<string | null>;
+  remplacerLaLigne(commande: RemplacementDeLigne): Promise<string | null>;
 }
 
 export interface LiensDesScieries {
@@ -135,14 +136,14 @@ function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: nu
 
 // ---------------------------------------------------------------- la sienne
 
-function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'transferer' | 'ordonner'>): HTMLElement[] {
+function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'transferer' | 'ordonner' | 'remplacerLaLigne'>): HTMLElement[] {
   const saisie = alerteDeSaisie(scierie);
   return [
     ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
     element('p', { class: 'chapeau' }, `Votre scierie, ${nomDeLaScierie(scierie.rang).toLowerCase()} de la carte. `, bouton('Voir sur la carte', () => voir(scierie.rang))),
     schema(scierie),
     ...onglets('Ma scierie', 'scierie', [
-      { nom: 'Ligne', contenu: () => ligneDeSciage(scierie) },
+      { nom: 'Ligne', contenu: () => ligneDeSciage(scierie, ordres.remplacerLaLigne) },
       { nom: 'Parc', contenu: () => parc(scierie, ordres.transferer) },
       { nom: 'Carnet', contenu: () => carnet(scierie, ordres.ordonner) },
       { nom: 'Production', contenu: () => production(scierie) },
@@ -166,13 +167,35 @@ function schema(scierie: MaScierie): HTMLElement {
     element('figcaption', {}, phraseDuGoulot(scierie)));
 }
 
-function ligneDeSciage(scierie: MaScierie): HTMLElement[] {
+function ligneDeSciage(scierie: MaScierie, remplacer: AccesAuxScieries['remplacerLaLigne']): HTMLElement[] {
   return [
     lignes(reglagesDeLaLigne(scierie)),
     element('h2', {}, 'Ce qu’un mètre cube de bois donne en sciages'),
     lignes(rendementsEnClair(scierie)),
     aide('Le reste part en connexes : plaquettes, sciures et écorces, vendus aux industriels.'),
+    ...(scierie.saisieVendueLe === null ? [ligneNeuve(scierie, remplacer)] : []),
   ];
+}
+
+function ligneNeuve(scierie: MaScierie, remplacer: AccesAuxScieries['remplacerLaLigne']): HTMLElement {
+  const { pretMaximumCentimes, dureeDuPretAnnees: [min, max] } = scierie.ligneNeuve;
+  const pret = champDeMontant('Prêt de la banque', pretMaximumCentimes === 0 ? null : pretMaximumCentimes);
+  const duree = choixDeLaDuree(min, max);
+  duree.value = String(max);
+  const cadre = bloc<RemplacementDeLigne>('Installer une ligne neuve', [
+    ...phrasesDeLaLigneNeuve(scierie).map((phrase) => element('p', {}, phrase)),
+    ...(pretMaximumCentimes === 0 ? [] : [element('div', { class: 'consigne-reglages' }, pret.bloc, element('label', { class: 'consigne-champ' }, element('span', {}, 'Durée du prêt'), element('span', { class: 'consigne-saisie' }, duree)))]),
+  ], 'Acheter cette ligne', async (commande) => {
+    const refus = await remplacer(commande);
+    if (refus === null) cadre.replaceChildren(aide(EN_ATTENTE));
+    return refus;
+  }, () => {
+    const sansPret = pret.saisie.value.trim() === '';
+    const montant = sansPret ? null : lireMontant(pret.saisie.value);
+    if (!sansPret && montant === null) return null;
+    return { type: 'remplacer_la_ligne', scierie: scierie.rang, pret: montant === null ? null : { montant, dureeAnnees: Number(duree.value) } };
+  });
+  return cadre;
 }
 
 function parc(scierie: MaScierie, transferer: AccesAuxScieries['transferer']): HTMLElement[] {

@@ -67,7 +67,7 @@ export type NomDeNouvelle =
   | 'coupe_vendue' | 'coupe_invendue' | 'contrat_signe' | 'contrat_mal_livre' | 'contrat_rompu' | 'contrat_termine' | 'carte_gagnee' | 'collection_complete' | 'commande_sans_effet' | 'commande_en_retard' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'foret_mise_en_vente' | 'foret_retiree_de_la_vente' | 'acheteur_de_foret_trouve' | 'foret_vendue' | 'vente_de_foret_annulee'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
-  | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
+  | 'foret_saisie_vendue' | 'scierie_achetee' | 'ligne_remplacee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'

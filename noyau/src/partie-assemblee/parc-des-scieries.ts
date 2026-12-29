@@ -16,7 +16,7 @@ import { estSonAnniversaire, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesDuJou
 import type { Monde, Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import type { EtatDesScieries } from './sciage';
-import type { CommandeDeScierie, creerVerificationDesScieries, OffreAuxEncheres } from './scierie-du-joueur';
+import type { CommandeDeScierie, creerVerificationDesScieries, OffreAuxEncheres, RemplacementDeLigne } from './scierie-du-joueur';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -77,7 +77,21 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     const parMois = mensualite(valeurs.prixDesLignesNeuves(scierie), taux, valeurs.dureeDAmortissement);
     if (racheterOuFermer(attendue, parMois * MOIS_PAR_AN) === 'fermer') return fermer(etat, scierie, contexte);
     const neuve: LigneInstallee = { enServiceLe: jour, rachat: { mensualite: parMois, jusquAu: jour + valeurs.dureeDAmortissement * JOURS_PAR_AN } };
-    return { ...etat, lignes: etat.lignes.map((l, rang) => (rang === scierie.rang ? neuve : l)) };
+    return installer(etat, scierie, neuve);
+  }
+
+  const installer = (etat: EtatDuParc, { rang: installee }: Scierie, neuve: LigneInstallee): EtatDuParc =>
+    ({ ...etat, lignes: etat.lignes.map((ancienne, rang) => (rang === installee ? { ...neuve, sechoirsLe: ancienne.sechoirsLe ?? ancienne.enServiceLe } : ancienne)) });
+
+  // U-0070 : le joueur paie sa ligne neuve en entier, avec un prêt s'il le veut. Elle est de la même taille :
+  // pas plus puissante, elle ne demande aucun dossier, et tourne le jour même, comme chez un bot.
+  function remplacerLaLigne(etat: EtatDuParc, { scierie: rang, pret }: RemplacementDeLigne, contexte: ContexteDePas): EtatDuParc {
+    const scierie = monde().scieries[rang];
+    const montant = valeurs.prixDesLignesNeuves(scierie);
+    if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret });
+    payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste: 'achat_de_ligne' } });
+    annoncer(contexte, { unite: null, scierie: rang, nom: 'ligne_remplacee', montant });
+    return installer(etat, scierie, { enServiceLe: contexte.jourDeJeu, rachat: null });
   }
 
   // D-0320 P2 : chaque scierie à sa date. La première année, celle des bots seuls, ne juge personne.
@@ -154,11 +168,13 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     // Le contenu a été lu à la réception (lireCommandeDeScierie). La dernière offre remplace la précédente.
     appliquerCommande(recu, commande: CommandeDatee, contexte) {
       const etat = recu as EtatDuParc;
-      const { scierie: rang, prix, pret, credit, scieurDeDepart, type } = commande as unknown as OffreAuxEncheres;
-      if (refus({ type, scierie: rang, prix, pret, credit, scieurDeDepart }, contexte.jourDeJeu, contexte.lire) !== null) {
-        annoncer(contexte, { unite: null, scierie: rang, nom: 'commande_sans_effet' });
+      const demande = commande as unknown as OffreAuxEncheres | RemplacementDeLigne;
+      if (refus(demande, contexte.jourDeJeu, contexte.lire) !== null) {
+        annoncer(contexte, { unite: null, scierie: demande.scierie, nom: 'commande_sans_effet' });
         return etat;
       }
+      if (demande.type === 'remplacer_la_ligne') return remplacerLaLigne(etat, demande, contexte);
+      const { scierie: rang, prix, pret, credit, scieurDeDepart } = demande;
       const { id } = monde().scieries[rang];
       annoncer(contexte, { unite: null, scierie: rang, nom: 'enchere_deposee', montant: prix });
       return { ...etat, encheres: etat.encheres.map((e) => (e.scierie === id ? { ...e, offreDuJoueur: { prix, pret, credit, scieurDeDepart } } : e)) };

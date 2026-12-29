@@ -104,6 +104,8 @@ export interface MaScierie<Date = number> {
     // Sciages vendables tirés d'un m³ de bois rond.
     rendements: { essence: string; part: number }[];
   };
+  // Une ligne neuve de la même taille (U-0070). `pretMaximumCentimes` : ce que la banque prête pour elle.
+  ligneNeuve: { prixCentimes: Centimes; pretMaximumCentimes: Centimes; dureeDuPretAnnees: [min: number, max: number]; capaciteM3ParJour: number; entretienMensuelCentimes: Centimes };
   parc: {
     capaciteM3: number;
     joursDeSciage: number;
@@ -197,6 +199,18 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     return { mois, scieM3, sciagesM3, coutM3Centimes: { bois, transformation, salaires, entretien, connexes, total: bois + transformation + salaires + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
   }
 
+  function ligneNeuve(scierie: Scierie, capaciteActuelleM3: number, jour: number, lire: LireModule): MaScierie['ligneNeuve'] {
+    const prixCentimes = valeurs.prixDesLignesNeuves(scierie);
+    const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
+    return {
+      prixCentimes,
+      pretMaximumCentimes: enRetard ? 0 : Math.min(prixCentimes, patrimoine.capaciteDEmprunt(lire, jour, prixCentimes)),
+      dureeDuPretAnnees: laBanque(p).duree_ans,
+      capaciteM3ParJour: capaciteActuelleM3 / valeurs.partDeCadence(scierie, jour, lire),
+      entretienMensuelCentimes: scierie.entretienMensuel + scierie.entretienMensuelDesSechoirs,
+    };
+  }
+
   const achatsHorsDuBassin = (scierie: Scierie, jour: number, lire: LireModule) => ({
     acheteM3: lire<EtatDesBots>('bots').acheteDehorsM3[scierie.id] ?? 0,
     maximumM3: exterieur.maximumParAnM3(versM3(valeurs.consommationJour(scierie, jour, lire))),
@@ -268,6 +282,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         entretienMensuelCentimes: valeurs.entretienDuMois(scierie, etat.jourCourant, lire),
         rendements: Object.entries(essences).flatMap(([essence, { scie }]) => (scie === undefined ? [] : [{ essence, part: scie.partSciee }])),
       },
+      ligneNeuve: ligneNeuve(scierie, capaciteM3ParJour, etat.jourCourant, lire),
       parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3), tris: [...tris.values()].sort((a, b) => b.volumeM3 - a.volumeM3) },
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
       carnet: leCarnet(scierie, etat.jourCourant, lire),

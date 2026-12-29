@@ -20,7 +20,7 @@ import { creerContratsDAppro, creerVerificationDesContrats, type CommandeDeContr
 import { consignesDeLaScierie, consignesDuJoueur, creerConsignes, type EtatDesConsignes } from './consignes-du-joueur';
 import { creerEmprunts, creerVerificationDesPrets, type CommandeDePret } from './emprunts';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
-import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScierie } from './scierie-du-joueur';
+import { creerScierieDuJoueur, creerVerificationDesScieries, type CommandeDeScierie, type RemplacementDeLigne } from './scierie-du-joueur';
 import { creerExploitation, creerReglesDeChantier, type CommandeDeChantier, type EtatDeLExploitation } from './chantiers';
 import { creerEquipesDuJoueur, creerVerificationDesEquipes, type CommandeDEquipe } from './equipes-du-joueur';
 import { creerFlotteDuJoueur, creerVerificationDesCamions, type CommandeDeCamion } from './flotte-du-joueur';
@@ -139,7 +139,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     valeurNette: (etat: EtatPartie) => finances.valeurNette(lecteur(etat), etat.jourCourant),
     finances: (etat: EtatPartie) => finances.vueDesFinances(etat, parcelles.situationDuJoueur(etat).disponibleCentimes),
     refusDuPret: (etat: EtatPartie, commande: CommandeDePret) => prets.refus(commande, etat.jourCourant, lecteur(etat)),
-    refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
+    refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie | RemplacementDeLigne) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
     refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
     refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, etat.jourCourant, lecteur(etat)),

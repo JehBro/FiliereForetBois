@@ -19,6 +19,7 @@ const POSTES: Record<Poste, string> = {
   expertise: 'Expertises',
   impots: 'Impôts des forêts',
   achat_de_scierie: 'Achat d’une scierie',
+  achat_de_ligne: 'Ligne de sciage neuve',
   vente_de_scierie: 'Scierie revendue par la banque',
   aide_au_depart: 'Aide au départ du scieur',
   achat_de_bois: 'Achats de bois pour la scierie',

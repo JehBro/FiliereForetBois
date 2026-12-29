@@ -132,6 +132,14 @@ const GOULOTS: Record<Goulot, string> = {
 
 export const phraseDuGoulot = ({ flux: { goulot } }: MaScierie) => GOULOTS[goulot];
 
+// U-0070.
+export function phrasesDeLaLigneNeuve({ ligne, reglages, ligneNeuve: { prixCentimes, capaciteM3ParJour, entretienMensuelCentimes } }: Pick<MaScierie, 'ligne' | 'reglages' | 'ligneNeuve'>): string[] {
+  return [
+    `Une ligne neuve de la même taille (${nomDeLaLigne(ligne).toLowerCase()}) coûte ${montantExact(prixCentimes)}. Elle scie jusqu’à ${volume(capaciteM3ParJour)} de bois par jour, contre ${volume(reglages.capaciteM3ParJour)} aujourd’hui, et demande ${montantExact(entretienMensuelCentimes)} d’entretien par mois, contre ${montantExact(reglages.entretienMensuelCentimes)}.`,
+    'Le diamètre des bois et les salaires ne changent pas. Elle tourne dès le lendemain, et l’ancienne ne se revend pas.',
+  ];
+}
+
 export function reglagesDeLaLigne({ ligne, ageDeLaLigneAnnees, reglages: r, prixDAchatCentimes, valeurComptableCentimes, acheteeLe }: MaScierie): Ligne[] {
   return [
     ['Taille', nomDeLaLigne(ligne)],

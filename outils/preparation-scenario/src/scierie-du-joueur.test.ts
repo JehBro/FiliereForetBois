@@ -41,11 +41,14 @@ function aucunBoisPerdu(etat: EtatPartie) {
   const b = partie.bilanMatiere(etat);
   expect(b.stockInitial + b.abattu + b.entre).toBe(b.enStock + b.consomme + b.sorti + b.perdu);
 }
-function rienNeSePerd(etat: EtatPartie) {
-  aucunBoisPerdu(etat);
+function ecartDesComptes(etat: EtatPartie): number {
   const a = partie.bilanArgent(etat);
   const somme = (r: Record<string, number>) => Object.values(r).reduce((s, x) => s + x, 0);
-  expect(somme(a.tresoreries) - somme(a.tresoreriesInitiales)).toBe(a.fluxExterieurs);
+  return somme(a.tresoreries) - somme(a.tresoreriesInitiales) - a.fluxExterieurs;
+}
+function rienNeSePerd(etat: EtatPartie) {
+  aucunBoisPerdu(etat);
+  expect(ecartDesComptes(etat)).toBe(0);
 }
 
 // Avec cette graine, la première scierie a une ligne de moins de dix ans ; la seconde est amortie.
@@ -229,6 +232,51 @@ describe('le crédit de trésorerie (D-0314 P1)', () => {
     expect(natures(attendre(enCaisse(avec, 100_000_000), 330))).toContain('credit_de_tresorerie');
     expect(natures(attendre(enCaisse(avec, 100_000_000), 396))).toEqual(['pret']);
   }, 60_000);
+});
+
+describe('remplacer la ligne de sa scierie (U-0070)', () => {
+  const RICHE = 10_000_000_000;
+  let ancienne: EtatPartie;
+  let neuve: EtatPartie;
+  beforeAll(() => {
+    ancienne = demander(enCaisse(arrivee, RICHE), 'scierie_du_joueur', { ...offre(arrivee, false, VIEILLE), pret: null });
+    neuve = demander(ancienne, 'parc_des_scieries', { type: 'remplacer_la_ligne', scierie: VIEILLE, pret: null });
+  }, 60_000);
+
+  it('une ligne de la même taille, payée au prix neuf ; elle scie plus et coûte moins d’entretien', () => {
+    const [avant] = partie.mesScieries(ancienne);
+    const [apres] = partie.mesScieries(neuve);
+    expect(mouvement(neuve, 'achat_de_ligne')).toBe(-avant.ligneNeuve.prixCentimes);
+    expect(noms(neuve)).toContain('ligne_remplacee');
+    expect(apres.ageDeLaLigneAnnees).toBeLessThan(0.01);
+    expect(apres.ligne).toBe(avant.ligne);
+    expect(apres.reglages.capaciteM3ParJour).toBeGreaterThan(avant.reglages.capaciteM3ParJour);
+    expect(apres.reglages.capaciteM3ParJour).toBeCloseTo(avant.ligneNeuve.capaciteM3ParJour, 0);
+    expect(apres.reglages.entretienMensuelCentimes).toBe(avant.ligneNeuve.entretienMensuelCentimes);
+    // La vieille ligne était amortie : la scierie vaut une ligne neuve de plus dans les comptes.
+    expect(Math.abs(apres.valeurComptableCentimes - avant.valeurComptableCentimes - avant.ligneNeuve.prixCentimes)).toBeLessThan(avant.ligneNeuve.prixCentimes / 100); // constante d'essai : un jour d'usure
+    // L'argent donné pour l'essai reste le seul écart.
+    const plusTard = attendre(neuve, 200);
+    aucunBoisPerdu(plusTard);
+    expect(ecartDesComptes(plusTard)).toBe(ecartDesComptes(ancienne));
+  }, 60_000);
+
+  it('seulement chez lui, et s’il peut la payer ; la banque prête une part du prix', () => {
+    const demande = { type: 'remplacer_la_ligne', scierie: VIEILLE, pret: null } as const;
+    expect(partie.refusDeScierie(ancienne, { ...demande, scierie: JEUNE })).toBe('pas_votre_scierie');
+    const { prixCentimes, pretMaximumCentimes: montant } = partie.mesScieries(enCaisse(ancienne, 0))[0].ligneNeuve;
+    expect(partie.refusDeScierie(enCaisse(ancienne, 0), demande)).toBe('tresorerie_insuffisante');
+    expect(montant).toBeGreaterThan(0);
+    const aCredit = { ...demande, pret: { montant, dureeAnnees: 10 } };
+    expect(partie.refusDeScierie(enCaisse(ancienne, 2 * prixCentimes), aCredit)).toBeNull();
+    const signee = demander(enCaisse(ancienne, 2 * prixCentimes), 'parc_des_scieries', aCredit);
+    expect(partie.finances(signee).emprunts.prets.map((x) => x.montantCentimes ?? montant)).toContain(montant);
+  });
+
+  it('se lit dans la commande reçue', () => {
+    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 1, prix: 3 }, false)).toEqual({ type: 'remplacer_la_ligne', scierie: 1, pret: null });
+    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 'x' }, false)).toBeNull();
+  });
 });
 
 describe('les scieries qui changent de main ou ferment (D-0316 P3)', () => {

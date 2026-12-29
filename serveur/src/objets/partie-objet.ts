@@ -30,7 +30,7 @@ import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-l
 import { MODULE_DU_MATERIEL } from '../../../noyau/src/partie-assemblee/materiel-du-joueur';
 import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
 import type { ForetAGerer, ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
-import { lireCommandeDeScierie, moduleDeLaCommande, type CommandeDeScierie, type RefusDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
+import { lireCommandeDeScierie, moduleDeLaCommande, type CommandeDeScierie, type RefusDeScierie, type RemplacementDeLigne } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 import { consignesParDefaut, lireConsigne, seRegleParScierie, type BoisDuBassin, type Consigne } from '../../../noyau/src/supply/consignes';
@@ -660,7 +660,7 @@ function donnerLaCarteDuJour(partie: PartieDeJeu<EtatPartie>, acteur: string, jo
 
 // `scierie` : le rang de celle que la consigne règle.
 type ConsigneLue = typeof COMMANDE_DE_CONSIGNE & { consigne: Consigne; scierie?: number };
-type CommandeLue = ConsigneLue | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | (CommandeDeScierie & { module: ReturnType<typeof moduleDeLaCommande> })
+type CommandeLue = ConsigneLue | (CommandeDeForet & { module: 'forets' }) | (CommandeDePret & { module: 'emprunts' }) | ((CommandeDeScierie | RemplacementDeLigne) & { module: ReturnType<typeof moduleDeLaCommande> })
   | (CommandeDEquipe & { module: typeof MODULE_DU_MATERIEL }) | (CommandeDeChantier & { module: 'exploitation' })
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
