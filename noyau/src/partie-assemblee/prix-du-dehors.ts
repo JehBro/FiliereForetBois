@@ -9,8 +9,8 @@ import type { DepartDuScenario, NomDeScenario } from './depart-du-scenario';
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const SERIES: Record<NomDeScenario, string> = { klaus: 'serie_prix_pin_maritime_sc1' };
 
-export function prixDeLaSerie({ nom, fichier, tempete }: Pick<DepartDuScenario, 'nom' | 'fichier' | 'tempete'>, jour: number, p: Parametres): number {
-  // Une valeur par année. Celle de l'année de la tempête attend la tempête : dès le 1er janvier, elle
+export function prixDeLaSerie({ nom, fichier, tempete }: Pick<DepartDuScenario, 'nom' | 'fichier'> & { tempete: { le: number } }, jour: number, p: Parametres): number {
+  // Une valeur par année, qui tient toute l'année (D-0370, précision). Celle de l'année de la tempête attend la tempête : dès le 1er janvier, elle
   // l'annoncerait au joueur (D-0214 K3).
   const annee = premiereAnnee(fichier) + Math.floor(jour / JOURS_PAR_AN);
   return prixDuDehorsParAnnee(lireTable(p, SERIES[nom]), jour < tempete.le ? Math.min(annee, fichier.evenement.date.annee - 1) : annee);

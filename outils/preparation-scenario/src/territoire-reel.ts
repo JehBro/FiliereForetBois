@@ -20,6 +20,7 @@ export interface TerritoireExtrait {
   pasM: number;
   pasCadastreM: number;
   cellules: number;
+  partsPubliques: ParametresDuGenerateur['partsPubliques']; // mesurées dans la forêt du territoire (D-0371 P5)
   margeCellules: number;
   pasDuDecorCellules: number;
   occupations: (Occupation | 'hors_bassin')[];
@@ -44,7 +45,7 @@ export function bassinDuTerritoire(t: TerritoireExtrait, p: ParametresDuGenerate
   if (t.pasM !== p.pasM || t.pasCadastreM !== p.pasCadastreM) throw new RangeError('le territoire extrait n\'a pas le pas des bassins générés');
   const grille = grilleDuTerritoire(t);
   const numeros = deplier(t.parcelles, (t.cellules * t.pasM) / t.pasCadastreM);
-  const foncier = foncierDuCadastre(grille, numeros, p, new Tireur(graine));
+  const foncier = foncierDuCadastre(grille, numeros, { ...p, partsPubliques: t.partsPubliques }, new Tireur(graine));
   return {
     graine,
     sources: t.sources,

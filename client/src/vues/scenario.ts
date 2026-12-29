@@ -29,7 +29,7 @@ const pourCent = (part: number) => new Intl.NumberFormat('fr-FR', { style: 'perc
 const annees = (n: number) => `${nombre(n, 1)} ${n < 2 ? 'an' : 'ans'}`;
 
 const SENAT = 'Sénat, « La tempête Klaus, la page est-elle vraiment tournée ? », 2017.';
-const IGN = 'IGN, RGE ALTI, BD Forêt, BD TOPO, BD CARTO et Parcellaire Express, Licence Ouverte.';
+const IGN = 'IGN, RGE ALTI, BD Forêt, BD TOPO, BD CARTO et Parcellaire Express ; ONF, Forêts publiques. Licence Ouverte.';
 const INRAE = 'M. Brunette et K. Baué (INRAE), The Conversation, 2026.';
 
 export const ficheDuMoment = ({ tempete, bilan }: Scenario): Fiche => (bilan !== null ? 'bilan' : tempete !== null ? 'apres' : 'ouverture');

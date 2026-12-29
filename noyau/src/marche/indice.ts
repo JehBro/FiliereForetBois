@@ -2,7 +2,7 @@
 //
 // D-0207 M1 : par région et par produit fin. M2 : moyenne des transactions de la
 // fenêtre fenetre_indice, pondérée par le volume. M3 : hors ventes à soi-même et hors
-// ventes aberrantes (D-0337 P3) ; le gré à gré compte.
+// ventes aberrantes (D-0337 P3) ; le gré à gré et les achats du dehors (D-0371 P1) comptent.
 // M4 : sans transaction retenue, l'indice garde sa dernière valeur. M7 : les bords comptent.
 
 import type { Centimes } from '../argent/argent';

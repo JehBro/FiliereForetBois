@@ -3,6 +3,8 @@
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { CauseDeChablis } from '../foret/chablis';
 
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+
 export interface ParametresAideAuRenouvellement {
   tauxAide: number; // taux_aide_renouvellement
   bonusCertification: number; // bonus_certification
@@ -45,8 +47,14 @@ export const aideRuptureDeCharge = (tonnes: number, dejaAideePourCeVolume: boole
 export const aideStockageChablis = (coutDeLAire: Centimes, tonnesStockees: number, taux: number, plafondEurParTonne: number): Centimes =>
   Math.min(appliquerTaux(coutDeLAire, tauxEnDixMilliemes(taux)), depuisEuros(tonnesStockees * plafondEurParTonne));
 
+// D-0370 P2 : tout dépôt arrosé, sans taille minimale ; les tonnes sont ce qu'il peut tenir, et le terrain n'est pas aidé.
+export const aideStockageDUnDepot = ({ arrose, capaciteT, coutAmenagement }: { arrose: boolean; capaciteT: number; coutAmenagement: Centimes }, taux: number, plafondEurParTonne: number): Centimes =>
+  (arrose ? aideStockageChablis(coutAmenagement, capaciteT, taux, plafondEurParTonne) : 0);
+
+// D-0370 P5 : elles s'ouvrent quelques semaines après la tempête, mais leur durée se compte depuis elle.
 // Le même jour, à la fin de la durée, est exclu.
-export const aidesChablisEnVigueur = (anneesDepuisLaTempete: number, dureeAns: number): boolean => anneesDepuisLaTempete >= 0 && anneesDepuisLaTempete < dureeAns;
+export const aidesChablisEnVigueur = ({ tempeteLe, ouvertesLe }: { tempeteLe: number; ouvertesLe: number }, jour: number, dureeAns: number): boolean =>
+  jour >= ouvertesLe && jour < tempeteLe + dureeAns * JOURS_PAR_AN;
 
 export const tonnesEnM3 = (tonnes: number, densiteVerteTParM3: number): number => tonnes / densiteVerteTParM3;
 

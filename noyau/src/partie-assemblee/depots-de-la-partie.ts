@@ -161,7 +161,7 @@ export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: Re
     const { jourDeJeu } = contexte;
     const prix = regles.prixDeLAmenagement(depot.sorte, surfaceM2);
     const parcelle = parcelleDuDepot(depot);
-    const aide = depot.sorte === 'arrose' ? aides.auStockage(prix, regles.capaciteM3(surfaceM2), jourDeJeu) : 0;
+    const aide = aides.auStockage(depot.sorte === 'arrose', prix, regles.capaciteM3(surfaceM2), jourDeJeu);
     depenser(contexte, prix, 'achat_de_depot');
     if (aide > 0) payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant: aide, motif: { poste: 'aide_au_stockage' } });
     if (parcelle !== null) contexte.ordonner('croissance', { type: 'sortir_de_la_production', unite: parcelle, surfaceM2 });

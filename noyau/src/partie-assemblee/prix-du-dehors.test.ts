@@ -6,7 +6,7 @@ import { prixDeLaSerie } from './prix-du-dehors';
 const fichier = sc1(150);
 const le = jourDeJeuDe(fichier.evenement.date, fichier);
 const P = { version: 'essai', valeurs: { serie_prix_pin_maritime_sc1: { '2008': 30, '2009': 10, '2010': 20, '2014': 40 } } };
-const prixLe = (annee: number, mois = 7, jour = 1) => prixDeLaSerie({ nom: 'klaus', fichier, tempete: { le } as never }, jourDeJeuDe({ annee, mois, jour }, fichier), P);
+const prixLe = (annee: number, mois = 7, jour = 1) => prixDeLaSerie({ nom: 'klaus', fichier, tempete: { le } }, jourDeJeuDe({ annee, mois, jour }, fichier), P);
 
 describe('le prix du dehors dans « Après Klaus » (D-0370 P1)', () => {
   it('suit les années de la série, et une droite entre deux années connues', () => {

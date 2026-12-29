@@ -55,7 +55,10 @@ import { jourDeLaCarte } from '../../../serveur/src/partie/jour-de-la-carte';
 import * as cartes from '../../../noyau/src/cartes/cartes';
 import * as certification from '../../../noyau/src/marche/certification';
 import * as valeursDeLEtat from '../../../noyau/src/etat/valeurs';
-import { coutDuScenarioHistorique } from '../../../noyau/src/scenarios/scenarios';
+import { coutDuScenarioHistorique, sc1 } from '../../../noyau/src/scenarios/scenarios';
+import { jourDeJeuDe, ouvertureDesAides } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
+import { prixDeLaSerie } from '../../../noyau/src/partie-assemblee/prix-du-dehors';
+import { depuisEuros } from '../../../noyau/src/argent/argent';
 import { cleDuJeu, lireNombre, lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
@@ -63,6 +66,13 @@ const MS_PAR_JOUR = 86_400_000;
 const enIso = (date: Date) => date.toISOString().slice(0, 10);
 const joursDuMois = (annee: number, mois: number) => Array.from({ length: 28 }, (_, i) => new Date(Date.UTC(annee, mois - 1, i + 1)));
 const ventes = creerCalendrierDesVentes(PARAMETRES_DU_JEU);
+
+// « Après Klaus » compte en jours de jeu ; le contrat donne des dates.
+const klaus = sc1(lireNombre(PARAMETRES_DU_JEU, 'surface_joueur_sc1'));
+function jourDeKlaus(date: string): number {
+  const [annee, mois, jour] = date.split('-').map(Number);
+  return jourDeJeuDe({ annee, mois, jour }, klaus);
+}
 
 export const Marche: ModuleMarche = {
   depouiller: seances.depouiller,
@@ -104,6 +114,11 @@ export const Marche: ModuleMarche = {
   coutDuScenarioHistorique,
   ...creerPrixDesProduits(PARAMETRES_DU_JEU),
   ...creerCoupeNonExploitee(PARAMETRES_DU_JEU),
+  prixDuDehorsPinMaritimeSC1: (serie, jour, jourDeLaTempete) => {
+    const parametres = { ...PARAMETRES_DU_JEU, valeurs: { ...PARAMETRES_DU_JEU.valeurs, serie_prix_pin_maritime_sc1: serie } };
+    return depuisEuros(prixDeLaSerie({ nom: 'klaus', fichier: klaus, tempete: { le: jourDeKlaus(jourDeLaTempete) } }, jourDeKlaus(jour), parametres));
+  },
+  prixDuDehorsBordDeRoute: (prixSurPied, abattage, debardage) => exterieur.prixDAchatALExterieur(prixSurPied, abattage + debardage, 0),
 };
 
 export const Economie: ModuleEconomie = {
@@ -176,6 +191,10 @@ export const Actifs: ModuleActifs = {
 
 export const Etat: ModuleEtat = {
   ...aides,
+  aidesChablisEnVigueur: (jourDeLaTempete, jour, dureeAns) =>
+    aides.aidesChablisEnVigueur({ tempeteLe: jourDeKlaus(jourDeLaTempete), ouvertesLe: jourDeJeuDe(ouvertureDesAides(klaus), klaus) }, jourDeKlaus(jour), dureeAns),
+  // R-88 : le jeu retire l'aide de la valeur du dépôt (R-86 lecture d, D-0371 P4) ; le test attend l'inverse.
+  valeurDuDepot: ({ coutAmenagement, coutTerrain }, aideRecue) => coutAmenagement - aideRecue + coutTerrain,
   achetable: protection.achetable,
   probabiliteDeVol: vol.probabiliteDeVol,
   reussiteDeLaRegeneration: valeursDeLEtat.reussiteDeLaRegeneration,
