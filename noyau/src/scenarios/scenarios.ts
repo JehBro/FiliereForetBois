@@ -140,6 +140,10 @@ export function prixDeDepart(prixActuelsM3: Record<string, number>, essenceDeRef
   return prix;
 }
 
+// D-0369 P1 : un coût suit les prix, dans le même rapport.
+export const coutDuScenarioHistorique = (coutAujourdhui: number, prixDeLAnnee: number, prixAujourdhui: number): number =>
+  auCentime((coutAujourdhui * prixDeLAnnee) / prixAujourdhui);
+
 // D-0214 K2 : un an de frais de gestion.
 export function tresorerieDeDepart(fraisDeGestionAnnuels: number): number {
   return fraisDeGestionAnnuels;

@@ -6,38 +6,38 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-84 : « Après Klaus » est construit, mais ses prix de 2008 le rendent injouable
-Où : U-0088, U-0161, D-0174, D-0214 K1 à K7, D-0360 P2, fichier v2026-12-29.5
-Constat : le scénario se joue de bout en bout (ouverture le 1er octobre 2008, dix forêts de pin, tempête du 24 janvier 2009, bilan cinq ans après). Il reste caché au joueur tant que le fichier ne donne pas `surface_joueur_sc1`. Mesures sur le bassin de Nouvelle-Aquitaine (100 000 ha de forêt, graine 1, 140 ha au joueur, qui propose tout son bois couché à n'importe quel prix) :
+### Remontée R-85 : « Après Klaus » se joue, mais le prix du pin ne s'effondre pas, et l'aide au stockage est hors d'atteinte
+Où : D-0369 P1 à P4, D-0214 K1 et K5, D-0321 P4, D-0360 P2, D-0207 M3, fichier v2026-12-29.6
+Constat : D-0369 est construite, sauf l'aide au stockage (point 2). Mesures sur le bassin inventé de Nouvelle-Aquitaine (100 000 ha de forêt, 140 ha au joueur) :
 
-| | Tous les prix ramenés à 2008 (K1, construit) | Bois sur pied seul ramené à 2008 | En vrai |
-|---|---|---|---|
-| Scieries fermées à l'arrivée du joueur | 4 sur 7 | 0 sur 7 | |
-| Bois du joueur vendu aux séances | 0 % | 75 % | 68 % des chablis d'Aquitaine exploités (S-0214) |
-| Bois du joueur vendu de gré à gré | 0 % | moins de 1 % | |
-| Prix du pin à l'ouverture | environ 22 €/m³ | environ 66 €/m³ | 28,7 €/m³ (S-0382) |
-| Baisse du prix du pin après la tempête | 22 % (61 % dans une autre partie) | 9 % | près de 60 % (S-0228) |
-| Bois couché, en années de récolte | 2,9 | 2,8 | près de 3 |
+| | Avant (R-84) | Maintenant, graine 1 | Maintenant, graine 2 | En vrai |
+|---|---|---|---|---|
+| Scieries fermées à l'arrivée du joueur | 4 sur 7 | 1 sur 7 | 0 sur 7 | |
+| Prix du pin à l'ouverture | environ 22 €/m³ | 34,0 €/m³ | 27,1 €/m³ | 28,7 €/m³ en 2008 (S-0382) |
+| Bois couché, en années de récolte | 2,9 | 2,8 | 2,8 | près de 3 |
+| Bois du joueur sauvé en un an, vendu à tout prix | 0 % | 100 %, vers 9,6 €/m³ | 100 %, vers 9,3 €/m³ | 68 % des chablis d'Aquitaine (S-0214) |
+| Le même, à 10 €/m³ au moins | | 75 % | non mesuré | |
+| Le même, à 15 €/m³ au moins | | 35 %, vers 26 €/m³ | non mesuré | |
+| Plus forte baisse du prix du pin en cinq ans | 22 % | 1 à 9 % | non mesuré | près de 60 % (S-0228) |
 
-1. **Prix.** K1 ramène tous les prix à un peu moins de la moitié de ceux d'aujourd'hui, mais les coûts (sciage, abattage, transport, salaires) restent ceux d'aujourd'hui. Les scieries perdent de l'argent sur chaque mètre cube et ferment ; ensuite plus personne ne peut payer le bois couché. Si seul le bois sur pied baisse, les scieries le font remonter en quelques mois à son prix d'aujourd'hui.
-2. **Gré à gré.** La grande ligne du dehors (D-0360 P2) fait son offre à la fin d'une vente. Un lot de bois couché reste proposé jusqu'à ce qu'il ne vaille plus rien : de gré à gré, sa vente ne finit jamais, et cette offre ne vient pas. En séance, elle vient.
-3. **Aides (K5).** L'aide à la reconstitution existe déjà dans le jeu. Le transport longue distance et le stockage arrosé n'ont pas de montant : ils ne sont pas construits, alors que ce sont eux qui ont permis de sauver le bois en 2009.
-4. **Valeurs absentes du fichier** : `surface_joueur_sc1` (environ 150 ha, déjà décidés), et pour la suite `surface_joueur_sc3` et `conso_scierie_sc2`.
-5. **Territoire.** U-0161 et D-0173 demandent les Landes. Le territoire réel (U-0165) n'est pas extrait : le scénario tourne sur le bassin inventé de Nouvelle-Aquitaine.
-6. **Lectures à confirmer** :
-   a. « un an de frais de gestion » : les charges annuelles des forêts du joueur, soit environ 1 400 € pour 140 ha. C'est très peu pour replanter ;
-   b. la tempête passe au milieu du bassin, dans la direction moyenne des tempêtes ;
-   c. aucune autre grande tempête avant la fin du scénario, le hasard reprend ensuite ;
-   d. les dix forêts du joueur sont choisies dans le couloir, une par tranche d'âge, au plus près de 15 ha ;
-   e. la part sauvée compte le bois vendu, ou livré à sa propre scierie ;
-   f. les bots jouent seuls l'année précédente, comme dans une partie ordinaire.
-Ce qui est bloqué : la mise à disposition d'« Après Klaus » (U-0161), et pour les mêmes raisons de prix datés les scénarios « Scolytes dans l'Est » (U-0162) et « Feu des Corbières » (U-0163). Le moteur commun (U-0088) est prêt.
-Options vues, pour les prix :
-A. Ramener aussi les coûts à 2008, dans le même rapport : les marges d'aujourd'hui sont gardées, les prix affichés sont ceux de 2008. Le prêt, les salaires et les frais suivent. Une seule règle, aucune source nouvelle.
-B. Garder les prix et les coûts d'aujourd'hui, et n'afficher que l'année 2008 : le scénario se joue tout de suite, mais le pin part d'environ 70 €/m³ au lieu de 25.
-C. Chercher les prix et les coûts de 2008, produit par produit : le plus juste, le plus long.
-Options vues, pour le gré à gré : la grande ligne du dehors fait son offre à chaque séance pour un lot de bois couché proposé de gré à gré ; ou le joueur est prévenu que ce bois se vend en séance.
-Recommandation du développeur : A pour les prix, l'offre du dehors à chaque séance pour le gré à gré, et inscrire `surface_joueur_sc1` à 150 ha seulement quand la mesure aura été refaite ; non décidée.
+Le scénario est jouable, et le prix demandé compte. `surface_joueur_sc1` = 150 ha peut entrer au fichier (D-0369 P4) : le scénario apparaîtra alors dans le jeu.
+
+1. **Le prix du pin ne s'effondre pas.** La grande ligne du dehors reprend tous les lots sans offre, sans limite de volume, et ses achats ne comptent pas dans l'indice (D-0207 M3). Vendu à tout prix, le bois du joueur part tout entier chez elle.
+2. **Aide au stockage.** Une aire d'au moins 25 000 t de pin maritime tient environ 28 400 m³, et un dépôt du joueur en tient 20 000 au plus (`capacite_depot`). Personne ne peut donc la toucher. Ce seuil n'a pas non plus de nom au fichier. Le calcul de l'aide existe et ses tests passent, mais elle n'est pas versée.
+3. **Lectures à confirmer** :
+   a. Le pin part de 25 €/m³ au début de l'année des bots seuls (D-0214 K1, et un test du registre le vérifie). Il arrive à l'ouverture entre 27 et 34 €/m³, autour des 28,7 de D-0369. Parti de 28,7, il s'ouvrirait à 40,7 (graine 1) ;
+   b. tous les montants en euros du jeu sont ramenés à 2008, y compris les amendes, les terrains, les machines, les cartes et les capitaux d'assurance. Seules les aides de 2009 et la boutique ne bougent pas ;
+   c. l'aide au transport va aux négociants, seuls à porter le bois à 150 km ou plus (jusqu'au port) : 3,75 €/t de trajet et 5 €/t de rupture de charge pour le mettre sur un bateau. Avec la grande ligne à 100 km, elle est nulle ;
+   d. un test du registre ouvre encore les aides deux mois après la tempête (D-0214 K5). La partie suit la précision de D-0369 : dès le jour de la tempête.
+Ce qui est bloqué : l'aide au stockage. Le scénario peut sortir sans elle.
+Options vues, pour le prix :
+A. Donner à la grande ligne du dehors un volume maximal par an. Une fois pleine, le bois couché reste sur les bras des vendeurs et les prix demandés baissent. Il faut un paramètre pour ce volume.
+B. Compter ses achats dans l'indice : le prix affiché baisse, sans changer ce que le joueur peut vendre.
+C. Laisser tel quel pour janvier : le bilan montre l'écart avec la réalité.
+Options vues, pour le stockage :
+A. Aider tout dépôt arrosé du joueur, sans taille minimale : l'aire réelle est collective, le joueur n'en construit qu'une part.
+B. Garder le seuil et relever `capacite_depot` : l'aide n'irait qu'à un très grand chantier, hors de portée d'un propriétaire de 150 ha.
+Recommandation du développeur : A pour les deux, non décidée.
 
 ### Remontée R-70 : le hêtre et le frêne sont corrigés, le chêne et trois pins restent payables trop cher
 Où : D-0355 (réouverture si un écart de plus de 25 % demeure), D-0356 (offres des lots invendus), D-0343 P4.
@@ -88,6 +88,9 @@ Recommandation du développeur : (a), non décidée.
 Ce qui est bloqué : le repère d'invendus du banc B2, et D-0343 P6 (prix des forêts sur la durée d'une partie).
 
 ## Closes
+
+### Remontée R-84 : « Après Klaus » est construit, mais ses prix de 2008 le rendent injouable
+Close par D-0369 (2026-12-29), construite : les coûts d'un scénario daté baissent avec ses prix, la grande ligne du dehors fait son offre à chaque séance sur le bois couché de gré à gré, et l'État aide le transport jusqu'au port. L'aide au stockage et les nouvelles mesures sont dans R-85.
 
 ### Remontée R-83 : d'où vient le bois d'industrie, six régions décomposées
 Close par D-0367 (2026-12-29) : le jeu reste tel quel pour janvier. Le chêne pubescent, le charme et les autres feuillus ne vont pas en scierie, et le banc B6 montre l'écart à Agreste sans le juger.

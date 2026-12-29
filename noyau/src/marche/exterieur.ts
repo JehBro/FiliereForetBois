@@ -23,5 +23,9 @@ export const prixDeVenteDesSciagesALExterieur = (prixDeDepart: Centimes, ecartEx
 export const rachatParLaGrandeLigneExterieure = ({ invendu, sciable }: { invendu: boolean; sciable: boolean }, prixExterieur: Centimes, transport: Centimes): Centimes | null =>
   (invendu && sciable ? prixExterieur - transport : null);
 
+// D-0369 P2 : un lot de bois couché de gré à gré reste proposé tant qu'il vaut quelque chose. Sans
+// attendre la fin de sa vente, elle fait son offre à chaque séance.
+export const grandeLigneOffreALaSeanceSurUnGreAGre = (boisCouche: boolean): boolean => boisCouche;
+
 // D-0360 P2 : à sa limite pile, il accepte.
 export const rachatAccepteParLeProprietaire = (offre: Centimes, limiteDuProprietaire: Centimes): boolean => offre >= limiteDuProprietaire;

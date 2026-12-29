@@ -55,6 +55,7 @@ import { jourDeLaCarte } from '../../../serveur/src/partie/jour-de-la-carte';
 import * as cartes from '../../../noyau/src/cartes/cartes';
 import * as certification from '../../../noyau/src/marche/certification';
 import * as valeursDeLEtat from '../../../noyau/src/etat/valeurs';
+import { coutDuScenarioHistorique } from '../../../noyau/src/scenarios/scenarios';
 import { cleDuJeu, lireNombre, lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
@@ -100,6 +101,7 @@ export const Marche: ModuleMarche = {
   volumeSurMesureDuBassin,
   ...sechage,
   ...exterieur,
+  coutDuScenarioHistorique,
   ...creerPrixDesProduits(PARAMETRES_DU_JEU),
   ...creerCoupeNonExploitee(PARAMETRES_DU_JEU),
 };

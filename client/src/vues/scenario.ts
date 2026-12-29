@@ -45,7 +45,7 @@ function ouverture({ surfaceDuJoueurHa, ouverture: { valeurNetteCentimes, prixDu
     chiffres: [
       { nom: 'Votre forêt', valeur: `${nombre(surfaceDuJoueurHa)} ha` },
       { nom: 'Votre valeur nette', valeur: montantExact(valeurNetteCentimes) },
-      { nom: 'Prix de départ du pin maritime, sur pied', valeur: `${montantExact(prixDuPinM3)} le m³` },
+      { nom: 'Prix du pin maritime, sur pied', valeur: `${montantExact(prixDuPinM3)} le m³` },
     ],
     phrases: [
       'Votre caisse couvre une année de frais. Vous n’avez ni dette, ni assurance, ni certification.',
@@ -67,6 +67,7 @@ function apresLaTempete(t: NonNullable<Scenario['tempete']>): ContenuDeFiche {
     phrases: [
       `Votre objectif, d’ici au ${dateEnClair(t.finLe)} : vendre ou scier le plus possible de ce bois, puis replanter.`,
       'Le bois au sol perd de sa valeur chaque mois, et tout le bassin vend en même temps. Vendez-le depuis la fiche de chaque parcelle.',
+      'Pendant un temps, l’État paie une part du trajet du bois tombé qui part au port. Un négociant peut alors vous en offrir un peu plus.',
       'L’État aide à replanter les parcelles détruites : la demande se fait aussi sur la fiche de la parcelle.',
     ],
     sources: [SENAT],

@@ -18,7 +18,7 @@ export const MODULE_DU_SCENARIO = 'scenario';
 
 export interface EtatDuSuivi {
   // La veille au soir : le joueur arrive le matin de l'ouverture.
-  ouverture: { valeurNetteCentimes: Centimes } | null;
+  ouverture: { valeurNetteCentimes: Centimes; prixDuPinM3: Centimes } | null;
   // Le soir de la tempête.
   tempete: { abattusDuJoueurM3: number; abattusDuBassinM3: number; prixDuPinAvantM3: Centimes } | null;
   valorisesM3: number;
@@ -66,7 +66,7 @@ export function creerSuiviDuScenario(monde: () => Monde, valeurNette: (lire: Lir
   function agir(etat: EtatDuSuivi, contexte: ContexteDePas): EtatDuSuivi {
     const { jourDeJeu: jour, lire } = contexte;
     const { ouvertureLe, tempete, finLe } = scenario();
-    if (jour === ouvertureLe - 1) return { ...etat, ouverture: { valeurNetteCentimes: valeurNette(lire, jour) } };
+    if (jour === ouvertureLe - 1) return { ...etat, ouverture: { valeurNetteCentimes: valeurNette(lire, jour), prixDuPinM3: prixDuPin(lire) } };
     if (jour === tempete.le) return { ...etat, tempete: mesurerLaTempete(contexte) };
     if (jour < tempete.le || jour > finLe) return etat;
     const prixM3 = prixDuPin(lire);
@@ -94,12 +94,13 @@ export function creerSuiviDuScenario(monde: () => Monde, valeurNette: (lire: Lir
 
 // null pendant l'année des bots seuls : rien à montrer.
 export function vueDuScenario(monde: Monde, { ouverture, tempete, valorisesM3, creux, bilan }: EtatDuSuivi): VueDuScenario | null {
-  const { nom, fichier, tempete: { le }, finLe, foretsDuJoueur } = monde.scenario!;
+  const { nom, tempete: { le }, finLe, foretsDuJoueur } = monde.scenario!;
   if (ouverture === null) return null;
   return {
     id: nom,
     surfaceDuJoueurHa: foretsDuJoueur.reduce((s, { unite }) => s + monde.unites[unite].surfaceM2, 0) / M2_PAR_HA,
-    ouverture: { ...ouverture, prixDuPinM3: fichier.prixDeReferenceM3 },
+    // Le prix du jour : il a bougé pendant l'année des bots seuls (D-0369 P1).
+    ouverture,
     tempete: tempete === null ? null : {
       le, finLe, valorisesM3,
       abattusDuJoueurM3: tempete.abattusDuJoueurM3,
