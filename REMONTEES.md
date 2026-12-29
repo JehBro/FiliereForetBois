@@ -6,6 +6,69 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
+### Remontée R-81 : une ligne de sciage neuve de la même taille, et ce qui manque pour en changer
+Où : U-0070, D-0068, D-0243 P7, D-0316 P3, D-0322 P7.
+
+**Ce qui est fait.** Le joueur peut remplacer la ligne de sa scierie par une neuve de la même taille, avec ou sans prêt. Une vieille ligne perd de la cadence et coûte plus d'entretien : jusqu'ici, le joueur ne pouvait que subir cette usure, alors que les bots rachetaient déjà leurs lignes.
+
+Lectures à confirmer :
+1. Même prix que pour un bot : la part « lignes » du prix neuf de la scierie.
+2. En service le jour même, comme chez un bot. Aucun dossier ICPE, puisque la puissance ne change pas.
+3. L'ancienne ligne ne se revend pas, et les séchoirs gardent leur âge.
+
+**Ce qui manque pour passer d'une petite ligne à une moyenne.** La règle dit le prix, le seuil de diamètre, la capacité et le délai ICPE. Elle ne dit pas :
+- si le bâtiment, le parc et le terrain d'une petite scierie suffisent à une ligne plus grande, ou s'il faut payer la différence ;
+- si la scierie s'arrête pendant les travaux, ou tourne avec son ancienne ligne jusqu'à la mise en service ;
+- si les salariés en plus arrivent le jour de la mise en service.
+
+Ce qui est bloqué : le changement de taille (reste de U-0070), et la grande ligne du joueur (D-0322 P7) pour les mêmes raisons.
+
+Options vues :
+- (a) **Payer la différence de prix neuf pour le bâtiment, le parc et le terrain ; l'ancienne ligne tourne jusqu'à la mise en service ; les salaires suivent la ligne en service.** Cohérent avec le prix d'une scierie, et le délai se voit sans ruiner le joueur.
+- (b) Payer la ligne seule. Plus simple, mais agrandir une petite scierie coûterait bien moins cher que d'en acheter une moyenne.
+- (c) Ne pas permettre le changement de taille en janvier : pour grandir, on achète une autre scierie, ce que le jeu permet déjà.
+
+Recommandation du développeur : (a), non décidée. (c) tient l'échéance sans rien casser si le temps manque.
+
+### Remontée R-80 : le bois certifié a ses acheteurs, mais une scierie du joueur ne peut pas encore être certifiée
+Où : U-0137, U-0138, D-0158 (C2 et C3), D-0244 P4, R07-16.
+
+**Ce qui est fait.** La moitié des scieries bots (`part_scieries_bots_certifie`) n'achète plus que du bois rond certifié. Le joueur voit lesquelles, et combien elles sont, au moment de certifier une forêt. Mesuré sur cinq ans avec une graine : environ un tiers du bois à scier mis en vente est certifié (0,32 en Nouvelle-Aquitaine, 0,37 en Auvergne-Rhône-Alpes). Le volume scié bouge peu : 2 à 3 % de moins en Nouvelle-Aquitaine, inchangé en Auvergne-Rhône-Alpes. Aucune scierie de plus ne ferme.
+
+**Ce qui manque.** La cotisation d'une scierie certifiée « suit le barème PEFC (S-0193) ». Ce barème n'est pas dans le fichier de paramètres : seul le coût de l'audit y est. Sans lui, le joueur ne peut pas certifier sa scierie.
+
+Ce qui est bloqué : U-0137, et la partie « sciages » de U-0138. J'ai laissé de côté la demande de sciages certifiés (`part_demande_certifiee`) : les bots certifiés la serviraient, et le joueur en serait exclu sans pouvoir y remédier.
+
+Lectures à confirmer :
+1. Une scierie bot qui n'achète que du certifié est elle-même certifiée en chaîne de contrôle.
+2. Le bois qu'elle achète hors du bassin n'est pas contrôlé : on ne sait pas s'il est certifié.
+3. Elle ne signe pas de contrat avec un joueur exploitant : il revend du bois acheté, qui a perdu sa mention.
+
+Options vues :
+- (a) **Ajouter le barème S-0193 au fichier de paramètres** (une ligne par tranche de chiffre d'affaires : base et part variable). U-0137 et U-0138 se terminent ensuite sans autre question.
+- (b) Un coût unique par taille de scierie. Plus simple, mais sans source.
+
+Recommandation du développeur : (a), non décidée.
+
+### Remontée R-79 : livrer ses coupes à sa scierie, lectures à confirmer
+Où : U-0155, D-0165 (R1 et R2).
+
+Le joueur qui possède une forêt et une scierie peut maintenant livrer une coupe à sa scierie, sans la mettre en vente. La règle ne disait rien des points suivants. J'ai pris la lecture la plus simple.
+
+1. Le « prix de référence » inscrit dans les comptes de la scierie est l'indice du marché du jour, appliqué au bois de cette coupe.
+2. Les contributions du propriétaire restent dues, comme pour une vente.
+3. La coupe entière va à une seule scierie, et seulement si cette scierie sait scier toutes ses essences.
+4. Une livraison qui attend une autorisation ne peut pas partir sans elle, alors qu'une vente le peut.
+5. Rattacher une forêt à une scierie ne fait que proposer cette scierie d'abord. Les équipes, les camions et le dépôt du joueur servent déjà son propre bois en premier : il n'y avait rien à rattacher de plus.
+
+Ce qui est bloqué : rien.
+
+Options vues :
+- (a) **Garder ces lectures.**
+- (b) Livrer automatiquement chaque coupe d'une forêt rattachée à sa scierie. Moins de gestes, mais le joueur ne compare plus avec le marché.
+
+Recommandation du développeur : (a), non décidée.
+
 ### Remontée R-78 : confier sa forêt à un gestionnaire, lectures à confirmer
 Où : U-0111, D-0361, D-0353 P4.
 
