@@ -102,7 +102,7 @@ function centresDesPaquets(g: Grille, occupation: 'urbain' | 'activite', tailleM
 }
 
 // Lignes retenues, et ce qu'il faut savoir pour qu'elles forment un tout.
-class Trace {
+export class Trace {
   readonly sorte: (SorteDeTroncon | null)[];
   readonly entreVilles: boolean[];
   private readonly gardees = new Set<number>(); // impasses tirées au sort pour rester
@@ -263,13 +263,14 @@ function paires(points: { x: number; y: number }[]): [number, number][] {
   return liees;
 }
 
-export function genererReseau(g: Grille, massif: number[], ilots: Ilots, rives: Rives, p: ParametresDuGenerateur, tireur: Tireur): Reseau {
-  const plan = graphe(g, ilots, rives);
-  const noeudLePlusProche = (x: number, y: number): number => {
+// Pôles : villes, puis usines en zone d'activité (D-0197 C8), au bord du nœud le plus proche
+// parmi ceux qui conviennent.
+export function polesDuBassin(g: Grille, p: ParametresDuGenerateur, noeuds: { x: number; y: number }[], convient: (noeud: number) => boolean = () => true): Poles {
+  const noeudLePlusProche = ({ x, y }: { x: number; y: number }): number => {
     let [meilleur, distance] = [-1, Infinity];
-    plan.noeuds.forEach((n, k) => {
+    noeuds.forEach((n, k) => {
       const d = (n.x - x) ** 2 + (n.y - y) ** 2;
-      if (d < distance) [meilleur, distance] = [k, d];
+      if (d < distance && convient(k)) [meilleur, distance] = [k, d];
     });
     return meilleur;
   };
@@ -278,13 +279,16 @@ export function genererReseau(g: Grille, massif: number[], ilots: Ilots, rives: 
     const demiPas = Math.floor(g.pasM / 2);
     return { x: x * g.pasM + demiPas, y: y * g.pasM + demiPas };
   };
-
-  // Pôles : villes, puis usines en zone d'activité (D-0197 C8), au bord du nœud le plus proche.
   const villes = centresDesPaquets(g, 'urbain', cellulesPourHa(g, HAMEAU_HA)).map(centre);
   const sites = centresDesPaquets(g, 'activite', 1).map(centre);
   const usines = Array.from({ length: p.nombreDUsines }, (_, k) => sites[k % Math.max(1, sites.length)] ?? villes[0]);
-  const noeudsDesVilles = villes.map(({ x, y }) => noeudLePlusProche(x, y));
-  const noeudsDesUsines = usines.map(({ x, y }) => noeudLePlusProche(x, y));
+  return { villes, usines, noeudsDesVilles: villes.map(noeudLePlusProche), noeudsDesUsines: usines.map(noeudLePlusProche) };
+}
+
+export function genererReseau(g: Grille, massif: number[], ilots: Ilots, rives: Rives, p: ParametresDuGenerateur, tireur: Tireur): Reseau {
+  const plan = graphe(g, ilots, rives);
+  const poles = polesDuBassin(g, p, plan.noeuds);
+  const { villes, noeudsDesVilles, noeudsDesUsines } = poles;
   const trace = new Trace(plan, new Set([...noeudsDesVilles, ...noeudsDesUsines]));
 
   const maille = (MAILLE_DES_ROUTES_PUBLIQUES_HA * M2_PAR_HA) / surfaceCelluleM2(g);
@@ -369,10 +373,10 @@ export function genererReseau(g: Grille, massif: number[], ilots: Ilots, rives: 
     trace.retirerLesImpasses((ligne) => trace.sorte[ligne] === 'piste', tireur);
   });
 
-  return { ...assembler(g, massif, p, trace, { villes, usines, noeudsDesVilles, noeudsDesUsines }), horsDuBassin };
+  return { ...assembler(g, massif, p, trace, poles), horsDuBassin };
 }
 
-interface Poles {
+export interface Poles {
   villes: { x: number; y: number }[];
   usines: { x: number; y: number }[];
   noeudsDesVilles: number[];
@@ -394,7 +398,7 @@ function parCarreaux(g: Grille, cellules: number[], cote: number): number[] {
 }
 
 // Du tracé aux nœuds et tronçons du paquet, avec les places de dépôt au bord des routes.
-function assembler(g: Grille, massif: number[], p: ParametresDuGenerateur, trace: Trace, poles: Poles): Omit<Reseau, 'horsDuBassin'> {
+export function assembler(g: Grille, massif: number[], p: ParametresDuGenerateur, trace: Trace, poles: Poles): Omit<Reseau, 'horsDuBassin'> {
   const { plan } = trace;
   const noeuds: Noeud[] = [];
   const troncons: TronconGenere[] = [];

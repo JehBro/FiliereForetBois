@@ -2,7 +2,7 @@
 // (D-0042, D-0188 : l'état se tire dans les distributions IGN du type, il n'est jamais
 // copié d'une placette).
 //
-// Usage : node extraire-etats-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie>
+// Usage : node extraire-etats-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes]
 // Source : IGN, inventaire forestier national, export des données brutes (Licence Ouverte).
 //
 // Une loi est mesurée sur les placettes de la région (D-0279 point 3). Quand elles sont
@@ -10,7 +10,7 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEPARTEMENTS, groupe, lire, PREMIERE_CAMPAGNE, REGION, relief, typeDePeuplement } from './lecture-ign.mjs';
+import { groupe, lire, lireLesArguments, PERIMETRES, relief, typeDePeuplement } from './lecture-ign.mjs';
 
 const EFFECTIF_MIN = 40; // en dessous, une série de déciles n'a plus de sens
 const TOUTES = 'france';
@@ -79,20 +79,17 @@ function volumeDeLaCourbe(type, ageAns) {
   return A * (1 - Math.exp(-k * ageAns)) ** c;
 }
 
-const [dossier, sortie] = process.argv.slice(2);
-if (!dossier || !sortie) {
-  console.error('usage : node extraire-etats-ign.mjs <dossier de l’export IGN> <fichier de sortie>');
-  process.exit(2);
-}
+const { dossier, sortie, perimetre, regionDuDepartement } = lireLesArguments('extraire-etats-ign.mjs');
 
 // 1. Une ligne par placette.
 const placettes = new Map();
 const pourLaQualite = new Set();
-await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, pentexp, sver, portance, asperite, itineraire) => {
+await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'SFO', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, pentexp, structureActuelle, structureAncienne, portance, asperite, itineraire) => {
   if (visite !== '1') return;
   if (Number(campagne) <= DERNIERE_CAMPAGNE_AVEC_QUALITE) pourLaQualite.add(`${campagne}|${idp}`);
-  if (Number(campagne) < PREMIERE_CAMPAGNE || !['2', '3', '4', '5', '6'].includes(sver)) return;
-  const region = REGION.get(dep) ?? null; // hors des six régions : sert aux lois « france »
+  const sver = perimetre.structure(structureActuelle, structureAncienne);
+  if (!perimetre.garde(Number(campagne)) || sver === null) return;
+  const region = regionDuDepartement.get(dep) ?? null; // hors des six régions : sert aux lois « france »
   placettes.set(`${campagne}|${idp}`, {
     region, sver, portance, asperite, itineraire, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
     ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null, exposition: null,
@@ -129,8 +126,12 @@ await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V'
     p.volumeDuGain += volume;
   }
 });
-await lire(join(dossier, 'ECOLOGIE.csv'), ['CAMPAGNE', 'IDP', 'PROF2', 'PGLEY', 'PPSEUDO', 'EXPO'], (campagne, idp, prof2, pgley, ppseudo, expo) => {
+await lire(join(dossier, 'ECOLOGIE.csv'), ['CAMPAGNE', 'IDP', 'PROF2', 'PGLEY', 'PPSEUDO', 'EXPO', 'PENT2'], (campagne, idp, prof2, pgley, ppseudo, expo, pent2) => {
   const p = placettes.get(`${campagne}|${idp}`);
+  if (p !== undefined) {
+    p.relief ??= relief(perimetre.penteParDefaut(pent2));
+    p.penteMinPct ??= PENTE_MIN_PCT[perimetre.penteParDefaut(pent2)] ?? null;
+  }
   // Sans exposition relevée : terrain sans pente.
   if (p !== undefined) p.exposition = expo === '' ? 'X' : secteurDExposition(expo);
   if (p !== undefined && prof2 !== '') p.sol = [prof2, pgley === '' ? 'X' : pgley, ppseudo === '' ? 'X' : ppseudo].join('|');
@@ -179,7 +180,7 @@ const hauteurMedianeM = Object.fromEntries(Object.entries(hauteursParTranche).so
   [loi, Object.entries(tranches).filter(([, h]) => h.length >= ARBRES_MIN_PAR_REPERE).map(([debut, h]) => [Number(debut), Number(mediane(h).toFixed(1))])]));
 
 // 4. Les lois. `parRegion` prend la région si elle a assez de placettes, sinon toute la France.
-const regions = Object.keys(DEPARTEMENTS);
+const regions = Object.keys(perimetre.departements);
 const lesLois = [...new Set(retenues.map((p) => p.loi))].sort();
 const groupees = {};
 for (const p of retenues) for (const r of p.region === null ? [TOUTES] : [p.region, TOUTES]) ((groupees[r] ??= {})[p.loi] ??= []).push(p);
@@ -283,7 +284,10 @@ for (const region of regions) {
   const penteMinPct = {};
   const expositionDegres = {};
   for (const r of ['plaine', 'colline', 'montagne']) {
-    const ps = retenues.filter((p) => p.region === region && p.relief === r);
+    const duRelief = retenues.filter((p) => p.relief === r);
+    const deLaRegion = duRelief.filter((p) => p.region === region);
+    // Un petit territoire n'a presque pas de pentes : elles se lisent alors sur toute la France.
+    const ps = perimetre === PERIMETRES.regions || deLaRegion.length >= EFFECTIF_MIN ? deLaRegion : duRelief;
     const sols = {};
     const terrains = {};
     const pentes = {};
@@ -332,7 +336,7 @@ const ecartees = [...placettes.values()].filter((p) => p.type && !p.irregulier &
 console.log(`${retenues.length} placettes retenues, ${ecartees} régulières sans âge écartées`);
 
 writeFileSync(sortie, `${JSON.stringify({
-  source: 'IGN, inventaire forestier national, données brutes, campagnes 2014 et suivantes (Licence Ouverte)',
+  source: `IGN, inventaire forestier national, données brutes, ${perimetre.campagnes} (Licence Ouverte)`,
   classesDeDiametreCm: CLASSES_CM,
   qualiteParEssence: Object.fromEntries(Object.entries(qualite).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([e, q]) => {
     const total = q.reduce((s, x) => s + x, 0);

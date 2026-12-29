@@ -44,14 +44,14 @@ type Voie = 'route' | 'piste' | null;
 
 export interface BassinGenere {
   graine: number;
+  sources?: { couche: string; millesime: number }[]; // territoire réel : les données dont il est extrait
   grille: Grille;
   coursDEau: CoursDEau;
-  ilots: Ilots;
   foncier: Foncier;
   reseau: Reseau;
 }
 
-export function genererBassin(p: ParametresDuGenerateur, graine: number): BassinGenere {
+export function genererBassin(p: ParametresDuGenerateur, graine: number): BassinGenere & { ilots: Ilots } {
   verifierParametres(p);
   const tireur = new Tireur(graine);
   const { grille, coursDEau } = genererTerritoire(p, tireur);
@@ -198,7 +198,7 @@ function expositions(g: Grille): (number | null)[][] {
   }));
 }
 
-function hydrographie({ grille: g, coursDEau }: BassinGenere): PaquetDeBassin['hydrographie'] {
+function hydrographie({ grille: g, coursDEau, sources }: BassinGenere): PaquetDeBassin['hydrographie'] {
   const enMetres = ([x, y]: [number, number]): [number, number] => [Math.round(x * g.pasM), Math.round(y * g.pasM)];
   const biefs = coursDEau.biefs.filter((b) => b.points.length > 1).map((b, rang) => {
     const points = b.points.map(enMetres);
@@ -206,6 +206,7 @@ function hydrographie({ grille: g, coursDEau }: BassinGenere): PaquetDeBassin['h
     return { id: `r-${rang}`, points, longueurM, cellules: b.points.map(([x, y]) => [Math.floor(x), Math.floor(y)]) };
   });
   const lacs = paquetsConnexes(g).filter((z) => z.type === 'eau');
+  const raccorde = ({ coursDEauRaccordes }: { coursDEauRaccordes: string[] }) => coursDEauRaccordes.length > 0;
   return {
     coursDEau: biefs.map(({ id, points, longueurM }) => ({ id, points, longueurM })),
     plansDEau: lacs.map(({ cellules }, rang) => {
@@ -213,7 +214,8 @@ function hydrographie({ grille: g, coursDEau }: BassinGenere): PaquetDeBassin['h
       // Un cours d'eau suit les côtés des cellules : il touche le lac par l'une ou l'autre rive.
       const touche = ([x, y]: number[]) => [y * g.largeur + x, y * g.largeur + x - 1, (y - 1) * g.largeur + x, (y - 1) * g.largeur + x - 1].some((i) => lac.has(i));
       return { id: `e-${rang}`, polygone: contour(g, cellules), coursDEauRaccordes: biefs.filter((b) => b.cellules.some(touche)).map((b) => b.id) };
-    }),
+      // Un vrai territoire a des étangs sans cours d'eau : ils restent dans le zonage seulement.
+    }).filter((lac) => sources === undefined || raccorde(lac)),
   };
 }
 
@@ -389,8 +391,7 @@ export function paquetDuBassin(b: BassinGenere, departs?: EtatDeDepart[]): Paque
   return {
     manifeste: {
       versionDuFormat: VERSION_DU_FORMAT,
-      origine: 'generee',
-      graine: b.graine,
+      ...(b.sources === undefined ? { origine: 'generee', graine: b.graine } : { origine: 'extraite', sources: b.sources }),
       emprise: { xMin: 0, yMin: 0, xMax: g.largeur * g.pasM, yMax: g.hauteur * g.pasM },
     },
     relief: { pasM: g.pasM, altitudesM, expositionsDeg: expositions(g) },

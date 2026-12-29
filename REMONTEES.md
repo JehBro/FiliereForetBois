@@ -6,6 +6,26 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
+### Remontée R-87 : « Après Klaus » se joue sur les vraies Landes, lectures à confirmer
+Où : U-0165, D-0196, D-0229, D-0175, D-0369 P5, D-0197 C3, D-0188 S2
+Constat : le territoire est extrait des données ouvertes de l'IGN et branché au scénario. Il compte 15 communes entières autour de Sabres, 116 000 ha dont 94 000 ha de forêt, avec le vrai relief, les vrais cours d'eau, les vraies routes et les vraies limites des parcelles. La partie y tourne : la tempête couche 3,4 années de récolte, contre près de 3 en vrai. La fiche d'ouverture dit que la carte est celle d'aujourd'hui (écart E17).
+
+**À trancher : la part de forêt publique.** D-0197 C3 donne 25 % de forêt publique partout, et D-0229 garde des propriétaires fictifs. Dans ce coin des Landes, la forêt publique ne fait en vrai qu'environ 10 % de la forêt.
+
+**Lectures à confirmer** :
+   a. le territoire est fait de communes entières, de la plus proche à la plus lointaine de Sabres, jusqu'à environ 100 000 ha de forêt ;
+   b. une propriété réunit des parcelles entières et voisines, et les petites propriétés choisissent d'abord : sinon il ne leur reste que des parcelles trop grandes ;
+   c. une vraie parcelle ne se coupe pas. Quelques unités dépassent donc les 60 ha de D-0188 S2, jusqu'à 237 ha ;
+   d. route revêtue = route publique, route empierrée = route forestière, chemin = piste. Une route que rien ne relie aux autres dans le territoire compte comme une piste ;
+   e. la desserte de NaviForest n'est pas publiée en téléchargement libre : routes et chemins viennent de la BD TOPO ;
+   f. les scieries, les villes et les places de dépôt suivent les nombres de la Nouvelle-Aquitaine, posées dans les vraies zones d'activité, les vrais bourgs et au bord des vraies routes ;
+   g. les peuplements suivent les placettes relevées de 2005 à 2008 dans les Landes, tirés au hasard : ils ne disent rien de la vraie parcelle.
+Ce qui est bloqué : rien.
+Options vues, pour la forêt publique :
+A. Garder 25 % : la même règle partout, mais trop de forêts communales pour les Landes.
+B. Prendre la part réelle du territoire, environ 10 %, pour chaque scénario : plus juste, et davantage de forêts privées à acheter ou à gérer. Il faut une valeur par territoire au fichier.
+Recommandation du développeur : B, non décidée.
+
 ### Remontée R-86 : la série réelle ne fait pas baisser le prix du pin, parce que les achats du dehors ne comptent pas dans l'indice
 Où : D-0370 P1 et sa condition de réouverture, D-0207 M3, D-0360 P2, S-0228
 Constat : D-0370 est construite. Le dehors paie bien le prix réel de chaque année, mais le prix du pin affiché ne suit pas. Mesures sur le bassin inventé de Nouvelle-Aquitaine (100 000 ha de forêt, deux parties de cinq ans après la tempête) :

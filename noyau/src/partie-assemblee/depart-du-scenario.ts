@@ -107,9 +107,11 @@ function tresorerieDuJoueur({ foretsDuJoueur }: DepartDuScenario, { unites, joue
   return fraisDUnAn + tresorerieDeDepart(fraisDUnAn);
 }
 
-// Les scénarios jouables, et la région de leur bassin (D-0173).
+// Les scénarios jouables, la région dont ils suivent les paramètres et le vrai territoire où ils
+// se jouent (D-0173, D-0196).
 export type NomDeScenario = 'klaus';
 export const REGION_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'nouvelle_aquitaine' };
+export const TERRITOIRE_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'landes' };
 const SURFACES: Record<NomDeScenario, string> = { klaus: 'surface_joueur_sc1' };
 
 // La surface du joueur est un paramètre du fichier : tant qu'il ne la donne pas, le scénario ne se joue pas.

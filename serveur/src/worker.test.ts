@@ -68,7 +68,7 @@ beforeAll(async () => {
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
     },
-    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => (requete.url.endsWith('/encyclopedie.json') ? ReponseLocale.json({ notions: NOTIONS }) : new ReponseLocale(requete.url.includes('nouvelle_aquitaine') ? bassinDuScenario : bassin)) },
+    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => (requete.url.endsWith('/encyclopedie.json') ? ReponseLocale.json({ notions: NOTIONS }) : new ReponseLocale(requete.url.includes('/landes.') ? bassinDuScenario : bassin)) },
     outboundService: async (requete: RequeteLocale) => {
       dernierCourriel = ((await requete.json()) as { textContent: string }).textContent;
       return ReponseLocale.json({});
@@ -141,7 +141,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     let { corps } = await appeler('GET', '/api/partie', session);
     expect(corps.scenario).toBeNull();
     for (let i = 0; i < 10 && !corps.termine; i++) corps = (await appeler('GET', '/api/partie', session)).corps;
-    expect(corps).toMatchObject({ termine: true, region: 'nouvelle_aquitaine', date: { annee: 2008, mois: 10, jourDuMois: 1 }, scenario: { id: 'klaus', tempete: null, bilan: null } });
+    expect(corps).toMatchObject({ termine: true, region: 'nouvelle_aquitaine', bassin: 'landes', date: { annee: 2008, mois: 10, jourDuMois: 1 }, scenario: { id: 'klaus', tempete: null, bilan: null } });
     expect(corps.situation.miennes).toHaveLength(10);
   }, 60_000);
 

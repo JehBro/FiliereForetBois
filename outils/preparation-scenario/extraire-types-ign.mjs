@@ -1,24 +1,24 @@
 // Types de peuplement par région et par relief, comptés sur les placettes de l'IGN
-// (D-0197 C7, D-0279 point 3). Même lecture que l'analyse du registre : campagnes 2014
-// et suivantes, premières visites, essence dominante à 75 % du volume, structure SVER.
+// (D-0197 C7, D-0279 point 3). Le troisième argument choisit les départements et les campagnes.
 //
-// Usage : node extraire-types-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie>
+// Usage : node extraire-types-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes]
 // Source : IGN, inventaire forestier national, export des données brutes (Licence Ouverte).
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEPARTEMENTS, groupe, lire, PREMIERE_CAMPAGNE, REGION, relief, typeDePeuplement } from './lecture-ign.mjs';
+import { groupe, lire, lireLesArguments, relief, typeDePeuplement } from './lecture-ign.mjs';
 
-const [dossier, sortie] = process.argv.slice(2);
-if (!dossier || !sortie) {
-  console.error('usage : node extraire-types-ign.mjs <dossier de l’export IGN> <fichier de sortie>');
-  process.exit(2);
-}
+const { dossier, sortie, perimetre, regionDuDepartement } = lireLesArguments('extraire-types-ign.mjs');
 const placettes = new Map();
-await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER'], (campagne, idp, visite, dep, pentexp, sver) => {
-  if (Number(campagne) < PREMIERE_CAMPAGNE || visite !== '1' || !['2', '3', '4', '5', '6'].includes(sver)) return;
-  const region = REGION.get(dep);
+await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'SFO'], (campagne, idp, visite, dep, pentexp, structureActuelle, structureAncienne) => {
+  const sver = perimetre.structure(structureActuelle, structureAncienne);
+  if (!perimetre.garde(Number(campagne)) || visite !== '1' || sver === null) return;
+  const region = regionDuDepartement.get(dep);
   if (region !== undefined) placettes.set(`${campagne}|${idp}`, { region, relief: relief(pentexp), sver, volumes: new Map() });
+});
+await lire(join(dossier, 'ECOLOGIE.csv'), ['CAMPAGNE', 'IDP', 'PENT2'], (campagne, idp, pent2) => {
+  const placette = placettes.get(`${campagne}|${idp}`);
+  if (placette !== undefined) placette.relief ??= relief(perimetre.penteParDefaut(pent2));
 });
 await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V', 'W'], (campagne, idp, veget, espar, v, w) => {
   const placette = placettes.get(`${campagne}|${idp}`);
@@ -28,7 +28,7 @@ await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V'
 });
 
 const regions = {};
-for (const region of Object.keys(DEPARTEMENTS)) {
+for (const region of Object.keys(perimetre.departements)) {
   regions[region] = Object.fromEntries(['plaine', 'colline', 'montagne'].map((r) => [r, Object.fromEntries('1234567'.split('').map((t) => [t, 0]))]));
 }
 for (const p of placettes.values()) {
@@ -38,5 +38,5 @@ for (const p of placettes.values()) {
 }
 writeFileSync(
   sortie,
-  `${JSON.stringify({ source: 'IGN, inventaire forestier national, données brutes, campagnes 2014 et suivantes (Licence Ouverte)', unite: 'nombre de placettes', regions }, null, 1)}\n`,
+  `${JSON.stringify({ source: `IGN, inventaire forestier national, données brutes, ${perimetre.campagnes} (Licence Ouverte)`, unite: 'nombre de placettes', regions }, null, 1)}\n`,
 );

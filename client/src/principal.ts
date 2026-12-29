@@ -96,6 +96,7 @@ async function afficher(): Promise<void> {
 interface ReponseDePartie {
   jour: number;
   region: string;
+  bassin: string; // sa carte porte ce nom
   date: DateDeJeu;
   termine: boolean;
   resteAvantLArrivee: number;
@@ -126,8 +127,8 @@ async function afficherLeBassin(): Promise<void> {
   let partie = await lireLaPartie();
   // Sans visite passée, pas de carte à griser : une page d'attente.
   if (partie.retour === null) partie = await rattraper(partie, ({ resteAvantLArrivee, date }) => avis(...messageDAttente(resteAvantLArrivee, dateEnClair(date))));
-  const { region, piste, situation } = partie;
-  const [fond, contenu] = await Promise.all([appeler<FondDeCarte>('GET', `/cartes/${region}.json`), appeler<ContenuDeLEncyclopedie>('GET', '/encyclopedie.json')]);
+  const { region, bassin: nomDuBassin, piste, situation } = partie;
+  const [fond, contenu] = await Promise.all([appeler<FondDeCarte>('GET', `/cartes/${nomDuBassin}.json`), appeler<ContenuDeLEncyclopedie>('GET', '/encyclopedie.json')]);
   const encyclopedie = new Encyclopedie(contenu);
   const bassin = new Bassin(fond, new Set(situation.miennes));
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.

@@ -5,7 +5,7 @@
 
 import { depuisEuros, type Centimes } from '../../../noyau/src/argent/argent';
 import { valeurDeLaTable, lireNombre, lireTable, lireTexte, lireValeur, type Parametres } from '../../../noyau/src/parametres/lecture';
-import { REGION_DU_SCENARIO, scenariosJouables, type NomDeScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
+import { REGION_DU_SCENARIO, scenariosJouables, TERRITOIRE_DU_SCENARIO, type NomDeScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 
 const ENTREES = ['metier', 'tutoriel', 'carte_libre', 'scenario'] as const;
 const METIERS = ['proprietaire', 'exploitant', 'transporteur', 'scieur', 'negociant'] as const;
@@ -32,6 +32,10 @@ export interface Depart {
   // Seulement pour l'entrée « scenario » (U-0088).
   scenario?: NomDeScenario;
 }
+
+// Le bassin d'une partie : celui de sa région, ou le vrai territoire de son scénario (D-0196).
+export const bassinDuDepart = ({ region, scenario }: Pick<Depart, 'region' | 'scenario'>): string =>
+  scenario === undefined ? region : TERRITOIRE_DU_SCENARIO[scenario];
 
 // Un achat par emprunt au plafond autorisé (D-0256, D-0261).
 export interface AchatDeDepart {

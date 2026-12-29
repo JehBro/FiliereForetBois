@@ -1,13 +1,13 @@
 // Lecture de l'export de l'inventaire forestier de l'IGN, commune aux scripts extraire-*.
 // Même lecture que l'analyse du registre : campagnes 2014 et suivantes, premières
-// visites, essence dominante à 75 % du volume, structure SVER.
+// visites, essence dominante à 75 % du volume, structure SVER. Un territoire de scénario
+// a sa propre fenêtre de campagnes et ses départements (D-0175).
 
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
 
-export const PREMIERE_CAMPAGNE = 2014;
 const PART_DOMINANTE = 0.75;
-export const DEPARTEMENTS = {
+const DEPARTEMENTS = {
   bourgogne_franche_comte: '21 25 39 58 70 71 89 90',
   grand_est: '08 10 51 52 54 55 57 67 68 88',
   nouvelle_aquitaine: '16 17 19 23 24 33 40 47 64 79 86 87',
@@ -15,7 +15,46 @@ export const DEPARTEMENTS = {
   occitanie: '09 11 12 30 31 32 34 46 48 65 66 81 82',
   centre_val_de_loire: '18 28 36 37 41 45',
 };
-export const REGION = new Map(Object.entries(DEPARTEMENTS).flatMap(([region, liste]) => liste.split(' ').map((d) => [d, region])));
+
+const STRUCTURES_ACTUELLES = ['2', '3', '4', '5', '6'];
+// Avant 2014, l'IGN relevait SFO au lieu de SVER. Choix du développeur : futaie régulière et
+// mélange de futaie et de taillis se lisent comme une futaie régulière haute.
+const STRUCTURE_AVANT_2014 = { 1: '6', 2: '4', 3: '5', 4: '3' };
+
+// La classe de pente de débusquage n'est relevée que depuis 2008 : avant, la pente de la placette
+// en tient lieu, avec les mêmes bornes.
+const BORNES_DE_PENTE_PCT = [15, 30, 45, 60, 100];
+const classeDePente = (pentePct) => (pentePct === '' ? '' : String(BORNES_DE_PENTE_PCT.filter((borne) => Number(pentePct) >= borne).length));
+
+export const PERIMETRES = {
+  regions: {
+    departements: DEPARTEMENTS,
+    campagnes: 'campagnes 2014 et suivantes',
+    garde: (campagne) => campagne >= 2014,
+    structure: (sver) => (STRUCTURES_ACTUELLES.includes(sver) ? sver : null),
+    penteParDefaut: () => '',
+  },
+  // D-0175, D-0212 : placettes relevées avant la tempête Klaus, dans les trois départements des Landes de Gascogne.
+  landes: {
+    departements: { landes: '33 40 47' },
+    campagnes: 'campagnes 2005 à 2008',
+    garde: (campagne) => campagne <= 2008,
+    structure: (_, sfo) => STRUCTURE_AVANT_2014[sfo] ?? null,
+    penteParDefaut: classeDePente,
+  },
+};
+
+// Les arguments communs aux scripts : dossier de l'export, fichier de sortie, périmètre.
+export function lireLesArguments(script) {
+  const [dossier, sortie, nom = 'regions'] = process.argv.slice(2);
+  const perimetre = PERIMETRES[nom];
+  if (!dossier || !sortie || perimetre === undefined) {
+    console.error(`usage : node ${script} <dossier de l’export IGN> <fichier de sortie> [${Object.keys(PERIMETRES).join(' | ')}]`);
+    process.exit(2);
+  }
+  const regionDuDepartement = new Map(Object.entries(perimetre.departements).flatMap(([region, liste]) => liste.split(' ').map((d) => [d, region])));
+  return { dossier, sortie, perimetre, regionDuDepartement };
+}
 const ESSENCES = { '02': 'chenes', '03': 'chenes', '05': 'chenes', 19: 'peuplier', 51: 'pin_maritime', 64: 'douglas' };
 const PREMIER_CODE_RESINEUX = 51;
 

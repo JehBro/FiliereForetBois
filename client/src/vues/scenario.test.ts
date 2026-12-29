@@ -23,6 +23,12 @@ describe('les fiches d\'un scénario (D-0214 K6 et K7)', () => {
     expect(texte(TOUCHE)).toContain('2 500 m³, soit 25 %');
   });
 
+  it('à l\'ouverture, dit que la carte est celle d\'aujourd\'hui (écart E17)', () => {
+    const { phrases, sources } = contenuDeLaFiche(DEPART);
+    expect(phrases.join(' ')).toContain('Elle date d’aujourd’hui');
+    expect(sources.join(' ')).toContain('IGN');
+  });
+
   it('à la fin : le résultat à côté du réel, avec ses sources', () => {
     expect(ficheDuMoment(FINI)).toBe('bilan');
     const { chiffres, sources } = contenuDeLaFiche(FINI);
