@@ -40,6 +40,12 @@ describe('Forêt confiée à un gestionnaire [D-0366 P1, P2]', () => {
 });
 
 describe('Livraison d’une coupe à sa propre scierie [D-0366 P3, P4]', () => {
+  it('le mandat exclusif interdit la livraison à sa scierie, aussi pendant le préavis [D-0368 P6]', () => {
+    expect(Forets.joueurPeutLivrerSaScierie(true, false)).toBe(false);
+    expect(Forets.joueurPeutLivrerSaScierie(true, true)).toBe(false);
+    expect(Forets.joueurPeutLivrerSaScierie(false, false)).toBe(true);
+  });
+
   it('admise avec autorisation, si la scierie sait scier toutes les essences du bois d’œuvre', () => {
     expect(Forets.livraisonASaScierieAdmise(['chene', 'hetre'], ['chene', 'hetre', 'frene'], true)).toBe(true);
     expect(Forets.livraisonASaScierieAdmise(['chene', 'hetre'], ['chene'], true)).toBe(false);

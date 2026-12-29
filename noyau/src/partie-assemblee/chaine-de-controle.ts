@@ -5,11 +5,12 @@
 // d'affaires bois des douze derniers mois, et l'audit à part.
 
 import { depuisEuros, type Centimes } from '../argent/argent';
-import { cotisationChaineDeControle, type TrancheDeCotisation } from '../marche/certification';
+import { chiffreDAffairesCompte, cotisationChaineDeControle, coutAnnuelDeLaChaineDeControle, type TrancheDeCotisation } from '../marche/certification';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
 import type { Monde } from './monde';
+import { rangDuMois } from './mouvements-du-joueur';
 import { annoncer, EXTERIEUR, payer, tresorerie, type EtatDeLEconomie, type Poste } from './ordres';
 
 export const MODULE_DU_CERTIFICAT = 'chaine_de_controle';
@@ -36,8 +37,8 @@ export interface VueDuCertificat<D = number> {
 
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
-// Ce que l'entreprise vend de bois, rond ou scié. Une coupe sur pied est une vente de forestier.
-const VENTES_DE_BOIS: Poste[] = ['vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_abattu', 'vente_de_bois_d_industrie'];
+// Ce que l'entreprise vend de bois : sur pied, rond ou scié.
+const VENTES_DE_BOIS: Poste[] = ['vente_de_bois', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_abattu', 'vente_de_bois_d_industrie'];
 
 export function lireCommandeDeCertificat(recu: unknown): CommandeDeCertificat | null {
   const { type } = (recu ?? {}) as { type?: unknown };
@@ -48,12 +49,16 @@ export const entrepriseCertifiee = (lire: LireModule): boolean => lire<EtatDuCer
 
 export function creerReglesDuCertificat(p: Parametres) {
   const bareme = lireValeur(p, 'bareme_contribution_chaine_controle') as TrancheDeCotisation[];
-  const audit = depuisEuros(lireNombre(p, 'cout_certification_structure_an'));
+  const audit = depuisEuros(lireNombre(p, 'cout_audit_chaine_controle'));
 
-  const chiffreDAffairesBois = (lire: LireModule): Centimes =>
-    lire<EtatDeLEconomie>('economie').mouvements.parMois.reduce((s, { poste, montant }) => (VENTES_DE_BOIS.includes(poste) ? s + montant : s), 0);
+  function chiffreDAffairesBois(lire: LireModule): Centimes {
+    const { parMois } = lire<EtatDeLEconomie>('economie').mouvements;
+    const dernierMois = parMois.reduce((dernier, { mois }) => Math.max(dernier, rangDuMois(mois)), 0);
+    return chiffreDAffairesCompte(parMois.filter(({ poste }) => VENTES_DE_BOIS.includes(poste)).map(({ mois, poste, montant }) =>
+      ({ montant, coupeSurPied: poste === 'vente_de_bois', ilYAMois: dernierMois - rangDuMois(mois) })));
+  }
   const cotisation = (lire: LireModule): Centimes => cotisationChaineDeControle(chiffreDAffairesBois(lire) / CENTIMES_PAR_EURO, bareme);
-  const coutDeLAnnee = (lire: LireModule): Centimes => cotisation(lire) + audit;
+  const coutDeLAnnee = (lire: LireModule): Centimes => coutAnnuelDeLaChaineDeControle(cotisation(lire), audit);
 
   return {
     coutDeLAnnee,

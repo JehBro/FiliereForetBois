@@ -31,6 +31,21 @@ describe('Arrêt pour le montage de la nouvelle ligne [D-0364 P3, P4]', () => {
     expect(Transformation.etatPendantLeChangementDeLigne(false, 100, 150, 6, 300)).toBe('nouvelle_ligne');
   });
 
+  it('ligne plus petite ou pas plus puissante : pas de dossier ICPE [D-0368 P5]', () => {
+    expect(Transformation.dossierICPEPourLeChangement(500, 400)).toBe(false);
+    expect(Transformation.dossierICPEPourLeChangement(500, 500)).toBe(false);
+    expect(Transformation.dossierICPEPourLeChangement(500, 700)).toBe(true);
+  });
+
+  it('le dossier porte sur la ligne et les séchoirs réunis [D-0368 P5]', () => {
+    expect(Transformation.puissancePourLeDossier(500, [80, 80])).toBe(660);
+  });
+
+  it('la grande ligne du joueur ne scie que des résineux [D-0368 P2]', () => {
+    expect(Transformation.grandeLigneScie(true)).toBe(true);
+    expect(Transformation.grandeLigneScie(false)).toBe(false);
+  });
+
   it('pendant l’arrêt : pas de sciage, mais les salaires sont payés et le stock est livré', () => {
     expect(Transformation.activitesPendantLArret()).toEqual({ scie: false, paieSesSalaires: true, livreSonStock: true });
   });

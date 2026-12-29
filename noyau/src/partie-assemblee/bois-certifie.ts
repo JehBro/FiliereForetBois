@@ -4,7 +4,7 @@
 // Le jeu ne fixe aucune prime : ces scieries offrent ce que valent les sciages certifiés, dont le prix suit
 // l'offre et la demande (marche-des-sciages.ts).
 
-import { mentionTransmise, scierieBotCertifieeChaineDeControle } from '../marche/certification';
+import { botCertifie, mentionDuBoisAchete, mentionTransmise, scierieBotCertifieeChaineDeControle } from '../marche/certification';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerCertifications } from './certifications-des-forets';
@@ -27,12 +27,12 @@ export function creerBoisCertifie(monde: () => Monde, p: Parametres) {
   const exigeDuCertifie = (scierie: Scierie, { lire, graine }: Lecture): boolean =>
     exploitantDe(lire, monde(), scierie) === scierie.id && tirageDUnActeur(`bois_certifie:${scierie.id}`, graine) < partExigeante;
 
-  // Celui qui revend du bois sans certificat à lui en fait perdre la mention (R07-16). Aucune règle ne
-  // dit quels négociants bots se certifient : aucun ne l'est.
+  // Celui qui revend du bois sans certificat à lui en fait perdre la mention (R07-16).
   function gardeLaMention(vendeur: string, contexte: Lecture): boolean {
     if (vendeur === monde().joueur) return entrepriseCertifiee(contexte.lire);
     const revendeuse = monde().scieries.find((s) => s.id === vendeur);
-    return revendeuse !== undefined && scierieBotCertifieeChaineDeControle(exigeDuCertifie(revendeuse, contexte));
+    if (revendeuse === undefined) return botCertifie(monde().negociants.includes(vendeur) ? 'negociant' : 'exploitant');
+    return scierieBotCertifieeChaineDeControle(exigeDuCertifie(revendeuse, contexte));
   }
 
   // Le propriétaire vend le bois de sa forêt avec sa mention.
@@ -53,7 +53,7 @@ export function creerBoisCertifie(monde: () => Monde, p: Parametres) {
     // pas de mention, n'est pas contrôlé chez une scierie bot certifiée.
     sciagesCertifies(scierie: Scierie, bois: BoisAVendre | null, contexte: Lecture): boolean {
       if (exploitantDe(contexte.lire, monde(), scierie) !== monde().joueur) return scierieBotCertifieeChaineDeControle(exigeDuCertifie(scierie, contexte));
-      return bois !== null && entrepriseCertifiee(contexte.lire) && porteLaMention(bois, contexte);
+      return entrepriseCertifiee(contexte.lire) && mentionDuBoisAchete(bois !== null && porteLaMention(bois, contexte), bois === null);
     },
   };
 }

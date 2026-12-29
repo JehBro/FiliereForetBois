@@ -548,6 +548,12 @@ export interface ModuleTransformation {
   etatPendantLeChangementDeLigne(memeTaille: boolean, jourDuDossier: Jour, delaiICPEJours: number, arretSemaines: number, jour: Jour): 'ancienne_ligne' | 'arret' | 'nouvelle_ligne';
   /** D-0364 P3 : pendant l'arrêt, la scierie ne scie pas, mais paie ses salaires et livre son stock. */
   activitesPendantLArret(): { scie: boolean; paieSesSalaires: boolean; livreSonStock: boolean };
+  /** D-0368 P5 : une ligne plus petite, ou pas plus puissante, ne demande pas de dossier ICPE : l'arrêt commence le lendemain. */
+  dossierICPEPourLeChangement(puissanceAncienneKw: number, puissanceNouvelleKw: number): boolean;
+  /** D-0368 P5 : le dossier porte sur la puissance de la ligne et des séchoirs réunis. */
+  puissancePourLeDossier(puissanceLigneKw: number, puissancesSechoirsKw: number[]): number;
+  /** D-0368 P2 : la grande ligne du joueur ne scie que des résineux (D-0243 P1). */
+  grandeLigneScie(essenceResineuse: boolean): boolean;
   /** D-0364 P3 : les salariés en plus n'arrivent qu'à la mise en service de la nouvelle ligne. */
   salariesPayes(effectifAncien: number, effectifNouveau: number, etat: 'ancienne_ligne' | 'arret' | 'nouvelle_ligne'): number;
   /**

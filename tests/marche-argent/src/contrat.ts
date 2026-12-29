@@ -618,6 +618,8 @@ export interface ModuleForets {
   proprietaireBotDeMemeTaille(surfaceDuJoueurHa: number, proprietairesPrives: { surfaceHa: number }[]): number;
   /** D-0366 P2 : mandat exclusif : pendant le contrat, le joueur ne vend pas lui-même une coupe d'une forêt confiée. */
   joueurPeutVendreLuiMeme(foretConfiee: boolean): boolean;
+  /** D-0368 P6 : le mandat exclusif interdit aussi la livraison à sa propre scierie, et il tient pendant le préavis. */
+  joueurPeutLivrerSaScierie(foretConfiee: boolean, enPreavis: boolean): boolean;
   /**
    * D-0366 P3, P4 : livraison d'une coupe à sa propre scierie : seulement avec autorisation, et si la scierie sait scier
    * toutes les essences du bois d'œuvre de la coupe. Une seule scierie par coupe.
@@ -815,7 +817,8 @@ export interface ModuleCertification {
   mentionTransmise(lotCertifie: boolean, acheteurCertifieChaineDeControle: boolean): boolean;
   /**
    * D-0365 P1 : cotisation de chaîne de contrôle, en centimes = base + (CA − début de tranche) × part variable par M€,
-   * sur le chiffre d'affaires bois de l'année passée, selon `bareme_contribution_chaine_controle`. L'audit est payé à part.
+   * sur le chiffre d'affaires bois de l'année passée, selon `bareme_contribution_chaine_controle`. L'audit est payé à part
+   * (`cout_audit_chaine_controle`, 1 500 €, D-0368 P1).
    */
   cotisationChaineDeControle(
     chiffreDAffairesBoisAnneePasseeEuros: number,
@@ -823,6 +826,16 @@ export interface ModuleCertification {
   ): Centimes;
   /** D-0365 P2 : une scierie bot qui n'achète que du certifié est certifiée en chaîne de contrôle. */
   scierieBotCertifieeChaineDeControle(nAchetteQueDuCertifie: boolean): boolean;
+  /** D-0368 P1 : coût annuel de la chaîne de contrôle = cotisation du barème + audit annuel (`cout_audit_chaine_controle`). */
+  coutAnnuelDeLaChaineDeControle(cotisation: Centimes, coutAudit: Centimes): Centimes;
+  /** D-0368 P3 : chiffre d'affaires compté = ventes des douze derniers mois, sans les ventes de coupes sur pied. */
+  chiffreDAffairesCompte(ventes: { montant: Centimes; coupeSurPied: boolean; ilYAMois: number }[]): Centimes;
+  /** D-0368 P3 : le bois acheté hors du bassin ne porte pas la mention. */
+  mentionDuBoisAchete(lotCertifie: boolean, achateHorsDuBassin: boolean): boolean;
+  /** D-0368 P3 : un sciage certifié peut servir une commande ordinaire ; un sciage ordinaire ne sert pas une commande certifiée. */
+  peutServirLaCommande(sciageCertifie: boolean, commandeCertifiee: boolean): boolean;
+  /** D-0368 P4 : pour janvier, aucun exploitant ni négociant bot n'est certifié. */
+  botCertifie(metier: 'exploitant' | 'negociant'): boolean;
   /** D-0365 P3 : peuvent se certifier en chaîne de contrôle, au même barème : scierie, exploitant, négociant, joueur compris. */
   peutSeCertifierEnChaineDeControle(metier: 'scierie' | 'exploitant' | 'negociant' | 'proprietaire' | 'transporteur'): boolean;
   /** D-0365 P4 : la part certifiée de la demande est servie par toutes les scieries certifiées, celles du joueur comprises. */

@@ -20,7 +20,7 @@ const p = parametresComplets(PARAMETRES_DU_JEU);
 const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 25_000);
 const partie = assemblerLaPartie(() => bassin, p);
 const RICHE = 10_000_000_000;
-const AUDIT = 500_000;
+const AUDIT = 150_000;
 const economie = (etat: EtatPartie) => etat.modules.economie as EtatDeLEconomie;
 const noms = (etat: EtatPartie) => (etat.modules.forets as EtatDesForets).nouvelles.map((n) => n.nom);
 const certificat = (etat: EtatPartie) => (etat.modules.chaine_de_controle as EtatDuCertificat).certificat;
