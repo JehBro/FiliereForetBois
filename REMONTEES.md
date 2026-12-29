@@ -60,6 +60,7 @@ Le joueur qui possède une forêt et une scierie peut maintenant livrer une coup
 3. La coupe entière va à une seule scierie, et seulement si cette scierie sait scier toutes ses essences.
 4. Une livraison qui attend une autorisation ne peut pas partir sans elle, alors qu'une vente le peut.
 5. Rattacher une forêt à une scierie ne fait que proposer cette scierie d'abord. Les équipes, les camions et le dépôt du joueur servent déjà son propre bois en premier : il n'y avait rien à rattacher de plus.
+6. Hors de cette story, une lecture de négociation : un vendeur bot tient sa contre-proposition pendant `delai_relance_jours`, même si le marché monte. Avant, il pouvait refuser le lendemain le prix qu'il venait de proposer.
 
 Ce qui est bloqué : rien.
 
