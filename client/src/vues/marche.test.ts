@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boisDeLaCoupe, canalDe, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat, lignesDesSeances, nomDeLaCoupe, phraseDuResultat, reponseDuVendeur, type Coupe, type FiltreDeCoupes, type Marche,
+  boisDeLaCoupe, canalDe, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat, lignesDesSeances, lignesDuCertificat, nomDeLaCoupe, phraseDuResultat, reponseDuVendeur, type Coupe, type FiltreDeCoupes, type Marche,
 } from './marche';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
 
@@ -12,7 +12,8 @@ const COUPE: Coupe = {
 const enSeance = { ...COUPE, lot: 2, prixDemandeCentimes: null, seanceLe: jour(3, 5), essencePrincipale: 'hetre', volumeM3: 80 };
 const TOUTES: FiltreDeCoupes = { canal: null, essence: null, pourMaScierie: false, mesOffres: false };
 const marche = (change: Partial<Marche>): Marche => ({
-  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, contrats: [], contratsPossibles: [], reglesDesContrats: { dureesAnnees: [1, 2, 3], penaliteEnPart: 0.1, revisionEnMois: 6 }, derniereSeance: null, lotsEnAttente: [], contratEnAttente: false, ...change,
+  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, contrats: [], contratsPossibles: [], reglesDesContrats: { dureesAnnees: [1, 2, 3], penaliteEnPart: 0.1, revisionEnMois: 6 }, derniereSeance: null, lotsEnAttente: [], contratEnAttente: false,
+  certificat: { jusquAu: null, arrete: false, chiffreDAffairesBoisCentimes: 0, cotisationCentimes: 10_000, auditCentimes: 50_000, enAttente: false }, ...change,
 });
 const brut = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 
@@ -91,5 +92,15 @@ describe('les séances (D-0144)', () => {
     expect(ligneDuResultat(lot).map(brut)).toEqual(['Chêne rouvre', 'Perdue à 4 000 €', '50 m³', '3', '5 000 €', '100 €']);
     expect(ligneDuResultat({ ...lot, prixCentimes: null, offres: 0 })[4]).toBe('Invendue');
     expect(phraseDuResultat({ jour: jour(1), lots: [lot, { ...lot, prixCentimes: null, offres: 0 }] })).toBe('1 coupe vendue sur 2, 1,5 offre par coupe en moyenne.');
+  });
+});
+
+describe('la certification de l\'entreprise (U-0137, D-0365)', () => {
+  it('dit ce qu\'il faut payer, puis jusqu\'à quand le bois acheté garde son label', () => {
+    const { certificat } = marche({});
+    expect(lignesDuCertificat(certificat).at(-1)![0]).toBe('À payer pour un an');
+    expect(lignesDuCertificat(certificat).at(-1)![1]).toContain('600');
+    expect(lignesDuCertificat({ ...certificat, jusquAu: jour(4) })[0][0]).toContain('prochain paiement');
+    expect(lignesDuCertificat({ ...certificat, jusquAu: jour(4), arrete: true })[0][0]).toBe('Certifiée jusqu’au');
   });
 });

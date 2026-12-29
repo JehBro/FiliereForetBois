@@ -105,7 +105,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
           continue;
         }
         const prixMoyen = appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(qualiteDuComposant(composant, monde())));
-        const prixM3 = rachatParLaGrandeLigneExterieure({ invendu: true }, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
+        const prixM3 = rachatParLaGrandeLigneExterieure({ invendu: true, sciable: true }, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
         total += versM3(volume) * Math.max(0, prixM3 ?? 0);
       }
       return composants.some((c) => c.usage === 'sciage') ? Math.round(total) : null;

@@ -8,8 +8,8 @@ import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import {
-  alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
-  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, phrasesDeLaLigneNeuve, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
+  alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDeLaLigneNeuve, intituleDuCredit, ligneDeLaCommande, lignesDeLaLigneNeuve, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
+  phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuChantier, phrasesDeLInstallation, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
   CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
@@ -169,22 +169,30 @@ function schema(scierie: MaScierie): HTMLElement {
 
 function ligneDeSciage(scierie: MaScierie, remplacer: AccesAuxScieries['remplacerLaLigne']): HTMLElement[] {
   return [
+    ...(scierie.chantier === null ? [] : [element('p', { class: 'message' }, phraseDuChantier(scierie.chantier))]),
     lignes(reglagesDeLaLigne(scierie)),
     element('h2', {}, 'Ce qu’un mètre cube de bois donne en sciages'),
     lignes(rendementsEnClair(scierie)),
     aide('Le reste part en connexes : plaquettes, sciures et écorces, vendus aux industriels.'),
-    ...(scierie.saisieVendueLe === null ? [ligneNeuve(scierie, remplacer)] : []),
+    ...(scierie.saisieVendueLe !== null || scierie.chantier !== null ? [] : [ligneNeuve(scierie, remplacer)]),
   ];
 }
 
 function ligneNeuve(scierie: MaScierie, remplacer: AccesAuxScieries['remplacerLaLigne']): HTMLElement {
-  const { pretMaximumCentimes, dureeDuPretAnnees: [min, max] } = scierie.ligneNeuve;
-  const pret = champDeMontant('Prêt de la banque', pretMaximumCentimes === 0 ? null : pretMaximumCentimes);
+  const { lignesNeuves, dureeDuPretAnnees: [min, max] } = scierie;
+  const taille = element('select', {}, ...lignesNeuves.map((l) => element('option', { value: l.ligne }, intituleDeLaLigneNeuve(scierie, l))));
+  const choisie = () => lignesNeuves.find((l) => l.ligne === taille.value)!;
+  const detail = element('div', { 'aria-live': 'polite' });
+  const reglagesDuPret = element('div', { class: 'consigne-reglages' });
+  let pret = champDeMontant('Prêt de la banque', null);
   const duree = choixDeLaDuree(min, max);
   duree.value = String(max);
+  taille.addEventListener('change', montrer);
+  montrer();
   const cadre = bloc<RemplacementDeLigne>('Installer une ligne neuve', [
-    ...phrasesDeLaLigneNeuve(scierie).map((phrase) => element('p', {}, phrase)),
-    ...(pretMaximumCentimes === 0 ? [] : [element('div', { class: 'consigne-reglages' }, pret.bloc, element('label', { class: 'consigne-champ' }, element('span', {}, 'Durée du prêt'), element('span', { class: 'consigne-saisie' }, duree)))]),
+    element('label', { class: 'consigne-champ' }, element('span', {}, 'Taille'), element('span', { class: 'consigne-saisie' }, taille)),
+    detail,
+    reglagesDuPret,
   ], 'Acheter cette ligne', async (commande) => {
     const refus = await remplacer(commande);
     if (refus === null) cadre.replaceChildren(aide(EN_ATTENTE));
@@ -193,9 +201,16 @@ function ligneNeuve(scierie: MaScierie, remplacer: AccesAuxScieries['remplacerLa
     const sansPret = pret.saisie.value.trim() === '';
     const montant = sansPret ? null : lireMontant(pret.saisie.value);
     if (!sansPret && montant === null) return null;
-    return { type: 'remplacer_la_ligne', scierie: scierie.rang, pret: montant === null ? null : { montant, dureeAnnees: Number(duree.value) } };
+    return { type: 'remplacer_la_ligne', scierie: scierie.rang, ligne: choisie().ligne, pret: montant === null ? null : { montant, dureeAnnees: Number(duree.value) } };
   });
   return cadre;
+
+  function montrer(): void {
+    const neuve = choisie();
+    detail.replaceChildren(lignes(lignesDeLaLigneNeuve(scierie, neuve)), ...phrasesDeLInstallation(neuve).map((phrase) => element('p', {}, phrase)));
+    pret = champDeMontant('Prêt de la banque', neuve.pretMaximumCentimes === 0 ? null : neuve.pretMaximumCentimes);
+    reglagesDuPret.replaceChildren(...(neuve.pretMaximumCentimes === 0 ? [] : [pret.bloc, element('label', { class: 'consigne-champ' }, element('span', {}, 'Durée du prêt'), element('span', { class: 'consigne-saisie' }, duree))]));
+  }
 }
 
 function parc(scierie: MaScierie, transferer: AccesAuxScieries['transferer']): HTMLElement[] {
@@ -270,7 +285,7 @@ function production(scierie: MaScierie): HTMLElement[] {
   const dernier = dernierMoisDeSciage(scierie);
   if (dernier === null) return [element('p', {}, 'Votre scierie n’a encore rien scié pour vous. Le premier bois arrive après l’achat d’une coupe, le chantier et le transport.')];
   return [
-    table(['Mois', 'Bois scié', 'Sciages', 'Coût par m³', 'Vente par m³', 'Marge par m³'], scierie.mois.map(moisDeProduction), 1),
+    table(['Mois', 'Bois scié', 'Sciages', 'Dont certifiés', 'Coût par m³', 'Vente par m³', 'Marge par m³'], scierie.mois.map(moisDeProduction), 1),
     element('h2', {}, `${moisDeProduction(dernier)[0]} : le détail par m³ de sciages`),
     lignes(detailDuCout(dernier)),
     aide('Un mois où la scierie tourne peu coûte plus cher au mètre cube : l’entretien se paie de toute façon. Les échéances de votre prêt n’entrent pas dans ce calcul.'),
@@ -285,6 +300,7 @@ function achats(scierie: MaScierie, consignes: () => void): HTMLElement[] {
     element('p', {}, phraseDuBoisDuDehors(scierie)),
     aide(CE_QUE_LA_SCIERIE_GARDE),
     element('p', {}, phraseDuBoisAPayer(scierie)),
+    aide('Le bois certifié que vous achetez garde son label si votre entreprise est certifiée : écran Marché, onglet Certification.'),
     bouton('Régler les achats dans mes consignes', consignes),
   ];
 }

@@ -132,13 +132,30 @@ const GOULOTS: Record<Goulot, string> = {
 
 export const phraseDuGoulot = ({ flux: { goulot } }: MaScierie) => GOULOTS[goulot];
 
-// U-0070.
-export function phrasesDeLaLigneNeuve({ ligne, reglages, ligneNeuve: { prixCentimes, capaciteM3ParJour, entretienMensuelCentimes } }: Pick<MaScierie, 'ligne' | 'reglages' | 'ligneNeuve'>): string[] {
+// U-0070, D-0364 : ce que le joueur gagne et paie en changeant de ligne.
+export function lignesDeLaLigneNeuve({ reglages: r }: MaScierie, neuve: LigneAuCatalogue): Ligne[] {
+  const contre = (demain: string, aujourdHui: string) => (demain === aujourdHui ? demain : `${demain}, contre ${aujourdHui} aujourd’hui`);
   return [
-    `Une ligne neuve de la même taille (${nomDeLaLigne(ligne).toLowerCase()}) coûte ${montantExact(prixCentimes)}. Elle scie jusqu’à ${volume(capaciteM3ParJour)} de bois par jour, contre ${volume(reglages.capaciteM3ParJour)} aujourd’hui, et demande ${montantExact(entretienMensuelCentimes)} d’entretien par mois, contre ${montantExact(reglages.entretienMensuelCentimes)}.`,
-    'Le diamètre des bois et les salaires ne changent pas. Elle tourne dès le lendemain, et l’ancienne ne se revend pas.',
+    ['Prix', montantExact(neuve.prixCentimes)],
+    ['Sciage au plus', contre(`${volume(neuve.capaciteM3ParJour)} de bois par jour`, volume(r.capaciteM3ParJour))],
+    ['Diamètre des bois', contre(`${neuve.seuilDiametreCm} cm au plus`, `${r.seuilDiametreCm} cm au plus`)],
+    ['Salaires', contre(`${montantExact(neuve.salairesMensuelsCentimes)} par mois`, `${montantExact(r.salairesMensuelsCentimes)} par mois`)],
+    ['Entretien', contre(`${montantExact(neuve.entretienMensuelCentimes)} par mois`, `${montantExact(r.entretienMensuelCentimes)} par mois`)],
   ];
 }
+
+export const intituleDeLaLigneNeuve = ({ ligne }: MaScierie, neuve: LigneAuCatalogue): string => `${nomDeLaLigne(neuve.ligne)}${neuve.ligne === ligne ? ', la même taille' : ''}`;
+
+export function phrasesDeLInstallation({ ligne, installation }: LigneAuCatalogue): string[] {
+  const resineux = ligne === 'grande_canter' ? ['Une grande ligne ne scie que des résineux.'] : [];
+  if (installation === null) return [...resineux, 'Elle tourne dès le lendemain. L’ancienne ne se revend pas.'];
+  const { delaiDuDossierMois: [min, max], arretSemaines } = installation;
+  const dossier = max === 0 ? [] : [`Elle est plus puissante : le dossier auprès de la préfecture prend ${min === max ? min : `${min} à ${max}`} mois. L’ancienne ligne tourne pendant ce temps.`];
+  return [...resineux, ...dossier, `La scierie s’arrête ensuite ${arretSemaines} semaines pour le montage : elle ne scie plus, mais paie ses salaires et livre son stock. L’ancienne ligne ne se revend pas.`];
+}
+
+export const phraseDuChantier = ({ ligne, finDuDelaiLe, enServiceLe }: NonNullable<MaScierie['chantier']>): string =>
+  `Nouvelle ligne payée : ${nomDeLaLigne(ligne).toLowerCase()}. L’ancienne tourne jusqu’au ${dateEnClair(finDuDelaiLe)}, puis la scierie s’arrête pour le montage. En service le ${dateEnClair(enServiceLe)}.`;
 
 export function reglagesDeLaLigne({ ligne, ageDeLaLigneAnnees, reglages: r, prixDAchatCentimes, valeurComptableCentimes, acheteeLe }: MaScierie): Ligne[] {
   return [
@@ -188,14 +205,15 @@ export function alerteDuParc({ parc }: MaScierie): string | null {
 
 export const remplissageDuParc = ({ flux, parc }: MaScierie) => Math.min(1, flux.auParcM3 / parc.capaciteM3);
 
+export type LigneAuCatalogue = MaScierie['lignesNeuves'][number];
 export type Commande = MaScierie['carnet']['acceptees'][number];
 
 const CENT = 100;
 
-const nomDuProduit = (essence: string, famille: Commande['famille']) => `${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}`;
+const nomDuProduit = ({ essence, famille, certifie }: Pick<Commande, 'essence' | 'famille' | 'certifie'>) => `${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}${certifie ? ', certifié' : ''}`;
 
-export const ligneDeLaCommande = ({ essence, famille, volumeM3, prixM3Centimes, echeanceLe }: Commande): string[] =>
-  [nomDuProduit(essence, famille), volume(volumeM3), montantExact(prixM3Centimes), dateEnClair(echeanceLe)];
+export const ligneDeLaCommande = (commande: Commande): string[] =>
+  [nomDuProduit(commande), volume(commande.volumeM3), montantExact(commande.prixM3Centimes), dateEnClair(commande.echeanceLe)];
 
 // D-0271 : le joueur voit venir un retard.
 export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande): string =>
@@ -217,7 +235,7 @@ export const phraseDesSechoirs = ({ carnet: { sechoirs: { cellules, capaciteM3, 
   ? 'Pas de séchoir : les sciages que les clients veulent secs partent verts, moins cher, chez un sécheur.'
   : `Séchoir (${nombreDeCellules(cellules)}) : ${volume(occupeM3)} de sciages y sèchent, pour ${volume(capaciteM3)} de place. Ce qui n’y tient pas part vert, moins cher, chez un sécheur.`);
 
-export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map(({ essence, famille, volumeM3 }) => [nomDuProduit(essence, famille), volume(volumeM3)]);
+export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map((tas) => [nomDuProduit(tas), volume(tas.volumeM3)]);
 
 export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, memoireDesRetardsMois } }: MaScierie): string {
   const regle = `Une commande qui n’est pas prête à temps coûte ${penaliteEnPart * CENT} % de la valeur de ce qui manque, et les clients vous en proposent moins pendant ${memoireDesRetardsMois} mois.`;
@@ -226,8 +244,8 @@ export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, 
 
 export type BilanDuMois = MaScierie['mois'][number];
 
-export function moisDeProduction({ mois, scieM3, sciagesM3, coutM3Centimes: cout, prixDeVenteM3Centimes: prix }: BilanDuMois): string[] {
-  const debut = [`${nomDuMois(mois)}, année ${mois.annee}`, volume(scieM3), volume(sciagesM3)];
+export function moisDeProduction({ mois, scieM3, sciagesM3, certifiesM3, coutM3Centimes: cout, prixDeVenteM3Centimes: prix }: BilanDuMois): string[] {
+  const debut = [`${nomDuMois(mois)}, année ${mois.annee}`, volume(scieM3), volume(sciagesM3), volume(certifiesM3)];
   if (cout === null || prix === null) return [...debut, '', '', ''];
   return [...debut, montantExact(cout.total), montantExact(prix), ecart(prix - cout.total)];
 }

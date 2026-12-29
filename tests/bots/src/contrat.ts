@@ -1119,7 +1119,8 @@ export interface ModuleBancB6 {
   alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRapporteeM3: number, repere: [number, number]): boolean;
   /** D-0321 P6 : repère affiché, non jugé : part du bois scié dans le bassin venue de l'extérieur. */
   partDuBoisVenuDeLExterieur(volumeScieVenuDehorsM3: number, volumeScieTotalM3: number): number;
-  /** D-0359 P4, D-0360 P4 : repère affiché, non jugé : part du bois d'industrie et d'énergie dans la récolte du bassin, à côté du repère Agreste 2022 « industrie plus énergie » de la région. */
+  /** D-0359 P4, D-0360 P4 : repère affiché, non jugé : part du bois d'industrie et d'énergie dans la récolte du bassin, à côté du repère Agreste 2022 « industrie plus énergie » de la région.
+   * Le repère ne compte que la récolte commercialisée, sans le bois de feu autoconsommé (D-0363 P4, S-0420) : le banc le dit à côté. */
   partDuBoisDIndustrieEtDEnergieDansLaRecolte(volumeIndustrieEtEnergieM3: number, recolteTotaleM3: number, region: string, reperes2022: Record<string, number>): { part: number; repere: number };
 }
 

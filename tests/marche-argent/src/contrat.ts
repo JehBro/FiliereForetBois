@@ -215,7 +215,8 @@ export interface ModuleMarche {
   prixDeVenteDesSciagesALExterieur(prixDeDepartDeLaFamille: Centimes, ecartExport: number): Centimes;
   /**
    * D-0321 P4 élargie par D-0360 P2 : la grande ligne bot extérieure rachète, en dernier recours, tous les lots restés sans offre à la fin
-   * d'une vente, de toutes essences, feuillus et lots mixtes compris, au prix extérieur moins le transport (D-0322 P3). null pour un lot encore en vente.
+   * d'une vente, de toutes essences, feuillus et lots mixtes compris, au prix extérieur moins le transport (D-0322 P3). null pour un lot encore en vente,
+   * et pour un lot sans bois d'œuvre (`sciable` faux, D-0363 P3).
    */
   rachatParLaGrandeLigneExterieure(lot: { resineux: boolean; sciable: boolean; invendu: boolean }, prixExterieur: Centimes, transportExterieur: Centimes): Centimes | null;
   /** D-0360 P2 : le propriétaire peut refuser une offre de rachat sous sa limite ; il l'accepte à sa limite ou au-dessus (précision). */
@@ -603,6 +604,27 @@ export interface ModuleForets {
     a: { surfaceHa: number; volumeM3Ha: number; essences: Record<string, number> },
     b: { surfaceHa: number; volumeM3Ha: number; essences: Record<string, number> },
   ): { volumeM3Ha: number; essences: Record<string, number> };
+  /** D-0366 P1 : volume cumulé d'un contrat de gestion : la pousse de 5 ans, puis, à chaque renouvellement d'un an, un cinquième de plus. */
+  volumeCumuleDuContratDeGestion(accroissementAnnuelM3: number, dureeContratAns: number, anneesEcoulees: number): number;
+  /** D-0366 P1 (précision) : volume encore permis = volume cumulé − volume déjà coupé depuis le début du contrat. */
+  volumeEncorePermis(volumeCumuleM3: number, dejaCoupeM3: number): number;
+  /** D-0366 P1 : le contrat couvre toutes les forêts du joueur, y compris celles achetées ensuite. */
+  foretCouverteParLeContrat(acheteeApresLaSignature: boolean): boolean;
+  /** D-0366 P1 : le gestionnaire vend une coupe entière ou rien. */
+  venteAdmiseParLeGestionnaire(partDeLaCoupeVendue: number): boolean;
+  /** D-0366 P1 : une coupe en vente au moment où le joueur reprend sa gestion ne rapporte plus rien au gestionnaire. */
+  partDuGestionnaire(recette: Centimes, tauxRemunerationGestion: number, venteMiseAvantLaReprise: boolean, repriseAvantLaVente: boolean): Centimes;
+  /** D-0366 P1 : le propriétaire bot de même taille est le propriétaire privé dont la surface est la plus proche ; rend son indice. */
+  proprietaireBotDeMemeTaille(surfaceDuJoueurHa: number, proprietairesPrives: { surfaceHa: number }[]): number;
+  /** D-0366 P2 : mandat exclusif : pendant le contrat, le joueur ne vend pas lui-même une coupe d'une forêt confiée. */
+  joueurPeutVendreLuiMeme(foretConfiee: boolean): boolean;
+  /**
+   * D-0366 P3, P4 : livraison d'une coupe à sa propre scierie : seulement avec autorisation, et si la scierie sait scier
+   * toutes les essences du bois d'œuvre de la coupe. Une seule scierie par coupe.
+   */
+  livraisonASaScierieAdmise(essencesDuBoisDOeuvre: string[], essencesSciees: string[], autorisation: boolean): boolean;
+  /** D-0366 P4 : le bois d'industrie et d'énergie de la coupe livrée se vend à part, au bord de la route. */
+  partageDeLaCoupeLivree(coupe: { boisDOeuvreM3: number; industrieEtEnergieM3: number }): { versLaScierieM3: number; auBordDeLaRouteM3: number };
   /** D-0353 P5 : réunir deux peuplements : même type seulement (refus sinon) ; âge = moyenne pondérée par la surface. */
   reunirDeuxPeuplements(a: { type: string; ageAns: number; surfaceHa: number }, b: { type: string; ageAns: number; surfaceHa: number }): { type: string; ageAns: number; surfaceHa: number };
 }
@@ -791,6 +813,20 @@ export interface ModuleCartes {
 export interface ModuleCertification {
   /** La mention « certifié » ne passe à l'acheteur que s'il est certifié en chaîne de contrôle. */
   mentionTransmise(lotCertifie: boolean, acheteurCertifieChaineDeControle: boolean): boolean;
+  /**
+   * D-0365 P1 : cotisation de chaîne de contrôle, en centimes = base + (CA − début de tranche) × part variable par M€,
+   * sur le chiffre d'affaires bois de l'année passée, selon `bareme_contribution_chaine_controle`. L'audit est payé à part.
+   */
+  cotisationChaineDeControle(
+    chiffreDAffairesBoisAnneePasseeEuros: number,
+    bareme: { ca_min_meur: number; ca_max_meur: number | null; base_eur: number; variable_eur_par_meur: number }[],
+  ): Centimes;
+  /** D-0365 P2 : une scierie bot qui n'achète que du certifié est certifiée en chaîne de contrôle. */
+  scierieBotCertifieeChaineDeControle(nAchetteQueDuCertifie: boolean): boolean;
+  /** D-0365 P3 : peuvent se certifier en chaîne de contrôle, au même barème : scierie, exploitant, négociant, joueur compris. */
+  peutSeCertifierEnChaineDeControle(metier: 'scierie' | 'exploitant' | 'negociant' | 'proprietaire' | 'transporteur'): boolean;
+  /** D-0365 P4 : la part certifiée de la demande est servie par toutes les scieries certifiées, celles du joueur comprises. */
+  sertLaDemandeCertifiee(scierieCertifiee: boolean, scierieDuJoueur: boolean): boolean;
   /** D-0353 P2 : surface maximale d'une coupe rase en forêt certifiée : 5 ha en général, 2 ha en montagne, 10 ha pour taillis, peupleraies, plantations résineuses. */
   surfaceMaxCoupeRaseCertifiee(cas: 'general' | 'montagne' | 'taillis_peupleraie_plantation_resineuse', table: Record<string, number>): number;
   /** D-0353 P2 : une coupe sanitaire ne compte pas dans la limite de coupe rase. */

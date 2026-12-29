@@ -535,6 +535,22 @@ export interface ModuleTransformation {
   /** D-0243 P7 : délai de mise en service en mois : 0 sans dossier ou en déclaration ; enregistrement 5 mois, ou 7 si le tirage tombe sous `chance_coderst`. */
   delaiICPEMois(regime: 'aucun' | 'declaration' | 'enregistrement', tirage: number, chanceCoderst: number): number;
   /**
+   * D-0364 P1, P2 : prix d'un changement de ligne. Même taille : le prix de la ligne, comme pour un bot.
+   * Autre taille : la nouvelle ligne plus la différence de prix neuf du bâtiment, du parc et du terrain. L'ancienne ligne ne se revend pas.
+   * Vers une ligne plus petite, une différence négative compte pour zéro (précision).
+   */
+  prixDuChangementDeLigne(prixNouvelleLigne: Centimes, memeTaille: boolean, differencesDePrixNeuf: { batiment: Centimes; parc: Centimes; terrain: Centimes }): Centimes;
+  /**
+   * D-0364 P1, P3, P4 : état de la scierie pendant un changement de ligne (grande ligne du joueur comprise).
+   * Même taille : nouvelle ligne en service le jour même. Autre taille : l'ancienne ligne tourne pendant le délai ICPE,
+   * puis arrêt de `duree_arret_changement_ligne_semaines` (6 semaines), puis nouvelle ligne. L'arrêt commence le jour qui suit la fin du délai ICPE ; la nouvelle ligne entre en service au bout des 6 semaines (précision).
+   */
+  etatPendantLeChangementDeLigne(memeTaille: boolean, jourDuDossier: Jour, delaiICPEJours: number, arretSemaines: number, jour: Jour): 'ancienne_ligne' | 'arret' | 'nouvelle_ligne';
+  /** D-0364 P3 : pendant l'arrêt, la scierie ne scie pas, mais paie ses salaires et livre son stock. */
+  activitesPendantLArret(): { scie: boolean; paieSesSalaires: boolean; livreSonStock: boolean };
+  /** D-0364 P3 : les salariés en plus n'arrivent qu'à la mise en service de la nouvelle ligne. */
+  salariesPayes(effectifAncien: number, effectifNouveau: number, etat: 'ancienne_ligne' | 'arret' | 'nouvelle_ligne'): number;
+  /**
    * D-0243 P5 : connexes d'un sciage, en m³ : l'écorce part en écorces ; le reste non scié (billons − écorce − scié − perte de parc)
    * se partage selon `repartition_connexes` (plaquettes 0,6, sciures 0,4) ; la perte de parc part en plaquettes.
    */

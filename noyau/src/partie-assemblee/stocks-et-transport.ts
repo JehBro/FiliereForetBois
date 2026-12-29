@@ -18,7 +18,7 @@ import {
 } from './depot-du-joueur';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { estPourLaScierie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
+import { scierieActuelle, estPourLaScierie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerJourneeDeLaFlotte, MODULE_DE_LA_FLOTTE, type Course } from './flotte-du-joueur';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
@@ -45,6 +45,8 @@ export interface LotDeBois extends LotEnStock {
   pour?: number;
   // Diamètre moyen des arbres d'où il vient ; inconnu pour le bois du premier jour et celui du dehors.
   diametreCm?: number;
+  // Il porte la mention « certifié » (U-0137) : sa forêt l'était, et ceux qui l'ont revendu depuis aussi.
+  certifie?: true;
   // Il attend un camion au parc, pour rejoindre celui d'une autre scierie du joueur (D-0341 P2).
   transfertVers?: number;
 }
@@ -75,6 +77,7 @@ export interface Arrivage {
   attaque?: true;
   pour?: number;
   diametreCm?: number;
+  certifie?: true;
 }
 
 export type OrdreDesStocks =
@@ -83,7 +86,7 @@ export type OrdreDesStocks =
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; scierie: number; vers: string }
   // Un joueur exploitant vend son bois au bord de la route (D-0326 P4).
-  | { type: 'vendre'; lot: number; vers: string; pour?: number; coutM3: Centimes }
+  | { type: 'vendre'; lot: number; vers: string; pour?: number; coutM3: Centimes; certifie: boolean }
   // Un négociant envoie son bois hors du bassin (D-0220).
   | { type: 'expedier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'retirer'; lots: number[] }
@@ -113,6 +116,10 @@ export function degradationDuMonde(monde: Monde, p: Parametres): ParametresDegra
   return parametresDeDegradation(p, Object.fromEntries(Object.entries(monde.essences).map(([e, v]) => [e, v.correspondance.degradation])));
 }
 
+function vendu({ certifie: _, ...lot }: LotDeBois, { vers, pour, coutM3, certifie }: OrdreDesStocks & { type: 'vendre' }): LotDeBois {
+  return { ...lot, proprietaire: vers, ...(pour === undefined ? {} : { pour }), coutM3, ...(certifie ? { certifie } : {}) };
+}
+
 export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   let lois: ParametresDegradation | undefined;
   const degradation = () => (lois ??= degradationDuMonde(monde(), p));
@@ -128,6 +135,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       ...(coutM3 === undefined ? {} : { coutM3 }),
       ...(arrivage.pour === undefined ? {} : { pour: arrivage.pour }),
       ...(arrivage.diametreCm === undefined ? {} : { diametreCm: arrivage.diametreCm }),
+      ...(arrivage.certifie ? { certifie: true } : {}),
     };
   }
 
@@ -295,7 +303,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       else {
         place.set(scierie!, place.get(scierie!)! - lot.volume);
         // Le parc qu'il quitte retrouve sa place.
-        const quittee = lot.emplacement.type === 'stock_entree' ? monde().scieries[lot.emplacement.scierie] : undefined;
+        const quittee = lot.emplacement.type === 'stock_entree' ? scierieActuelle(contexte.lire, monde(), lot.emplacement.scierie) : undefined;
         if (quittee !== undefined) place.set(quittee, place.get(quittee)! + lot.volume);
       }
       const aSesFrais = courses !== null && proprietaire === joueur;
@@ -383,7 +391,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.emplacement.type === 'stock_entree' && l.emplacement.scierie === ordre.scierie ? { ...sansTransfert(l), proprietaire: ordre.vers } : l)) };
     }
-    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, proprietaire: ordre.vers, ...(ordre.pour === undefined ? {} : { pour: ordre.pour }), coutM3: ordre.coutM3 } : l)) };
+    if (ordre.type === 'vendre') return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? vendu(l, ordre) : l)) };
     if (ordre.type === 'retirer') return { ...etat, lots: etat.lots.filter((l) => !ordre.lots.includes(l.id)) };
     if (ordre.type === 'vider_les_depots') return viderLesDepots(etat, ordre.depots, ordre.saisis, contexte);
     if (ordre.type === 'voler') {

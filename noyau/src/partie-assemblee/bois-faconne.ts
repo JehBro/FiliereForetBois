@@ -11,6 +11,7 @@ import { delaiAvantPerte } from '../supply/delai-avant-perte';
 import { estLeJourDuPlan } from '../supply/pilotage';
 import { positionDansLAnnee } from '../temps/calendrier';
 import { versM3 } from '../foret/grandeurs';
+import { creerBoisCertifie } from './bois-certifie';
 import type { Monde } from './monde';
 import { EXTERIEUR, payerPlusTard } from './ordres';
 import { degradationDuMonde, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
@@ -26,6 +27,7 @@ export type ChoisirUnePreneuse = (lot: LotDeBois, prix: Centimes) => Preneuse | 
 
 export function creerBoisFaconne(monde: () => Monde, p: Parametres) {
   const { prixDuJour } = creerVentesAuBordDeLaRoute(monde, p);
+  const boisCertifie = creerBoisCertifie(monde, p);
   let lois: ReturnType<typeof degradationDuMonde> | undefined;
 
   let publics: Set<string> | undefined;
@@ -34,7 +36,7 @@ export function creerBoisFaconne(monde: () => Monde, p: Parametres) {
   // Un propriétaire verse ses contributions sur chaque encaissement, comme pour une coupe sur pied
   // (D-0290 P6). Le joueur qui vend le bois d'une coupe achetée n'en doit pas.
   function vendre(lot: LotDeBois, { acheteur, pour }: Preneuse, prix: Centimes, contexte: ContexteDePas): void {
-    contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: acheteur, ...(pour === undefined ? {} : { pour }), coutM3: Math.round(prix / versM3(lot.volume)) });
+    contexte.ordonner('stocks', { type: 'vendre', lot: lot.id, vers: acheteur, ...(pour === undefined ? {} : { pour }), coutM3: Math.round(prix / versM3(lot.volume)), certifie: boisCertifie.porteLaMention(lot, contexte) });
     const delai = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'bois_rond', 'delai_paiement_jours');
     const parLeJoueur = lot.proprietaire === monde().joueur;
     payerPlusTard(contexte, delai, { de: acheteur, vers: lot.proprietaire, montant: prix, motif: { poste: parLeJoueur ? 'vente_de_bois_abattu' : 'achat_de_bois', unite: lot.unite } });

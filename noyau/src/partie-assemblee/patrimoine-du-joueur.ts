@@ -9,6 +9,8 @@ import { versM3, versM3ParHa } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
+import { mentionTransmise } from '../marche/certification';
+import { entrepriseCertifiee } from './chaine-de-controle';
 import { creerCarnetDeCommandes } from './carnet-de-commandes';
 import { creerMarcheDesSciages } from './marche-des-sciages';
 import type { EtatDesEmprunts } from './emprunts';
@@ -21,7 +23,7 @@ import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } 
 import type { EtatDesForets } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerReglesDuDepot, depotsDuJoueur, renforcementsDuJoueur } from './depot-du-joueur';
-import { estSaisie, scieriesDuJoueur } from './exploitants';
+import { scierieActuelle, estSaisie, scieriesDuJoueur } from './exploitants';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
 import { creerValeurDuBoisAuParc } from './valeur-du-bois-au-parc';
 import type { EtatDesScieries } from './sciage';
@@ -80,7 +82,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     const { carnets, sciages } = lire<EtatDesScieries>('scierie');
     const siens = Object.values(carnets);
     if (siens.length === 0) return 0;
-    const regles = creerCarnetDeCommandes(monde, p, (essence, qualite) => sciagesVendus.debouche(monde().essences[essence].scie!, qualite, sciages).prixDeVenteM3);
+    const regles = creerCarnetDeCommandes(monde, p, ({ essence, qualite, certifie }) => sciagesVendus.debouche(monde().essences[essence].scie!, qualite, certifie, sciages).prixDeVenteM3);
     return siens.reduce((s, carnet) => carnet.acceptees.reduce((t, c) => t + Math.round(c.pretM3 * c.prixM3), s + regles.valeurDuStock(carnet)), 0);
   }
 
@@ -108,7 +110,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
   function valeurDeVente(lot: LotDeBois, lire: LireModule): Centimes {
     const { emplacement, essence, qualite, volume } = lot;
     if (emplacement.type !== 'stock_entree') return auBordDeLaRoute.prixDuJour(lot, lire);
-    return Math.round(versM3(volume) * auParc.valeurAuParcM3(essence, qualite as QualiteSciable, monde().scieries[emplacement.scierie], lire));
+    return Math.round(versM3(volume) * auParc.valeurAuParcM3(essence, qualite as QualiteSciable, scierieActuelle(lire, monde(), emplacement.scierie), mentionTransmise(lot.certifie === true, entrepriseCertifiee(lire)), lire));
   }
 
   // Au prix qu'il lui a coûté, au parc, au bord des routes et sur les chantiers à venir. Un bois déjà

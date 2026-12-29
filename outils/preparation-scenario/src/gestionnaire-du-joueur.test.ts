@@ -52,6 +52,19 @@ describe('trouver un gestionnaire', () => {
     expect(partie.refus(demander(aMoi, confier(500)), confier(500))).toBe('deja_confiee');
   });
 
+  it('le mandat est exclusif : le joueur n’y vend plus lui-même, et y revient en reprenant ses forêts (D-0366 P2)', () => {
+    const mure = Object.keys(forets(aMoi).acquises).map(Number).find((u) => partie.vueDeLaParcelle(aMoi, u).coupes.length > 0 && partie.vueDeLaParcelle(aMoi, u).empechement === null)!;
+    const { sorte } = partie.vueDeLaParcelle(aMoi, mure).coupes[0];
+    const vendre = { type: 'vendre_une_coupe', unite: mure, coupe: sorte, enSeance: false, prixMinimum: 100 } as const;
+    expect(partie.refus(aMoi, vendre)).toBeNull();
+    const confiees = demander(aMoi, confier(500));
+    expect(partie.refus(confiees, vendre)).toBe('foret_confiee');
+    expect(partie.refus(confiees, { type: 'livrer_une_coupe', unite: mure, coupe: sorte, scierie: 0 })).toBe('foret_confiee');
+    expect(partie.vueDeLaParcelle(confiees, mure).empechement).toBe('foret_confiee');
+    const repris = attendre(demander(confiees, { type: 'reprendre_la_gestion', unite }), 200);
+    expect(partie.refus(repris, vendre)).not.toBe('foret_confiee');
+  }, 60_000);
+
   it('une demande sans volume lisible est refusée', () => {
     expect(lireCommandeDeForet(confier(500))).toEqual(confier(500));
     expect(lireCommandeDeForet(confier(0))).toBeNull();

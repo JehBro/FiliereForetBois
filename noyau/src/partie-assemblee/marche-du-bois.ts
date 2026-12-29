@@ -22,6 +22,7 @@ import { creerBoisMenace } from './bois-menace';
 import type { BoisDuChantier } from './chantiers';
 import { estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
+import { creerBoisCertifie } from './bois-certifie';
 import type { Monde } from './monde';
 import { creerGestionPourAutrui, estConfiee, leJoueurVend } from './gestion-pour-autrui';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
@@ -191,6 +192,7 @@ function enJours(mois: number): number {
 export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const gestion = creerGestionPourAutrui(monde, p);
   const vendParLeJoueur = (lot: LotSurPied, { lire }: ContexteDePas) => leJoueurVend(monde(), lire<EtatDesForets>('forets'), lot);
+  const boisCertifie = creerBoisCertifie(monde, p);
   const renouvellement = creerRenouvellement(monde, p);
   const fenetre = () => lireNombre(p, 'fenetre_indice');
   const exterieur = creerExterieurDuBassin(monde, p);
@@ -211,7 +213,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const composants = sortirDeForet(etat, lot, contexte);
     if (composants.length > 0) {
       const vente = { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix: 0 };
-      contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id: lot.id, unite: lot.unite, acheteur: lot.vendeur, composants, ...diametre, coutM3: lot.exploitationM3, vente } });
+      contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id: lot.id, unite: lot.unite, acheteur: lot.vendeur, composants, ...diametre, coutM3: lot.exploitationM3, vente, ...mention(lot, contexte) } });
     }
     return { ...etat, lots: etat.lots.filter((l) => l.id !== lot.id) };
   }
@@ -244,7 +246,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = bois.map((c): Composant => (pourLIndustrie ? { ...c, usage: 'industrie' } : c));
     const prixDuBoisM3 = pourLIndustrie ? undefined : prixDuBoisASciageM3(prix, composants, lot.exploitationM3);
-    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, ...diametre, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat) } });
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, ...diametre, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat), ...mention(lot, contexte) } });
     if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
     if (lot.livreeA === undefined && vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
@@ -252,6 +254,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (lot.parLeGestionnaire) contexte.ordonner('forets', { type: 'coupe_du_gestionnaire_vendue', volumeM3: versM3(volumeTotal(lot.composants)) });
     return inscrireLaVente(etat, lot, achat, contexte);
   }
+
+  const mention = (lot: LotSurPied, contexte: ContexteDePas): { certifie?: true } => (boisCertifie.porteLaMention(lot, contexte) ? { certifie: true } : {});
 
   const pour = (achat: Achat) => (achat.pour === undefined ? {} : { pour: achat.pour });
 
@@ -284,7 +288,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function cederLaCoupe(etat: EtatDuMarche, lot: LotSurPied, { chantier }: NonNullable<LotSurPied['revente']>, achat: Achat, contexte: ContexteDePas): EtatDuMarche {
     const { acheteur, prix } = achat;
     const pourLIndustrie = monde().industriels.includes(acheteur);
-    contexte.ordonner('exploitation', { type: 'ceder', id: chantier, acheteur, prix, ...pour(achat), ...(pourLIndustrie ? {} : { prixDuBoisM3: prixDuBoisASciageM3(prix, lot.composants, lot.exploitationM3) }) });
+    contexte.ordonner('exploitation', { type: 'ceder', id: chantier, acheteur, prix, certifie: boisCertifie.porteLaMention(lot, contexte), ...pour(achat), ...(pourLIndustrie ? {} : { prixDuBoisM3: prixDuBoisASciageM3(prix, lot.composants, lot.exploitationM3) }) });
     if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
     return inscrireLaVente(etat, lot, achat, contexte);

@@ -74,12 +74,13 @@ export function daterLaScierieDuBassin(scierie: ScierieDuBassin, dater: Dater): 
 }
 
 export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<DateDuJoueur> {
-  const { flux, carnet } = scierie;
+  const { flux, carnet, chantier } = scierie;
   const daterLaCommande = (c: CommandeDuJoueur): CommandeDuJoueur<DateDuJoueur> => ({ ...c, echeanceLe: dater(c.echeanceLe) });
   return {
     ...scierie,
     acheteeLe: dater(scierie.acheteeLe),
     saisieVendueLe: scierie.saisieVendueLe === null ? null : dater(scierie.saisieVendueLe),
+    chantier: chantier && { ...chantier, finDuDelaiLe: dater(chantier.finDuDelaiLe), enServiceLe: dater(chantier.enServiceLe) },
     flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
     carnet: { ...carnet, propositions: carnet.propositions.map(daterLaCommande), acceptees: carnet.acceptees.map(daterLaCommande) },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),

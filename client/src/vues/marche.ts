@@ -1,6 +1,7 @@
 // Le marché (V7, D-0273 point 6, U-0102) : les prix du bassin, les coupes en vente, les séances.
 // Textes et nombres, sans dessin. Tout est calculé par le serveur.
 
+import type { VueDuCertificat } from '../../../noyau/src/partie-assemblee/chaine-de-controle';
 import type { CoupeEnVente, LotJuge, VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import { dateEnClair, type DateDeJeu } from './bassin';
 import { nomDeLaParcelle, nomDeLaScierie } from './evenements';
@@ -8,8 +9,9 @@ import { montantEstime, nomDeLEssence, type Ligne } from './fiche-de-parcelle';
 import { indicationDeClasseDeQualite } from './charte';
 import { ecartEnPourCent, montantExact } from './montants';
 
-export type Marche = VueDuMarche<DateDeJeu> & { lotsEnAttente: number[]; contratEnAttente: boolean };
+export type Marche = VueDuMarche<DateDeJeu> & { lotsEnAttente: number[]; contratEnAttente: boolean; certificat: Certificat };
 export type Coupe = CoupeEnVente<DateDeJeu>;
+export type Certificat = VueDuCertificat<DateDeJeu> & { enAttente: boolean };
 
 const MOIS_PAR_AN = 12;
 
@@ -177,3 +179,18 @@ function monResultat({ gagne, offreDuJoueurCentimes: offre }: LotJuge): string {
 
 export const ligneDuResultat = (l: LotJuge): string[] =>
   [nomDeLEssence(l.essence), monResultat(l), metresCubes(l.volumeM3), String(l.offres), l.prixCentimes === null ? 'Invendue' : montantExact(l.prixCentimes), l.prixCentimes === null ? '' : parM3(l.prixCentimes, l.volumeM3)];
+
+// ---------------------------------------------------------------- la certification de l'entreprise (U-0137, D-0365)
+
+export const A_QUOI_SERT_LE_CERTIFICAT = 'Une forêt certifiée donne du bois certifié. Quand vous l’achetez, il perd ce label, sauf si votre entreprise est certifiée elle aussi. Avec le certificat, vos sciages et vos grumes gardent le label. Certaines scieries n’achètent que du bois certifié, et des clients demandent des sciages certifiés.';
+
+export function lignesDuCertificat({ jusquAu, arrete, chiffreDAffairesBoisCentimes, cotisationCentimes, auditCentimes }: Certificat): Ligne[] {
+  const total = montantExact(cotisationCentimes + auditCentimes);
+  return [
+    ...(jusquAu === null ? [] : [[arrete ? 'Certifiée jusqu’au' : 'Certifiée, prochain paiement le', dateEnClair(jusquAu)] as Ligne]),
+    ['Vos ventes de bois sur douze mois', montantExact(chiffreDAffairesBoisCentimes)],
+    ['Cotisation, selon ces ventes', montantExact(cotisationCentimes)],
+    ['Audit annuel', montantExact(auditCentimes)],
+    [jusquAu === null ? 'À payer pour un an' : 'Prochaine année, au prix d’aujourd’hui', total],
+  ];
+}

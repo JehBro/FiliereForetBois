@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
-import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDesAchats, moisDeProduction, phraseDeLaDestination, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDesRetards, phraseDuBesoinDeTresorerie, phraseDuGoulot, phrasesDeLaLigneNeuve, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
+import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDesAchats, moisDeProduction, phraseDeLaDestination, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDesRetards, phraseDuBesoinDeTresorerie, phraseDuGoulot, lignesDeLaLigneNeuve, phraseDuChantier, phrasesDeLInstallation, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
 
 const espacesSimples = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 const date = (mois: number) => ({ annee: 1, mois, jourDuMois: 3 });
@@ -14,19 +14,24 @@ const SCIERIE: MaScierie = {
   prixDAchatCentimes: 39_600_000,
   valeurComptableCentimes: 35_000_000,
   flux: { enForetM3: 300, auBordDeLaRouteM3: 60, auParcM3: 12, recuM3: 9.5, sciage: { jour: date(6), prevuM3: 30, scieM3: 12, sciagesM3: 6, connexesM3: 5.5 }, goulot: 'transport' },
-  ligneNeuve: { prixCentimes: 90_000_000, pretMaximumCentimes: 60_000_000, dureeDuPretAnnees: [2, 15], capaciteM3ParJour: 33, entretienMensuelCentimes: 100_000 },
+  lignesNeuves: [
+    { ligne: 'petite_ruban', prixCentimes: 90_000_000, pretMaximumCentimes: 60_000_000, capaciteM3ParJour: 33, seuilDiametreCm: 90, salairesMensuelsCentimes: 500_000, entretienMensuelCentimes: 100_000, installation: null },
+    { ligne: 'moyenne', prixCentimes: 300_000_000, pretMaximumCentimes: 60_000_000, capaciteM3ParJour: 150, seuilDiametreCm: 70, salairesMensuelsCentimes: 2_000_000, entretienMensuelCentimes: 400_000, installation: { delaiDuDossierMois: [5, 7], arretSemaines: 6 } },
+  ],
+  dureeDuPretAnnees: [2, 15],
+  chantier: null,
   reglages: { seuilDiametreCm: 90, capaciteM3ParJour: 30, joursTravaillesParAn: 250, coutTransformationM3Centimes: 6_000, salairesMensuelsCentimes: 500_000, entretienMensuelCentimes: 166_667, rendements: [{ essence: 'pin_maritime', part: 0.5 }] },
   parc: { capaciteM3: 600, joursDeSciage: 0, bois: [{ essence: 'pin_maritime', volumeM3: 12, plusVieuxJours: 40, declasseM3: 0 }], tris: [{ essence: 'pin_maritime', classe: '55', volumeM3: 8, partVers: null }, { essence: 'pin_maritime', classe: null, volumeM3: 4, partVers: 0 }] },
   autresScieries: [{ rang: 0, ligne: 'moyenne', seuilDiametreCm: 70, distanceKm: 24.4, voyageCentimes: 32_000 }],
   mois: [
-    { mois: date(6), scieM3: 0, sciagesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
-    { mois: date(5), scieM3: 400, sciagesM3: 200, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
+    { mois: date(6), scieM3: 0, sciagesM3: 0, certifiesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
+    { mois: date(5), scieM3: 400, sciagesM3: 200, certifiesM3: 0, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
   ],
   carnet: {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
     reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, sechoirs: { cellules: 1, capaciteM3: 250, occupeM3: 40 }, decoteComptant: 0.05,
-    stock: [{ famille: 'construction', essence: 'pin_maritime', volumeM3: 20 }],
-    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
+    stock: [{ famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 20 }],
+    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
   },
   achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
 };
@@ -44,8 +49,8 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
   });
 
   it('le coût de revient se compare au prix de vente ; un mois sans sciage n\'en a pas', () => {
-    expect(moisDeProduction(SCIERIE.mois[0]).slice(3)).toEqual(['', '', '']);
-    expect(moisDeProduction(SCIERIE.mois[1]).slice(3).map(espacesSimples)).toEqual(['190 €', '240 €', '+50 €']);
+    expect(moisDeProduction(SCIERIE.mois[0]).slice(4)).toEqual(['', '', '']);
+    expect(moisDeProduction(SCIERIE.mois[1]).slice(4).map(espacesSimples)).toEqual(['190 €', '240 €', '+50 €']);
     expect(detailDuCout(dernierMoisDeSciage(SCIERIE)!).map(([, v]) => espacesSimples(v))).toEqual(['140 €', '50 €', '10 €', '8 €', '−18 €', '190 €', '240 €']);
   });
 
@@ -98,10 +103,14 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
   });
 
   it('une ligne neuve se compare à celle d’aujourd’hui (U-0070)', () => {
-    const [chiffres] = phrasesDeLaLigneNeuve(SCIERIE).map(espacesSimples);
-    expect(chiffres).toContain('coûte 900 000 €');
-    expect(chiffres).toMatch(/jusqu’à 33 m³ de bois par jour, contre 30 m³ aujourd’hui/);
-    expect(chiffres).toMatch(/1 000 € d’entretien par mois, contre 1 66/);
+    const [meme, moyenne] = SCIERIE.lignesNeuves;
+    const texte = (neuve: typeof meme) => lignesDeLaLigneNeuve(SCIERIE, neuve).map(([, valeur]) => espacesSimples(valeur));
+    expect(texte(meme)).toEqual(['900 000 €', '33 m³ de bois par jour, contre 30 m³ aujourd’hui', '90 cm au plus', '5 000 € par mois', '1 000 € par mois, contre 1 667 € par mois aujourd’hui']);
+    expect(phrasesDeLInstallation(meme)).toHaveLength(1);
+    expect(texte(moyenne)[2]).toBe('70 cm au plus, contre 90 cm au plus aujourd’hui');
+    // D-0364 : le délai du dossier, puis l'arrêt.
+    expect(phrasesDeLInstallation(moyenne).join(' ')).toMatch(/5 à 7 mois.*s’arrête ensuite 6 semaines/);
+    expect(phraseDuChantier({ ligne: 'moyenne', finDuDelaiLe: date(2), enServiceLe: date(4) })).toMatch(/3 février.*3 avril/);
   });
 
   it('une scierie aux enchères, fermée ou saisie le dit (D-0315, D-0316)', () => {

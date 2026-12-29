@@ -18,6 +18,8 @@ export interface CommandeDeSciages {
   id: number;
   famille: FamilleDeSciage;
   essence: string;
+  // Son client n'accepte que du certifié (U-0138).
+  certifie: boolean;
   volumeM3: number;
   prixM3: Centimes;
   proposeeLe: number;
@@ -33,15 +35,15 @@ export interface EtatDuCarnet {
   acceptees: CommandeDeSciages[];
   // Jours des commandes non tenues.
   retards: number[];
-  // Sciages de la semaine en cours et de la précédente, en m³, par essence et par qualité.
+  // Sciages de la semaine en cours et de la précédente, en m³.
   enCours: ProductionDeSciages;
   semainePassee: ProductionDeSciages;
-  // Sciages en stock sans commande, en m³, par essence et par qualité.
+  // Sciages en stock sans commande, en m³.
   stock: ProductionDeSciages;
   // Dans les séchoirs, du premier entré au dernier (D-0352 P4).
   enSechage: LotEnSechage[];
   reglages: ReglagesDuCarnet;
-  // Ce qui n'a pas rempli une commande entière compte pour la semaine d'après, par famille et essence.
+  // Ce qui n'a pas rempli une commande entière compte pour la semaine d'après, par famille, essence et mention.
   reliquatsM3: Record<string, number>;
 }
 export interface LotEnSechage extends TasDeSciages {
@@ -53,9 +55,10 @@ export interface ReglagesDuCarnet {
   // Ce qui n'est pas commandé attend en stock au lieu de partir au comptant (D-0338 P3).
   garderEnStock: boolean;
 }
-export type ProductionDeSciages = Record<string, Partial<Record<QualiteSciable, number>>>;
+// Un tas par essence, qualité et mention.
+export type ProductionDeSciages = TasDeSciages[];
 
-export const CARNET_VIDE: EtatDuCarnet = { prochaine: 1, propositions: [], acceptees: [], retards: [], enCours: {}, semainePassee: {}, stock: {}, enSechage: [], reglages: { accepterCeQuiTient: false, garderEnStock: false }, reliquatsM3: {} };
+export const CARNET_VIDE: EtatDuCarnet = { prochaine: 1, propositions: [], acceptees: [], retards: [], enCours: [], semainePassee: [], stock: [], enSechage: [], reglages: { accepterCeQuiTient: false, garderEnStock: false }, reliquatsM3: {} };
 
 export interface ReponseAUneCommande {
   type: 'repondre_a_une_commande';
@@ -106,27 +109,25 @@ function repondre(carnet: EtatDuCarnet, { commande: id, accepter }: Pick<Reponse
   return { ...carnet, propositions: carnet.propositions.filter((c) => c !== choisie), acceptees: accepter ? acceptees : carnet.acceptees };
 }
 
-export function ajouter(sciages: ProductionDeSciages, essence: string, qualite: QualiteSciable, volumeM3: number): ProductionDeSciages {
-  const deLEssence = sciages[essence] ?? {};
-  return { ...sciages, [essence]: { ...deLEssence, [qualite]: (deLEssence[qualite] ?? 0) + volumeM3 } };
-}
-
-export const noterLaProduction = (carnet: EtatDuCarnet, essence: string, qualite: QualiteSciable, volumeM3: number): EtatDuCarnet =>
-  ({ ...carnet, enCours: ajouter(carnet.enCours, essence, qualite, volumeM3) });
-
 export interface TasDeSciages {
   essence: string;
   qualite: QualiteSciable;
+  // Il porte la mention « certifié » (U-0137).
+  certifie: boolean;
   volumeM3: number;
 }
 
-export const tasDeSciages = (sciages: ProductionDeSciages): TasDeSciages[] =>
-  Object.entries(sciages).flatMap(([essence, qualites]) => Object.entries(qualites).map(([qualite, volumeM3]) => ({ essence, qualite: qualite as QualiteSciable, volumeM3 })));
+export function ajouter(sciages: ProductionDeSciages, tas: TasDeSciages): ProductionDeSciages {
+  const deja = sciages.findIndex((t) => t.essence === tas.essence && t.qualite === tas.qualite && t.certifie === tas.certifie);
+  return deja < 0 ? [...sciages, tas] : sciages.map((t, rang) => (rang === deja ? { ...t, volumeM3: t.volumeM3 + tas.volumeM3 } : t));
+}
+
+export const noterLaProduction = (carnet: EtatDuCarnet, tas: TasDeSciages): EtatDuCarnet => ({ ...carnet, enCours: ajouter(carnet.enCours, tas) });
 
 const totalM3 = (tas: { volumeM3: number }[]): number => tas.reduce((s, { volumeM3 }) => s + volumeM3, 0);
 
 // Tout ce qui occupe le stock de sciages : ce qui est libre, et ce qui est prêt pour une commande.
-export const enStockM3 = ({ stock, acceptees }: EtatDuCarnet): number => totalM3(tasDeSciages(stock)) + acceptees.reduce((s, c) => s + c.pretM3, 0);
+export const enStockM3 = ({ stock, acceptees }: EtatDuCarnet): number => totalM3(stock) + acceptees.reduce((s, c) => s + c.pretM3, 0);
 
 // Le séchoir prend ce que ses cellules peuvent encore contenir. Rend ce qui reste dehors, encore vert.
 export function mettreAuSechoir(carnet: EtatDuCarnet, tas: TasDeSciages, sortLe: number, capaciteM3: number): { carnet: EtatDuCarnet; entreM3: number } {
@@ -136,40 +137,43 @@ export function mettreAuSechoir(carnet: EtatDuCarnet, tas: TasDeSciages, sortLe:
 
 // Range ce qui n'est pas commandé, si le joueur le garde et s'il reste de la place. Rend ce qui
 // part au comptant.
-export function ranger(carnet: EtatDuCarnet, { essence, qualite, volumeM3 }: TasDeSciages, capaciteM3: number): { carnet: EtatDuCarnet; auComptantM3: number } {
+export function ranger(carnet: EtatDuCarnet, tas: TasDeSciages, capaciteM3: number): { carnet: EtatDuCarnet; auComptantM3: number } {
+  const { volumeM3 } = tas;
   if (!carnet.reglages.garderEnStock) return { carnet, auComptantM3: volumeM3 };
   const auComptantM3 = Math.min(volumeM3, entreeAuStockDeSciages(enStockM3(carnet), volumeM3, capaciteM3).surplusVenduAuComptantM3);
-  return { carnet: auComptantM3 === volumeM3 ? carnet : { ...carnet, stock: ajouter(carnet.stock, essence, qualite, volumeM3 - auComptantM3) }, auComptantM3 };
+  return { carnet: auComptantM3 === volumeM3 ? carnet : { ...carnet, stock: ajouter(carnet.stock, { ...tas, volumeM3: volumeM3 - auComptantM3 }) }, auComptantM3 };
 }
 
-// Les sciages du jour servent d'abord la commande qui presse le plus.
-export function mettreDeCote(carnet: EtatDuCarnet, famille: FamilleDeSciage, essence: string, sciagesM3: number): { carnet: EtatDuCarnet; reserveM3: number; valeur: number } {
-  let reste = sciagesM3;
+// Les sciages du jour servent d'abord la commande qui presse le plus. Du certifié sert les clients qui
+// l'exigent, puis les autres.
+export function mettreDeCote(carnet: EtatDuCarnet, famille: FamilleDeSciage, { essence, certifie, volumeM3 }: TasDeSciages): { carnet: EtatDuCarnet; reserveM3: number; valeur: number } {
+  let reste = volumeM3;
   let valeur = 0;
-  const acceptees = carnet.acceptees.map((c) => {
-    const manqueM3 = c.famille === famille && c.essence === essence ? c.volumeM3 - c.pretM3 : 0;
+  const servir = (acceptees: CommandeDeSciages[], exigeDuCertifie: boolean) => acceptees.map((c) => {
+    const manqueM3 = c.famille === famille && c.essence === essence && c.certifie === exigeDuCertifie ? c.volumeM3 - c.pretM3 : 0;
     if (manqueM3 === 0 || reste === 0) return c;
     const pris = Math.min(reste, manqueM3);
     reste -= pris;
     valeur += pris * c.prixM3;
     return { ...c, pretM3: pris === manqueM3 ? c.volumeM3 : c.pretM3 + pris };
   });
-  return { carnet: { ...carnet, acceptees }, reserveM3: sciagesM3 - reste, valeur };
+  const acceptees = servir(certifie ? servir(carnet.acceptees, true) : carnet.acceptees, false);
+  return { carnet: { ...carnet, acceptees }, reserveM3: volumeM3 - reste, valeur };
 }
 
 export const estPrete = ({ volumeM3, pretM3 }: CommandeDeSciages): boolean => pretM3 === volumeM3;
 
-const cleDuProduit = (famille: string, essence: string): string => `${famille}:${essence}`;
+export const cleDuProduit = ({ famille, essence, certifie }: Produit): string => `${famille}:${essence}${certifie ? ':certifie' : ''}`;
 
-interface ProduitScie {
-  famille: FamilleDeSciage;
-  essence: string;
+export type Produit = Pick<CommandeDeSciages, 'famille' | 'essence' | 'certifie'>;
+
+interface ProduitScie extends Produit {
   volumeM3: number;
   // Moyenne des qualités sciées, au prix du jour.
   prixM3: number;
 }
 
-export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDuJour: (essence: string, qualite: QualiteSciable) => number) {
+export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDuJour: (tas: TasDeSciages) => number) {
   const decote = lireNombre(p, 'decote_comptant');
   const part = lireNombre(p, 'part_production_en_commandes');
   const taille = lireNombre(p, 'taille_commande_m3');
@@ -178,23 +182,22 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
   const baisse = lireNombre(p, 'baisse_commandes_par_retard');
   const memoireMois = lireNombre(p, 'duree_memoire_retards_mois');
 
-  // Un produit est une famille d'une essence ; il peut mêler deux qualités.
+  // Un produit est une famille d'une essence, certifiée ou non ; il peut mêler deux qualités.
   function produits(production: ProductionDeSciages): ProduitScie[] {
     const parProduit = new Map<string, ProduitScie>();
-    for (const [essence, qualites] of Object.entries(production)) {
-      for (const [nom, volumeM3] of Object.entries(qualites)) {
-        const qualite = nom as QualiteSciable;
-        const famille = monde().essences[essence].scie!.familles[qualite];
-        const deja = parProduit.get(cleDuProduit(famille, essence)) ?? { famille, essence, volumeM3: 0, prixM3: 0 };
-        const ensembleM3 = deja.volumeM3 + volumeM3;
-        parProduit.set(cleDuProduit(famille, essence), { ...deja, volumeM3: ensembleM3, prixM3: (deja.prixM3 * deja.volumeM3 + prixDuJour(essence, qualite) * volumeM3) / ensembleM3 });
-      }
+    for (const tas of production) {
+      const { essence, qualite, certifie, volumeM3 } = tas;
+      const produit = { famille: monde().essences[essence].scie!.familles[qualite], essence, certifie };
+      const cle = cleDuProduit(produit);
+      const deja = parProduit.get(cle) ?? { ...produit, volumeM3: 0, prixM3: 0 };
+      const ensembleM3 = deja.volumeM3 + volumeM3;
+      parProduit.set(cle, { ...deja, volumeM3: ensembleM3, prixM3: (deja.prixM3 * deja.volumeM3 + prixDuJour(tas) * volumeM3) / ensembleM3 });
     }
     return [...parProduit.values()];
   }
 
-  const estDuProduit = ({ famille, essence }: Pick<CommandeDeSciages, 'famille' | 'essence'>) => (tas: TasDeSciages): boolean =>
-    tas.essence === essence && monde().essences[essence].scie!.familles[tas.qualite] === famille;
+  const estDuProduit = ({ famille, essence, certifie }: Produit) => (tas: TasDeSciages): boolean =>
+    tas.essence === essence && tas.certifie === certifie && monde().essences[essence].scie!.familles[tas.qualite] === famille;
 
   const seVendSeche = ({ famille, essence }: Pick<CommandeDeSciages, 'famille' | 'essence'>): boolean => {
     const { familles, seVendSec } = monde().essences[essence].scie!;
@@ -204,9 +207,9 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
   // Produit par produit : du chêne ne livre pas une commande de sapin.
   function peutTenir(carnet: EtatDuCarnet, commande: CommandeDeSciages, grumes: ProductionDeSciages): boolean {
     const duProduit = estDuProduit(commande);
-    const memes = carnet.acceptees.filter((c) => c.famille === commande.famille && c.essence === commande.essence);
-    const enStock = totalM3(tasDeSciages(carnet.stock).filter(duProduit)) + memes.reduce((s, c) => s + c.pretM3, 0);
-    const deLaLigneM3 = totalM3(tasDeSciages(grumes).filter(duProduit));
+    const memes = carnet.acceptees.filter((c) => cleDuProduit(c) === cleDuProduit(commande));
+    const enStock = totalM3(carnet.stock.filter(duProduit)) + memes.reduce((s, c) => s + c.pretM3, 0);
+    const deLaLigneM3 = totalM3(grumes.filter(duProduit));
     if (!seVendSeche(commande)) return accepterCeQueLaScieriePeutTenir(totalM3(memes), { volumeM3: commande.volumeM3, sorte: 'vert' }, deLaLigneM3, { vertM3: enStock, secM3: 0 });
     const secsATempsM3 = totalM3(carnet.enSechage.filter((l) => l.sortLe <= commande.echeance).filter(duProduit));
     const sechagePossibleAvantLaLivraison = commande.proposeeLe + monde().essences[commande.essence].scie!.sechage.cycleJours <= commande.echeance;
@@ -217,25 +220,25 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
     // Les commandes acceptées prennent d'abord ce qui attend en stock et ce qui sort ce matin du séchoir.
     // Le reste se range si le joueur le garde et s'il y a de la place, ou part au comptant.
     servirDepuisLeStock(depart: EtatDuCarnet, jour: number, capaciteM3: number): { carnet: EtatDuCarnet; valeur: number; auComptant: TasDeSciages[] } {
-      let carnet: EtatDuCarnet = { ...depart, stock: {}, enSechage: depart.enSechage.filter((l) => l.sortLe > jour) };
+      let carnet: EtatDuCarnet = { ...depart, stock: [], enSechage: depart.enSechage.filter((l) => l.sortLe > jour) };
       let valeur = 0;
       const sortis = depart.enSechage.filter((l) => l.sortLe <= jour);
       const auComptant: TasDeSciages[] = [];
-      for (const { essence, qualite, volumeM3 } of [...tasDeSciages(depart.stock), ...sortis]) {
-        const mis = mettreDeCote(carnet, monde().essences[essence].scie!.familles[qualite], essence, volumeM3);
+      for (const { essence, qualite, certifie, volumeM3 } of [...depart.stock, ...sortis]) {
+        const mis = mettreDeCote(carnet, monde().essences[essence].scie!.familles[qualite], { essence, qualite, certifie, volumeM3 });
         carnet = mis.carnet;
         valeur += mis.valeur;
         if (mis.reserveM3 === volumeM3) continue;
-        const range = ranger(carnet, { essence, qualite, volumeM3: volumeM3 - mis.reserveM3 }, capaciteM3);
+        const range = ranger(carnet, { essence, qualite, certifie, volumeM3: volumeM3 - mis.reserveM3 }, capaciteM3);
         ({ carnet } = range);
-        if (range.auComptantM3 > 0) auComptant.push({ essence, qualite, volumeM3: range.auComptantM3 });
+        if (range.auComptantM3 > 0) auComptant.push({ essence, qualite, certifie, volumeM3: range.auComptantM3 });
       }
       return { carnet, valeur, auComptant };
     },
 
     // Le stock libre et ce qui sèche, à ce qu'ils rapporteraient au comptant aujourd'hui.
     valeurDuStock: ({ stock, enSechage }: EtatDuCarnet): Centimes =>
-      [...tasDeSciages(stock), ...enSechage].reduce((s, { essence, qualite, volumeM3 }) => s + Math.round(volumeM3 * prixAuComptant(prixDuJour(essence, qualite), decote)), 0),
+      [...stock, ...enSechage].reduce((s, tas) => s + Math.round(tas.volumeM3 * prixAuComptant(prixDuJour(tas), decote)), 0),
 
     // `grumes` : ce que donnera, une fois scié, le bois déjà sur le parc (D-0354 P3).
     appliquerLaConsigne: (carnet: EtatDuCarnet, grumes: ProductionDeSciages): EtatDuCarnet =>
@@ -249,17 +252,17 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
       const reliquatsM3: Record<string, number> = {};
       const propositions: CommandeDeSciages[] = [];
       let { prochaine } = carnet;
-      for (const { famille, essence, volumeM3, prixM3 } of produits(semainePassee)) {
-        const cle = cleDuProduit(famille, essence);
+      for (const { famille, essence, certifie, volumeM3, prixM3 } of produits(semainePassee)) {
+        const cle = cleDuProduit({ famille, essence, certifie });
         const proposeM3 = volumeProposeEnCommandes(volumeM3, part, reputation) + (carnet.reliquatsM3[cle] ?? 0);
         const nombre = Math.floor(proposeM3 / taille);
         reliquatsM3[cle] = proposeM3 - nombre * taille;
         for (let n = 0; n < nombre; n++) {
-          propositions.push({ id: prochaine, famille, essence, volumeM3: taille, prixM3: prixDUneCommande(Math.round(prixM3), prime), proposeeLe: jour, echeance: echeanceDUneCommande(jour, delai), pretM3: 0 });
+          propositions.push({ id: prochaine, famille, essence, certifie, volumeM3: taille, prixM3: prixDUneCommande(Math.round(prixM3), prime), proposeeLe: jour, echeance: echeanceDUneCommande(jour, delai), pretM3: 0 });
           prochaine += 1;
         }
       }
-      return { ...carnet, prochaine, propositions, enCours: {}, semainePassee, reliquatsM3: { ...carnet.reliquatsM3, ...reliquatsM3 }, retards: retards.filter((_, rang) => agesMois[rang] <= memoireMois) };
+      return { ...carnet, prochaine, propositions, enCours: [], semainePassee, reliquatsM3: { ...carnet.reliquatsM3, ...reliquatsM3 }, retards: retards.filter((_, rang) => agesMois[rang] <= memoireMois) };
     },
   };
 }
