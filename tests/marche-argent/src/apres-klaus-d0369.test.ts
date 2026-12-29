@@ -53,17 +53,55 @@ describe('Aides aux chablis de 2009 [D-0369 P3]', () => {
     expect(Etat.aideStockageChablis(euros(800_000), 25_000, 0.5, 12)).toBe(euros(300_000));
   });
 
-  it('les aides valent deux ans après la tempête', () => {
-    expect(Etat.aidesChablisEnVigueur(1.5, 2)).toBe(true);
-    expect(Etat.aidesChablisEnVigueur(2.5, 2)).toBe(false);
+  it('les aides s’ouvrent au début du 2e mois après la tempête : le 1er mars 2009 [D-0370 P4, D-0371]', () => {
+    expect(Etat.aidesChablisEnVigueur('2009-01-24', '2009-02-20', 2)).toBe(false);
+    expect(Etat.aidesChablisEnVigueur('2009-01-24', '2009-03-01', 2)).toBe(true);
   });
 
-  it('le jour des deux ans est exclu (précision)', () => {
-    expect(Etat.aidesChablisEnVigueur(0, 2)).toBe(true);
-    expect(Etat.aidesChablisEnVigueur(2, 2)).toBe(false);
+  it('elles se ferment deux ans après la tempête, ce dernier jour exclu', () => {
+    expect(Etat.aidesChablisEnVigueur('2009-01-24', '2011-01-23', 2)).toBe(true);
+    expect(Etat.aidesChablisEnVigueur('2009-01-24', '2011-01-24', 2)).toBe(false);
+  });
+
+  it('aide au stockage : tout dépôt arrosé, sans taille minimale ; tonnes = capacité ; terrain non compris [D-0370 P2, D-0371]', () => {
+    const petit = { arrose: true, capaciteT: 2_000, coutAmenagement: euros(30_000), coutTerrain: euros(10_000) };
+    expect(Etat.aideStockageDUnDepot(petit, 0.5, 12)).toBe(euros(15_000));
+    expect(Etat.aideStockageDUnDepot({ ...petit, coutAmenagement: euros(60_000) }, 0.5, 12)).toBe(euros(24_000));
+    expect(Etat.aideStockageDUnDepot({ ...petit, arrose: false }, 0.5, 12)).toBe(0);
+  });
+
+  it('l’aide ne compte pas dans la valeur du dépôt [D-0371]', () => {
+    expect(Etat.valeurDuDepot({ coutAmenagement: euros(30_000), coutTerrain: euros(10_000) }, euros(15_000))).toBe(euros(40_000));
   });
 
   it('tonnes en m³ par la densité verte : 100 t à 0,9 t/m³ → 111,1 m³ [P3, lecture 4]', () => {
     expect(Etat.tonnesEnM3(100, 0.9)).toBeCloseTo(111.111, 3);
+  });
+});
+
+describe('Prix du dehors pour le pin maritime dans « Après Klaus » [D-0370 P1]', () => {
+  const serie = { '2008': 28.7, '2009': 10.4, '2010': 24.0, '2014': 34.6 };
+
+  const tempete = '2009-01-24';
+
+  it('par paliers : la valeur d’une année connue tient toute l’année', () => {
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2008-05-01', tempete)).toBe(2_870);
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2009-11-30', tempete)).toBe(1_040);
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2014-01-02', tempete)).toBe(3_460);
+  });
+
+  it('années manquantes par la droite, chacune tenue toute l’année : 2011 = 26,65 ; 2012 = 29,30 ; 2013 = 31,95 (précision)', () => {
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2011-12-31', tempete)).toBe(2_665);
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2012-01-01', tempete)).toBe(2_930);
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2013-07-14', tempete)).toBe(3_195);
+  });
+
+  it('2009 : valeur de 2008 avant la tempête, celle de 2009 dès le 24 janvier (précision)', () => {
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2009-01-23', tempete)).toBe(2_870);
+    expect(Marche.prixDuDehorsPinMaritimeSC1(serie, '2009-01-24', tempete)).toBe(1_040);
+  });
+
+  it('prix bord de route = sur pied + abattage + débardage moyens', () => {
+    expect(Marche.prixDuDehorsBordDeRoute(1_040, 900, 700)).toBe(2_640);
   });
 });

@@ -10,7 +10,7 @@ Usage : python extraire-territoire-ign.py <territoire> <dossier de travail> <fic
 Télécharge environ 700 Mo depuis data.geopf.fr. Dépendances (outil hors ligne, licences
 libres) : numpy, scipy, shapely, rasterio.
 Sources : IGN, RGE ALTI, BD Forêt V2, BD TOPO, BD CARTO, Parcellaire Express (PCI), Admin
-Express (Licence Ouverte).
+Express ; ONF, Forêts publiques (Licence Ouverte).
 
 Le pas des grilles doit rester celui des bassins générés (src/bassin-d-essai.ts).
 """
@@ -72,6 +72,7 @@ COUCHES = {
     "surfaces_d_eau": ("BDTOPO_V3:surface_hydrographique", "cleabs"),
     "cours_d_eau": ("BDTOPO_V3:troncon_hydrographique", "cleabs"),
     "routes": ("BDTOPO_V3:troncon_de_route", "cleabs"),
+    "forets_publiques": ("ONF.FORETS_PUBLIQUES:ONF_FORETS_PUBLIQUES", "iidtn_frt"),
     "parcelles": ("CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle", "gid"),
 }
 
@@ -323,22 +324,30 @@ def main():
     fines = cellules * FINESSE
     cadastre = parcelles_en_foret(parcelles, occupation == FORET, from_origin(x0, y1, PAS_CADASTRE_M, PAS_CADASTRE_M), (fines, fines))
 
+    # D-0371 P5 : la part de la forêt publique est celle du territoire.
+    publiques, p_publiques = atelier.couche("forets_publiques", fenetre)
+    statuts = rasterize([(g, 1 if p["cdom_frt"] == "OUI" else 2) for g, p in zip(publiques, p_publiques)], out_shape=(cellules, cellules), transform=transformation, dtype="uint8")
+    en_foret = occupation == FORET
+    parts_publiques = {statut: round(float((statuts[en_foret] == k).mean()), 4) for k, statut in ((1, "domaniale"), (2, "communale"))}
+
     annee_topo = millesime("BDTOPO")
     resultat = {
         "nom": nom,
-        "source": "IGN, RGE ALTI, BD Forêt V2, BD TOPO, BD CARTO, Parcellaire Express (PCI) et Admin Express, Licence Ouverte",
+        "source": "IGN, RGE ALTI, BD Forêt V2, BD TOPO, BD CARTO, Parcellaire Express (PCI) et Admin Express, ONF, Forêts publiques, Licence Ouverte",
         "sources": [
             {"couche": "RGE ALTI", "millesime": time.gmtime().tm_year},
             {"couche": "BD Forêt V2", "millesime": millesime("BDFORET")},
             {"couche": "BD TOPO", "millesime": annee_topo},
             {"couche": "BD CARTO", "millesime": annee_topo},
             {"couche": "Parcellaire Express (PCI)", "millesime": millesime("PARCELLAIRE-EXPRESS")},
+            {"couche": "Forêts publiques (ONF)", "millesime": time.gmtime().tm_year},
         ],
         "communes": sorted(proprietes[k]["nom_officiel"] for k in choisies),
         "coinNordOuestLambert93": [x0, y1],
         "pasM": PAS_M,
         "pasCadastreM": PAS_CADASTRE_M,
         "cellules": cellules,
+        "partsPubliques": parts_publiques,
         "margeCellules": marge,
         "pasDuDecorCellules": PAS_DU_DECOR_CELLULES,
         "occupations": OCCUPATIONS,
@@ -353,7 +362,7 @@ def main():
     with gzip.open(sortie, "wt", encoding="utf-8") as f:
         json.dump(resultat, f, ensure_ascii=False, separators=(",", ":"))
     foret = (occupation == FORET).sum() * PAS_M * PAS_M / M2_PAR_HA
-    print(f"{foret:.0f} ha de forêt sur {dedans.sum() * PAS_M * PAS_M / M2_PAR_HA:.0f} ha, {cadastre.max()} parcelles en forêt, {len(traces)} routes et chemins, {len(biefs)} biefs")
+    print(f"{foret:.0f} ha de forêt sur {dedans.sum() * PAS_M * PAS_M / M2_PAR_HA:.0f} ha, {cadastre.max()} parcelles en forêt, {len(traces)} routes et chemins, {len(biefs)} biefs, forêt publique {parts_publiques}")
 
 
 if __name__ == "__main__":

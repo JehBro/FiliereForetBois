@@ -167,7 +167,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
         sec: tarifs('sec'),
         arrose: tarifs('arrose'),
       },
-      aideCentimesM2: aides.auStockage(regles.prixDeLAmenagement('arrose', 1), regles.capaciteM3(1), jour),
+      aideCentimesM2: aides.auStockage(true, regles.prixDeLAmenagement('arrose', 1), regles.capaciteM3(1), jour),
       surfaceMaxM2: Math.floor(regles.capaciteMaxM3 / regles.capaciteM3(1)),
       autorisation: { auDelaDeM3: regles.seuilM3, mois: regles.delaiMois },
       conservationArroseAns: lireNombre(p, 'duree_suspension_arrose'),

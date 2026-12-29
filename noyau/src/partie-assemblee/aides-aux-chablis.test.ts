@@ -36,17 +36,17 @@ describe('l\'aide au transport du bois couché (D-0369 P3)', () => {
 
 describe('l\'aide au stockage arrosé (D-0369 P3, D-0370 P2)', () => {
   it('paie la moitié de l\'aménagement, même pour un petit dépôt', () => {
-    expect(enScenario.auStockage(100_000, 100, OUVERTURE)).toBe(50_000);
+    expect(enScenario.auStockage(true, 100_000, 100, OUVERTURE)).toBe(50_000);
   });
 
   it('ne dépasse pas 12 € par tonne que la place peut tenir', () => {
     // 100 m³ font 80 t.
-    expect(enScenario.auStockage(1_000_000, 100, OUVERTURE)).toBe(96_000);
+    expect(enScenario.auStockage(true, 1_000_000, 100, OUVERTURE)).toBe(96_000);
   });
 
   it('n\'existe ni avant son ouverture, ni après deux ans, ni hors d\'un scénario', () => {
-    expect(enScenario.auStockage(100_000, 100, OUVERTURE - 1)).toBe(0);
-    expect(enScenario.auStockage(100_000, 100, TEMPETE + DEUX_ANS)).toBe(0);
-    expect(creerAidesAuxChablis(() => monde(), P).auStockage(100_000, 100, OUVERTURE)).toBe(0);
+    expect(enScenario.auStockage(true, 100_000, 100, OUVERTURE - 1)).toBe(0);
+    expect(enScenario.auStockage(true, 100_000, 100, TEMPETE + DEUX_ANS)).toBe(0);
+    expect(creerAidesAuxChablis(() => monde(), P).auStockage(true, 100_000, 100, OUVERTURE)).toBe(0);
   });
 });

@@ -353,8 +353,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // valeur estimée, pour que chacune garde son indice (D-0207 M1, par produit fin).
   function coter(etat: EtatDuMarche, lot: LotSurPied, acheteur: string, prix: Centimes, jour: number): Cotation[] {
     const estimation = estimer(lot, etat.indices, monde());
-    // L'indice est celui du bassin : ni un rachat de dernier recours, ni une vente à soi-même (D-0207 M3).
-    if (estimation === 0 || acheteur === EXTERIEUR || acheteur === lot.vendeur) return [];
+    // D-0371 P1 : un achat du dehors compte comme toute vente du bassin. Une vente à soi-même, non (D-0207 M3).
+    if (estimation === 0 || acheteur === lot.vendeur) return [];
     const rangs = acheteurs(monde());
     return lot.composants.flatMap((c, i): Cotation[] => {
       const scie = monde().essences[c.essence].scie;

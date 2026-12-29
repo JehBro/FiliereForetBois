@@ -90,6 +90,8 @@ export interface Transaction {
   acheteur: IdActeur;
   /** Canal de la vente ; le gré à gré compte dans l'indice comme les séances (D-0207 M3). */
   canal?: 'seance' | 'gre_a_gre' | 'contrat';
+  /** D-0371 : achat par le dehors (grande ligne extérieure, négociant d'export…) ; il compte dans l'indice comme toute vente du bassin. */
+  acheteurDuDehors?: boolean;
 }
 
 export interface ContratAppro {
@@ -228,6 +230,15 @@ export interface ModuleMarche {
    * dans le même rapport que les prix : coût d'aujourd'hui × prix de l'année ÷ prix d'aujourd'hui. Les marges d'aujourd'hui sont gardées.
    */
   coutDuScenarioHistorique(coutDAujourdhui: Centimes, prixDeLAnneeDuScenario: Centimes, prixDAujourdhui: Centimes): Centimes;
+  /**
+   * D-0370 P1, D-0371 : prix du dehors sur pied du pin maritime dans « Après Klaus » (`serie_prix_pin_maritime_sc1`, €/m³) :
+   * moyennes annuelles, par paliers : la valeur d'une année tient toute l'année ; une année manquante prend la droite entre les deux
+   * années connues qui l'encadrent. Exception : en 2009, la valeur de 2008 tient jusqu'à la tempête, celle de 2009 dès son jour (précision).
+   * Dates AAAA-MM-JJ. Rend des centimes.
+   */
+  prixDuDehorsPinMaritimeSC1(serie: Record<string, number>, jour: string, jourDeLaTempete: string): Centimes;
+  /** D-0370 P1 : prix bord de route du dehors = prix sur pied + abattage moyen + débardage moyen. Le volume reste illimité. */
+  prixDuDehorsBordDeRoute(prixSurPied: Centimes, abattageMoyen: Centimes, debardageMoyen: Centimes): Centimes;
   /**
    * D-0337 P3 : vente aberrante. `prixDesAutresVentesDuMois` = les autres ventes du même produit, de la même région, le même mois.
    * Vide : comparaison à l'indice précédent. D-0337 (précision) : la vente jugée n'entre pas dans la médiane.
@@ -790,8 +801,18 @@ export interface ModuleEtat {
   aideRuptureDeCharge(tonnes: number, dejaAideePourCeVolume: boolean, montantEurParTonne: number): Centimes;
   /** D-0369 P3 : aide au stockage = `taux_aide_stockage_chablis` (0,5) × coût de l'aire d'aspersion, au plus `plafond_aide_stockage_chablis_t` (12 €/t) × tonnes stockées. */
   aideStockageChablis(coutDeLAire: Centimes, tonnesStockees: number, taux: number, plafondEurParTonne: number): Centimes;
-  /** D-0369 P3 : les aides valent pendant `duree_aides_chablis_ans` (2) après la tempête, du jour de la tempête au même jour deux ans plus tard, ce dernier jour exclu (précision). */
-  aidesChablisEnVigueur(anneesDepuisLaTempete: number, dureeAns: number): boolean;
+  /**
+   * D-0369 P3, D-0370 P4, D-0371 : les aides s'ouvrent au début du 2e mois après la tempête (D-0214 K5 : 1er mars 2009 pour le 24 janvier)
+   * et se ferment `duree_aides_chablis_ans` (2) après la tempête, ce dernier jour exclu. Dates AAAA-MM-JJ.
+   */
+  aidesChablisEnVigueur(jourDeLaTempete: string, jour: string, dureeAns: number): boolean;
+  /**
+   * D-0370 P2, D-0371 : l'aide au stockage vaut pour tout dépôt arrosé du joueur, sans taille minimale ; les tonnes aidées sont la capacité du dépôt.
+   * Elle est versée au paiement de l'aménagement, terrain non compris, et ne compte pas dans la valeur du dépôt.
+   */
+  aideStockageDUnDepot(depot: { arrose: boolean; capaciteT: number; coutAmenagement: Centimes; coutTerrain: Centimes }, taux: number, plafondEurParTonne: number): Centimes;
+  /** D-0371 : valeur du dépôt = coût de l'aménagement + terrain, sans retrancher l'aide reçue. */
+  valeurDuDepot(depot: { coutAmenagement: Centimes; coutTerrain: Centimes }, aideRecue: Centimes): Centimes;
   /** D-0369 P3 : les tonnes se convertissent en m³ par la densité verte du jeu (t/m³). */
   tonnesEnM3(tonnes: number, densiteVerteTParM3: number): number;
 }

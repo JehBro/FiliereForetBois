@@ -44,6 +44,11 @@ describe('le territoire réel des Landes', () => {
     parts.forEach((part, k) => expect(Math.abs(part / total - voulues[`A${k + 1}`])).toBeLessThan(0.03));
   });
 
+  it('porte la part de forêt publique mesurée sur ce territoire, environ 10 % (D-0371 P5)', () => {
+    const cellules = (publique: boolean) => foncier.proprietes.filter((pr) => (pr.archetype === null) === publique).reduce((s, pr) => s + pr.cellules.length, 0);
+    expect(cellules(true) / (cellules(true) + cellules(false))).toBeCloseTo(0.099, 2);
+  });
+
   it('relie par la route toutes ses places de dépôt et ses usines', () => {
     const voisins = new Map<string, string[]>();
     for (const { sorte, de, a } of reseau.troncons) {

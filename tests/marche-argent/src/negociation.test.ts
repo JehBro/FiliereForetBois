@@ -99,6 +99,11 @@ describe('indice des prix [D-0182, D-0142, D-0207]', () => {
     expect(i).toBe(euros(230));
   });
 
+  it('un achat du dehors compte dans l’indice comme toute vente du bassin [D-0371]', () => {
+    const i = indice([transaction(1, 380, 200, { volumeM3: 100 }), transaction(2, 390, 240, { volumeM3: 300, acheteurDuDehors: true })]);
+    expect(i).toBe(euros(230));
+  });
+
   it('une vente à soi-même ne compte pas [D-0207 M3]', () => {
     expect(indice([transaction(1, 380, 210), transaction(2, 385, 260, { vendeur: 300, acheteur: 300 })])).toBe(euros(210));
   });
