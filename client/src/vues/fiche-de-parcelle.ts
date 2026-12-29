@@ -2,7 +2,7 @@
 
 import type { VueDeParcelle as VueDuNoyau, VueDExpertise as ExpertiseDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import { fenetreDAvertissement } from './avertissements';
-import { phraseDeLEvenement } from './evenements';
+import { nomDeLaScierie, phraseDeLEvenement } from './evenements';
 import { montantExact } from './montants';
 import { dateEnClair, nombreHa, type DateDeJeu } from './bassin';
 
@@ -249,10 +249,21 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
 export function phraseDeLaVente({ enVente, proprietaire }: VueDeParcelle): string | null {
   if (enVente === null) return null;
   const ou = enVente.enSeance ? 'à la prochaine séance' : 'de gré à gré';
+  if (enVente.livreeA !== null) return `Coupe préparée pour votre ${nomDeLaScierie(enVente.livreeA).toLowerCase()} : elle attend l’autorisation de couper.`;
   if (!enVente.autorisee) return 'Coupe préparée : vous attendez l’autorisation de couper.';
   const annonce = `Coupe en vente ${ou} : ${volumeEstime(enVente.volumeAnnonceM3)} annoncés`;
   return proprietaire === 'moi' ? `${annonce} après le martelage.` : `${annonce}.`;
 }
+
+// ---------------------------------------------------------------- servir sa propre scierie (U-0155)
+
+export const PHRASE_DE_LA_LIVRAISON = 'Sans vente ni attente d’acheteur. Le bois est compté au prix du marché dans les coûts de la scierie, mais rien ne sort de votre caisse, sauf les contributions. Votre scierie paie la coupe et le transport.';
+
+export const PHRASE_DU_RATTACHEMENT = 'La scierie que cette forêt sert. Elle vous sera proposée d’abord pour ses coupes.';
+
+// Celle que sert la forêt d'abord, si elle peut scier ce bois.
+export const scierieProposee = ({ rattacheeA }: Pick<VueDeParcelle, 'rattacheeA'>, possibles: number[]): number =>
+  (rattacheeA !== null && possibles.includes(rattacheeA) ? rattacheeA : possibles[0]);
 
 // ---------------------------------------------------------------- l'historique
 

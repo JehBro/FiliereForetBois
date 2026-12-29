@@ -20,6 +20,7 @@ import { creerAssurances, type Garantie } from './assurances-des-forets';
 import type { creerReglementation } from './autorisations';
 import { creerCertifications, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
+import { peutScier } from './bots';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
 import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal } from './coupes';
@@ -30,7 +31,7 @@ import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestion
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
-import { scieriesDuJoueur } from './exploitants';
+import { estSaisie, scieriesDuJoueur } from './exploitants';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerValeurDesForets } from './valeur-des-forets';
@@ -80,6 +81,8 @@ export interface CoupeProposee {
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
   prixMinimumCentimes: Centimes | null;
+  // Rangs des scieries du joueur qui peuvent scier tout son bois d'œuvre (U-0155).
+  scieriesPossibles: number[];
 }
 
 export interface VueDeParcelle<Date = number> {
@@ -125,8 +128,11 @@ export interface VueDeParcelle<Date = number> {
   gestionnaire: VueDuGestionnaire<Date> | null;
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
+  // Les scieries du joueur, par rang, et celle que sert cette forêt (U-0155). Seulement chez lui.
+  mesScieries: number[];
+  rattacheeA: number | null;
   // Ce qui se voit ou s'affiche publiquement.
-  enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean } | null;
+  enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean; livreeA: number | null } | null;
   chantier: boolean;
   ventes: { jour: Date }[];
   nouvelles: { jour: Date; nom: NomDeNouvelle; montant?: Centimes }[];
@@ -255,6 +261,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const vraie = uniteDe(etat, rang);
     const { indices } = etat.modules.marche as EtatDuMarche;
     const estCertifiee = (etat.modules.forets as EtatDesForets).certifications.some((c) => c.unite === rang);
+    const siennes = scieriesDuJoueur(lecteur(etat), monde()).filter((s) => !estSaisie(lecteur(etat), s.id));
     return SORTES_DE_COUPE.flatMap((sorte): CoupeProposee[] => {
       const possible = coupeDuJoueur(sorte, vraie, monde(), p);
       if (possible === null) return [];
@@ -272,6 +279,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         limiteDeCertificationHa: repartDeZero && estCertifiee && certifications.depasseLaLimite(rang, vraie) ? certifications.limiteDeCoupeRaseHa(rang, vraie) : null,
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
+        scieriesPossibles: siennes.filter((s) => peutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),
       }];
     });
   }
@@ -376,7 +384,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1, auDelaDuVolume: true } as const;
     const proposees = jyVends ? coupesProposees(etat, rang, connue) : [];
     // Dans une forêt qu'il gère, c'est le propriétaire qui replante.
-    const coupes = aMoi ? proposees : proposees.map((c) => ({ ...c, renouvellementCentimes: 0 }));
+    const coupes = aMoi ? proposees : proposees.map((c) => ({ ...c, renouvellementCentimes: 0, scieriesPossibles: [] }));
     const contrat = aMoi ? forets.assurances.find((a) => a.unite === rang) : undefined;
     const degagement = aMoi ? forets.degagements.find((d) => d.unite === rang) : undefined;
 
@@ -415,10 +423,13 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       gestion,
       gestionnaire: aMoi ? gestionnaireDuJoueur(etat, rang) : null,
       saisie: forets.saisies.includes(rang),
+      mesScieries: aMoi ? scieriesDuJoueur(lecteur(etat), monde()).map((s) => s.rang) : [],
+      rattacheeA: aMoi ? forets.rattachements[rang] ?? null : null,
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
         enSeance: lots[0].enSeance,
         autorisee: lots[0].enVenteDepuis !== null,
+        livreeA: lots[0].livreeA ?? null,
       },
       chantier: (etat.modules.exploitation as EtatDeLExploitation).bois.some((b) => b.unite === rang),
       ventes: [...new Set(marche.ventes.filter((v) => v.unite === rang).map((v) => v.jour))].map((jour) => ({ jour })),

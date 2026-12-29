@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
-  avertissementDeCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
+  scierieProposee, avertissementDeCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
   fenetreDeLaCoupeSansAutorisation, foncier, nomDuChangement, nomDuTraitement, phraseDuChangement,
   additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLExpertise,
   phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
@@ -21,7 +21,7 @@ const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
   proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, aide: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
-  demandeEnAttente: null, gestion: null, gestionnaire: null, saisie: false, certification: null, venteDeMaForet: null, assurance: null, garantiesProposees: [], traitement: null,
+  demandeEnAttente: null, gestion: null, gestionnaire: null, mesScieries: [], rattacheeA: null, saisie: false, certification: null, venteDeMaForet: null, assurance: null, garantiesProposees: [], traitement: null,
 };
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -67,7 +67,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, amendeEncourueCentimes: null, limiteDeCertificationHa: null } as const;
+    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null };
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 
@@ -118,6 +118,12 @@ describe('la fiche d\'une parcelle', () => {
     expect(espacesSimples(phraseDeLaVenteDeForet({ ...vente, promesse: { prixCentimes: 1_300_000, signatureLe: date(6) } })!)).toMatch(/13 000 €\. Signature le 3 juin/);
   });
 
+  it('livrer à sa scierie : celle que sert la forêt d’abord, si elle peut scier ce bois (U-0155)', () => {
+    expect(scierieProposee({ rattacheeA: 4 }, [2, 4])).toBe(4);
+    expect(scierieProposee({ rattacheeA: 4 }, [2, 3])).toBe(2);
+    expect(scierieProposee({ rattacheeA: null }, [2, 3])).toBe(2);
+  });
+
   it('certifier : la limite de coupe se lit avant, et une suspension se voit (U-0136)', () => {
     expect(avertissementDeCertification({ limiteDeCertificationHa: null })).toBeNull();
     expect(avertissementDeCertification({ limiteDeCertificationHa: 2 })).toMatch(/limite une coupe finale à 2/);
@@ -133,7 +139,7 @@ describe('la fiche d\'une parcelle', () => {
       chantier_en_cours: true, deja_en_vente: true, traitement_impossible: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
       foret_en_vente: true, foret_pas_en_vente: true, vente_de_foret_promise: true, deja_certifiee: true, pas_certifiee: true, deja_assuree: true, pas_assuree: true, garantie_inconnue: true,
-      pas_a_gerer: true, pas_en_gestion: true, preavis_deja_donne: true, volume_de_gestion_depasse: true, deja_confiee: true, pas_confiee: true, gestionnaire_introuvable: true,
+      pas_a_gerer: true, pas_en_gestion: true, preavis_deja_donne: true, volume_de_gestion_depasse: true, deja_confiee: true, pas_confiee: true, gestionnaire_introuvable: true, scierie_a_choisir: true, scierie_saisie: true, bois_inadapte: true,
     };
     for (const code of [...Object.keys(codes), 'demande_en_attente']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
   });

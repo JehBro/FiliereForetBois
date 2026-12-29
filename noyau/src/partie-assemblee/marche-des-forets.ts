@@ -290,6 +290,15 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const nombreDeLots = mettreEnVente({ unite, vendeur: contratDeGestionSur(monde(), etat, unite)?.proprietaire ?? joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
         return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
+      case 'livrer_une_coupe': {
+        const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
+        const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance: false, livreeA: commande.scierie }, contexte);
+        return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'livraison_demandee' });
+      }
+      case 'rattacher_la_foret': {
+        const { [unite]: _, ...autres } = etat.rattachements;
+        return { ...etat, rattachements: commande.scierie === null ? autres : { ...autres, [unite]: commande.scierie } };
+      }
       case 'vendre_la_foret': {
         const { prixMinimum } = commande;
         return noter({ ...etat, annonces: [...etat.annonces, { unite, vendeur: joueur, depuis: jour, estimation: prixMinimum, prixMinimum }] }, { jour, unite, nom: 'foret_mise_en_vente', montant: prixMinimum });
@@ -355,7 +364,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };

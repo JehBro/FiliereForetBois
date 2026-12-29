@@ -11,10 +11,13 @@ import { lireNombre, type Parametres } from '../parametres';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
 import { creerCertifications, REFERENTIELS, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
+import { peutScier } from './bots';
+import { boisDeLaCoupe } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
 import type { creerExpertises } from './expertises';
 import { contratDeGestionSur, creerGestionPourAutrui, offreDeGestionSur } from './gestion-pour-autrui';
+import { estSaisie, scieriesDuJoueur } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import { sePeutCouper, type Monde } from './monde';
 import { promisEnSeance } from './offres-de-coupe';
@@ -28,6 +31,10 @@ export type CommandeDeForet =
   | { type: 'faire_une_offre'; unite: number; prix: Centimes; pret: PretDemande | null }
   // `sansAutorisation` : le joueur n'attend pas la réponse et risque une amende (D-0161).
   | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes; sansAutorisation?: true; auDelaDuVolume?: true }
+  // U-0155 : le bois de ses forêts pour sa propre scierie, sans vente. `scierie` : son rang.
+  | { type: 'livrer_une_coupe'; unite: number; coupe: SorteDeCoupe; scierie: number }
+  // U-0155 : la scierie que cette forêt sert, proposée d'abord pour ses coupes ; null pour aucune.
+  | { type: 'rattacher_la_foret'; unite: number; scierie: number | null }
   | { type: 'retirer_la_coupe'; unite: number }
   // U-0045, D-0353 P1.
   | { type: 'vendre_la_foret'; unite: number; prixMinimum: Centimes }
@@ -57,6 +64,7 @@ export type RefusDeForet =
   | 'foret_en_vente' | 'foret_pas_en_vente' | 'vente_de_foret_promise'
   | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'deja_confiee' | 'pas_confiee' | 'gestionnaire_introuvable' | 'volume_de_gestion_depasse'
   | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
+  | 'scierie_a_choisir' | 'scierie_saisie' | 'bois_inadapte'
   | RefusDePret;
 
 export type LireModule = <T>(module: string) => T;
@@ -65,7 +73,7 @@ const montantPermis = (v: unknown): v is Centimes => Number.isSafeInteger(v) && 
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
   if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion' || type === 'reprendre_la_gestion') return { type, unite: rang };
@@ -85,6 +93,11 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   if (type === 'vendre_une_coupe' && SORTES_DE_COUPE.includes(coupe as SorteDeCoupe) && typeof enSeance === 'boolean' && montantPermis(prixMinimum)) {
     return { type, unite: rang, coupe: coupe as SorteDeCoupe, enSeance, prixMinimum, ...(sansAutorisation === true ? { sansAutorisation } : {}), ...(auDelaDuVolume === true ? { auDelaDuVolume } : {}) };
   }
+  const versUneScierie = Number.isSafeInteger(scierie) && (scierie as number) >= 0;
+  if (type === 'livrer_une_coupe' && SORTES_DE_COUPE.includes(coupe as SorteDeCoupe) && versUneScierie) {
+    return { type, unite: rang, coupe: coupe as SorteDeCoupe, scierie: scierie as number };
+  }
+  if (type === 'rattacher_la_foret' && (versUneScierie || scierie === null)) return { type, unite: rang, scierie: scierie as number | null };
   return null;
 }
 
@@ -114,6 +127,17 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
     const vendeur = contrat?.proprietaire ?? monde().joueur;
     // Une forêt à vendre ne change plus jusqu'à la signature.
     const foretEnVente = [...forets.annonces, ...forets.promesses].some((v) => v.unite === unite && v.vendeur === vendeur);
+
+    // Pourquoi rien ne se coupe ici aujourd'hui, que le bois soit vendu ou livré.
+    function refusDeCouper(sorte: SorteDeCoupe): RefusDeForet | null {
+      if (forets.saisies.includes(unite)) return 'foret_saisie';
+      if (foretEnVente) return 'foret_en_vente';
+      if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
+      if (enChantier()) return 'chantier_en_cours';
+      if (!sePeutCouper(monde(), unite)) return 'inexploitable';
+      return coupeDuJoueur(sorte, lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null ? 'rien_a_couper' : null;
+    }
+
     switch (commande.type) {
       case 'commander_une_expertise':
         if (forets.expertisesCommandees.some((e) => e.unite === unite)) return 'expertise_en_cours';
@@ -136,17 +160,27 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       case 'vendre_une_coupe': {
         // Le risque d'une coupe sans autorisation serait pour le propriétaire.
         if (!estAMoi && (contrat === null || commande.sansAutorisation)) return 'pas_a_vous';
-        if (forets.saisies.includes(unite)) return 'foret_saisie';
-        if (foretEnVente) return 'foret_en_vente';
-        if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
-        if (enChantier()) return 'chantier_en_cours';
-        if (!sePeutCouper(monde(), unite)) return 'inexploitable';
+        const cause = refusDeCouper(commande.coupe);
+        if (cause !== null) return cause;
         const foret = lire<EtatDeLaForet>('croissance').unites[unite];
-        const coupe = coupeDuJoueur(commande.coupe, foret, monde(), p);
-        if (coupe === null) return 'rien_a_couper';
+        const coupe = coupeDuJoueur(commande.coupe, foret, monde(), p)!;
         const depasse = contrat !== null && !commande.auDelaDuVolume && gestion.depasserait(contrat, gestion.volumeDeLaCoupeM3(coupe, foret), { lire });
         return depasse ? 'volume_de_gestion_depasse' : null;
       }
+      case 'livrer_une_coupe': {
+        if (!estAMoi) return 'pas_a_vous';
+        const cause = refusDeCouper(commande.coupe);
+        if (cause !== null) return cause;
+        const scierie = scieriesDuJoueur(lire, monde()).find((s) => s.rang === commande.scierie);
+        if (scierie === undefined) return 'scierie_a_choisir';
+        if (estSaisie(lire, scierie.id)) return 'scierie_saisie';
+        const foret = lire<EtatDeLaForet>('croissance').unites[unite];
+        const composants = boisDeLaCoupe(coupeDuJoueur(commande.coupe, foret, monde(), p)!, foret, monde());
+        return peutScier(scierie, { composants }, monde()) ? null : 'bois_inadapte';
+      }
+      case 'rattacher_la_foret':
+        if (!estAMoi) return 'pas_a_vous';
+        return commande.scierie === null || scieriesDuJoueur(lire, monde()).some((s) => s.rang === commande.scierie) ? null : 'scierie_a_choisir';
       // Comme pour un bot : une coupe en cours se finit avant que la forêt change de main.
       case 'vendre_la_foret':
         if (!estAMoi) return 'pas_a_vous';

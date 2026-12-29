@@ -77,6 +77,7 @@ export type NomDeNouvelle =
   | 'gestion_prise' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue' | 'gestion_confiee' | 'gestion_a_reprendre' | 'gestion_reprise' | 'coupe_du_gestionnaire'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
+  | 'livraison_demandee' | 'coupe_livree' | 'livraison_impossible'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
@@ -167,6 +168,8 @@ export interface EtatDesForets {
   certifications: CertificationDeForet[];
   // Forêts que d'autres confient au joueur (U-0110), et les siennes s'il les confie (U-0111).
   gestion: EtatDeLaGestion;
+  // Rang de la scierie du joueur que sert chaque forêt rattachée (U-0155, D-0165 R1).
+  rattachements: Record<string, number>;
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

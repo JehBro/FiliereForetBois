@@ -64,7 +64,7 @@ const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_MEMOIRE = 7; // constante : jours d'une semaine
 
-export function peutScier(scierie: Scierie, lot: LotSurPied, monde: Monde): boolean {
+export function peutScier(scierie: Scierie, lot: Pick<LotSurPied, 'composants'>, monde: Monde): boolean {
   const aScier = lot.composants.filter((c) => c.usage === 'sciage');
   return aScier.length > 0 && aScier.every((c) => scieCetteEssence(scierie, c.essence, monde));
 }
