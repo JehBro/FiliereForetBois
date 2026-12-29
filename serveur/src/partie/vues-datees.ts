@@ -25,7 +25,7 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat, degagement, aide, assurance, certification, gestion, venteDeMaForet: vente } = vue;
+  const { expertise, negociation, achat, degagement, aide, assurance, certification, gestion, gestionnaire, venteDeMaForet: vente } = vue;
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
@@ -38,6 +38,7 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
       engagement: certification.engagement && { ...certification.engagement, echeanceLe: dater(certification.engagement.echeanceLe), suspendueJusquAu: siConnu(certification.engagement.suspendueJusquAu) },
     },
     gestion: gestion && { ...gestion, contrat: gestion.contrat && { ...gestion.contrat, debutLe: dater(gestion.contrat.debutLe), finLe: siConnu(gestion.contrat.finLe) } },
+    gestionnaire: gestionnaire && { ...gestionnaire, contrat: gestionnaire.contrat && { ...gestionnaire.contrat, debutLe: dater(gestionnaire.contrat.debutLe), finLe: siConnu(gestionnaire.contrat.finLe) } },
     venteDeMaForet: vente && {
       ...vente,
       annonce: vente.annonce && { ...vente.annonce, depuis: dater(vente.annonce.depuis) },

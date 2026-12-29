@@ -11,15 +11,16 @@ import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { chablisAVendre } from '../foret/chablis';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
+import { volumeCoupeParLeGestionnaireBot } from '../marche/forets';
 import { offreDeCoupesApresPrix } from '../marche/prix-des-produits';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
-import { composer, composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
+import { boisDeLaCoupe, composer, composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche, LotSurPied, UniteRetiree } from './marche-du-bois';
-import { estConfiee } from './gestion-pour-autrui';
-import { capaciteAnnuelleM3, type Monde } from './monde';
+import { creerGestionPourAutrui, estConfiee, gerantDuJoueur } from './gestion-pour-autrui';
+import { capaciteAnnuelleM3, sePeutCouper, type Monde } from './monde';
 import { creerMiseEnVente } from './mise-en-vente';
-import { uniformePour } from './ordres';
+import { annoncer, uniformePour } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 import type { Proprietaire } from './unites-du-monde';
 
@@ -39,14 +40,9 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
   const { partVenteFaconnee } = creerDebouchesExterieurs(p);
   const partsFaconnees = { publique: valeurDeLaTable(lireTable(p, 'part_vente_faconnee'), 'publique', 'part_vente_faconnee') };
 
-  // D-0301 P5 : ce qui est trop escarpé n'est jamais mis en vente ; D-0300 P3 : au câble,
-  // rien ne se vend sans équipe.
   const equipesAuCable = () => monde().equipes.filter((e) => e.chaine === 'cable').length;
   const mettreEnVente = creerMiseEnVente(monde, p);
-  const vendable = (rang: number) => {
-    const { exploitable, terrain } = monde().unites[rang];
-    return exploitable && (terrain !== 'cable' || equipesAuCable() > 0);
-  };
+  const vendable = (rang: number) => sePeutCouper(monde(), rang);
 
   const decideLuiMeme = ({ archetype }: Proprietaire) => archetype === 'A1' || archetype === 'A2';
 
@@ -60,6 +56,22 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
   }
 
   const proprietes = (contexte: ContexteDePas) => proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets'));
+  const gestion = creerGestionPourAutrui(monde, p);
+
+  // Qui décide des coupes de cette unité ; null : le joueur, chez lui ou dans une forêt qu'il gère.
+  function decideur(rang: number, contexte: ContexteDePas): Proprietaire | null {
+    const forets = contexte.lire<EtatDesForets>('forets');
+    const proprietaire = proprietes(contexte).de(rang);
+    if (proprietaire.archetype === 'joueur') return forets.saisies.includes(rang) ? null : gerantDuJoueur(monde(), forets);
+    return estConfiee(forets, proprietaire.id) ? null : proprietaire;
+  }
+
+  // D-0361 P4 : une coupe entière, ou rien ; ce que le gestionnaire a déjà mis en vente compte.
+  function tientDansLeContrat(m3: number, contexte: ContexteDePas): boolean {
+    const confiee = contexte.lire<EtatDesForets>('forets').gestion.confiee!;
+    return volumeCoupeParLeGestionnaireBot(m3, confiee.volumeMaxM3 - confiee.venduM3 - gestion.enVenteM3(confiee, contexte)) === m3;
+  }
+
   const bots = (contexte: ContexteDePas) => proprietes(contexte).proprietaires.filter((pr) => pr.archetype !== 'joueur');
 
   // Multiplicateur des chances de base, recalculé chaque année : l'offre attendue vaut
@@ -107,12 +119,16 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
     const coupe = chablisAVendre(unite).length > 0 ? COUPE_DES_CHABLIS : coupePossible(unite, monde(), p);
     if (coupe === null) return;
-    const { id, archetype } = proprietes(contexte).de(rang);
-    // Le joueur vend lui-même ses coupes, et celles des forêts qu'il gère ; la suite d'un lot retiré avant s'arrête là.
-    if (archetype === 'joueur' || estConfiee(contexte.lire<EtatDesForets>('forets'), id)) return;
+    // La forêt a pu changer de mains depuis le retrait d'un lot : la suite de cette coupe s'arrête là.
+    const vendeur = decideur(rang, contexte);
+    if (vendeur === null || vendeur.archetype === 'joueur') return;
+    const { id, archetype } = vendeur;
+    const duJoueur = id === monde().joueur;
+    if (duJoueur && !tientDansLeContrat(versM3(volumeTotal(boisDeLaCoupe(coupe, unite, monde()))) * partRestante, contexte)) return;
     const enSeance = uniformePour(contexte, `canal:${rang}`) < monde().ventes.partVendueEnSeance(archetype);
     const partFaconnee = partVenteFaconnee(archetype === 'publique' ? 'publique' : 'prive', partsFaconnees);
-    mettreEnVente({ unite: rang, vendeur: id, coupe, partRestante, enSeance, partFaconnee }, contexte);
+    const lots = mettreEnVente({ unite: rang, vendeur: id, coupe, partRestante, enSeance, partFaconnee, ...(duJoueur ? { parLeGestionnaire: true as const } : {}) }, contexte);
+    if (duJoueur && lots > 0) annoncer(contexte, { unite: rang, nom: 'coupe_du_gestionnaire' });
   }
 
   // Chaque premier du mois : les lots retirés dont le délai est passé reviennent, puis
@@ -130,8 +146,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const invendus = lotsInvendus(contexte);
     const reportees = new Set<number>();
     const vendreSiPossible = (rang: number, boisMenace: boolean, volumeDeLaCoupe: () => Volume) => {
-      const proprietaire = proprietes(contexte).de(rang);
-      if (proprietaire.archetype === 'joueur' || estConfiee(contexte.lire<EtatDesForets>('forets'), proprietaire.id)) return;
+      const proprietaire = decideur(rang, contexte);
+      if (proprietaire === null) return;
       const petit = decideLuiMeme(proprietaire);
       // Une grande forêt n'attend que là où un lot est resté ; son plan y reviendra.
       if (occupees.has(rang) || (!petit && coupeDeLUniteReportee(invendus.unites.has(rang), boisMenace))) return;
@@ -154,7 +170,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const couper = (rang: number) => vendreSiPossible(rang, false, () => volumeDeLaCoupePossible(unites[rang], monde(), p));
     // Celles qui attendaient passent avant les nouvelles.
     coupesReportees.forEach(couper);
-    for (const proprietaire of bots(contexte)) unitesACouper(proprietaire, rythme, contexte).forEach(couper);
+    const gerant = gerantDuJoueur(monde(), contexte.lire<EtatDesForets>('forets'));
+    for (const proprietaire of [...bots(contexte), ...(gerant === null ? [] : [gerant])]) unitesACouper(proprietaire, rythme, contexte).forEach(couper);
     return { vendueAuCable: auCable, coupesReportees: [...reportees] };
   }
 

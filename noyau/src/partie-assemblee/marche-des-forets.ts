@@ -326,6 +326,10 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return noter(gestion.accepter(etat, offreDeGestionSur(monde(), etat, unite)!, jour), { jour, unite, nom: 'gestion_prise' });
       case 'rendre_la_gestion':
         return noter(gestion.donnerSonPreavis(etat, contratDeGestionSur(monde(), etat, unite)!, jour), { jour, unite, nom: 'gestion_preavis' });
+      case 'confier_la_gestion':
+        return noter(gestion.confier(etat, commande, jour), { jour, unite: null, nom: 'gestion_confiee' });
+      case 'reprendre_la_gestion':
+        return noter(gestion.reprendre(etat, jour), { jour, unite: null, nom: 'gestion_a_reprendre' });
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -351,7 +355,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [] }, ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
@@ -376,6 +380,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const { etat: suivant, rompu } = gestion.compterLaVente(etat as EtatDesForets, unite, volumeM3);
         return rompu ? noter(suivant, { jour: contexte.jourDeJeu, unite, nom: 'gestion_rompue' }) : suivant;
       }
+      if (ordre.type === 'coupe_du_gestionnaire_vendue') return gestion.compterLaVenteDuGestionnaire(etat as EtatDesForets, ordre.volumeM3 as number);
       if (ordre.type === 'saisir') return saisir(etat as EtatDesForets, ordre.unites as number[], contexte);
       if (ordre.type === 'demander_le_degagement') {
         const demande = ordre.degagement as DegagementADecider;

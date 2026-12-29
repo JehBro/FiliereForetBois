@@ -279,12 +279,12 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   }
 
   // D-0288 P7, D-0359 P1 : l'industrie prend, à son prix, ce qui n'est pas sciable et les lots où le bois
-  // d'œuvre est minoritaire. Ce prix se paie au bord de la route : le transport est déjà à sa charge.
+  // d'œuvre est minoritaire. Le débardage est déjà dans le coût d'exploitation du lot.
   function offreDeLIndustrieM3(lot: LotSurPied): Centimes | null {
     const total = volumeTotal(lot.composants);
     const auBordM3 = Math.round(lot.composants.reduce((s, c) => s + versM3(c.volume) * monde().essences[c.essence].prixIndustrieM3, 0) / versM3(total));
     const partBoisDOeuvre = volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')) / total;
-    return debouches.offreIndustrielleSurPied(partBoisDOeuvre, nombre('part_max_bois_oeuvre_lot_industrie'), auBordM3, { abattageM3: lot.exploitationM3, debardageM3: 0, transportM3: 0 });
+    return debouches.offreIndustrielleSurPied(partBoisDOeuvre, nombre('part_max_bois_oeuvre_lot_industrie'), auBordM3, { abattageM3: lot.exploitationM3, debardageM3: 0 });
   }
 
   const industrielDuLot = (lot: LotSurPied) => monde().industriels[lot.id % monde().industriels.length];

@@ -93,11 +93,9 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
 
     resteAchetableM3: (consommationJourM3: number, dejaAcheteM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, dejaAcheteM3, partMax),
 
-    // D-0321 P4 : ce que la grande ligne extérieure paie un lot dont personne n'a voulu ; null si elle
-    // n'en veut pas non plus.
+    // D-0321 P4, D-0360 P2 : ce que la grande ligne extérieure paie un lot dont personne n'a voulu, toutes
+    // essences. Le bois d'industrie du lot reste ici, au bord de la route ; null s'il n'y a que cela.
     offreDeLaGrandeLigne({ composants, exploitationM3 }: { composants: Composant[]; exploitationM3: Centimes }): Centimes | null {
-      const aScier = composants.filter((c) => c.usage === 'sciage');
-      const lot = { resineux: aScier.every((c) => monde().essences[c.essence].groupe === 'resineux'), sciable: aScier.length > 0, invendu: true };
       let total = 0;
       for (const composant of composants) {
         const { essence, usage, volume } = composant;
@@ -107,11 +105,10 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
           continue;
         }
         const prixMoyen = appliquerTaux(depuisEuros(prixSurPied[scie!.prixSurPied]), tauxEnDixMilliemes(qualiteDuComposant(composant, monde())));
-        const prixM3 = rachatParLaGrandeLigneExterieure(lot, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
-        if (prixM3 === null) return null;
-        total += versM3(volume) * Math.max(0, prixM3);
+        const prixM3 = rachatParLaGrandeLigneExterieure({ invendu: true }, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
+        total += versM3(volume) * Math.max(0, prixM3 ?? 0);
       }
-      return lot.sciable ? Math.round(total) : null;
+      return composants.some((c) => c.usage === 'sciage') ? Math.round(total) : null;
     },
   };
 }

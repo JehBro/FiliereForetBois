@@ -85,12 +85,18 @@ export function emporteLaVente(
 // D-0353 P1 : une forêt se revend au prix de référence ; les frais de vente se paient à part.
 export const valeurDeRevente = (prixDeReference: Centimes): Centimes => prixDeReference;
 
-// D-0353 P4 : qui gère pour autrui ne coupe pas plus que ce que la forêt produit.
-export const volumeMaxParAnEnGestionPourAutrui = (accroissementAnnuelM3: number): number => accroissementAnnuelM3;
+// D-0361 P1 : qui gère pour autrui peut couper la pousse de tout le contrat, quand il veut.
+export const volumeMaxDuContratDeGestion = (accroissementAnnuelM3: number, dureeContratAns: number): number => accroissementAnnuelM3 * dureeContratAns;
 
-// D-0353 P4 : seuls les petits propriétaires confient leur forêt. `tirage` est dans [0, 1[.
-export const publieUneOffreDeGestion = (archetype: 'A1' | 'A2' | 'A3' | 'A4', gereLuiMeme: boolean, tirage: number, probaOffreGestion: number): boolean =>
-  (archetype === 'A1' || archetype === 'A2') && !gereLuiMeme && tirage < probaOffreGestion;
+// D-0353 P4 : seuls les petits propriétaires confient leur forêt, et s'il y a une coupe à y faire
+// (D-0361 P1). `tirage` est dans [0, 1[.
+export const publieUneOffreDeGestion = (archetype: 'A1' | 'A2' | 'A3' | 'A4', gereLuiMeme: boolean, tirage: number, probaOffreGestion: number, coupePossibleDansLeVolume: boolean): boolean =>
+  (archetype === 'A1' || archetype === 'A2') && !gereLuiMeme && tirage < probaOffreGestion && coupePossibleDansLeVolume;
+
+// D-0361 P4 : un gestionnaire bot coupe comme un propriétaire bot, dans la limite du joueur.
+export const volumeCoupeParLeGestionnaireBot = (volumeDUnProprietaireBotM3: number, limiteDuJoueurM3: number): number => Math.min(volumeDUnProprietaireBotM3, limiteDuJoueurM3);
+
+export const gestionnaireBotAccepte = (partDesVentesOfferte: number, tauxRemuneration: number): boolean => partDesVentesOfferte >= tauxRemuneration;
 
 export interface PeuplementAReunir {
   type: string;
@@ -103,4 +109,20 @@ export function reunirDeuxPeuplements(a: PeuplementAReunir, b: PeuplementAReunir
   if (a.type !== b.type) throw new RangeError(`peuplements de types différents : ${a.type} et ${b.type}`);
   const surfaceHa = a.surfaceHa + b.surfaceHa;
   return { type: a.type, ageAns: (a.ageAns * a.surfaceHa + b.ageAns * b.surfaceHa) / surfaceHa, surfaceHa };
+}
+
+export interface BoisAReunir {
+  surfaceHa: number;
+  volumeM3Ha: number;
+  // Part de chaque essence dans le volume.
+  essences: Record<string, number>;
+}
+
+// D-0361 P5 : les volumes s'additionnent ; chaque essence compte donc pour sa part du volume.
+export function reunirEssencesEtVolumes(a: BoisAReunir, b: BoisAReunir): { volumeM3Ha: number; essences: Record<string, number> } {
+  const volumeM3 = (bois: BoisAReunir) => bois.surfaceHa * bois.volumeM3Ha;
+  const totalM3 = volumeM3(a) + volumeM3(b);
+  const noms = [...new Set([...Object.keys(a.essences), ...Object.keys(b.essences)])];
+  const essences = noms.map((e) => [e, ((a.essences[e] ?? 0) * volumeM3(a) + (b.essences[e] ?? 0) * volumeM3(b)) / totalM3]);
+  return { volumeM3Ha: totalM3 / (a.surfaceHa + b.surfaceHa), essences: Object.fromEntries(essences) };
 }

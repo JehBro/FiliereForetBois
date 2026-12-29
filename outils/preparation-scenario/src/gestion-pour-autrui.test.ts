@@ -1,4 +1,4 @@
-// Le joueur gère la forêt d'un autre (U-0110, D-0226, D-0353 P4). Tests du développeur, sur un petit bassin.
+// Le joueur gère la forêt d'un autre (U-0110, D-0226, D-0353 P4, D-0361). Tests du développeur, sur un petit bassin.
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
@@ -8,6 +8,10 @@ import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { proprietesActuelles, type EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
+import { sePeutCouper } from '../../../noyau/src/partie-assemblee/monde';
+import { volumeDeLaCoupePossible } from '../../../noyau/src/partie-assemblee/coupes';
+import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
+import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
 const p = parametresComplets(PARAMETRES_DU_JEU);
@@ -25,9 +29,9 @@ let depart: EtatPartie; // le 2 janvier de la deuxième année, sans tempête
 let unite: number; // une parcelle où une coupe est possible, chez un propriétaire qui propose sa gestion
 let gere: EtatPartie;
 const vendre = (enPlus: { auDelaDuVolume?: true } = {}) => ({ type: 'vendre_une_coupe', unite, coupe: 'entretien', enSeance: false, prixMinimum: 1, ...enPlus }) as const;
-const avecUnVolumeMax = (etat: EtatPartie, volumeMaxParAnM3: number): EtatPartie => {
+const avecUnVolumeMax = (etat: EtatPartie, volumeMaxM3: number): EtatPartie => {
   const { gestion } = forets(etat);
-  return { ...etat, modules: { ...etat.modules, forets: { ...forets(etat), gestion: { ...gestion, contrats: gestion.contrats.map((c) => ({ ...c, volumeMaxParAnM3 })) } } } };
+  return { ...etat, modules: { ...etat.modules, forets: { ...forets(etat), gestion: { ...gestion, contrats: gestion.contrats.map((c) => ({ ...c, volumeMaxM3 })) } } } };
 };
 
 beforeAll(() => {
@@ -42,21 +46,32 @@ beforeAll(() => {
 }, 120_000);
 
 describe('les offres', () => {
-  it('environ un petit propriétaire sur vingt en publie une dans l’année ; ni l’État ni les grands', () => {
+  it('au plus un petit propriétaire sur vingt en publie une dans l’année ; ni l’État ni les grands', () => {
     const { proprietaires } = proprietesActuelles(partie.monde(), forets(depart));
     const petits = proprietaires.filter((pr) => pr.archetype === 'A1' || pr.archetype === 'A2');
     const offres = forets(depart).gestion.offres;
-    expect(offres.length / petits.length).toBeGreaterThan(0.03);
+    expect(offres.length).toBeGreaterThan(0);
     expect(offres.length / petits.length).toBeLessThan(0.07);
     const parId = new Map(petits.map((pr) => [pr.id, pr]));
     for (const o of offres) expect(parId.has(o.proprietaire)).toBe(true);
   });
 
+  it('chaque forêt proposée a une coupe qui tient dans les cinq ans de pousse (D-0361 P1)', () => {
+    const { unites } = depart.modules.croissance as EtatDeLaForet;
+    const parId = new Map(proprietesActuelles(partie.monde(), forets(depart)).proprietaires.map((pr) => [pr.id, pr]));
+    for (const { proprietaire, volumeMaxM3, pousseParAnM3 } of forets(depart).gestion.offres) {
+      expect(volumeMaxM3).toBeCloseTo(5 * pousseParAnM3, 6);
+      const coupes = parId.get(proprietaire)!.unites.filter((u) => sePeutCouper(partie.monde(), u)).map((u) => versM3(volumeDeLaCoupePossible(unites[u], partie.monde(), p)));
+      // La forêt a poussé d'un jour depuis l'offre.
+      expect(coupes.some((m3) => m3 > 0 && m3 <= volumeMaxM3 * 1.01)).toBe(true);
+    }
+  });
+
   it('dit ce que la forêt produit, la part du joueur, la durée et le préavis', () => {
     const vue = partie.vueDeLaParcelle(depart, unite);
     expect(vue.gestion).toMatchObject({ tauxDeRemuneration: 0.08, dureeAns: 5, preavisMois: 6, contrat: null });
-    expect(vue.gestion!.volumeMaxParAnM3 / vue.gestion!.surfaceHa).toBeGreaterThan(0);
-    expect(vue.gestion!.volumeMaxParAnM3 / vue.gestion!.surfaceHa).toBeLessThan(25);
+    expect(vue.gestion!.volumeMaxM3 / vue.gestion!.surfaceHa).toBeGreaterThan(0);
+    expect(vue.gestion!.volumeMaxM3 / vue.gestion!.surfaceHa).toBeLessThan(5 * 25);
     expect(vue.coupes).toEqual([]);
   });
 
@@ -73,7 +88,7 @@ describe('le contrat', () => {
   it('le joueur y décide des coupes, pas du reste', () => {
     const vue = partie.vueDeLaParcelle(gere, unite);
     expect(vue.proprietaire).toBe('prive');
-    expect(vue.gestion!.contrat).toMatchObject({ finLe: null, venduCetteAnneeM3: 0 });
+    expect(vue.gestion!.contrat).toMatchObject({ finLe: null, venduM3: 0 });
     expect(vue.coupes.length).toBeGreaterThan(0);
     expect(partie.situationDuJoueur(gere).gerees).toContain(unite);
     expect(partie.situationDuJoueur(gere).miennes).toEqual([]);
@@ -87,7 +102,7 @@ describe('le contrat', () => {
     expect(marche(attendre(gere, 200)).lots.filter((l) => l.vendeur === proprietaire)).toEqual([]);
   });
 
-  it('au-delà du volume de l’année, il faut confirmer', () => {
+  it('au-delà du volume du contrat, il faut confirmer', () => {
     expect(partie.refus(avecUnVolumeMax(gere, 0.1), vendre())).toBe('volume_de_gestion_depasse');
     expect(partie.refus(avecUnVolumeMax(gere, 0.1), vendre({ auDelaDuVolume: true }))).toBeNull();
     expect(partie.refus(avecUnVolumeMax(gere, 100_000), vendre())).toBeNull();
@@ -103,7 +118,7 @@ describe('le contrat', () => {
     expect(dues.length).toBeGreaterThan(0);
     expect(dues.every((e) => e.de === vente.vendeur && e.vers === 'joueur')).toBe(true);
     expect(dues.reduce((s, e) => s + e.montant, 0)).toBeLessThanOrEqual(vente.prix * 0.08 + dues.length);
-    expect(forets(etat).gestion.contrats[0].venduCetteAnneeM3).toBeGreaterThan(0);
+    expect(forets(etat).gestion.contrats[0].venduM3).toBeGreaterThan(0);
     expect(noms(attendre(etat, 200))).toContain('commission_recue');
   });
 
@@ -114,6 +129,13 @@ describe('le contrat', () => {
     expect(forets(etat).gestion.contrats).toEqual([]);
     expect(commissions(etat).length).toBeGreaterThan(0);
     expect(partie.vueDeLaParcelle(etat, unite).coupes).toEqual([]);
+  });
+
+  it('le volume permis ne change qu’au bout des cinq ans, puis chaque année en ajoute une', () => {
+    const contrat = (etat: EtatPartie) => forets(etat).gestion.contrats[0];
+    const vieilli = (jours: number): EtatPartie => ({ ...gere, modules: { ...gere.modules, forets: { ...forets(gere), gestion: { ...forets(gere).gestion, contrats: [{ ...contrat(gere), debutLe: gere.jourCourant + 1 - jours }] } } } });
+    expect(contrat(attendre(vieilli(4 * 365), 1)).volumeMaxM3).toBe(contrat(gere).volumeMaxM3);
+    expect(contrat(attendre(vieilli(5 * 365), 3)).volumeMaxM3).toBe(contrat(gere).volumeMaxM3 + contrat(gere).pousseParAnM3);
   });
 
   it('le joueur s’en va avec un préavis de six mois', () => {

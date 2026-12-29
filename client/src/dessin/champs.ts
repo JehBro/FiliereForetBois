@@ -22,7 +22,7 @@ export function champDeMontant(intitule: string, centimes: number | null): { blo
 }
 
 // Une décision : ce qu'elle coûte et ce qu'elle fait, puis un seul bouton (U-0097).
-export function bloc<C>(titre: string | null, contenu: HTMLElement[], bouton: string, commander: (commande: C) => Promise<string | null>, preparer: () => C | null): HTMLElement {
+export function bloc<C>(titre: string | null, contenu: HTMLElement[], bouton: string, commander: (commande: C) => Promise<string | null>, preparer: () => C | null, illisible = MONTANT_ILLISIBLE): HTMLElement {
   const envoyer = element('button', { class: 'bouton', type: 'submit' }, bouton);
   const message = element('p', { class: 'message', role: 'alert' });
   const formulaire = element('form', { class: 'fiche-action', novalidate: '' }, ...(titre === null ? [] : [element('h3', {}, titre)]), ...contenu, message, envoyer);
@@ -30,7 +30,7 @@ export function bloc<C>(titre: string | null, contenu: HTMLElement[], bouton: st
     e.preventDefault();
     const commande = preparer();
     if (commande === null) {
-      message.textContent = MONTANT_ILLISIBLE;
+      message.textContent = illisible;
       return;
     }
     envoyer.disabled = true;

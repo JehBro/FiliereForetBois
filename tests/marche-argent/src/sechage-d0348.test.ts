@@ -38,3 +38,29 @@ describe('Coût du séchoir et séchoirs au départ [D-0352]', () => {
     expect(Marche.volumeSecheParCelluleParAn(250, 40)).toBeCloseTo(2_281.25, 9);
   });
 });
+
+describe('Voies de séchage, sécheur du dehors, séchage à l’air [D-0362 P3, P5]', () => {
+  // Familles inventées : la vraie table est privée.
+  const table = { verte: 0, seche: 1 };
+
+  it('une famille qui ne se vend pas sèche ne passe jamais au séchoir, ni chez un sécheur du dehors : vert ou séché à l’air', () => {
+    for (const place of [true, false]) {
+      const voies = Marche.voiesPourDesSciages('verte', table, place);
+      expect(voies).not.toContain('sechoir');
+      expect(voies).not.toContain('secheur_du_dehors');
+      expect(voies).toContain('vert');
+      expect(voies).toContain('air');
+    }
+  });
+
+  it('une famille vendue sèche va au séchoir s’il y a la place', () => {
+    expect(Marche.voiesPourDesSciages('seche', table, true)).toContain('sechoir');
+  });
+
+  it('séchoir plein : chez le sécheur du dehors, ou à l’air si le joueur le choisit', () => {
+    const voies = Marche.voiesPourDesSciages('seche', table, false);
+    expect(voies).not.toContain('sechoir');
+    expect(voies).toContain('secheur_du_dehors');
+    expect(voies).toContain('air');
+  });
+});

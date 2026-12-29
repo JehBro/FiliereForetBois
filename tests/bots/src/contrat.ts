@@ -1000,16 +1000,14 @@ export interface ModuleDepartDuBassin {
   /** P6 : une grande ligne au plus, puis moyennes et petites jusqu'à la consommation du bassin. */
   scieriesBotsDeDepart(consommationDuBassinM3: number, capaciteParTaille: Record<TailleDeScierie, number>): TailleDeScierie[];
   /**
-   * D-0318 P1 amendée par D-0358 P1 : production réelle de sciages rapportée au bassin = production de la région ÷ sa surface
-   * forestière × surface forestière du bassin. `marge_capacite_sciage` n'est plus un plafond.
+   * D-0318 P1 (rétablie par D-0360 P1) : capacité de sciage du bassin au plus = production réelle de sciages de la région ÷ sa surface forestière
+   * × surface forestière du bassin × `marge_capacite_sciage` (1,2).
    */
-  productionReelleRapporteeAuBassin(productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number): number;
-  /**
-   * D-0358 P1 et sa précision : les scieries du bassin prennent la combinaison de tailles dont la capacité est la plus proche de cette
-   * production, au-dessus ou au-dessous, sans dépasser le nombre de scieries prévu par D-0280. Une grande ligne entre dans le bassin
-   * si cette combinaison la contient. Remplace D-0318 P1 (grande ligne qui tient dans la capacité) et D-0320 P4. Rend son rang.
-   */
-  combinaisonLaPlusProche(productionRapporteeM3: number, combinaisons: { nombreDeScieries: number; capaciteM3: number }[], nombreMaxD0280: number): number;
+  capaciteDeSciageMaxDuBassin(productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number, marge: number): number;
+  /** D-0318 P1 : une grande ligne n'est placée dans le bassin que si elle tient dans cette capacité ; sinon elle reste client extérieur. */
+  grandeLigneDansLeBassin(capaciteDejaPlaceeM3: number, capaciteDeLaGrandeLigneM3: number, capaciteMaxM3: number): boolean;
+  /** D-0320 P4 : si même les plus petites lignes dépassent la capacité de D-0318, le nombre de scieries de D-0280 est arrondi à l'entier inférieur. */
+  nombreDeScieriesDuBassin(nombreD0280: number, capaciteMaxM3: number, capaciteDUnePetiteLigneM3: number): number;
 }
 
 /** Acheteurs d'industrie et d'énergie, prix extérieur du négociant (D-0290 P1, P2). [CONTRAT PROPOSÉ] forme. */
@@ -1031,9 +1029,10 @@ export interface ModuleDebouchesExterieurs {
   negociantAchete(prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean;
   /**
    * D-0359 P1 : offre d'un acheteur de bois d'industrie sur un lot sur pied : seulement si la part de bois d'œuvre ne dépasse pas
-   * `part_max_bois_oeuvre_lot_industrie` (0,5) ; offre = prix du bois d'industrie − abattage − débardage − transport, au m³. null sinon.
+   * `part_max_bois_oeuvre_lot_industrie` (0,5) ; offre = prix du bois d'industrie (bord de route) − abattage − débardage, au m³ ;
+   * pas le transport (D-0360 P3). Le lot part tout entier à l'industrie. null sinon.
    */
-  offreIndustrielleSurPied(partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes; transportM3: Centimes }): Centimes | null;
+  offreIndustrielleSurPied(partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes }): Centimes | null;
 }
 
 // ─── Banc B6 : réglages et simulations (D-0294) ─────────────────────────────
@@ -1120,8 +1119,8 @@ export interface ModuleBancB6 {
   alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRapporteeM3: number, repere: [number, number]): boolean;
   /** D-0321 P6 : repère affiché, non jugé : part du bois scié dans le bassin venue de l'extérieur. */
   partDuBoisVenuDeLExterieur(volumeScieVenuDehorsM3: number, volumeScieTotalM3: number): number;
-  /** D-0359 P4 et sa précision : repère affiché, non jugé : part du bois d'industrie dans la récolte du bassin, à côté du repère Agreste 2022 de la région. */
-  partDuBoisDIndustrieDansLaRecolte(volumeBoisIndustrieM3: number, recolteTotaleM3: number, region: string, reperes2022: Record<string, number>): { part: number; repere: number };
+  /** D-0359 P4, D-0360 P4 : repère affiché, non jugé : part du bois d'industrie et d'énergie dans la récolte du bassin, à côté du repère Agreste 2022 « industrie plus énergie » de la région. */
+  partDuBoisDIndustrieEtDEnergieDansLaRecolte(volumeIndustrieEtEnergieM3: number, recolteTotaleM3: number, region: string, reperes2022: Record<string, number>): { part: number; repere: number };
 }
 
 /** Disparition des petites scieries bots (D-0316 P3, P4). */

@@ -1,7 +1,7 @@
 // Un rapport par lancement (D-0294 P4) : paramètres classés, alertes, médianes et
 // dispersions par profil.
 
-import { alerteCapaciteDeSciage, alerteFermeturesDeScieries, classerParEffet, partDuBoisDIndustrieDansLaRecolte, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
+import { alerteCapaciteDeSciage, alerteFermeturesDeScieries, classerParEffet, partDuBoisDIndustrieEtDEnergieDansLaRecolte, repereDesPrixDeForets, resumeDUnProfil, seuilDAlerte } from '../../../noyau/src/bancs/banc-b6';
 import type { TailleDeLigne } from '../../../noyau/src/partie-assemblee/valeurs';
 import type { PartieJouee } from './serie';
 import type { MesureDesScieries } from './releves';
@@ -88,14 +88,13 @@ function fermetures({ seuils: { fermeturesDeScieries: repere } }: Lancement, tem
 const REPERE_DE_LA_LIGNE: Record<TailleDeLigne, keyof Seuils['caParM3Scie']> = { grande_canter: 'semi_industrielle', moyenne: 'petite_moyenne', petite_ruban: 'tres_petite' };
 const NOM_DE_LA_LIGNE: Record<TailleDeLigne, string> = { grande_canter: 'grande', moyenne: 'moyenne', petite_ruban: 'petite' };
 
-// Récolte commercialisée, Agreste 2022 (D-0359 P4). Celle du jeu compte aussi le bois de chauffage et
-// les rebuts, que ces chiffres rangent à part.
-const PART_DU_BOIS_D_INDUSTRIE_AGRESTE_2022: Record<string, number> = { nouvelle_aquitaine: 0.41, grand_est: 0.3, centre_val_de_loire: 0.31, occitanie: 0.27, bourgogne_franche_comte: 0.21, auvergne_rhone_alpes: 0.1 };
+// Industrie et énergie dans la récolte commercialisée, Agreste 2022 (D-0360 P4).
+const PART_INDUSTRIE_ET_ENERGIE_AGRESTE_2022: Record<string, number> = { nouvelle_aquitaine: 0.53, grand_est: 0.59, centre_val_de_loire: 0.63, occitanie: 0.48, bourgogne_franche_comte: 0.41, auvergne_rhone_alpes: 0.28 };
 
 function boisDIndustrie({ region }: Lancement, mesures: MesureDesScieries[]): string {
   const total = (lire: (m: MesureDesScieries) => number) => mesures.reduce((s, m) => s + lire(m), 0);
-  const { part, repere } = partDuBoisDIndustrieDansLaRecolte(total((m) => m.boisDIndustrieM3), total((m) => m.recolteM3), region, PART_DU_BOIS_D_INDUSTRIE_AGRESTE_2022);
-  return `Bois d'industrie, chauffage compris, dans la récolte : ${nombre(part * 100)} %, contre ${nombre(repere * 100)} % de bois d'industrie seul dans la région (Agreste 2022, montré, pas jugé).`;
+  const { part, repere } = partDuBoisDIndustrieEtDEnergieDansLaRecolte(total((m) => m.boisDIndustrieM3), total((m) => m.recolteM3), region, PART_INDUSTRIE_ET_ENERGIE_AGRESTE_2022);
+  return `Bois d'industrie et d'énergie dans la récolte : ${nombre(part * 100)} %, contre ${nombre(repere * 100)} % dans la région (Agreste 2022, montré, pas jugé).`;
 }
 
 // D-0318 P3 : la capacité est jugée. D-0319 P4 : le chiffre d'affaires par m³ est montré, pas jugé.

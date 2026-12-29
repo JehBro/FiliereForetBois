@@ -1,5 +1,5 @@
 // Le bassin n'est pas une île (D-0321) : un seul « extérieur », sans carte ni visage, vend du bois
-// rond aux scieries, prend leurs sciages, et reprend des résineux dont personne ne veut.
+// rond aux scieries, prend leurs sciages, et reprend les lots dont personne ne veut.
 
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 
@@ -18,12 +18,10 @@ export const volumeAchetableALExterieur = (capaciteAnnuelleM3: number, dejaAchet
 // D-0321 P3 : transport déduit, sans limite de volume.
 export const prixDeVenteDesSciagesALExterieur = (prixDeDepart: Centimes, ecartExport: number): Centimes => appliquerTaux(prixDeDepart, tauxEnDixMilliemes(ecartExport));
 
-export interface LotEnFinDeVente {
-  resineux: boolean;
-  sciable: boolean;
-  invendu: boolean;
-}
+// D-0321 P4, D-0360 P2 : la grande ligne restée hors du bassin n'achète qu'en dernier recours, toutes
+// essences ; null pour un lot encore en vente.
+export const rachatParLaGrandeLigneExterieure = ({ invendu }: { invendu: boolean }, prixExterieur: Centimes, transport: Centimes): Centimes | null =>
+  (invendu ? prixExterieur - transport : null);
 
-// D-0321 P4 : la grande ligne restée hors du bassin n'achète qu'en dernier recours ; null pour un autre lot.
-export const rachatParLaGrandeLigneExterieure = ({ resineux, sciable, invendu }: LotEnFinDeVente, prixExterieur: Centimes, transport: Centimes): Centimes | null =>
-  (resineux && sciable && invendu ? prixExterieur - transport : null);
+// D-0360 P2 : à sa limite pile, il accepte.
+export const rachatAccepteParLeProprietaire = (offre: Centimes, limiteDuProprietaire: Centimes): boolean => offre >= limiteDuProprietaire;

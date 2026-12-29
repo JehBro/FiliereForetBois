@@ -59,7 +59,8 @@ describe('les acheteurs d’industrie (D-0293 P4)', () => {
     const partAScier = (lot: LotSurPied) => volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')) / volumeTotal(lot.composants);
     const achetes = new Set<number>();
     let etat = partie.nouvellePartie(1);
-    for (let jour = 7; jour <= UN_AN; jour += 7) {
+    // Deux ans : ces lots mixtes sont rares dans le petit bassin d'essai.
+    for (let jour = 7; jour <= 2 * UN_AN; jour += 7) {
       etat = jusquA(etat, jour);
       const { lots: enVente, ventes } = marche(etat);
       for (const lot of enVente) lots.set(lot.id, partAScier(lot));
