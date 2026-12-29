@@ -44,7 +44,7 @@ import type { AccesAuMarche } from './dessin/marche';
 import type { Marche } from './vues/marche';
 import type { Equipes } from './vues/equipes';
 import type { Finances } from './vues/finances';
-import type { ForetAVendre } from './vues/forets-a-vendre';
+import type { MarcheDesForets } from './vues/forets-a-vendre';
 import type { Journal } from './vues/journal';
 import type { Scieries } from './vues/scieries';
 import type { OffreDeScierie } from './dessin/scieries';
@@ -141,7 +141,7 @@ async function afficherLeBassin(): Promise<void> {
   };
   const forets = {
     parcelles: async (unites: number[]) => (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles,
-    aVendre: async () => (await appeler<{ forets: ForetAVendre[] }>('GET', '/api/forets')).forets,
+    marche: () => appeler<MarcheDesForets>('GET', '/api/forets'),
     commander: (commande: CommandeDeForet) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
   const finances = {

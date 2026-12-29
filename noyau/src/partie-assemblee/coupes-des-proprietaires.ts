@@ -16,6 +16,7 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { composer, composerLesChablis, COUPE_DES_CHABLIS, coupePossible, volumeDeLaCoupePossible, volumeTotal } from './coupes';
 import type { EtatDuMarche, LotSurPied, UniteRetiree } from './marche-du-bois';
+import { estConfiee } from './gestion-pour-autrui';
 import { capaciteAnnuelleM3, type Monde } from './monde';
 import { creerMiseEnVente } from './mise-en-vente';
 import { uniformePour } from './ordres';
@@ -107,8 +108,8 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const coupe = chablisAVendre(unite).length > 0 ? COUPE_DES_CHABLIS : coupePossible(unite, monde(), p);
     if (coupe === null) return;
     const { id, archetype } = proprietes(contexte).de(rang);
-    // Le joueur vend lui-même ses coupes ; la suite d'un lot retiré avant son achat s'arrête là.
-    if (archetype === 'joueur') return;
+    // Le joueur vend lui-même ses coupes, et celles des forêts qu'il gère ; la suite d'un lot retiré avant s'arrête là.
+    if (archetype === 'joueur' || estConfiee(contexte.lire<EtatDesForets>('forets'), id)) return;
     const enSeance = uniformePour(contexte, `canal:${rang}`) < monde().ventes.partVendueEnSeance(archetype);
     const partFaconnee = partVenteFaconnee(archetype === 'publique' ? 'publique' : 'prive', partsFaconnees);
     mettreEnVente({ unite: rang, vendeur: id, coupe, partRestante, enSeance, partFaconnee }, contexte);
@@ -130,7 +131,7 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     const reportees = new Set<number>();
     const vendreSiPossible = (rang: number, boisMenace: boolean, volumeDeLaCoupe: () => Volume) => {
       const proprietaire = proprietes(contexte).de(rang);
-      if (proprietaire.archetype === 'joueur') return;
+      if (proprietaire.archetype === 'joueur' || estConfiee(contexte.lire<EtatDesForets>('forets'), proprietaire.id)) return;
       const petit = decideLuiMeme(proprietaire);
       // Une grande forêt n'attend que là où un lot est resté ; son plan y reviendra.
       if (occupees.has(rang) || (!petit && coupeDeLUniteReportee(invendus.unites.has(rang), boisMenace))) return;

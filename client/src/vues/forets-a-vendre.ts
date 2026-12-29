@@ -2,8 +2,15 @@
 
 import type { ForetAVendre as ForetDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { DateDeJeu } from './bassin';
+import type { ForetAGerer } from './gestion';
 
 export type ForetAVendre = ForetDuNoyau<DateDeJeu>;
+
+// Ce que rend le serveur : les forêts à vendre, et celles dont le propriétaire cherche un gestionnaire.
+export interface MarcheDesForets {
+  forets: ForetAVendre[];
+  aGerer: ForetAGerer[];
+}
 
 export interface Filtre {
   type: string | null;

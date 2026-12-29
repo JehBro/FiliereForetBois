@@ -4,6 +4,7 @@
 
 import type { CertificationDeForet } from './certifications-des-forets';
 import type { AssuranceDeForet } from './assurances-des-forets';
+import type { EtatDeLaGestion } from './gestion-pour-autrui';
 import type { Centimes } from '../argent/argent';
 import type { Chablis } from '../foret/chablis';
 import type { VolumeParHa } from '../foret/grandeurs';
@@ -73,6 +74,7 @@ export type NomDeNouvelle =
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
   | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'foret_certifiee_pefc' | 'foret_certifiee_fsc' | 'coupe_hors_certification' | 'certification_suspendue' | 'certification_terminee' | 'certification_impayee'
+  | 'gestion_prise' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
@@ -163,6 +165,8 @@ export interface EtatDesForets {
   assurances: AssuranceDeForet[];
   // Forêts que le joueur a certifiées (U-0136).
   certifications: CertificationDeForet[];
+  // Forêts que d'autres confient au joueur (U-0110).
+  gestion: EtatDeLaGestion;
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

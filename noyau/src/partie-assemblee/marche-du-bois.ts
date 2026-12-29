@@ -22,6 +22,7 @@ import type { BoisDuChantier } from './chantiers';
 import { MODULE_DE_LA_SCIERIE } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde } from './monde';
+import { creerGestionPourAutrui, estConfiee, leJoueurVend } from './gestion-pour-autrui';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 import { creerRenouvellement } from './renouvellement';
 import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
@@ -56,7 +57,7 @@ export interface LotSurPied {
   revente?: { chantier: number; rendu?: true };
   // Séances du mois tenues depuis la mise en vente, sans acheteur (D-0289 P5).
   seancesPassees: number;
-  // La dernière offre refusée, la plus haute ce jour-là, en part de l'estimation du lot (D-0337 P4).
+  // La plus haute offre refusée des dernières semaines, en part de l'estimation du lot (D-0337 P4).
   offreRefusee?: { jour: number; part: number };
 }
 
@@ -158,10 +159,12 @@ export const prixPlancher = (estimation: Centimes, p: Parametres): Centimes => l
 
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 
+const debutDesOffresRecentes = (jour: number, p: Parametres): number => jour - lireNombre(p, 'memoire_offres_semaines') * JOURS_PAR_SEMAINE;
+
 // D-0337 P4 (I-0061 §2) : quand toutes les offres récentes sur ses invendus sont sous l'indice, un
 // propriétaire n'espère plus que la plus haute. Rend la part de l'indice qu'il attend.
 export function partAttendue(vendeur: string, lots: LotSurPied[], jour: number, p: Parametres): number {
-  const debut = jour - lireNombre(p, 'memoire_offres_semaines') * JOURS_PAR_SEMAINE;
+  const debut = debutDesOffresRecentes(jour, p);
   const recues = lots.flatMap(({ vendeur: v, offreRefusee: o }) => (v === vendeur && o !== undefined && o.jour >= debut ? [o.part] : []));
   return recues.length === 0 ? 1 : Math.min(1, Math.max(...recues));
 }
@@ -181,6 +184,8 @@ function enJours(mois: number): number {
 }
 
 export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
+  const gestion = creerGestionPourAutrui(monde, p);
+  const vendParLeJoueur = (lot: LotSurPied, { lire }: ContexteDePas) => leJoueurVend(monde(), lire<EtatDesForets>('forets'), lot);
   const renouvellement = creerRenouvellement(monde, p);
   const fenetre = () => lireNombre(p, 'fenetre_indice');
   const exterieur = creerExterieurDuBassin(monde, p);
@@ -228,7 +233,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, ...diametre, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat) } });
     if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
-    if (lot.vendeur === monde().joueur) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
+    if (vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
+    if (contexte.lire<EtatDesForets>('forets').gestion.contrats.length > 0) contexte.ordonner('forets', { type: 'coupe_geree_vendue', unite: lot.unite, volumeM3: versM3(lot.volumeAnnonce) });
     return inscrireLaVente(etat, lot, achat, contexte);
   }
 
@@ -298,11 +304,13 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const part = Math.floor(prix / nombre);
     // Le propriétaire a déjà versé les contributions de cette coupe à sa première vente.
     const taux = lot.revente === undefined ? monde().unites[lot.unite].prelevementsSurLaVente : 0;
+    const commission = lot.revente === undefined && estConfiee(contexte.lire<EtatDesForets>('forets'), lot.vendeur) ? gestion.commission : null;
     for (let rang = 1; rang <= nombre; rang++) {
       const montant = rang === nombre ? prix - part * (nombre - 1) : part;
       const delai = enJours(rang * intervalleMois);
       payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: acheteur === monde().joueur ? 'achat_de_bois' : 'vente_de_bois', unite: lot.unite } });
       payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: appliquerTaux(montant, taux), motif: { poste: 'contributions', unite: lot.unite } });
+      if (commission !== null) payerPlusTard(contexte, delai, { de: lot.vendeur, vers: monde().joueur, montant: commission(montant), motif: { poste: 'commission_de_gestion', unite: lot.unite } });
     }
   }
 
@@ -347,8 +355,9 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const estimation = estimer(lot, indices, monde());
     if (estimation === 0) return lot;
     const part = montant / estimation;
-    const meilleure = lot.offreRefusee?.jour === jour ? Math.max(part, lot.offreRefusee.part) : part;
-    return { ...lot, offreRefusee: { jour, part: meilleure } };
+    // Une offre plus basse n'efface pas la meilleure des dernières semaines.
+    if (lot.offreRefusee !== undefined && lot.offreRefusee.jour >= debutDesOffresRecentes(jour, p) && lot.offreRefusee.part >= part) return lot;
+    return { ...lot, offreRefusee: { jour, part } };
   }
 
   function resultat(lot: LotSurPied, offres: OffreSousPli[], vente: { prix: Centimes; acheteur: string } | undefined): ResultatDUnLot {
@@ -409,7 +418,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const vieillis = lots.flatMap((l) => {
       if (!l.chablis || l.revente !== undefined) return l;
       const suivant = boisMenace.rafraichir(l, lots.filter((autre) => autre.unite === l.unite && autre.revente === undefined).length, contexte);
-      if (suivant === null && l.vendeur === monde().joueur) annoncer(contexte, { unite: l.unite, nom: 'coupe_invendue' });
+      if (suivant === null && vendParLeJoueur(l, contexte)) annoncer(contexte, { unite: l.unite, nom: 'coupe_invendue' });
       return suivant ?? [];
     });
     // Une coupe rendue reste en vente : personne d'autre ne la fera.
@@ -420,7 +429,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const auJoueur = new Set<number>();
     for (const l of vieillis.filter(aRetirer)) {
       if (l.revente !== undefined) contexte.ordonner('exploitation', { type: 'reprendre', id: l.revente.chantier });
-      else if (l.vendeur === monde().joueur) auJoueur.add(l.unite);
+      else if (vendParLeJoueur(l, contexte)) auJoueur.add(l.unite);
       else parUnite.set(l.unite, (parUnite.get(l.unite) ?? 0) + l.partDeLaCoupe);
     }
     // Le joueur décide lui-même de ce qu'il fait d'une coupe invendue.

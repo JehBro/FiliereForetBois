@@ -9,6 +9,7 @@ type Poste = Finances['aVenir'][number]['poste'];
 
 const POSTES: Record<Poste, string> = {
   vente_de_bois: 'Ventes de bois',
+  commission_de_gestion: 'Gestion des forêts des autres',
   contributions: 'Contributions sur les ventes (CVO)',
   replantation: 'Replantation',
   aide_a_la_replantation: 'Aide à la replantation',

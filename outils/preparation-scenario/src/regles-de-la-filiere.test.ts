@@ -7,10 +7,11 @@ import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { EtatDesBots } from '../../../noyau/src/partie-assemblee/bots';
+import { volumeTotal } from '../../../noyau/src/partie-assemblee/coupes';
 import type { EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import { estSonAnniversaire } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { EtatDesImpots } from '../../../noyau/src/partie-assemblee/impots-de-la-partie';
-import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
+import type { EtatDuMarche, LotSurPied } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import type { EtatDeLEconomie, Poste } from '../../../noyau/src/partie-assemblee/ordres';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { creerVendeursDeCoupes } from '../../../noyau/src/partie-assemblee/vendeurs-de-coupes';
@@ -51,6 +52,24 @@ function rienNeSePerd(partie: Partie, etat: EtatPartie) {
 }
 
 describe('les acheteurs d’industrie (D-0293 P4)', () => {
+  it('achètent aussi des lots sur pied où le bois à scier est minoritaire, jamais les autres (D-0359 P1)', () => {
+    const { partie, jusquA } = monter({});
+    const { industriels } = partie.monde();
+    const lots = new Map<number, number>();
+    const partAScier = (lot: LotSurPied) => volumeTotal(lot.composants.filter((c) => c.usage === 'sciage')) / volumeTotal(lot.composants);
+    const achetes = new Set<number>();
+    let etat = partie.nouvellePartie(1);
+    for (let jour = 7; jour <= UN_AN; jour += 7) {
+      etat = jusquA(etat, jour);
+      const { lots: enVente, ventes } = marche(etat);
+      for (const lot of enVente) lots.set(lot.id, partAScier(lot));
+      for (const v of ventes) if (industriels.includes(v.acheteur) && lots.has(v.lot)) achetes.add(v.lot);
+    }
+    const parts = [...achetes].map((id) => lots.get(id)!);
+    expect(parts.some((part) => part > 0)).toBe(true);
+    expect(Math.max(...parts)).toBeLessThanOrEqual(0.5);
+  }, 60_000);
+
   it('prennent tout tant que leur capacité dépasse la récolte habituelle', () => {
     const { partie, jusquA } = monter({});
     const etat = jusquA(partie.nouvellePartie(1), UN_AN + 40);

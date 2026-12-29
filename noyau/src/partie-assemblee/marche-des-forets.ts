@@ -20,6 +20,7 @@ import { coupeDuJoueur } from './coupes-du-joueur';
 import { creerAchatsDesBots } from './achats-de-forets-des-bots';
 import { creerCertifications } from './certifications-des-forets';
 import { creerExpertises } from './expertises';
+import { contratDeGestionSur, creerGestionPourAutrui, offreDeGestionSur } from './gestion-pour-autrui';
 import type { EtatDuMarche } from './marche-du-bois';
 import { resumerLesVieillesAnnees } from './journal-du-joueur';
 import { creerMiseEnVente } from './mise-en-vente';
@@ -39,6 +40,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const expertises = creerExpertises(p);
   const assurances = creerAssurances(monde, p);
   const certifications = creerCertifications(monde, p);
+  const gestion = creerGestionPourAutrui(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const mettreEnVente = creerMiseEnVente(monde, p);
   const achatsDesBots = creerAchatsDesBots(monde, p, valeurs);
@@ -285,7 +287,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       case 'vendre_une_coupe': {
         const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
         const { enSeance, prixMinimum, sansAutorisation } = commande;
-        const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
+        const nombreDeLots = mettreEnVente({ unite, vendeur: contratDeGestionSur(monde(), etat, unite)?.proprietaire ?? joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
         return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
       case 'vendre_la_foret': {
@@ -320,6 +322,10 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       }
       case 'arreter_la_certification':
         return { ...etat, certifications: etat.certifications.map((c) => (c.unite === unite ? { ...c, arretee: true } : c)) };
+      case 'prendre_en_gestion':
+        return noter(gestion.accepter(etat, offreDeGestionSur(monde(), etat, unite)!, jour), { jour, unite, nom: 'gestion_prise' });
+      case 'rendre_la_gestion':
+        return noter(gestion.donnerSonPreavis(etat, contratDeGestionSur(monde(), etat, unite)!, jour), { jour, unite, nom: 'gestion_preavis' });
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -345,7 +351,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], ventes: [] }),
+    etatInitial: (): EtatDesForets => ({ acquises: {}, annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, achetees: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [] }, ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
@@ -355,7 +361,8 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts, dossiersDAide }, contexte), contexte), contexte), contexte);
       const renouvelees = assurances.renouveler(signe, contexte);
       const certifiees = certifications.renouveler(signe, contexte);
-      const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles].reduce(noter, { ...signe, assurances: renouvelees.assurances, certifications: certifiees.certifications });
+      const gerees = gestion.renouveler(signe, contexte);
+      const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles, ...gerees.nouvelles].reduce(noter, { ...gerees.etat, assurances: renouvelees.assurances, certifications: certifiees.certifications });
       if (!estPremierJourDuMois(jourDeJeu)) return assure;
       const suivant = vendreAuxBots(retirerLesAnciennes(assure, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
@@ -364,6 +371,11 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     appliquerCommande: (etat, commande: CommandeDatee, contexte) => appliquer(etat as EtatDesForets, commande as unknown as CommandeDeForet, contexte),
     executerOrdre(etat, ordre: Ordre, contexte) {
       if (ordre.type === 'coupe_rase_faite') return apresUneCoupeRase(etat as EtatDesForets, ordre.unite as number, contexte);
+      if (ordre.type === 'coupe_geree_vendue') {
+        const { unite, volumeM3 } = ordre as unknown as { unite: number; volumeM3: number };
+        const { etat: suivant, rompu } = gestion.compterLaVente(etat as EtatDesForets, unite, volumeM3);
+        return rompu ? noter(suivant, { jour: contexte.jourDeJeu, unite, nom: 'gestion_rompue' }) : suivant;
+      }
       if (ordre.type === 'saisir') return saisir(etat as EtatDesForets, ordre.unites as number[], contexte);
       if (ordre.type === 'demander_le_degagement') {
         const demande = ordre.degagement as DegagementADecider;

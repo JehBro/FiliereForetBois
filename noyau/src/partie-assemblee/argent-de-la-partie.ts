@@ -50,6 +50,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function prevenirLeJoueur({ de, vers, montant, motif }: Virement, contexte: ContexteDePas): void {
     if (motif?.unite === undefined) return;
     if (vers === monde().joueur && motif.poste === 'vente_de_bois') annoncer(contexte, { unite: motif.unite, nom: 'versement_recu', montant });
+    if (vers === monde().joueur && motif.poste === 'commission_de_gestion') annoncer(contexte, { unite: motif.unite, nom: 'commission_recue', montant });
     if (de === monde().joueur && motif.poste === 'replantation') annoncer(contexte, { unite: motif.unite, nom: 'replantation_payee', montant });
   }
 

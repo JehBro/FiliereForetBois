@@ -146,8 +146,9 @@ describe('taille des scieries du bassin (D-0318)', () => {
     expect(taillesDesScieries(2, 300, capacites, 1)).toEqual(['grande', 'moyenne']);
   });
 
-  it('les petites restent toutes, même quand elles dépassent déjà la capacité', () => {
-    expect(taillesDesScieries(4, 12, capacites, 1)).toEqual(['petite', 'petite', 'petite', 'petite']);
+  it('pas plus de petites que la capacité n\'en porte, et au moins une', () => {
+    expect(taillesDesScieries(4, 12, capacites, 1)).toEqual(['petite', 'petite']);
+    expect(taillesDesScieries(4, 1, capacites, 1)).toEqual(['petite']);
   });
 });
 

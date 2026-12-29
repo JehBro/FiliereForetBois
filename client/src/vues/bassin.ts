@@ -18,7 +18,7 @@ export const CALQUES_DE_COULEUR: { id: CalqueDeCouleur; libelle: string }[] = [
   { id: 'type', libelle: 'Type de peuplement' },
   { id: 'propriete', libelle: 'Propriété' },
   { id: 'desserte', libelle: 'Desserte' },
-  { id: 'vente', libelle: 'Forêts à vendre' },
+  { id: 'vente', libelle: 'Forêts à vendre ou à gérer' },
 ];
 
 const TYPES: Record<string, EntreeDeLegende> = {
@@ -33,6 +33,7 @@ const TYPES: Record<string, EntreeDeLegende> = {
 
 const PROPRIETES: Record<string, EntreeDeLegende> = {
   miennes: { libelle: 'Mes parcelles', couleur: '#d55e00' },
+  gerees: { libelle: 'Que je gère', couleur: '#e6b800' },
   publique: { libelle: 'Forêt publique', couleur: '#2f7f68' },
   privee: { libelle: 'Forêt privée', couleur: '#a9cba0' },
 };
@@ -45,7 +46,9 @@ const DESSERTES: Record<string, EntreeDeLegende> = {
 
 const VENTES: Record<string, EntreeDeLegende> = {
   a_vendre: { libelle: 'À vendre', couleur: '#7a4fa3' },
+  a_gerer: { libelle: 'Cherche un gestionnaire', couleur: '#0b5f8a' },
   miennes: { libelle: 'Mes parcelles', couleur: '#d55e00' },
+  gerees: { libelle: 'Que je gère', couleur: '#e6b800' },
   pas_a_vendre: { libelle: 'Autres forêts', couleur: '#a9cba0' },
 };
 
@@ -99,6 +102,9 @@ export class Bassin {
     // Rangs des unités du joueur, puis de celles qui sont à vendre ; ils changent en cours de partie.
     public miennes: ReadonlySet<number>,
     public aVendre: ReadonlySet<number> = new Set(),
+    // Confiées au joueur, puis celles dont le propriétaire cherche un gestionnaire (U-0110).
+    public gerees: ReadonlySet<number> = new Set(),
+    public aGerer: ReadonlySet<number> = new Set(),
   ) {
     const taille = fond.largeur * fond.hauteur;
     this.unites = deplier(fond.unite, taille);
@@ -205,7 +211,8 @@ export class Bassin {
     if (calque === 'type') return u.type;
     if (calque === 'desserte') return u.desserte;
     if (this.miennes.has(unite)) return 'miennes';
-    if (calque === 'vente') return this.aVendre.has(unite) ? 'a_vendre' : 'pas_a_vendre';
+    if (this.gerees.has(unite)) return 'gerees';
+    if (calque === 'vente') return this.aVendre.has(unite) ? 'a_vendre' : this.aGerer.has(unite) ? 'a_gerer' : 'pas_a_vendre';
     return u.publique ? 'publique' : 'privee';
   }
 
@@ -227,7 +234,7 @@ export class Bassin {
   // D-0264 point 5. La valeur et les alertes viendront de la vue de la partie.
   infoBulle(unite: number): string[] {
     const u = this.fond.unites[unite];
-    const proprietaire = this.miennes.has(unite) ? 'à vous' : u.publique ? 'forêt publique' : 'forêt privée';
+    const proprietaire = this.miennes.has(unite) ? 'à vous' : this.gerees.has(unite) ? 'forêt privée que vous gérez' : u.publique ? 'forêt publique' : 'forêt privée';
     return [
       `Parcelle ${unite + 1} · ${nombreHa(u.surfaceHa)}`,
       `${TYPES[u.type].libelle}, ${u.taillis ? 'cépées' : STADES[u.stade]}`,

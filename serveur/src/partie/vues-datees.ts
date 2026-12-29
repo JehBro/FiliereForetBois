@@ -7,7 +7,7 @@ import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depo
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
-import type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import type { ForetAGerer, ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { CommandeDuJoueur, MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 
 export interface DateDuJoueur {
@@ -25,7 +25,7 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat, degagement, aide, assurance, certification, venteDeMaForet: vente } = vue;
+  const { expertise, negociation, achat, degagement, aide, assurance, certification, gestion, venteDeMaForet: vente } = vue;
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
@@ -37,6 +37,7 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
       ...certification,
       engagement: certification.engagement && { ...certification.engagement, echeanceLe: dater(certification.engagement.echeanceLe), suspendueJusquAu: siConnu(certification.engagement.suspendueJusquAu) },
     },
+    gestion: gestion && { ...gestion, contrat: gestion.contrat && { ...gestion.contrat, debutLe: dater(gestion.contrat.debutLe), finLe: siConnu(gestion.contrat.finLe) } },
     venteDeMaForet: vente && {
       ...vente,
       annonce: vente.annonce && { ...vente.annonce, depuis: dater(vente.annonce.depuis) },
@@ -56,6 +57,10 @@ export function daterLaSituation(situation: SituationDuJoueur, dater: Dater): Si
     achats: situation.achats.map((a) => ({ ...a, signatureLe: dater(a.signatureLe) })),
     retardDePret: retard === null ? null : { ...retard, saisieLe: retard.saisieLe === null ? null : dater(retard.saisieLe) },
   };
+}
+
+export function daterLaForetAGerer(foret: ForetAGerer, dater: Dater): ForetAGerer<DateDuJoueur> {
+  return { ...foret, depuis: dater(foret.depuis) };
 }
 
 export function daterLaForetAVendre(foret: ForetAVendre, dater: Dater): ForetAVendre<DateDuJoueur> {

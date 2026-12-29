@@ -26,6 +26,7 @@ import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal } fr
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
+import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestionSur } from './gestion-pour-autrui';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
@@ -117,6 +118,9 @@ export interface VueDeParcelle<Date = number> {
   // Le joueur vend sa forêt : rien, à vendre, ou promise (U-0045, D-0353 P1). `valeurCentimes` : null
   // sans expertise.
   venteDeMaForet: { valeurCentimes: Centimes | null; annonce: { prixMinimumCentimes: Centimes; depuis: Date } | null; promesse: { prixCentimes: Centimes; signatureLe: Date } | null; tauxDeFraisDuVendeur: number; tauxDeFraisDeLAcheteur: number; empechement: RefusDeForet | null } | null;
+  // La gestion proposée par le propriétaire de cette forêt, ou confiée au joueur (U-0110). Elle porte sur
+  // toutes ses parcelles.
+  gestion: VueDeGestion<Date> | null;
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
   // Ce qui se voit ou s'affiche publiquement.
@@ -124,6 +128,28 @@ export interface VueDeParcelle<Date = number> {
   chantier: boolean;
   ventes: { jour: Date }[];
   nouvelles: { jour: Date; nom: NomDeNouvelle; montant?: Centimes }[];
+}
+
+export interface VueDeGestion<Date = number> {
+  unites: number[];
+  surfaceHa: number;
+  volumeMaxParAnM3: number;
+  tauxDeRemuneration: number;
+  dureeAns: number;
+  preavisMois: number;
+  // null : une offre, que le joueur peut accepter.
+  contrat: { debutLe: Date; finLe: Date | null; venduCetteAnneeM3: number; enVenteM3: number } | null;
+}
+
+export interface ForetAGerer<Date = number> {
+  // La plus grande des parcelles.
+  unite: number;
+  unites: number[];
+  surfaceHa: number;
+  type: string;
+  essencePrincipale: string;
+  volumeMaxParAnM3: number;
+  depuis: Date;
 }
 
 export interface ForetAVendre<Date = number> {
@@ -141,6 +167,8 @@ export interface SituationDuJoueur<Date = number> {
   tresorerieCentimes: Centimes;
   disponibleCentimes: Centimes;
   miennes: number[];
+  // Parcelles que d'autres lui confient (U-0110).
+  gerees: number[];
   achats: { unite: number; signatureLe: Date }[];
   // Rangs de ses scieries, et de celles dont le parc est plein : elles ne reçoivent plus de bois.
   scieries: number[];
@@ -164,6 +192,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const certifications = creerCertifications(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
+  const gestions = creerGestionPourAutrui(monde, p);
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const tauxDeFrais = Object.values(lireTable(p, 'frais_acquisition_foret')).reduce((s, taux) => s + taux, 0);
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
@@ -287,20 +316,41 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     return archetype === 'joueur' ? 'a_faire' : 'psg';
   }
 
+  function gestionDe(etat: EtatPartie, rang: number): VueDeGestion | null {
+    const forets = etat.modules.forets as EtatDesForets;
+    const contrat = contratDeGestionSur(monde(), forets, rang);
+    const accord = contrat ?? offreDeGestionSur(monde(), forets, rang);
+    if (accord === null) return null;
+    const { unites, surfaceHa: totale } = proprietesActuelles(monde(), forets).de(rang);
+    return {
+      unites,
+      surfaceHa: totale,
+      volumeMaxParAnM3: accord.volumeMaxParAnM3,
+      tauxDeRemuneration: lireNombre(p, 'taux_remuneration_gestion'),
+      dureeAns: lireNombre(p, 'duree_contrat_gestion_ans'),
+      preavisMois: lireNombre(p, 'preavis_resiliation_mois'),
+      contrat: contrat === null ? null : { debutLe: contrat.debutLe, finLe: contrat.finLe, venduCetteAnneeM3: contrat.venduCetteAnneeM3, enVenteM3: gestions.enVenteM3(contrat, { lire: lecteur(etat) }) },
+    };
+  }
+
   function vueDeLaParcelle(etat: EtatPartie, rang: number): VueDeParcelle {
     const unite = uniteDe(etat, rang);
     const forets = etat.modules.forets as EtatDesForets;
     const { classe: exploitabilite, desserte } = monde().unites[rang];
     const { archetype } = proprietesActuelles(monde(), forets).de(rang);
     const aMoi = archetype === 'joueur';
+    const gestion = aMoi ? null : gestionDe(etat, rang);
+    const jyVends = aMoi || (gestion !== null && gestion.contrat !== null);
     const connue = uniteExpertisee(unite, forets, rang);
     const marche = etat.modules.marche as EtatDuMarche;
     // Une grosse coupe se vend en plusieurs lots, tous par le même canal (D-0295 P1).
-    const lots = marche.lots.filter((l) => l.unite === rang && (aMoi ? l.revente === undefined : l.enVenteDepuis !== null));
+    const lots = marche.lots.filter((l) => l.unite === rang && (jyVends ? l.revente === undefined : l.enVenteDepuis !== null));
     const negociation = forets.negociations.find((n) => n.unite === rang);
     const achat = forets.promesses.find((v) => v.unite === rang && v.acheteur === monde().joueur);
-    const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1 } as const;
-    const coupes = aMoi ? coupesProposees(etat, rang, connue) : [];
+    const retirable = { type: 'vendre_une_coupe', unite: rang, coupe: 'finale', enSeance: true, prixMinimum: 1, auDelaDuVolume: true } as const;
+    const proposees = jyVends ? coupesProposees(etat, rang, connue) : [];
+    // Dans une forêt qu'il gère, c'est le propriétaire qui replante.
+    const coupes = aMoi ? proposees : proposees.map((c) => ({ ...c, renouvellementCentimes: 0 }));
     const contrat = aMoi ? forets.assurances.find((a) => a.unite === rang) : undefined;
     const degagement = aMoi ? forets.degagements.find((d) => d.unite === rang) : undefined;
 
@@ -328,7 +378,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       },
       achat: achat === undefined ? null : { prixCentimes: achat.prix, fraisCentimes: achat.frais, pretCentimes: achat.pret?.montant ?? 0, signatureLe: achat.signatureLe },
       coupes,
-      empechement: aMoi && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
+      empechement: jyVends && coupes.length > 0 ? verification.refus({ ...retirable, coupe: coupes[0].sorte }, etat.jourCourant, lecteur(etat)) : null,
       degagement: degagement === undefined ? null : { coutCentimes: degagement.cout, jusquAu: degagement.jusquAu, retardAns: lireNombre(p, 'retard_sans_degagement_ans') },
       aide: dossier === undefined ? null : { montantCentimes: dossier.montant, jusquAu: dossier.jusquAu, travauxFinisLe: dossier.travauxFinisLe },
       traitement: aMoi ? { actuel: unite.peuplement.traitement, autre: autreTraitement(unite), conversion: conversionEnCours(unite, lois, lireNombre(p, 'tolerance_structure_irreguliere')) } : null,
@@ -336,6 +386,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
       certification: aMoi && !forets.saisies.includes(rang) ? certificationDe(etat, rang) : null,
       venteDeMaForet: aMoi && !forets.saisies.includes(rang) ? venteParLeJoueur(etat, rang, connue) : null,
+      gestion,
       saisie: forets.saisies.includes(rang),
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
@@ -365,6 +416,19 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     });
   }
 
+  // U-0110 : les forêts dont le propriétaire cherche un gestionnaire.
+  function foretsAGerer(etat: EtatPartie): ForetAGerer[] {
+    const forets = etat.modules.forets as EtatDesForets;
+    const parId = new Map(proprietesActuelles(monde(), forets).proprietaires.map((pr) => [pr.id, pr]));
+    return forets.gestion.offres.flatMap(({ proprietaire, depuis, volumeMaxParAnM3 }): ForetAGerer[] => {
+      const { unites, surfaceHa: totale } = parId.get(proprietaire)!;
+      if (unites.length === 0) return [];
+      const unite = unites.reduce((plus, u) => (surfaceHa(u) > surfaceHa(plus) ? u : plus));
+      const { type } = uniteDe(etat, unite);
+      return [{ unite, unites, surfaceHa: totale, type, essencePrincipale: essencePrincipale(uniteDe(etat, unite)), volumeMaxParAnM3, depuis }];
+    });
+  }
+
   // Plein, le parc n'a plus la place d'un camion.
   const placeAuParcM3 = (etat: EtatPartie, scierie: Scierie) =>
     versM3(scierie.capaciteParc - lotsDuParc(etat.modules.stocks as EtatDesStocks, scierie).reduce((v, l) => v + l.volume, 0));
@@ -382,6 +446,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       tresorerieCentimes: disponibleCentimes + promisParLeJoueur(lecteur(etat), monde()),
       disponibleCentimes,
       miennes,
+      gerees: proprietesActuelles(monde(), forets).proprietaires.filter((pr) => estConfiee(forets, pr.id)).flatMap((pr) => pr.unites),
       achats: promesses.map(({ unite, signatureLe }) => ({ unite, signatureLe })),
       scieries: scieries.map((s) => s.rang),
       parcsSatures: scieries.filter((s) => placeAuParcM3(etat, s) < unCamionM3).map((s) => s.rang),
@@ -392,5 +457,5 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
 
   const refus = (etat: EtatPartie, commande: Parameters<typeof verification.refus>[0]) => verification.refus(commande, etat.jourCourant, lecteur(etat));
 
-  return { vueDeLaParcelle, foretsAVendre, situationDuJoueur, refus };
+  return { vueDeLaParcelle, foretsAVendre, foretsAGerer, situationDuJoueur, refus };
 }

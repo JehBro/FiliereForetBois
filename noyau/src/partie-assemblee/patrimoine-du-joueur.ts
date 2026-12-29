@@ -32,7 +32,7 @@ import { creerValeurDesForets } from './valeur-des-forets';
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
-const VENTES: Poste[] = ['vente_de_bois', 'vente_de_sciages', 'vente_de_connexes'];
+const VENTES: Poste[] = ['vente_de_bois', 'commission_de_gestion', 'vente_de_sciages', 'vente_de_connexes'];
 
 export const detteTotale = ({ prets, impayeCentimes }: EtatDesEmprunts): Centimes => prets.reduce((s, pret) => s + pret.restantDu, impayeCentimes);
 

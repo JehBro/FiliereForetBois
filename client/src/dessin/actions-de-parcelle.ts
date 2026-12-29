@@ -8,10 +8,12 @@ import {
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
+import { avertissementDeVolume, type VueDeGestion } from '../vues/gestion';
 import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { element } from './elements';
+import { gererCetteForet } from './gestion';
 
 // Rend null si la demande est reçue, sinon la phrase à montrer.
 export type Commander = (commande: CommandeDeForet) => Promise<string | null>;
@@ -26,8 +28,10 @@ export function demanderUneExpertise(p: VueDeParcelle, commander: Commander): HT
 export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTMLElement[] {
   if (p.demandeEnAttente !== null) return [aide(EN_ATTENTE)];
   if (p.achat !== null) return achatPromis(p.achat);
-  if (p.aVendre !== null) return [faireUneOffre(p, p.aVendre, commander)];
+  const gestion = p.gestion === null ? [] : gererCetteForet(p.unite, p.gestion, commander);
+  if (p.aVendre !== null) return [faireUneOffre(p, p.aVendre, commander), ...gestion];
   if (p.saisie) return [aide('La banque a saisi cette forêt et cherche un acheteur. Le prix paiera votre dette ; ce qui dépasse sera à vous.')];
+  if (p.gestion !== null) return p.gestion.contrat === null ? gestion : [...vendreSesCoupes(p, commander), ...gestion];
   if (p.proprietaire !== 'moi') return [aide('Cette forêt n’est ni à vous, ni à vendre. Vous pouvez seulement la faire expertiser.')];
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
@@ -37,7 +41,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
   if (p.enVente !== null) {
-    return [bloc<CommandeDeForet>('Votre coupe', [element('p', {}, phraseDeLaVente(p)!)], 'Retirer de la vente', commander, () => ({ type: 'retirer_la_coupe', unite: p.unite }))];
+    return [bloc<CommandeDeForet>('Coupe en vente', [element('p', {}, phraseDeLaVente(p)!)], 'Retirer de la vente', commander, () => ({ type: 'retirer_la_coupe', unite: p.unite }))];
   }
   if (p.coupes.length === 0) return [aide('Il n’y a rien à couper ici pour l’instant.')];
   if (p.empechement !== null) return [aide(messageDeRefus(p.empechement))];
@@ -166,7 +170,7 @@ function faireUneOffre(p: VueDeParcelle, vente: NonNullable<VueDeParcelle['aVend
 function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number], commander: Commander): HTMLElement[] {
   const canal = element('select', {}, element('option', { value: 'seance' }, 'En séance, aux enchères'), element('option', { value: 'gre' }, 'De gré à gré, dès que possible'));
   const minimum = champDeMontant('Prix minimum', coupe.prixMinimumCentimes);
-  const demande = (enPlus: { sansAutorisation?: true }) => (): CommandeDeForet | null => {
+  const demande = (enPlus: { sansAutorisation?: true; auDelaDuVolume?: true }) => (): CommandeDeForet | null => {
     const prixMinimum = lireMontant(minimum.saisie.value);
     return prixMinimum === null ? null : { type: 'vendre_une_coupe', unite: p.unite, coupe: coupe.sorte, enSeance: canal.value === 'seance', prixMinimum, ...enPlus };
   };
@@ -179,7 +183,14 @@ function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number]
     minimum.bloc,
     aide('Un expert compte et marque les arbres avant la vente. Sous votre minimum, la coupe reste invendue.'),
   ], coupe.amendeEncourueCentimes === null ? 'Mettre en vente' : 'Demander l’autorisation, puis vendre', commander, demande({}));
+  if (p.gestion !== null) return [vente, vendreAuDelaDuVolume(p.gestion, commander, demande({ auDelaDuVolume: true }))];
   return coupe.amendeEncourueCentimes === null ? [vente] : [vente, vendreSansAutorisation(coupe.amendeEncourueCentimes, commander, demande({ sansAutorisation: true }))];
+}
+
+// D-0226 G3 : le joueur peut dépasser, une fois averti.
+function vendreAuDelaDuVolume(gestion: VueDeGestion, commander: Commander, demande: () => CommandeDeForet | null): HTMLElement {
+  return element('details', { class: 'fiche-infraction' }, element('summary', {}, 'Vendre même au-delà du volume permis'),
+    bloc<CommandeDeForet>(null, [element('p', {}, avertissementDeVolume(gestion))], 'Vendre quand même', commander, demande));
 }
 
 // U-0152 : l'avertissement se lit avant de voir le bouton.

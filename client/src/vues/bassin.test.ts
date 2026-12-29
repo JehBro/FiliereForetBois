@@ -36,6 +36,10 @@ describe('le bassin de la carte', () => {
     expect(bassin.legende('propriete').map((l) => l.libelle)).toEqual(['Mes parcelles', 'Forêt publique', 'Champs et prés']);
   });
 
+  it('les forêts que je gère, et celles qui cherchent un gestionnaire, se distinguent (U-0110)', () => {
+    expect(new Bassin(FOND, new Set(), new Set(), new Set([1]), new Set([0])).legende('vente').map((l) => l.libelle)).toEqual(['Cherche un gestionnaire', 'Que je gère', 'Champs et prés']);
+  });
+
   it('les forêts à vendre ont leur calque, et mes parcelles y restent reconnaissables (D-0273)', () => {
     const marche = new Bassin(FOND, new Set([1]), new Set([0]));
     expect(marche.legende('vente').map((l) => l.libelle)).toEqual(['À vendre', 'Mes parcelles', 'Champs et prés']);

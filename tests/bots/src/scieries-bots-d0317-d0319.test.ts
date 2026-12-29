@@ -72,15 +72,20 @@ describe('Salariés d’une ligne [D-0319 P2]', () => {
   });
 });
 
-describe('Capacité de sciage du bassin [D-0318 P1]', () => {
-  it('production régionale rapportée au bassin × 1,2', () => {
-    // 790 000 m³ pour 1 000 000 ha de forêt, bassin de 100 000 ha → 79 000 m³, × 1,2
-    expect(DepartDuBassin.capaciteDeSciageMaxDuBassin(790_000, 1_000_000, 100_000, 1.2)).toBeCloseTo(94_800, 6);
+describe('Capacité de sciage du bassin [D-0318 P1, D-0358 P1]', () => {
+  it('production régionale rapportée au bassin, sans marge : 790 000 m³ pour 1 000 000 ha, bassin de 100 000 ha → 79 000 m³', () => {
+    expect(DepartDuBassin.productionReelleRapporteeAuBassin(790_000, 1_000_000, 100_000)).toBeCloseTo(79_000, 6);
   });
 
-  it('une grande ligne n’entre dans le bassin que si elle tient dans la capacité', () => {
-    expect(DepartDuBassin.grandeLigneDansLeBassin(40_000, 50_000, 94_800)).toBe(true);
-    expect(DepartDuBassin.grandeLigneDansLeBassin(60_000, 50_000, 94_800)).toBe(false);
+  it('la combinaison de tailles la plus proche, au-dessus ou au-dessous [D-0358 P1]', () => {
+    const c = (n: number, cap: number) => ({ nombreDeScieries: n, capaciteM3: cap });
+    expect(DepartDuBassin.combinaisonLaPlusProche(79_000, [c(5, 60_000), c(6, 94_800)], 9)).toBe(1);
+    expect(DepartDuBassin.combinaisonLaPlusProche(79_000, [c(5, 70_000), c(6, 94_800)], 9)).toBe(0);
+  });
+
+  it('sans dépasser le nombre de scieries prévu par D-0280 [D-0358 précision]', () => {
+    const c = (n: number, cap: number) => ({ nombreDeScieries: n, capaciteM3: cap });
+    expect(DepartDuBassin.combinaisonLaPlusProche(79_000, [c(5, 60_000), c(10, 80_000)], 9)).toBe(0);
   });
 });
 

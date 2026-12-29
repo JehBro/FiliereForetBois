@@ -10,6 +10,7 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
+import { leJoueurVend } from './gestion-pour-autrui';
 import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 
@@ -105,7 +106,7 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
       // La réponse vaut pour la coupe, donc pour tous ses lots (D-0295 P1).
       const { unite, vendeur } = lots.find((l) => l.id === lot)!;
       const refusee = uniformePour(contexte, `autorisation:${unite}`) < lireNombre(p, 'taux_refus');
-      if (refusee && vendeur === monde().joueur) annoncer(contexte, { unite, nom: 'coupe_autorisation_refusee' });
+      if (refusee && leJoueurVend(monde(), contexte.lire<EtatDesForets>('forets'), { vendeur })) annoncer(contexte, { unite, nom: 'coupe_autorisation_refusee' });
       contexte.ordonner('marche', { type: refusee ? 'retirer' : 'ouvrir_a_la_vente', lot });
     }
     return { demandes: demandes.filter((d) => d.reponseLe > jourDeJeu), infractions };

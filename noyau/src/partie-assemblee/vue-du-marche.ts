@@ -18,6 +18,8 @@ import { essenceDominante, estimer, volumeTotal, type Composant } from './coupes
 import { scieriesDuJoueur } from './exploitants';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { coutDuTrajet, type Monde } from './monde';
+import { leJoueurVend } from './gestion-pour-autrui';
+import type { EtatDesForets } from './proprietes';
 import { MODULE_DES_OFFRES, type EtatDesOffresDeCoupe } from './offres-de-coupe';
 import type { EtatDesScieries } from './sciage';
 import type { QualiteSciable } from './valeurs';
@@ -209,7 +211,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       };
     }
 
-    const coupes = marche.lots.filter((l) => l.enVenteDepuis !== null && l.vendeur !== monde().joueur).map(coupe);
+    const coupes = marche.lots.filter((l) => l.enVenteDepuis !== null && !leJoueurVend(monde(), lire<EtatDesForets>('forets'), l)).map(coupe);
     return {
       jour,
       disponibleCentimes: disponiblePourUneCoupe(lire, jour, monde()),

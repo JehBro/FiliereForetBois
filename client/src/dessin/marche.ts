@@ -8,7 +8,7 @@ import { nomDeLaParcelle, nomDeLaScierie } from '../vues/evenements';
 import { scierieALAchat } from '../vues/scieries';
 import { lireMontant, nomDeLEssence } from '../vues/fiche-de-parcelle';
 import { repereDeLaCourbe } from '../vues/finances';
-import type { ForetAVendre } from '../vues/forets-a-vendre';
+import type { MarcheDesForets } from '../vues/forets-a-vendre';
 import {
   AUCUN_BOIS_COUPE, boisDeLaCoupe, COMMENT_SE_VEND_MON_BOIS, ligneDeMonBois, nomDeMonBois, type MonBois, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
   lignesDesSeances, nomDeLaCoupe, phraseDesSeances, phraseDuResultat, prixDeLIndustrie, reponseDuVendeur, type Coupe, type CoursDUnProduit, type FiltreDeCoupes, type Marche, type TriDeCoupes,
@@ -20,6 +20,7 @@ import { mesContrats } from './contrats';
 import { ouvrirEcran } from './ecran';
 import { element } from './elements';
 import { table } from './finances';
+import { listeDesForetsAGerer } from './gestion';
 import { listeDesForetsAVendre } from './forets-a-vendre';
 import { courbeDansLeTemps, DEMI_ECRAN } from './graphiques';
 import { onglets } from './onglets';
@@ -32,7 +33,7 @@ export interface AccesAuMarche {
 
 const LIGNES_AFFICHEES_MAX = 100;
 
-export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promise<ForetAVendre[]>, bassin: Bassin, voirSurLaCarte: (unite: number) => void): Promise<void> {
+export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promise<MarcheDesForets>, bassin: Bassin, voirSurLaCarte: (unite: number) => void): Promise<void> {
   return ouvrirEcran('Marché', 'Chargement du marché…', 'Le marché n’a pas pu être chargé.', async () => ({ marche: await acces.lire(), forets: await lireLesForets() }), ({ marche, forets }, fermer) => {
     const voir = (unite: number) => {
       fermer();
@@ -44,7 +45,8 @@ export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promis
       ...(marche.monBois === null ? [] : [{ nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois!, acces.offrir) }]),
       { nom: 'Contrats', contenu: () => mesContrats(marche, acces.offrir) },
       { nom: 'Séances', contenu: () => seances(marche, voir) },
-      { nom: 'Forêts à vendre', contenu: () => listeDesForetsAVendre(forets, bassin, voir) },
+      { nom: 'Forêts à vendre', contenu: () => listeDesForetsAVendre(forets.forets, bassin, voir) },
+      { nom: 'Forêts à gérer', contenu: () => listeDesForetsAGerer(forets.aGerer, voir) },
     ]);
   });
 }

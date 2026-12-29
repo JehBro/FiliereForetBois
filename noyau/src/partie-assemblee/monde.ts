@@ -4,7 +4,7 @@
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
-import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, nombreDeScieriesDuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
+import { creerDepartDuBassin, productionReelleRapporteeAuBassin, taillesDesScieries, type TailleDeScierie } from '../bots/depart-du-bassin';
 import { capaciteConteneurM3, parametresDesDeparts, tresorerieDeDepartDuNegociant } from '../bots/departs';
 import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
@@ -178,9 +178,9 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
   const productionRegionale = valeurDeLaTable(lireTable(p, 'production_sciages_region_m3'), region, 'production_sciages_region_m3');
   const foretsDeLaRegionHa = valeurDeLaTable(lireTable(p, 'surface_forestiere_region_ha'), region, 'surface_forestiere_region_ha');
   const nombrePrevu = Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'scieries_bots_par_bassin'), region, 'scieries_bots_par_bassin') * echelle));
-  const capaciteMaxM3 = capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, lireNombre(p, 'marge_capacite_sciage'));
+  const productionRapporteeM3 = productionReelleRapporteeAuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa);
   const partsDesEssences = lesPartsDesEssences(bassin, unites);
-  const scieries = lesScieries(bassin, nombrePrevu, capaciteMaxM3, essences, partsDesEssences, valeurs, p);
+  const scieries = lesScieries(bassin, nombrePrevu, productionRapporteeM3, essences, partsDesEssences, valeurs, p);
   const etfs = nomsNumerotes('etf', Math.max(1, Math.round(valeurDeLaTable(lireTable(p, 'etf_bots_par_bassin'), region, 'etf_bots_par_bassin') * echelle)));
   const equipes = lesEquipes(etfs, recolteAnnuelleM3, valeurs.margeEquipes, creerCable(p).equipesAuCable(region), p);
   const industriels = nomsNumerotes('industrie', Object.values(lireTable(p, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0));
@@ -215,7 +215,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     etfs,
     equipes,
     transporteur: 'transporteur-1',
-    productionDeSciagesRapporteeM3: capaciteDeSciageMaxDuBassin(productionRegionale, foretsDeLaRegionHa, surfaceHa, 1),
+    productionDeSciagesRapporteeM3: productionRapporteeM3,
     joueur: JOUEUR,
     camionsParJour,
     journeeDeCamion,
@@ -318,8 +318,8 @@ function rendementMoyen(essences: Record<string, EssenceDuMonde>, part: 'partSci
   return parts.reduce((s, x) => s + x, 0) / parts.length;
 }
 
-// D-0318 P1 : autant de scieries que dans la région, à la taille de ce qu'elle scie.
-function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3: number, essences: Record<string, EssenceDuMonde>, partsDesEssences: Record<string, number>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
+// D-0318 P1 : au plus autant de scieries que dans la région, à la taille de ce qu'elle scie.
+function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, productionRapporteeM3: number, essences: Record<string, EssenceDuMonde>, partsDesEssences: Record<string, number>, valeurs: ValeursDeLaPartie, p: Parametres): Scierie[] {
   const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { debit_ligne_m3_jour: number }>;
   const joursParAn = lireNombre(p, 'jours_travailles_an');
   const joursDeParc = lireNombre(p, 'capacite_stock_entree_jours') + lireNombre(p, 'capacite_boxes_jours');
@@ -330,9 +330,7 @@ function lesScieries(bassin: PaquetDeBassin, nombrePrevu: number, capaciteMaxM3:
   const boisSciePar = (ligne: TailleDeLigne) => catalogue[ligne].debit_ligne_m3_jour * joursParAn;
   const sciagesParAn = (taille: TailleDeScierie) => boisSciePar(LIGNE_DE_LA_TAILLE[taille]) * rendementMoyen(essences, 'partSciee');
   const capacites = { grande: sciagesParAn('grande'), moyenne: sciagesParAn('moyenne'), petite: sciagesParAn('petite') };
-  // Un petit bassin d'essai garde toujours une scierie.
-  const nombre = Math.max(1, nombreDeScieriesDuBassin(nombrePrevu, capaciteMaxM3, capacites.petite));
-  const tailles = taillesDesScieries(nombre, capaciteMaxM3, capacites, lireNombre(p, 'grandes_lignes_max_par_bassin'));
+  const tailles = taillesDesScieries(nombrePrevu, productionRapporteeM3 * lireNombre(p, 'marge_capacite_sciage'), capacites, lireNombre(p, 'grandes_lignes_max_par_bassin'));
   const sechoirs = creerReglesDeSechage(p);
   const { noeuds, troncons, usines } = bassin.reseau;
   if (usines === undefined || usines.length === 0) throw new Error('bassin sans emplacement d\'usine');
