@@ -60,10 +60,12 @@ describe('réserver des camions', () => {
 
   it('le bois les attend jusqu\'à ce jour-là, et part au prix habituel ; rien n\'est payé d\'avance', () => {
     const jusquA = (etat: EtatPartie, fin: number) => attendre(etat, fin - etat.jourCourant);
-    const reserve = reserver(depart);
+    // Sans bois plus ancien ailleurs : les camions de passage ne manquent pas.
+    const seul = avecStocks(depart, stocks(depart).lots.filter((l) => l.proprietaire === 'joueur'));
+    const reserve = reserver(seul);
     expect(noms(reserve)).toContain('camions_reserves');
     // Sans réservation, un camion de passage l'aurait déjà pris.
-    expect([auDepot(jusquA(depart, jour)).length, auDepot(jusquA(reserve, jour)).length, transport(jusquA(reserve, jour))]).toEqual([1, 0, 0]);
+    expect([auDepot(jusquA(seul, jour)).length, auDepot(jusquA(reserve, jour)).length, transport(jusquA(reserve, jour))]).toEqual([1, 0, 0]);
     const fin = jusquA(reserve, jour + 1);
     expect(auDepot(fin)).toHaveLength(1);
     expect(transport(fin)).toBe(besoin * voyages(depart).parcelles[0].tarifCentimes!);

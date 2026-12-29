@@ -82,8 +82,9 @@ describe('un négociant du bassin', () => {
       return solde(avant) - solde(attendre(avant, jourDeLAn));
     };
     const { reduit, plafond_reduit: plafond } = P.valeurs.taux_impot_societes as Record<string, number>;
-    // Le reste de son année ne change pas : l'écart entre les deux parties est l'impôt sur ce gain.
-    const benefice = (plafond * 100) / 2;
-    expect(impotPaye(benefice) - impotPaye(0)).toBe(Math.round(benefice * reduit));
+    // Le reste de son année ne change pas, même s'il a perdu un peu sur un achat : l'écart entre deux
+    // années bénéficiaires est l'impôt sur ce qu'il a gagné en plus.
+    const benefice = (plafond * 100) / 4;
+    expect(impotPaye(2 * benefice) - impotPaye(benefice)).toBe(Math.round(benefice * reduit));
   });
 });

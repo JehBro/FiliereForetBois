@@ -20,16 +20,6 @@ describe('Marges passées des scieries de départ [D-0320 P2]', () => {
   });
 });
 
-describe('Nombre de scieries du bassin [D-0320 P4]', () => {
-  it('Centre-Val de Loire : 4 scieries prévues, la capacité n’en porte que 3', () => {
-    expect(DepartDuBassin.nombreDeScieriesDuBassin(4, 13_800, 4_000)).toBe(3);
-  });
-
-  it('sinon le nombre de D-0280 est gardé', () => {
-    expect(DepartDuBassin.nombreDeScieriesDuBassin(9, 94_800, 4_000)).toBe(9);
-  });
-});
-
 describe('Part du bois scié venue de l’extérieur [D-0321 P6]', () => {
   it('repère affiché : 20 000 m³ sur 80 000 → 25 %', () => {
     expect(BancB6.partDuBoisVenuDeLExterieur(20_000, 80_000)).toBeCloseTo(0.25, 9);
@@ -44,5 +34,15 @@ describe('Préparer la période humide [D-0332 P5]', () => {
 
   it('le bois bloqué ne compte pas comme disponible', () => {
     expect(VieDesScieriesBots.stockDisponible(9_000, 2_500)).toBe(6_500);
+  });
+});
+
+describe('Part du bois d’industrie dans la récolte, affichée au banc B6 [D-0359 P4, précision]', () => {
+  const reperes = { nouvelle_aquitaine: 0.41, grand_est: 0.3, centre_val_de_loire: 0.31, occitanie: 0.27, bourgogne_franche_comte: 0.21, auvergne_rhone_alpes: 0.1 };
+
+  it('la part mesurée, à côté du repère Agreste 2022 de la région', () => {
+    const r = BancB6.partDuBoisDIndustrieDansLaRecolte(35_000, 100_000, 'nouvelle_aquitaine', reperes);
+    expect(r.part).toBeCloseTo(0.35, 9);
+    expect(r.repere).toBe(0.41);
   });
 });

@@ -14,6 +14,8 @@ import { promisParLeJoueur, type LireModule } from './commandes-de-foret';
 import { estSaisie, scieriesDuJoueur } from './exploitants';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
+import { leJoueurVend } from './gestion-pour-autrui';
+import type { EtatDesForets } from './proprietes';
 import { MODULE_DES_OFFRES, type EtatDesOffresDeCoupe, type NegociationDeCoupe } from './offres-de-coupe';
 import { annoncer, tresorerieLibre } from './ordres';
 import { creerVendeursDeCoupes } from './vendeurs-de-coupes';
@@ -67,7 +69,7 @@ export function creerVerificationDesCoupes(monde: () => Monde, p: Parametres) {
   function refus(demande: CommandeDeCoupe, jour: number, lire: LireModule): RefusDeCoupe | null {
     const { lot: id, prix } = demande;
     const lot = lire<EtatDuMarche>('marche').lots.find((l) => l.id === id);
-    if (lot === undefined || lot.enVenteDepuis === null || lot.vendeur === monde().joueur) return 'coupe_plus_a_vendre';
+    if (lot === undefined || lot.enVenteDepuis === null || leJoueurVend(monde(), lire<EtatDesForets>('forets'), lot)) return 'coupe_plus_a_vendre';
     const scierie = destination(demande, lire);
     if (scierie === 'a_choisir') return 'scierie_a_choisir';
     const cause = scierie === null ? null : empechementDeLaScierie(lot, scierie, lire);

@@ -4,6 +4,7 @@
 // provisoire varie seul, et le classement dit lesquels sourcer d'abord.
 
 import { profils, type ProfilScripte } from './joueurs-scriptes';
+import { valeurDeLaTable } from '../parametres';
 import { mediane } from './rejouer-le-passe';
 
 export interface LigneDuCatalogue {
@@ -125,6 +126,11 @@ export function repereDesPrixDeForets(prixHa: number[], [min, max]: [number, num
 export function alerteCapaciteDeSciage(capaciteDuBassinM3: number, productionRapporteeM3: number, [min, max]: [number, number]): boolean {
   const rapport = capaciteDuBassinM3 / productionRapporteeM3;
   return rapport < min || rapport > max;
+}
+
+// D-0359 P4 : repère affiché, jamais jugé.
+export function partDuBoisDIndustrieDansLaRecolte(industrieM3: number, recolteM3: number, region: string, reperes: Record<string, number>): { part: number; repere: number } {
+  return { part: recolteM3 === 0 ? 0 : industrieM3 / recolteM3, repere: valeurDeLaTable(reperes, region, 'part du bois d\'industrie dans la récolte') };
 }
 
 // D-0321 P6 : affichée, jamais jugée.

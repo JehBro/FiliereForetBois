@@ -20,7 +20,7 @@ import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from 
 import { longueurDeLEchelle } from '../vues/carte';
 import { type VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
-import type { ForetAVendre } from '../vues/forets-a-vendre';
+import type { MarcheDesForets } from '../vues/forets-a-vendre';
 import { phraseDuRetard } from '../vues/finances';
 import type { Journal } from '../vues/journal';
 import type { Retour } from '../vues/retour';
@@ -77,6 +77,7 @@ export interface Situation {
   disponibleCentimes: number;
   valeurNetteCentimes: number;
   miennes: number[];
+  gerees: number[];
   objectifsAtteints: string[];
   // Un monde d'essai d'administrateur (D-0139).
   essai: boolean;
@@ -88,7 +89,7 @@ export interface Situation {
 
 export interface AccesAuxForets {
   parcelles(unites: number[]): Promise<VueDeParcelle[]>;
-  aVendre(): Promise<ForetAVendre[]>;
+  marche(): Promise<MarcheDesForets>;
   commander: Commander;
 }
 
@@ -190,7 +191,7 @@ export function afficherCarte(
   });
   montrerLaSituation(situation);
   colorier(calqueChoisi);
-  void chargerLesForetsAVendre();
+  void chargerLeMarcheDesForets();
   voirToutLeBassin();
   brancherLaSouris();
   brancherLeClavier();
@@ -208,7 +209,7 @@ export function afficherCarte(
     const { miennes } = bassin;
     montrerLaSituation(suivante);
     if (suivante.miennes.length !== miennes.size) scene.montrerMesParcelles();
-    void chargerLesForetsAVendre();
+    void chargerLeMarcheDesForets();
     // Le joueur est peut-être en train d'écrire une offre : sa fiche ne bouge pas sous ses doigts.
     if (selection.size === 1 && !panneau.contains(document.activeElement)) lireLeDetail();
   }
@@ -248,11 +249,12 @@ export function afficherCarte(
   }
 
   function voirLesForetsAVendre(): void {
-    void ouvrirLesForetsAVendre(chargerLesForetsAVendre, bassin, allerA);
+    void ouvrirLesForetsAVendre(async () => (await chargerLeMarcheDesForets()).forets, bassin, allerA);
   }
 
-  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, scieries: mesScieries, parcsSatures, objectifsAtteints, retardDePret }: Situation): void {
+  function montrerLaSituation({ date: jour, tresorerieCentimes, disponibleCentimes, valeurNetteCentimes, miennes, gerees, scieries: mesScieries, parcsSatures, objectifsAtteints, retardDePret }: Situation): void {
     bassin.miennes = new Set(miennes);
+    bassin.gerees = new Set(gerees);
     date.textContent = jour;
     const reserve = tresorerieCentimes - disponibleCentimes;
     const montant = (centimes: number, precision: string) => element('span', { class: 'carte-montant' }, element('strong', {}, montantExact(centimes)), ` ${precision}`);
@@ -269,9 +271,10 @@ export function afficherCarte(
   }
 
   // Le calque et l'info-bulle ; un échec laisse simplement l'ancienne liste.
-  async function chargerLesForetsAVendre(): Promise<ForetAVendre[]> {
-    const liste = await forets.aVendre();
-    bassin.aVendre = new Set(liste.map((f) => f.unite));
+  async function chargerLeMarcheDesForets(): Promise<MarcheDesForets> {
+    const liste = await forets.marche();
+    bassin.aVendre = new Set(liste.forets.map((f) => f.unite));
+    bassin.aGerer = new Set(liste.aGerer.flatMap((f) => f.unites));
     if (calqueChoisi === 'vente' || calqueChoisi === 'propriete') colorier(calqueChoisi);
     return liste;
   }
@@ -316,7 +319,7 @@ export function afficherCarte(
       return bouton;
     };
     return element('nav', { class: 'carte-barre', 'aria-label': 'Écrans' },
-      acces(iconeMarche, 'Marché', () => void ouvrirLeMarche(marche, chargerLesForetsAVendre, bassin, allerA)),
+      acces(iconeMarche, 'Marché', () => void ouvrirLeMarche(marche, chargerLeMarcheDesForets, bassin, allerA)),
       acces(iconeScierie, 'Scieries', () => versLesScieries()),
       acces(iconeEquipes, 'Exploitation', () => void ouvrirLesEquipes(equipes, allerA)),
       acces(iconeFlotte, 'Flotte', () => void ouvrirLaFlotte(flotte)),
@@ -344,14 +347,15 @@ export function afficherCarte(
 
   // D-0264 point 6 : un clic dans la liste centre la carte.
   function listeDeMesActifs(mesScieries: number[]): HTMLElement {
-    if (bassin.miennes.size === 0 && mesScieries.length === 0) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
+    if (bassin.miennes.size + bassin.gerees.size === 0 && mesScieries.length === 0) return element('p', { class: 'aide' }, 'Vous ne possédez encore ni forêt ni usine.');
     const actif = (nom: string, aller: () => void) => {
       const bouton = element('button', { type: 'button' }, nom);
       bouton.addEventListener('click', aller);
       return element('li', {}, bouton);
     };
     const usines = mesScieries.map((rang) => actif(nomDeLaScierie(rang), () => allerALaScierie(rang)));
-    return element('ul', { class: 'carte-actifs' }, ...usines, ...[...bassin.miennes].map((unite) => actif(bassin.infoBulle(unite)[0], () => allerA(unite))));
+    return element('ul', { class: 'carte-actifs' }, ...usines, ...[...bassin.miennes].map((unite) => actif(bassin.infoBulle(unite)[0], () => allerA(unite))),
+      ...[...bassin.gerees].map((unite) => actif(`${bassin.infoBulle(unite)[0]}, en gestion`, () => allerA(unite))));
   }
 
   function allerA(unite: number): void {

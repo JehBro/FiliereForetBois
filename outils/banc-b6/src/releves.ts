@@ -41,6 +41,9 @@ export interface MesureDesScieries {
   exportesM3: number;
   // D-0321 P6.
   partVenueDeLExterieur: number;
+  // Depuis le début de la partie, en m³ (D-0359 P4).
+  recolteM3: number;
+  boisDIndustrieM3: number;
 }
 
 const JOURS_PAR_AN = 365;
@@ -134,6 +137,7 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
 
   function mesureDesScieries(etat: EtatPartie): MesureDesScieries {
     const { annees, sciages, consomme, dontVenuDehors } = etat.modules.scierie as EtatDesScieries;
+    const { abattu, consommeParLIndustrie } = etat.modules.exploitation as EtatDeLExploitation;
     const lignes = [...new Set(monde.scieries.map((s) => s.ligne))];
     const parM3 = lignes.flatMap((ligne) => {
       const siennes = monde.scieries.filter((s) => s.ligne === ligne).flatMap((s) => (annees[s.rang] ?? []).slice(-1));
@@ -147,6 +151,8 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
       importesM3: somme(Object.values(sciages.importes)),
       exportesM3: somme(Object.values(sciages.exportes)),
       partVenueDeLExterieur: partDuBoisVenuDeLExterieur(versM3(dontVenuDehors), versM3(consomme)),
+      recolteM3: versM3(abattu),
+      boisDIndustrieM3: versM3(consommeParLIndustrie),
     };
   }
 

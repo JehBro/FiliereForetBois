@@ -29,7 +29,7 @@ import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-mar
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import { MODULE_DU_MATERIEL } from '../../../noyau/src/partie-assemblee/materiel-du-joueur';
 import type { SimulationDePret, VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-assemblee/vue-des-finances';
-import type { ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import type { ForetAGerer, ForetAVendre, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import { lireCommandeDeScierie, moduleDeLaCommande, type CommandeDeScierie, type RefusDeScierie } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC } from '../../../noyau/src/partie-assemblee/exploitants';
 import type { MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
@@ -47,7 +47,7 @@ import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, 
 import type { Notion } from '../../../noyau/src/encyclopedie/encyclopedie';
 import { lireCommandeDeCarte, MODULE_DES_CARTES, type CommandeDeCarte, type RefusDeCarte, type VueDesCartes } from '../../../noyau/src/partie-assemblee/cartes-du-joueur';
 import { lireCommandeDeContrat, MODULE_DES_CONTRATS, type CommandeDeContrat, type RefusDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
-import { dateDuJoueur, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
+import { dateDuJoueur, daterLaForetAGerer, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -453,13 +453,15 @@ export class Partie extends DurableObject<Env> {
     });
   }
 
-  // D-0273 point 1 : la liste des forêts à vendre.
-  foretsAVendre(): Promise<{ forets: ForetAVendre<DateDuJoueur>[] } | null> {
+  // D-0273 point 1, U-0110 : les forêts à vendre, et celles qui cherchent un gestionnaire.
+  foretsAVendre(): Promise<{ forets: ForetAVendre<DateDuJoueur>[]; aGerer: ForetAGerer<DateDuJoueur>[] } | null> {
     return this.chacunSonTour(async () => {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const parametres = ouverte.parametres;
-      return { forets: ouverte.jeu.foretsAVendre(ouverte.partie.etat).map((f) => daterLaForetAVendre(f, (jour) => dateDuJoueur(jour, parametres))) };
+      const { jeu, partie: { etat } } = ouverte;
+      const dater = (jour: number) => dateDuJoueur(jour, parametres);
+      return { forets: jeu.foretsAVendre(etat).map((f) => daterLaForetAVendre(f, dater)), aGerer: jeu.foretsAGerer(etat).map((f) => daterLaForetAGerer(f, dater)) };
     });
   }
 

@@ -52,7 +52,7 @@ import { positionDansLAnnee } from '../temps/calendrier';
 import { delaiAvantPerte } from '../supply/delai-avant-perte';
 import { creerStocks, degradationDuMonde, type EtatDesStocks } from './stocks-et-transport';
 
-export type { ForetAVendre, SituationDuJoueur, VueDeParcelle } from './vue-des-parcelles';
+export type { ForetAGerer, ForetAVendre, SituationDuJoueur, VueDeParcelle } from './vue-des-parcelles';
 
 export type { BassinDeLaPartie } from './monde';
 

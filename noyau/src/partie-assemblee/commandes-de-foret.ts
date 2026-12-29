@@ -14,6 +14,7 @@ import type { EtatDeLExploitation } from './chantiers';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
 import type { creerExpertises } from './expertises';
+import { contratDeGestionSur, creerGestionPourAutrui, offreDeGestionSur } from './gestion-pour-autrui';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
 import { promisEnSeance } from './offres-de-coupe';
@@ -26,7 +27,7 @@ export type CommandeDeForet =
   // `pret` : versé à la signature, gagé sur la forêt achetée (D-0256).
   | { type: 'faire_une_offre'; unite: number; prix: Centimes; pret: PretDemande | null }
   // `sansAutorisation` : le joueur n'attend pas la réponse et risque une amende (D-0161).
-  | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes; sansAutorisation?: true }
+  | { type: 'vendre_une_coupe'; unite: number; coupe: SorteDeCoupe; enSeance: boolean; prixMinimum: Centimes; sansAutorisation?: true; auDelaDuVolume?: true }
   | { type: 'retirer_la_coupe'; unite: number }
   // U-0045, D-0353 P1.
   | { type: 'vendre_la_foret'; unite: number; prixMinimum: Centimes }
@@ -40,6 +41,9 @@ export type CommandeDeForet =
   // U-0153.
   | { type: 'assurer_une_foret'; unite: number; garantie: Garantie }
   | { type: 'resilier_une_assurance'; unite: number }
+  // U-0110 : `unite` est l'une des parcelles du propriétaire ; le contrat porte sur toutes.
+  | { type: 'prendre_en_gestion'; unite: number }
+  | { type: 'rendre_la_gestion'; unite: number }
   // U-0136.
   | { type: 'certifier_la_foret'; unite: number; referentiel: Referentiel }
   | { type: 'arreter_la_certification'; unite: number };
@@ -48,6 +52,7 @@ export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
   | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager' | 'pas_d_aide'
   | 'foret_en_vente' | 'foret_pas_en_vente' | 'vente_de_foret_promise'
+  | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'volume_de_gestion_depasse'
   | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
   | RefusDePret;
 
@@ -57,10 +62,10 @@ const montantPermis = (v: unknown): v is Centimes => Number.isSafeInteger(v) && 
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, vers, accepte, garantie, referentiel } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
-  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'demander_l_aide') return { type, unite: rang };
+  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion') return { type, unite: rang };
   if (type === 'vendre_la_foret' && montantPermis(prixMinimum)) return { type, unite: rang, prixMinimum };
   if (type === 'changer_de_traitement' && (vers === 'regulier' || vers === 'irregulier')) return { type, unite: rang, vers };
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
@@ -74,7 +79,7 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
     return demande === null && pret ? null : { type, unite: rang, prix, pret: demande };
   }
   if (type === 'vendre_une_coupe' && SORTES_DE_COUPE.includes(coupe as SorteDeCoupe) && typeof enSeance === 'boolean' && montantPermis(prixMinimum)) {
-    return { type, unite: rang, coupe: coupe as SorteDeCoupe, enSeance, prixMinimum, ...(sansAutorisation === true ? { sansAutorisation } : {}) };
+    return { type, unite: rang, coupe: coupe as SorteDeCoupe, enSeance, prixMinimum, ...(sansAutorisation === true ? { sansAutorisation } : {}), ...(auDelaDuVolume === true ? { auDelaDuVolume } : {}) };
   }
   return null;
 }
@@ -89,6 +94,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
   const prets = creerVerificationDesPrets(monde, p);
   const assurances = creerAssurances(monde, p);
   const certifications = creerCertifications(monde, p);
+  const gestion = creerGestionPourAutrui(monde, p);
 
   const disponible = (lire: LireModule) => disponibleDuJoueur(lire, monde());
 
@@ -100,8 +106,10 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
     const estAMoi = proprietesActuelles(monde(), forets).de(unite).id === monde().joueur;
     const { lots, retires } = lire<EtatDuMarche>('marche');
     const enChantier = () => lire<EtatDeLExploitation>('exploitation').bois.some((b) => b.unite === unite);
-    // Une forêt qu'il vend ne change plus jusqu'à la signature.
-    const foretEnVente = [...forets.annonces, ...forets.promesses].some((v) => v.unite === unite && v.vendeur === monde().joueur);
+    const contrat = contratDeGestionSur(monde(), forets, unite);
+    const vendeur = contrat?.proprietaire ?? monde().joueur;
+    // Une forêt à vendre ne change plus jusqu'à la signature.
+    const foretEnVente = [...forets.annonces, ...forets.promesses].some((v) => v.unite === unite && v.vendeur === vendeur);
     switch (commande.type) {
       case 'commander_une_expertise':
         if (forets.expertisesCommandees.some((e) => e.unite === unite)) return 'expertise_en_cours';
@@ -122,14 +130,19 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         return pret === null ? null : prets.refusDuPret(pret, prix, jour, lire);
       }
       case 'vendre_une_coupe': {
-        if (!estAMoi) return 'pas_a_vous';
+        // Le risque d'une coupe sans autorisation serait pour le propriétaire.
+        if (!estAMoi && (contrat === null || commande.sansAutorisation)) return 'pas_a_vous';
         if (forets.saisies.includes(unite)) return 'foret_saisie';
         if (foretEnVente) return 'foret_en_vente';
         if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
         if (enChantier()) return 'chantier_en_cours';
         const auCable = uniteDuMonde.terrain === 'cable' && !monde().equipes.some((e) => e.chaine === 'cable');
         if (!uniteDuMonde.exploitable || auCable) return 'inexploitable';
-        return coupeDuJoueur(commande.coupe, lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null ? 'rien_a_couper' : null;
+        const foret = lire<EtatDeLaForet>('croissance').unites[unite];
+        const coupe = coupeDuJoueur(commande.coupe, foret, monde(), p);
+        if (coupe === null) return 'rien_a_couper';
+        const depasse = contrat !== null && !commande.auDelaDuVolume && gestion.depasserait(contrat, gestion.volumeDeLaCoupeM3(coupe, foret), { lire });
+        return depasse ? 'volume_de_gestion_depasse' : null;
       }
       // Comme pour un bot : une coupe en cours se finit avant que la forêt change de main.
       case 'vendre_la_foret':
@@ -174,8 +187,13 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       case 'arreter_la_certification':
         if (!estAMoi) return 'pas_a_vous';
         return forets.certifications.some((c) => c.unite === unite && !c.arretee) ? null : 'pas_certifiee';
+      case 'prendre_en_gestion':
+        return offreDeGestionSur(monde(), forets, unite) === null ? 'pas_a_gerer' : null;
+      case 'rendre_la_gestion':
+        if (contrat === null) return 'pas_en_gestion';
+        return contrat.finLe === null ? null : 'preavis_deja_donne';
       case 'retirer_la_coupe':
-        if (!estAMoi) return 'pas_a_vous';
+        if (!estAMoi && contrat === null) return 'pas_a_vous';
         return lots.some((l) => l.unite === unite) ? null : 'pas_en_vente';
     }
   }
