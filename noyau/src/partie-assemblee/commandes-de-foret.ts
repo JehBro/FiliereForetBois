@@ -9,6 +9,7 @@ import { autreTraitement, type TraitementChoisi } from '../foret/changement-de-t
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
+import { joueurPeutVendreLuiMeme } from '../marche/forets';
 import { creerCertifications, REFERENTIELS, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
 import { peutScier } from './bots';
@@ -62,7 +63,7 @@ export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
   | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager' | 'pas_d_aide'
   | 'foret_en_vente' | 'foret_pas_en_vente' | 'vente_de_foret_promise'
-  | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'deja_confiee' | 'pas_confiee' | 'gestionnaire_introuvable' | 'volume_de_gestion_depasse'
+  | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'deja_confiee' | 'pas_confiee' | 'foret_confiee' | 'gestionnaire_introuvable' | 'volume_de_gestion_depasse'
   | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
   | 'scierie_a_choisir' | 'scierie_saisie' | 'bois_inadapte'
   | RefusDePret;
@@ -130,6 +131,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
 
     // Pourquoi rien ne se coupe ici aujourd'hui, que le bois soit vendu ou livré.
     function refusDeCouper(sorte: SorteDeCoupe): RefusDeForet | null {
+      if (!joueurPeutVendreLuiMeme(estAMoi && forets.gestion.confiee !== null)) return 'foret_confiee';
       if (forets.saisies.includes(unite)) return 'foret_saisie';
       if (foretEnVente) return 'foret_en_vente';
       if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';

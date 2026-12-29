@@ -211,6 +211,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   preavis_deja_donne: 'Votre préavis est déjà donné.',
   deja_confiee: 'Un gestionnaire s’occupe déjà de vos forêts.',
   pas_confiee: 'Aucun gestionnaire ne s’occupe de vos forêts.',
+  foret_confiee: 'Vos forêts sont confiées à un gestionnaire : lui seul y vend des coupes. Reprenez d’abord vos forêts en main.',
   gestionnaire_introuvable: 'Aucun gestionnaire n’accepte une part aussi faible.',
   volume_de_gestion_depasse: 'Cette coupe dépasse le volume que le propriétaire accepte pour ce contrat. Vous pouvez vendre quand même, plus bas.',
   pas_certifiee: 'Cette forêt n’est pas certifiée, ou ne le sera plus à l’échéance.',
