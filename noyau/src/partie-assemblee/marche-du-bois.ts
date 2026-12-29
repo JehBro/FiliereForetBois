@@ -20,7 +20,7 @@ import { composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, esti
 import { boisDuLot } from './achats-du-scieur';
 import { creerBoisMenace } from './bois-menace';
 import type { BoisDuChantier } from './chantiers';
-import { MODULE_DE_LA_SCIERIE } from './exploitants';
+import { estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur } from './exploitants';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde } from './monde';
 import { creerGestionPourAutrui, estConfiee, leJoueurVend } from './gestion-pour-autrui';
@@ -53,6 +53,8 @@ export interface LotSurPied {
   sansAutorisation?: true;
   // Mis en vente par le gestionnaire du joueur (U-0111).
   parLeGestionnaire?: true;
+  // Rang de la scierie du joueur qui reçoit cette coupe de ses forêts, sans passer par une vente (U-0155).
+  livreeA?: number;
   // Fixé par le joueur ; un bot s'en tient à son estimation.
   prixMinimum?: Centimes;
   // Le bois d'une coupe déjà vendue que son acheteur remet en vente (D-0317 P4) : son chantier attend.
@@ -194,6 +196,15 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const exterieur = creerExterieurDuBassin(monde, p);
   const boisMenace = creerBoisMenace(monde, p);
 
+  // U-0155, D-0165 R2 : au prix de référence, sans frais. La scierie a pu être saisie pendant l'attente d'une autorisation.
+  function livrerASaScierie(etat: EtatDuMarche, lot: LotSurPied, pour: number, contexte: ContexteDePas): EtatDuMarche {
+    if (scieriesDuJoueur(contexte.lire, monde()).some((s) => s.rang === pour && !estSaisie(contexte.lire, s.id))) {
+      return conclure(etat, lot.id, { acheteur: lot.vendeur, prix: Math.max(0, estimer(lot, etat.indices, monde())), pour }, contexte);
+    }
+    annoncer(contexte, { unite: lot.unite, nom: 'livraison_impossible' });
+    return { ...etat, lots: etat.lots.filter((l) => l.id !== lot.id) };
+  }
+
   // D-0336 P1 : le bois reste à son propriétaire, qui paie la coupe d'avance (bois-faconne.ts).
   function faireCouper(etat: EtatDuMarche, lot: LotSurPied, contexte: ContexteDePas): EtatDuMarche {
     const diametre = diametreDuLot(lot, contexte);
@@ -236,7 +247,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, ...diametre, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat) } });
     if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
-    if (vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
+    if (lot.livreeA === undefined && vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     if (contexte.lire<EtatDesForets>('forets').gestion.contrats.length > 0) contexte.ordonner('forets', { type: 'coupe_geree_vendue', unite: lot.unite, volumeM3: versM3(lot.volumeAnnonce) });
     if (lot.parLeGestionnaire) contexte.ordonner('forets', { type: 'coupe_du_gestionnaire_vendue', volumeM3: versM3(volumeTotal(lot.composants)) });
     return inscrireLaVente(etat, lot, achat, contexte);
@@ -247,7 +258,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // Sa consigne d'achat compte ce bois en moins.
   function raconterLAchat(lot: LotSurPied, { prix, pour: rang }: Achat, contexte: ContexteDePas): void {
     if (rang !== undefined) contexte.ordonner(MODULE_DE_LA_SCIERIE, { type: 'bois_achete', pour: rang, bois: boisDuLot(lot, monde(), contexte.lire) });
-    annoncer(contexte, { unite: lot.unite, nom: 'bois_achete', montant: prix });
+    annoncer(contexte, { unite: lot.unite, nom: lot.livreeA === undefined ? 'bois_achete' : 'coupe_livree', montant: prix });
   }
 
   // Une forêt ne change pas de main pendant que ses coupes sont en vente.
@@ -315,7 +326,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     for (let rang = 1; rang <= nombre; rang++) {
       const montant = rang === nombre ? prix - part * (nombre - 1) : part;
       const delai = enJours(rang * intervalleMois);
-      payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: acheteur === monde().joueur ? 'achat_de_bois' : 'vente_de_bois', unite: lot.unite } });
+      // Une livraison interne ne déplace pas d'argent ; ses contributions restent dues (U-0155).
+      if (acheteur !== lot.vendeur) payerPlusTard(contexte, delai, { de: acheteur, vers: lot.vendeur, montant, motif: { poste: acheteur === monde().joueur ? 'achat_de_bois' : 'vente_de_bois', unite: lot.unite } });
       payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: appliquerTaux(montant, taux), motif: { poste: 'contributions', unite: lot.unite } });
       if (jeGere) payerPlusTard(contexte, delai, { de: lot.vendeur, vers: monde().joueur, montant: gestion.commission(montant), motif: { poste: 'commission_de_gestion', unite: lot.unite } });
       if (lot.parLeGestionnaire && confiee !== null) payerPlusTard(contexte, delai, { de: lot.vendeur, vers: EXTERIEUR, montant: gestion.commission(montant, confiee.taux), motif: { poste: 'remuneration_du_gestionnaire', unite: lot.unite } });
@@ -332,8 +344,8 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // valeur estimée, pour que chacune garde son indice (D-0207 M1, par produit fin).
   function coter(etat: EtatDuMarche, lot: LotSurPied, acheteur: string, prix: Centimes, jour: number): Cotation[] {
     const estimation = estimer(lot, etat.indices, monde());
-    // L'indice est celui du bassin : un rachat de dernier recours n'y entre pas.
-    if (estimation === 0 || acheteur === EXTERIEUR) return [];
+    // L'indice est celui du bassin : ni un rachat de dernier recours, ni une vente à soi-même (D-0207 M3).
+    if (estimation === 0 || acheteur === EXTERIEUR || acheteur === lot.vendeur) return [];
     const rangs = acheteurs(monde());
     return lot.composants.flatMap((c, i): Cotation[] => {
       const scie = monde().essences[c.essence].scie;
@@ -485,6 +497,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       case 'ouvrir_a_la_vente': {
         const lot = etat.lots.find((l) => l.id === ordre.lot);
         if (lot?.faconne) return faireCouper(etat, lot, contexte);
+        if (lot?.livreeA !== undefined) return livrerASaScierie(etat, lot, lot.livreeA, contexte);
         return { ...etat, lots: etat.lots.map((l) => (l.id === ordre.lot ? { ...l, enVenteDepuis: contexte.jourDeJeu } : l)) };
       }
       case 'retirer':

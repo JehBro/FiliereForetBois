@@ -37,6 +37,7 @@ const COMPTES: Partial<Record<NomDEvenement, [un: string, plusieurs: string]>> =
   foret_achetee: ['forêt achetée', 'forêts achetées'],
   scierie_achetee: ['scierie achetée', 'scieries achetées'],
   bois_achete: ['coupe achetée pour la scierie', 'coupes achetées pour la scierie'],
+  coupe_livree: ['coupe livrée à ma scierie', 'coupes livrées à mes scieries'],
   coupe_vendue: ['coupe vendue', 'coupes vendues'],
   coupe_invendue: ['coupe invendue', 'coupes invendues'],
   expertise_rendue: ['expertise', 'expertises'],

@@ -37,13 +37,14 @@ const pourCent = (part: number) => `${Math.round(part * 100)} %`;
 
 // ---------------------------------------------------------------- une scierie à vendre
 
-export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm, cellulesDeSechoir }: ScierieDuBassin): Ligne[] {
+export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm, cellulesDeSechoir, exigeDuCertifie }: ScierieDuBassin): Ligne[] {
   return [
     ['Taille', nomDeLaLigne(ligne)],
     ['Âge de la ligne', ageEnClair(ageDeLaLigneAnnees)],
     ['Sciage au plus', `${volume(capaciteM3ParJour)} de bois par jour`],
     ['Diamètre des bois', `${seuilDiametreCm} cm au plus`],
     ['Séchoir', nombreDeCellules(cellulesDeSechoir)],
+    ['Achats de bois', exigeDuCertifie ? 'seulement du certifié, tant qu’elle n’est pas à vous' : 'certifié ou non'],
     ...(aVendre === null ? [] : [['Valeur comptable', montantExact(aVendre.valeurComptableCentimes)], [encheres === null ? 'Prix demandé' : 'Prix de repère', montantExact(aVendre.prixDemandeCentimes)]] as Ligne[]),
   ];
 }
@@ -130,6 +131,14 @@ const GOULOTS: Record<Goulot, string> = {
 };
 
 export const phraseDuGoulot = ({ flux: { goulot } }: MaScierie) => GOULOTS[goulot];
+
+// U-0070.
+export function phrasesDeLaLigneNeuve({ ligne, reglages, ligneNeuve: { prixCentimes, capaciteM3ParJour, entretienMensuelCentimes } }: Pick<MaScierie, 'ligne' | 'reglages' | 'ligneNeuve'>): string[] {
+  return [
+    `Une ligne neuve de la même taille (${nomDeLaLigne(ligne).toLowerCase()}) coûte ${montantExact(prixCentimes)}. Elle scie jusqu’à ${volume(capaciteM3ParJour)} de bois par jour, contre ${volume(reglages.capaciteM3ParJour)} aujourd’hui, et demande ${montantExact(entretienMensuelCentimes)} d’entretien par mois, contre ${montantExact(reglages.entretienMensuelCentimes)}.`,
+    'Le diamètre des bois et les salaires ne changent pas. Elle tourne dès le lendemain, et l’ancienne ne se revend pas.',
+  ];
+}
 
 export function reglagesDeLaLigne({ ligne, ageDeLaLigneAnnees, reglages: r, prixDAchatCentimes, valeurComptableCentimes, acheteeLe }: MaScierie): Ligne[] {
   return [

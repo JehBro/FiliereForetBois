@@ -6,8 +6,9 @@ import { dateEnClair } from '../vues/bassin';
 import {
   coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, phraseDeLAssurance, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
-  phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, type Ligne, type VueDeParcelle,
+  phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, PHRASE_DE_LA_LIVRAISON, PHRASE_DU_RATTACHEMENT, scierieProposee, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
+import { nomDeLaScierie } from '../vues/evenements';
 import { avertissementDeVolume, type VueDeGestion } from '../vues/gestion';
 import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
@@ -36,16 +37,38 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
   if (p.enVente !== null) {
-    return [bloc<CommandeDeForet>('Coupe en vente', [element('p', {}, phraseDeLaVente(p)!)], 'Retirer de la vente', commander, () => ({ type: 'retirer_la_coupe', unite: p.unite }))];
+    return [bloc<CommandeDeForet>(p.enVente.livreeA === null ? 'Coupe en vente' : 'Coupe pour votre scierie', [element('p', {}, phraseDeLaVente(p)!)], p.enVente.livreeA === null ? 'Retirer de la vente' : 'Renoncer à cette coupe', commander, () => ({ type: 'retirer_la_coupe', unite: p.unite }))];
   }
   if (p.coupes.length === 0) return [aide('Il n’y a rien à couper ici pour l’instant.')];
   if (p.empechement !== null) return [aide(messageDeRefus(p.empechement))];
-  return p.coupes.flatMap((c) => vendreUneCoupe(p, c, commander));
+  return p.coupes.flatMap((c) => [...vendreUneCoupe(p, c, commander), ...livrerASaScierie(p, c, commander)]);
+}
+
+const choixDeScierie = (rangs: number[], choisie: number | null): HTMLOptionElement[] =>
+  rangs.map((rang) => element('option', { value: String(rang), ...(rang === choisie ? { selected: '' } : {}) }, nomDeLaScierie(rang)));
+
+// U-0155 : le bois de ses forêts pour ses scieries.
+function livrerASaScierie(p: VueDeParcelle, { sorte, scieriesPossibles, amendeEncourueCentimes }: VueDeParcelle['coupes'][number], commander: Commander): HTMLElement[] {
+  if (scieriesPossibles.length === 0) return [];
+  const scierie = element('select', {}, ...choixDeScierie(scieriesPossibles, scierieProposee(p, scieriesPossibles)));
+  return [bloc<CommandeDeForet>(null, [
+    aide(PHRASE_DE_LA_LIVRAISON),
+    ...(scieriesPossibles.length === 1 ? [] : [element('label', { class: 'consigne-champ' }, element('span', {}, 'Scierie'), element('span', { class: 'consigne-saisie' }, scierie))]),
+  ], amendeEncourueCentimes === null ? 'Livrer à ma scierie' : 'Demander l’autorisation, puis livrer à ma scierie', commander, () => ({ type: 'livrer_une_coupe', unite: p.unite, coupe: sorte, scierie: Number(scierie.value) }))];
+}
+
+function rattacherLaForet({ unite, mesScieries, rattacheeA }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (mesScieries.length === 0) return [];
+  const choix = element('select', {}, element('option', { value: '' }, 'Aucune'), ...choixDeScierie(mesScieries, rattacheeA));
+  return [bloc<CommandeDeForet>('Forêt au service d’une scierie', [
+    aide(PHRASE_DU_RATTACHEMENT),
+    element('label', { class: 'consigne-champ' }, element('span', {}, 'Scierie'), element('span', { class: 'consigne-saisie' }, choix)),
+  ], 'Enregistrer', commander, () => ({ type: 'rattacher_la_foret', unite, scierie: choix.value === '' ? null : Number(choix.value) }))];
 }
 
 // U-0154 : elle ne vient qu'à qui la demande.

@@ -196,7 +196,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const avant = (await appeler('GET', '/api/scieries', session)).corps;
     expect(avant).toMatchObject({ miennes: [], demandeEnAttente: false });
-    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'ageDeLaLigneAnnees', 'capaciteM3ParJour', 'cellulesDeSechoir', 'encheres', 'fermee', 'ligne', 'rang', 'seuilDiametreCm']);
+    expect(Object.keys(avant.scieries[0]).sort()).toEqual(['aVendre', 'ageDeLaLigneAnnees', 'capaciteM3ParJour', 'cellulesDeSechoir', 'encheres', 'exigeDuCertifie', 'fermee', 'ligne', 'rang', 'seuilDiametreCm']);
     const { rang, aVendre } = avant.scieries.find((s: { ligne: string }) => s.ligne === 'petite_ruban');
     const offre = { type: 'offrir_pour_une_scierie', scierie: rang, prix: aVendre.prixDemandeCentimes };
     const offrir = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);

@@ -227,6 +227,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   scierie_fermee: 'Cette scierie a fermé.',
   aux_encheres: 'Cette scierie est maintenant aux enchères.',
   pas_aux_encheres: 'Les enchères sont closes.',
+  pas_votre_scierie: 'Cette scierie n’est pas à vous.',
   deja_la_votre: 'Cette scierie est déjà à vous.',
   scierie_a_choisir: 'Choisissez la scierie qui recevra ce bois.',
   coupe_plus_a_vendre: 'Cette coupe n’est plus à vendre.',

@@ -16,6 +16,7 @@ import { creerVerificationDesCoupes, disponiblePourUneCoupe, type RefusDeCoupe }
 import { contratsDuJoueur, creerReglesDesContrats, dureesDesContrats, finDuContrat, finDeLAnnee } from './contrats-d-appro';
 import { essenceDominante, estimer, volumeTotal, type Composant } from './coupes';
 import { scieriesDuJoueur } from './exploitants';
+import type { Lecture } from './bois-certifie';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { coutDuTrajet, type Monde } from './monde';
 import { leJoueurVend } from './gestion-pour-autrui';
@@ -152,8 +153,9 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
     }));
   }
 
-  function contratsPossibles(jour: number, lire: LireModule): ContratPossible[] {
-    return contrats.propositionsAuJoueur(jour, lire).map((c) => ({
+  function contratsPossibles(contexte: Lecture): ContratPossible[] {
+    const { lire } = contexte;
+    return contrats.propositionsAuJoueur(contexte).map((c) => ({
       ...c,
       jeVends: c.vendeur === monde().joueur,
       prixParQualite: contrats.indiceAuBordDeLaRoute(c.essence, lire),
@@ -223,7 +225,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       coupes,
       monBois: siennes.length === 0 ? auBordDeLaRoute.aVendre('bord_de_route', lire) : null,
       contrats: sesContrats(lire),
-      contratsPossibles: contratsPossibles(jour, lire),
+      contratsPossibles: contratsPossibles({ lire, jourDeJeu: jour, graine: etat.graine }),
       reglesDesContrats: { dureesAnnees: dureesPossibles, penaliteEnPart: lireNombre(p, 'penalite_rupture_contrat'), revisionEnMois: lireNombre(p, 'periode_revision_contrat_mois') },
       derniereSeance: marche.derniereSeance && {
         jour: marche.derniereSeance.jour,

@@ -67,7 +67,7 @@ export type NomDeNouvelle =
   | 'coupe_vendue' | 'coupe_invendue' | 'contrat_signe' | 'contrat_mal_livre' | 'contrat_rompu' | 'contrat_termine' | 'carte_gagnee' | 'collection_complete' | 'commande_sans_effet' | 'commande_en_retard' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'foret_mise_en_vente' | 'foret_retiree_de_la_vente' | 'acheteur_de_foret_trouve' | 'foret_vendue' | 'vente_de_foret_annulee'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
-  | 'foret_saisie_vendue' | 'scierie_achetee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
+  | 'foret_saisie_vendue' | 'scierie_achetee' | 'ligne_remplacee' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
@@ -77,6 +77,7 @@ export type NomDeNouvelle =
   | 'gestion_prise' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue' | 'gestion_confiee' | 'gestion_a_reprendre' | 'gestion_reprise' | 'coupe_du_gestionnaire'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
+  | 'livraison_demandee' | 'coupe_livree' | 'livraison_impossible'
   | 'camions_reserves' | 'reservation_annulee' | 'camion_reparti_vide'
   | 'camion_achete' | 'deuxieme_camion_achete' | 'premier_voyage_vendu' | 'semaine_de_voyages_remplie';
 
@@ -167,6 +168,8 @@ export interface EtatDesForets {
   certifications: CertificationDeForet[];
   // Forêts que d'autres confient au joueur (U-0110), et les siennes s'il les confie (U-0111).
   gestion: EtatDeLaGestion;
+  // Rang de la scierie du joueur que sert chaque forêt rattachée (U-0155, D-0165 R1).
+  rattachements: Record<string, number>;
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

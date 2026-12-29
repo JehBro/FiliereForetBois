@@ -35,10 +35,11 @@ export function creerValeurDesScieries(p: Parametres) {
 
   const age = ({ rang }: Scierie, jour: number, lire: LireModule): number => (jour - lire<EtatDuParc>(MODULE_DU_PARC).lignes[rang].enServiceLe) / JOURS_PAR_AN;
   const prixNeuf = ({ ligne }: Scierie): Centimes => depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf'));
-  // Les séchoirs du premier jour ont l'âge de la ligne qu'ils servent. Une ligne ne se rachète qu'une
-  // fois amortie : ses séchoirs, que ce rachat ne remplace pas, ne valent alors plus rien dans les comptes.
-  const sechoirs = (scierie: Scierie, jour: number, lire: LireModule): Centimes =>
-    (lire<EtatDuParc>(MODULE_DU_PARC).lignes[scierie.rang].rachat !== null ? 0 : valeurComptable(scierie.cellulesDeSechoir * prixDUneCellule, dureeDUneCellule, age(scierie, jour, lire)));
+  // Les séchoirs du premier jour ont l'âge de la ligne qu'ils servent. Une ligne neuve ne les remplace pas.
+  function sechoirs(scierie: Scierie, jour: number, lire: LireModule): Centimes {
+    const { enServiceLe, sechoirsLe = enServiceLe } = lire<EtatDuParc>(MODULE_DU_PARC).lignes[scierie.rang];
+    return valeurComptable(scierie.cellulesDeSechoir * prixDUneCellule, dureeDUneCellule, (jour - sechoirsLe) / JOURS_PAR_AN);
+  }
   const comptable = (scierie: Scierie, jour: number, lire: LireModule): Centimes =>
     sechoirs(scierie, jour, lire) + valeurComptableDUneScierie(prixNeuf(scierie), age(scierie, jour, lire), (jour - lire<EtatDuParc>(MODULE_DU_PARC).sitesBatisLe[scierie.rang]) / JOURS_PAR_AN, parts);
   // Années de comptes connues : la première s'est fermée au premier anniversaire de la ligne après

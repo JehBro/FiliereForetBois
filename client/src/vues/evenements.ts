@@ -25,6 +25,9 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   signature_impossible: () => 'achat annulé, votre trésorerie ne suffisait plus.',
   coupe_mise_en_vente: (m) => `coupe mise en vente, ${m} au minimum.`,
   coupe_autorisation_refusee: () => 'autorisation de couper refusée.',
+  livraison_demandee: () => 'coupe préparée pour votre scierie.',
+  coupe_livree: (m) => `coupe livrée à votre scierie, comptée ${m} au prix du marché. Rien n’est sorti de votre caisse, sauf les contributions.`,
+  livraison_impossible: () => 'votre scierie ne peut plus recevoir cette coupe. Elle n’est pas faite.',
   coupe_vendue: (m) => `coupe vendue pour ${m}.`,
   coupe_invendue: () => 'coupe invendue, aucun acheteur ne l’a prise.',
   foret_vendue_a_un_autre: () => 'forêt vendue à un autre acheteur.',
@@ -65,6 +68,7 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   foret_saisie: () => 'forêt saisie par la banque, qui la met aux enchères.',
   foret_saisie_vendue: (m) => `forêt saisie vendue pour ${m}. La banque s’est remboursée, le surplus est à vous.`,
   scierie_achetee: (m) => `scierie achetée pour ${m}.`,
+  ligne_remplacee: (m) => `ligne de sciage neuve en service, payée ${m}.`,
   scierie_saisie: () => 'scierie saisie par la banque, qui la met aux enchères. Elle n’achète plus de bois.',
   scierie_saisie_vendue: (m) => `scierie saisie vendue pour ${m}. La banque s’est remboursée, le surplus est à vous.`,
   scierie_aux_encheres: () => 'son dirigeant s’en va sans repreneur, la scierie est aux enchères.',
@@ -136,6 +140,9 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   contre_proposition: 'marche',
   priorite_exercee: 'marche',
   coupe_mise_en_vente: 'marche',
+  livraison_demandee: 'supply',
+  coupe_livree: 'supply',
+  livraison_impossible: 'supply',
   coupe_vendue: 'marche',
   coupe_invendue: 'marche',
   gestion_prise: 'foret',
@@ -174,6 +181,7 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   foret_saisie: 'argent',
   foret_saisie_vendue: 'argent',
   scierie_achetee: 'supply',
+  ligne_remplacee: 'supply',
   scierie_saisie: 'argent',
   scierie_saisie_vendue: 'argent',
   encheres_sans_offre: 'argent',
@@ -243,12 +251,12 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 const URGENTS: ReadonlySet<NomDEvenement> = new Set(['tempete', 'scolytes', 'coupe_en_retard', 'echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi', 'depot_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'amende_payee', 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'foret_vendue', 'acheteur_de_foret_trouve', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'offre_acceptee', 'indemnite_recue']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'amende_payee', 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'foret_vendue', 'acheteur_de_foret_trouve', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'priorite_exercee', 'coupe_vendue', 'coupe_livree', 'offre_acceptee', 'indemnite_recue']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

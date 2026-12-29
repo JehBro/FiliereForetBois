@@ -28,11 +28,13 @@ export interface VenteDeCoupe {
   sansAutorisation?: true;
   // Par le gestionnaire du joueur (U-0111).
   parLeGestionnaire?: true;
+  // Rang de la scierie du joueur qui la reçoit, sans vente (U-0155).
+  livreeA?: number;
 }
 
 export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
   // Rend le nombre de lots mis en vente.
-  return function mettreEnVente({ unite: rang, vendeur, coupe, partRestante, enSeance, partFaconnee = 0, prixMinimum, sansAutorisation, parLeGestionnaire }: VenteDeCoupe, contexte: ContexteDePas): number {
+  return function mettreEnVente({ unite: rang, vendeur, coupe, partRestante, enSeance, partFaconnee = 0, prixMinimum, sansAutorisation, parLeGestionnaire, livreeA }: VenteDeCoupe, contexte: ContexteDePas): number {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
     const { terrain, desserte } = monde().unites[rang];
     const { repartDeZero } = coupe;
@@ -57,9 +59,10 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
       volumeAnnonce: annonce,
       exploitationM3: Math.round(coutM3 * 100), // constante : centimes dans un euro
       enSeance,
-      enGreAGre: !enSeance,
+      enGreAGre: !enSeance && livreeA === undefined,
       ...(sansAutorisation === undefined ? {} : { sansAutorisation }),
       ...(parLeGestionnaire === undefined ? {} : { parLeGestionnaire }),
+      ...(livreeA === undefined ? {} : { livreeA }),
       ...(prixMinimum === undefined ? {} : { prixMinimum: Math.ceil(prixMinimum / nombre) }),
     };
     for (let i = 0; i < nombre; i++) {

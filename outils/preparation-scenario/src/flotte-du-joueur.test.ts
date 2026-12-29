@@ -12,7 +12,9 @@ import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
 const ARRIVEE = 366;
 const RICHE = 10_000_000_000;
-const P = parametresComplets(PARAMETRES_DU_JEU);
+// Le petit bassin a peu de scieries : ici, aucune n'exige du certifié, et il y a du bois à transporter.
+const complets = parametresComplets(PARAMETRES_DU_JEU);
+const P = { ...complets, valeurs: { ...complets.valeurs, part_scieries_bots_certifie: 0 } };
 const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 25_000);
 const partie = assemblerLaPartie(() => bassin, P);
 

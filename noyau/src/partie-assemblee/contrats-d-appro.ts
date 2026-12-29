@@ -16,6 +16,7 @@ import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceu
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
+import { creerBoisCertifie, type Lecture } from './bois-certifie';
 import { creerBoisFaconne } from './bois-faconne';
 import type { EtatDesBots } from './bots';
 import type { LireModule } from './commandes-de-foret';
@@ -110,6 +111,7 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
   const exterieur = creerExterieurDuBassin(monde, p);
   const valeurs = creerValeurDesScieries(p);
   const { valeurAuParcM3, transportM3 } = creerValeurDuBoisAuParc(monde, p);
+  const { exigeDuCertifie } = creerBoisCertifie(monde, p);
 
   // D-0127 : au bord de la route, l'indice sur pied plus la coupe et le débardage, au coût moyen du bassin.
   function indiceAuBordDeLaRoute(essence: string, lire: LireModule): Record<QualiteSciable, Centimes> {
@@ -200,14 +202,16 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
     },
 
     // Le joueur achète pour ses scieries, ou, s'il n'en a pas, vend son bois coupé à une scierie bot. Le
-    // prix est l'indice pour tous.
-    propositionsAuJoueur(jour: number, lire: LireModule): PropositionDeContrat[] {
+    // prix est l'indice pour tous. Sans chaîne de contrôle, le bois qu'il revend n'a plus sa mention :
+    // une scierie qui exige du certifié ne signe pas avec lui (U-0138).
+    propositionsAuJoueur(contexte: Lecture): PropositionDeContrat[] {
+      const { jourDeJeu: jour, lire } = contexte;
       const etat = lire<EtatDesContratsDAppro>(MODULE_DES_CONTRATS);
       const { joueur } = monde();
       const vendSonBois = scieriesDuJoueur(lire, monde()).length === 0;
       return scieriesOuvertes(lire, monde()).filter((s) => !estSaisie(lire, s.id)).flatMap((scierie) => {
         const siennes = exploitantDe(lire, monde(), scierie) === joueur;
-        if (!siennes && !vendSonBois) return [];
+        if (!siennes && (!vendSonBois || exigeDuCertifie(scierie, contexte))) return [];
         const besoin = siennes ? 0 : besoinAnnuelM3(scierie, etat.contrats, jour, lire);
         return essencesDe(scierie).flatMap((essence): PropositionDeContrat[] => {
           if (siennes) return foretsPubliques().map((vendeur) => ({ scierie: scierie.rang, vendeur, essence, maxAnnuelM3: offreAnnuelleRestanteM3(vendeur, essence, etat) }));
@@ -235,9 +239,9 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
 export function creerVerificationDesContrats(monde: () => Monde, p: Parametres) {
   const regles = creerReglesDesContrats(monde, p);
   const durees = dureesDesContrats(p);
-  return function refus(commande: CommandeDeContrat, jour: number, lire: LireModule): RefusDeContrat | null {
-    if (commande.type === 'rompre_un_contrat') return contratsDuJoueur(lire, monde()).some((c) => c.id === commande.contrat) ? null : 'contrat_inconnu';
-    const offerte = regles.propositionsAuJoueur(jour, lire).find((o) => o.scierie === commande.scierie && o.vendeur === commande.vendeur && o.essence === commande.essence);
+  return function refus(commande: CommandeDeContrat, contexte: Lecture): RefusDeContrat | null {
+    if (commande.type === 'rompre_un_contrat') return contratsDuJoueur(contexte.lire, monde()).some((c) => c.id === commande.contrat) ? null : 'contrat_inconnu';
+    const offerte = regles.propositionsAuJoueur(contexte).find((o) => o.scierie === commande.scierie && o.vendeur === commande.vendeur && o.essence === commande.essence);
     if (offerte === undefined || !dureeDeContratAdmise(commande.dureeAns, durees)) return 'contrat_impossible';
     return commande.volumeAnnuelM3 > offerte.maxAnnuelM3 ? 'contrat_trop_gros' : null;
   };
@@ -358,7 +362,7 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     appliquerCommande(recu, commandeRecue: CommandeDatee, contexte) {
       const etat = recu as EtatDesContratsDAppro;
       const commande = commandeRecue as unknown as CommandeDeContrat;
-      if (refus(commande, contexte.jourDeJeu, contexte.lire) !== null) {
+      if (refus(commande, contexte) !== null) {
         annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });
         return etat;
       }

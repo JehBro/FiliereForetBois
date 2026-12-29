@@ -2,12 +2,12 @@
 // (U-0036, D-0256, D-0257, D-0314), et suivre ce qu'il lui reste à acheter chaque semaine. Il peut en
 // avoir plusieurs (D-0329 P5).
 //
-// Pas encore construits : la revente (U-0045), le changement de ligne (U-0070), le séchoir, le
-// carnet de commandes et le tronçonnage.
+// Pas encore construits : la revente (D-0357), une ligne d'une autre taille (U-0070), et le
+// tronçonnage.
 
 import type { Centimes } from '../argent/argent';
-import { peutRelancer } from '../bots/gre-a-gre';
-import { repondre } from '../bots/moule';
+import { peutRelancer, tientSaContreProposition } from '../bots/gre-a-gre';
+import { repondre, type Reponse } from '../bots/moule';
 import { creditDeTresorerieScierie } from '../economie/preteurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
@@ -15,7 +15,7 @@ import { jourDeLaSemaine } from '../temps/calendrier';
 import { cleDuBois, lignesDAchat, resteAAcheter } from './achats-du-scieur';
 import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
-import { enchereDe, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesDuJoueur, scieriesOuvertes, type EtatDeLaScierieDuJoueur, type NegociationDeScierie } from './exploitants';
+import { enchereDe, estSaisie, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesDuJoueur, scieriesOuvertes, type EtatDeLaScierieDuJoueur, type NegociationDeScierie } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
 import { annoncer, caractere, EXTERIEUR, payer } from './ordres';
@@ -33,32 +33,55 @@ export interface CommandeDeScierie {
   scieurDeDepart: boolean;
 }
 
+// U-0070 : une ligne neuve de la même taille.
+export interface RemplacementDeLigne {
+  type: 'remplacer_la_ligne';
+  scierie: number;
+  pret: PretDemande | null;
+}
+
 export type OffreAuxEncheres = CommandeDeScierie & { type: 'encherir_pour_une_scierie' };
 type Achat = Omit<CommandeDeScierie, 'type'>;
 
-export type RefusDeScierie = 'scierie_inconnue' | 'scierie_fermee' | 'aux_encheres' | 'pas_aux_encheres' | 'deja_la_votre' | 'vendeur_a_relancer' | 'tresorerie_insuffisante' | RefusDePret;
+export type RefusDeScierie = 'scierie_inconnue' | 'scierie_fermee' | 'aux_encheres' | 'pas_aux_encheres' | 'deja_la_votre' | 'pas_votre_scierie' | 'scierie_saisie' | 'vendeur_a_relancer' | 'tresorerie_insuffisante' | RefusDePret;
 
 // Celui qui applique la commande.
-export const moduleDeLaCommande = ({ type }: Pick<CommandeDeScierie, 'type'>) => (type === 'encherir_pour_une_scierie' ? MODULE_DU_PARC : MODULE_DE_LA_SCIERIE);
+export const moduleDeLaCommande = ({ type }: Pick<CommandeDeScierie | RemplacementDeLigne, 'type'>) => (type === 'offrir_pour_une_scierie' ? MODULE_DE_LA_SCIERIE : MODULE_DU_PARC);
 
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
-export function lireCommandeDeScierie(recu: unknown, scieurDeDepart: boolean): CommandeDeScierie | null {
+export function lireCommandeDeScierie(recu: unknown, scieurDeDepart: boolean): CommandeDeScierie | RemplacementDeLigne | null {
   const { type, scierie, prix, pret, credit } = (recu ?? {}) as Record<string, unknown>;
-  if ((type !== 'offrir_pour_une_scierie' && type !== 'encherir_pour_une_scierie') || !Number.isSafeInteger(scierie) || !Number.isSafeInteger(prix) || (prix as number) <= 0) return null;
   const demande = pret === undefined || pret === null ? null : lirePretDemande(pret);
-  return demande === null && pret ? null : { type, scierie: scierie as number, prix: prix as number, pret: demande, credit: credit === true, scieurDeDepart };
+  if (!Number.isSafeInteger(scierie) || (demande === null && pret)) return null;
+  if (type === 'remplacer_la_ligne') return { type, scierie: scierie as number, pret: demande };
+  if ((type !== 'offrir_pour_une_scierie' && type !== 'encherir_pour_une_scierie') || !Number.isSafeInteger(prix) || (prix as number) <= 0) return null;
+  return { type, scierie: scierie as number, prix: prix as number, pret: demande, credit: credit === true, scieurDeDepart };
 }
 
 // `disponible` : ce que le joueur peut dépenser, achats de forêts promis déduits.
 export function creerVerificationDesScieries(monde: () => Monde, p: Parametres, disponible: (lire: LireModule) => Centimes) {
   const prets = creerVerificationDesPrets(monde, p);
 
-  return function refus({ type, scierie: rang, prix, pret }: CommandeDeScierie, jour: number, lire: LireModule): RefusDeScierie | null {
-    const scierie = monde().scieries[rang];
+  const valeurs = creerValeurDesScieries(p);
+
+  function refusDePaiement(prix: Centimes, pret: PretDemande | null, jour: number, lire: LireModule): RefusDeScierie | null {
+    const emprunte = pret?.montant ?? 0;
+    if (prix > disponible(lire) + emprunte) return 'tresorerie_insuffisante';
+    if (emprunte > prix) return 'plafond_emprunt_depasse';
+    return pret === null ? null : prets.refusDuPret(pret, prix, jour, lire);
+  }
+
+  return function refus(commande: CommandeDeScierie | RemplacementDeLigne, jour: number, lire: LireModule): RefusDeScierie | null {
+    const scierie = monde().scieries[commande.scierie];
     if (scierie === undefined) return 'scierie_inconnue';
+    if (commande.type === 'remplacer_la_ligne') {
+      if (!scieriesDuJoueur(lire, monde()).includes(scierie)) return 'pas_votre_scierie';
+      return estSaisie(lire, scierie.id) ? 'scierie_saisie' : refusDePaiement(valeurs.prixDesLignesNeuves(scierie), commande.pret, jour, lire);
+    }
+    const { type, prix, pret } = commande;
     const { negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
     if (scieriesDuJoueur(lire, monde()).includes(scierie)) return 'deja_la_votre';
     if (!scieriesOuvertes(lire, monde()).includes(scierie)) return 'scierie_fermee';
@@ -67,10 +90,7 @@ export function creerVerificationDesScieries(monde: () => Monde, p: Parametres, 
     if (type === 'offrir_pour_une_scierie' && enchere) return 'aux_encheres';
     const derniere = negociations.find((n) => n.scierie === scierie.id);
     if (type === 'offrir_pour_une_scierie' && derniere?.echanges === null && !peutRelancer(derniere.jour, jour, lireNombre(p, 'delai_relance_jours'))) return 'vendeur_a_relancer';
-    const emprunte = pret?.montant ?? 0;
-    if (prix > disponible(lire) + emprunte) return 'tresorerie_insuffisante';
-    if (emprunte > prix) return 'plafond_emprunt_depasse';
-    return pret === null ? null : prets.refusDuPret(pret, prix, jour, lire);
+    return refusDePaiement(prix, pret, jour, lire);
   };
 }
 
@@ -114,9 +134,11 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     const { jourDeJeu: jour, graine } = contexte;
     const scierie = monde().scieries[commande.scierie];
     const { prix: offre } = commande;
-    const reponse = repondre('vendeur', valeurs.position(scierie, jour, caractere(scierie.id, graine, p), contexte.lire), offre);
-    if (reponse.action === 'accepte') return acheter(etat, commande, contexte);
     const derniere = etat.negociations.find((n) => n.scierie === scierie.id);
+    const reponse: Reponse = tientSaContreProposition(offre, derniere, contexte.jourDeJeu, lireNombre(p, 'delai_relance_jours'))
+      ? { action: 'accepte' }
+      : repondre('vendeur', valeurs.position(scierie, jour, caractere(scierie.id, graine, p), contexte.lire), offre);
+    if (reponse.action === 'accepte') return acheter(etat, commande, contexte);
     const echanges = (derniere?.echanges ?? 0) + 1;
     const rompt = reponse.action === 'refuse' || echanges > lireNombre(p, 'echanges_max');
     const suite: NegociationDeScierie = { scierie: scierie.id, jour, offre, echanges: rompt ? null : echanges, contreProposition: rompt ? null : (reponse as { prix: Centimes }).prix };

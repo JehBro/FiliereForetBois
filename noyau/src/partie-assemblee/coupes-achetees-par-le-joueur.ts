@@ -5,7 +5,8 @@
 // attend au bord de la route.
 
 import type { Centimes } from '../argent/argent';
-import { peutRelancer } from '../bots/gre-a-gre';
+import { peutRelancer, tientSaContreProposition } from '../bots/gre-a-gre';
+import type { Reponse } from '../bots/moule';
 import { versM3 } from '../foret/grandeurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
@@ -91,8 +92,10 @@ export function creerCoupesAcheteesParLeJoueur(monde: () => Monde, p: Parametres
   // I-0061 §2, comme pour une forêt : le vendeur accepte, demande plus, ou refuse net.
   function negocier(etat: EtatDesOffresDeCoupe, lot: LotSurPied, offre: Centimes, pour: number | null, contexte: ContexteDePas): EtatDesOffresDeCoupe {
     const m3 = versM3(lot.volumeAnnonce);
-    const reponse = vendeurs.reponse(lot, vendeurs.position(lot, contexte), offre / m3);
     const derniere = etat.negociations.find((n) => n.lot === lot.id);
+    const reponse: Reponse = tientSaContreProposition(offre, derniere, contexte.jourDeJeu, lireNombre(p, 'delai_relance_jours'))
+      ? { action: 'accepte' }
+      : vendeurs.reponse(lot, vendeurs.position(lot, contexte), offre / m3);
     const autres = etat.negociations.filter((n) => n !== derniere);
     if (reponse.action === 'accepte') {
       annoncer(contexte, { unite: lot.unite, nom: 'offre_de_coupe_acceptee', montant: offre });
