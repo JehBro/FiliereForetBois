@@ -43,8 +43,9 @@ export interface EtatDesImpots {
 
 const RECETTES: Poste[] = ['commission_de_gestion', 'vente_de_bois_abattu', 'vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'vente_de_depot', 'aide_aux_machines'];
 const DEPENSES: Poste[] = ['depot', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'sechage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard', 'penalite_de_contrat', 'penalite_de_commande', 'chaine_de_controle'];
-// Un achat de matériel se déduit sur sa durée, par l'amortissement. Un terrain ne s'amortit pas.
-const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion', 'achat_de_depot'];
+// Un achat de matériel se déduit sur sa durée, par l'amortissement, une fois l'aide retirée. Un terrain ne
+// s'amortit pas.
+const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion', 'achat_de_depot', 'aide_au_stockage'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // Rend l'impôt de l'année, et les pertes qui restent à déduire des années suivantes (D-0331 P6).
@@ -61,7 +62,7 @@ export function creerCalculDeLImpot(p: Parametres): (benefice: Centimes, deficit
   };
 }
 
-export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois) => Centimes, p: Parametres): ModuleDuNoyau {
+export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois, jour: number) => Centimes, p: Parametres): ModuleDuNoyau {
   const impot = creerCalculDeLImpot(p);
   const catalogue = creerCatalogue(p);
   const durees = dureesDepuis(p);
@@ -109,8 +110,8 @@ export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois)
 
   // Au prix qu'il l'a payé, travaux compris une fois coupé, ou à ce qu'il peut en tirer si c'est moins
   // (D-0357 P2) ; moins ce qu'il doit encore aux vendeurs.
-  function boisDuNegociant(negociant: string, lire: ContexteDePas['lire']): Centimes {
-    const coupe = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === negociant ? s + valeurDuStockPourLImpot(Math.round(versM3(l.volume) * (l.coutM3 ?? 0)), valeurAuDepart(l)) : s), 0);
+  function boisDuNegociant(negociant: string, { lire, jourDeJeu }: ContexteDePas): Centimes {
+    const coupe = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === negociant ? s + valeurDuStockPourLImpot(Math.round(versM3(l.volume) * (l.coutM3 ?? 0)), valeurAuDepart(l, jourDeJeu)) : s), 0);
     const surPied = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === negociant).reduce((s, b) =>
       s + b.composants.reduce((t, c) => t + versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : monde().essences[c.essence].prixIndustrieM3 - b.coutM3), 0), 0);
     const aPayer = lire<EtatDesContrats>('contrats').echeances.reduce((s, e) => (e.de === negociant ? s + e.montant : s), 0);
@@ -123,7 +124,7 @@ export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois)
     const deficitsDesPrestataires: Record<string, Centimes> = {};
     for (const [acteur, amortissement] of Object.entries(amortissementsDesPrestataires())) {
       const debut = avant.soldesDesPrestataires[acteur] ?? monde().tresoreriesDeDepart[acteur];
-      const stock = monde().negociants.includes(acteur) ? boisDuNegociant(acteur, contexte.lire) : 0;
+      const stock = monde().negociants.includes(acteur) ? boisDuNegociant(acteur, contexte) : 0;
       const gain = tresorerie(contexte, monde(), acteur) + stock - debut - amortissement;
       const { impot: montant, deficits } = impot(gain, avant.deficitsDesPrestataires[acteur] ?? 0);
       if (montant > 0) payer(contexte, { de: acteur, vers: EXTERIEUR, montant });

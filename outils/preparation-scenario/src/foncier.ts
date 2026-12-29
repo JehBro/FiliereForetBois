@@ -195,12 +195,7 @@ export function genererFoncier(g: Grille, ilots: Ilots, rives: Rives, p: Paramet
       : ((pr.cellules.length + cellules) * surfaceCelluleM2(g)) / M2_PAR_HA <= p.surfaceDesProprietesHa[pr.archetype].max;
   rattacherLesRestes(g, foret, proprieteDeLaCellule, proprietes, peutRecevoir);
   fondreLesMiettes(g, proprieteDeLaCellule, proprietes, cellulesPourHa(g, p.surfaceUniteHa.min), peutRecevoir, (i, v) => rives.separent(i, v));
-  classerParSurface(g, p, proprietes);
-  // D-0198 K5 : au-delà du seuil, le PSG est obligatoire (surfaces finales, restes compris).
-  for (const pr of proprietes) {
-    if (pr.statut !== 'privee_sans_psg') continue;
-    if ((pr.cellules.length * surfaceCelluleM2(g)) / M2_PAR_HA >= p.seuilPsgHa) pr.statut = 'privee_psg';
-  }
+  classerParSurface(p, proprietes, (pr) => (pr.cellules.length * surfaceCelluleM2(g)) / M2_PAR_HA);
 
   const finesse = p.pasM / p.pasCadastreM;
   const grilleDuCadastre = { largeur: g.largeur * finesse, hauteur: g.hauteur * finesse, pasM: p.pasCadastreM };
@@ -227,18 +222,20 @@ export function genererFoncier(g: Grille, ilots: Ilots, rives: Rives, p: Paramet
 
 // D-0080 : l'archétype d'une propriété privée suit sa surface. Une propriété coincée
 // plus petite que prévu, ou grossie par des restes, prend la classe de sa surface finale.
-function classerParSurface(g: Grille, p: ParametresDuGenerateur, proprietes: Propriete[]): void {
+// D-0198 K5 : au-delà du seuil, le PSG est obligatoire (surfaces finales, restes compris).
+export function classerParSurface(p: ParametresDuGenerateur, proprietes: Propriete[], surfaceHaDe: (pr: Propriete) => number): void {
   for (const pr of proprietes) {
     if (pr.archetype === null) continue;
-    const surfaceHa = (pr.cellules.length * surfaceCelluleM2(g)) / M2_PAR_HA;
+    const surfaceHa = surfaceHaDe(pr);
     if (surfaceHa <= p.surfaceDesProprietesHa.A1.max) pr.archetype = 'A1';
     else if (surfaceHa <= p.surfaceDesProprietesHa.A2.max) pr.archetype = 'A2';
     else if (pr.archetype !== 'A4') pr.archetype = 'A3';
+    if (surfaceHa >= p.seuilPsgHa) pr.statut = 'privee_psg';
   }
 }
 
 // Parts de la surface d'une propriété privée dans chacun de ses morceaux.
-function morceauxDe(archetype: Archetype, surfaceHa: number, tireur: Tireur): number[] {
+export function morceauxDe(archetype: Archetype, surfaceHa: number, tireur: Tireur): number[] {
   let nombre = 1;
   if (archetype === 'A2') nombre = tireur.entier(MORCEAUX_A2.min, MORCEAUX_A2.max);
   if (archetype === 'A3' || archetype === 'A4') {
@@ -319,7 +316,7 @@ function fondreLesMiettes(g: Grille, proprieteDeLaCellule: number[], proprietes:
 type GrilleDuCadastre = Foncier['grilleDuCadastre'];
 
 // Parcelles d'une seule propriété, numérotées à partir de zéro, avec leurs voisines.
-interface CadastreDUnePropriete {
+export interface CadastreDUnePropriete {
   cellules: number[][];
   voisines: number[][];
 }
@@ -392,7 +389,7 @@ function fondreLesChutes(g: GrilleDuCadastre, parcelles: number[][], prevues: nu
 // une surface tirée entre les bornes de D-0188 S2. Une unité plus petite que le
 // minimum est fondue dans une unité voisine de la même propriété quand il y en a une.
 // Ajoute les parcelles et les unités de la propriété à celles du bassin.
-function formerLesUnites(
+export function formerLesUnites(
   g: GrilleDuCadastre,
   p: ParametresDuGenerateur,
   pr: Propriete,
@@ -445,7 +442,7 @@ function formerLesUnites(
   }
 }
 
-function reliefMajoritaire(g: Grille, finesse: number, parcelles: Parcelle[]): Relief {
+export function reliefMajoritaire(g: Grille, finesse: number, parcelles: Parcelle[]): Relief {
   const compte: Record<Relief, number> = { plaine: 0, colline: 0, montagne: 0 };
   for (const pa of parcelles) for (const i of pa.cellules) compte[g.relief[celluleGrossiere(g, finesse, i)]]++;
   return (['montagne', 'colline', 'plaine'] as Relief[]).reduce((m, r) => (compte[r] > compte[m] ? r : m), 'plaine');

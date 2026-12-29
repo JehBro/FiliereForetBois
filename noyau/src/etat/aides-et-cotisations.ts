@@ -42,7 +42,6 @@ export function aideTransportChablisParTonne(distanceKm: number, parVoieDEau: bo
 export const aideRuptureDeCharge = (tonnes: number, dejaAideePourCeVolume: boolean, montantEurParTonne: number): Centimes =>
   (dejaAideePourCeVolume ? 0 : depuisEuros(tonnes * montantEurParTonne));
 
-// Le fichier de l'État plafonne l'aide par tonne stockée. Pas encore versée dans la partie : R-85.
 export const aideStockageChablis = (coutDeLAire: Centimes, tonnesStockees: number, taux: number, plafondEurParTonne: number): Centimes =>
   Math.min(appliquerTaux(coutDeLAire, tauxEnDixMilliemes(taux)), depuisEuros(tonnesStockees * plafondEurParTonne));
 

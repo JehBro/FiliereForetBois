@@ -126,6 +126,9 @@ export function sc1(surfaceJoueurHa: number): FichierDeScenario {
   };
 }
 
+// D-0290 P4 : l'année des bots seuls précède l'ouverture.
+export const premiereAnnee = ({ ouverture }: Pick<FichierDeScenario, 'ouverture'>): number => ouverture.annee - 1;
+
 // D-0291 P5 : une scierie bot arrose si la perte évitée dépasse le coût de l'aire.
 export function scierieBotArrose(perteParDegradationEvitee: number, coutDeLAireArrosee: number): boolean {
   return perteParDegradationEvitee > coutDeLAireArrosee;

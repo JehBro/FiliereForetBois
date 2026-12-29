@@ -39,7 +39,7 @@ import { consignesParDefaut, lireConsigne, seRegleParScierie, type BoisDuBassin,
 import { joursParAnnee } from '../../../noyau/src/temps/calendrier';
 import { dureeConservationJournalMs, fichierDuJeu, MS_PAR_JOUR, parametresDuJeu, type Env } from '../configuration';
 import { consigner, purger as purgerLeJournal, type EntreeTechnique } from '../journal/journal-technique';
-import { pisteDeDepart, type Depart, type Piste } from '../partie/depart';
+import { bassinDuDepart, pisteDeDepart, type Depart, type Piste } from '../partie/depart';
 import { memeForme, parametresDuMonde, type ParametreDuJeu, type ReglageDEssai } from '../partie/essai';
 import { noyauDuJeu, type VueDuJoueur } from '../partie/noyau-du-jeu';
 import { clesARetirer, decompresser, lire as lireLeCasier, preparer, type Casier } from '../partie/rangement';
@@ -194,12 +194,13 @@ export class Partie extends DurableObject<Env> {
     return essai === undefined ? parametresDuJeu(this.env) : parametresEffectifs(fichierDuJeu(this.env), 'essai', essai);
   }
 
-  private async assembler({ region, scenario }: Depart, parametres: Parametres) {
-    const reponse = await this.env.FICHIERS.fetch(`https://fichiers/bassins/${region}.json.gz`);
-    if (!reponse.ok || reponse.body === null) throw new Error(`bassin « ${region} » absent du serveur`);
+  private async assembler(depart: Depart, parametres: Parametres) {
+    const nom = bassinDuDepart(depart);
+    const reponse = await this.env.FICHIERS.fetch(`https://fichiers/bassins/${nom}.json.gz`);
+    if (!reponse.ok || reponse.body === null) throw new Error(`bassin « ${nom} » absent du serveur`);
     const bassin = await decompresser<BassinDeLaPartie>(reponse.body);
     const { notions } = await (await this.env.FICHIERS.fetch('https://fichiers/encyclopedie.json')).json<{ notions: Notion[] }>();
-    return assemblerLaPartie(() => bassin, parametres, () => notions, scenario === undefined ? null : fichierDuScenario(scenario, parametres));
+    return assemblerLaPartie(() => bassin, parametres, () => notions, depart.scenario === undefined ? null : fichierDuScenario(depart.scenario, parametres));
   }
 
   // null tant que le joueur n'a pas choisi son départ (V16).
@@ -297,7 +298,7 @@ export class Partie extends DurableObject<Env> {
       const resteAvantLArrivee = Math.max(0, entete.arrivee - jour);
       // L'année des bots prend toujours plusieurs requêtes : ce n'est pas un incident.
       if (!termine && resteAvantLArrivee === 0) await this.consigner({ sorte: 'calcul_trop_long', detail: `jour ${jour} sur ${cible}` });
-      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, scenario: daterLeScenario(jeu.vueDuScenario(partie.etat), (j) => dateDuJoueur(j, parametres)), vitesses: vitessesDuTemps(horloge, parametres), essai: entete.essai !== undefined, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
+      return { ...reponseAuNavigateur(partie, acteur, noyau), region: entete.depart.region, bassin: bassinDuDepart(entete.depart), date: dateDuJoueur(jour, parametres), dateCible: cible, termine, resteAvantLArrivee, piste: entete.piste, scenario: daterLeScenario(jeu.vueDuScenario(partie.etat), (j) => dateDuJoueur(j, parametres)), vitesses: vitessesDuTemps(horloge, parametres), essai: entete.essai !== undefined, situation: { ...daterLaSituation(situation, (j) => dateDuJoueur(j, parametres)), valeurNetteCentimes: vue.valeurNetteCentimes }, retour: retourDuJoueur(visites, vue, cible, jeu.journalDuJoueur(partie.etat), parametres) };
     });
   }
 

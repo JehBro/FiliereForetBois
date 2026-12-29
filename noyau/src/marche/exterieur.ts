@@ -9,6 +9,15 @@ export const prixDAchatALExterieur = (prixExterieur: Centimes, abattageEtDebarda
 // D-0339 P5 : le prix du scénario est déjà un prix au bord de la route.
 export const prixDAchatDehorsAvecLaSerie = (prixDuScenario: Centimes, transport: Centimes): Centimes => prixDuScenario + transport;
 
+// D-0370 P1 : une droite entre deux années connues ; hors de la série, son année la plus proche.
+export function prixDuDehorsParAnnee(serie: Record<string, number>, annee: number): number {
+  const connues = Object.keys(serie).map(Number).sort((a, b) => a - b);
+  const avant = connues.filter((a) => a <= annee).at(-1) ?? connues[0];
+  const apres = connues.find((a) => a >= annee) ?? avant;
+  if (apres <= avant) return serie[avant];
+  return serie[avant] + ((serie[apres] - serie[avant]) * (annee - avant)) / (apres - avant);
+}
+
 // D-0322 P1 : dehors aussi, le bois se vend en lots mélangés. Les parts font 1 en tout.
 export const lotsAchetesDehors = (volumeM3: number, melange: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(melange).map(([sorte, part]) => [sorte, volumeM3 * part]));
 

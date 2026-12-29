@@ -50,14 +50,14 @@ export interface ProjetChiffre {
   terrainM2: number | null;
 }
 
-export function coutDuProjet({ sorte, terrain, surfaceM2, terrainM2 }: ProjetChiffre, { prix }: Pick<Depot, 'prix'>): { terrain: number; empierrement: number; arrosage: number } | null {
+export function coutDuProjet({ sorte, terrain, surfaceM2, terrainM2 }: ProjetChiffre, { prix, aideCentimesM2 }: Pick<Depot, 'prix' | 'aideCentimesM2'>): { terrain: number; empierrement: number; arrosage: number; aide: number } | null {
   if (terrain === null || surfaceM2 === null || (terrain !== 'parcelle_du_joueur' && terrainM2 === null)) return null;
-  return { terrain: Math.round(prix.terrainM2[terrain] * (terrainM2 ?? 0)), empierrement: prix.empierrementCentimesM2 * surfaceM2, arrosage: prix[sorte].arrosageCentimesM2 * surfaceM2 };
+  return { terrain: Math.round(prix.terrainM2[terrain] * (terrainM2 ?? 0)), empierrement: prix.empierrementCentimesM2 * surfaceM2, arrosage: prix[sorte].arrosageCentimesM2 * surfaceM2, aide: sorte === 'arrose' ? aideCentimesM2 * surfaceM2 : 0 };
 }
 
 const tarif = (centimes: number, unite: string) => (centimes === 0 ? 'Rien' : `${prixUnitaire(centimes)} ${unite}`);
 
-export function lignesDuProjet(projet: ProjetChiffre, depot: Pick<Depot, 'prix'>): Ligne[] {
+export function lignesDuProjet(projet: ProjetChiffre, depot: Pick<Depot, 'prix' | 'aideCentimesM2'>): Ligne[] {
   const { sorte, terrain, surfaceM2 } = projet;
   const { prix } = depot;
   const cout = coutDuProjet(projet, depot);
@@ -68,6 +68,7 @@ export function lignesDuProjet(projet: ProjetChiffre, depot: Pick<Depot, 'prix'>
     ['Empierrement', cout === null ? `${prixUnitaire(prix.empierrementCentimesM2)} par m²` : montantExact(cout.empierrement)],
     ...(sorte === 'sec' ? [] : [['Arrosage', cout === null ? `${prixUnitaire(prix.arrose.arrosageCentimesM2)} par m²` : montantExact(cout.arrosage)] as Ligne]),
     ...(cout === null ? [] : [['Total', montantExact(cout.terrain + cout.empierrement + cout.arrosage)] as Ligne]),
+    ...(sorte === 'sec' || depot.aideCentimesM2 === 0 ? [] : [['Rendu par l’État après la tempête', cout === null ? `${prixUnitaire(depot.aideCentimesM2)} par m²` : `environ ${montantExact(cout.aide)}`] as Ligne]),
     ['Poser le bois', tarif(bois.entree, 'par m³')],
     ['Garder le bois', tarif(bois.garde, 'par m³ et par an')],
     ['Reprendre le bois', tarif(bois.sortie, 'par m³')],

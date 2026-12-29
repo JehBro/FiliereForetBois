@@ -12,11 +12,20 @@ const lisible = (texte: string) => texte.replace(/[\u202f\u00a0]/g, ' ');
 describe('les dépôts (V5, D-0330, D-0333)', () => {
   it('le prix suit la surface, le terrain et l\'arrosage', () => {
     const projet = { sorte: 'arrose' as const, terrain: 'agricole' as const, surfaceM2: 500, terrainM2: 800 };
-    expect(coutDuProjet(projet, { prix })).toEqual({ terrain: 51_200, empierrement: 500_000, arrosage: 500_000 });
-    const lues = Object.fromEntries(lignesDuProjet(projet, { prix }).map(([k, v]) => [k, lisible(v)]));
+    expect(coutDuProjet(projet, { prix, aideCentimesM2: 0 })).toEqual({ terrain: 51_200, empierrement: 500_000, arrosage: 500_000, aide: 0 });
+    const lues = Object.fromEntries(lignesDuProjet(projet, { prix, aideCentimesM2: 0 }).map(([k, v]) => [k, lisible(v)]));
     expect(lues).toMatchObject({ 'Place pour le bois': '1 000 m³', 'Terrain agricole': '512 €', Total: '10 512 €', 'Garder le bois': '0,50 € par m³ et par an' });
-    expect(Object.fromEntries(lignesDuProjet({ ...projet, terrain: 'parcelle_du_joueur', sorte: 'sec' }, { prix }))).toMatchObject({ 'Garder le bois': 'Rien' });
-    expect(coutDuProjet({ ...projet, terrain: null }, { prix })).toBeNull();
+    expect(Object.fromEntries(lignesDuProjet({ ...projet, terrain: 'parcelle_du_joueur', sorte: 'sec' }, { prix, aideCentimesM2: 0 }))).toMatchObject({ 'Garder le bois': 'Rien' });
+    expect(coutDuProjet({ ...projet, terrain: null }, { prix, aideCentimesM2: 0 })).toBeNull();
+  });
+
+  it('après une tempête de scénario, l\'aide de l\'État se lit sur un dépôt arrosé seulement (D-0370 P2)', () => {
+    const projet = { sorte: 'arrose' as const, terrain: 'agricole' as const, surfaceM2: 500, terrainM2: 800 };
+    const noms = (sorte: 'arrose' | 'sec', aideCentimesM2: number) => lignesDuProjet({ ...projet, sorte }, { prix, aideCentimesM2 }).map(([nom]) => nom);
+    expect(coutDuProjet(projet, { prix, aideCentimesM2: 900 })!.aide).toBe(450_000);
+    expect(noms('arrose', 900)).toContain('Rendu par l’État après la tempête');
+    expect(noms('arrose', 0)).not.toContain('Rendu par l’État après la tempête');
+    expect(noms('sec', 900)).not.toContain('Rendu par l’État après la tempête');
   });
 
   it('une surface illisible ou trop grande se refuse', () => {

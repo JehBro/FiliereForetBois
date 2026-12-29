@@ -29,6 +29,7 @@ const pourCent = (part: number) => new Intl.NumberFormat('fr-FR', { style: 'perc
 const annees = (n: number) => `${nombre(n, 1)} ${n < 2 ? 'an' : 'ans'}`;
 
 const SENAT = 'Sénat, « La tempête Klaus, la page est-elle vraiment tournée ? », 2017.';
+const IGN = 'IGN, RGE ALTI, BD Forêt, BD TOPO, BD CARTO et Parcellaire Express, Licence Ouverte.';
 const INRAE = 'M. Brunette et K. Baué (INRAE), The Conversation, 2026.';
 
 export const ficheDuMoment = ({ tempete, bilan }: Scenario): Fiche => (bilan !== null ? 'bilan' : tempete !== null ? 'apres' : 'ouverture');
@@ -49,9 +50,11 @@ function ouverture({ surfaceDuJoueurHa, ouverture: { valeurNetteCentimes, prixDu
     ],
     phrases: [
       'Votre caisse couvre une année de frais. Vous n’avez ni dette, ni assurance, ni certification.',
+      // Écart au réel E17 (U-0165).
+      'La carte est celle des vraies Landes, autour de Sabres : relief, forêts, routes et limites des parcelles. Elle date d’aujourd’hui, pas de 2008. Les propriétaires et les scieries sont inventés.',
       'L’hiver est à risque de tempête. Une assurance prise maintenant ne couvrirait pas celle de cet hiver.',
     ],
-    sources: [INRAE],
+    sources: [INRAE, IGN],
   };
 }
 
@@ -67,7 +70,7 @@ function apresLaTempete(t: NonNullable<Scenario['tempete']>): ContenuDeFiche {
     phrases: [
       `Votre objectif, d’ici au ${dateEnClair(t.finLe)} : vendre ou scier le plus possible de ce bois, puis replanter.`,
       'Le bois au sol perd de sa valeur chaque mois, et tout le bassin vend en même temps. Vendez-le depuis la fiche de chaque parcelle.',
-      'Pendant un temps, l’État paie une part du trajet du bois tombé qui part au port. Un négociant peut alors vous en offrir un peu plus.',
+      `À partir du ${dateEnClair(t.aidesLe)}, et pour un temps, l’État paie une part de tout dépôt arrosé, où le bois s’abîme moins en attendant de meilleurs prix. Il paie aussi une part du trajet vers le port : un négociant peut alors vous offrir un peu plus.`,
       'L’État aide à replanter les parcelles détruites : la demande se fait aussi sur la fiche de la parcelle.',
     ],
     sources: [SENAT],

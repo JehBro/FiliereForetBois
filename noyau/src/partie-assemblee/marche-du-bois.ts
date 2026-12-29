@@ -383,7 +383,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   // D-0321 P4, D-0360 P2 : la grande ligne restée hors du bassin prend ce que personne n'a pris, si le
   // vendeur accepte son prix ; null sinon.
   function offreDuDehors(lot: LotSurPied, etat: EtatDuMarche, contexte: ContexteDePas): Centimes | null {
-    const offre = exterieur.offreDeLaGrandeLigne(lot);
+    const offre = exterieur.offreDeLaGrandeLigne(lot, contexte.jourDeJeu);
     const limite = lot.prixMinimum ?? prixDeRetrait(lot, etat, contexte);
     return offre !== null && offre > 0 && rachatAccepteParLeProprietaire(offre, limite) ? offre : null;
   }

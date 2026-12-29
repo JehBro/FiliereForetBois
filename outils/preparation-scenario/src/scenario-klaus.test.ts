@@ -8,6 +8,7 @@ import type { EtatDuSuivi } from '../../../noyau/src/partie-assemblee/suivi-du-s
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import { MODULE_DU_PARC, type EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
 import { fichierDuScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
+import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { sc1 } from '../../../noyau/src/scenarios/scenarios';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
@@ -36,8 +37,8 @@ function rienNeSePerd(etat: EtatPartie) {
   expect(somme(a.tresoreries) - somme(a.tresoreriesInitiales)).toBe(a.fluxExterieurs);
 }
 
-it('ne se propose pas tant que le fichier ne donne pas la surface du joueur', () => {
-  expect(fichierDuScenario('klaus', { ...COMPLETS, valeurs: { ...COMPLETS.valeurs, surface_joueur_sc1: 150 } })?.joueur.surfaceHa).toBe(150);
+it('se propose dès que le fichier donne la surface du joueur (D-0370 P3)', () => {
+  expect(fichierDuScenario('klaus', COMPLETS)?.joueur.surfaceHa).toBe(150);
   const { surface_joueur_sc1: _, ...sansSurface } = COMPLETS.valeurs as Record<string, unknown>;
   expect(fichierDuScenario('klaus', { ...COMPLETS, valeurs: sansSurface })).toBeNull();
 });
@@ -74,6 +75,19 @@ describe('« Après Klaus »', () => {
     const etat = jusquA(jusquA(lendemain, tempete.le + 2, deGreAGre), tempete.le + SIX_MOIS);
     expect(suivi(etat).valorisesM3).toBeGreaterThan(0);
     rienNeSePerd(etat);
+  }, 100_000);
+
+  it('aide un dépôt arrosé, une fois les aides ouvertes (D-0370 P2 et P5)', () => {
+    const construire = { module: 'depot_du_joueur', type: 'construire_un_depot', sorte: 'arrose', lieu: { site: 0 }, surfaceM2: 10, terrainM2: 10, pret: null };
+    const aide = (etat: EtatPartie) => (etat.modules.economie as EtatDeLEconomie).mouvements.parMois.filter((m) => m.poste === 'aide_au_stockage').reduce((s, m) => s + m.montant, 0);
+    const depense = (etat: EtatPartie) => -(etat.modules.economie as EtatDeLEconomie).mouvements.parMois.filter((m) => m.poste === 'achat_de_depot').reduce((s, m) => s + m.montant, 0);
+    const tropTot = jusquA(lendemain, tempete.le + 2, [construire]);
+    expect(depense(tropTot)).toBeGreaterThan(0);
+    expect(aide(tropTot)).toBe(0);
+    const aTemps = jusquA(jusquA(lendemain, partie.monde().scenario!.aidesLe), partie.monde().scenario!.aidesLe + 1, [construire]);
+    expect(aide(aTemps)).toBeGreaterThan(0);
+    expect(aide(aTemps)).toBeLessThan(depense(aTemps));
+    rienNeSePerd(aTemps);
   }, 100_000);
 
   it('donne au joueur dix forêts de pin de 5 à 50 ans, sans dette, et un an de frais', () => {

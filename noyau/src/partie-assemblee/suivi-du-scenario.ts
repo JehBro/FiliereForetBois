@@ -36,7 +36,7 @@ export interface VueDuScenario<D = number> {
   surfaceDuJoueurHa: number;
   ouverture: { valeurNetteCentimes: Centimes; prixDuPinM3: Centimes };
   // null : rien n'est encore arrivé. Le joueur sait seulement que l'hiver est à risque (D-0214 K3).
-  tempete: { le: D; finLe: D; abattusDuJoueurM3: number; abattusDuBassinM3: number; anneesDeRecolte: number; valorisesM3: number } | null;
+  tempete: { le: D; aidesLe: D; finLe: D; abattusDuJoueurM3: number; abattusDuBassinM3: number; anneesDeRecolte: number; valorisesM3: number } | null;
   bilan: { partValorisee: number; valeurNetteCentimes: Centimes; baisseDuPrixDuPin: number; anneesJusquAuCreux: number } | null;
 }
 
@@ -94,7 +94,7 @@ export function creerSuiviDuScenario(monde: () => Monde, valeurNette: (lire: Lir
 
 // null pendant l'année des bots seuls : rien à montrer.
 export function vueDuScenario(monde: Monde, { ouverture, tempete, valorisesM3, creux, bilan }: EtatDuSuivi): VueDuScenario | null {
-  const { nom, tempete: { le }, finLe, foretsDuJoueur } = monde.scenario!;
+  const { nom, tempete: { le }, aidesLe, finLe, foretsDuJoueur } = monde.scenario!;
   if (ouverture === null) return null;
   return {
     id: nom,
@@ -102,7 +102,7 @@ export function vueDuScenario(monde: Monde, { ouverture, tempete, valorisesM3, c
     // Le prix du jour : il a bougé pendant l'année des bots seuls (D-0369 P1).
     ouverture,
     tempete: tempete === null ? null : {
-      le, finLe, valorisesM3,
+      le, aidesLe, finLe, valorisesM3,
       abattusDuJoueurM3: tempete.abattusDuJoueurM3,
       abattusDuBassinM3: tempete.abattusDuBassinM3,
       anneesDeRecolte: tempete.abattusDuBassinM3 / monde.recolteDeReferenceM3,

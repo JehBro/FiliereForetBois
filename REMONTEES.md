@@ -6,41 +6,58 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-85 : « Après Klaus » se joue, mais le prix du pin ne s'effondre pas, et l'aide au stockage est hors d'atteinte
-Où : D-0369 P1 à P4, D-0214 K1 et K5, D-0321 P4, D-0360 P2, D-0207 M3, fichier v2026-12-29.6
-Constat : D-0369 est construite, sauf l'aide au stockage (point 2). Mesures sur le bassin inventé de Nouvelle-Aquitaine (100 000 ha de forêt, 140 ha au joueur) :
+### Remontée R-87 : « Après Klaus » se joue sur les vraies Landes, lectures à confirmer
+Où : U-0165, D-0196, D-0229, D-0175, D-0369 P5, D-0197 C3, D-0188 S2
+Constat : le territoire est extrait des données ouvertes de l'IGN et branché au scénario. Il compte 15 communes entières autour de Sabres, 116 000 ha dont 94 000 ha de forêt, avec le vrai relief, les vrais cours d'eau, les vraies routes et les vraies limites des parcelles. La partie y tourne : la tempête couche 3,4 années de récolte, contre près de 3 en vrai. La fiche d'ouverture dit que la carte est celle d'aujourd'hui (écart E17).
 
-| | Avant (R-84) | Maintenant, graine 1 | Maintenant, graine 2 | En vrai |
+**À trancher : la part de forêt publique.** D-0197 C3 donne 25 % de forêt publique partout, et D-0229 garde des propriétaires fictifs. Dans ce coin des Landes, la forêt publique ne fait en vrai qu'environ 10 % de la forêt.
+
+**Lectures à confirmer** :
+   a. le territoire est fait de communes entières, de la plus proche à la plus lointaine de Sabres, jusqu'à environ 100 000 ha de forêt ;
+   b. une propriété réunit des parcelles entières et voisines, et les petites propriétés choisissent d'abord : sinon il ne leur reste que des parcelles trop grandes ;
+   c. une vraie parcelle ne se coupe pas. Quelques unités dépassent donc les 60 ha de D-0188 S2, jusqu'à 237 ha ;
+   d. route revêtue = route publique, route empierrée = route forestière, chemin = piste. Une route que rien ne relie aux autres dans le territoire compte comme une piste ;
+   e. la desserte de NaviForest n'est pas publiée en téléchargement libre : routes et chemins viennent de la BD TOPO ;
+   f. les scieries, les villes et les places de dépôt suivent les nombres de la Nouvelle-Aquitaine, posées dans les vraies zones d'activité, les vrais bourgs et au bord des vraies routes ;
+   g. les peuplements suivent les placettes relevées de 2005 à 2008 dans les Landes, tirés au hasard : ils ne disent rien de la vraie parcelle.
+Ce qui est bloqué : rien.
+Options vues, pour la forêt publique :
+A. Garder 25 % : la même règle partout, mais trop de forêts communales pour les Landes.
+B. Prendre la part réelle du territoire, environ 10 %, pour chaque scénario : plus juste, et davantage de forêts privées à acheter ou à gérer. Il faut une valeur par territoire au fichier.
+Recommandation du développeur : B, non décidée.
+
+### Remontée R-86 : la série réelle ne fait pas baisser le prix du pin, parce que les achats du dehors ne comptent pas dans l'indice
+Où : D-0370 P1 et sa condition de réouverture, D-0207 M3, D-0360 P2, S-0228
+Constat : D-0370 est construite. Le dehors paie bien le prix réel de chaque année, mais le prix du pin affiché ne suit pas. Mesures sur le bassin inventé de Nouvelle-Aquitaine (100 000 ha de forêt, deux parties de cinq ans après la tempête) :
+
+| | Construit (D-0370) | Essai A : tous les achats du dehors comptent | Essai B : seul le bois couché vendu au dehors compte | En vrai |
 |---|---|---|---|---|
-| Scieries fermées à l'arrivée du joueur | 4 sur 7 | 1 sur 7 | 0 sur 7 | |
-| Prix du pin à l'ouverture | environ 22 €/m³ | 34,0 €/m³ | 27,1 €/m³ | 28,7 €/m³ en 2008 (S-0382) |
-| Bois couché, en années de récolte | 2,9 | 2,8 | 2,8 | près de 3 |
-| Bois du joueur sauvé en un an, vendu à tout prix | 0 % | 100 %, vers 9,6 €/m³ | 100 %, vers 9,3 €/m³ | 68 % des chablis d'Aquitaine (S-0214) |
-| Le même, à 10 €/m³ au moins | | 75 % | non mesuré | |
-| Le même, à 15 €/m³ au moins | | 35 %, vers 26 €/m³ | non mesuré | |
-| Plus forte baisse du prix du pin en cinq ans | 22 % | 1 à 9 % | non mesuré | près de 60 % (S-0228) |
+| Prix du pin à l'ouverture | 34 et 29 €/m³ | 34 et 27 €/m³ | 34 et 29 €/m³ | 28,7 €/m³ en 2008 (S-0382) |
+| Prix le plus bas relevé à un anniversaire de la tempête | 32 et 30 €/m³ | 13 et 12 €/m³ | 15 et 16 €/m³ | 10,4 €/m³ en 2009 (S-0382) |
+| Plus forte baisse du prix du pin | **9 et 5 %** | **65 et 57 %** (bilan du scénario) | **au moins 55 et 45 %** | près de 60 % (S-0228) |
+| Années entre la tempête et le creux | 4,8 et 3,8 | 2,1 et 2,9 | environ 3 | dès 2009 |
 
-Le scénario est jouable, et le prix demandé compte. `surface_joueur_sc1` = 150 ha peut entrer au fichier (D-0369 P4) : le scénario apparaîtra alors dans le jeu.
+La cause est l'indice, pas la série. Les lots que le dehors reprend, au prix bas, sont écartés du prix affiché (D-0207 M3 : un rachat de dernier recours n'est pas un prix du bassin). Il ne reste que les ventes aux scieries, qui paient encore vers 30 €/m³. Les essais A et B sont des mesures : ils ne sont pas dans le jeu.
 
-1. **Le prix du pin ne s'effondre pas.** La grande ligne du dehors reprend tous les lots sans offre, sans limite de volume, et ses achats ne comptent pas dans l'indice (D-0207 M3). Vendu à tout prix, le bois du joueur part tout entier chez elle.
-2. **Aide au stockage.** Une aire d'au moins 25 000 t de pin maritime tient environ 28 400 m³, et un dépôt du joueur en tient 20 000 au plus (`capacite_depot`). Personne ne peut donc la toucher. Ce seuil n'a pas non plus de nom au fichier. Le calcul de l'aide existe et ses tests passent, mais elle n'est pas versée.
-3. **Lectures à confirmer** :
-   a. Le pin part de 25 €/m³ au début de l'année des bots seuls (D-0214 K1, et un test du registre le vérifie). Il arrive à l'ouverture entre 27 et 34 €/m³, autour des 28,7 de D-0369. Parti de 28,7, il s'ouvrirait à 40,7 (graine 1) ;
-   b. tous les montants en euros du jeu sont ramenés à 2008, y compris les amendes, les terrains, les machines, les cartes et les capitaux d'assurance. Seules les aides de 2009 et la boutique ne bougent pas ;
-   c. l'aide au transport va aux négociants, seuls à porter le bois à 150 km ou plus (jusqu'au port) : 3,75 €/t de trajet et 5 €/t de rupture de charge pour le mettre sur un bateau. Avec la grande ligne à 100 km, elle est nulle ;
-   d. un test du registre ouvre encore les aides deux mois après la tempête (D-0214 K5). La partie suit la précision de D-0369 : dès le jour de la tempête.
-Ce qui est bloqué : l'aide au stockage. Le scénario peut sortir sans elle.
-Options vues, pour le prix :
-A. Donner à la grande ligne du dehors un volume maximal par an. Une fois pleine, le bois couché reste sur les bras des vendeurs et les prix demandés baissent. Il faut un paramètre pour ce volume.
-B. Compter ses achats dans l'indice : le prix affiché baisse, sans changer ce que le joueur peut vendre.
-C. Laisser tel quel pour janvier : le bilan montre l'écart avec la réalité.
-Options vues, pour le stockage :
-A. Aider tout dépôt arrosé du joueur, sans taille minimale : l'aire réelle est collective, le joueur n'en construit qu'une part.
-B. Garder le seuil et relever `capacite_depot` : l'aide n'irait qu'à un très grand chantier, hors de portée d'un propriétaire de 150 ha.
-Recommandation du développeur : A pour les deux, non décidée.
+Dans les deux essais, le creux vient deux à trois ans après la tempête au lieu de l'année même.
+
+**Lectures à confirmer** :
+   a. le prix de 2009 ne s'applique qu'à partir du jour de la tempête. Avant elle, le dehors paie le prix de 2008 : une baisse dès le 1er janvier l'annoncerait au joueur (D-0214 K3) ;
+   b. « au début du 2e mois après la tempête » est le 1er mars 2009 ;
+   c. la série ne vaut que pour le pin maritime. Les autres essences gardent leur prix de référence ramené à 2008 ;
+   d. l'aide au stockage est versée le jour où le joueur paie l'aménagement. Le terrain n'est pas aidé, et la part payée par l'État ne compte pas dans la valeur du dépôt ;
+   e. les tonnes aidées sont celles que le dépôt peut tenir en pin maritime, même s'il est vide.
+Ce qui est bloqué : rien dans la construction. `surface_joueur_sc1` est au fichier : « Après Klaus » est maintenant proposé au joueur, avec un prix du pin qui baisse trop peu.
+Options vues :
+A. Compter tous les achats du dehors dans l'indice. C'est l'essai le plus proche des 60 %. Mais les parties ordinaires changent aussi : sur deux ans sans tempête, le hêtre, le châtaignier et l'épicéa perdent alors 10 à 30 % en Nouvelle-Aquitaine.
+B. Ne compter que le bois couché vendu au dehors. La baisse est un peu moins forte. Une partie ordinaire ne change que si du bois couché s'y vend au dehors, après une tempête par exemple.
+C. Laisser tel quel : le joueur vend son bois couché vers 10 €/m³ pendant que le jeu affiche un pin à 30 €/m³.
+Recommandation du développeur : B, non décidée.
 
 ### Remontée R-70 : le hêtre et le frêne sont corrigés, le chêne et trois pins restent payables trop cher
 Où : D-0355 (réouverture si un écart de plus de 25 % demeure), D-0356 (offres des lots invendus), D-0343 P4.
+
+**Mesure refaite le 2026-12-29 au soir**, avec tout ce qui est construit jusqu'à D-0370 : anciennes tailles de scieries, achat sur pied par l'industrie, rachat par le dehors. Deux ans sans tempête, bassins de 100 000 ha, deux parties par région. **Les prix payables n'ont pas bougé.**
 
 **Prix payables.** Rapport entre ce qu'une petite scierie peut payer sur pied au premier jour et le prix de référence, avec les prix par qualité :
 
@@ -56,25 +73,27 @@ Où : D-0355 (réouverture si un écart de plus de 25 % demeure), D-0356 (offres
 | Châtaignier | environ 1 | 1,0 / 1,0 |
 | Épicéa | environ 0,8 | 0,8 / 0,9 |
 
-En gras, l'écart dépasse encore 25 % : c'est la condition de réouverture de D-0355. Sur deux ans sans tempête, le prix sur pied du chêne monte d'environ 40 %, celui du pin sylvestre de 60 à 100 %, celui du frêne de 30 à 60 %. Celui du hêtre ne monte plus que de 5 à 25 %, alors qu'il triplait.
+En gras, l'écart dépasse encore 25 % : c'est la condition de réouverture de D-0355. Sur deux ans sans tempête, le prix sur pied du chêne monte de 31 à 56 %, celui du pin sylvestre de 46 à 81 %, celui du frêne de 14 à 35 %. Celui du hêtre bouge peu, de -4 à +12 %. Le sapin (+36 à +75 %) et le pin maritime en Nouvelle-Aquitaine (+42 et +47 %) montent aussi, alors que leur écart du premier jour reste sous 25 %.
 
-**Lots en séance**, deux ans, bassins de 100 000 ha, deux graines par région, séchoirs compris :
+**Lots en séance** :
 
 | | N.-Aquitaine | Auvergne-Rhône-Alpes |
 | --- | --- | --- |
-| Lots vendus à une séance, année 1 | 39 et 30 % | 43 et 32 % |
-| Lots vendus à une séance, année 2 | 31 et 22 % | 45 et 31 % |
-| Lots de la première année vendus en fin de compte | 84 et 74 % | 92 et 86 % |
+| Lots vendus à une séance, année 1 | 44 et 33 % | 42 et 21 % |
+| Lots vendus à une séance, année 2 | 30 et 25 % | 38 et 20 % |
+| Dont repris par le dehors | 3 à 7 % des lots | 1 à 2 % des lots |
+| Lots sans aucune offre d'un acheteur du bassin | 26 à 53 % | 15 à 59 % |
+| Lots de la première année vendus en fin de compte | 89 et 79 % | 87 et 63 % |
 
-On reste sous les 63 % attendus par séance. D-0356 demande alors l'écart, par essence, entre l'offre et la demande des lots invendus. Meilleure offre refusée, divisée par le prix demandé ce jour-là (médiane de chaque partie, de la plus basse à la plus haute) :
+On reste loin des 63 % attendus par séance (D-0356). Meilleure offre refusée, divisée par le prix demandé ce jour-là (médiane de chaque partie, de la plus basse à la plus haute, dix lots au moins) :
 
 | Chêne | Frêne | Châtaignier | Pin maritime | Pin sylvestre | Hêtre | Sapin | Douglas | Épicéa |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 0,81 à 0,97 | 0,77 à 0,88 | 0,79 à 0,88 | 0,79 à 0,83 | 0,76 à 0,93 | 0,71 à 0,85 | 0,67 à 0,91 | 0,63 à 0,92 | 0,54 à 0,83 |
+| 0,50 à 0,92 | 0,76 à 0,89 | 0,61 à 0,94 | 0,79 à 0,84 | 0,63 à 0,97 | 0,69 à 0,87 | 0,53 à 0,95 | 0,27 à 0,87 | 0,86 à 0,88 |
 
-Mais **beaucoup de lots ne reçoivent aucune offre** : 14 à 50 % en Auvergne-Rhône-Alpes, 33 à 60 % en Nouvelle-Aquitaine. Pour ceux-là, le prix n'est pas en cause : les scieries n'ont plus de place.
+Deux causes distinctes : des lots sans offre, où les scieries n'ont plus de place, et des lots dont l'offre reste sous le prix demandé. Corriger les prix de référence agit sur la hausse du début de partie ; ces mesures ne disent pas si cela ferait vendre plus de lots.
 
-**Mise à jour du 2026-12-29.** D-0360 annule la nouvelle taille des scieries et ajoute le rachat par le dehors (R-77). Les prix payables du premier jour ne changent pas : le tableau du haut reste valable, et l'écart dépasse toujours 25 % pour le chêne, le frêne et trois pins. Les deux réponses attendues sont là. **La question des prix peut donc être reprise.**
+D-0358 attendait cette mesure pour rouvrir la question des prix. Elle est faite : **la question peut être tranchée.**
 
 Options vues :
 - (a) **Revoir les prix sur pied de référence du chêne, du frêne et de ces pins**, s'ils datent d'avant la hausse des prix des sciages.
@@ -83,11 +102,12 @@ Options vues :
 
 Recommandation du développeur : (a), non décidée.
 
-**D-0358 (2026-12-29) gardait les prix, les coûts de sciage et la tolérance de 25 % jusqu'à une nouvelle mesure**, faite avec les nouvelles tailles de scieries et l'achat sur pied par l'industrie. L'achat par l'industrie est mesuré dans R-74 : les lots sans offre reculent peu. Les tailles attendent R-73. La question des prix reste donc ouverte jusqu'à ces deux réponses.
-
 Ce qui est bloqué : le repère d'invendus du banc B2, et D-0343 P6 (prix des forêts sur la durée d'une partie).
 
 ## Closes
+
+### Remontée R-85 : « Après Klaus » se joue, mais le prix du pin ne s'effondre pas, et l'aide au stockage est hors d'atteinte
+Close par D-0370 (2026-12-29), construite : le dehors paie le prix réel du pin de chaque année, tout dépôt arrosé est aidé, les aides s'ouvrent au 2e mois et le scénario est proposé au joueur. Le prix du pin baisse encore trop peu : mesures et lectures dans R-86.
 
 ### Remontée R-84 : « Après Klaus » est construit, mais ses prix de 2008 le rendent injouable
 Close par D-0369 (2026-12-29), construite : les coûts d'un scénario daté baissent avec ses prix, la grande ligne du dehors fait son offre à chaque séance sur le bois couché de gré à gré, et l'État aide le transport jusqu'au port. L'aide au stockage et les nouvelles mesures sont dans R-85.

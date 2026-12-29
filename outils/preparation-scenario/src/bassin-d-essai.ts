@@ -1,14 +1,19 @@
-// Un petit bassin généré, pour faire tourner une partie complète dans les tests. Rien d'ici
-// n'entre dans le jeu.
+// Les bassins des parties : générés pour une région, à la taille voulue, ou tirés d'un
+// territoire réel pour un scénario.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
 import type { CourbeParAge } from '../../../noyau/src/foret/croissance';
 import { parametresEffectifs, type FichierParametres, type Parametres } from '../../../noyau/src/parametres';
 import type { BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { etatsDeDepart, genererBassin, paquetDuBassin } from './generateur';
 import { reglagesDeLaRegion } from './region';
+import { bassinDuTerritoire, type TerritoireExtrait } from './territoire-reel';
 
 const lire = (nom: string) => JSON.parse(readFileSync(new URL(`../donnees/${nom}`, import.meta.url), 'utf8'));
+
+// Le pas des grilles est aussi celui de extraire-territoire-ign.py.
+const TECHNIQUES = { pasM: 36, pasCadastreM: 9, mailleReliefM: 9000 };
 
 export function bassinDEssai(p: Parametres, region: string, surfaceHa: number): BassinDeLaPartie {
   return bassinEtSonDessin(p, region, surfaceHa).pourLaPartie;
@@ -16,11 +21,27 @@ export function bassinDEssai(p: Parametres, region: string, surfaceHa: number): 
 
 // Le même, avec ce qu'il faut pour en dessiner la carte.
 export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: number) {
-  const techniques = { pasM: 36, pasCadastreM: 9, mailleReliefM: 9000 };
-  const { generateur } = reglagesDeLaRegion(p, lire('types-ign.json'), lire('cadastre-massifs-ign.json'), region, techniques, surfaceHa);
+  const { generateur } = reglagesDeLaRegion(p, lire('types-ign.json'), lire('cadastre-massifs-ign.json'), region, TECHNIQUES, surfaceHa);
   const bassin = genererBassin(generateur, 1);
   const etats = lire('etats-ign.json');
   const departs = etatsDeDepart(bassin, etats, p.valeurs.courbe_sur_pied as Record<string, CourbeParAge>, region);
+  const pourLaPartie: BassinDeLaPartie = { paquet: paquetDuBassin(bassin, departs), region, qualites: etats.qualiteParEssence, hauteurs: etats.hauteurMedianeM };
+  return { bassin, departs, pourLaPartie };
+}
+
+// Territoires réels des scénarios, et la région dont ils suivent les paramètres.
+export const REGION_DU_TERRITOIRE: Record<string, string> = { landes: 'nouvelle_aquitaine' };
+
+// U-0165 : le vrai terrain d'un scénario. Les peuplements suivent les placettes relevées dans la
+// région du territoire avant l'événement (D-0175).
+export function bassinReelEtSonDessin(p: Parametres, territoire: string) {
+  const extrait = JSON.parse(gunzipSync(readFileSync(new URL(`../donnees/territoire-${territoire}.json.gz`, import.meta.url))).toString()) as TerritoireExtrait;
+  const region = REGION_DU_TERRITOIRE[territoire];
+  const types = { regions: { [region]: lire(`types-${territoire}.json`).regions[territoire] } };
+  const { generateur } = reglagesDeLaRegion(p, types, lire('cadastre-massifs-ign.json'), region, TECHNIQUES);
+  const bassin = bassinDuTerritoire(extrait, generateur, 1);
+  const etats = lire(`etats-${territoire}.json`);
+  const departs = etatsDeDepart(bassin, etats, p.valeurs.courbe_sur_pied as Record<string, CourbeParAge>, territoire);
   const pourLaPartie: BassinDeLaPartie = { paquet: paquetDuBassin(bassin, departs), region, qualites: etats.qualiteParEssence, hauteurs: etats.hauteurMedianeM };
   return { bassin, departs, pourLaPartie };
 }

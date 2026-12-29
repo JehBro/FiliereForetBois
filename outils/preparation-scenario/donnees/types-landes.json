@@ -1,0 +1,35 @@
+{
+ "source": "IGN, inventaire forestier national, données brutes, campagnes 2005 à 2008 (Licence Ouverte)",
+ "unite": "nombre de placettes",
+ "regions": {
+  "landes": {
+   "plaine": {
+    "1": 114,
+    "2": 134,
+    "3": 6,
+    "4": 692,
+    "5": 42,
+    "6": 55,
+    "7": 0
+   },
+   "colline": {
+    "1": 27,
+    "2": 34,
+    "3": 1,
+    "4": 22,
+    "5": 6,
+    "6": 11,
+    "7": 0
+   },
+   "montagne": {
+    "1": 15,
+    "2": 18,
+    "3": 0,
+    "4": 2,
+    "5": 1,
+    "6": 3,
+    "7": 0
+   }
+  }
+ }
+}
