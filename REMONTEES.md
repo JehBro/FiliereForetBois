@@ -6,123 +6,69 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-81 : une ligne de sciage neuve de la même taille, et ce qui manque pour en changer
-Où : U-0070, D-0068, D-0243 P7, D-0316 P3, D-0322 P7.
+### Remontée R-83 : d'où vient le bois d'industrie, six régions décomposées
+Où : D-0363 (points 1, 2 et 4), D-0360, D-0288 P7.
 
-**Ce qui est fait.** Le joueur peut remplacer la ligne de sa scierie par une neuve de la même taille, avec ou sans prêt. Une vieille ligne perd de la cadence et coûte plus d'entretien : jusqu'ici, le joueur ne pouvait que subir cette usure, alors que les bots rachetaient déjà leurs lignes.
+Deux ans de jeu sans tempête, bassins de 100 000 ha, une graine. Part de l'industrie et de l'énergie dans la récolte, puis ce qui compose ce bois, en points de pourcentage du bois vendu :
 
-Lectures à confirmer :
-1. Même prix que pour un bot : la part « lignes » du prix neuf de la scierie.
-2. En service le jour même, comme chez un bot. Aucun dossier ICPE, puisque la puissance ne change pas.
-3. L'ancienne ligne ne se revend pas, et les séchoirs gardent leur âge.
+| Région | Dans le jeu | Agreste | Feuillus trop petits (sous 25 cm) | Feuillus plus gros, bouts trop minces | Feuillus que personne ne scie | Taillis | Résineux |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Auvergne-Rhône-Alpes | 45 % | 28 % | 12 | 8 | 19 | 1 | 9 |
+| Bourgogne-Franche-Comté | 48 % | 41 % | 11 | 7 | 26 | 0 | 4 |
+| Grand Est | 55 % | 59 % | 12 | 8 | 34 | 0 | 4 |
+| Nouvelle-Aquitaine | 61 % | 53 % | 15 | 10 | 30 | 0 | 9 |
+| Occitanie | 67 % | 48 % | 12 | 11 | 37 | 7 | 4 |
+| Centre-Val de Loire | 72 % | 63 % | 21 | 12 | 39 | 1 | 3 |
 
-**Ce qui manque pour passer d'une petite ligne à une moyenne.** La règle dit le prix, le seuil de diamètre, la capacité et le délai ICPE. Elle ne dit pas :
-- si le bâtiment, le parc et le terrain d'une petite scierie suffisent à une ligne plus grande, ou s'il faut payer la différence ;
-- si la scierie s'arrête pendant les travaux, ou tourne avec son ancienne ligne jusqu'à la mise en service ;
-- si les salariés en plus arrivent le jour de la mise en service.
+Le rebut et le bois à scier acheté par l'industrie comptent pour moins d'un demi-point chacun. Le total des colonnes dépasse un peu la part mesurée : une partie du bois vendu n'est pas encore coupée. Le jeu ne distingue pas le houppier du tronc : il est dans les colonnes « trop petits » et « bouts trop minces ».
 
-Ce qui est bloqué : le changement de taille (reste de U-0070), et la grande ligne du joueur (D-0322 P7) pour les mêmes raisons.
+**Ce que cela dit.** L'écart ne vient pas du bois d'œuvre des résineux : la condition de réouverture de D-0363 n'est pas remplie. En Auvergne-Rhône-Alpes, plus de 80 % du bois d'industrie est du feuillu.
 
-Options vues :
-- (a) **Payer la différence de prix neuf pour le bâtiment, le parc et le terrain ; l'ancienne ligne tourne jusqu'à la mise en service ; les salaires suivent la ligne en service.** Cohérent avec le prix d'une scierie, et le délai se voit sans ruiner le joueur.
-- (b) Payer la ligne seule. Plus simple, mais agrandir une petite scierie coûterait bien moins cher que d'en acheter une moyenne.
-- (c) Ne pas permettre le changement de taille en janvier : pour grandir, on achète une autre scierie, ce que le jeu permet déjà.
+**Ce que cela ne dit pas.** D-0363 P4 conclut que le jeu est juste si l'écart vient des petits bois et des houppiers de feuillus. C'est vrai pour la moitié de ce feuillu seulement. L'autre moitié vient d'essences que le jeu n'envoie jamais en scierie : le chêne pubescent, le charme et les « autres feuillus », gros arbres compris. Leur coupe finale pèse à elle seule 11 points en Auvergne-Rhône-Alpes et 25 en Occitanie, les deux régions les plus loin du repère.
 
-Recommandation du développeur : (a), non décidée. (c) tient l'échéance sans rien casser si le temps manque.
-
-### Remontée R-80 : le bois certifié a ses acheteurs, mais une scierie du joueur ne peut pas encore être certifiée
-Où : U-0137, U-0138, D-0158 (C2 et C3), D-0244 P4, R07-16.
-
-**Ce qui est fait.** La moitié des scieries bots (`part_scieries_bots_certifie`) n'achète plus que du bois rond certifié. Le joueur voit lesquelles, et combien elles sont, au moment de certifier une forêt. Mesuré sur cinq ans avec une graine : environ un tiers du bois à scier mis en vente est certifié (0,32 en Nouvelle-Aquitaine, 0,37 en Auvergne-Rhône-Alpes). Le volume scié bouge peu : 2 à 3 % de moins en Nouvelle-Aquitaine, inchangé en Auvergne-Rhône-Alpes. Aucune scierie de plus ne ferme.
-
-**Ce qui manque.** La cotisation d'une scierie certifiée « suit le barème PEFC (S-0193) ». Ce barème n'est pas dans le fichier de paramètres : seul le coût de l'audit y est. Sans lui, le joueur ne peut pas certifier sa scierie.
-
-Ce qui est bloqué : U-0137, et la partie « sciages » de U-0138. J'ai laissé de côté la demande de sciages certifiés (`part_demande_certifiee`) : les bots certifiés la serviraient, et le joueur en serait exclu sans pouvoir y remédier.
-
-Lectures à confirmer :
-1. Une scierie bot qui n'achète que du certifié est elle-même certifiée en chaîne de contrôle.
-2. Le bois qu'elle achète hors du bassin n'est pas contrôlé : on ne sait pas s'il est certifié.
-3. Elle ne signe pas de contrat avec un joueur exploitant : il revend du bois acheté, qui a perdu sa mention.
+Ce qui est bloqué : rien. Le calage de la récolte par usage reste montré, pas jugé.
 
 Options vues :
-- (a) **Ajouter le barème S-0193 au fichier de paramètres** (une ligne par tranche de chiffre d'affaires : base et part variable). U-0137 et U-0138 se terminent ensuite sans autre question.
-- (b) Un coût unique par taille de scierie. Plus simple, mais sans source.
+- (a) **Garder le jeu tel quel** : ces essences font surtout du bois de chauffage dans la réalité, et l'enquête Agreste ne compte pas celui que les gens coupent pour eux.
+- (b) Envoyer en scierie les gros arbres des « autres feuillus » (érable, merisier, tilleul, bouleau…), comme bois d'emballage ou de menuiserie. Le joueur aurait des coupes de feuillus plus rentables, mais il faut un prix et un rendement sourcés.
 
-Recommandation du développeur : (a), non décidée.
+Recommandation du développeur : (a), non décidée. (b) vaut la peine si une source donne la part de ces essences réellement sciée.
 
-### Remontée R-79 : livrer ses coupes à sa scierie, lectures à confirmer
-Où : U-0155, D-0165 (R1 et R2).
+### Remontée R-82 : entreprise certifiée et changement de ligne, lectures à confirmer et deux contradictions
+Où : D-0364, D-0365, D-0366, D-0322 P7, D-0243 P1, D-0244, U-0070, U-0137, U-0138.
 
-Le joueur qui possède une forêt et une scierie peut maintenant livrer une coupe à sa scierie, sans la mettre en vente. La règle ne disait rien des points suivants. J'ai pris la lecture la plus simple.
+**Deux contradictions.**
+1. **Le prix de l'audit annuel.** D-0365 fait payer `cout_certification_structure_an` (5 000 €). Or ce paramètre est, dans R06-15 et U-0135, le coût du **marquage CE des bois de structure**, une autre certification. L'audit de chaîne de contrôle a le sien : `cout_audit_chaine_controle` (1 500 €, « en plus du barème PEFC », D-0244), cité par R07-16 et U-0137. J'applique D-0365, la plus récente, donc 5 000 €, mais je crois à une confusion de noms.
+2. **Les feuillus dans la grande ligne du joueur.** D-0243 P1 réserve la grande ligne aux résineux. D-0322 P7 dit pour celle du joueur « mêmes diamètres minimaux que les autres lignes, feuillus compris ». J'ai gardé D-0243 : elle ne scie que des résineux, et l'écran le dit avant l'achat.
 
-1. Le « prix de référence » inscrit dans les comptes de la scierie est l'indice du marché du jour, appliqué au bois de cette coupe.
-2. Les contributions du propriétaire restent dues, comme pour une vente.
-3. La coupe entière va à une seule scierie, et seulement si cette scierie sait scier toutes ses essences.
-4. Une livraison qui attend une autorisation ne peut pas partir sans elle, alors qu'une vente le peut.
-5. Rattacher une forêt à une scierie ne fait que proposer cette scierie d'abord. Les équipes, les camions et le dépôt du joueur servent déjà son propre bois en premier : il n'y avait rien à rattacher de plus.
-6. Hors de cette story, une lecture de négociation : un vendeur bot tient sa contre-proposition pendant `delai_relance_jours`, même si le marché monte. Avant, il pouvait refuser le lendemain le prix qu'il venait de proposer.
+**Lectures, certification (D-0365).**
+3. Un seul certificat couvre toute l'entreprise du joueur, toutes ses scieries comprises. Il se renouvelle chaque année tant que le joueur peut payer.
+4. « L'année passée » : les douze derniers mois. Une vente de coupe sur pied n'est pas une vente de bois de l'entreprise.
+5. Aucun exploitant ni négociant bot n'est certifié : la règle ne dit pas lesquels le seraient.
+6. Le bois acheté hors du bassin par le joueur ne porte pas la mention.
+7. Le prix des sciages suit la même loi pour les sciages certifiés que pour les autres, chacun avec sa demande. Un sciage certifié ne se vend jamais moins cher qu'un autre, et il peut servir une commande ordinaire. Quand l'offre certifiée couvre toute la demande certifiée, il n'y a plus qu'un marché.
+
+**Lectures, changement de ligne (D-0364).**
+8. Une ligne plus petite, ou pas plus puissante, ne demande aucun dossier. L'arrêt de six semaines commence alors le lendemain.
+9. Le dossier porte sur la puissance de la ligne et des séchoirs réunis.
+10. La grande ligne installée dans une scierie du joueur suit D-0364 (dossier, puis six semaines). Les 18 mois de travaux de D-0322 P7 ne vaudraient que pour une scierie bâtie sur un terrain nu, qui n'est pas construite.
+
+**Lectures, forêt confiée (D-0366).**
+11. Le mandat exclusif interdit aussi de livrer une coupe à sa propre scierie. Il tient pendant le préavis.
+
+**Mesure.** Cinq ans, une graine, deux bassins de 100 000 ha. Les sciages certifiés manquent : la moitié des scieries bots en produit, mais seul un tiers du bois à scier est certifié. Leur prix atteint son plafond (+30 %) pour la construction et la menuiserie dans les deux régions. Les sciages ordinaires, eux, sont loin du plafond en construction. Un joueur scieur aura donc presque toujours intérêt à se certifier.
 
 Ce qui est bloqué : rien.
 
-Options vues :
-- (a) **Garder ces lectures.**
-- (b) Livrer automatiquement chaque coupe d'une forêt rattachée à sa scierie. Moins de gestes, mais le joueur ne compare plus avec le marché.
+Options vues, pour l'audit :
+- (a) **Prendre `cout_audit_chaine_controle` (1 500 €)**, et garder les 5 000 € pour le marquage CE. Une petite scierie se certifie plus facilement.
+- (b) Garder 5 000 €, et supprimer l'autre paramètre.
 
-Recommandation du développeur : (a), non décidée.
+Options vues, pour le prix des sciages certifiés :
+- (c) **Laisser faire, et regarder ce que font les joueurs en test.**
+- (d) Baisser `part_demande_certifiee`, dont la valeur pour la construction est la plus haute. Il faut une source.
 
-### Remontée R-78 : confier sa forêt à un gestionnaire, lectures à confirmer
-Où : U-0111, D-0361, D-0353 P4.
-
-Le joueur peut maintenant confier ses forêts : il fixe un volume maximal et la part versée au gestionnaire. La règle ne disait rien des points suivants. J'ai pris la lecture la plus simple.
-
-1. Le contrat couvre **toutes** les forêts du joueur, y compris celles qu'il achète ensuite.
-2. Le gestionnaire vend une coupe entière ou rien : si elle dépasse le volume restant, il ne la fait pas.
-3. Le joueur peut encore vendre une coupe lui-même. Il ne doit alors rien au gestionnaire.
-4. Quand le joueur reprend sa gestion, une coupe déjà mise en vente mais pas encore vendue ne rapporte plus rien au gestionnaire.
-5. Après cinq ans, le contrat continue d'année en année, et chaque année ajoute un cinquième du volume. La même règle vaut quand le joueur gère la forêt d'un autre.
-6. « Un propriétaire bot de même taille » : le propriétaire privé dont la surface est la plus proche de celle du joueur.
-
-Ce qui est bloqué : rien.
-
-Options vues :
-- (a) **Garder ces lectures.**
-- (b) Permettre de confier une forêt et pas une autre (point 1). Plus souple pour un joueur qui a beaucoup de parcelles, mais un volume à fixer pour chacune.
-
-Recommandation du développeur : (a), non décidée.
-
-### Remontée R-77 : le rachat par le dehors fait monter la récolte, mais l'industrie pèse encore trop en Auvergne-Rhône-Alpes
-Où : D-0360 (conditions de réouverture), D-0359, D-0321 P4.
-
-Une grande scierie du dehors rachète maintenant les lots restés invendus, de toutes les essences. Mesures sur deux ans sans tempête, bassins de 100 000 ha, deux graines par région :
-
-| | N.-Aquitaine avant | maintenant | Auvergne-Rhône-Alpes avant | maintenant |
-| --- | --- | --- | --- | --- |
-| Récolte, année 1 | 252 000 et 253 000 m³ | 290 000 et 296 000 m³ | 246 000 et 260 000 m³ | 255 000 et 260 000 m³ |
-| Récolte, année 2 | 284 000 et 270 000 m³ | 328 000 et 275 000 m³ | 216 000 et 246 000 m³ | 235 000 et 244 000 m³ |
-| Référence | 361 000 m³ | 361 000 m³ | 251 000 m³ | 251 000 m³ |
-| Lots rachetés par le dehors, par an | 5 à 9 | 125 à 180 | 1 à 4 | 10 à 54 |
-| Part de l'industrie et de l'énergie dans la récolte | 55 à 62 % | 56 à 63 % | 36 à 44 % | 39 à 44 % |
-| Repère Agreste de cette part | 53 % | 53 % | 28 % | 28 % |
-
-**Récolte** : la Nouvelle-Aquitaine reste 9 à 24 % sous sa référence, donc dans les 25 % admis, mais de justesse une année sur quatre. L'Auvergne-Rhône-Alpes est à sa référence, à 7 % près.
-
-**Part de l'industrie** : bonne en Nouvelle-Aquitaine. En Auvergne-Rhône-Alpes, elle dépasse le repère de 40 à 57 %. **C'est une condition de réouverture de D-0360.** Les quatre autres régions ne sont pas mesurées.
-
-**Lots sans offre à une séance** : 19 à 58 % en Nouvelle-Aquitaine, 14 à 47 % en Auvergne-Rhône-Alpes. Le dehors propose en médiane 70 à 80 % du prix demandé : le transport sur une longue distance mange la différence, et un propriétaire sur deux ou plus refuse.
-
-Ce qui est bloqué : le calage de la récolte d'Auvergne-Rhône-Alpes par usage (banc B6). Rien d'autre.
-
-Options vues :
-- (a) **Chercher d'abord d'où vient ce bois d'industrie** : le jeu y compte aussi les rebuts et les petits bois des feuillus, que la région laisse peut-être en forêt ou qui échappent à l'enquête Agreste (bois de chauffage des particuliers). Le repère serait alors trop bas, et le jeu juste.
-- (b) Changer dans cette région la part de bois d'œuvre de chaque essence. Le joueur y vendrait plus de sciage et moins de trituration, mais il faut une source.
-- (c) Accepter l'écart, puisque le volume total récolté est bon.
-
-Recommandation du développeur : (a), non décidée.
-
-**Lectures à confirmer :**
-1. Le dehors passe après chaque séance, sur tous les lots invendus, et pas seulement sur ceux qui n'ont eu aucune offre. Il passe aussi sur les lots vendus de gré à gré, le jour où leur vente se termine.
-2. La part d'industrie d'un lot racheté reste dans le bassin, au prix du bord de la route, sans transport.
-3. Le dehors n'achète pas un lot qui ne contient aucun bois d'œuvre.
+Recommandation du développeur : (a) et (c), non décidées.
 
 ### Remontée R-70 : le hêtre et le frêne sont corrigés, le chêne et trois pins restent payables trop cher
 Où : D-0355 (réouverture si un écart de plus de 25 % demeure), D-0356 (offres des lots invendus), D-0343 P4.
@@ -173,6 +119,21 @@ Recommandation du développeur : (a), non décidée.
 Ce qui est bloqué : le repère d'invendus du banc B2, et D-0343 P6 (prix des forêts sur la durée d'une partie).
 
 ## Closes
+
+### Remontée R-81 : une ligne de sciage neuve de la même taille, et ce qui manque pour en changer
+Close par D-0364 (2026-12-29), construite : le joueur change la taille de sa ligne. Il paie la ligne et la différence de prix neuf du bâtiment, du parc et du terrain. L'ancienne ligne tourne pendant le délai du dossier ICPE, puis la scierie s'arrête six semaines. Lectures dans R-82.
+
+### Remontée R-80 : le bois certifié a ses acheteurs, mais une scierie du joueur ne peut pas encore être certifiée
+Close par D-0365 (2026-12-29), construite : le joueur certifie son entreprise au barème PEFC, et des clients demandent des sciages certifiés. Lectures et une contradiction sur l'audit dans R-82.
+
+### Remontée R-79 : livrer ses coupes à sa scierie, lectures à confirmer
+Close par D-0366 (2026-12-29) : lectures confirmées, pas de livraison automatique.
+
+### Remontée R-78 : confier sa forêt à un gestionnaire, lectures à confirmer
+Close par D-0366 (2026-12-29), construite : lectures confirmées, sauf la troisième. Le mandat est exclusif : le joueur reprend d'abord ses forêts en main pour vendre lui-même.
+
+### Remontée R-77 : le rachat par le dehors fait monter la récolte, mais l'industrie pèse encore trop en Auvergne-Rhône-Alpes
+Close par D-0363 (2026-12-29) : lectures confirmées, rien ne change avant la décomposition. Elle est faite pour les six régions, dans R-83.
 
 ### Remontée R-76 : redécouper ses parcelles, un délai manque
 Close par D-0361 (2026-12-29) : l'avenant prend 6 mois ; les volumes s'ajoutent, les essences se mêlent selon le volume et l'âge selon la surface. Le redécoupage (U-0167) n'a plus de règle en attente.
