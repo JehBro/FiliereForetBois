@@ -6,111 +6,59 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-76 : redécouper ses parcelles, un délai manque
-Où : U-0167, D-0198 K4, D-0353 P5.
+### Remontée R-78 : confier sa forêt à un gestionnaire, lectures à confirmer
+Où : U-0111, D-0361, D-0353 P4.
 
-Constat. Dès 20 ha, changer ses parcelles demande un avenant au plan simple de gestion, qui prend `delai_avenant_psg`. Ce délai n'est pas dans le fichier de paramètres ; seul son coût y est (`cout_avenant_psg`). Le plan lui-même n'est pas encore dans la partie. D-0353 P5 dit aussi quel âge donner à deux peuplements réunis, mais rien sur les essences et les volumes de deux peuplements différents.
+Le joueur peut maintenant confier ses forêts : il fixe un volume maximal et la part versée au gestionnaire. La règle ne disait rien des points suivants. J'ai pris la lecture la plus simple.
 
-Ce qui est bloqué : le redécoupage d'une forêt de 20 ha ou plus. En dessous, il est possible, pas encore construit. Il servira surtout au joueur qui achète plusieurs parcelles qui se touchent : chez les propriétaires privés, seules 327 (Nouvelle-Aquitaine) et 477 paires (Auvergne-Rhône-Alpes) de parcelles voisines sont du même type, pour environ 19 000 parcelles.
+1. Le contrat couvre **toutes** les forêts du joueur, y compris celles qu'il achète ensuite.
+2. Le gestionnaire vend une coupe entière ou rien : si elle dépasse le volume restant, il ne la fait pas.
+3. Le joueur peut encore vendre une coupe lui-même. Il ne doit alors rien au gestionnaire.
+4. Quand le joueur reprend sa gestion, une coupe déjà mise en vente mais pas encore vendue ne rapporte plus rien au gestionnaire.
+5. Après cinq ans, le contrat continue d'année en année, et chaque année ajoute un cinquième du volume. La même règle vaut quand le joueur gère la forêt d'un autre.
+6. « Un propriétaire bot de même taille » : le propriétaire privé dont la surface est la plus proche de celle du joueur.
 
-Options vues pour le délai :
-- (a) **Reprendre les 6 mois du plan lui-même** (`delai_agrement_psg_mois`).
-- (b) Un délai plus court, à sourcer.
-
-Recommandation du développeur : (a), et mêler essences et volumes selon la surface, comme l'âge. Non décidée.
-
-### Remontée R-75 : gérer la forêt d'un autre est jouable, mais le volume permis ne laisse presque rien couper
-Où : U-0110, U-0111, D-0353 P4, D-0226 G3, D-0048.
-
-**Le volume permis.** D-0353 fixe le volume maximal par an à ce que la forêt produit en un an, et D-0226 interdit de reporter ce qui n'a pas été coupé. Or une petite forêt ne se coupe pas tous les ans : une éclaircie prend d'un coup la pousse de plusieurs années. Part des offres où au moins une coupe est possible sans dépasser :
-
-| | N.-Aquitaine | Auvergne-Rhône-Alpes |
-| --- | --- | --- |
-| Règle d'aujourd'hui, un an de pousse | 11 % | 5 % |
-| Avec cinq ans de pousse, la durée du contrat | 38 % | 34 % |
-| Avec dix ans de pousse | 57 % | 57 % |
-
-Dans neuf offres sur dix, la première coupe rompt donc le contrat. Il y a environ 525 offres par an dans un bassin de 100 000 ha ; la moitié porte sur moins de 3 m³ par an.
+Ce qui est bloqué : rien.
 
 Options vues :
-- (a) **Compter le volume sur la durée du contrat** : cinq ans de pousse, à couper quand on veut. Le propriétaire reste protégé, et une offre sur trois devient utile.
-- (b) Garder un volume par an, mais reporter ce qui n'a pas été coupé. Même total au bout de cinq ans, mais il faut attendre avant la première coupe.
-- (c) Garder la règle : seules les plus grandes forêts valent un contrat.
+- (a) **Garder ces lectures.**
+- (b) Permettre de confier une forêt et pas une autre (point 1). Plus souple pour un joueur qui a beaucoup de parcelles, mais un volume à fixer pour chacune.
 
-Recommandation du développeur : (a), et ne proposer que des forêts où une coupe est possible, non décidée.
+Recommandation du développeur : (a), non décidée.
 
-**Lectures à confirmer** (le reste de U-0110 est construit) :
-1. « Qui ne gère pas lui-même » : aucun petit propriétaire n'a de gestionnaire au départ. Tous ceux qui n'ont pas confié leur forêt au joueur peuvent donc publier une offre.
-2. Les offres paraissent le 1er janvier et tiennent un an.
-3. Le contrat porte sur toute la forêt du propriétaire. Une parcelle qu'il vend sort du contrat.
-4. Le joueur choisit les coupes et le prix minimum. Le propriétaire paie les travaux et replante. Il garde le choix du traitement, et une coupe sans autorisation est refusée.
-5. Un dépassement se confirme avant la vente. Le propriétaire rompt alors toujours le contrat, le jour où la vente dépasse le volume. Le joueur touche encore sa part de cette vente.
-6. **Le joueur ne peut pas acheter le bois des forêts qu'il gère**, sinon il se le vendrait trop bas (condition de réouverture de D-0048).
-7. Sa part des ventes compte dans l'impôt sur les bénéfices.
+### Remontée R-77 : le rachat par le dehors fait monter la récolte, mais l'industrie pèse encore trop en Auvergne-Rhône-Alpes
+Où : D-0360 (conditions de réouverture), D-0359, D-0321 P4.
 
-Pas construits :
-- **L'effet d'une rupture sur la réputation** (D-0226 G3) : le joueur n'a pas de réputation dans le jeu.
-- **Confier sa propre forêt à un gestionnaire bot (U-0111)** : il « accepte selon des règles simples », qui ne sont pas écrites. Il manque aussi ce qu'il décide de couper, et s'il peut demander une autre part que 8 %. Piste : un gestionnaire coupe comme un propriétaire bot de même taille, dans la limite du volume fixé par le joueur, et accepte toute offre d'au moins 8 %.
-
-### Remontée R-74 : l'industrie achète sur pied, mais trop bas pour les propriétaires
-Où : D-0359, D-0358 P2 et P3, D-0321 P4.
-
-L'acheteur d'industrie fait maintenant une offre sur les lots qui ont au plus la moitié de bois d'œuvre, en séance comme de gré à gré. Mesures sur deux ans sans tempête, bassins de 100 000 ha, deux graines par région, avec les tailles de scieries d'aujourd'hui (R-73) :
+Une grande scierie du dehors rachète maintenant les lots restés invendus, de toutes les essences. Mesures sur deux ans sans tempête, bassins de 100 000 ha, deux graines par région :
 
 | | N.-Aquitaine avant | maintenant | Auvergne-Rhône-Alpes avant | maintenant |
 | --- | --- | --- | --- | --- |
-| Récolte par an, année 1 | 241 000 et 237 000 m³ | 252 000 et 253 000 m³ | 247 000 et 247 000 m³ | 246 000 et 260 000 m³ |
-| Récolte par an, année 2 | 277 000 et 271 000 m³ | 284 000 et 270 000 m³ | 269 000 et 271 000 m³ | 216 000 et 246 000 m³ |
+| Récolte, année 1 | 252 000 et 253 000 m³ | 290 000 et 296 000 m³ | 246 000 et 260 000 m³ | 255 000 et 260 000 m³ |
+| Récolte, année 2 | 284 000 et 270 000 m³ | 328 000 et 275 000 m³ | 216 000 et 246 000 m³ | 235 000 et 244 000 m³ |
 | Référence | 361 000 m³ | 361 000 m³ | 251 000 m³ | 251 000 m³ |
-| Lots sans aucune offre | 33 à 60 % | 26 à 56 % | 14 à 50 % | 17 à 53 % |
+| Lots rachetés par le dehors, par an | 5 à 9 | 125 à 180 | 1 à 4 | 10 à 54 |
+| Part de l'industrie et de l'énergie dans la récolte | 55 à 62 % | 56 à 63 % | 36 à 44 % | 39 à 44 % |
+| Repère Agreste de cette part | 53 % | 53 % | 28 % | 28 % |
 
-L'effet est donc petit. **Ses offres sont trop basses** : en Nouvelle-Aquitaine, elles valent un quart à un tiers de ce que le propriétaire attend de son lot, et 30 à 80 % en Auvergne-Rhône-Alpes. Les lots mixtes restent environ 40 à 47 % des invendus de Nouvelle-Aquitaine. Le bois d'œuvre qu'ils contiennent est estimé au prix du sciage, mais personne ne vient le scier.
+**Récolte** : la Nouvelle-Aquitaine reste 9 à 24 % sous sa référence, donc dans les 25 % admis, mais de justesse une année sur quatre. L'Auvergne-Rhône-Alpes est à sa référence, à 7 % près.
 
-**Part du bois d'industrie dans la récolte.** Le jeu donne 55 à 62 % en Nouvelle-Aquitaine et 36 à 44 % en Auvergne-Rhône-Alpes, contre 41 % et 10 % d'après Agreste. L'écart dépasse les 25 % qui rouvrent D-0359, mais on ne compare pas la même chose : le jeu compte ensemble le bois d'industrie, le bois de chauffage et les rebuts. Le banc B6 affiche les deux chiffres et le dit.
+**Part de l'industrie** : bonne en Nouvelle-Aquitaine. En Auvergne-Rhône-Alpes, elle dépasse le repère de 40 à 57 %. **C'est une condition de réouverture de D-0360.** Les quatre autres régions ne sont pas mesurées.
 
-Il reste une piste pour la Nouvelle-Aquitaine : ses scieries scient déjà ce que la région scie (R-73), donc la récolte manquante est du bois d'œuvre qui part ailleurs, ou du bois de chauffage. C'est le cas prévu par D-0358 P3.
+**Lots sans offre à une séance** : 19 à 58 % en Nouvelle-Aquitaine, 14 à 47 % en Auvergne-Rhône-Alpes. Le dehors propose en médiane 70 à 80 % du prix demandé : le transport sur une longue distance mange la différence, et un propriétaire sur deux ou plus refuse.
 
-Lectures à confirmer :
-1. Le prix du bois d'industrie du fichier est un prix au bord de la route. L'offre en retire donc l'abattage et le débardage, **mais pas le transport**, qui serait compté deux fois.
-2. Un lot dont une partie se scie part tout entier à l'industrie quand elle l'achète.
-
-Pas construit : l'exploitant qui achète ces lots pour les revendre au bord de la route (D-0359 P2). Il paierait encore moins que l'usine.
-
-Ce qui est bloqué : le repère d'invendus du banc B2, la récolte de Nouvelle-Aquitaine.
+Ce qui est bloqué : le calage de la récolte d'Auvergne-Rhône-Alpes par usage (banc B6). Rien d'autre.
 
 Options vues :
-- (a) **Rouvrir D-0321 P4 : une scierie de l'extérieur du bassin peut acheter les lots restés sans offre.** Le joueur vend mieux, et le bois quitte le bassin comme en vrai.
-- (b) Faire baisser plus vite ce que le propriétaire attend d'un lot mixte sans offre, jusqu'au prix de l'industrie. Plus de ventes, moins d'argent pour les propriétaires, joueur compris.
-- (c) Ne rien changer, et accepter une récolte plus basse en Nouvelle-Aquitaine.
-
-Recommandation du développeur : (a), et comparer la part du bois d'industrie à « industrie plus énergie » d'Agreste, non décidée.
-
-### Remontée R-73 : la nouvelle règle de taille des scieries en ferait disparaître dans trois régions
-Où : D-0358 P1, D-0280 (nombre de scieries), D-0318 P1.
-
-**Je me suis trompé dans R-71.** J'y écrivais que les scieries de Nouvelle-Aquitaine ne pouvaient scier qu'environ 80 % de ce que la région scie. Ce chiffre comparait leur capacité à la production *augmentée de la marge*, pas à la production réelle. Le vrai rapport est de 96 % en Nouvelle-Aquitaine et d'environ 104 % en Auvergne-Rhône-Alpes : ces scieries ont déjà la bonne taille. D-0358 a été prise sur ce mauvais chiffre.
-
-Constat. J'ai écrit la règle de D-0358 (la combinaison de tailles la plus proche de la production réelle, avec un nombre de scieries libre jusqu'à celui de D-0280) et je l'ai essayée sur les six régions :
-
-| Région | Scieries aujourd'hui | Avec la règle de D-0358 |
-| --- | --- | --- |
-| Nouvelle-Aquitaine | 7 | 7, les mêmes |
-| Occitanie | 5 | 5, les mêmes |
-| Centre-Val de Loire | 3 | 3, les mêmes |
-| Bourgogne-Franche-Comté | 9 | un tiers de moins |
-| Auvergne-Rhône-Alpes | 13 | moitié moins |
-| Grand Est | 9 | quelques grandes scieries seulement |
-
-Elle ne change donc rien là où l'on voulait plus d'acheteurs, et elle en retire ailleurs, pour gagner quelques pour cent de précision sur une capacité qui tombe déjà près du compte. Pour le joueur, ce serait moins d'acheteurs pour ses coupes et moins de petites scieries à racheter.
-
-Ce qui est bloqué : D-0358 P1. **La règle est écrite et testée, mais la partie garde les tailles d'aujourd'hui.**
-
-Options vues :
-- (a) **Garder la règle d'aujourd'hui** : le nombre de D-0280, puis les plus grandes tailles qui tiennent sous le plafond.
-- (b) Garder le nombre de D-0280 et prendre les tailles les plus proches de la production réelle. Seul le Centre-Val de Loire change : il gagne une scierie, et sa capacité dépasse alors nettement le repère de 1 à 1,2.
-- (c) Appliquer D-0358 à la lettre, avec les pertes du tableau.
+- (a) **Chercher d'abord d'où vient ce bois d'industrie** : le jeu y compte aussi les rebuts et les petits bois des feuillus, que la région laisse peut-être en forêt ou qui échappent à l'enquête Agreste (bois de chauffage des particuliers). Le repère serait alors trop bas, et le jeu juste.
+- (b) Changer dans cette région la part de bois d'œuvre de chaque essence. Le joueur y vendrait plus de sciage et moins de trituration, mais il faut une source.
+- (c) Accepter l'écart, puisque le volume total récolté est bon.
 
 Recommandation du développeur : (a), non décidée.
+
+**Lectures à confirmer :**
+1. Le dehors passe après chaque séance, sur tous les lots invendus, et pas seulement sur ceux qui n'ont eu aucune offre. Il passe aussi sur les lots vendus de gré à gré, le jour où leur vente se termine.
+2. La part d'industrie d'un lot racheté reste dans le bassin, au prix du bord de la route, sans transport.
+3. Le dehors n'achète pas un lot qui ne contient aucun bois d'œuvre.
 
 ### Remontée R-70 : le hêtre et le frêne sont corrigés, le chêne et trois pins restent payables trop cher
 Où : D-0355 (réouverture si un écart de plus de 25 % demeure), D-0356 (offres des lots invendus), D-0343 P4.
@@ -147,41 +95,35 @@ On reste sous les 63 % attendus par séance. D-0356 demande alors l'écart, par 
 
 Mais **beaucoup de lots ne reçoivent aucune offre** : 14 à 50 % en Auvergne-Rhône-Alpes, 33 à 60 % en Nouvelle-Aquitaine. Pour ceux-là, le prix n'est pas en cause : les scieries n'ont plus de place.
 
-**D-0358 (2026-12-29) garde les prix, les coûts de sciage et la tolérance de 25 % jusqu'à une nouvelle mesure**, faite avec les nouvelles tailles de scieries et l'achat sur pied par l'industrie. L'achat par l'industrie est mesuré dans R-74 : les lots sans offre reculent peu. Les tailles attendent R-73. La question des prix reste donc ouverte jusqu'à ces deux réponses.
+**Mise à jour du 2026-12-29.** D-0360 annule la nouvelle taille des scieries et ajoute le rachat par le dehors (R-77). Les prix payables du premier jour ne changent pas : le tableau du haut reste valable, et l'écart dépasse toujours 25 % pour le chêne, le frêne et trois pins. Les deux réponses attendues sont là. **La question des prix peut donc être reprise.**
+
+Options vues :
+- (a) **Revoir les prix sur pied de référence du chêne, du frêne et de ces pins**, s'ils datent d'avant la hausse des prix des sciages.
+- (b) Revoir le coût de sciage de ces essences. Les scieries y gagneraient moins.
+- (c) Accepter un écart plus grand pour elles. Leur prix sur pied continue alors de monter en début de partie.
+
+Recommandation du développeur : (a), non décidée.
+
+**D-0358 (2026-12-29) gardait les prix, les coûts de sciage et la tolérance de 25 % jusqu'à une nouvelle mesure**, faite avec les nouvelles tailles de scieries et l'achat sur pied par l'industrie. L'achat par l'industrie est mesuré dans R-74 : les lots sans offre reculent peu. Les tailles attendent R-73. La question des prix reste donc ouverte jusqu'à ces deux réponses.
 
 Ce qui est bloqué : le repère d'invendus du banc B2, et D-0343 P6 (prix des forêts sur la durée d'une partie).
 
-### Remontée R-72 : les séchoirs sont dans la partie, lectures à confirmer
-Où : D-0352, D-0348, U-0134.
-
-Ce qui est bloqué : l'achat de cellules et le séchage à l'air, voir plus bas. Le reste est construit avec les lectures suivantes.
-
-Au départ :
-1. Chaque scierie a les cellules qu'il faut pour sécher ce qu'elle scie dans une année ordinaire, selon les forêts du bassin. Le nombre est arrondi au-dessus.
-2. Ces cellules ont l'âge de la ligne. Le prix demandé pour la scierie en tient compte : une petite scierie de moins de dix ans coûte 50 à 120 % de plus qu'avant, une plus vieille le même prix.
-3. **Les séchoirs sont vides le jour du rachat** : l'ancien propriétaire part avec ses sciages, comme avec son bois.
-
-Chez le joueur :
-4. Un sciage qui se vend sec entre au séchoir le jour même. Il y reste cinq jours pour un résineux, quarante pour un feuillu, puis sert les commandes, le stock ou la vente au comptant.
-5. La place se compte en volume, toutes essences mêlées, et non cellule par cellule. C'est plus souple qu'en vrai, où une cellule sèche un seul type de bois à la fois.
-6. **Ce qui n'entre pas au séchoir part vert, moins cher, chez un sécheur hors du bassin.** Cette vente n'a pas de décote de plus.
-7. Un séchoir se vide un jour ouvré : un lot prêt le samedi sort le lundi.
-8. Une commande de sciages secs n'est prise par la consigne que si le séchage peut finir avant la livraison.
-
-Chez les scieries bots :
-9. Elles paient l'énergie et l'entretien de leurs séchoirs, mais vendent leurs sciages secs le jour du sciage. Leur attente ne se voit pas, comme pour leur stock.
-
-Pas construits :
-- **Le séchage à l'air**, qui occupe le stock de sciages. Aujourd'hui, faire attendre un sciage qui se vend vert remplirait le stock sans le vendre plus cher.
-- **L'achat de cellules**, avec son délai administratif, et la chaudière à connexes (U-0133).
-
-Options vues pour le séchage à l'air :
-- (a) **Le réserver au joueur qui choisit de l'utiliser quand son séchoir est plein**, au lieu de vendre vert à un sécheur.
-- (b) L'abandonner : le sécheur du dehors joue déjà ce rôle.
-
-Recommandation du développeur : garder les lectures 1 à 9, et (a), non décidée.
-
 ## Closes
+
+### Remontée R-76 : redécouper ses parcelles, un délai manque
+Close par D-0361 (2026-12-29) : l'avenant prend 6 mois ; les volumes s'ajoutent, les essences se mêlent selon le volume et l'âge selon la surface. Le redécoupage (U-0167) n'a plus de règle en attente.
+
+### Remontée R-75 : gérer la forêt d'un autre est jouable, mais le volume permis ne laisse presque rien couper
+Close par D-0361 (2026-12-29), construite : le volume se compte sur les cinq ans du contrat, et seules les forêts où une coupe est possible sont proposées. Lectures 1 à 7 confirmées, pas de réputation. Confier sa propre forêt (U-0111) est construit, lectures dans R-78.
+
+### Remontée R-74 : l'industrie achète sur pied, mais trop bas pour les propriétaires
+Close par D-0360 (2026-12-29), construite : une grande scierie du dehors rachète les lots restés invendus, et la part de l'industrie se compare à « industrie plus énergie » d'Agreste. Lectures confirmées. Nouvelles mesures dans R-77.
+
+### Remontée R-73 : la nouvelle règle de taille des scieries en ferait disparaître dans trois régions
+Close par D-0360 (2026-12-29) : l'ancienne règle de taille des scieries revient.
+
+### Remontée R-72 : les séchoirs sont dans la partie, lectures à confirmer
+Close par D-0362 (2026-12-29) : lectures confirmées, et ce qui ne passe jamais au séchoir est précisé. **Le séchage à l'air n'est pas construit** : sa durée (`duree_sechage_air_j`) sera fixée avec l'achat de cellules et la chaudière.
 
 ### Remontée R-71 : la Nouvelle-Aquitaine récolte trop peu parce que ses scieries sont pleines
 Close par D-0358 (2026-12-29). **Un chiffre de cette remontée était faux** : les scieries du bassin peuvent scier 96 % de ce que la région scie, et non 80 %. La règle décidée sur ce chiffre est discutée dans R-73. La remarque du fondateur sur le bois d'industrie est devenue D-0359, construite et mesurée dans R-74.

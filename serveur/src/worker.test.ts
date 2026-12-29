@@ -154,7 +154,7 @@ describe('premier lancement (V16), de bout en bout', () => {
 
     const { forets, aGerer } = (await appeler('GET', '/api/forets', session)).corps;
     // Les offres du 1er janvier, tirées pendant l'année des bots seuls (U-0110).
-    expect(aGerer[0]).toMatchObject({ unite: expect.any(Number), volumeMaxParAnM3: expect.any(Number), depuis: { mois: 1 } });
+    expect(aGerer[0]).toMatchObject({ unite: expect.any(Number), volumeMaxM3: expect.any(Number), depuis: { mois: 1 } });
     const abordable = forets.find((f: { prixDemandeCentimes: number }) => f.prixDemandeCentimes < partie.situation.disponibleCentimes / 2);
     expect(abordable.depuis).toMatchObject({ mois: expect.any(Number) });
     const { unite, prixDemandeCentimes: prix } = abordable;

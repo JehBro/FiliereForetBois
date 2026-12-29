@@ -29,19 +29,23 @@ describe('Certification [D-0353 P2]', () => {
   });
 });
 
-describe('Gestion pour autrui [D-0353 P4]', () => {
-  it('le bot gestionnaire coupe au plus l’accroissement annuel', () => {
-    expect(Forets.volumeMaxParAnEnGestionPourAutrui(320)).toBe(320);
+describe('Gestion pour autrui [D-0353 P4, D-0361 P1]', () => {
+  it('le contrat permet de couper la pousse de toute sa durée : 320 m³ par an sur 5 ans = 1 600 m³ [D-0361 P1]', () => {
+    expect(Forets.volumeMaxDuContratDeGestion(320, 5)).toBe(1_600);
   });
 
   it('un A1 ou A2 qui ne gère pas lui-même publie une offre avec 5 % de chance par an', () => {
-    expect(Forets.publieUneOffreDeGestion('A1', false, 0.03, 0.05)).toBe(true);
-    expect(Forets.publieUneOffreDeGestion('A2', false, 0.08, 0.05)).toBe(false);
+    expect(Forets.publieUneOffreDeGestion('A1', false, 0.03, 0.05, true)).toBe(true);
+    expect(Forets.publieUneOffreDeGestion('A2', false, 0.08, 0.05, true)).toBe(false);
   });
 
   it('celui qui gère lui-même, ou un A3, A4, n’en publie pas', () => {
-    expect(Forets.publieUneOffreDeGestion('A1', true, 0.01, 0.05)).toBe(false);
-    expect(Forets.publieUneOffreDeGestion('A3', false, 0.01, 0.05)).toBe(false);
+    expect(Forets.publieUneOffreDeGestion('A1', true, 0.01, 0.05, true)).toBe(false);
+    expect(Forets.publieUneOffreDeGestion('A3', false, 0.01, 0.05, true)).toBe(false);
+  });
+
+  it('pas d’offre si aucune coupe n’est possible dans le volume du contrat [D-0361 P1]', () => {
+    expect(Forets.publieUneOffreDeGestion('A1', false, 0.01, 0.05, false)).toBe(false);
   });
 });
 
@@ -56,5 +60,32 @@ describe('Réunir deux peuplements [D-0353 P5]', () => {
 
   it('deux types différents ne se réunissent pas', () => {
     verifierRefus(() => Forets.reunirDeuxPeuplements({ type: 'futaie_reguliere_resineuse', ageAns: 30, surfaceHa: 3 }, { type: 'taillis', ageAns: 20, surfaceHa: 1 }));
+  });
+});
+
+describe('Gestionnaire bot de la forêt du joueur [D-0361 P4]', () => {
+  it('coupe comme un propriétaire bot de même taille, dans la limite fixée par le joueur', () => {
+    expect(Forets.volumeCoupeParLeGestionnaireBot(800, 500)).toBe(500);
+    expect(Forets.volumeCoupeParLeGestionnaireBot(300, 500)).toBe(300);
+  });
+
+  it('accepte toute offre d’au moins 8 % des ventes', () => {
+    expect(Forets.gestionnaireBotAccepte(0.08, 0.08)).toBe(true);
+    expect(Forets.gestionnaireBotAccepte(0.1, 0.08)).toBe(true);
+    expect(Forets.gestionnaireBotAccepte(0.07, 0.08)).toBe(false);
+  });
+});
+
+describe('Redécoupage : essences et volumes au prorata de la surface [D-0361 P5]', () => {
+  it('3 ha à 200 m³/ha et 1 ha à 400 m³/ha → 250 m³/ha', () => {
+    const r = Forets.reunirEssencesEtVolumes({ surfaceHa: 3, volumeM3Ha: 200, essences: { epicea: 1 } }, { surfaceHa: 1, volumeM3Ha: 400, essences: { epicea: 1 } });
+    expect(r.volumeM3Ha).toBeCloseTo(250, 9);
+  });
+
+  it('essences pondérées par le volume : 3 ha d’épicéa à 200 m³/ha et 1 ha de chêne à 400 m³/ha → 60 % d’épicéa, 40 % de chêne (précision)', () => {
+    const r = Forets.reunirEssencesEtVolumes({ surfaceHa: 3, volumeM3Ha: 200, essences: { epicea: 1 } }, { surfaceHa: 1, volumeM3Ha: 400, essences: { chene: 1 } });
+    expect(r.volumeM3Ha).toBeCloseTo(250, 9);
+    expect(r.essences.epicea).toBeCloseTo(0.6, 9);
+    expect(r.essences.chene).toBeCloseTo(0.4, 9);
   });
 });

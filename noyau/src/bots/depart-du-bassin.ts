@@ -5,34 +5,26 @@ import { lireNombre, type Parametres } from '../parametres/lecture';
 
 export type TailleDeScierie = 'grande' | 'moyenne' | 'petite';
 
-// D-0318 P1 : ce que scie la région, à surface de forêt égale.
-export const productionReelleRapporteeAuBassin = (productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number): number =>
-  (productionRegionaleM3 / surfaceForestiereRegionHa) * surfaceForestiereBassinHa;
+// D-0318 P1 : les scieries du bassin scient au plus ce que scie leur région, à surface de forêt égale,
+// et une marge.
+export const capaciteDeSciageMaxDuBassin = (productionRegionaleM3: number, surfaceForestiereRegionHa: number, surfaceForestiereBassinHa: number, marge: number): number =>
+  (productionRegionaleM3 / surfaceForestiereRegionHa) * surfaceForestiereBassinHa * marge;
 
-// D-0358 P1. Rend le rang de la combinaison retenue ; à écart égal, la première.
-export function combinaisonLaPlusProche(productionRapporteeM3: number, combinaisons: { nombreDeScieries: number; capaciteM3: number }[], nombreMax: number): number {
-  let retenue = -1;
-  let ecartRetenu = Infinity;
-  combinaisons.forEach(({ nombreDeScieries, capaciteM3 }, rang) => {
-    const ecart = Math.abs(capaciteM3 - productionRapporteeM3);
-    if (nombreDeScieries > nombreMax || ecart >= ecartRetenu) return;
-    retenue = rang;
-    ecartRetenu = ecart;
-  });
-  return retenue;
-}
+export const grandeLigneDansLeBassin = (capaciteDejaPlaceeM3: number, capaciteDeLaGrandeLigneM3: number, capaciteMaxM3: number): boolean =>
+  capaciteDejaPlaceeM3 + capaciteDeLaGrandeLigneM3 <= capaciteMaxM3;
 
-// D-0318 P1 : le nombre est donné ; beaucoup de petites lignes, et de plus grosses tant qu'elles tiennent
-// dans la capacité. D-0320 P4 : pas plus de scieries que la capacité n'en porte, même toutes petites.
-// La partie n'applique pas encore D-0358 P1, qui retirerait des scieries à trois régions (R-73).
-export function taillesDesScieries(nombrePrevu: number, capaciteMaxM3: number, capaciteParTaille: Record<TailleDeScierie, number>, grandesAuPlus: number): TailleDeScierie[] {
+// D-0320 P4 : pas plus de scieries que la capacité n'en porte, même toutes petites.
+export const nombreDeScieriesDuBassin = (nombrePrevu: number, capaciteMaxM3: number, capaciteDUnePetiteLigneM3: number): number =>
+  Math.min(nombrePrevu, Math.floor(capaciteMaxM3 / capaciteDUnePetiteLigneM3));
+
+// D-0318 P1 : le nombre de scieries est donné ; beaucoup de petites lignes, et de plus grosses tant
+// qu'elles tiennent dans la capacité.
+export function taillesDesScieries(nombre: number, capaciteMaxM3: number, capaciteParTaille: Record<TailleDeScierie, number>, grandesAuPlus: number): TailleDeScierie[] {
   const { grande, moyenne, petite } = capaciteParTaille;
-  // Un petit bassin d'essai garde toujours une scierie.
-  const nombre = Math.max(1, Math.min(nombrePrevu, Math.floor(capaciteMaxM3 / petite)));
   const tailles: TailleDeScierie[] = Array.from({ length: nombre }, () => 'petite');
   let placee = nombre * petite;
   let rang = 0;
-  for (; rang < Math.min(grandesAuPlus, nombre) && placee - petite + grande <= capaciteMaxM3; rang++) {
+  for (; rang < Math.min(grandesAuPlus, nombre) && grandeLigneDansLeBassin(placee - petite, grande, capaciteMaxM3); rang++) {
     tailles[rang] = 'grande';
     placee += grande - petite;
   }

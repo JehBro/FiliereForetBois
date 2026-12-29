@@ -1,11 +1,15 @@
-// Dessin de la gestion pour autrui (U-0110) : la liste des offres, et le contrat dans la fiche.
+// Dessin de la gestion : la liste des offres et le contrat dans la fiche (U-0110), le gestionnaire du
+// joueur (U-0111).
 
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { nomDeLEssence } from '../vues/fiche-de-parcelle';
-import { lesPlusProductivesDAbord, ligneDeLaForet, lignesDeLOffre, lignesDuContrat, PHRASE_DE_LA_GESTION, type ForetAGerer, type VueDeGestion } from '../vues/gestion';
+import { lesPlusProductivesDAbord, ligneDeLaForet, lignesDeLOffre, lignesDuContrat, lignesDuGestionnaire, lignesDuGestionnaireAChercher, lireVolume, PHRASE_DE_LA_GESTION, PHRASE_DU_GESTIONNAIRE, type ForetAGerer, type VueDeGestion, type VueDuGestionnaire } from '../vues/gestion';
 import type { Commander } from './actions-de-parcelle';
 import { aide, bloc, lignes } from './champs';
 import { element } from './elements';
+
+const POUR_CENT = 100;
+const TAUX_PROPOSES_EN_PLUS = 7;
 
 const LIGNES_AFFICHEES_MAX = 100;
 
@@ -33,4 +37,25 @@ export function gererCetteForet(unite: number, gestion: VueDeGestion, commander:
   const contenu = [lignes(lignesDuContrat(gestion, gestion.contrat))];
   if (gestion.contrat.finLe !== null) return [element('h3', {}, 'Gestion de cette forêt'), ...contenu];
   return [bloc<CommandeDeForet>('Gestion de cette forêt', contenu, `Partir dans ${gestion.preavisMois} mois`, commander, () => ({ type: 'rendre_la_gestion', unite }))];
+}
+
+export function confierMesForets(unite: number, gestionnaire: VueDuGestionnaire, commander: Commander): HTMLElement[] {
+  const { contrat } = gestionnaire;
+  if (contrat !== null) {
+    const contenu = [lignes(lignesDuGestionnaire(gestionnaire, contrat))];
+    if (contrat.finLe !== null) return [element('h3', {}, 'Votre gestionnaire'), ...contenu];
+    return [bloc<CommandeDeForet>('Votre gestionnaire', contenu, `Reprendre mes forêts dans ${gestionnaire.preavisMois} mois`, commander, () => ({ type: 'reprendre_la_gestion', unite }))];
+  }
+  const volume = element('input', { type: 'text', inputmode: 'numeric', size: '10' });
+  const minimum = Math.round(gestionnaire.tauxMinimum * POUR_CENT);
+  const part = element('select', {}, ...Array.from({ length: TAUX_PROPOSES_EN_PLUS + 1 }, (_, i) => element('option', { value: String(minimum + i) }, `${minimum + i} %`)));
+  return [bloc<CommandeDeForet>('Confier mes forêts à un gestionnaire', [
+    aide(PHRASE_DU_GESTIONNAIRE),
+    lignes(lignesDuGestionnaireAChercher(gestionnaire)),
+    element('label', { class: 'consigne-champ' }, element('span', {}, `Volume à ne pas dépasser en ${gestionnaire.dureeAns} ans`), element('span', { class: 'consigne-saisie' }, volume, 'm³')),
+    element('label', { class: 'consigne-champ' }, element('span', {}, 'Sa part des ventes'), element('span', { class: 'consigne-saisie' }, part)),
+  ], 'Confier mes forêts', commander, () => {
+    const volumeMaxM3 = lireVolume(volume.value);
+    return volumeMaxM3 === null ? null : { type: 'confier_la_gestion', unite, volumeMaxM3, taux: Number(part.value) / POUR_CENT };
+  }, 'Écrivez un volume en m³, par exemple 500.')];
 }

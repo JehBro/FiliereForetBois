@@ -50,7 +50,7 @@ import { impotSocietes } from '../../../noyau/src/etat/taxes';
 import * as marcheDesForets from '../../../noyau/src/bots/marche-des-forets';
 import * as reinvestissement from '../../../noyau/src/bots/reinvestissement';
 import * as plateforme from '../../../noyau/src/bots/plateforme';
-import { combinaisonLaPlusProche, creerDepartDuBassin, productionReelleRapporteeAuBassin } from '../../../noyau/src/bots/depart-du-bassin';
+import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, grandeLigneDansLeBassin, nombreDeScieriesDuBassin } from '../../../noyau/src/bots/depart-du-bassin';
 import { creerDebouchesExterieurs } from '../../../noyau/src/bots/debouches-exterieurs';
 import * as vieDesScieries from '../../../noyau/src/bots/vie-des-scieries';
 import * as chantiersETF from '../../../noyau/src/bots/chantiers-etf';
@@ -79,5 +79,5 @@ export const Reinvestissement: ModuleReinvestissement = { ...reinvestissement, i
 export const Plateforme: ModulePlateforme = plateforme;
 export const ChantiersETF: ModuleChantiersETF = { ...chantiersETF, ...chantiersETF.creerCable(PARAMETRES_DU_JEU) };
 export const DebouchesExterieurs: ModuleDebouchesExterieurs = creerDebouchesExterieurs(PARAMETRES_DU_JEU);
-export const DepartDuBassin: ModuleDepartDuBassin = { ...creerDepartDuBassin(PARAMETRES_DU_JEU), combinaisonLaPlusProche, productionReelleRapporteeAuBassin };
+export const DepartDuBassin: ModuleDepartDuBassin = { ...creerDepartDuBassin(PARAMETRES_DU_JEU), capaciteDeSciageMaxDuBassin, grandeLigneDansLeBassin, nombreDeScieriesDuBassin };
 export const VieDesScieriesBots: ModuleVieDesScieriesBots = vieDesScieries;

@@ -34,9 +34,10 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
     negociantPeutAcheter: (essence: string, qualite: QualiteDeGrume, vendeur: 'publique' | 'prive' | 'joueur'): boolean =>
       vendeur !== 'publique' || !estDuChene(essence) || !estDeQualite(qualite),
 
-    // D-0359 P1 : au-delà de cette part de bois d'œuvre, le lot est un lot de scierie.
-    offreIndustrielleSurPied: (partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes; transportM3: Centimes }): Centimes | null =>
-      (partBoisDOeuvre > partMax ? null : prixBoisIndustrieM3 - couts.abattageM3 - couts.debardageM3 - couts.transportM3),
+    // D-0359 P1 : au-delà de cette part de bois d'œuvre, le lot est un lot de scierie. Le prix se paie au
+    // bord de la route, donc sans transport à retirer (D-0360 P3).
+    offreIndustrielleSurPied: (partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes }): Centimes | null =>
+      (partBoisDOeuvre > partMax ? null : prixBoisIndustrieM3 - couts.abattageM3 - couts.debardageM3),
 
     partVenteFaconnee: (proprietaire: 'publique' | 'prive', table: { publique: number }): number => (proprietaire === 'publique' ? table.publique : 0),
 

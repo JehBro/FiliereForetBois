@@ -5,6 +5,14 @@ import { valeurDeLaTable } from '../parametres';
 
 export const partDemandeSechee = (famille: string, table: Record<string, number>): number => valeurDeLaTable(table, famille, 'part_demande_sechee');
 
+export type VoieDeSechage = 'sechoir' | 'secheur_du_dehors' | 'air' | 'vert';
+
+// D-0362 P3, P5 : ce qui ne se demande pas sec ne passe jamais au séchoir, ni ici ni dehors.
+export function voiesPourDesSciages(famille: string, table: Record<string, number>, placeAuSechoir: boolean): VoieDeSechage[] {
+  if (partDemandeSechee(famille, table) === 0) return ['vert', 'air'];
+  return placeAuSechoir ? ['sechoir', 'air'] : ['secheur_du_dehors', 'air'];
+}
+
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // D-0352 P2 : au départ, sécher ne rapporte que ce que l'énergie et le séchoir coûtent ; ensuite, chaque

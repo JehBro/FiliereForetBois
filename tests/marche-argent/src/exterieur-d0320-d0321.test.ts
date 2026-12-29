@@ -53,15 +53,24 @@ describe('Sciages vendus à l’extérieur [D-0321 P3] [EN ATTENTE Q-0334]', () 
   });
 });
 
-describe('Grande ligne extérieure, acheteur de dernier recours [D-0321 P4] [EN ATTENTE Q-0334]', () => {
-  it('rachète un lot de résineux sciable invendu au prix extérieur moins le transport', () => {
+describe('Grande ligne extérieure, acheteur de dernier recours [D-0321 P4, D-0360 P2]', () => {
+  it('rachète un lot de résineux sciable resté sans offre au prix extérieur moins le transport', () => {
     expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: true, invendu: true }, euros(70), euros(15))).toBe(euros(55));
   });
 
-  it('ni feuillus, ni bois non sciable, ni lot encore en vente', () => {
-    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: false, sciable: true, invendu: true }, euros(70), euros(15))).toBeNull();
-    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: false, invendu: true }, euros(70), euros(15))).toBeNull();
+  it('de toutes essences : feuillus et lots mixtes compris [D-0360 P2]', () => {
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: false, sciable: true, invendu: true }, euros(70), euros(15))).toBe(euros(55));
+    expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: false, invendu: true }, euros(70), euros(15))).toBe(euros(55));
+  });
+
+  it('pas un lot encore en vente', () => {
     expect(Marche.rachatParLaGrandeLigneExterieure({ resineux: true, sciable: true, invendu: false }, euros(70), euros(15))).toBeNull();
+  });
+
+  it('le propriétaire peut refuser une offre sous sa limite [D-0360 P2]', () => {
+    expect(Marche.rachatAccepteParLeProprietaire(euros(55), euros(60))).toBe(false);
+    expect(Marche.rachatAccepteParLeProprietaire(euros(55), euros(50))).toBe(true);
+    expect(Marche.rachatAccepteParLeProprietaire(euros(55), euros(55))).toBe(true);
   });
 });
 

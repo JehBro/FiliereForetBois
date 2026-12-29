@@ -26,11 +26,13 @@ export interface VenteDeCoupe {
   // Prix en dessous duquel le joueur ne vend pas, pour toute la coupe.
   prixMinimum?: Centimes;
   sansAutorisation?: true;
+  // Par le gestionnaire du joueur (U-0111).
+  parLeGestionnaire?: true;
 }
 
 export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
   // Rend le nombre de lots mis en vente.
-  return function mettreEnVente({ unite: rang, vendeur, coupe, partRestante, enSeance, partFaconnee = 0, prixMinimum, sansAutorisation }: VenteDeCoupe, contexte: ContexteDePas): number {
+  return function mettreEnVente({ unite: rang, vendeur, coupe, partRestante, enSeance, partFaconnee = 0, prixMinimum, sansAutorisation, parLeGestionnaire }: VenteDeCoupe, contexte: ContexteDePas): number {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[rang];
     const { terrain, desserte } = monde().unites[rang];
     const { repartDeZero } = coupe;
@@ -57,6 +59,7 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
       enSeance,
       enGreAGre: !enSeance,
       ...(sansAutorisation === undefined ? {} : { sansAutorisation }),
+      ...(parLeGestionnaire === undefined ? {} : { parLeGestionnaire }),
       ...(prixMinimum === undefined ? {} : { prixMinimum: Math.ceil(prixMinimum / nombre) }),
     };
     for (let i = 0; i < nombre; i++) {

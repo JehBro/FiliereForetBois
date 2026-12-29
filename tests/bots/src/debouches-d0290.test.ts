@@ -49,15 +49,15 @@ describe('Négociant et forêts publiques [D-0336 P1, P3]', () => {
   });
 });
 
-describe('Acheteur d’industrie sur les lots sur pied [D-0359 P1]', () => {
-  const couts = { abattageM3: 1_000, debardageM3: 800, transportM3: 700 };
+describe('Acheteur d’industrie sur les lots sur pied [D-0359 P1, D-0360 P3]', () => {
+  const couts = { abattageM3: 1_000, debardageM3: 800 };
 
-  it('lot surtout d’industrie : offre = prix du bois d’industrie − abattage − débardage − transport', () => {
-    expect(DebouchesExterieurs.offreIndustrielleSurPied(0.2, 0.5, 4_500, couts)).toBe(2_000);
+  it('lot surtout d’industrie : offre = prix du bois d’industrie bord de route − abattage − débardage, sans le transport', () => {
+    expect(DebouchesExterieurs.offreIndustrielleSurPied(0.2, 0.5, 4_500, couts)).toBe(2_700);
   });
 
   it('moitié de bois d’œuvre pile : il offre encore', () => {
-    expect(DebouchesExterieurs.offreIndustrielleSurPied(0.5, 0.5, 4_500, couts)).toBe(2_000);
+    expect(DebouchesExterieurs.offreIndustrielleSurPied(0.5, 0.5, 4_500, couts)).toBe(2_700);
   });
 
   it('plus de la moitié de bois d’œuvre : pas d’offre', () => {

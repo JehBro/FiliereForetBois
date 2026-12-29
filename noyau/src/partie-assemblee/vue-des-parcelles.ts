@@ -121,6 +121,8 @@ export interface VueDeParcelle<Date = number> {
   // La gestion proposée par le propriétaire de cette forêt, ou confiée au joueur (U-0110). Elle porte sur
   // toutes ses parcelles.
   gestion: VueDeGestion<Date> | null;
+  // Pour une forêt du joueur : le gestionnaire de toutes ses forêts, ou de quoi en trouver un (U-0111).
+  gestionnaire: VueDuGestionnaire<Date> | null;
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
   // Ce qui se voit ou s'affiche publiquement.
@@ -133,12 +135,22 @@ export interface VueDeParcelle<Date = number> {
 export interface VueDeGestion<Date = number> {
   unites: number[];
   surfaceHa: number;
-  volumeMaxParAnM3: number;
+  volumeMaxM3: number;
   tauxDeRemuneration: number;
   dureeAns: number;
   preavisMois: number;
   // null : une offre, que le joueur peut accepter.
-  contrat: { debutLe: Date; finLe: Date | null; venduCetteAnneeM3: number; enVenteM3: number } | null;
+  contrat: { debutLe: Date; finLe: Date | null; venduM3: number; enVenteM3: number } | null;
+}
+
+export interface VueDuGestionnaire<Date = number> {
+  nombreDeParcelles: number;
+  surfaceHa: number;
+  // Aucun gestionnaire n'accepte moins.
+  tauxMinimum: number;
+  dureeAns: number;
+  preavisMois: number;
+  contrat: { taux: number; volumeMaxM3: number; venduM3: number; enVenteM3: number; debutLe: Date; finLe: Date | null } | null;
 }
 
 export interface ForetAGerer<Date = number> {
@@ -148,7 +160,7 @@ export interface ForetAGerer<Date = number> {
   surfaceHa: number;
   type: string;
   essencePrincipale: string;
-  volumeMaxParAnM3: number;
+  volumeMaxM3: number;
   depuis: Date;
 }
 
@@ -325,11 +337,25 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     return {
       unites,
       surfaceHa: totale,
-      volumeMaxParAnM3: accord.volumeMaxParAnM3,
+      volumeMaxM3: accord.volumeMaxM3,
       tauxDeRemuneration: lireNombre(p, 'taux_remuneration_gestion'),
       dureeAns: lireNombre(p, 'duree_contrat_gestion_ans'),
       preavisMois: lireNombre(p, 'preavis_resiliation_mois'),
-      contrat: contrat === null ? null : { debutLe: contrat.debutLe, finLe: contrat.finLe, venduCetteAnneeM3: contrat.venduCetteAnneeM3, enVenteM3: gestions.enVenteM3(contrat, { lire: lecteur(etat) }) },
+      contrat: contrat === null ? null : { debutLe: contrat.debutLe, finLe: contrat.finLe, venduM3: contrat.venduM3, enVenteM3: gestions.enVenteM3(contrat, { lire: lecteur(etat) }) },
+    };
+  }
+
+  function gestionnaireDuJoueur(etat: EtatPartie, rang: number): VueDuGestionnaire {
+    const forets = etat.modules.forets as EtatDesForets;
+    const { unites, surfaceHa: totale } = proprietesActuelles(monde(), forets).de(rang);
+    const { confiee } = forets.gestion;
+    return {
+      nombreDeParcelles: unites.length,
+      surfaceHa: totale,
+      tauxMinimum: lireNombre(p, 'taux_remuneration_gestion'),
+      dureeAns: lireNombre(p, 'duree_contrat_gestion_ans'),
+      preavisMois: lireNombre(p, 'preavis_resiliation_mois'),
+      contrat: confiee === null ? null : { taux: confiee.taux, volumeMaxM3: confiee.volumeMaxM3, venduM3: confiee.venduM3, enVenteM3: gestions.enVenteM3(confiee, { lire: lecteur(etat) }), debutLe: confiee.debutLe, finLe: confiee.finLe },
     };
   }
 
@@ -387,6 +413,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       certification: aMoi && !forets.saisies.includes(rang) ? certificationDe(etat, rang) : null,
       venteDeMaForet: aMoi && !forets.saisies.includes(rang) ? venteParLeJoueur(etat, rang, connue) : null,
       gestion,
+      gestionnaire: aMoi ? gestionnaireDuJoueur(etat, rang) : null,
       saisie: forets.saisies.includes(rang),
       enVente: lots.length === 0 ? null : {
         volumeAnnonceM3: versM3(lots.reduce((somme, l) => somme + l.volumeAnnonce, 0)),
@@ -420,12 +447,12 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   function foretsAGerer(etat: EtatPartie): ForetAGerer[] {
     const forets = etat.modules.forets as EtatDesForets;
     const parId = new Map(proprietesActuelles(monde(), forets).proprietaires.map((pr) => [pr.id, pr]));
-    return forets.gestion.offres.flatMap(({ proprietaire, depuis, volumeMaxParAnM3 }): ForetAGerer[] => {
+    return forets.gestion.offres.flatMap(({ proprietaire, depuis, volumeMaxM3 }): ForetAGerer[] => {
       const { unites, surfaceHa: totale } = parId.get(proprietaire)!;
       if (unites.length === 0) return [];
       const unite = unites.reduce((plus, u) => (surfaceHa(u) > surfaceHa(plus) ? u : plus));
       const { type } = uniteDe(etat, unite);
-      return [{ unite, unites, surfaceHa: totale, type, essencePrincipale: essencePrincipale(uniteDe(etat, unite)), volumeMaxParAnM3, depuis }];
+      return [{ unite, unites, surfaceHa: totale, type, essencePrincipale: essencePrincipale(uniteDe(etat, unite)), volumeMaxM3, depuis }];
     });
   }
 

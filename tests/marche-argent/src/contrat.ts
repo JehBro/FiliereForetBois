@@ -214,10 +214,12 @@ export interface ModuleMarche {
   /** D-0321 P3 [EN ATTENTE Q-0334] : prix des sciages vendus à l'extérieur = prix de départ de la famille × `ecart_prix_export_sciages` (0,9), transport déduit, sans limite de volume. */
   prixDeVenteDesSciagesALExterieur(prixDeDepartDeLaFamille: Centimes, ecartExport: number): Centimes;
   /**
-   * D-0321 P4 [EN ATTENTE Q-0334] : la grande ligne bot extérieure rachète, en dernier recours, les lots de résineux sciables restés invendus
-   * à la fin d'une vente, au prix extérieur moins le transport (située à `distance_grande_ligne_exterieure_km`, 100, D-0322 P3). null pour un autre lot.
+   * D-0321 P4 élargie par D-0360 P2 : la grande ligne bot extérieure rachète, en dernier recours, tous les lots restés sans offre à la fin
+   * d'une vente, de toutes essences, feuillus et lots mixtes compris, au prix extérieur moins le transport (D-0322 P3). null pour un lot encore en vente.
    */
   rachatParLaGrandeLigneExterieure(lot: { resineux: boolean; sciable: boolean; invendu: boolean }, prixExterieur: Centimes, transportExterieur: Centimes): Centimes | null;
+  /** D-0360 P2 : le propriétaire peut refuser une offre de rachat sous sa limite ; il l'accepte à sa limite ou au-dessus (précision). */
+  rachatAccepteParLeProprietaire(offre: Centimes, limiteDuProprietaire: Centimes): boolean;
   /**
    * D-0337 P3 : vente aberrante. `prixDesAutresVentesDuMois` = les autres ventes du même produit, de la même région, le même mois.
    * Vide : comparaison à l'indice précédent. D-0337 (précision) : la vente jugée n'entre pas dans la médiane.
@@ -233,6 +235,13 @@ export interface ModuleMarche {
   prixDAchatDehorsAvecLaSerie(prixDuScenarioBordDeRoute: Centimes, transportExterieur: Centimes): Centimes;
   /** D-0348 P2 : part de la demande d'une famille de sciages qui part séchée (`part_demande_sechee`), lue dans la table. */
   partDemandeSechee(famille: string, table: Record<string, number>): number;
+  /**
+   * D-0362 P3, P5 : voies possibles pour des sciages. Une famille qui ne se vend pas sèche (`part_demande_sechee` = 0)
+   * ne passe jamais au séchoir, ni chez un sécheur du dehors : elle se vend verte ou sèche à l'air dans le stock vert.
+   * Une famille qui se vend sèche va au séchoir s'il y a la place ; sinon chez le sécheur du dehors (prix de D-0352 P3),
+   * ou à l'air si le joueur le choisit.
+   */
+  voiesPourDesSciages(famille: string, table: Record<string, number>, placeAuSechoir: boolean): ('sechoir' | 'secheur_du_dehors' | 'air' | 'vert')[];
   /**
    * D-0348 P2 corrigée par D-0352 P2 : le sec et le vert sont deux produits ; au départ, l'indice du sec = prix de référence vert
    * + `cout_energie_sechage_m3` + coût complet du séchoir au m³ (`coutDuSechoirAuM3`).
@@ -572,10 +581,28 @@ export interface ModuleForets {
    * Frais de vente = `frais_vente_pct` × recettes brutes (précision de D-0313).
    */
   valeurDeConsommationNette(recettes: Centimes, surfaceHa: number, coutPlantationHa: Centimes, partAide: number, fraisVentePct: number): Centimes;
-  /** D-0353 P4 : volume maximal par an coupé par un bot qui gère pour autrui = accroissement annuel de la forêt. */
-  volumeMaxParAnEnGestionPourAutrui(accroissementAnnuelM3: number): number;
-  /** D-0353 P4 : un A1 ou un A2 qui ne gère pas lui-même publie une offre de gestion si tirage < `proba_offre_gestion` (0,05 par an). */
-  publieUneOffreDeGestion(archetype: 'A1' | 'A2' | 'A3' | 'A4', gereLuiMeme: boolean, tirage: number, probaOffreGestion: number): boolean;
+  /**
+   * D-0353 P4 amendée par D-0361 P1 : volume permis par un contrat de gestion = pousse de la forêt sur toute la durée du contrat
+   * (`duree_contrat_gestion_ans`, 5), à couper quand on veut pendant le contrat.
+   */
+  volumeMaxDuContratDeGestion(accroissementAnnuelM3: number, dureeContratAns: number): number;
+  /**
+   * D-0353 P4, D-0361 P1 : un A1 ou un A2 qui ne gère pas lui-même publie une offre de gestion si tirage < `proba_offre_gestion` (0,05 par an),
+   * et seulement si une coupe est possible dans le volume du contrat.
+   */
+  publieUneOffreDeGestion(archetype: 'A1' | 'A2' | 'A3' | 'A4', gereLuiMeme: boolean, tirage: number, probaOffreGestion: number, coupePossibleDansLeVolume: boolean): boolean;
+  /** D-0361 P4 : le gestionnaire bot de la forêt du joueur coupe comme un propriétaire bot de même taille, dans la limite du volume fixé par le joueur. */
+  volumeCoupeParLeGestionnaireBot(volumeDUnProprietaireBotDeMemeTailleM3: number, limiteDuJoueurM3: number): number;
+  /** D-0361 P4 : il accepte toute offre de gestion payée au moins `taux_remuneration_gestion` (8 %) des ventes. */
+  gestionnaireBotAccepte(partDesVentesOfferte: number, tauxRemunerationGestion: number): boolean;
+  /**
+   * D-0361 P5 et sa précision : au redécoupage, les volumes s'additionnent (bilan matière) : volume à l'hectare = moyenne pondérée par la surface ;
+   * parts d'essences pondérées par le volume. Le prorata de la surface seule ne sert que pour l'âge.
+   */
+  reunirEssencesEtVolumes(
+    a: { surfaceHa: number; volumeM3Ha: number; essences: Record<string, number> },
+    b: { surfaceHa: number; volumeM3Ha: number; essences: Record<string, number> },
+  ): { volumeM3Ha: number; essences: Record<string, number> };
   /** D-0353 P5 : réunir deux peuplements : même type seulement (refus sinon) ; âge = moyenne pondérée par la surface. */
   reunirDeuxPeuplements(a: { type: string; ageAns: number; surfaceHa: number }, b: { type: string; ageAns: number; surfaceHa: number }): { type: string; ageAns: number; surfaceHa: number };
 }
