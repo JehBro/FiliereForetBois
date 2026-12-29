@@ -18,6 +18,7 @@ import { lireListe, lireNombre, lireTable, type Parametres } from '../parametres
 import type { ClasseQualite } from '../supply/stocks';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
 import type { creerReglementation } from './autorisations';
+import { creerBoisCertifie } from './bois-certifie';
 import { creerCertifications, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
 import { peutScier } from './bots';
@@ -31,7 +32,7 @@ import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestion
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
-import { estSaisie, scieriesDuJoueur } from './exploitants';
+import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerValeurDesForets } from './valeur-des-forets';
@@ -116,8 +117,9 @@ export interface VueDeParcelle<Date = number> {
   assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
   garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
   // Ce qu'elle coûte par an, et la plus grande coupe rase permise (U-0136). `engagement` : null tant
-  // que la forêt n'est pas certifiée. Seulement chez le joueur.
-  certification: { coutParAnCentimes: Centimes; limiteDeCoupeRaseHa: number; engagement: { referentiel: Referentiel; echeanceLe: Date; arretee: boolean; suspendueJusquAu: Date | null } | null } | null;
+  // que la forêt n'est pas certifiée. Seulement chez le joueur. `scieries` : celles du bassin qui tournent
+  // sans lui, et parmi elles celles qui n'achètent que du bois certifié (U-0138).
+  certification: { coutParAnCentimes: Centimes; limiteDeCoupeRaseHa: number; scieries: { ouvertes: number; exigeantes: number }; engagement: { referentiel: Referentiel; echeanceLe: Date; arretee: boolean; suspendueJusquAu: Date | null } | null } | null;
   // Le joueur vend sa forêt : rien, à vendre, ou promise (U-0045, D-0353 P1). `valeurCentimes` : null
   // sans expertise.
   venteDeMaForet: { valeurCentimes: Centimes | null; annonce: { prixMinimumCentimes: Centimes; depuis: Date } | null; promesse: { prixCentimes: Centimes; signatureLe: Date } | null; tauxDeFraisDuVendeur: number; tauxDeFraisDeLAcheteur: number; empechement: RefusDeForet | null } | null;
@@ -208,6 +210,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const expertises = creerExpertises(p);
   const assurances = creerAssurances(monde, p);
   const certifications = creerCertifications(monde, p);
+  const { exigeDuCertifie } = creerBoisCertifie(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const gestions = creerGestionPourAutrui(monde, p);
@@ -304,9 +307,12 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
 
   function certificationDe(etat: EtatPartie, rang: number): VueDeParcelle['certification'] {
     const sienne = (etat.modules.forets as EtatDesForets).certifications.find((c) => c.unite === rang);
+    const lire = lecteur(etat);
+    const desBots = scieriesOuvertes(lire, monde()).filter((s) => exploitantDe(lire, monde(), s) === s.id);
     return {
       coutParAnCentimes: certifications.coutParAn(rang),
       limiteDeCoupeRaseHa: certifications.limiteDeCoupeRaseHa(rang, uniteDe(etat, rang)),
+      scieries: { ouvertes: desBots.length, exigeantes: desBots.filter((s) => exigeDuCertifie(s, { lire, jourDeJeu: etat.jourCourant, graine: etat.graine })).length },
       engagement: sienne === undefined ? null : {
         referentiel: sienne.referentiel, echeanceLe: sienne.echeanceLe, arretee: sienne.arretee,
         suspendueJusquAu: certifications.estSuspendue(sienne, etat.jourCourant) ? certifications.finDeSuspension(sienne) : null,

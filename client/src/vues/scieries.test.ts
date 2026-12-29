@@ -98,7 +98,7 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
 
   it('une scierie aux enchères, fermée ou saisie le dit (D-0315, D-0316)', () => {
     const encheres = { motif: 'depart_sans_repreneur', clotureLe: date(2), offreCentimes: null } as const;
-    const scierie: ScierieDuBassin = { rang: 1, ligne: 'petite_ruban', ageDeLaLigneAnnees: 12, capaciteM3ParJour: 30, seuilDiametreCm: 90, cellulesDeSechoir: 1, fermee: false, encheres, aVendre: null };
+    const scierie: ScierieDuBassin = { rang: 1, ligne: 'petite_ruban', ageDeLaLigneAnnees: 12, capaciteM3ParJour: 30, seuilDiametreCm: 90, cellulesDeSechoir: 1, exigeDuCertifie: false, fermee: false, encheres, aVendre: null };
     expect(etatDeLaScierie(scierie)).toBe('Aux enchères');
     expect(etatDeLaScierie({ ...scierie, encheres: null, fermee: true })).toBe('Fermée');
     expect(phraseDesEncheres(encheres)).toContain('sans offre, elle fermera. Les enchères se terminent le 3 février, année 1.');

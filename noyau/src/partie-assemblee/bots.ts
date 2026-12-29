@@ -25,6 +25,7 @@ import { estPourLaScierie, estSaisie, exploitantDe, scieCetteEssence, scierieDes
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { leJoueurVend } from './gestion-pour-autrui';
 import type { EtatDesForets } from './proprietes';
+import { creerBoisCertifie } from './bois-certifie';
 import { creerBoisFaconne, type ChoisirUnePreneuse } from './bois-faconne';
 import { creerVentesAuBordDeLaRoute, type CommandeDeVente } from './ventes-au-bord-de-la-route';
 import { annoncer, caractere, EXTERIEUR, payerPlusTard, tresorerie, tresorerieLibre } from './ordres';
@@ -81,6 +82,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   const exterieur = creerExterieurDuBassin(monde, p);
   const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
   const boisFaconne = creerBoisFaconne(monde, p);
+  const boisCertifie = creerBoisCertifie(monde, p);
   const debouches = creerDebouchesExterieurs(p);
 
   // Une scierie saisie finit de scier son bois, sans en racheter.
@@ -112,7 +114,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     const acheteur = exploitant(scierie, contexte);
     const pourLeJoueur = acheteur === monde().joueur;
     if (lot.vendeur === acheteur || (pourLeJoueur && (leJoueurVend(monde(), contexte.lire<EtatDesForets>('forets'), lot) || suiviParLeJoueur(contexte.lire, lot.id)))) return false;
-    return peutScier(scierie, lot, monde());
+    return peutScier(scierie, lot, monde()) && boisCertifie.accepte(scierie, lot, contexte);
   }
 
   const sansSciage = (lot: LotSurPied) => lot.composants.every((c) => c.usage === 'industrie');
@@ -425,7 +427,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
       const m3 = versM3(lot.volume);
       const rapporte = (scierie: Scierie) => (valeurAuParcM3(lot.essence, lot.qualite as QualiteSciable, scierie, contexte) - auBordDeLaRoute.transportM3(lot, scierie, contexte.lire)) * m3;
       const preneuse = candidates
-        .filter(({ scierie, acheteur, resteM3, caisse }) => acheteur !== lot.proprietaire && scieCetteEssence(scierie, lot.essence, monde()) && resteM3 >= m3 && caisse >= prix && rapporte(scierie) >= prix)
+        .filter(({ scierie, acheteur, resteM3, caisse }) => acheteur !== lot.proprietaire && scieCetteEssence(scierie, lot.essence, monde()) && resteM3 >= m3 && caisse >= prix && rapporte(scierie) >= prix && boisCertifie.accepte(scierie, { unite: lot.unite, vendeur: lot.proprietaire }, contexte))
         .sort((a, b) => auBordDeLaRoute.distanceM(lot, a.scierie, contexte.lire) - auBordDeLaRoute.distanceM(lot, b.scierie, contexte.lire))[0];
       if (preneuse === undefined) return null;
       // Les scieries du joueur paient de la même caisse.

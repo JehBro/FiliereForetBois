@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
-  scierieProposee, avertissementDeCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
+  scierieProposee, avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
   fenetreDeLaCoupeSansAutorisation, foncier, nomDuChangement, nomDuTraitement, phraseDuChangement,
   additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLExpertise,
   phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
@@ -128,7 +128,8 @@ describe('la fiche d\'une parcelle', () => {
     expect(avertissementDeCertification({ limiteDeCertificationHa: null })).toBeNull();
     expect(avertissementDeCertification({ limiteDeCertificationHa: 2 })).toMatch(/limite une coupe finale à 2/);
     const engagement = { referentiel: 'pefc', echeanceLe: date(5), arretee: false, suspendueJusquAu: null } as const;
-    const certification = { coutParAnCentimes: 500, limiteDeCoupeRaseHa: 5, engagement };
+    const certification = { coutParAnCentimes: 500, limiteDeCoupeRaseHa: 5, scieries: { ouvertes: 13, exigeantes: 6 }, engagement };
+    expect(phraseDeLaCertification(certification)).toMatch(/6 sur 13 n’achètent que du bois certifié/);
     expect(espacesSimples(phraseDeLEngagement(certification)!)).toMatch(/^Forêt certifiée PEFC\. Prochain paiement : 5 €, le 3 mai/);
     expect(phraseDeLEngagement({ ...certification, engagement: { ...engagement, arretee: true, suspendueJusquAu: date(8) } })).toMatch(/suspendue jusqu’au 3 août.*ne le sera plus après le 3 mai/);
   });

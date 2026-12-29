@@ -181,8 +181,8 @@ export type Referentiel = NonNullable<Certification['engagement']>['referentiel'
 
 export const REFERENTIELS: Record<Referentiel, string> = { pefc: 'PEFC', fsc: 'FSC' };
 
-export const phraseDeLaCertification = ({ limiteDeCoupeRaseHa }: Certification): string =>
-  `Une forêt certifiée reçoit plus d’aide pour replanter après un sinistre. En échange, une coupe finale n’y dépasse pas ${nombreHa(limiteDeCoupeRaseHa)}. Rien ne vous empêche d’aller au-delà, mais un audit peut suspendre la certification.`;
+export const phraseDeLaCertification = ({ limiteDeCoupeRaseHa, scieries: { ouvertes, exigeantes } }: Certification): string =>
+  `Une forêt certifiée reçoit plus d’aide pour replanter après un sinistre, et son bois peut se vendre à toutes les scieries : ${exigeantes} sur ${ouvertes} n’achètent que du bois certifié. En échange, une coupe finale n’y dépasse pas ${nombreHa(limiteDeCoupeRaseHa)}. Rien ne vous empêche d’aller au-delà, mais un audit peut suspendre la certification.`;
 
 export function phraseDeLEngagement({ coutParAnCentimes, engagement }: Certification): string | null {
   if (engagement === null) return null;

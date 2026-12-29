@@ -37,13 +37,14 @@ const pourCent = (part: number) => `${Math.round(part * 100)} %`;
 
 // ---------------------------------------------------------------- une scierie à vendre
 
-export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm, cellulesDeSechoir }: ScierieDuBassin): Ligne[] {
+export function lignesDeLOffre({ aVendre, encheres, ligne, ageDeLaLigneAnnees, capaciteM3ParJour, seuilDiametreCm, cellulesDeSechoir, exigeDuCertifie }: ScierieDuBassin): Ligne[] {
   return [
     ['Taille', nomDeLaLigne(ligne)],
     ['Âge de la ligne', ageEnClair(ageDeLaLigneAnnees)],
     ['Sciage au plus', `${volume(capaciteM3ParJour)} de bois par jour`],
     ['Diamètre des bois', `${seuilDiametreCm} cm au plus`],
     ['Séchoir', nombreDeCellules(cellulesDeSechoir)],
+    ['Achats de bois', exigeDuCertifie ? 'seulement du certifié, tant qu’elle n’est pas à vous' : 'certifié ou non'],
     ...(aVendre === null ? [] : [['Valeur comptable', montantExact(aVendre.valeurComptableCentimes)], [encheres === null ? 'Prix demandé' : 'Prix de repère', montantExact(aVendre.prixDemandeCentimes)]] as Ligne[]),
   ];
 }

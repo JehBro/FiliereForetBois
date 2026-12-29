@@ -15,6 +15,7 @@ import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
 import { enchereDe, estPourLaScierie, estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
+import { creerBoisCertifie } from './bois-certifie';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import { capaciteDuStockDeSciages } from '../scierie/carnet';
 import { coutDuTrajet, enKm, sciagesParSemaineM3, type Monde, type Scierie } from './monde';
@@ -37,6 +38,8 @@ export interface ScierieDuBassin<Date = number> {
   capaciteM3ParJour: number;
   seuilDiametreCm: number;
   cellulesDeSechoir: number;
+  // Elle n'achète que du bois rond certifié (U-0138).
+  exigeDuCertifie: boolean;
   fermee: boolean;
   // Son dirigeant est parti sans repreneur, ou la banque l'a saisie.
   encheres: { motif: EnchereDeScierie['motif']; clotureLe: Date; offreCentimes: Centimes | null } | null;
@@ -145,6 +148,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
   const exterieur = creerExterieurDuBassin(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
+  const { exigeDuCertifie } = creerBoisCertifie(monde, p);
   const seuil = ({ ligne }: Scierie) => (lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { seuil_diametre_scierie_cm: number }>)[ligne].seuil_diametre_scierie_cm;
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
 
@@ -167,6 +171,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         capaciteM3ParJour: versM3(valeurs.capaciteJour(s, etat.jourCourant, lire)),
         seuilDiametreCm: seuil(s),
         cellulesDeSechoir: s.cellulesDeSechoir,
+        exigeDuCertifie: exigeDuCertifie(s, { lire, jourDeJeu: etat.jourCourant, graine: etat.graine }),
         fermee,
         encheres: enchere && { motif: enchere.motif, clotureLe: enchere.clotureLe, offreCentimes: enchere.offreDuJoueur?.prix ?? null },
         aVendre: siennes.includes(s) || fermee ? null : {
