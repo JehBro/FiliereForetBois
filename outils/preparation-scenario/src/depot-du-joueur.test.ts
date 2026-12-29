@@ -225,7 +225,9 @@ describe('le bois au dépôt', () => {
   it('se vend en lots par essence et qualité, même la grue de sortie comprise', () => {
     const [premier] = partie.vueDuDepot(rempli).bois;
     const vendu = demander(rempli, 'bots', { type: 'vendre_au_bord_de_la_route', essence: premier.essence, qualite: premier.qualite, acheteurs: 'industrie', lieu: 'depot' });
-    expect(partie.vueDuDepot(vendu).bois.some((b) => b.essence === premier.essence && b.qualite === premier.qualite)).toBe(false);
+    // Suivis un à un : le même jour, un lot plus beau peut vieillir et tomber dans cette qualité.
+    const vendus = auDepot(rempli).filter((l) => l.essence === premier.essence && l.qualite === premier.qualite).map((l) => l.id);
+    expect(auDepot(vendu).some((l) => vendus.includes(l.id))).toBe(false);
     expect(paye(vendu, 'depot') - paye(rempli, 'depot')).toBeGreaterThan(premier.volumeM3 * 199);
     rienNeSePerd(vendu);
     // Vendu à une scierie, il part de là avec un camion, dès que son parc a de la place.

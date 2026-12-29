@@ -91,12 +91,15 @@ describe('choisir la scierie qui reçoit le bois', () => {
     let etat = demander(calme, 'offres_du_joueur', { ...offre, scierie: loin.scierie });
     expect(noms(etat)).toContain('bois_achete');
     expect(achats(etat)).toEqual([auLoin + 1, auPres]);
-    // Le vendeur est parti avec son bois : elles ne scient que ce que le joueur achète.
+    // L'autre peut scier aussi : le bois de ses contrats, repris avec elle, lui arrive toujours.
     const scie = (rang: number) => partie.mesScieries(etat).find((s) => s.rang === rang)!.mois.reduce((s, m) => s + m.scieM3, 0);
-    const avant = scie(proche.scierie);
-    for (let mois = 0; mois < 12 && scie(loin.scierie) === 0; mois++) etat = attendre(etat, 30);
+    const { unite } = (etat.modules.marche as EtatDuMarche).ventes.find((v) => v.lot === lot.lot)!;
+    const recuPar = (rang: number) => (etat.modules.stocks as EtatDesStocks).lots.filter((l) => l.unite === unite && l.emplacement.type === 'stock_entree' && l.emplacement.scierie === rang).length;
+    for (let semaine = 0; semaine < 52 && recuPar(loin.scierie) === 0; semaine++) etat = attendre(etat, 7);
+    expect(recuPar(loin.scierie)).toBeGreaterThan(0);
+    expect(recuPar(proche.scierie)).toBe(0);
+    etat = attendre(etat, 14);
     expect(scie(loin.scierie)).toBeGreaterThan(0);
-    expect(scie(proche.scierie)).toBe(avant);
     rienNeSePerd(etat);
   }, 60_000);
 

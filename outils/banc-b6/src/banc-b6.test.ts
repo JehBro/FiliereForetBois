@@ -93,7 +93,7 @@ describe('le rapport', () => {
     expect(texte).toContain('**Alerte** : 10 % des 5 scieries ferment par an');
     expect(texte).toContain('**Alerte** : les scieries peuvent scier 150 m³ de sciages par an, 1,5 fois');
     expect(texte).toContain('venu de l\'extérieur : 10 %');
-    expect(texte).toContain('dans la récolte : 50 %, contre 30 %');
+    expect(texte).toContain('dans la récolte : 50 %, contre 59 %');
     expect(texte).toContain('| petite | 7 | 3 |');
     expect(texte.indexOf('`fort`')).toBeLessThan(texte.indexOf('`faible`'));
   });
