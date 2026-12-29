@@ -53,6 +53,7 @@ function rienNeSePerd(etat: EtatPartie) {
 
 // Avec cette graine, la première scierie a une ligne de moins de dix ans ; la seconde est amortie.
 const [JEUNE, VIEILLE] = [0, 1];
+const LIGNE_DE_LA_VIEILLE = partie.monde().scieries[VIEILLE].ligne;
 function offre(etat: EtatPartie, scieurDeDepart = true, choisie = JEUNE): CommandeDeScierie {
   const { rang, aVendre } = partie.scieriesDuBassin(etat)[choisie];
   const { prixDemandeCentimes: prix, pretMaximumCentimes: montant } = aVendre!;
@@ -240,21 +241,21 @@ describe('remplacer la ligne de sa scierie (U-0070)', () => {
   let neuve: EtatPartie;
   beforeAll(() => {
     ancienne = demander(enCaisse(arrivee, RICHE), 'scierie_du_joueur', { ...offre(arrivee, false, VIEILLE), pret: null });
-    neuve = demander(ancienne, 'parc_des_scieries', { type: 'remplacer_la_ligne', scierie: VIEILLE, pret: null });
+    neuve = demander(ancienne, 'parc_des_scieries', { type: 'remplacer_la_ligne', scierie: VIEILLE, ligne: LIGNE_DE_LA_VIEILLE, pret: null });
   }, 60_000);
 
   it('une ligne de la même taille, payée au prix neuf ; elle scie plus et coûte moins d’entretien', () => {
     const [avant] = partie.mesScieries(ancienne);
     const [apres] = partie.mesScieries(neuve);
-    expect(mouvement(neuve, 'achat_de_ligne')).toBe(-avant.ligneNeuve.prixCentimes);
+    expect(mouvement(neuve, 'achat_de_ligne')).toBe(-avant.lignesNeuves[0].prixCentimes);
     expect(noms(neuve)).toContain('ligne_remplacee');
     expect(apres.ageDeLaLigneAnnees).toBeLessThan(0.01);
     expect(apres.ligne).toBe(avant.ligne);
     expect(apres.reglages.capaciteM3ParJour).toBeGreaterThan(avant.reglages.capaciteM3ParJour);
-    expect(apres.reglages.capaciteM3ParJour).toBeCloseTo(avant.ligneNeuve.capaciteM3ParJour, 0);
-    expect(apres.reglages.entretienMensuelCentimes).toBe(avant.ligneNeuve.entretienMensuelCentimes);
+    expect(apres.reglages.capaciteM3ParJour).toBeCloseTo(avant.lignesNeuves[0].capaciteM3ParJour, 0);
+    expect(apres.reglages.entretienMensuelCentimes).toBe(avant.lignesNeuves[0].entretienMensuelCentimes);
     // La vieille ligne était amortie : la scierie vaut une ligne neuve de plus dans les comptes.
-    expect(Math.abs(apres.valeurComptableCentimes - avant.valeurComptableCentimes - avant.ligneNeuve.prixCentimes)).toBeLessThan(avant.ligneNeuve.prixCentimes / 100); // constante d'essai : un jour d'usure
+    expect(Math.abs(apres.valeurComptableCentimes - avant.valeurComptableCentimes - avant.lignesNeuves[0].prixCentimes)).toBeLessThan(avant.lignesNeuves[0].prixCentimes / 100); // constante d'essai : un jour d'usure
     // L'argent donné pour l'essai reste le seul écart.
     const plusTard = attendre(neuve, 200);
     aucunBoisPerdu(plusTard);
@@ -262,9 +263,9 @@ describe('remplacer la ligne de sa scierie (U-0070)', () => {
   }, 60_000);
 
   it('seulement chez lui, et s’il peut la payer ; la banque prête une part du prix', () => {
-    const demande = { type: 'remplacer_la_ligne', scierie: VIEILLE, pret: null } as const;
+    const demande = { type: 'remplacer_la_ligne', scierie: VIEILLE, ligne: LIGNE_DE_LA_VIEILLE, pret: null } as const;
     expect(partie.refusDeScierie(ancienne, { ...demande, scierie: JEUNE })).toBe('pas_votre_scierie');
-    const { prixCentimes, pretMaximumCentimes: montant } = partie.mesScieries(enCaisse(ancienne, 0))[0].ligneNeuve;
+    const { prixCentimes, pretMaximumCentimes: montant } = partie.mesScieries(enCaisse(ancienne, 0))[0].lignesNeuves[0];
     expect(partie.refusDeScierie(enCaisse(ancienne, 0), demande)).toBe('tresorerie_insuffisante');
     expect(montant).toBeGreaterThan(0);
     const aCredit = { ...demande, pret: { montant, dureeAnnees: 10 } };
@@ -274,8 +275,9 @@ describe('remplacer la ligne de sa scierie (U-0070)', () => {
   });
 
   it('se lit dans la commande reçue', () => {
-    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 1, prix: 3 }, false)).toEqual({ type: 'remplacer_la_ligne', scierie: 1, pret: null });
-    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 'x' }, false)).toBeNull();
+    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 1, ligne: 'moyenne', prix: 3 }, false)).toEqual({ type: 'remplacer_la_ligne', scierie: 1, ligne: 'moyenne', pret: null });
+    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 1, ligne: 'geante' }, false)).toBeNull();
+    expect(lireCommandeDeScierie({ type: 'remplacer_la_ligne', scierie: 'x', ligne: 'moyenne' }, false)).toBeNull();
   });
 });
 

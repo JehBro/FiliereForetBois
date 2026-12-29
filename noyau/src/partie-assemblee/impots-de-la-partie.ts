@@ -18,7 +18,7 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDeLAnnee } from '../temps/calendrier';
 import type { EtatDesEmprunts } from './emprunts';
-import { MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, type EtatDeLaScierieDuJoueur, type EtatDuParc } from './exploitants';
+import { scierieNommee, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, type EtatDeLaScierieDuJoueur, type EtatDuParc } from './exploitants';
 import type { EtatDeLExploitation } from './chantiers';
 import type { Monde } from './monde';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
@@ -87,7 +87,7 @@ export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois)
   // la mise en service de leur ligne, comme pour un bot.
   function amortissementDesScieries({ lire, jourDeJeu }: ContexteDePas): Centimes {
     return lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).possedees.reduce((somme, { scierie: id, acheteeLe }) => {
-      const scierie = monde().scieries.find((s) => s.id === id)!;
+      const scierie = scierieNommee(lire, monde(), id);
       const { enServiceLe } = lire<EtatDuParc>(MODULE_DU_PARC).lignes[scierie.rang];
       return somme + scieries.comptable(scierie, Math.max(jourDeJeu - JOURS_PAR_AN, acheteeLe, enServiceLe), lire) - scieries.comptable(scierie, jourDeJeu, lire);
     }, 0);

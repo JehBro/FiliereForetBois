@@ -12,9 +12,10 @@ import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './acha
 import type { EtatDesBots } from './bots';
 import { carnetDe, cleDuProduit, enStockM3, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
 import type { EtatDeLExploitation } from './chantiers';
+import { chantierDeLigne, creerChangementDeLigne } from './changement-de-ligne';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
-import { enchereDe, estPourLaScierie, estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
+import { enchereDe, estPourLaScierie, estSaisie, MODULE_DE_LA_SCIERIE, scierieNommee, scieriesActuelles, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDeLaScierieDuJoueur, type MoisDeSciage } from './exploitants';
 import { creerBoisCertifie } from './bois-certifie';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import { capaciteDuStockDeSciages } from '../scierie/carnet';
@@ -25,7 +26,7 @@ import type { EtatDesPlans, EtatDesScieries } from './sciage';
 import { creerReglesDeSechage } from './sechage-des-scieries';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { achatsDeBoisMensuels, creditDeLaBanque } from './scierie-du-joueur';
-import type { QualiteSciable, TailleDeLigne } from './valeurs';
+import { TAILLES_DE_LIGNE, type QualiteSciable, type TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
@@ -105,8 +106,11 @@ export interface MaScierie<Date = number> {
     // Sciages vendables tirés d'un m³ de bois rond.
     rendements: { essence: string; part: number }[];
   };
-  // Une ligne neuve de la même taille (U-0070). `pretMaximumCentimes` : ce que la banque prête pour elle.
-  ligneNeuve: { prixCentimes: Centimes; pretMaximumCentimes: Centimes; dureeDuPretAnnees: [min: number, max: number]; capaciteM3ParJour: number; entretienMensuelCentimes: Centimes };
+  // U-0070 : les lignes neuves qu'elle peut recevoir, à commencer par celle de la même taille.
+  lignesNeuves: LigneAuCatalogue[];
+  dureeDuPretAnnees: [min: number, max: number];
+  // La ligne d'une autre taille que le joueur a déjà payée (D-0364).
+  chantier: { ligne: TailleDeLigne; finDuDelaiLe: Date; enServiceLe: Date } | null;
   parc: {
     capaciteM3: number;
     joursDeSciage: number;
@@ -136,6 +140,19 @@ export interface MaScierie<Date = number> {
   achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
 }
 
+export interface LigneAuCatalogue {
+  ligne: TailleDeLigne;
+  prixCentimes: Centimes;
+  // Ce que la banque prête pour elle.
+  pretMaximumCentimes: Centimes;
+  capaciteM3ParJour: number;
+  seuilDiametreCm: number;
+  salairesMensuelsCentimes: Centimes;
+  entretienMensuelCentimes: Centimes;
+  // null pour la même taille : elle tourne dès le lendemain.
+  installation: { delaiDuDossierMois: [min: number, max: number]; arretSemaines: number } | null;
+}
+
 // Du mois en cours au plus ancien ; les montants par m³ de sciages, null sans sciage.
 export interface BilanDuMois<Date = number> {
   mois: Date;
@@ -151,6 +168,7 @@ const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 
 export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
+  const changement = creerChangementDeLigne(p);
   const exterieur = creerExterieurDuBassin(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const { exigeDuCertifie } = creerBoisCertifie(monde, p);
@@ -163,7 +181,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     const { negociations } = lire<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE);
     const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
     const ouvertes = scieriesOuvertes(lire, monde());
-    return monde().scieries.map((s) => {
+    return scieriesActuelles(lire, monde()).map((s) => {
       // Une offre se fait en euros : à l'euro au-dessus, le vendeur accepte toujours. 
       const prixDemandeCentimes = Math.max(1, Math.ceil(valeurs.prixDemande(s, etat.jourCourant, lire) / CENTIMES_PAR_EURO)) * CENTIMES_PAR_EURO;
       const enchere = enchereDe(lire, s.id);
@@ -193,25 +211,33 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   }
 
   function bilanDuMois(m: MoisDeSciage, scierie: Scierie, lire: LireModule): BilanDuMois {
-    const { mois, scieM3, sciagesM3, certifiesM3 } = m;
+    const { mois, ligne, scieM3, sciagesM3, certifiesM3 } = m;
     if (sciagesM3 === 0) return { mois, scieM3, sciagesM3, certifiesM3, coutM3Centimes: null, prixDeVenteM3Centimes: null };
     const parM3 = (montant: Centimes) => Math.round(montant / sciagesM3);
     const [bois, transformation, connexes] = [parM3(m.boisCentimes), parM3(m.transformationCentimes), parM3(m.connexesCentimes)];
-    const salaires = parM3(scierie.salairesMensuels);
-    const entretien = parM3(valeurs.entretienDuMois(scierie, mois, lire));
+    const alors = monde().avecLaLigne(scierie, ligne);
+    const salaires = parM3(alors.salairesMensuels);
+    const entretien = parM3(valeurs.entretienDuMois(alors, mois, lire));
     return { mois, scieM3, sciagesM3, certifiesM3, coutM3Centimes: { bois, transformation, salaires, entretien, connexes, total: bois + transformation + salaires + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
   }
 
-  function ligneNeuve(scierie: Scierie, capaciteActuelleM3: number, jour: number, lire: LireModule): MaScierie['ligneNeuve'] {
-    const prixCentimes = valeurs.prixDesLignesNeuves(scierie);
+  function lignesNeuves(scierie: Scierie, jour: number, lire: LireModule): LigneAuCatalogue[] {
     const enRetard = lire<EtatDesEmprunts>('emprunts').impayeCentimes > 0;
-    return {
-      prixCentimes,
-      pretMaximumCentimes: enRetard ? 0 : Math.min(prixCentimes, patrimoine.capaciteDEmprunt(lire, jour, prixCentimes)),
-      dureeDuPretAnnees: laBanque(p).duree_ans,
-      capaciteM3ParJour: capaciteActuelleM3 / valeurs.partDeCadence(scierie, jour, lire),
-      entretienMensuelCentimes: scierie.entretienMensuel + scierie.entretienMensuelDesSechoirs,
-    };
+    const autres = TAILLES_DE_LIGNE.filter((l) => l !== scierie.ligne);
+    return [scierie.ligne, ...autres].map((ligne) => {
+      const avecElle = monde().avecLaLigne(scierie, ligne);
+      const prixCentimes = changement.prix(scierie, ligne);
+      return {
+        ligne,
+        prixCentimes,
+        pretMaximumCentimes: enRetard ? 0 : Math.min(prixCentimes, patrimoine.capaciteDEmprunt(lire, jour, prixCentimes)),
+        capaciteM3ParJour: versM3(valeurs.capaciteJour(avecElle, jour, lire)) / valeurs.partDeCadence(scierie, jour, lire),
+        seuilDiametreCm: seuil(avecElle),
+        salairesMensuelsCentimes: avecElle.salairesMensuels,
+        entretienMensuelCentimes: avecElle.entretienMensuel + avecElle.entretienMensuelDesSechoirs,
+        installation: ligne === scierie.ligne ? null : { delaiDuDossierMois: changement.delaisPossiblesMois(scierie, ligne), arretSemaines: changement.arretSemaines },
+      };
+    });
   }
 
   const achatsHorsDuBassin = (scierie: Scierie, jour: number, lire: LireModule) => ({
@@ -221,7 +247,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
 
   // Dans l'ordre d'achat.
   const mesScieries = (etat: EtatPartie): MaScierie[] =>
-    lecteur(etat)<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).possedees.map((possedee) => maScierie(etat, monde().scieries.find((s) => s.id === possedee.scierie)!, possedee));
+    lecteur(etat)<EtatDeLaScierieDuJoueur>(MODULE_DE_LA_SCIERIE).possedees.map((possedee) => maScierie(etat, scierieNommee(lecteur(etat), monde(), possedee.scierie), possedee));
 
   function maScierie(etat: EtatPartie, scierie: Scierie, possedee: EtatDeLaScierieDuJoueur['possedees'][number]): MaScierie {
     const lire = lecteur(etat);
@@ -285,7 +311,9 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
         entretienMensuelCentimes: valeurs.entretienDuMois(scierie, etat.jourCourant, lire),
         rendements: Object.entries(essences).flatMap(([essence, { scie }]) => (scie === undefined ? [] : [{ essence, part: scie.partSciee }])),
       },
-      ligneNeuve: ligneNeuve(scierie, capaciteM3ParJour, etat.jourCourant, lire),
+      lignesNeuves: lignesNeuves(scierie, etat.jourCourant, lire),
+      dureeDuPretAnnees: laBanque(p).duree_ans,
+      chantier: chantierDeLigne(lire, scierie),
       parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3), tris: [...tris.values()].sort((a, b) => b.volumeM3 - a.volumeM3) },
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
       carnet: leCarnet(scierie, etat.jourCourant, lire),

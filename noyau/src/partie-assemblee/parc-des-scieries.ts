@@ -11,8 +11,9 @@ import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, lireValeur, type Parametres } from '../parametres';
+import { creerChangementDeLigne } from './changement-de-ligne';
 import type { EtatDesEmprunts } from './emprunts';
-import { estSonAnniversaire, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDuParc, type LigneInstallee, type MargesDUneAnnee } from './exploitants';
+import { estSonAnniversaire, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scierieActuelle, scierieNommee, scieriesDuJoueur, scieriesOuvertes, type EnchereDeScierie, type EtatDuParc, type LigneInstallee, type MargesDUneAnnee } from './exploitants';
 import type { Monde, Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import type { EtatDesScieries } from './sciage';
@@ -25,6 +26,7 @@ const MOIS_PAR_AN = 12; // constante : calendrier
 
 export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: ReturnType<typeof creerVerificationDesScieries>): ModuleDuNoyau {
   const valeurs = creerValeurDesScieries(p);
+  const changement = creerChangementDeLigne(p);
   const chances = lireTable(p, 'chance_depart_sans_repreneur') as Record<LigneDeScierie, number>;
   const ages = lireValeur(p, 'age_lignes_scierie_ans') as Record<LigneDeScierie, TrancheDAge[]>;
   const dureeDesEncheres = lireNombre(p, 'duree_encheres_semaines') * JOURS_PAR_SEMAINE;
@@ -80,18 +82,33 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     return installer(etat, scierie, neuve);
   }
 
-  const installer = (etat: EtatDuParc, { rang: installee }: Scierie, neuve: LigneInstallee): EtatDuParc =>
-    ({ ...etat, lignes: etat.lignes.map((ancienne, rang) => (rang === installee ? { ...neuve, sechoirsLe: ancienne.sechoirsLe ?? ancienne.enServiceLe } : ancienne)) });
+  // Les séchoirs gardent leur âge.
+  const installer = (etat: EtatDuParc, { rang: installee, ligne }: Scierie, neuve: LigneInstallee): EtatDuParc =>
+    ({ ...etat, lignes: etat.lignes.map((ancienne, rang) => (rang === installee ? { taille: ligne, ...neuve, sechoirsLe: ancienne.sechoirsLe ?? ancienne.enServiceLe } : ancienne)) });
 
-  // U-0070 : le joueur paie sa ligne neuve en entier, avec un prêt s'il le veut. Elle est de la même taille :
-  // pas plus puissante, elle ne demande aucun dossier, et tourne le jour même, comme chez un bot.
-  function remplacerLaLigne(etat: EtatDuParc, { scierie: rang, pret }: RemplacementDeLigne, contexte: ContexteDePas): EtatDuParc {
-    const scierie = monde().scieries[rang];
-    const montant = valeurs.prixDesLignesNeuves(scierie);
+  // U-0070 : le joueur paie sa ligne neuve en entier, avec un prêt s'il le veut. De la même taille, elle
+  // tourne le jour même, comme chez un bot (D-0364 P1).
+  function remplacerLaLigne(etat: EtatDuParc, { scierie: rang, ligne, pret }: RemplacementDeLigne, contexte: ContexteDePas): EtatDuParc {
+    const scierie = scierieActuelle(contexte.lire, monde(), rang);
+    const montant = changement.prix(scierie, ligne);
     if (pret !== null) contexte.ordonner('emprunts', { type: 'signer', pret });
     payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste: 'achat_de_ligne' } });
-    annoncer(contexte, { unite: null, scierie: rang, nom: 'ligne_remplacee', montant });
-    return installer(etat, scierie, { enServiceLe: contexte.jourDeJeu, rachat: null });
+    annoncer(contexte, { unite: null, scierie: rang, nom: ligne === scierie.ligne ? 'ligne_remplacee' : 'ligne_commandee', montant });
+    if (ligne === scierie.ligne) return installer(etat, scierie, { enServiceLe: contexte.jourDeJeu, rachat: null });
+    const chantier = changement.ouvrirLeChantier(scierie, ligne, contexte);
+    return { ...etat, lignes: etat.lignes.map((l, i) => (i === rang ? { ...l, chantier } : l)) };
+  }
+
+  // D-0364 P3.
+  function suivreLesChantiers(etat: EtatDuParc, contexte: ContexteDePas): EtatDuParc {
+    return monde().scieries.reduce((suivant, { rang }) => {
+      const { chantier } = suivant.lignes[rang];
+      if (chantier === undefined) return suivant;
+      if (contexte.jourDeJeu === chantier.finDuDelaiLe + 1) annoncer(contexte, { unite: null, scierie: rang, nom: 'scierie_a_l_arret' });
+      if (contexte.jourDeJeu < chantier.enServiceLe) return suivant;
+      annoncer(contexte, { unite: null, scierie: rang, nom: 'ligne_en_service' });
+      return installer(suivant, monde().avecLaLigne(monde().scieries[rang], chantier.ligne), { enServiceLe: chantier.enServiceLe, rachat: null });
+    }, etat);
   }
 
   // D-0320 P2 : chaque scierie à sa date. La première année, celle des bots seuls, ne juge personne.
@@ -135,7 +152,7 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
   }
 
   function clore(etat: EtatDuParc, enchere: EnchereDeScierie, contexte: ContexteDePas): EtatDuParc {
-    const scierie = monde().scieries.find((s) => s.id === enchere.scierie)!;
+    const scierie = scierieNommee(contexte.lire, monde(), enchere.scierie);
     const offre = offreTenable(enchere, scierie, contexte);
     const suivant = { ...etat, encheres: etat.encheres.filter((e) => e !== enchere) };
     if (enchere.motif === 'saisie') {
@@ -161,7 +178,7 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     agir(precedent, contexte) {
       const recu = precedent as EtatDuParc;
       const connues = recu.margesPassees !== null || contexte.jourDeJeu < JOURS_PAR_AN;
-      const etat = connues ? recu : { ...recu, margesPassees: monde().scieries.map((s) => margesDAvantLaPartie(s, contexte)) };
+      const etat = suivreLesChantiers(connues ? recu : { ...recu, margesPassees: monde().scieries.map((s) => margesDAvantLaPartie(s, contexte)) }, contexte);
       const finies = etat.encheres.filter((e) => e.clotureLe <= contexte.jourDeJeu);
       return jugerLesScieries(finies.reduce((suivant, enchere) => clore(suivant, enchere, contexte), etat), contexte);
     },

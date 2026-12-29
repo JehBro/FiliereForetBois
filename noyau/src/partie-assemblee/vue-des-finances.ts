@@ -9,7 +9,7 @@ import { joursDuMois, premierJourDuMois } from '../temps/calendrier';
 import type { EtatDuJournal } from './bilan-du-mois';
 import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesPrets, lirePretDemande, prochaineEcheance, type EtatDesEmprunts, type NatureDePret } from './emprunts';
-import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
+import { scierieNommee, MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { Monde } from './monde';
 import { rangDuMois, type MouvementDuMois } from './mouvements-du-joueur';
 import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } from './ordres';
@@ -186,7 +186,7 @@ export function creerVueDesFinances(monde: () => Monde, p: Parametres) {
 
   function scieries(etat: EtatPartie): VueDesFinances['scieries'] {
     return (etat.modules[MODULE_DE_LA_SCIERIE] as EtatDeLaScierieDuJoueur).possedees.map(({ scierie: id, acheteeLe, prix }) => {
-      const scierie = monde().scieries.find((s) => s.id === id)!;
+      const scierie = scierieNommee(lecteur(etat), monde(), id);
       return { rang: scierie.rang, acheteeLe, prixDAchatCentimes: prix, valeurComptableCentimes: valeursDesScieries.comptable(scierie, etat.jourCourant, lecteur(etat)) };
     });
   }

@@ -7,7 +7,8 @@ import { depuisEuros, type Centimes } from '../argent/argent';
 import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import type { ClasseQualite, GroupeDEssences } from '../supply/stocks';
 
-export type TailleDeLigne = 'grande_canter' | 'moyenne' | 'petite_ruban';
+export const TAILLES_DE_LIGNE = ['petite_ruban', 'moyenne', 'grande_canter'] as const;
+export type TailleDeLigne = (typeof TAILLES_DE_LIGNE)[number];
 export type Archetype = 'A1' | 'A2' | 'A3' | 'A4' | 'publique';
 export type QualiteSciable = Exclude<ClasseQualite, 'rebut'>;
 

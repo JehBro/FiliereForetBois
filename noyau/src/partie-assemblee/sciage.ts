@@ -15,6 +15,7 @@ import { capaciteDuStockDeSciages, clotureALEcheance, prixAuComptant } from '../
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
 import { estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
 import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreAuSechoir, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type ProductionDeSciages, type TasDeSciages } from './carnet-de-commandes';
+import { chantierDeLigne, estALArret } from './changement-de-ligne';
 import type { LireModule } from './commandes-de-foret';
 import { aAccesAuSurMesure, estSaisie, estSonAnniversaire, exploitantDe, scieriesDuJoueur, scieriesOuvertes, MODULE_DU_PARC, type AnneeDeScierie, type EtatDuParc, type MoisDeSciage } from './exploitants';
 import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, prixDeReferenceDuProduit, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
@@ -23,7 +24,7 @@ import { creerCalculDeLImpot } from './impots-de-la-partie';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
 import { lotsDeLaScierie, lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
-import type { QualiteSciable } from './valeurs';
+import type { QualiteSciable, TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
 export interface PlanDeSciage {
@@ -89,13 +90,20 @@ const MOIS_PAR_AN = 12; // constante : calendrier
 export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const valeurs = creerValeurDesScieries(p);
 
+  // Une nouvelle ligne qui entre en service dans la semaine tourne dès ce jour-là (D-0364 P3).
+  function capaciteDeLaSemaine(scierie: Scierie, dernierJour: number, { jourDeJeu, lire }: ContexteDePas): Volume {
+    const chantier = chantierDeLigne(lire, scierie);
+    return chantier !== null && chantier.enServiceLe <= dernierJour ? monde().avecLaLigne(scierie, chantier.ligne).capaciteJour : valeurs.capaciteJour(scierie, jourDeJeu, lire);
+  }
+
   // Volume voulu : tout le bois que la scierie possède ; le débit réel s'écarte un peu du plan.
   function planifier(scierie: Scierie, contexte: ContexteDePas): PlanDeSciage {
     const bois = lotsDeLaScierie(contexte.lire, monde(), scierie).filter((l) => l.transfertVers === undefined).reduce((s, l) => s + l.volume, 0);
-    const semaine = planDeLaSemaine(bois, valeurs.capaciteJour(scierie, contexte.jourDeJeu, contexte.lire) * JOURS_OUVRES);
+    const prevue = semaineDuPlan(contexte.jourDeJeu, lireNombre(p, 'jour_semaine_depart'));
+    const semaine = planDeLaSemaine(bois, capaciteDeLaSemaine(scierie, prevue.dernierJour, contexte) * JOURS_OUVRES);
     const ecart = lireNombre(p, 'variabilite_debit_semaine') * ecartEnCloche(() => tirage(contexte).uniforme());
     const volumeParJour = Math.max(0, Math.round((semaine * (1 + ecart)) / JOURS_OUVRES));
-    return { scierie: scierie.id, ...semaineDuPlan(contexte.jourDeJeu, lireNombre(p, 'jour_semaine_depart')), volumeParJour };
+    return { scierie: scierie.id, ...prevue, volumeParJour };
   }
 
   return {
@@ -114,7 +122,7 @@ export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   };
 }
 
-type BilanDuSciage = Omit<MoisDeSciage, 'mois'> & { connexesM3: number };
+type BilanDuSciage = Omit<MoisDeSciage, 'mois' | 'ligne'> & { connexesM3: number };
 
 interface Sciage {
   scie: Volume;
@@ -135,10 +143,10 @@ const MOIS_GARDES = 12; // constante : technique, un an de coûts de revient
 
 const AUCUN_JOUR: SciagePourLeJoueur = { dernierJour: null, mois: [] };
 
-function noter({ mois }: SciagePourLeJoueur, { connexesM3, ...bilan }: BilanDuSciage, prevuM3: number, jour: number): SciagePourLeJoueur {
+function noter({ mois }: SciagePourLeJoueur, { connexesM3, ...bilan }: BilanDuSciage, ligne: TailleDeLigne, prevuM3: number, jour: number): SciagePourLeJoueur {
   const premier = premierJourDuMois(jour);
   const enCours = mois.find((m) => m.mois === premier);
-  const cumul = { mois: premier, ...bilan };
+  const cumul = { mois: premier, ligne, ...bilan };
   if (enCours !== undefined) for (const cle of Object.keys(bilan) as (keyof typeof bilan)[]) cumul[cle] += enCours[cle];
   return {
     dernierJour: { jour, prevuM3, scieM3: bilan.scieM3, sciagesM3: bilan.sciagesM3, connexesM3 },
@@ -409,7 +417,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const plan = plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jourDeJeu && jourDeJeu <= pl.dernierJour);
       // Sans plan, la ligne du joueur s'arrête ; son stock et ses séchoirs, non.
       if (plan === undefined && !auJoueur) continue;
-      const volumeDuJour = plan?.volumeParJour ?? 0;
+      const volumeDuJour = plan === undefined || estALArret(contexte.lire, scierie, jourDeJeu) ? 0 : plan.volumeParJour;
       const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet } = scier(scierie, volumeDuJour, sciages, sienneM3, auJoueur ? carnetDe({ carnets }, scierie.rang) : null, contexte);
       if (carnet !== null) carnets[scierie.rang] = livrerLesCommandes(carnet, scierie, contexte);
       consomme += scie;
@@ -421,7 +429,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const mois = ventesDuMois[scierie.rang] ?? { auPrix: 0, auDepart: 0 };
       ventesDuMois[scierie.rang] = { auPrix: mois.auPrix + auPrix, auDepart: mois.auDepart + auDepart };
       sciages = { ...sciages, produitCeMois, certifieCeMois, exportes };
-      if (auJoueur && (plan !== undefined || bilan.ventesCentimes > 0)) duJoueur = { ...duJoueur, [scierie.rang]: noter(duJoueur[scierie.rang] ?? AUCUN_JOUR, bilan, versM3(volumeDuJour), jourDeJeu) };
+      if (auJoueur && (plan !== undefined || bilan.ventesCentimes > 0)) duJoueur = { ...duJoueur, [scierie.rang]: noter(duJoueur[scierie.rang] ?? AUCUN_JOUR, bilan, scierie.ligne, versM3(volumeDuJour), jourDeJeu) };
     }
     return { ...etat, consomme, dontVenuDehors, sciages, duJoueur, carnets, deLAnnee, margeDeLaPremiereAnnee, ventesDuMois, hausses };
   }

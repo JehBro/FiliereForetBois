@@ -18,7 +18,7 @@ import {
 } from './depot-du-joueur';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { estPourLaScierie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
+import { scierieActuelle, estPourLaScierie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerJourneeDeLaFlotte, MODULE_DE_LA_FLOTTE, type Course } from './flotte-du-joueur';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
@@ -303,7 +303,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       else {
         place.set(scierie!, place.get(scierie!)! - lot.volume);
         // Le parc qu'il quitte retrouve sa place.
-        const quittee = lot.emplacement.type === 'stock_entree' ? monde().scieries[lot.emplacement.scierie] : undefined;
+        const quittee = lot.emplacement.type === 'stock_entree' ? scierieActuelle(contexte.lire, monde(), lot.emplacement.scierie) : undefined;
         if (quittee !== undefined) place.set(quittee, place.get(quittee)! + lot.volume);
       }
       const aSesFrais = courses !== null && proprietaire === joueur;

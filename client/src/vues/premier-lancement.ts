@@ -237,6 +237,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   rien_a_vendre: 'Vous n’avez plus de ce bois au bord de la route.',
   bois_reserve_a_la_scierie: 'Votre bois va à votre scierie.',
   scierie_saisie: 'La banque a saisi votre scierie : elle n’achète plus de bois.',
+  ligne_en_chantier: 'Une nouvelle ligne est déjà commandée pour cette scierie.',
   bois_inadapte: 'Votre scierie ne peut pas scier ce bois.',
   chantier_inconnu: 'Ce chantier est terminé, ou n’est plus à vous.',
   chantier_commence: 'Ce chantier a déjà commencé : l’équipe en place le termine.',
