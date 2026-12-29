@@ -1,38 +1,59 @@
-// Les scieries qui n'achètent que du bois rond certifié (U-0138, D-0158 C3, D-0244 P4).
+// Le bois certifié : quel bois porte la mention, qui la garde, et quelles scieries n'achètent que
+// celui-là (U-0137, U-0138, D-0158 C3, D-0244 P4, D-0365).
 //
-// Le jeu ne fixe aucune prime : ces scieries offrent comme les autres, mais seulement sur le bois certifié.
+// Le jeu ne fixe aucune prime : ces scieries offrent ce que valent les sciages certifiés, dont le prix suit
+// l'offre et la demande (marche-des-sciages.ts).
 
-import { mentionTransmise } from '../marche/certification';
+import { mentionTransmise, scierieBotCertifieeChaineDeControle } from '../marche/certification';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerCertifications } from './certifications-des-forets';
+import { entrepriseCertifiee } from './chaine-de-controle';
 import { exploitantDe } from './exploitants';
 import type { Monde, Scierie } from './monde';
 import { tirageDUnActeur } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
+import type { LotDeBois } from './stocks-et-transport';
 
 export type Lecture = Pick<ContexteDePas, 'lire' | 'jourDeJeu' | 'graine'>;
+
+// Du bois sur pied, ou coupé : sa mention est alors écrite sur le lot.
+export type BoisAVendre = { unite: number; vendeur: string } | Pick<LotDeBois, 'unite' | 'proprietaire' | 'certifie'>;
 
 export function creerBoisCertifie(monde: () => Monde, p: Parametres) {
   const { estCertifiee } = creerCertifications(monde, p);
   const partExigeante = lireNombre(p, 'part_scieries_bots_certifie');
 
-  // Elle a donc elle-même sa chaîne de contrôle. Le joueur, lui, achète ce qu'il veut.
   const exigeDuCertifie = (scierie: Scierie, { lire, graine }: Lecture): boolean =>
     exploitantDe(lire, monde(), scierie) === scierie.id && tirageDUnActeur(`bois_certifie:${scierie.id}`, graine) < partExigeante;
 
-  // Le propriétaire vend le bois de sa forêt avec sa mention. Celui qui le revend la perd s'il n'est pas
-  // certifié lui-même (R07-16).
-  function porteLaMention({ unite, vendeur }: { unite: number; vendeur: string }, contexte: Lecture): boolean {
-    const proprietaire = proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets')).de(unite);
-    const certifiee = estCertifiee(unite, proprietaire, contexte);
-    if (vendeur === proprietaire.id) return certifiee;
+  // Celui qui revend du bois sans certificat à lui en fait perdre la mention (R07-16). Aucune règle ne
+  // dit quels négociants bots se certifient : aucun ne l'est.
+  function gardeLaMention(vendeur: string, contexte: Lecture): boolean {
+    if (vendeur === monde().joueur) return entrepriseCertifiee(contexte.lire);
     const revendeuse = monde().scieries.find((s) => s.id === vendeur);
-    return mentionTransmise(certifiee, revendeuse !== undefined && exigeDuCertifie(revendeuse, contexte));
+    return revendeuse !== undefined && scierieBotCertifieeChaineDeControle(exigeDuCertifie(revendeuse, contexte));
+  }
+
+  // Le propriétaire vend le bois de sa forêt avec sa mention.
+  function porteLaMention(bois: BoisAVendre, contexte: Lecture): boolean {
+    const proprietaire = proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets')).de(bois.unite);
+    const dejaCoupe = 'proprietaire' in bois;
+    const vendeur = dejaCoupe ? bois.proprietaire : bois.vendeur;
+    const certifie = dejaCoupe ? bois.certifie === true : estCertifiee(bois.unite, proprietaire, contexte);
+    return vendeur === proprietaire.id ? certifie : mentionTransmise(certifie, gardeLaMention(vendeur, contexte));
   }
 
   return {
     exigeDuCertifie,
-    accepte: (scierie: Scierie, bois: { unite: number; vendeur: string }, contexte: Lecture): boolean => !exigeDuCertifie(scierie, contexte) || porteLaMention(bois, contexte),
+    porteLaMention,
+    accepte: (scierie: Scierie, bois: BoisAVendre, contexte: Lecture): boolean => !exigeDuCertifie(scierie, contexte) || porteLaMention(bois, contexte),
+
+    // Ce qu'elle sciera de ce bois se vendra certifié. D-0365 P2 : le bois venu du dehors, qui ne porte
+    // pas de mention, n'est pas contrôlé chez une scierie bot certifiée.
+    sciagesCertifies(scierie: Scierie, bois: BoisAVendre | null, contexte: Lecture): boolean {
+      if (exploitantDe(contexte.lire, monde(), scierie) !== monde().joueur) return scierieBotCertifieeChaineDeControle(exigeDuCertifie(scierie, contexte));
+      return bois !== null && entrepriseCertifiee(contexte.lire) && porteLaMention(bois, contexte);
+    },
   };
 }

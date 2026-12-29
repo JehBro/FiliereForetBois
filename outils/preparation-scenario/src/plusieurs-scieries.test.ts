@@ -177,7 +177,7 @@ describe('le carnet de commandes (D-0338, U-0140)', () => {
   it('des clients commandent, chaque semaine, ce que la scierie scie déjà', () => {
     const [premiere] = carnet(proposees).propositions;
     const production = (proposees.modules.scierie as EtatDesScieries).carnets[0].semainePassee;
-    expect(Object.keys(production)).toContain(premiere.essence);
+    expect(production.map((t) => t.essence)).toContain(premiere.essence);
     expect(premiere.volumeM3).toBe(30);
     expect(premiere.prixM3Centimes).toBeGreaterThan(0);
     expect(partie.refusDeReponse(proposees, repondre(premiere.id))).toBeNull();

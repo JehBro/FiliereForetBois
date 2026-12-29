@@ -11,9 +11,9 @@ export function creerValeurDuBoisAuParc(monde: () => Monde, p: Parametres) {
   const marcheDesSciages = creerMarcheDesSciages(monde, p);
 
   return {
-    valeurAuParcM3(essence: string, qualite: QualiteSciable, scierie: Scierie, lire: LireModule): number {
+    valeurAuParcM3(essence: string, qualite: QualiteSciable, scierie: Scierie, certifie: boolean, lire: LireModule): number {
       const scie = monde().essences[essence].scie!;
-      const { prixM3 } = marcheDesSciages.debouche(scie, qualite, lire<EtatDesScieries>('scierie').sciages);
+      const { prixM3 } = marcheDesSciages.debouche(scie, qualite, certifie, lire<EtatDesScieries>('scierie').sciages);
       return scie.partSciee * prixM3 - scie.partTransformee * scierie.coutTransformationM3 + scie.connexesM3;
     },
 

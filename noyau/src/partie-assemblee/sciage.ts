@@ -18,6 +18,7 @@ import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreAuSechoir, m
 import type { LireModule } from './commandes-de-foret';
 import { aAccesAuSurMesure, estSaisie, estSonAnniversaire, exploitantDe, scieriesDuJoueur, scieriesOuvertes, MODULE_DU_PARC, type AnneeDeScierie, type EtatDuParc, type MoisDeSciage } from './exploitants';
 import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, prixDeReferenceDuProduit, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
+import { creerBoisCertifie } from './bois-certifie';
 import { creerCalculDeLImpot } from './impots-de-la-partie';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
@@ -122,6 +123,7 @@ interface Sciage {
   auPrix: number;
   auDepart: number;
   produitCeMois: ParFamille;
+  certifieCeMois: ParFamille;
   exportes: ParFamille;
   bilan: BilanDuSciage;
   carnet: EtatDuCarnet | null;
@@ -149,6 +151,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const delaiDePaiement = valeurDeLaTable(lireTable(p, 'delai_paiement_jours'), 'sciages_et_transformes', 'delai_paiement_jours');
   const penaliteDeRetard = lireNombre(p, 'penalite_retard');
   const decoteComptant = lireNombre(p, 'decote_comptant');
+  const { sciagesCertifies } = creerBoisCertifie(monde, p);
   const valeurs = creerValeurDesScieries(p);
   const impot = creerCalculDeLImpot(p);
   const anneesDeJugement = lireNombre(p, 'annees_jugement_fin_de_vie');
@@ -162,7 +165,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return (parAn * JOURS_PAR_SEMAINE) / (JOURS_PAR_AN * JOURS_OUVRES);
   }
 
-  const prixDuSciage = (sciages: EtatDesSciages) => (essence: string, qualite: QualiteSciable) => marche.debouche(monde().essences[essence].scie!, qualite, sciages).prixDeVenteM3;
+  const prixDuSciage = (sciages: EtatDesSciages) => ({ essence, qualite, certifie }: Pick<TasDeSciages, 'essence' | 'qualite' | 'certifie'>) => marche.debouche(monde().essences[essence].scie!, qualite, certifie, sciages).prixDeVenteM3;
   const reglesDuCarnet = (sciages: EtatDesSciages) => creerCarnetDeCommandes(monde, p, prixDuSciage(sciages));
   const capaciteEnSciagesM3 = (scierie: Scierie) => capaciteDuStockDeSciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_stock_sciages_semaines'));
 
@@ -172,7 +175,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function scier(scierie: Scierie, voulu: Volume, sciages: EtatDesSciages, surMesureM3: number, carnetDuMatin: EtatDuCarnet | null, contexte: ContexteDePas): Sciage {
     const { jourDeJeu } = contexte;
     const exploitant = exploitantDe(contexte.lire, monde(), scierie);
-    let { produitCeMois, exportes } = sciages;
+    let { produitCeMois, certifieCeMois, exportes } = sciages;
     let venuDehors = 0;
     const prises: { lot: number; volume: Volume }[] = [];
     let reste = voulu;
@@ -181,6 +184,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     let connexes = 0;
     let transforme = 0;
     let sciagesM3Total = 0;
+    let certifiesM3 = 0;
     let bois = 0;
     let carnet = carnetDuMatin;
     // Ce qui part au comptant, et ce que valent les sciages mis de côté pour une commande.
@@ -190,9 +194,9 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     // Sciages verts qu'un sécheur du dehors prend faute de place au séchoir (D-0352 P3).
     let auSecheur = 0;
     let energie = 0;
-    const vendreAuComptant = ({ essence, qualite, volumeM3 }: TasDeSciages) => {
-      comptantM3 += volumeM3;
-      auComptant += volumeM3 * prixDuSciage(sciages)(essence, qualite);
+    const vendreAuComptant = (tas: TasDeSciages) => {
+      comptantM3 += tas.volumeM3;
+      auComptant += tas.volumeM3 * prixDuSciage(sciages)(tas);
     };
     if (carnet !== null) {
       const servi = reglesDuCarnet(sciages).servirDepuisLeStock(carnet, jourDeJeu, capaciteEnSciagesM3(scierie));
@@ -209,30 +213,34 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const scie = monde().essences[lot.essence].scie!;
       const qualite = lot.qualite as QualiteSciable;
       const sciagesM3 = versM3(volume) * scie.partSciee;
+      const certifie = sciagesCertifies(scierie, lot.venuDehors ? null : lot, contexte);
+      const tas: TasDeSciages = { essence: lot.essence, qualite, certifie, volumeM3: sciagesM3 };
       if (lot.venuDehors) venuDehors += volume;
-      const { prixM3, prixDeVenteM3, horsDuBassin } = marche.debouche(scie, qualite, sciages);
+      const { prixM3, prixDeVenteM3, horsDuBassin } = marche.debouche(scie, qualite, certifie, sciages);
       auPrix += sciagesM3 * prixDeVenteM3;
       auDepart += sciagesM3 * prixDeReferenceDuProduit(scie, qualite);
       let libreM3 = sciagesM3;
       let vertsM3 = 0;
       if (carnet !== null && scie.seVendSec[qualite]) {
-        const auSechoir = mettreAuSechoir(noterLaProduction(carnet, lot.essence, qualite, sciagesM3), { essence: lot.essence, qualite, volumeM3: sciagesM3 }, jourDeJeu + scie.sechage.cycleJours, capaciteDesSechoirsM3(scierie));
+        const auSechoir = mettreAuSechoir(noterLaProduction(carnet, tas), tas, jourDeJeu + scie.sechage.cycleJours, capaciteDesSechoirsM3(scierie));
         carnet = auSechoir.carnet;
         vertsM3 = sciagesM3 - auSechoir.entreM3;
         auSecheur += vertsM3 * prixM3;
         libreM3 = 0;
       } else if (carnet !== null) {
-        const mis = mettreDeCote(noterLaProduction(carnet, lot.essence, qualite, sciagesM3), scie.familles[qualite], lot.essence, sciagesM3);
+        const mis = mettreDeCote(noterLaProduction(carnet, tas), scie.familles[qualite], tas);
         enCommande += mis.valeur;
-        const range = ranger(mis.carnet, { essence: lot.essence, qualite, volumeM3: sciagesM3 - mis.reserveM3 }, capaciteEnSciagesM3(scierie));
+        const range = ranger(mis.carnet, { ...tas, volumeM3: sciagesM3 - mis.reserveM3 }, capaciteEnSciagesM3(scierie));
         ({ carnet, auComptantM3: libreM3 } = range);
       }
-      vendreAuComptant({ essence: lot.essence, qualite, volumeM3: libreM3 });
+      vendreAuComptant({ ...tas, volumeM3: libreM3 });
       // Un bot a les séchoirs qu'il lui faut : il encaisse ses sciages secs le jour du sciage.
       if (scie.seVendSec[qualite]) energie += (sciagesM3 - vertsM3) * scie.sechage.energieM3;
       const dansLeBassinM3 = horsDuBassin ? 0 : sciagesM3 - vertsM3;
       if (dansLeBassinM3 < sciagesM3) exportes = ajouterALaFamille(exportes, scie.familles[qualite], sciagesM3 - dansLeBassinM3);
       if (dansLeBassinM3 > 0) produitCeMois = ajouterALaFamille(produitCeMois, scie.familles[qualite], dansLeBassinM3);
+      if (dansLeBassinM3 > 0 && certifie) certifieCeMois = ajouterALaFamille(certifieCeMois, scie.familles[qualite], dansLeBassinM3);
+      if (certifie) certifiesM3 += sciagesM3;
       connexes += versM3(volume) * scie.connexesM3;
       transforme += versM3(volume) * scie.partTransformee;
       sciagesM3Total += sciagesM3;
@@ -249,10 +257,10 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const surMesure = prixSurMesure(prixMoyen, scierie.ligne, primes) ?? prixBrade;
     const recette = auComptant + surMesureVendus * (surMesure - prixMoyen) - (comptantM3 - surMesureVendus) * (prixMoyen - prixBrade) + auSecheur;
     const bilan: BilanDuSciage = {
-      scieM3, sciagesM3: sciagesM3Total, connexesM3: scieM3 - transforme,
+      scieM3, sciagesM3: sciagesM3Total, certifiesM3, connexesM3: scieM3 - transforme,
       boisCentimes: Math.round(bois), transformationCentimes: transformation + sechage, ventesCentimes: Math.round(recette + enCommande), connexesCentimes: Math.round(connexes),
     };
-    if (prises.length === 0 && recette === 0 && enCommande === 0) return { scie: 0, venuDehors, annee: RIEN_SCIE, auPrix, auDepart, produitCeMois, exportes, bilan, carnet };
+    if (prises.length === 0 && recette === 0 && enCommande === 0) return { scie: 0, venuDehors, annee: RIEN_SCIE, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet };
     if (prises.length > 0) contexte.ordonner('stocks', { type: 'scier', prises });
     payer(contexte, { de: exploitant, vers: EXTERIEUR, montant: transformation, motif: { poste: 'sciage' } });
     if (sechage > 0) payer(contexte, { de: exploitant, vers: EXTERIEUR, montant: sechage, motif: { poste: 'sechage' } });
@@ -262,7 +270,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const contributions = appliquerTaux(Math.round(recette + connexes), monde().tauxCvo.scierie);
     payerPlusTard(contexte, delaiDePaiement, { de: exploitant, vers: EXTERIEUR, montant: contributions, motif: { poste: 'cvo_de_la_scierie' } });
     const annee = { marge: Math.round(recette + enCommande + connexes - bois) - transformation - sechage - contributions, chiffreDAffaires: Math.round(recette + enCommande + connexes), sciagesM3: sciagesM3Total };
-    return { scie: voulu - reste, venuDehors, annee, auPrix, auDepart, produitCeMois, exportes, bilan, carnet };
+    return { scie: voulu - reste, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet };
   }
 
   // Une commande part dès qu'elle est prête, au plus tard à l'échéance (D-0344 P4).
@@ -362,16 +370,16 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   }
 
   // Une scierie saisie finit son bois : elle ne prend plus de commandes.
-  function semaineDuCarnet(scierie: Scierie, carnet: EtatDuCarnet, sciages: EtatDesSciages, { lire, jourDeJeu }: ContexteDePas): EtatDuCarnet {
+  function semaineDuCarnet(scierie: Scierie, carnet: EtatDuCarnet, sciages: EtatDesSciages, contexte: ContexteDePas): EtatDuCarnet {
     const regles = reglesDuCarnet(sciages);
-    const suivant = regles.nouvelleSemaine(carnet, jourDeJeu);
-    return estSaisie(lire, scierie.id) ? { ...suivant, propositions: [] } : regles.appliquerLaConsigne(suivant, sciagesDesGrumes(scierie, lire));
+    const suivant = regles.nouvelleSemaine(carnet, contexte.jourDeJeu);
+    return estSaisie(contexte.lire, scierie.id) ? { ...suivant, propositions: [] } : regles.appliquerLaConsigne(suivant, sciagesDesGrumes(scierie, contexte));
   }
 
   // Une grume promise à une autre de ses scieries ne compte pas.
-  function sciagesDesGrumes(scierie: Scierie, lire: LireModule): ProductionDeSciages {
-    return lotsDuParc(lire<EtatDesStocks>('stocks'), scierie).filter((l) => l.transfertVers === undefined).reduce<ProductionDeSciages>((s, { essence, qualite, volume }) =>
-      ajouter(s, essence, qualite as QualiteSciable, versM3(volume) * monde().essences[essence].scie!.partSciee), {});
+  function sciagesDesGrumes(scierie: Scierie, contexte: ContexteDePas): ProductionDeSciages {
+    return lotsDuParc(contexte.lire<EtatDesStocks>('stocks'), scierie).filter((l) => l.transfertVers === undefined).reduce<ProductionDeSciages>((s, lot) =>
+      ajouter(s, { essence: lot.essence, qualite: lot.qualite as QualiteSciable, certifie: sciagesCertifies(scierie, lot.venuDehors ? null : lot, contexte), volumeM3: versM3(lot.volume) * monde().essences[lot.essence].scie!.partSciee }), []);
   }
 
   function sciageDuJour(etat: EtatDesScieries, contexte: ContexteDePas): EtatDesScieries {
@@ -402,7 +410,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       // Sans plan, la ligne du joueur s'arrête ; son stock et ses séchoirs, non.
       if (plan === undefined && !auJoueur) continue;
       const volumeDuJour = plan?.volumeParJour ?? 0;
-      const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, exportes, bilan, carnet } = scier(scierie, volumeDuJour, sciages, sienneM3, auJoueur ? carnetDe({ carnets }, scierie.rang) : null, contexte);
+      const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet } = scier(scierie, volumeDuJour, sciages, sienneM3, auJoueur ? carnetDe({ carnets }, scierie.rang) : null, contexte);
       if (carnet !== null) carnets[scierie.rang] = livrerLesCommandes(carnet, scierie, contexte);
       consomme += scie;
       dontVenuDehors += venuDehors;
@@ -412,7 +420,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       deLAnnee[scierie.rang] = { marge: avant.marge + annee.marge, chiffreDAffaires: avant.chiffreDAffaires + annee.chiffreDAffaires, sciagesM3: avant.sciagesM3 + annee.sciagesM3 };
       const mois = ventesDuMois[scierie.rang] ?? { auPrix: 0, auDepart: 0 };
       ventesDuMois[scierie.rang] = { auPrix: mois.auPrix + auPrix, auDepart: mois.auDepart + auDepart };
-      sciages = { ...sciages, produitCeMois, exportes };
+      sciages = { ...sciages, produitCeMois, certifieCeMois, exportes };
       if (auJoueur && (plan !== undefined || bilan.ventesCentimes > 0)) duJoueur = { ...duJoueur, [scierie.rang]: noter(duJoueur[scierie.rang] ?? AUCUN_JOUR, bilan, versM3(volumeDuJour), jourDeJeu) };
     }
     return { ...etat, consomme, dontVenuDehors, sciages, duJoueur, carnets, deLAnnee, margeDeLaPremiereAnnee, ventesDuMois, hausses };

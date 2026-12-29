@@ -206,6 +206,8 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   foret_pas_en_vente: 'Cette forêt n’est pas à vendre.',
   vente_de_foret_promise: 'Un acheteur a déjà votre accord : la vente ira à son terme.',
   deja_certifiee: 'Cette forêt est déjà certifiée.',
+  entreprise_deja_certifiee: 'Votre entreprise est déjà certifiée.',
+  entreprise_pas_certifiee: 'Votre entreprise n’est pas certifiée, ou ne le sera plus à l’échéance.',
   pas_a_gerer: 'Son propriétaire ne cherche plus de gestionnaire.',
   pas_en_gestion: 'Vous ne gérez pas cette forêt.',
   preavis_deja_donne: 'Votre préavis est déjà donné.',

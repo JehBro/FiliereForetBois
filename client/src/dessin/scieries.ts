@@ -270,7 +270,7 @@ function production(scierie: MaScierie): HTMLElement[] {
   const dernier = dernierMoisDeSciage(scierie);
   if (dernier === null) return [element('p', {}, 'Votre scierie n’a encore rien scié pour vous. Le premier bois arrive après l’achat d’une coupe, le chantier et le transport.')];
   return [
-    table(['Mois', 'Bois scié', 'Sciages', 'Coût par m³', 'Vente par m³', 'Marge par m³'], scierie.mois.map(moisDeProduction), 1),
+    table(['Mois', 'Bois scié', 'Sciages', 'Dont certifiés', 'Coût par m³', 'Vente par m³', 'Marge par m³'], scierie.mois.map(moisDeProduction), 1),
     element('h2', {}, `${moisDeProduction(dernier)[0]} : le détail par m³ de sciages`),
     lignes(detailDuCout(dernier)),
     aide('Un mois où la scierie tourne peu coûte plus cher au mètre cube : l’entretien se paie de toute façon. Les échéances de votre prêt n’entrent pas dans ce calcul.'),
@@ -285,6 +285,7 @@ function achats(scierie: MaScierie, consignes: () => void): HTMLElement[] {
     element('p', {}, phraseDuBoisDuDehors(scierie)),
     aide(CE_QUE_LA_SCIERIE_GARDE),
     element('p', {}, phraseDuBoisAPayer(scierie)),
+    aide('Le bois certifié que vous achetez garde son label si votre entreprise est certifiée : écran Marché, onglet Certification.'),
     bouton('Régler les achats dans mes consignes', consignes),
   ];
 }

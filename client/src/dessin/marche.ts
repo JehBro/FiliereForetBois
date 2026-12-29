@@ -1,5 +1,6 @@
 // Dessin de V7 (D-0273 point 6) : prix, coupes à vendre, séances, forêts à vendre.
 
+import type { CommandeDeCertificat } from '../../../noyau/src/partie-assemblee/chaine-de-controle';
 import type { CommandeDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
 import type { CommandeDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
 import type { CommandeDeVente, LieuDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
@@ -10,8 +11,8 @@ import { lireMontant, nomDeLEssence } from '../vues/fiche-de-parcelle';
 import { repereDeLaCourbe } from '../vues/finances';
 import type { MarcheDesForets } from '../vues/forets-a-vendre';
 import {
-  AUCUN_BOIS_COUPE, boisDeLaCoupe, COMMENT_SE_VEND_MON_BOIS, ligneDeMonBois, nomDeMonBois, type MonBois, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
-  lignesDesSeances, nomDeLaCoupe, phraseDesSeances, phraseDuResultat, prixDeLIndustrie, reponseDuVendeur, type Coupe, type CoursDUnProduit, type FiltreDeCoupes, type Marche, type TriDeCoupes,
+  A_QUOI_SERT_LE_CERTIFICAT, AUCUN_BOIS_COUPE, boisDeLaCoupe, COMMENT_SE_VEND_MON_BOIS, ligneDeMonBois, nomDeMonBois, type MonBois, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
+  lignesDesSeances, lignesDuCertificat, nomDeLaCoupe, phraseDesSeances, phraseDuResultat, prixDeLIndustrie, reponseDuVendeur, type Coupe, type CoursDUnProduit, type FiltreDeCoupes, type Marche, type TriDeCoupes,
 } from '../vues/marche';
 import { montantExact } from '../vues/montants';
 import { MESSAGES_DE_REFUS } from '../vues/premier-lancement';
@@ -28,7 +29,7 @@ import { onglets } from './onglets';
 export interface AccesAuMarche {
   lire(): Promise<Marche>;
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
-  offrir(demande: CommandeDeCoupe | CommandeDeVente | CommandeDeContrat): Promise<string | null>;
+  offrir(demande: CommandeDeCoupe | CommandeDeVente | CommandeDeContrat | CommandeDeCertificat): Promise<string | null>;
 }
 
 const LIGNES_AFFICHEES_MAX = 100;
@@ -44,6 +45,7 @@ export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promis
       { nom: 'Coupes à vendre', contenu: () => [coupes(marche, acces.offrir, voir)] },
       ...(marche.monBois === null ? [] : [{ nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois!, acces.offrir) }]),
       { nom: 'Contrats', contenu: () => mesContrats(marche, acces.offrir) },
+      { nom: 'Certification', contenu: () => [certification(marche, acces.offrir)] },
       { nom: 'Séances', contenu: () => seances(marche, voir) },
       { nom: 'Forêts à vendre', contenu: () => listeDesForetsAVendre(forets.forets, bassin, voir) },
       { nom: 'Forêts à gérer', contenu: () => listeDesForetsAGerer(forets.aGerer, voir) },
@@ -210,4 +212,19 @@ function seances(marche: Marche, voir: (unite: number) => void): HTMLElement[] {
     ...(derniere === null ? [] : [element('section', {}, element('h2', {}, `Résultats du ${dateEnClair(derniere.jour)}`), element('p', {}, phraseDuResultat(derniere)),
       table(['Coupe', 'Essence principale', 'Mon offre', 'Volume', 'Offres', 'Prix', 'Par m³'], derniere.lots.map((l) => [bouton(nomDeLaParcelle(l.unite), 'ventes-voir', () => voir(l.unite)), ...ligneDuResultat(l)]), 3))]),
   ];
+}
+
+// ---------------------------------------------------------------- la certification de l'entreprise
+
+function certification({ certificat }: Marche, commander: AccesAuMarche['offrir']): HTMLElement {
+  const titre = 'Certifier votre entreprise';
+  const contenu = [aide(A_QUOI_SERT_LE_CERTIFICAT), lignes(lignesDuCertificat(certificat))];
+  if (certificat.enAttente || certificat.arrete) return element('section', {}, element('h2', {}, titre), ...contenu, ...(certificat.enAttente ? [aide(EN_ATTENTE)] : []));
+  const [type, intitule] = certificat.jusquAu === null ? ['certifier_l_entreprise', 'Certifier pour un an'] as const : ['arreter_le_certificat', 'Ne pas renouveler'] as const;
+  const cadre = bloc<CommandeDeCertificat>(titre, contenu, intitule, async (commande) => {
+    const refus = await commander(commande);
+    if (refus === null) cadre.replaceChildren(aide(EN_ATTENTE));
+    return refus;
+  }, () => ({ type }));
+  return cadre;
 }

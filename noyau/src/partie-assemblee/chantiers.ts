@@ -38,6 +38,8 @@ export interface BoisDuChantier {
   pour?: number;
   // Diamètre moyen des arbres coupés, pesé par leur volume.
   diametreCm?: number;
+  // Son bois porte la mention « certifié » (U-0137).
+  certifie?: true;
   // La vente qui l'a ouvert : une coupe jamais commencée finit par revenir à son vendeur (D-0293 P7).
   vente: { jour: number; vendeur: string; prix: Centimes };
   // Le délai a été prolongé, pénalité payée.
@@ -51,7 +53,7 @@ export type OrdreDExploitation =
   | { type: 'remettre_en_vente'; id: number }
   | { type: 'reprendre'; id: number }
   | { type: 'proposer_a_l_industrie'; bois: BoisEnAttente[] }
-  | { type: 'ceder'; id: number; acheteur: string; pour?: number; prix: Centimes; prixDuBoisM3?: Centimes };
+  | { type: 'ceder'; id: number; acheteur: string; pour?: number; prix: Centimes; prixDuBoisM3?: Centimes; certifie: boolean };
 
 // Du bois d'industrie déjà sorti, que personne ne prend encore.
 export interface BoisEnAttente {
@@ -320,7 +322,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
         const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
         if (qualite !== 'rebut') {
-          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.diametreCm === undefined ? {} : { diametreCm: bois.diametreCm }), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
+          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.diametreCm === undefined ? {} : { diametreCm: bois.diametreCm }), ...(bois.certifie ? { certifie: true } : {}), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
           continue;
         }
         const sien = industriels.indexOf(bois.acheteur);
@@ -348,10 +350,10 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };
       const { enVente: _, ...repris } = bois;
       if (ordre.type === 'reprendre') return repris;
-      const { prixDuBoisM3: __, pour: ___, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
+      const { prixDuBoisM3: __, pour: ___, certifie: ____, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
       // Un industriel ne scie pas.
       if (ordre.prixDuBoisM3 === undefined) return { ...cede, composants: cede.composants.map((c) => ({ ...c, usage: 'industrie' })) };
-      return { ...cede, prixDuBoisM3: ordre.prixDuBoisM3, ...(ordre.pour === undefined ? {} : { pour: ordre.pour }) };
+      return { ...cede, prixDuBoisM3: ordre.prixDuBoisM3, ...(ordre.certifie ? { certifie: true } : {}), ...(ordre.pour === undefined ? {} : { pour: ordre.pour }) };
     };
     return { ...etat, bois: etat.bois.map(changer) };
   }

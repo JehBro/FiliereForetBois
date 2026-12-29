@@ -43,6 +43,9 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   certification_suspendue: () => 'un audit a trouvé une coupe trop grande : la certification est suspendue.',
   certification_terminee: () => 'la forêt n’est plus certifiée, comme vous l’avez demandé.',
   certification_impayee: (m) => `la forêt n’est plus certifiée : il fallait ${m} en caisse.`,
+  entreprise_certifiee: () => 'votre entreprise est certifiée : le bois certifié que vous achetez garde son label.',
+  certificat_termine: () => 'votre entreprise n’est plus certifiée, comme vous l’avez demandé.',
+  certificat_impaye: () => 'votre entreprise n’est plus certifiée : il manquait l’argent pour l’année suivante.',
   gestion_prise: () => 'vous gérez maintenant cette forêt pour son propriétaire.',
   gestion_preavis: () => 'préavis donné : vous ne gérerez bientôt plus cette forêt.',
   gestion_terminee: () => 'fin de votre contrat de gestion.',
@@ -170,6 +173,9 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   certification_suspendue: 'etat_et_aleas',
   certification_terminee: 'foret',
   certification_impayee: 'argent',
+  entreprise_certifiee: 'argent',
+  certificat_termine: 'argent',
+  certificat_impaye: 'argent',
   foret_vendue_a_un_autre: 'marche',
   annonce_retiree: 'marche',
   signature_impossible: 'argent',
@@ -251,7 +257,7 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 const URGENTS: ReadonlySet<NomDEvenement> = new Set(['tempete', 'scolytes', 'coupe_en_retard', 'echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi', 'depot_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee', 'certificat_impaye']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 

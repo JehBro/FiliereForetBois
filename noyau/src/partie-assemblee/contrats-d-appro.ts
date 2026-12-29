@@ -153,7 +153,7 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
 
   // Ce que ce bois laisse à la scierie par m³, au-dessus de son prix ; négatif, elle n'en veut pas.
   function interetM3(scierie: Scierie, essence: string, distanceM: number, lire: LireModule): number {
-    const valeur = Math.round(moyenM3(essence, (q) => valeurAuParcM3(essence, q, scierie, lire)) - transportM3(essence, distanceM));
+    const valeur = Math.round(moyenM3(essence, (q) => valeurAuParcM3(essence, q, scierie, false, lire)) - transportM3(essence, distanceM));
     const prix = indiceAuBordDeLaRoute(essence, lire);
     return limiteScierie(valeur, Math.max(0, valeur) * margeCible, 0, 0) - moyenM3(essence, (q) => prix[q]);
   }

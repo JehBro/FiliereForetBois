@@ -41,6 +41,7 @@ import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
 import { creerNegociants } from './negociants';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
+import { creerChaineDeControle, creerReglesDuCertificat, type CommandeDeCertificat } from './chaine-de-controle';
 import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
 import { creerVueDesEquipes } from './vue-des-equipes';
 import { creerVueDesFinances } from './vue-des-finances';
@@ -98,6 +99,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerPlans(monde, parametres),
     creerAleasDeLaPartie(monde, parametres),
     creerParcDesScieries(monde, parametres, refusDeScierie),
+    creerChaineDeControle(monde, parametres, (lire) => disponibleDuJoueur(lire, monde())),
     creerScierieDuJoueur(monde, parametres, refusDeScierie),
     creerEquipesDuJoueur(monde, parametres, refusDEquipe),
     creerFlotteDuJoueur(monde, parametres, refusDeCamion),
@@ -140,6 +142,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     finances: (etat: EtatPartie) => finances.vueDesFinances(etat, parcelles.situationDuJoueur(etat).disponibleCentimes),
     refusDuPret: (etat: EtatPartie, commande: CommandeDePret) => prets.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeScierie: (etat: EtatPartie, commande: CommandeDeScierie | RemplacementDeLigne) => refusDeScierie(commande, etat.jourCourant, lecteur(etat)),
+    refusDeCertificat: (etat: EtatPartie, commande: CommandeDeCertificat) => creerReglesDuCertificat(parametres).refus(commande, disponibleDuJoueur(lecteur(etat), monde()), lecteur(etat)),
+    vueDuCertificat: (etat: EtatPartie) => creerReglesDuCertificat(parametres).vue(lecteur(etat)),
     refusDEquipe: (etat: EtatPartie, commande: CommandeDEquipe) => refusDEquipe(commande, etat.jourCourant, lecteur(etat)),
     refusDeCamion: (etat: EtatPartie, commande: CommandeDeCamion) => refusDeCamion(commande, etat.jourCourant, lecteur(etat)),
     refusDeDepot: (etat: EtatPartie, commande: CommandeDeDepot) => refusDeDepot(commande, etat.jourCourant, lecteur(etat)),

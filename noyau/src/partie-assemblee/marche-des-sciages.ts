@@ -5,6 +5,9 @@
 // quand le prix monte (D-0313 P4). Des sciages importés empêchent le prix de monter sans fin
 // (D-0317 P2 a), et l'extérieur du bassin en prend autant qu'on lui en offre, un peu moins cher
 // (D-0321 P3).
+//
+// Une part de chaque famille se demande certifiée (U-0138, D-0365 P4). Ces acheteurs-là n'en prennent pas
+// d'autre ; les autres prennent les deux. Le certifié a donc son prix, jamais plus bas que l'autre.
 
 import type { Centimes } from '../argent/argent';
 import { prixDeVenteDesSciagesALExterieur } from '../marche/exterieur';
@@ -12,7 +15,7 @@ import { creerPrixDesProduits, demandeDeSciagesApresPrix, prixAvecImportations, 
 import { indiceDeDepartDuSec, prixDuVertVenduAuSecheur } from '../marche/sechage';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { versM3 } from '../foret/grandeurs';
-import { lireNombre, lireTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { facteurSaisonnierDeLaDemande, type SaisonnaliteDeLaDemande } from '../scierie/carnet';
 import { positionDansLAnnee } from '../temps/calendrier';
 import { composer, coupePossible } from './coupes';
@@ -24,8 +27,11 @@ export type ParFamille = Partial<Record<FamilleDeSciage, number>>;
 export interface EtatDesSciages {
   // Prix d'aujourd'hui rapporté au prix de référence de la famille.
   indices: ParFamille;
-  // Sciages sortis des scieries depuis le début du mois, en m³.
+  // La même chose pour les sciages certifiés.
+  indicesCertifies: ParFamille;
+  // Sciages sortis des scieries depuis le début du mois, en m³, et la part certifiée de ce volume.
   produitCeMois: ParFamille;
+  certifieCeMois: ParFamille;
   // Ce que le marché prend chaque mois, hors cycle ; null tant que la première année, celle
   // des bots seuls, n'est pas finie : c'est elle qui dit la production de départ.
   demandeDuMois: ParFamille | null;
@@ -35,7 +41,7 @@ export interface EtatDesSciages {
   exportes: ParFamille;
 }
 
-export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, produitCeMois: {}, demandeDuMois: null, importes: {}, exportes: {} };
+export const AUCUN_SCIAGE: EtatDesSciages = { indices: {}, indicesCertifies: {}, produitCeMois: {}, certifieCeMois: {}, demandeDuMois: null, importes: {}, exportes: {} };
 
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -66,6 +72,8 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   const ecartPrixImport = lireNombre(p, 'ecart_prix_import');
   const ecartExport = lireNombre(p, 'ecart_prix_export_sciages');
 
+  const partsCertifiees = lireTable(p, 'part_demande_certifiee');
+
   const saisons = lireTable(p, 'saisonnalite_demande_sciages') as unknown as SaisonnaliteDeLaDemande;
 
   // Le cycle part de sa moyenne et monte d'abord. En ligne droite d'un extrême à l'autre.
@@ -79,14 +87,14 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
   function mesurerLaDemande(sciages: EtatDesSciages, jour: number): EtatDesSciages {
     if (jour < JOURS_PAR_AN) return sciages;
     const demandeDuMois = Object.fromEntries(Object.entries(sciages.produitCeMois).map(([famille, volume]) => [famille, volume / MOIS_PAR_AN]));
-    return { ...sciages, indices: {}, produitCeMois: {}, demandeDuMois };
+    return { ...sciages, indices: {}, indicesCertifies: {}, produitCeMois: {}, certifieCeMois: {}, demandeDuMois };
   }
 
   return {
     // Une scierie vend là où le sciage se paie le mieux ; à prix égal, dans le bassin.
-    debouche(scie: BoisScie, qualite: QualiteSciable, { indices }: EtatDesSciages): DeboucheDuSciage {
+    debouche(scie: BoisScie, qualite: QualiteSciable, certifie: boolean, { indices, indicesCertifies }: EtatDesSciages): DeboucheDuSciage {
       const reference = prixDeReferenceDuProduit(scie, qualite);
-      const dansLeBassin = reference * (indices[scie.familles[qualite]] ?? 1);
+      const dansLeBassin = reference * ((certifie ? indicesCertifies : indices)[scie.familles[qualite]] ?? 1);
       const dehors = prixDeVenteDesSciagesALExterieur(reference, ecartExport);
       const horsDuBassin = dehors > dansLeBassin;
       const prixDeVenteM3 = horsDuBassin ? dehors : dansLeBassin;
@@ -95,21 +103,32 @@ export function creerMarcheDesSciages(monde: () => Monde, p: Parametres) {
     },
 
     cloreLeMois(sciages: EtatDesSciages, jour: number): EtatDesSciages {
-      const { indices, produitCeMois, demandeDuMois } = sciages;
+      const { indices, indicesCertifies, produitCeMois, certifieCeMois, demandeDuMois } = sciages;
       if (demandeDuMois === null) return mesurerLaDemande(sciages, jour);
       let { importes } = sciages;
       // D-0338 : la saison du mois qui se ferme.
       const saison = facteurSaisonnierDeLaDemande(positionDansLAnnee(jour - 1).mois, saisons);
-      const suivants = Object.entries(demandeDuMois).map(([nom, base]) => {
+      const suivants: Pick<EtatDesSciages, 'indices' | 'indicesCertifies'> = { indices: {}, indicesCertifies: {} };
+      for (const [nom, base] of Object.entries(demandeDuMois)) {
         const famille = nom as FamilleDeSciage;
-        const indice = indices[famille] ?? 1;
-        const demande = demandeDeSciagesApresPrix(base * cycle(jour) * saison, indice, 1, elasticite);
-        const nonServie = demande - (produitCeMois[famille] ?? 0);
-        const sansImportations = indice * (1 + variationDeLIndiceDesSciages(nonServie / demande));
-        importes = ajouterALaFamille(importes, famille, sciagesImportes(sansImportations, 1, ecartPrixImport, Math.max(0, nonServie)));
-        return [famille, prixAvecImportations(sansImportations, 1, ecartPrixImport)];
-      });
-      return { ...sciages, indices: Object.fromEntries(suivants), produitCeMois: {}, importes };
+        const [indice, indiceCertifie] = [indices[famille] ?? 1, indicesCertifies[famille] ?? 1];
+        const partCertifiee = valeurDeLaTable(partsCertifiees, famille, 'part_demande_certifiee');
+        const demande = (part: number, prix: number) => demandeDeSciagesApresPrix(base * part * cycle(jour) * saison, prix, 1, elasticite);
+        const nouvelIndice = (prix: number, demandeM3: number, offreM3: number) => {
+          if (demandeM3 === 0) return prix;
+          const nonServie = demandeM3 - offreM3;
+          const sansImportations = prix * (1 + variationDeLIndiceDesSciages(nonServie / demandeM3));
+          importes = ajouterALaFamille(importes, famille, sciagesImportes(sansImportations, 1, ecartPrixImport, Math.max(0, nonServie)));
+          return prixAvecImportations(sansImportations, 1, ecartPrixImport);
+        };
+        const [ordinaire, certifiee] = [demande(1 - partCertifiee, indice), demande(partCertifiee, indiceCertifie)];
+        const [produitM3, certifieM3] = [produitCeMois[famille] ?? 0, certifieCeMois[famille] ?? 0];
+        // Tant que le certifié suffit à ceux qui l'exigent, le reste se vend avec les autres sciages : un seul marché.
+        const suivant = certifieM3 >= certifiee ? nouvelIndice(indice, ordinaire + certifiee, produitM3) : nouvelIndice(indice, ordinaire, produitM3 - certifieM3);
+        suivants.indices[famille] = suivant;
+        suivants.indicesCertifies[famille] = Math.max(suivant, nouvelIndice(indiceCertifie, certifiee, certifieM3));
+      }
+      return { ...sciages, ...suivants, produitCeMois: {}, certifieCeMois: {}, importes };
     },
   };
 }

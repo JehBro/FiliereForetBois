@@ -192,10 +192,10 @@ export type Commande = MaScierie['carnet']['acceptees'][number];
 
 const CENT = 100;
 
-const nomDuProduit = (essence: string, famille: Commande['famille']) => `${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}`;
+const nomDuProduit = ({ essence, famille, certifie }: Pick<Commande, 'essence' | 'famille' | 'certifie'>) => `${nomDeLEssence(essence)}, ${NOMS_DES_FAMILLES[famille].toLowerCase()}${certifie ? ', certifié' : ''}`;
 
-export const ligneDeLaCommande = ({ essence, famille, volumeM3, prixM3Centimes, echeanceLe }: Commande): string[] =>
-  [nomDuProduit(essence, famille), volume(volumeM3), montantExact(prixM3Centimes), dateEnClair(echeanceLe)];
+export const ligneDeLaCommande = (commande: Commande): string[] =>
+  [nomDuProduit(commande), volume(commande.volumeM3), montantExact(commande.prixM3Centimes), dateEnClair(commande.echeanceLe)];
 
 // D-0271 : le joueur voit venir un retard.
 export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande): string =>
@@ -217,7 +217,7 @@ export const phraseDesSechoirs = ({ carnet: { sechoirs: { cellules, capaciteM3, 
   ? 'Pas de séchoir : les sciages que les clients veulent secs partent verts, moins cher, chez un sécheur.'
   : `Séchoir (${nombreDeCellules(cellules)}) : ${volume(occupeM3)} de sciages y sèchent, pour ${volume(capaciteM3)} de place. Ce qui n’y tient pas part vert, moins cher, chez un sécheur.`);
 
-export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map(({ essence, famille, volumeM3 }) => [nomDuProduit(essence, famille), volume(volumeM3)]);
+export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map((tas) => [nomDuProduit(tas), volume(tas.volumeM3)]);
 
 export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, memoireDesRetardsMois } }: MaScierie): string {
   const regle = `Une commande qui n’est pas prête à temps coûte ${penaliteEnPart * CENT} % de la valeur de ce qui manque, et les clients vous en proposent moins pendant ${memoireDesRetardsMois} mois.`;
@@ -226,8 +226,8 @@ export function phraseDesRetards({ carnet: { retardsRecents: n, penaliteEnPart, 
 
 export type BilanDuMois = MaScierie['mois'][number];
 
-export function moisDeProduction({ mois, scieM3, sciagesM3, coutM3Centimes: cout, prixDeVenteM3Centimes: prix }: BilanDuMois): string[] {
-  const debut = [`${nomDuMois(mois)}, année ${mois.annee}`, volume(scieM3), volume(sciagesM3)];
+export function moisDeProduction({ mois, scieM3, sciagesM3, certifiesM3, coutM3Centimes: cout, prixDeVenteM3Centimes: prix }: BilanDuMois): string[] {
+  const debut = [`${nomDuMois(mois)}, année ${mois.annee}`, volume(scieM3), volume(sciagesM3), volume(certifiesM3)];
   if (cout === null || prix === null) return [...debut, '', '', ''];
   return [...debut, montantExact(cout.total), montantExact(prix), ecart(prix - cout.total)];
 }

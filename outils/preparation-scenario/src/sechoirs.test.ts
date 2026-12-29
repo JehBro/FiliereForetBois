@@ -45,7 +45,7 @@ describe('le prix du sec', () => {
     for (const { scie } of Object.values(partie.monde().essences)) {
       if (scie === undefined) continue;
       for (const q of QUALITES) {
-        const { prixM3, prixDeVenteM3 } = marche.debouche(scie, q, AUCUN_SCIAGE);
+        const { prixM3, prixDeVenteM3 } = marche.debouche(scie, q, false, AUCUN_SCIAGE);
         expect(prixDeReferenceDuProduit(scie, q) - scie.prixSciagesM3[q]).toBe(scie.seVendSec[q] ? coutCompletM3(scie.sechage) : 0);
         expect(prixM3).toBe(scie.prixSciagesM3[q]);
         expect(prixDeVenteM3).toBe(prixDeReferenceDuProduit(scie, q));
@@ -56,7 +56,7 @@ describe('le prix du sec', () => {
 
 describe('le séchoir', () => {
   it('prend ce que ses cellules contiennent encore, et laisse le reste dehors', () => {
-    const tas = { essence: 'epicea', qualite: 'Q1' as const, volumeM3: 70 };
+    const tas = { essence: 'epicea', qualite: 'Q1' as const, certifie: false, volumeM3: 70 };
     const premier = mettreAuSechoir(CARNET_VIDE, tas, 10, 100);
     expect(premier.entreM3).toBe(70);
     const second = mettreAuSechoir(premier.carnet, tas, 11, 100);

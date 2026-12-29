@@ -78,7 +78,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   const vendeurs = creerVendeursDeCoupes(monde, p);
   const { estimationM3 } = vendeurs;
   const auParc = creerValeurDuBoisAuParc(monde, p);
-  const valeurAuParcM3 = (essence: string, qualite: QualiteSciable, scierie: Scierie, { lire }: ContexteDePas) => auParc.valeurAuParcM3(essence, qualite, scierie, lire);
+  const valeurAuParcM3 = (essence: string, qualite: QualiteSciable, scierie: Scierie, certifie: boolean, { lire }: ContexteDePas) => auParc.valeurAuParcM3(essence, qualite, scierie, certifie, lire);
   const exterieur = creerExterieurDuBassin(monde, p);
   const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
   const boisFaconne = creerBoisFaconne(monde, p);
@@ -91,12 +91,13 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   // Valeur d'un m³ du lot une fois scié, frais déduits.
   function valeurDuLotM3(lot: LotSurPied, scierie: Scierie, contexte: ContexteDePas): number {
     const trajet = coutDuTrajet(monde(), scierie.distancesM[lot.unite]);
+    const certifie = boisCertifie.sciagesCertifies(scierie, lot, contexte);
     const valeur = lot.composants.reduce((total, c) => {
       const essence = monde().essences[c.essence];
       if (c.usage === 'industrie' || essence.scie === undefined) return total + versM3(c.volume) * essence.prixIndustrieM3;
       const { chargeCamionM3 } = essence;
       const qualites = c.qualites ?? essence.qualites;
-      const netM3 = (q: QualiteSciable) => valeurAuParcM3(c.essence, q, scierie, contexte) - trajet / chargeCamionM3;
+      const netM3 = (q: QualiteSciable) => valeurAuParcM3(c.essence, q, scierie, certifie, contexte) - trajet / chargeCamionM3;
       // Le rebut ne se scie pas : il se revend au bord de la route.
       const moyenM3 = qualites.Q1 * netM3('Q1') + qualites.Q2 * netM3('Q2') + qualites.Q3 * netM3('Q3') + qualites.rebut * essence.prixIndustrieM3;
       return total + versM3(c.volume) * moyenM3;
@@ -371,8 +372,9 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     const placeM3 = versM3(scierie.capaciteParc - lotsDuParc(lire<EtatDesStocks>('stocks'), scierie).reduce((s, l) => s + l.volume, 0));
     const volumeM3 = Math.min(manqueM3, placeM3, exterieur.resteAchetableM3(besoins.consommationJourM3, dejaAcheteM3));
     const arret = coutDUnArretM3(scierie, contexte);
+    const certifie = boisCertifie.sciagesCertifies(scierie, null, contexte);
     const achat = exterieur.lotDuDehors(scierie, volumeM3, (essence, qualite) => {
-      const valeur = Math.round(valeurAuParcM3(essence, qualite, scierie, contexte));
+      const valeur = Math.round(valeurAuParcM3(essence, qualite, scierie, certifie, contexte));
       return limiteScierie(valeur, Math.max(0, valeur) * nombre('marge_cible'), arret, presse);
     });
     if (achat === null) return 0;
@@ -425,9 +427,9 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     });
     return (lot, prix) => {
       const m3 = versM3(lot.volume);
-      const rapporte = (scierie: Scierie) => (valeurAuParcM3(lot.essence, lot.qualite as QualiteSciable, scierie, contexte) - auBordDeLaRoute.transportM3(lot, scierie, contexte.lire)) * m3;
+      const rapporte = (scierie: Scierie) => (valeurAuParcM3(lot.essence, lot.qualite as QualiteSciable, scierie, boisCertifie.sciagesCertifies(scierie, lot, contexte), contexte) - auBordDeLaRoute.transportM3(lot, scierie, contexte.lire)) * m3;
       const preneuse = candidates
-        .filter(({ scierie, acheteur, resteM3, caisse }) => acheteur !== lot.proprietaire && scieCetteEssence(scierie, lot.essence, monde()) && resteM3 >= m3 && caisse >= prix && rapporte(scierie) >= prix && boisCertifie.accepte(scierie, { unite: lot.unite, vendeur: lot.proprietaire }, contexte))
+        .filter(({ scierie, acheteur, resteM3, caisse }) => acheteur !== lot.proprietaire && scieCetteEssence(scierie, lot.essence, monde()) && resteM3 >= m3 && caisse >= prix && rapporte(scierie) >= prix && boisCertifie.accepte(scierie, lot, contexte))
         .sort((a, b) => auBordDeLaRoute.distanceM(lot, a.scierie, contexte.lire) - auBordDeLaRoute.distanceM(lot, b.scierie, contexte.lire))[0];
       if (preneuse === undefined) return null;
       // Les scieries du joueur paient de la même caisse.

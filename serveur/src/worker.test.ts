@@ -246,6 +246,10 @@ describe('premier lancement (V16), de bout en bout', () => {
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
     expect((await appeler('GET', '/api/marche', session)).corps).toMatchObject({ contrats: [], contratEnAttente: false, reglesDesContrats: { dureesAnnees: [1, 2, 3] } });
+    const { corps: { certificat } } = await appeler('GET', '/api/marche', session);
+    expect(certificat).toMatchObject({ jusquAu: null, arrete: false, chiffreDAffairesBoisCentimes: 0, enAttente: false });
+    expect(certificat.cotisationCentimes).toBeGreaterThan(0);
+    expect((await commander({ type: 'arreter_le_certificat' })).corps).toEqual({ erreur: 'entreprise_pas_certifiee' });
     const contrat = { type: 'signer_un_contrat', scierie: 0, vendeur: 'joueur', essence: 'inconnue', volumeAnnuelM3: 50, dureeAns: 1 };
     expect((await commander(contrat)).corps).toEqual({ erreur: 'contrat_impossible' });
     expect((await commander({ ...contrat, dureeAns: 9 })).corps).toEqual({ erreur: 'contrat_impossible' });

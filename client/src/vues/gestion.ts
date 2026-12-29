@@ -43,7 +43,7 @@ export const ligneDeLaForet = (f: ForetAGerer, nomDeLEssence: string): string[] 
 
 // ---------------------------------------------------------------- confier ses forêts (U-0111)
 
-export const PHRASE_DU_GESTIONNAIRE = 'Il choisit les coupes comme un propriétaire dont la forêt a la même taille, et les vend. Vous gardez le reste : travaux après coupe, traitement, assurance. Vous pouvez encore vendre une coupe vous-même.';
+export const PHRASE_DU_GESTIONNAIRE = 'Il choisit les coupes comme un propriétaire dont la forêt a la même taille, et les vend. Vous gardez le reste : travaux après coupe, traitement, assurance. Pour vendre une coupe vous-même, il faut d’abord reprendre vos forêts.';
 
 export const lignesDuGestionnaireAChercher = ({ nombreDeParcelles, surfaceHa, dureeAns, preavisMois }: VueDuGestionnaire): Ligne[] => [
   ['Forêts confiées', `toutes les vôtres : ${nombreHa(surfaceHa)}, ${parcelles(nombreDeParcelles)}`],

@@ -10,7 +10,7 @@ import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
-import { carnetDe, enStockM3, tasDeSciages, type CommandeDeSciages, type EtatDuCarnet, type ReglagesDuCarnet } from './carnet-de-commandes';
+import { carnetDe, cleDuProduit, enStockM3, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
@@ -61,6 +61,7 @@ export interface CommandeDuJoueur<Date = number> {
   id: number;
   famille: FamilleDeSciage;
   essence: string;
+  certifie: boolean;
   volumeM3: number;
   pretM3: number;
   prixM3Centimes: Centimes;
@@ -127,7 +128,7 @@ export interface MaScierie<Date = number> {
     // D-0344 : ce que le stock de sciages contient, commandes prêtes comprises, et ce qu'il peut contenir.
     enStockM3: number;
     capaciteM3: number;
-    stock: { famille: FamilleDeSciage; essence: string; volumeM3: number }[];
+    stock: (Produit & { volumeM3: number })[];
     // D-0352 : une famille qui se vend sèche passe au séchoir ; ce qui n'y tient pas part vert, moins cher.
     sechoirs: { cellules: number; capaciteM3: number; occupeM3: number };
     decoteComptant: number;
@@ -140,6 +141,8 @@ export interface BilanDuMois<Date = number> {
   mois: Date;
   scieM3: number;
   sciagesM3: number;
+  // La part de ces sciages qui porte la mention « certifié » (U-0137).
+  certifiesM3: number;
   coutM3Centimes: { bois: Centimes; transformation: Centimes; salaires: Centimes; entretien: Centimes; connexes: Centimes; total: Centimes } | null;
   prixDeVenteM3Centimes: Centimes | null;
 }
@@ -190,13 +193,13 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   }
 
   function bilanDuMois(m: MoisDeSciage, scierie: Scierie, lire: LireModule): BilanDuMois {
-    const { mois, scieM3, sciagesM3 } = m;
-    if (sciagesM3 === 0) return { mois, scieM3, sciagesM3, coutM3Centimes: null, prixDeVenteM3Centimes: null };
+    const { mois, scieM3, sciagesM3, certifiesM3 } = m;
+    if (sciagesM3 === 0) return { mois, scieM3, sciagesM3, certifiesM3, coutM3Centimes: null, prixDeVenteM3Centimes: null };
     const parM3 = (montant: Centimes) => Math.round(montant / sciagesM3);
     const [bois, transformation, connexes] = [parM3(m.boisCentimes), parM3(m.transformationCentimes), parM3(m.connexesCentimes)];
     const salaires = parM3(scierie.salairesMensuels);
     const entretien = parM3(valeurs.entretienDuMois(scierie, mois, lire));
-    return { mois, scieM3, sciagesM3, coutM3Centimes: { bois, transformation, salaires, entretien, connexes, total: bois + transformation + salaires + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
+    return { mois, scieM3, sciagesM3, certifiesM3, coutM3Centimes: { bois, transformation, salaires, entretien, connexes, total: bois + transformation + salaires + entretien - connexes }, prixDeVenteM3Centimes: parM3(m.ventesCentimes) };
   }
 
   function ligneNeuve(scierie: Scierie, capaciteActuelleM3: number, jour: number, lire: LireModule): MaScierie['ligneNeuve'] {
@@ -296,14 +299,14 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     // Ce que les commandes déjà vues prendront de chaque produit, dans l'ordre des échéances.
     const promis = new Map<string, number>();
     const voir = (c: CommandeDeSciages): CommandeDuJoueur => {
-      const cle = `${c.famille}:${c.essence}`;
+      const cle = cleDuProduit(c);
       const avantM3 = (promis.get(cle) ?? 0) + c.volumeM3 - c.pretM3;
       promis.set(cle, avantM3);
       const parJour = sciesParSemaine(semainePassee, c) / JOURS_PAR_SEMAINE;
       const { sechage } = monde().essences[c.essence].scie!;
       const joursDeSciage = Math.max(0, c.echeance - jour - (seVendSeche(c) ? sechage.cycleJours : 0));
-      const secheATempsM3 = carnet.enSechage.filter((l) => l.essence === c.essence && l.sortLe <= c.echeance && familleDe(l) === c.famille).reduce((s, l) => s + l.volumeM3, 0);
-      return { id: c.id, famille: c.famille, essence: c.essence, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > secheATempsM3 + parJour * joursDeSciage };
+      const secheATempsM3 = carnet.enSechage.filter((l) => l.essence === c.essence && l.certifie === c.certifie && l.sortLe <= c.echeance && familleDe(l) === c.famille).reduce((s, l) => s + l.volumeM3, 0);
+      return { id: c.id, famille: c.famille, essence: c.essence, certifie: c.certifie, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > secheATempsM3 + parJour * joursDeSciage };
     };
     return {
       acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois'),
@@ -316,10 +319,10 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
 
   function stockParProduit({ stock }: EtatDuCarnet): MaScierie['carnet']['stock'] {
     const produits = new Map<string, MaScierie['carnet']['stock'][number]>();
-    for (const { essence, qualite, volumeM3 } of tasDeSciages(stock)) {
-      const famille = familleDe({ essence, qualite });
-      const cle = `${famille}:${essence}`;
-      produits.set(cle, { famille, essence, volumeM3: (produits.get(cle)?.volumeM3 ?? 0) + volumeM3 });
+    for (const { essence, qualite, certifie, volumeM3 } of stock) {
+      const produit = { famille: familleDe({ essence, qualite }), essence, certifie };
+      const cle = cleDuProduit(produit);
+      produits.set(cle, { ...produit, volumeM3: (produits.get(cle)?.volumeM3 ?? 0) + volumeM3 });
     }
     return [...produits.values()].sort((a, b) => b.volumeM3 - a.volumeM3);
   }
@@ -327,8 +330,8 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   const sechoirs = creerReglesDeSechage(p);
   const seVendSeche = ({ famille }: CommandeDeSciages): boolean => sechoirs.seDemandeSeche(famille);
 
-  const sciesParSemaine = (production: EtatDuCarnet['semainePassee'], { famille, essence }: CommandeDeSciages): number =>
-    Object.entries(production[essence] ?? {}).filter(([q]) => monde().essences[essence].scie!.familles[q as QualiteSciable] === famille).reduce((s, [, m3]) => s + m3, 0);
+  const sciesParSemaine = (production: EtatDuCarnet['semainePassee'], commande: CommandeDeSciages): number =>
+    production.filter((t) => cleDuProduit({ ...t, famille: familleDe(t) }) === cleDuProduit(commande)).reduce((s, { volumeM3 }) => s + volumeM3, 0);
 
   return { scieriesDuBassin, mesScieries };
 }

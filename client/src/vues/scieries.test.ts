@@ -19,14 +19,14 @@ const SCIERIE: MaScierie = {
   parc: { capaciteM3: 600, joursDeSciage: 0, bois: [{ essence: 'pin_maritime', volumeM3: 12, plusVieuxJours: 40, declasseM3: 0 }], tris: [{ essence: 'pin_maritime', classe: '55', volumeM3: 8, partVers: null }, { essence: 'pin_maritime', classe: null, volumeM3: 4, partVers: 0 }] },
   autresScieries: [{ rang: 0, ligne: 'moyenne', seuilDiametreCm: 70, distanceKm: 24.4, voyageCentimes: 32_000 }],
   mois: [
-    { mois: date(6), scieM3: 0, sciagesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
-    { mois: date(5), scieM3: 400, sciagesM3: 200, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
+    { mois: date(6), scieM3: 0, sciagesM3: 0, certifiesM3: 0, coutM3Centimes: null, prixDeVenteM3Centimes: null },
+    { mois: date(5), scieM3: 400, sciagesM3: 200, certifiesM3: 0, coutM3Centimes: { bois: 14_000, transformation: 5_000, salaires: 1_000, entretien: 800, connexes: 1_800, total: 19_000 }, prixDeVenteM3Centimes: 24_000 },
   ],
   carnet: {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
     reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, sechoirs: { cellules: 1, capaciteM3: 250, occupeM3: 40 }, decoteComptant: 0.05,
-    stock: [{ famille: 'construction', essence: 'pin_maritime', volumeM3: 20 }],
-    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
+    stock: [{ famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 20 }],
+    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
   },
   achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
 };
@@ -44,8 +44,8 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
   });
 
   it('le coût de revient se compare au prix de vente ; un mois sans sciage n\'en a pas', () => {
-    expect(moisDeProduction(SCIERIE.mois[0]).slice(3)).toEqual(['', '', '']);
-    expect(moisDeProduction(SCIERIE.mois[1]).slice(3).map(espacesSimples)).toEqual(['190 €', '240 €', '+50 €']);
+    expect(moisDeProduction(SCIERIE.mois[0]).slice(4)).toEqual(['', '', '']);
+    expect(moisDeProduction(SCIERIE.mois[1]).slice(4).map(espacesSimples)).toEqual(['190 €', '240 €', '+50 €']);
     expect(detailDuCout(dernierMoisDeSciage(SCIERIE)!).map(([, v]) => espacesSimples(v))).toEqual(['140 €', '50 €', '10 €', '8 €', '−18 €', '190 €', '240 €']);
   });
 
