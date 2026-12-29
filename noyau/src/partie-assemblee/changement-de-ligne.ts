@@ -29,7 +29,8 @@ export function estALArret(lire: LireModule, scierie: Scierie, jour: number): bo
 }
 
 export function creerChangementDeLigne(p: Parametres) {
-  const catalogue = lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { puissance_kw: number }>;
+  // Lu à l'usage : cette valeur privée peut manquer quand la partie s'assemble.
+  const puissanceKw = (ligne: TailleDeLigne) => (lireValeur(p, 'catalogue_lignes') as Record<TailleDeLigne, { puissance_kw: number }>)[ligne].puissance_kw;
   const parts = lireTable(p, 'part_prix_scierie') as unknown as PartsDUneScierie;
   const prix = lireTable(p, 'prix_achat_neuf');
   const prixNeuf = (ligne: TailleDeLigne): Centimes => depuisEuros(valeurDeLaTable(prix, ligne, 'prix_achat_neuf'));
@@ -41,8 +42,8 @@ export function creerChangementDeLigne(p: Parametres) {
 
   // Seule une ligne plus puissante demande un dossier. Il porte sur la puissance de toute la scierie.
   function delaiMois(scierie: Scierie, ligne: TailleDeLigne, tirage: number): number {
-    if (catalogue[ligne].puissance_kw <= catalogue[scierie.ligne].puissance_kw) return 0;
-    const regime = regimeICPE(catalogue[ligne].puissance_kw + scierie.cellulesDeSechoir * puissanceDUnSechoirKw, seuils);
+    if (puissanceKw(ligne) <= puissanceKw(scierie.ligne)) return 0;
+    const regime = regimeICPE(puissanceKw(ligne) + scierie.cellulesDeSechoir * puissanceDUnSechoirKw, seuils);
     return delaiICPEMois(regime, tirage, chanceCoderst, { declaration, enregistrement, enregistrementCoderst });
   }
 
