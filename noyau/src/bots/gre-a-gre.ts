@@ -29,6 +29,11 @@ export function peutRelancer(jourDeLEchec: number, jour: number, delaiRelanceJou
   return jour - jourDeLEchec >= delaiRelanceJours;
 }
 
+// Un vendeur bot tient la contre-proposition qu'il a faite, même si le marché monte entre-temps,
+// jusqu'au jour où l'on pourrait le relancer après un refus.
+export const tientSaContreProposition = (offre: number, faite: { jour: number; contreProposition: number | null } | undefined, jour: number, delaiRelanceJours: number): boolean =>
+  faite !== undefined && faite.contreProposition !== null && offre >= faite.contreProposition && !peutRelancer(faite.jour, jour, delaiRelanceJours);
+
 // D-0304 P8 : une scierie à court d'argent offre ce qu'elle peut payer au lieu de renoncer.
 export function offreDeLaScierie(limite: number, tresorerieDisponible: number): number {
   return Math.max(0, Math.min(limite, tresorerieDisponible));

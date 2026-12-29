@@ -6,8 +6,8 @@
 // tronçonnage.
 
 import type { Centimes } from '../argent/argent';
-import { peutRelancer } from '../bots/gre-a-gre';
-import { repondre } from '../bots/moule';
+import { peutRelancer, tientSaContreProposition } from '../bots/gre-a-gre';
+import { repondre, type Reponse } from '../bots/moule';
 import { creditDeTresorerieScierie } from '../economie/preteurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
@@ -134,9 +134,11 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     const { jourDeJeu: jour, graine } = contexte;
     const scierie = monde().scieries[commande.scierie];
     const { prix: offre } = commande;
-    const reponse = repondre('vendeur', valeurs.position(scierie, jour, caractere(scierie.id, graine, p), contexte.lire), offre);
-    if (reponse.action === 'accepte') return acheter(etat, commande, contexte);
     const derniere = etat.negociations.find((n) => n.scierie === scierie.id);
+    const reponse: Reponse = tientSaContreProposition(offre, derniere, contexte.jourDeJeu, lireNombre(p, 'delai_relance_jours'))
+      ? { action: 'accepte' }
+      : repondre('vendeur', valeurs.position(scierie, jour, caractere(scierie.id, graine, p), contexte.lire), offre);
+    if (reponse.action === 'accepte') return acheter(etat, commande, contexte);
     const echanges = (derniere?.echanges ?? 0) + 1;
     const rompt = reponse.action === 'refuse' || echanges > lireNombre(p, 'echanges_max');
     const suite: NegociationDeScierie = { scierie: scierie.id, jour, offre, echanges: rompt ? null : echanges, contreProposition: rompt ? null : (reponse as { prix: Centimes }).prix };

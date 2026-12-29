@@ -7,7 +7,8 @@
 
 import type { Centimes } from '../argent/argent';
 import { vendSurEvenementDeVie, type ArchetypeProprietaire } from '../bots/marche-des-forets';
-import { repondre } from '../bots/moule';
+import { tientSaContreProposition } from '../bots/gre-a-gre';
+import { repondre, type Reponse } from '../bots/moule';
 import { meilleureOffre } from '../economie/encheres';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { annonceRetiree, droitsDePriorite, titulaireTireAuSort, type TitulaireDePriorite } from '../marche/forets';
@@ -178,13 +179,16 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function negocier(etat: EtatDesForets, { unite, prix: offre, pret }: Extract<CommandeDeForet, { type: 'faire_une_offre' }>, contexte: ContexteDePas): EtatDesForets {
     const { jourDeJeu, graine } = contexte;
     const annonce = etat.annonces.find((a) => a.unite === unite)!;
-    const reponse = repondre('vendeur', valeurs.position(annonce, jourDeJeu, caractere(annonce.vendeur, graine, p)), offre);
+    const derniere = etat.negociations.find((n) => n.unite === unite);
+    const reponse: Reponse = tientSaContreProposition(offre, derniere, contexte.jourDeJeu, lireNombre(p, 'delai_relance_jours'))
+      ? { action: 'accepte' }
+      : repondre('vendeur', valeurs.position(annonce, jourDeJeu, caractere(annonce.vendeur, graine, p)), offre);
     const autres = etat.negociations.filter((n) => n.unite !== unite);
     if (reponse.action === 'accepte') {
       const suivant = { ...etat, negociations: autres, annonces: etat.annonces.filter((a) => a !== annonce), promesses: [...etat.promesses, promettre(annonce, monde().joueur, offre, pret, etat, contexte)] };
       return noter(suivant, { jour: jourDeJeu, unite, nom: 'offre_acceptee', montant: offre });
     }
-    const echanges = (etat.negociations.find((n) => n.unite === unite)?.echanges ?? 0) + 1;
+    const echanges = (derniere?.echanges ?? 0) + 1;
     if (reponse.action === 'refuse' || echanges > lireNombre(p, 'echanges_max')) {
       const suivant = { ...etat, negociations: [...autres, { unite, jour: jourDeJeu, offre, echanges: null, contreProposition: null }] };
       return noter(suivant, { jour: jourDeJeu, unite, nom: 'offre_refusee', montant: offre });
