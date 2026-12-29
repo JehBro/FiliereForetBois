@@ -24,6 +24,7 @@ import { estSaisie, MODULE_DE_LA_SCIERIE, scieriesDuJoueur } from './exploitants
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import { creerBoisCertifie } from './bois-certifie';
 import type { Monde } from './monde';
+import { MODULE_DU_SCENARIO } from './suivi-du-scenario';
 import { creerGestionPourAutrui, estConfiee, leJoueurVend } from './gestion-pour-autrui';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 import { creerRenouvellement } from './renouvellement';
@@ -163,6 +164,9 @@ export function prixDemande(estimation: Centimes, part: number, seancesSansAchet
 
 export const prixPlancher = (estimation: Centimes, p: Parametres): Centimes => limiteProprietaire(estimation, lireNombre(p, 'remise_max_proprietaire'), 1);
 
+export const indicesDeDepart = (p: Parametres): Record<string, Centimes> =>
+  Object.fromEntries(Object.entries(lireTable(p, 'prix_reference_sur_pied')).map(([produit, euros]) => [produit, depuisEuros(euros)]));
+
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 
 const debutDesOffresRecentes = (jour: number, p: Parametres): number => jour - lireNombre(p, 'memoire_offres_semaines') * JOURS_PAR_SEMAINE;
@@ -251,6 +255,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     payerEnEcheances(lot, acheteur, prix, contexte);
     if (lot.livreeA === undefined && vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     if (contexte.lire<EtatDesForets>('forets').gestion.contrats.length > 0) contexte.ordonner('forets', { type: 'coupe_geree_vendue', unite: lot.unite, volumeM3: versM3(lot.volumeAnnonce) });
+    if (monde().scenario !== undefined && lot.chablis && lot.vendeur === monde().joueur) contexte.ordonner(MODULE_DU_SCENARIO, { type: 'chablis_valorises', composants });
     if (lot.parLeGestionnaire) contexte.ordonner('forets', { type: 'coupe_du_gestionnaire_vendue', volumeM3: versM3(volumeTotal(lot.composants)) });
     return inscrireLaVente(etat, lot, achat, contexte);
   }
@@ -530,7 +535,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       lots: [],
       retires: [],
       offres: [],
-      indices: Object.fromEntries(Object.entries(lireTable(p, 'prix_reference_sur_pied')).map(([produit, euros]) => [produit, depuisEuros(euros)])),
+      indices: indicesDeDepart(p),
       cotations: [],
       ventes: [],
     }),

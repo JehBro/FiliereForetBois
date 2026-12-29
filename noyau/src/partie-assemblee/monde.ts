@@ -27,6 +27,7 @@ import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour,
 import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
 import { creerReglesDeSechage, type Sechage } from './sechage-des-scieries';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
+import type { DepartDuScenario } from './depart-du-scenario';
 import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
 
 export interface Scierie {
@@ -135,6 +136,8 @@ export interface Monde {
   tauxCvo: { scierie: number; etf: number };
   chargesMensuelles: Record<string, Centimes>;
   tresoreriesDeDepart: Record<string, Centimes>;
+  // Seulement dans un scénario (U-0088).
+  scenario?: DepartDuScenario;
   // Place de chaque acteur dans la liste des soldes de l'économie.
   rangsDesComptes: Map<string, number>;
 }

@@ -4,8 +4,9 @@
 // région. Textes courts, lisibles par un enfant (D-0074).
 
 import { objectifsDuRole, type RoleDEntree } from './objectifs';
+import { SCENARIOS, type NomDeScenario } from './scenario';
 
-export type Entree = 'metier' | 'tutoriel' | 'carte_libre';
+export type Entree = 'metier' | 'tutoriel' | 'carte_libre' | 'scenario';
 export type Etape = 'pseudonyme' | 'entree' | 'metier' | 'region';
 
 export interface Parcours {
@@ -36,13 +37,14 @@ export interface PropositionDeDepart {
   camion: AchatDeDepart;
   petiteScierie: AchatDeDepart;
   regions: RegionProposee[];
+  scenarios: NomDeScenario[];
 }
 
 // ---------------------------------------------------------------- étapes
 
-// D-0286 : la région se choisit en dernier ; le tutoriel se joue dans une région imposée.
+// D-0286 : la région se choisit en dernier ; le tutoriel et un scénario se jouent dans une région imposée.
 export function etapesDuParcours(entree: Entree): Etape[] {
-  if (entree === 'tutoriel') return ['pseudonyme', 'entree'];
+  if (entree === 'tutoriel' || entree === 'scenario') return ['pseudonyme', 'entree'];
   if (entree === 'metier') return ['pseudonyme', 'entree', 'metier', 'region'];
   return ['pseudonyme', 'entree', 'region'];
 }
@@ -84,16 +86,19 @@ export function reperes(etape: Etape): { libelle: string; etat: 'fait' | 'en_cou
 
 export interface CarteDEntree {
   entree: Entree;
+  // Seulement pour l'entrée « scenario ».
+  scenario?: NomDeScenario;
   titre: string;
   phrase: string;
   miseEnAvant: boolean;
 }
 
-export function cartesDEntree(): CarteDEntree[] {
+export function cartesDEntree({ scenarios }: Pick<PropositionDeDepart, 'scenarios'>): CarteDEntree[] {
   return [
     { entree: 'metier', titre: 'Choisir un métier', phrase: 'Le jeu vous propose quatre objectifs, dans l’ordre, pour débuter dans le métier qui vous attire.', miseEnAvant: true },
     { entree: 'tutoriel', titre: 'Apprendre pas à pas', phrase: 'Le jeu vous guide pour acheter une parcelle, commander une coupe et vendre un lot. Vous pouvez arrêter quand vous voulez.', miseEnAvant: false },
     { entree: 'carte_libre', titre: 'Carte libre', phrase: 'Toute la carte est ouverte, avec des objectifs facultatifs.', miseEnAvant: false },
+    ...scenarios.map((scenario) => ({ entree: 'scenario' as const, scenario, titre: SCENARIOS[scenario].titre, phrase: SCENARIOS[scenario].phrase, miseEnAvant: false })),
   ];
 }
 

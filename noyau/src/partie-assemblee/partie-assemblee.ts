@@ -38,6 +38,9 @@ import { creerImpots } from './impots-de-la-partie';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
 import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
+import { mondeDuScenario, parametresDuScenario } from './depart-du-scenario';
+import { creerSuiviDuScenario, MODULE_DU_SCENARIO, vueDuScenario, type EtatDuSuivi, type VueDuScenario } from './suivi-du-scenario';
+import type { FichierDeScenario } from '../scenarios/scenarios';
 import { creerNegociants } from './negociants';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
@@ -73,11 +76,12 @@ export interface BilanArgent {
   fluxExterieurs: Centimes;
 }
 
-export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Parametres, notions: () => Notion[] = () => []) {
+export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Parametres, notions: () => Notion[] = () => [], scenario: FichierDeScenario | null = null) {
+  const parametres = scenario === null ? duJeu : parametresDuScenario(scenario, duJeu);
   let construit: Monde | undefined;
   const monde = (): Monde => {
     if (construit === undefined) {
-      construit = creerMonde(bassin(), parametres);
+      construit = scenario === null ? creerMonde(bassin(), parametres) : mondeDuScenario(scenario, bassin(), parametres);
     }
     return construit;
   };
@@ -121,6 +125,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
     creerEmprunts(monde, parametres),
     creerImpots(monde, negociants.valeurAuDepart, parametres),
     creerJournalDuMois(monde, finances.valeurNette),
+    ...(scenario === null ? [] : [creerSuiviDuScenario(monde, finances.valeurNette)]),
   ];
 
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
@@ -128,6 +133,9 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, parametres: Pa
 
   return {
     monde,
+    // Ceux de la partie : un scénario daté a ses prix et son année.
+    parametres,
+    vueDuScenario: (etat: EtatPartie): VueDuScenario | null => (scenario === null ? null : vueDuScenario(monde(), etat.modules[MODULE_DU_SCENARIO] as EtatDuSuivi)),
     modules: () => modules,
     boisDuBassin: (): BoisDuBassin => ({ essences: Object.keys(monde().essences), classesDeDiametre: monde().classesDeDiametre }),
     consignes: (etat: EtatPartie): Consigne[] => consignesDuJoueur(etat.modules.consignes as EtatDesConsignes, JOUEUR, parametres),

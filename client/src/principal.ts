@@ -23,6 +23,7 @@ import { appeler, RefusDuServeur } from './serveur';
 import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
 import type { ConsignesDuJoueur } from './vues/consignes';
 import type { Piste } from './vues/objectifs';
+import type { Scenario } from './vues/scenario';
 import type { CommandeDeForet } from '../../noyau/src/partie-assemblee/commandes-de-foret';
 import type { SituationDuJoueur } from '../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
@@ -99,6 +100,7 @@ interface ReponseDePartie {
   termine: boolean;
   resteAvantLArrivee: number;
   piste: Piste;
+  scenario: Scenario | null;
   vitesses: VitessesDuTemps;
   essai: boolean;
   situation: SituationDuJoueur<DateDeJeu> & { valeurNetteCentimes: number };
@@ -108,7 +110,7 @@ interface ReponseDePartie {
 
 const lireLaPartie = () => appeler<ReponseDePartie>('GET', '/api/partie');
 
-const situationAffichee = ({ date, situation, essai }: ReponseDePartie) => ({ ...situation, essai, date: dateEnClair(date) });
+const situationAffichee = ({ date, situation, scenario, essai }: ReponseDePartie) => ({ ...situation, scenario, essai, date: dateEnClair(date) });
 
 // Le serveur calcule par tranches : on redemande tant qu'il n'a pas rejoint la date du jour.
 async function rattraper(partie: ReponseDePartie, montrer: (partie: ReponseDePartie) => void): Promise<ReponseDePartie> {
@@ -250,6 +252,7 @@ async function raconter(partie: ReponseDePartie, carte: CarteOuverte): Promise<v
   const atteinte = await rattraper(partie, montrer);
   if (atteinte !== partie) carte.actualiser(situationAffichee(atteinte));
   montrer(atteinte);
+  carte.montrerLeScenario();
   suivreLaPartie(atteinte.jour, carte);
 }
 
@@ -270,7 +273,9 @@ function suivreLaPartie(jourAffiche: number, carte: CarteOuverte): void {
     if (document.hidden) return suivreLaPartie(jourAffiche, carte);
     void lireLaPartie().then((partie) => {
       if (partie.jour !== jourAffiche) carte.actualiser(situationAffichee(partie));
-      return partie.retour === null ? suivreLaPartie(partie.jour, carte) : raconter(partie, carte);
+      if (partie.retour !== null) return raconter(partie, carte);
+      carte.montrerLeScenario();
+      return suivreLaPartie(partie.jour, carte);
     }).catch(() => suivreLaPartie(jourAffiche, carte)); // une coupure de réseau : on réessaie au tour suivant
   }
 }

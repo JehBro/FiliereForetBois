@@ -340,8 +340,11 @@ export function nomDuMois({ mois }: Pick<DateDeJeu, 'mois'>): string {
   return majuscule(MOIS[mois - 1]);
 }
 
+// Une partie ordinaire compte ses années depuis l'arrivée du joueur ; un scénario se joue à de vraies dates.
+const PREMIERE_ANNEE_CIVILE = 1900;
+
 export function dateEnClair({ annee, mois, jourDuMois }: DateDeJeu): string {
-  return `${jourDuMois === 1 ? '1er' : jourDuMois} ${MOIS[mois - 1]}, année ${annee}`;
+  return `${jourDuMois === 1 ? '1er' : jourDuMois} ${MOIS[mois - 1]}${annee < PREMIERE_ANNEE_CIVILE ? `, année ${annee}` : ` ${annee}`}`;
 }
 
 function majuscule(texte: string): string {

@@ -5,6 +5,7 @@ import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
+import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import type { ForetAGerer, ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
@@ -22,6 +23,11 @@ export function dateDuJoueur(jour: number, parametres: Parametres): DateDuJoueur
 }
 
 type Dater = (jour: number) => DateDuJoueur;
+
+export function daterLeScenario(vue: VueDuScenario | null, dater: Dater): VueDuScenario<DateDuJoueur> | null {
+  if (vue === null) return null;
+  return { ...vue, tempete: vue.tempete && { ...vue.tempete, le: dater(vue.tempete.le), finLe: dater(vue.tempete.finLe) } };
+}
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
