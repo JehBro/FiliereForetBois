@@ -5,14 +5,18 @@ import type { Centimes } from '../argent/argent';
 import { limiteDuBoisMenace } from '../bots/limites';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
+import { prixPourLaValeurDuBoisMenace } from '../marche/exterieur';
 import type { Parametres } from '../parametres';
 import { positionDansLAnnee } from '../temps/calendrier';
 import { joursDeFile } from './chantiers';
 import { composerLesChablis, estimer, volumeTotal, type Composant } from './coupes';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
+import { creerPrixSurPiedDuDehors } from './prix-du-dehors';
 
 export function creerBoisMenace(monde: () => Monde, p: Parametres) {
+  const prixDuDehors = creerPrixSurPiedDuDehors(monde, p);
+
   function prochaineSeance(lot: LotSurPied, jour: number): number {
     const publicSeulement = estPublic(lot, monde());
     let suivant = jour + 1;
@@ -30,11 +34,13 @@ export function creerBoisMenace(monde: () => Monde, p: Parametres) {
 
   return {
     // Ce que vaudrait ce bois s'il fallait le garder jusqu'à la prochaine séance où il peut passer,
-    // puis attendre qu'une équipe le sorte.
+    // puis attendre qu'une équipe le sorte. Au prix du dehors s'il est plus bas : après une tempête, le
+    // prix affiché est encore celui d'avant (D-0374 P2).
     limite(lot: LotSurPied, { lire, jourDeJeu }: Pick<ContexteDePas, 'lire' | 'jourDeJeu'>): Centimes {
       const sortie = prochaineSeance(lot, jourDeJeu) + joursDeFile(lire, p);
       const plusTard = { ...lot, composants: lot.composants.map((c) => vieilli(c, sortie)) };
-      return limiteDuBoisMenace(estimer(plusTard, lire<EtatDuMarche>('marche').indices, monde()), lot.composants.every((c) => plusBonARien(c, sortie)));
+      const prix = Object.fromEntries(Object.entries(lire<EtatDuMarche>('marche').indices).map(([produit, affiche]) => [produit, prixPourLaValeurDuBoisMenace(affiche, prixDuDehors(produit, jourDeJeu))]));
+      return limiteDuBoisMenace(estimer(plusTard, prix, monde()), lot.composants.every((c) => plusBonARien(c, sortie)));
     },
 
     // Un lot qui revient à chaque séance a vieilli depuis la précédente ; null quand il n'en reste rien.

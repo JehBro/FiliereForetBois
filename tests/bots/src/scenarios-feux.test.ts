@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { BoisBrule, Scenarios } from './branchement';
 
 const SC3 = () => Scenarios.sc3(100);
-const SC4 = () => Scenarios.sc4(100_000);
+const SC4 = () => Scenarios.sc4(60_000); // ligne moyenne, comme SC2 (D-0289 P7, précision de D-0218)
 
 describe('SC3 « Corbières » (D-0217)', () => {
   it('s’ouvre le 1er septembre 2024, feu le 5 août 2025, fin le 31 août 2029 (C1)', () => {
@@ -64,9 +64,10 @@ describe('SC4 « mégafeu » (D-0218 M1 à M6)', () => {
     expect(SC4()).toMatchObject({ date: false, ouverture: { annee: 1, mois: 9, jour: 15 }, fin: { annee: 3, mois: 3, jour: 15 } });
   });
 
-  it('la scierie a les réglages de SC2, sur `conso_scierie_sc4`', () => {
-    expect(SC4().scierie).toEqual(Scenarios.sc2(100_000).scierie);
-    expect(Scenarios.sc4(80_000).scierie.consommationAnnuelleM3).toBe(80_000);
+  it('la scierie a les réglages de SC2, ligne moyenne comprise [D-0218, D-0289 P7, précision]', () => {
+    expect(SC4().scierie).toEqual(Scenarios.sc2(60_000).scierie);
+    expect(SC4().scierie.ligne).toBe('moyenne');
+    expect(SC4().scierie.consommationAnnuelleM3).toBe(60_000);
   });
 
   it('le volume brûlé vaut six mois de récolte normale du bassin', () => {

@@ -105,3 +105,14 @@ describe('Prix du dehors pour le pin maritime dans « Après Klaus » [D-0370 P1
     expect(Marche.prixDuDehorsBordDeRoute(1_040, 900, 700)).toBe(2_640);
   });
 });
+
+describe('Prix du dehors pour l’épicéa dans « Scolytes dans l’Est » [D-0375 P1]', () => {
+  const serie = { '2018': 46, '2019': 36, '2020': 36, '2021': 44 };
+
+  it('par palier annuel, 2018 dès l’ouverture du 1er avril 2018', () => {
+    expect(Marche.prixDuDehorsEpiceaSC2(serie, '2018-04-01')).toBe(4_600);
+    expect(Marche.prixDuDehorsEpiceaSC2(serie, '2018-12-31')).toBe(4_600);
+    expect(Marche.prixDuDehorsEpiceaSC2(serie, '2019-01-01')).toBe(3_600);
+    expect(Marche.prixDuDehorsEpiceaSC2(serie, '2021-03-31')).toBe(4_400);
+  });
+});

@@ -720,7 +720,9 @@ export interface FichierScolytes {
   essenceDeReference: string;
   prixDeReferenceM3: Centimes;
   scierie: {
-    /** `conso_scierie_sc2`, m³ de grumes par an. */
+    /** D-0375 P3 : la scierie du joueur prend la ligne moyenne du jeu (D-0289 P7) ; `conso_scierie_sc2` ne sert plus. */
+    ligne: 'moyenne';
+    /** Consommation de la ligne moyenne, donnée à `sc2` : `debit_ligne_m3_jour` × `jours_travailles_an`, en m³ de grumes par an (précision). */
     consommationAnnuelleM3: number;
     parcEnMois: number;
     partSousContratsAnnuels: number;
@@ -777,6 +779,7 @@ export interface ModuleScenarios {
   /** C3 : 70 % sans préparation, réduit par `effet_equipements_dfci` selon la préparation (0 à 1). */
   partDetruite(fichier: FichierCorbieres, preparation: number, effetEquipementsDfci: number): number;
   ficheDOuvertureSc3(fichier: FichierCorbieres): Record<string, unknown>;
+  /** D-0218, précision : la scierie de SC4 a les réglages de SC2, ligne moyenne comprise (D-0289 P7) ; `conso_scierie_sc4` ne sert plus. */
   sc4(consommationAnnuelleM3: number): FichierMegafeu;
   /** M3 : environ six mois de récolte normale du bassin. */
   volumeBrule(recolteAnnuelleDuBassinM3: number): number;

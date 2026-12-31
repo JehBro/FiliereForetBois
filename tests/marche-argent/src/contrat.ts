@@ -242,8 +242,17 @@ export interface ModuleMarche {
   /**
    * D-0337 P3 : vente aberrante. `prixDesAutresVentesDuMois` = les autres ventes du même produit, de la même région, le même mois.
    * Vide : comparaison à l'indice précédent. D-0337 (précision) : la vente jugée n'entre pas dans la médiane.
+   * D-0374 P3 : la médiane est pondérée par les m³, et non plus par le nombre de ventes.
+   * Médiane pondérée (précision) : autres ventes rangées par prix, premier prix où le cumul des m³ atteint la moitié du volume.
    */
-  venteAberrante(prix: Centimes, prixDesAutresVentesDuMois: Centimes[], indicePrecedent: Centimes, ecartAberrant: number): boolean;
+  venteAberrante(prix: Centimes, autresVentesDuMois: { prix: Centimes; volumeM3: number }[], indicePrecedent: Centimes, ecartAberrant: number): boolean;
+  /** D-0374 P2 : la valeur du bois menacé s'il n'est pas vendu se calcule sur le prix du dehors quand il est plus bas que le prix affiché. */
+  prixPourLaValeurDuBoisMenace(prixAffiche: Centimes, prixDuDehors: Centimes): Centimes;
+  /**
+   * D-0375 P1 : prix du dehors sur pied de l'épicéa dans « Scolytes dans l'Est » (`serie_prix_epicea_sc2`, €/m³), par palier annuel ;
+   * la valeur de 2018 vaut dès l'ouverture, le 1er avril 2018. Dates AAAA-MM-JJ. Rend des centimes.
+   */
+  prixDuDehorsEpiceaSC2(serie: Record<string, number>, jour: string): Centimes;
   /** D-0339 P2 : la livraison d'un contrat d'appro est jugée sur l'année : respecté si le volume livré atteint au moins le volume annuel (précision). */
   contratLivreSurLAnnee(livraisonsDeLAnneeM3: number[], volumeAnnuelDuContratM3: number): boolean;
   /** D-0339 P2 : le bois façonné d'une forêt publique va d'abord à ses contrats ; le reste est mis en vente. */

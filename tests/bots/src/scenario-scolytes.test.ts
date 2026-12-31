@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { Scenarios } from './branchement';
 
-const SC2 = () => Scenarios.sc2(100_000);
+const SC2 = () => Scenarios.sc2(60_000); // nombre inventé : la vraie consommation de la ligne moyenne est privée
 
 describe('Dates et prix (P1)', () => {
   it('du 1er avril 2018 au 31 mars 2021, année affichée 2018', () => {
@@ -23,9 +23,9 @@ describe('Dates et prix (P1)', () => {
 });
 
 describe('La scierie du joueur (P2)', () => {
-  it('une ligne résineuse de `conso_scierie_sc2` m³ de grumes par an', () => {
-    expect(SC2().scierie.consommationAnnuelleM3).toBe(100_000);
-    expect(Scenarios.sc2(60_000).scierie.consommationAnnuelleM3).toBe(60_000);
+  it('la ligne moyenne du jeu, avec sa consommation [D-0375 P3]', () => {
+    expect(SC2().scierie.ligne).toBe('moyenne');
+    expect(SC2().scierie.consommationAnnuelleM3).toBe(60_000);
   });
 
   it('parc de deux mois, moitié en contrats annuels, deux mois d’achats en trésorerie, trois mois de commandes fermes', () => {
@@ -36,12 +36,12 @@ describe('La scierie du joueur (P2)', () => {
     expect(SC2().scierie).toMatchObject({ aUneForet: false, dette: 0 });
   });
 
-  it('état de départ tiré de la consommation (120 000 m³ par an, grumes à 60 € le m³, rendement 0,5)', () => {
-    const depart = Scenarios.departDeLaScierieSc2(Scenarios.sc2(120_000), 6_000, 0.5);
-    expect(depart.stockM3).toBeCloseTo(20_000, 6); // deux mois
-    expect(depart.volumeSousContratParAnM3).toBeCloseTo(60_000, 6); // la moitié
-    expect(depart.tresorerie).toBe(120_000_000); // 20 000 m³ × 6 000 centimes
-    expect(depart.commandesFermesSciagesM3).toBeCloseTo(15_000, 6); // 120 000 × 0,5 × 3/12
+  it('état de départ tiré de la consommation de la ligne moyenne (60 000 m³ par an, grumes à 60 € le m³, rendement 0,5)', () => {
+    const depart = Scenarios.departDeLaScierieSc2(SC2(), 6_000, 0.5);
+    expect(depart.stockM3).toBeCloseTo(10_000, 6); // deux mois
+    expect(depart.volumeSousContratParAnM3).toBeCloseTo(30_000, 6); // la moitié
+    expect(depart.tresorerie).toBe(60_000_000); // 10 000 m³ × 6 000 centimes
+    expect(depart.commandesFermesSciagesM3).toBeCloseTo(7_500, 6); // 60 000 × 0,5 × 3/12
   });
 });
 

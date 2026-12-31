@@ -57,6 +57,7 @@ import * as certification from '../../../noyau/src/marche/certification';
 import * as valeursDeLEtat from '../../../noyau/src/etat/valeurs';
 import { coutDuScenarioHistorique, sc1 } from '../../../noyau/src/scenarios/scenarios';
 import { jourDeJeuDe, ouvertureDesAides } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
+import { creerReglesDuDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { prixDeLaSerie } from '../../../noyau/src/partie-assemblee/prix-du-dehors';
 import { depuisEuros } from '../../../noyau/src/argent/argent';
 import { cleDuJeu, lireNombre, lireTable } from '../../../noyau/src/parametres';
@@ -118,6 +119,7 @@ export const Marche: ModuleMarche = {
     const parametres = { ...PARAMETRES_DU_JEU, valeurs: { ...PARAMETRES_DU_JEU.valeurs, serie_prix_pin_maritime_sc1: serie } };
     return depuisEuros(prixDeLaSerie({ nom: 'klaus', fichier: klaus, tempete: { le: jourDeKlaus(jourDeLaTempete) } }, jourDeKlaus(jour), parametres));
   },
+  prixDuDehorsEpiceaSC2: (serie, jour) => depuisEuros(exterieur.prixDuDehorsParAnnee(serie, Number(jour.slice(0, 4)))),
   prixDuDehorsBordDeRoute: (prixSurPied, abattage, debardage) => exterieur.prixDAchatALExterieur(prixSurPied, abattage + debardage, 0),
 };
 
@@ -193,8 +195,10 @@ export const Etat: ModuleEtat = {
   ...aides,
   aidesChablisEnVigueur: (jourDeLaTempete, jour, dureeAns) =>
     aides.aidesChablisEnVigueur({ tempeteLe: jourDeKlaus(jourDeLaTempete), ouvertesLe: jourDeJeuDe(ouvertureDesAides(klaus), klaus) }, jourDeKlaus(jour), dureeAns),
-  // R-88 : le jeu retire l'aide de la valeur du dépôt (R-86 lecture d, D-0371 P4) ; le test attend l'inverse.
-  valeurDuDepot: ({ coutAmenagement, coutTerrain }, aideRecue) => coutAmenagement - aideRecue + coutTerrain,
+  valeurDuDepot: ({ coutAmenagement, coutTerrain }, aide) => {
+    const depot = { id: 1, sorte: 'arrose' as const, lieu: { site: 0 }, terrainM2: 1, foncier: coutTerrain, amenagements: [{ surfaceM2: 1, achete: { jour: 0, prix: coutAmenagement }, aide, ouvreLe: 0 }] };
+    return depot.foncier + creerReglesDuDepot(PARAMETRES_DU_JEU).equipementComptable(depot, 0);
+  },
   achetable: protection.achetable,
   probabiliteDeVol: vol.probabiliteDeVol,
   reussiteDeLaRegeneration: valeursDeLEtat.reussiteDeLaRegeneration,

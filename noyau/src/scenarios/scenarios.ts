@@ -3,7 +3,7 @@
 // Un scénario fixe seulement l'état de départ et l'événement ; prix, pertes et délais
 // découlent ensuite des mécanismes du jeu (D-0166 amendée, I-0058 G4). Les valeurs
 // ci-dessous sont le contenu des fichiers de scénario, tranché par chaque décision citée ;
-// les PARAMÈTRES (`surface_joueur_sc1`, `conso_scierie_sc2`…) sont passés par l'appelant.
+// les PARAMÈTRES (`surface_joueur_sc1`…) sont passés par l'appelant.
 // Le joueur ne connaît jamais la date de l'événement : les fiches d'ouverture ne la
 // montrent pas (D-0214 K3, K6 ; D-0216 P6 ; D-0217 C1).
 
@@ -45,6 +45,8 @@ export interface FichierDeScenario {
 }
 
 export interface ReglagesDeScierie {
+  ligne: 'moyenne';
+  // Ce que cette ligne scie dans l'année.
   consommationAnnuelleM3: number;
   parcEnMois: number;
   partSousContratsAnnuels: number;
@@ -178,6 +180,7 @@ export function ficheDOuverture(fichier: FichierDeScenario): Record<string, unkn
 
 export function reglagesDeScierie(consommationAnnuelleM3: number): ReglagesDeScierie {
   return {
+    ligne: 'moyenne', // D-0289 P7, D-0375 P3
     consommationAnnuelleM3,
     parcEnMois: 2, // constante : D-0216 P2
     partSousContratsAnnuels: 0.5, // constante : D-0216 P2

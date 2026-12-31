@@ -8,7 +8,7 @@ import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterie
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { qualiteDuComposant, type Composant } from './coupes';
 import { creerAidesAuxChablis } from './aides-aux-chablis';
-import { prixDeLaSerie } from './prix-du-dehors';
+import { creerPrixSurPiedDuDehors } from './prix-du-dehors';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import type { ClasseQualite } from '../supply/stocks';
 import type { QualiteSciable } from './valeurs';
@@ -30,7 +30,7 @@ export interface LotDuDehors {
 }
 
 export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
-  const prixSurPied = lireTable(p, 'prix_reference_sur_pied');
+  const prixSurPied = creerPrixSurPiedDuDehors(monde, p);
   const partMax = lireNombre(p, 'part_max_appro_exterieur');
   const distanceKm = lireNombre(p, 'distance_exterieur_km');
   const distancesDesPorts = lireTable(p, 'distance_port_km');
@@ -39,12 +39,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const distanceAuPortKm = () => distanceAuPortDExport(monde().region, distancesDesPorts);
   const transportM3 = (essence: string, km: number): Centimes => Math.round(coutDuTrajet(monde(), km * METRES_PAR_KM) / monde().essences[essence].chargeCamionM3);
 
-  // Sur pied. Dans un scénario daté, l'essence de référence suit les prix réels de ses années (D-0370 P1).
-  function prixSurPiedDehors(essence: string, jour: number): Centimes {
-    const { scenario, essences } = monde();
-    const produit = essences[essence].scie!.prixSurPied;
-    return depuisEuros(scenario !== undefined && produit === scenario.fichier.essenceDeReference ? prixDeLaSerie(scenario, jour, p) : prixSurPied[produit]);
-  }
+  const prixSurPiedDehors = (essence: string, jour: number): Centimes => prixSurPied(monde().essences[essence].scie!.prixSurPied, jour);
 
   // Ce que vaut dehors le bois qu'une scierie fait venir. Le prix du chêne au port (D-0336 P2) ne vaut que pour l'export.
   function prixDe(essence: string, qualite: ClasseQualite, jour: number): Centimes {

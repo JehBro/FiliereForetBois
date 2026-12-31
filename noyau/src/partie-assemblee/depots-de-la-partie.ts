@@ -155,8 +155,8 @@ export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: Re
     if (montant > 0) payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste, ...(unite === null ? {} : { unite }) } });
   };
 
-  // Empierre une surface de plus. En forêt, elle sort de la production. Ce que l'État a payé ne compte
-  // pas dans la valeur du dépôt : le joueur ne le revend pas.
+  // Empierre une surface de plus. En forêt, elle sort de la production. L'aide de l'État
+  // ne change pas la valeur du dépôt (D-0376) ; elle est notée pour l'impôt.
   function amenager(depot: DepotDuJoueur, surfaceM2: number, contexte: ContexteDePas): DepotDuJoueur {
     const { jourDeJeu } = contexte;
     const prix = regles.prixDeLAmenagement(depot.sorte, surfaceM2);
@@ -165,7 +165,7 @@ export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: Re
     depenser(contexte, prix, 'achat_de_depot');
     if (aide > 0) payer(contexte, { de: EXTERIEUR, vers: monde().joueur, montant: aide, motif: { poste: 'aide_au_stockage' } });
     if (parcelle !== null) contexte.ordonner('croissance', { type: 'sortir_de_la_production', unite: parcelle, surfaceM2 });
-    const amenagement: Amenagement = { surfaceM2, achete: { jour: jourDeJeu, prix: prix - aide }, ouvreLe: jourDeJeu + regles.delaiJours(surfaceAmenageeM2(depot) + surfaceM2) };
+    const amenagement: Amenagement = { surfaceM2, achete: { jour: jourDeJeu, prix }, ...(aide > 0 ? { aide } : {}), ouvreLe: jourDeJeu + regles.delaiJours(surfaceAmenageeM2(depot) + surfaceM2) };
     annoncer(contexte, { unite: parcelle, nom: amenagement.ouvreLe === jourDeJeu ? 'depot_ouvert' : 'depot_a_autoriser', montant: prix + (depot.amenagements.length === 0 ? depot.foncier : 0) });
     return { ...depot, amenagements: [...depot.amenagements, amenagement], ...(parcelle === null ? {} : { terrainM2: surfaceAmenageeM2(depot) + surfaceM2 }) };
   }

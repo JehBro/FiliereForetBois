@@ -30,7 +30,7 @@ import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
 import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestionSur } from './gestion-pour-autrui';
 import type { EtatDuMarche } from './marche-du-bois';
-import type { Monde, Scierie } from './monde';
+import type { EssenceDuMonde, Monde, Scierie } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -240,8 +240,9 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const volumeM3Ha = versM3ParHa(volumeSurPied(peuplement));
     const { indices } = etat.modules.marche as EtatDuMarche;
     const valeurDuBoisCentimes = valeurs.valeurDuBois(connue, rang, indices);
-    const qualite = (classe: ClasseQualite) =>
-      essences.reduce((somme, e) => somme + (monde().essences[e.essence].qualites[classe] * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
+    // Tout le bois sur pied : ce qui part à l'industrie y est, sous le nom de rebut.
+    const partDe = ({ qualites, partEnIndustrie }: EssenceDuMonde, classe: ClasseQualite) => (classe === 'rebut' ? partEnIndustrie : qualites[classe] * (1 - partEnIndustrie));
+    const qualite = (classe: ClasseQualite) => essences.reduce((somme, e) => somme + (partDe(monde().essences[e.essence], classe) * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
     return {
       jour,
       ageJours: etat.jourCourant - jour,

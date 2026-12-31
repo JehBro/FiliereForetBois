@@ -65,6 +65,20 @@ export function groupe(espar) {
 }
 const estResineux = (g) => g === 'pin_maritime' || g === 'douglas' || g === 'autres_resineux';
 
+// L’essence du jeu.
+const ESSENCES_DU_JEU = {
+  '02': 'chene_pedoncule', '03': 'chene_rouvre', '05': 'chene_pubescent', '09': 'hetre', 10: 'chataignier', 11: 'charme',
+  19: 'peuplier', 51: 'pin_maritime', 52: 'pin_sylvestre', 61: 'sapin', 62: 'epicea', 63: 'meleze', 64: 'douglas',
+};
+export function essence(espar) {
+  if (ESSENCES_DU_JEU[espar]) return ESSENCES_DU_JEU[espar];
+  if (espar.startsWith('17')) return 'frene';
+  if (espar.startsWith('53')) return 'pin_laricio';
+  const g = groupe(espar);
+  if (g !== 'autres_resineux') return 'autres_feuillus';
+  return /^5[4-9]/.test(espar) ? 'autres_pins' : 'autres_resineux';
+}
+
 // D-0281 point 1 : classes de pente de débusquage, sous 15 %, 15 à 30 %, au-delà.
 export function relief(pentexp) {
   if (pentexp === '') return null;

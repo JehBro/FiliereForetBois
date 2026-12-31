@@ -44,6 +44,16 @@ export interface CoefficientsDeConversion {
 
 export type UniteDeBois = 'm3_sur_ecorce' | 'm3_sous_ecorce' | 'm3_apparent' | 'tonne';
 
+/** D-0373 P1 : classes QUALITE de l'IGN (campagnes 2014 à 2019, S-0425). */
+export type QualiteIGN = 'S+' | 'S1' | 'S2' | 'BI';
+
+export interface ModuleQualiteIGN {
+  /** D-0373 P1 : S+ → Q1, S1 → Q2, S2 → Q3 ; BI va au bois d'industrie et ne se vend plus comme bois d'œuvre. */
+  classeDuJeu(qualite: QualiteIGN): 'Q1' | 'Q2' | 'Q3' | 'bois_industrie';
+  /** D-0373 P3 : QUALITE ne juge que les arbres de 0,705 m de tour et plus. */
+  qualiteJugee(circonferenceM: number): boolean;
+}
+
 export interface ModuleConversions {
   /** Convertit une quantité (dans son unité naturelle) d'une unité à l'autre, pour une essence. */
   convertir(quantite: number, de: UniteDeBois, vers: UniteDeBois, coefficients: CoefficientsDeConversion): number;
