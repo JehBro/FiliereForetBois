@@ -77,13 +77,14 @@ Constat : le vendeur juge maintenant son bois au prix du dehors, s'il est plus b
 
 | Pin, prix affiché en €/m³ | Avant la tempête | 1er trimestre | 2e | 4e | 5e | 6e | 8e | 12e |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Landes, une partie | 32 | 31 | 31 | 29 | 17 | 15 | 15 | 17 |
+| Landes, partie 1 | 32 | 31 | 31 | 29 | 17 | 15 | 15 | 17 |
+| Landes, partie 2 | 31 | 30 | 29 | 29 | 30 | 31 | 14 | non mesuré |
 | Nouvelle-Aquitaine, partie 1 | 33 | 31 | 31 | 28 | 29 | 18 | 15 | 28 |
-| Nouvelle-Aquitaine, partie 2 | 30 | 29 | 29 | 31 | 31 | 17 | 15 | non mesuré |
-| **Essai**, Landes : transport déduit de la limite | 32 | **7** | 8 | 6 | 19 | 19 | 23 | 33 |
+| Nouvelle-Aquitaine, partie 2 | 30 | 29 | 29 | 31 | 31 | 17 | 15 | 24 |
+| **Essai**, Landes, partie 1 : transport déduit de la limite | 32 | **7** | 8 | 6 | 19 | 19 | 23 | 33 |
 | **Essai**, Nouvelle-Aquitaine, partie 1 : idem | 33 | **13** | 12 | 10 | 20 | 21 | 22 | 30 |
 
-Le creux est au 7e trimestre dans les Landes, à l'automne 2010, et au 8e ou au 9e ailleurs : la première condition de réouverture est remplie. La cause est trouvée. La limite du vendeur vaut le prix du dehors sur pied, alors que l'offre du dehors est ce même prix **moins le transport**. L'offre reste donc presque toujours sous la limite tant que le bois n'est pas abîmé. L'essai déduit le même transport de la limite : 95 % du bois vendu part au dehors dès le premier trimestre, et le prix tombe aussitôt. Il tombe même très bas, avec des ventes vers 2 €/m³ en moyenne. Cet essai n'est pas dans le jeu.
+Le creux arrive entre le 7e et le 10e trimestre selon la partie, donc à partir de l'automne 2010 : la première condition de réouverture est remplie. La cause est trouvée. La limite du vendeur vaut le prix du dehors sur pied, alors que l'offre du dehors est ce même prix **moins le transport**. L'offre reste donc presque toujours sous la limite tant que le bois n'est pas abîmé. L'essai déduit le même transport de la limite : 95 % du bois vendu part au dehors dès le premier trimestre, et le prix tombe aussitôt. Il tombe même très bas, avec des ventes vers 2 €/m³ en moyenne. Cet essai n'est pas dans le jeu.
 **Parties ordinaires (seconde condition).** Juger les ventes aberrantes en m³ change peu la moyenne : 0 à 12 points d'écart en deuxième année selon l'essence, sur quatre parties par région, sans sens commun, sauf pour le chêne et le châtaignier (6 et 12 points de plus). C'est moins que l'écart entre deux parties. Je n'y vois pas d'effet fort.
 Ce qui est bloqué : rien dans la construction. Le prix du pin baisse avec plus d'un an de retard dans « Après Klaus ».
 Options vues :
