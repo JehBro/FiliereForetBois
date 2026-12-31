@@ -99,6 +99,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
 
   // D-0333 P1 : le terrain au prix payé, l'équipement moins son usure.
   const equipementsDesDepots = (lire: LireModule, jour: number): Centimes => depotsDuJoueur(lire).reduce((s, d) => s + depots.equipementComptable(d, jour), 0);
+  const aidesACompter = (lire: LireModule, jour: number): Centimes => depotsDuJoueur(lire).reduce((s, d) => s + depots.aideACompter(d, jour), 0);
   const valeurDesDepots = (lire: LireModule, jour: number): Centimes => equipementsDesDepots(lire, jour) + depotsDuJoueur(lire).reduce((s, d) => s + d.foncier, 0);
   const valeurDesRenforcements = (lire: LireModule, jour: number): Centimes => renforcementsDuJoueur(lire).reduce((s, r) => s + depots.renforcementComptable(r, jour), 0);
 
@@ -133,6 +134,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     valeurDesScieries,
     valeurDuMateriel,
     equipementsDesDepots,
+    aidesACompter,
     valeurDesDepots,
     valeurDesRenforcements,
     valeurDuBoisAchete,

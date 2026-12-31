@@ -10,11 +10,10 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { groupe, lire, lireLesArguments, PERIMETRES, relief, typeDePeuplement } from './lecture-ign.mjs';
+import { essence, groupe, lire, lireLesArguments, PERIMETRES, relief, typeDePeuplement } from './lecture-ign.mjs';
 
 const EFFECTIF_MIN = 40; // en dessous, une série de déciles n'a plus de sens
 const TOUTES = 'france';
-const DERNIERE_CAMPAGNE_AVEC_QUALITE = 2013; // Q1, Q2, Q3 et rebut ne sont plus relevés ensuite
 const PAS_DE_REPERE_ANS = 10;
 const ARBRES_MIN_PAR_REPERE = 40;
 const CLASSES_CM = [10, 20, 30, 40, 50, 60, 70];
@@ -32,19 +31,6 @@ const PENTE_MIN_PCT = { 0: 0, 1: 15, 2: 30, 3: 45, 4: 60, 5: 100 };
 const DECALAGE_AGE_ANS = { 1: 6, 2: 5, 4: 4, 5: 8, 6: 2, 7: 1 };
 
 // Essences du jeu : celles que nomme le fichier de paramètres, le reste par groupe.
-const ESSENCES = {
-  '02': 'chene_pedoncule', '03': 'chene_rouvre', '05': 'chene_pubescent', '09': 'hetre', 10: 'chataignier', 11: 'charme',
-  19: 'peuplier', 51: 'pin_maritime', 52: 'pin_sylvestre', 61: 'sapin', 62: 'epicea', 63: 'meleze', 64: 'douglas',
-};
-function essence(espar) {
-  if (ESSENCES[espar]) return ESSENCES[espar];
-  if (espar.startsWith('17')) return 'frene';
-  if (espar.startsWith('53')) return 'pin_laricio';
-  const g = groupe(espar);
-  if (g !== 'autres_resineux') return 'autres_feuillus';
-  return /^5[4-9]/.test(espar) ? 'autres_pins' : 'autres_resineux';
-}
-
 // D-0292 P8 : la classe porte le nom de son centre ; la classe 20 va de 15 à 25 cm.
 const classeDeDiametre = (cm) => Math.min(CLASSES_CM.length - 1, Math.max(0, Math.floor((cm + 5) / 10) - 1));
 // EXPO : azimut en grades de la plus grande pente. Secteurs de 45°, nommés par leur milieu ;
@@ -83,10 +69,8 @@ const { dossier, sortie, perimetre, regionDuDepartement } = lireLesArguments('ex
 
 // 1. Une ligne par placette.
 const placettes = new Map();
-const pourLaQualite = new Set();
 await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'SFO', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, pentexp, structureActuelle, structureAncienne, portance, asperite, itineraire) => {
   if (visite !== '1') return;
-  if (Number(campagne) <= DERNIERE_CAMPAGNE_AVEC_QUALITE) pourLaQualite.add(`${campagne}|${idp}`);
   const sver = perimetre.structure(structureActuelle, structureAncienne);
   if (!perimetre.garde(Number(campagne)) || sver === null) return;
   const region = regionDuDepartement.get(dep) ?? null; // hors des six régions : sert aux lois « france »
@@ -95,17 +79,11 @@ await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', '
     ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null, exposition: null,
   });
 });
-const qualite = {};
-await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V', 'W', 'C13', 'AGE13', 'HTOT', 'IR5', 'Q1', 'Q2', 'Q3', 'R'], (campagne, idp, veget, espar, v, w, c13, age13, htot, ir5, q1, q2, q3, r) => {
+await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V', 'W', 'C13', 'AGE13', 'HTOT', 'IR5'], (campagne, idp, veget, espar, v, w, c13, age13, htot, ir5) => {
   if (veget !== '0' && veget !== '') return;
   const poids = Number(w) || 0;
   const volume = (Number(v) || 0) * poids;
   const e = essence(espar);
-  // D-0081 : répartition initiale de la qualité par essence.
-  if (q1 !== '' && pourLaQualite.has(`${campagne}|${idp}`)) {
-    qualite[e] ??= [0, 0, 0, 0];
-    [q1, q2, q3, r].forEach((x, k) => (qualite[e][k] += Number(x) * volume));
-  }
   const p = placettes.get(`${campagne}|${idp}`);
   if (p === undefined || c13 === '') return;
   const diametreCm = (Number(c13) / Math.PI) * 100;
@@ -338,10 +316,6 @@ console.log(`${retenues.length} placettes retenues, ${ecartees} régulières san
 writeFileSync(sortie, `${JSON.stringify({
   source: `IGN, inventaire forestier national, données brutes, ${perimetre.campagnes} (Licence Ouverte)`,
   classesDeDiametreCm: CLASSES_CM,
-  qualiteParEssence: Object.fromEntries(Object.entries(qualite).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([e, q]) => {
-    const total = q.reduce((s, x) => s + x, 0);
-    return [e, Object.fromEntries(['Q1', 'Q2', 'Q3', 'rebut'].map((c, k) => [c, Number((q[k] / total).toFixed(4))]))];
-  })),
   hauteurMedianeM,
   regions: sortieRegions,
 })}\n`);

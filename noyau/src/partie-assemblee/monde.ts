@@ -72,7 +72,9 @@ export interface EssenceDuMonde {
   chargeCamionM3: number;
   // Prix du bois d'industrie bord de route, en centimes par m³.
   prixIndustrieM3: Centimes;
+  // De son bois d'œuvre : le bois que l'IGN classe en industrie n'en fait plus partie (D-0373 P1).
   qualites: Record<ClasseQualite, number>;
+  partEnIndustrie: number;
   // Prix sur pied de son bois à scier, rapporté à la qualité Q2 (D-0307 P3).
   facteurDeQualite: number;
   // Absent pour une essence qui n'est pas sciée.
@@ -130,7 +132,7 @@ export interface Monde {
   diametresCm: number[];
   // Part de chaque essence dans la surface des forêts du premier jour.
   partsDesEssences: Record<string, number>;
-  // Par essence, part de chaque classe de diamètre que les scieries du bassin acceptent.
+  // Par essence, part de chaque classe de diamètre qui se vend comme bois d'œuvre dans le bassin.
   partsSciables: PartsSciables;
   // CVO des scieries et des ETF, en dix-millièmes de leur chiffre d'affaires.
   tauxCvo: { scierie: number; etf: number };
@@ -237,7 +239,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     classesDeDiametre,
     diametresCm,
     partsDesEssences,
-    partsSciables: partsSciables(Object.keys(essences), scieries.map((s) => s.ligne), diametresCm, p),
+    partsSciables: partsDuBoisDOeuvre(partsSciables(Object.keys(essences), scieries.map((s) => s.ligne), diametresCm, p), essences),
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
     tresoreriesDeDepart: {},
@@ -454,8 +456,18 @@ export function sePeutCouper({ unites, equipes }: Monde, rang: number): boolean 
   return exploitable && (terrain !== 'cable' || equipes.some((e) => e.chaine === 'cable'));
 }
 
+// Ni trop petit ni trop gros pour les lignes du bassin, et assez beau pour être scié (D-0373 P1).
+const partsDuBoisDOeuvre = (selonLeDiametre: PartsSciables, essences: Record<string, EssenceDuMonde>): PartsSciables =>
+  Object.fromEntries(Object.entries(selonLeDiametre).map(([essence, parts]) => [essence, parts.map((part) => part * (1 - essences[essence].partEnIndustrie))]));
+
 export function capaciteAnnuelleM3(chaine: NomDeChaine, p: Parametres): number {
   return valeurDeLaTable(lireTable(p, 'capacite_chantiers_mois'), chaine, 'capacite_chantiers_mois') * MOIS_PAR_AN;
+}
+
+// D-0373 P1 : la qualité relevée sur pied, sans le bois que l'IGN classe en industrie.
+function duBoisDOeuvre({ Q1, Q2, Q3 }: Record<ClasseQualite, number>): Record<ClasseQualite, number> {
+  const total = Q1 + Q2 + Q3;
+  return { Q1: Q1 / total, Q2: Q2 / total, Q3: Q3 / total, rebut: 0 };
 }
 
 function lesEssences(valeurs: ValeursDeLaPartie, recolte: RegleDeRecolte, qualites: QualiteParEssence, p: Parametres): Record<string, EssenceDuMonde> {
@@ -466,7 +478,8 @@ function lesEssences(valeurs: ValeursDeLaPartie, recolte: RegleDeRecolte, qualit
     masseRemorqueKg: lireNombre(p, 'masse_remorque') * KG_PAR_TONNE,
   };
   const essences: Record<string, EssenceDuMonde> = {};
-  for (const [essence, parts] of Object.entries(qualites)) {
+  for (const [essence, surPied] of Object.entries(qualites)) {
+    const parts = duBoisDOeuvre(surPied);
     const correspondance = valeurs.correspondance[essence];
     if (correspondance === undefined) throw new Error(`paramètre « correspondance_essences » : pas de valeur pour « ${essence} »`);
     const densite = valeurDeLaTable(densites, correspondance.densite_verte, 'densite_verte');
@@ -477,6 +490,7 @@ function lesEssences(valeurs: ValeursDeLaPartie, recolte: RegleDeRecolte, qualit
       chargeCamionM3: chargeParCamionM3(camion, densite),
       prixIndustrieM3: Math.round(depuisEuros(recolte.prixBoisIndustrieParTonne() * densite) / KG_PAR_TONNE),
       qualites: parts,
+      partEnIndustrie: surPied.rebut,
       facteurDeQualite: facteurDeQualite(essence, parts, recolte),
       scie: leSciage(essence, correspondance, groupeDeLEssence(essence), densite, p),
     };

@@ -27,6 +27,8 @@ export type LieuDuDepot = { site: number } | { unite: number };
 export interface Amenagement {
   surfaceM2: number;
   achete: { jour: number; prix: Centimes };
+  // Ce que l'État en a payé, s'il en a payé une part.
+  aide?: Centimes;
   // Un grand dépôt attend son autorisation (D-0330 P2).
   ouvreLe: number;
 }
@@ -102,8 +104,11 @@ export function creerReglesDuDepot(p: Parametres) {
   const dureeAnnees = dureesDepuis(p).desserte;
   const decoteOccasion = lireNombre(p, 'decote_occasion');
   const age = (jour: number, achete: number) => (jour - achete) / JOURS_PAR_AN;
-  const comptableDe = ({ achete }: Amenagement | Renforcement, jour: number): Centimes => valeurComptable(achete.prix, dureeAnnees, age(jour, achete.jour));
-  const equipement = ({ amenagements }: DepotDuJoueur, jour: number): Centimes => amenagements.reduce((s, a) => s + comptableDe(a, jour), 0);
+  const comptableDe = (achete: Renforcement['achete'], jour: number): Centimes => valeurComptable(achete.prix, dureeAnnees, age(jour, achete.jour));
+  // D-0376 P1 : l'aide compte comme un gain au rythme de l'usure du dépôt. Voici ce qui n'est pas encore compté.
+  const aideACompter = ({ amenagements }: DepotDuJoueur, jour: number): Centimes =>
+    amenagements.reduce((s, { aide = 0, achete }) => s + comptableDe({ prix: aide, jour: achete.jour }, jour), 0);
+  const equipement = ({ amenagements }: DepotDuJoueur, jour: number): Centimes => amenagements.reduce((s, a) => s + comptableDe(a.achete, jour), 0);
 
   return {
     capaciteM3,
@@ -129,9 +134,10 @@ export function creerReglesDuDepot(p: Parametres) {
 
     // D-0333 P1 : le terrain garde son prix, l'équipement s'use.
     equipementComptable: equipement,
+    aideACompter,
     // Ce que donne l'acheteur d'occasion (D-0326 P5).
     reventeDeLEquipement: (depot: DepotDuJoueur, jour: number): Centimes => prixDOccasion(equipement(depot, jour), decoteOccasion),
-    renforcementComptable: comptableDe,
+    renforcementComptable: ({ achete }: Renforcement, jour: number): Centimes => comptableDe(achete, jour),
   };
 }
 

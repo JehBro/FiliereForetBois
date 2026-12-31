@@ -18,6 +18,9 @@ export function prixDuDehorsParAnnee(serie: Record<string, number>, annee: numbe
   return serie[avant] + ((serie[apres] - serie[avant]) * (annee - avant)) / (apres - avant);
 }
 
+// D-0374 P2 : un bois qui se perd ne vaut pas plus, s'il reste invendu, que ce que le dehors en paie.
+export const prixPourLaValeurDuBoisMenace = (prixAffiche: Centimes, prixDuDehors: Centimes): Centimes => Math.min(prixAffiche, prixDuDehors);
+
 // D-0322 P1 : dehors aussi, le bois se vend en lots mélangés. Les parts font 1 en tout.
 export const lotsAchetesDehors = (volumeM3: number, melange: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(melange).map(([sorte, part]) => [sorte, volumeM3 * part]));
 

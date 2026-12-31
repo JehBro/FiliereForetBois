@@ -36,7 +36,7 @@ const QUALITES: Record<ClasseDeQualite, IndicationVisuelle> = {
   Q1: { couleur: '#009E73', libelle: 'Qualité 1' },
   Q2: { couleur: '#56B4E9', libelle: 'Qualité 2' },
   Q3: { couleur: '#E69F00', libelle: 'Qualité 3' },
-  rebut: { couleur: '#000000', libelle: 'Rebut' },
+  rebut: { couleur: '#000000', libelle: 'Bois d’industrie' },
 };
 
 export function indicationDeClasseDeQualite(classe: ClasseDeQualite): IndicationVisuelle {
