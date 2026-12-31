@@ -117,7 +117,8 @@ describe('la demande de sciages certifiés', () => {
   });
 
   it('dans la partie, les scieries exigeantes fournissent du certifié', () => {
-    const { sciages } = attendre(riche, 380).modules.scierie as EtatDesScieries;
-    expect(Object.values(sciages.indicesCertifies).length + Object.values(sciages.certifieCeMois).length).toBeGreaterThan(0);
+    // Avant la fin de la première année, qui remet les compteurs à zéro.
+    const { sciages } = attendre(riche, 340).modules.scierie as EtatDesScieries;
+    expect(Object.values(sciages.certifieCeMois).reduce((s, m3) => s + m3, 0)).toBeGreaterThan(0);
   }, 60_000);
 });
