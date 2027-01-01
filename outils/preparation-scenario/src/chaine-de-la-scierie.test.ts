@@ -49,13 +49,13 @@ beforeAll(() => {
 }, 60_000);
 
 // Des grumes d'une essence que la scierie scie, en lots d'un camion.
-function avecDuBois(etat: EtatPartie, lieu: 'parc' | 'bord_de_route', m3: number): EtatPartie {
+function avecDuBois(etat: EtatPartie, lieu: 'parc' | 'bord_de_route', m3: number, diametreCm = 40): EtatPartie {
   const { lots, prochainLot, stockInitial } = stocks(etat);
   const { essences } = partie.monde();
   const modele = lots.find((l) => l.unite >= 0 && essences[l.essence].scie !== undefined)!;
   const LOT_M3 = 25;
   const nouveaux = Array.from({ length: Math.ceil(m3 / LOT_M3) }, (_, n): LotDeBois => ({
-    id: prochainLot + n, unite: modele.unite, essence: modele.essence, qualite: modele.qualite, qualiteALAbattage: modele.qualiteALAbattage, degats: modele.degats, attaque: false, sec: false, proprietaire: 'joueur', volume: depuisM3(Math.min(LOT_M3, m3 - n * LOT_M3)), jourAbattage: etat.jourCourant, diametreCm: 40, emplacement: lieu === 'parc' ? { type: 'stock_entree', scierie: SCIERIE } : { type: 'bord_de_route', parcelle: modele.unite },
+    id: prochainLot + n, unite: modele.unite, essence: modele.essence, qualite: modele.qualite, qualiteALAbattage: modele.qualiteALAbattage, degats: modele.degats, attaque: false, sec: false, proprietaire: 'joueur', volume: depuisM3(Math.min(LOT_M3, m3 - n * LOT_M3)), jourAbattage: etat.jourCourant, diametreCm, emplacement: lieu === 'parc' ? { type: 'stock_entree', scierie: SCIERIE } : { type: 'bord_de_route', parcelle: modele.unite },
   }));
   const autres = lots.filter((l) => l.proprietaire !== 'joueur');
   return changer<EtatDesStocks>(etat, 'stocks', { lots: [...autres, ...nouveaux], prochainLot: prochainLot + nouveaux.length, stockInitial: stockInitial + depuisM3(m3) });
@@ -68,8 +68,6 @@ describe('les étages (D-0160 S3)', () => {
     expect(etage(etat, 'parc').joursDeSciage).toBeCloseTo(2, 3);
     expect(etage(etat, 'parc').volumeM3).toBeCloseTo(maScierie(etat).flux.auParcM3, 9);
     expect(etage(etat, 'bord_de_route').volumeM3).toBe(0);
-    expect(chaine(etat).boxes).toHaveLength(1);
-    expect(chaine(etat).boxes[0].classe).toBe('40');
   });
 
   it('les sciages se séparent en verts et en secs ; une commande dit ce qui lui manque', () => {
@@ -83,6 +81,50 @@ describe('les étages (D-0160 S3)', () => {
     expect(etage(etat, 'sciages_secs').volumeM3).toBe(17);
     expect(chaine(etat).commandes).toMatchObject({ nombre: 1, aScierM3: 18, menacees: 1 });
     expect(chaine(etat).commandes.joursDeSciage).toBeGreaterThan(0);
+  });
+});
+
+describe('le parc à grumes (U-0028)', () => {
+  const box = (etat: EtatPartie, classe: string) => chaine(etat).boxes.find((b) => b.classe === classe)!;
+  const auBord = (etat: EtatPartie, diametreCm: number) => stocks(etat).lots.filter((l) => l.proprietaire === 'joueur' && l.emplacement.type === 'bord_de_route' && l.diametreCm === diametreCm).length;
+  // Un box de 40 cm plein, et de quoi le garder plein quelques jours.
+  const avecUnBoxPlein = () => avecDuBois(neuve, 'parc', box(neuve, '40').capaciteM3 + chaine(neuve).stockEntree.capaciteM3 * 0.8);
+  const ajouterAuBord = (etat: EtatPartie, diametresCm: number[]) => {
+    const [modele] = stocks(avecDuBois(neuve, 'bord_de_route', 25)).lots.slice(-1);
+    const { lots, prochainLot, stockInitial } = stocks(etat);
+    return changer<EtatDesStocks>(etat, 'stocks', { lots: [...lots, ...diametresCm.map((diametreCm, n) => ({ ...modele, id: prochainLot + n, diametreCm }))], prochainLot: prochainLot + diametresCm.length, stockInitial: stockInitial + modele.volume * diametresCm.length });
+  };
+
+  it('un stock d’entrée et un box par diamètre, qui se partagent la capacité du parc', () => {
+    const { stockEntree, boxes } = chaine(neuve);
+    expect(new Set(boxes.map((b) => b.classe)).size).toBe(boxes.length);
+    expect(stockEntree.capaciteM3).toBeGreaterThan(0);
+    expect(Math.abs(stockEntree.capaciteM3 + boxes.reduce((s, b) => s + b.capaciteM3, 0) - maScierie(neuve).parc.capaciteM3)).toBeLessThan(boxes.length + 5);
+  });
+
+  it('chaque grume va dans son box ; le trop-plein reste à l’entrée', () => {
+    const peu = avecDuBois(neuve, 'parc', 25);
+    expect(box(peu, '40').volumeM3).toBeCloseTo(25, 6);
+    expect(chaine(peu).stockEntree.volumeM3).toBe(0);
+    const trop = avecUnBoxPlein();
+    expect(box(trop, '40').volumeM3).toBeCloseTo(box(trop, '40').capaciteM3, 6);
+    expect(chaine(trop).stockEntree.volumeM3).toBeCloseTo(chaine(trop).stockEntree.capaciteM3 * 0.8, 2);
+  });
+
+  it('un camion ne décharge pas si le box de son bois est plein ; un autre diamètre entre', () => {
+    let etat = ajouterAuBord(avecUnBoxPlein(), [40, 50]);
+    expect(box(etat, '40').bloqueM3).toBeCloseTo(25, 6);
+    expect(box(etat, '50').bloqueM3).toBe(0);
+    for (let jour = 0; jour < 3 && auBord(etat, 50) > 0; jour++) etat = attendre(etat, 1);
+    expect(auBord(etat, 50)).toBe(0);
+    expect(auBord(etat, 40)).toBe(1);
+  });
+
+  it('un bois de diamètre inconnu se répartit entre les boxes', () => {
+    const etat = avecDuBois(neuve, 'parc', 100);
+    const inconnu = changer<EtatDesStocks>(etat, 'stocks', { lots: stocks(etat).lots.map(({ diametreCm, ...l }) => (l.proprietaire === 'joueur' || diametreCm === undefined ? l : { ...l, diametreCm })) });
+    expect(chaine(inconnu).diametreInconnuM3).toBeCloseTo(100, 6);
+    expect(chaine(inconnu).boxes.filter((b) => b.volumeM3 > 0).length).toBeGreaterThan(1);
   });
 });
 

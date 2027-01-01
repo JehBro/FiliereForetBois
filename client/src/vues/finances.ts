@@ -62,6 +62,7 @@ const POSTES: Record<Poste, string> = {
   collection_complete: 'Collections de cartes complètes',
   penalite_de_contrat: 'Pénalités de contrat',
   penalite_de_commande: 'Pénalités de commande de sciages',
+  achat_de_sciages: 'Achat de sciages à un négociant',
   penalite_de_retard: 'Pénalités pour coupe non commencée',
   relance: 'Aide de relance',
   vente_de_foret: 'Ventes de forêts',

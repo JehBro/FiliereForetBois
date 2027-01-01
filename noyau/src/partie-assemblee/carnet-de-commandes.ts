@@ -71,8 +71,14 @@ export interface ReglageDuCarnet extends ReglagesDuCarnet {
   type: 'regler_le_carnet';
   scierie: number;
 }
-export type OrdreDuCarnet = ReponseAUneCommande | ReglageDuCarnet;
-export type RefusDeReponse = 'scierie_inconnue' | 'commande_inconnue';
+// Ce qui manque à une commande acceptée vient d'un négociant (U-0146).
+export interface AchatDeSciages {
+  type: 'acheter_des_sciages';
+  scierie: number;
+  commande: number;
+}
+export type OrdreDuCarnet = ReponseAUneCommande | ReglageDuCarnet | AchatDeSciages;
+export type RefusDeReponse = 'scierie_inconnue' | 'commande_inconnue' | 'tresorerie_insuffisante';
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
@@ -84,6 +90,7 @@ export function lireOrdreDuCarnet(recu: unknown): OrdreDuCarnet | null {
     const lisible = Number.isSafeInteger(scierie) && typeof accepterCeQuiTient === 'boolean' && typeof garderEnStock === 'boolean';
     return lisible ? { type, scierie: scierie as number, accepterCeQuiTient, garderEnStock } : null;
   }
+  if (type === 'acheter_des_sciages') return Number.isSafeInteger(scierie) && Number.isSafeInteger(commande) ? { type, scierie: scierie as number, commande: commande as number } : null;
   if (type !== 'repondre_a_une_commande' || typeof accepter !== 'boolean') return null;
   return Number.isSafeInteger(scierie) && Number.isSafeInteger(commande) ? { type, scierie: scierie as number, commande: commande as number, accepter } : null;
 }
@@ -95,11 +102,14 @@ export function refusDeReponse(ordre: OrdreDuCarnet, lire: LireModule, monde: Mo
   const sienne = scieriesDuJoueur(lire, monde).find((s) => s.rang === scierie);
   if (sienne === undefined || estSaisie(lire, sienne.id)) return 'scierie_inconnue';
   if (ordre.type === 'regler_le_carnet') return null;
-  return carnetDe({ carnets }, scierie).propositions.some((c) => c.id === ordre.commande) ? null : 'commande_inconnue';
+  const { propositions, acceptees } = carnetDe({ carnets }, scierie);
+  const possibles = ordre.type === 'acheter_des_sciages' ? acceptees.filter((c) => !estPrete(c)) : propositions;
+  return possibles.some((c) => c.id === ordre.commande) ? null : 'commande_inconnue';
 }
 
 export function obeir(carnet: EtatDuCarnet, ordre: OrdreDuCarnet): EtatDuCarnet {
   if (ordre.type === 'repondre_a_une_commande') return repondre(carnet, ordre);
+  if (ordre.type === 'acheter_des_sciages') return { ...carnet, acceptees: carnet.acceptees.map((c) => (c.id === ordre.commande ? { ...c, pretM3: c.volumeM3 } : c)) };
   const { accepterCeQuiTient, garderEnStock } = ordre;
   return { ...carnet, reglages: { accepterCeQuiTient, garderEnStock } };
 }

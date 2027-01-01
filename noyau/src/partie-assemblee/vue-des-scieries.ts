@@ -8,9 +8,10 @@ import { versM3 } from '../foret/grandeurs';
 import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
+import { creerAchatDeSciages } from './achat-de-sciages';
 import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
-import { carnetDe, cleDuProduit, enStockM3, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
+import { carnetDe, cleDuProduit, enStockM3, estPrete, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
 import { creerChaineDeLaScierie, type ChaineDeLaScierie } from './chaine-de-la-scierie';
 import type { EtatDeLExploitation } from './chantiers';
 import { chantierDeLigne, creerChangementDeLigne } from './changement-de-ligne';
@@ -71,6 +72,8 @@ export interface CommandeDuJoueur<Date = number> {
   echeanceLe: Date;
   // Au rythme de la semaine passée, elle ne sera pas prête à temps (D-0271).
   retardPossible: boolean;
+  // Ce que demande un négociant pour les sciages qui manquent (U-0146) ; null si rien ne manque.
+  achatCentimes: Centimes | null;
 }
 
 // Ce qui a limité le dernier jour de sciage.
@@ -174,6 +177,7 @@ const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 
 export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
+  const prixDAchat = creerAchatDeSciages(monde, p);
   const chaineDeLaScierie = creerChaineDeLaScierie(monde, p);
   const planDeMaScierie = creerVueDuPlanDeProduction(monde, p);
   const changement = creerChangementDeLigne(p);
@@ -334,6 +338,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   function leCarnet(scierie: Scierie, jour: number, lire: LireModule): MaScierie['carnet'] {
     const carnet = carnetDe(lire<EtatDesScieries>('scierie'), scierie.rang);
     const { propositions, acceptees, retards, semainePassee } = carnet;
+    const { sciages } = lire<EtatDesScieries>('scierie');
     // Ce que les commandes déjà vues prendront de chaque produit, dans l'ordre des échéances.
     const promis = new Map<string, number>();
     const voir = (c: CommandeDeSciages): CommandeDuJoueur => {
@@ -344,7 +349,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       const { sechage } = monde().essences[c.essence].scie!;
       const joursDeSciage = Math.max(0, c.echeance - jour - (seVendSeche(c) ? sechage.cycleJours : 0));
       const secheATempsM3 = carnet.enSechage.filter((l) => l.essence === c.essence && l.certifie === c.certifie && l.sortLe <= c.echeance && familleDe(l) === c.famille).reduce((s, l) => s + l.volumeM3, 0);
-      return { id: c.id, famille: c.famille, essence: c.essence, certifie: c.certifie, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > secheATempsM3 + parJour * joursDeSciage };
+      return { id: c.id, famille: c.famille, essence: c.essence, certifie: c.certifie, volumeM3: c.volumeM3, pretM3: c.pretM3, prixM3Centimes: c.prixM3, echeanceLe: c.echeance, retardPossible: avantM3 > secheATempsM3 + parJour * joursDeSciage, achatCentimes: estPrete(c) ? null : prixDAchat(c, sciages) };
     };
     return {
       acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois'),

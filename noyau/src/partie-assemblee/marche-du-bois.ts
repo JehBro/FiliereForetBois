@@ -13,6 +13,7 @@ import { limiteProprietaire } from '../bots/limites';
 import { compteDansLaLimiteDeCoupeRase } from '../marche/certification';
 import { grandeLigneOffreALaSeanceSurUnGreAGre, rachatAccepteParLeProprietaire } from '../marche/exterieur';
 import { prixDemandeApresInvendus } from '../marche/invendus';
+import { commencerLeMois, type SuiviDeLAttente } from '../supply/attente';
 import { indice, type Transaction as Cotation } from '../marche/indice';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
@@ -123,7 +124,12 @@ export interface EtatDuMarche {
   indices: Record<string, Centimes>;
   cotations: Cotation[];
   ventes: Vente[];
+  // Les coupes des autres en attente d'un acheteur, mois après mois (D-0392 P3).
+  attente?: SuiviDeLAttente;
 }
+
+// De gré à gré, ou resté invendu à une séance : il part quand un acheteur se présente.
+export const attendUnAcheteur = (lot: LotSurPied): boolean => lot.enVenteDepuis !== null && (!lot.enSeance || lot.seancesPassees > 0);
 
 export type OrdreDuMarche =
   | { type: 'creer_lot'; lot: Omit<LotSurPied, 'id' | 'creeLe' | 'enVenteDepuis' | 'seancesPassees'> }
@@ -551,7 +557,10 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const apresLaSeance = estJourDeSeance(jourDeJeu, monde(), p) ? tenirLaSeance(etat as EtatDuMarche, contexte) : (etat as EtatDuMarche);
-      return estPremierJourDuMois(jourDeJeu) ? mettreAJourLesIndices(apresLaSeance, jourDeJeu) : apresLaSeance;
+      if (!estPremierJourDuMois(jourDeJeu)) return apresLaSeance;
+      const forets = contexte.lire<EtatDesForets>('forets');
+      const enAttente = apresLaSeance.lots.filter((l) => attendUnAcheteur(l) && !leJoueurVend(monde(), forets, l)).map(({ id, volumeAnnonce }) => ({ id, volume: volumeAnnonce }));
+      return { ...mettreAJourLesIndices(apresLaSeance, jourDeJeu), attente: commencerLeMois(apresLaSeance.attente, enAttente) };
     },
     executerOrdre: (etat, ordre: Ordre, contexte) => executer(etat as EtatDuMarche, ordre as unknown as OrdreDuMarche, contexte),
   };

@@ -10,8 +10,9 @@ import { depuisM3, versM3 } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
-import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { creerEstimation, volumeAnnonce } from '../recolte/estimation';
+import { departsParMois, partQuiPartEnUnMois, type SuiviDeLAttente } from '../supply/attente';
 import type { ClasseQualite } from '../supply/stocks';
 import { debutDeLAnnee, moisPlusTard, positionDansLAnnee, premierJourDuMois } from '../temps/calendrier';
 import type { EtatDesAutorisations } from './autorisations';
@@ -23,7 +24,7 @@ import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { coupeDuJoueur, sorteDeLaCoupe, type SorteDeCoupe } from './coupes-du-joueur';
 import { uniteExpertisee } from './expertises';
 import { leJoueurVend } from './gestion-pour-autrui';
-import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
+import { attendUnAcheteur, estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { sePeutCouper, type Monde } from './monde';
 import { creerPlanDeGestion } from './plan-de-gestion';
 import type { EtatDesForets } from './proprietes';
@@ -77,6 +78,13 @@ interface BoisDUneCoupe {
   sciages: { essence: string; classe: string; m3: number }[];
 }
 
+interface MiseEnVente {
+  le: number;
+  // Part de la coupe mise en vente ce jour-là.
+  part: number;
+  enSeance: boolean;
+}
+
 export interface ContexteDePrevision {
   lire: LireModule;
   jourDeJeu: number;
@@ -88,8 +96,19 @@ const JOURS_ENTRE_SEANCES_AU_PLUS = 400; // constante : technique, plus d'une an
 
 export const moisAVenir = (jour: number, nombre: number): number[] => Array.from({ length: nombre }, (_, rang) => moisPlusTard(premierJourDuMois(jour), rang));
 
-export const margeMesuree = (quoi: 'ventes' | 'transports', p: Parametres): MargeDUnePrevision =>
-  (lireValeur(p, 'marge_prevision') as Record<typeof quoi, MargeDUnePrevision>)[quoi];
+export const margeMesuree = (quoi: 'ventes' | 'transports', p: Parametres): MargeDUnePrevision => {
+  const marges = lireTable(p, 'marge_prevision');
+  const lire = (periode: string) => valeurDeLaTable(marges, `${quoi}_${periode}`, 'marge_prevision');
+  return { mois: lire('1_mois'), total: lire(quoi === 'ventes' ? '12_mois' : '6_mois') };
+};
+
+// D-0392 P3 : quand part un bois qui commence à attendre, d'après les mois passés de la partie.
+export function creerDeparts(attente: SuiviDeLAttente | undefined, jour: number, nombreDeMois: number) {
+  const partParMois = partQuiPartEnUnMois(attente?.passes ?? []);
+  const fin = moisPlusTard(premierJourDuMois(jour), 1);
+  const partDuMoisEnCours = (fin - jour) / (fin - premierJourDuMois(jour));
+  return (entreeAuRang: number) => departsParMois(entreeAuRang, nombreDeMois, partParMois, partDuMoisEnCours);
+}
 
 // D-0304 P4 : le flou d'une estimation est l'erreur du niveau succinct, sans expertise de ces forêts.
 const ecartDuFlou = (p: Parametres): number => creerEstimation(p).ecartTypeDEstimation(valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation'), false);
@@ -156,17 +175,32 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
     const { lire, jourDeJeu: jour } = contexte;
     const { unites } = lire<EtatDeLaForet>('croissance');
     const forets = lire<EtatDesForets>('forets');
-    const { lots, retires } = lire<EtatDuMarche>('marche');
+    const { lots, retires, attente } = lire<EtatDuMarche>('marche');
     const reponses = new Map(lire<EtatDesAutorisations>('reglementation').demandes.map((d) => [d.lot, d.reponseLe]));
     const secteurDe = creerSecteurs(monde());
     const mois = moisAVenir(jour, MOIS_PREVUS);
     const finDuDernier = moisPlusTard(mois[0], MOIS_PREVUS);
     const rangDuMois = (le: number): number | null => (le >= finDuDernier ? null : mois.filter((debut) => debut <= le).length - 1);
     const prevus = new Map<string, BoisPrevu>();
+    const departs = creerDeparts(attente, jour, MOIS_PREVUS);
 
-    function ajouter(le: number, unite: number, auCatalogue: boolean, part: number, { composants, sciages }: BoisDUneCoupe): void {
-      const rang = rangDuMois(le);
-      if (rang === null || part === 0) return;
+    // La part qui se vend chaque mois. À une séance, tout part le même jour ; de gré à gré, le bois attend son acheteur.
+    function partsParMois(mises: MiseEnVente[]): number[] {
+      const parts = mois.map(() => 0);
+      for (const { le, part, enSeance } of mises) {
+        const rang = rangDuMois(le);
+        if (rang === null) continue;
+        if (enSeance) parts[rang] += part;
+        else for (const depart of departs(rang)) parts[depart.rang] += part * depart.part;
+      }
+      return parts;
+    }
+
+    function ajouter(parts: number[], unite: number, auCatalogue: boolean, facteur: number, bois: BoisDUneCoupe): void {
+      for (const [rang, part] of parts.entries()) if (part * facteur > 0) ajouterAuMois(rang, unite, auCatalogue, part * facteur, bois);
+    }
+
+    function ajouterAuMois(rang: number, unite: number, auCatalogue: boolean, part: number, { composants, sciages }: BoisDUneCoupe): void {
       const secteur = secteurDe(unite);
       const bois = (essence: string): BoisPrevu => {
         const cle = `${rang}|${secteur}|${essence}|${auCatalogue}`;
@@ -195,7 +229,8 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
         const [essence, classe] = cle.split('|');
         return { essence, classe, m3 };
       });
-      ajouter(le, lot.unite, auCatalogue, rapport, { composants: lot.composants, sciages });
+      const enSeance = lot.enSeance && !attendUnAcheteur(lot);
+      ajouter(partsParMois([{ le: enSeance ? le : Math.max(jour, lot.enVenteDepuis ?? le), part: 1, enSeance }]), lot.unite, auCatalogue, rapport, { composants: lot.composants, sciages });
     }
 
     const duJoueur = (lot: LotSurPied) => leJoueurVend(monde(), forets, lot);
@@ -206,38 +241,36 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
 
     // D-0337 P5 : une forêt dont la coupe est en vente, ou qui change de mains, n'en prépare pas d'autre.
     const occupees = new Set([...lots, ...retires, ...forets.annonces, ...forets.promesses].map((l) => l.unite));
-    const ceQueFerait = (archetype: Archetype, premierDuMois: number): [le: number, part: number][] => {
+    const ceQueFerait = (archetype: Archetype, premierDuMois: number): MiseEnVente[] => {
       const publique = archetype === 'publique';
       const abattue = publique ? partFaconnee : 0;
       const enSeance = (1 - abattue) * monde().ventes.partVendueEnSeance(archetype);
-      return [[premierDuMois, 1 - enSeance], [seanceApres(premierDuMois, publique), enSeance]];
+      return [{ le: premierDuMois, part: 1 - enSeance, enSeance: false }, { le: seanceApres(premierDuMois, publique), part: enSeance, enSeance: true }];
     };
     const chances = proprietaires.chancesDeCouper(lire<EtatDesBots>('bots').rythmeDesCoupes ?? 1, { lire });
-    const decisions = new Map([...new Set(chances.map((c) => c.archetype))].map((archetype) => [archetype, mois.slice(1).map((debut) => ceQueFerait(archetype, debut))]));
+    const decisions = new Map([...new Set(chances.map((c) => c.archetype))].map((archetype) => [archetype, {
+      prochaine: partsParMois(ceQueFerait(archetype, mois[1])),
+      toutes: partsParMois(mois.slice(1).flatMap((debut) => ceQueFerait(archetype, debut))),
+    }]));
     const archetypes = new Map(chances.map((c) => [c.rang, c.archetype]));
 
     for (const { rang, archetype, chanceParMois } of chances) {
       if (occupees.has(rang)) continue;
       const unite = unites[rang];
-      const [prochaine] = decisions.get(archetype)!;
+      const { prochaine, toutes } = decisions.get(archetype)!;
       // I-0061 B1 : un bois menacé se vend dès le mois suivant.
       if (chablisAVendre(unite).length > 0) {
-        const bois = boisDe(COUPE_DES_CHABLIS, unite);
-        for (const [le, part] of prochaine) ajouter(le, rang, false, part, bois);
+        ajouter(prochaine, rang, false, 1, boisDe(COUPE_DES_CHABLIS, unite));
         continue;
       }
       const coupe = prochaineCoupe(unite);
-      if (coupe === null) continue;
-      const parMois = new Map<number, number>();
-      for (const [le, part] of decisions.get(archetype)!.flat()) parMois.set(le, (parMois.get(le) ?? 0) + part * chanceParMois);
-      const bois = boisDe(coupe, unite);
-      for (const [le, part] of parMois) ajouter(le, rang, false, part, bois);
+      if (coupe !== null) ajouter(toutes, rang, false, chanceParMois, boisDe(coupe, unite));
     }
     // Un lot retiré sans acheteur revient quelques mois plus tard (D-0289 P5).
     for (const { unite, partDeLaCoupe, retourLe } of retires) {
       const archetype = archetypes.get(unite);
       const coupe = archetype === undefined ? null : prochaineCoupe(unites[unite]);
-      if (coupe !== null) for (const [le, part] of ceQueFerait(archetype!, Math.max(retourLe, mois[1]))) ajouter(le, unite, false, part * partDeLaCoupe, boisDe(coupe, unites[unite]));
+      if (coupe !== null) ajouter(partsParMois(ceQueFerait(archetype!, Math.max(retourLe, mois[1]))), unite, false, partDeLaCoupe, boisDe(coupe, unites[unite]));
     }
 
     const flouter = (bois: BoisPrevu): BoisPrevu => {

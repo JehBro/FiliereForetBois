@@ -20,6 +20,7 @@ const ETAGES: Record<NomDEtage, string> = {
 export const COMMENT_LIRE_LES_JOURS = 'Un jour de sciage, c’est ce que la ligne scie en une journée à sa cadence normale. Pour les sciages, c’est le temps qu’elle met à les produire.';
 export const CE_QUE_DISENT_LES_SEMAINES = 'Ce que la ligne pourra scier sans nouvel achat : le bois du parc, celui qui sort de vos chantiers, vos contrats, et des camions qui livrent comme ces dernières semaines.';
 export const CE_QUE_DIT_LE_TRANSPORT = 'Prévu : le bois qui attendait un camion en début de semaine, dans la limite de ce que le parc pouvait recevoir. Les camions servent aussi d’autres clients, et ne passent pas sur une piste mouillée.';
+export const COMMENT_MARCHE_LE_PARC = 'Les camions déchargent au stock d’entrée, puis les grumes sont triées par diamètre. Ce qui ne tient pas dans son box reste à l’entrée, et un camion ne décharge pas si le box de son bois est plein.';
 export const RIEN_A_SIGNALER = 'Rien à signaler : la ligne a du bois pour les prochaines semaines.';
 export const AUCUNE_LIVRAISON = 'Le suivi commence avec la première semaine de la scierie.';
 
@@ -33,14 +34,23 @@ const jours = (nombre: number): string => {
 
 export const lignesDesEtages = ({ etages }: Chaine): string[][] => etages.map(({ nom, volumeM3, joursDeSciage }) => [ETAGES[nom], volume(volumeM3), jours(joursDeSciage)]);
 
-export const lignesDesBoxes = ({ boxes }: Chaine): string[][] => boxes.map(({ classe, volumeM3 }) => [classe === null ? 'Diamètre inconnu' : `${classe} cm`, volume(volumeM3)]);
+// Le stock d'entrée, puis un box par diamètre (U-0028).
+export const lignesDuParc = ({ stockEntree, boxes }: Chaine): string[][] => [
+  ['Stock d’entrée', volume(stockEntree.volumeM3), volume(stockEntree.capaciteM3)],
+  ...boxes.map(({ classe, volumeM3, capaciteM3 }) => [`Box ${classe} cm`, volume(volumeM3), volume(capaciteM3)]),
+];
+
+export const diametresInconnus = ({ diametreInconnuM3 }: Chaine): string | null =>
+  (Math.round(diametreInconnuM3) === 0 ? null : `${volume(diametreInconnuM3)} venus sans diamètre connu sont répartis entre les boxes.`);
 
 export function alertesDeLaChaine({ chaine, saisieVendueLe }: Pick<MaScierie, 'chaine' | 'saisieVendueLe'>): string[] {
-  const { ruptureLe, parcSature, commandes: { menacees } } = chaine;
+  const { ruptureLe, parcSature, boxes, commandes: { menacees } } = chaine;
+  const pleins = parcSature ? [] : boxes.filter((b) => b.bloqueM3 > 0);
   return [
     // Une scierie saisie n'achète plus : l'écran le dit déjà.
     ...(ruptureLe === null || saisieVendueLe !== null ? [] : [phraseDeLaRupture(ruptureLe)]),
     ...(parcSature ? ['Le parc est plein : le bois qui attend dehors ne peut pas entrer.'] : []),
+    ...pleins.map(({ classe, bloqueM3 }) => `Le box ${classe} cm est plein : ${volume(bloqueM3)} de ce diamètre attendent dehors qu’il se vide.`),
     ...(menacees === 0 ? [] : [menacees === 1 ? 'Une commande risque de ne pas être prête à temps.' : `${menacees} commandes risquent de ne pas être prêtes à temps.`]),
   ];
 }

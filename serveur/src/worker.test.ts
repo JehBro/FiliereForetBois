@@ -300,6 +300,8 @@ describe('premier lancement (V16), de bout en bout', () => {
     const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
     expect((await commander({ type: 'transferer_des_grumes', de: 0, vers: 1, essence: 'chene_sessile', classe: null })).corps).toEqual({ erreur: 'scierie_inconnue' });
     expect((await commander({ type: 'repondre_a_une_commande', scierie: 0, commande: 1, accepter: true })).corps).toEqual({ erreur: 'scierie_inconnue' });
+    expect((await commander({ type: 'acheter_des_sciages', scierie: 0, commande: 1 })).corps).toEqual({ erreur: 'scierie_inconnue' });
+    expect((await commander({ type: 'acheter_des_sciages', scierie: 0 })).corps).toEqual({ erreur: 'commande_refusee' });
     expect((await commander({ type: 'repondre_a_une_commande', scierie: 0, commande: 1 })).corps).toEqual({ erreur: 'commande_refusee' });
     expect((await commander({ type: 'choisir_le_niveau_du_plan', scierie: 0, niveau: 'manuel' })).corps).toEqual({ erreur: 'scierie_inconnue' });
     expect((await commander({ type: 'planifier_la_production', scierie: 0, lundi: 7, lignes: 'tout' })).corps).toEqual({ erreur: 'commande_refusee' });

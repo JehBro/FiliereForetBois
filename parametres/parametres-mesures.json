@@ -3,15 +3,17 @@
   {
    "nom": "marge_prevision",
    "valeur": {
-    "ventes": { "mois": 0.44, "total": 0.25 },
-    "transports": { "mois": 0.7, "total": 0.7 }
+    "ventes_12_mois": 0.2,
+    "ventes_1_mois": 0.39,
+    "transports_6_mois": 0.47,
+    "transports_1_mois": 0.48
    },
    "unite": "part du volume prévu ; écart que deux prévisions sur trois ne dépassent pas, mesuré sur des parties jouées avec outils/banc-b6",
    "source": "sans source",
-   "version": "2027-01-01.4",
+   "version": "2027-01-01.5",
    "statut": "calé",
    "portee": "global",
-   "decision": "D-0390"
+   "decision": "D-0392"
   }
  ]
 }

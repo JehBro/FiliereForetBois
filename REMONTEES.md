@@ -6,29 +6,34 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-107 : plan de production, lectures à confirmer ; marge mesurée des prévisions
-Où : U-0141, U-0147, D-0160 S2 et S7, `variabilite_debit_semaine` ; D-0390, D-0171 F1, U-0129 à U-0131
+### Remontée R-108 : parc à grumes, pannes, prévisions et négoce de sciages, lectures à confirmer
+Où : U-0028, D-0013, D-0243 P3 ; U-0146, R06-21 ; D-0392 P2 à P4, D-0390
 Constat :
 
-1. Le plan de production est construit, dans l'écran Scieries, onglet « Plan ». Voici comment le registre est lu :
-a. Le « produit » est la famille de sciages que donne la grume, d'après son essence et sa qualité. Le joueur choisit donc une essence, une classe de diamètre et cette famille, et non une section.
-b. Quatre semaines se planifient d'avance. Une semaine se change jusqu'à son lundi.
-c. Une semaine laissée vide se scie en automatique, même à la main : la ligne ne s'arrête pas faute de plan.
-d. Assisté : le jeu propose ce que l'automatique scierait, d'abord le plus vieux bois du parc. Le joueur valide ou corrige.
-e. Le retard pris dans la semaine se rattrape les jours suivants, dans la limite de ce que la ligne scie en un jour. Une sorte de bois absente du parc n'est pas remplacée par une autre : la ligne scie moins.
-f. Le réalisé s'écarte du plan par la variation de débit de la semaine, les arrêts de la ligne et le bois manquant. Les pannes, citées par U-0141, n'existent pas dans le jeu : le registre ne donne ni leur fréquence ni leur durée.
-g. Les trois niveaux (à la main, assisté, automatique) ne valent que pour la production. Ceux des camions, des chantiers et des achats (U-0147) restent à construire.
+1. Le parc à grumes (U-0028) est construit pour toutes les scieries, celles des bots comprises. Voici comment le registre est lu :
+a. D-0243 P3 répartit les boxes « selon le mix de diamètres », mais le fichier de paramètres ne donne pas ce mix. Il se calcule au départ de la partie : le bois à scier des forêts du bassin, pour les essences que la scierie peut scier, rangé selon le diamètre moyen de chaque forêt. Il ne change plus ensuite.
+b. Les camions déchargent au stock d'entrée, et le tri se fait le soir. Ce qui ne tient pas dans son box reste à l'entrée, et la ligne peut le scier.
+c. Un camion ne décharge pas si le box de son bois est plein, ou si l'entrée n'a plus de place. Un lot plus gros que l'entrée passe quand elle est vide, sinon il attendrait toujours.
+d. Le bois du premier jour et celui acheté hors du bassin n'ont pas de diamètre connu : ils se partagent entre les boxes selon le mix, et seul le stock d'entrée peut les refuser.
+e. Sur deux ans, en Nouvelle-Aquitaine, les scieries des bots scient autant qu'avant, à 2 % près, et aucune ne ferme de plus. Leurs parcs sont un peu moins remplis, et un peu plus de bois attend au bord des routes.
 
-2. La marge des prévisions est mesurée : six parties de cinq ans, jouées par les bots seuls, sur quatre bassins du jeu de 100 000 ha (Nouvelle-Aquitaine et Auvergne-Rhône-Alpes deux fois, Grand Est, Occitanie). Ventes : 25 % sur douze mois, 44 % pour un mois seul. Transports : 70 % sur six mois comme pour un mois seul.
-   L'écart affiché est celui que deux prévisions sur trois ne dépassent pas. Il est bien plus large que les 15 % d'avant, et il penche toujours du même côté : la prévision annonce trop. La cause principale est le bois déjà en vente qui attend un acheteur, et celui qui attend un camion : la prévision le compte tout entier dans les premiers mois, alors qu'une partie traîne des mois. Dans une partie suivie de près, la moitié environ des coupes en vente de gré à gré attendait depuis plus de trois mois. Pour les transports, l'écart sur six mois est donc aussi large que celui d'un seul mois.
-   Options vues : A. garder la prévision et afficher cette marge ; B. ne compter chaque mois que la part du bois en attente qui part d'ordinaire en un mois, d'après les mois passés de la partie : la prévision se rapproche du réel, et la marge se remesure.
-   Recommandation du développeur : B, surtout pour les transports, dont la prévision sert peu aujourd'hui ; non décidée. En attendant, A est construite.
+2. Les pannes de ligne (D-0392 P2) tombent au hasard, indépendamment d'une scierie et d'un jour à l'autre. Leur nombre varie donc d'une année à l'autre, autour de la moyenne. Le joueur l'apprend le jour même, dans son journal. Avec un plan de production, le retard se rattrape les jours suivants de la semaine.
 
-3. À inscrire au fichier de paramètres du registre : `marge_prevision`, avec les valeurs ci-dessus. Le registre ne l'ayant pas, elle vit dans `parametres/parametres-mesures.json` ; l'entrée du registre prendra sa place. Le tirage flou de chaque estimation (D-0171 F1) garde l'erreur d'une forêt non expertisée, et l'écart mesuré le contient.
+3. La prévision (D-0392 P3) lit « parti dans le mois » comme ce qui est parti du bois déjà en attente au début du mois. Le mois en cours compte pour ses jours restants. Une coupe qui attend sa séance compte entière à cette séance ; invendue, elle rejoint le bois en attente. Le bois et les coupes du joueur restent exacts.
 
-Ce qui est bloqué : les pannes, et rien d'autre.
+4. La marge est remesurée sur les six mêmes parties. Ventes : 20 % sur douze mois (25 % avant), 39 % pour un mois seul (44 %). Transports : 47 % sur six mois (70 %), 48 % pour un mois seul (70 %). Ces valeurs sont à inscrire au fichier de paramètres du registre. D'ici là, elles vivent dans `parametres/parametres-mesures.json` et passent devant les anciennes.
+   L'écart reste du même côté, ce que D-0392 donne comme condition de réouverture : il se vend d'ordinaire 84 % de ce qui est prévu, et il se transporte 61 % du volume prévu.
+   Options vues : A. garder la prévision et sa marge ; B. corriger chaque prévision par le rapport entre le réel et le prévu des mois passés de la partie, ce qui retire le penchant sans en chercher la cause ; C. chercher d'abord la cause, qui peut aussi venir des ventes prévues, d'où découlent une partie des transports.
+   Recommandation du développeur : C, puis B si rien ne s'explique ; non décidée. En attendant, A est construite.
+
+5. L'achat de sciages (U-0146) se fait depuis le carnet. Lectures : le joueur achète d'un coup tout ce qui manque à une commande acceptée, et rien d'autre ; le négociant a toujours ce qu'il faut et livre le jour même ; il se paie au même délai que les ventes de sciages ; quand un produit mêle deux qualités, le prix du marché est leur moyenne. Aucune scierie de bot ne vend ses sciages au joueur : seul le négociant est construit.
+
+Ce qui est bloqué : rien.
 
 ## Closes
+
+### Remontée R-107 : plan de production, lectures à confirmer ; marge mesurée des prévisions
+Close par D-0392 (2027-01-01), construite. Les lectures 1a à 1g sont confirmées ; les lignes ont de grosses pannes, à débit moyen égal ; chaque mois, les prévisions ne comptent que la part du bois en attente qui part d'ordinaire en un mois. La marge remesurée et le penchant qui reste sont dans R-108.
 
 ### Remontée R-106 : chaîne d'approvisionnement d'une scierie, lectures à confirmer
 Close par D-0391 (2027-01-01) : les lectures b à g sont confirmées. Le parc unique est un retard de construction : les boxes viendront avec U-0028.

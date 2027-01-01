@@ -9,9 +9,9 @@ import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import {
-  alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDeLaLigneNeuve, intituleDuCredit, ligneDeLaCommande, lignesDeLaLigneNeuve, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
+  alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_FAIT_LE_NEGOCIANT, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDeLaLigneNeuve, intituleDuCredit, ligneDeLaCommande, lignesDeLaLigneNeuve, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
   phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuChantier, phrasesDeLInstallation, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
-  CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
+  CE_QUE_FAIT_LE_STOCK, lignesDuStock, offreDuNegociant, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { maChaine } from './chaine';
@@ -262,11 +262,19 @@ function carnet(scierie: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTM
     cadre.append(envoyer(true, 'Accepter'), envoyer(false, 'Refuser'));
     return cadre;
   };
+  const acheter = (commande: Commande) => {
+    const offre = offreDuNegociant(commande);
+    if (offre === null) return '';
+    const cadre = element('div', { class: 'boutons-de-vente' });
+    cadre.append(bouton(offre, () => void ordonner({ type: 'acheter_des_sciages', scierie: scierie.rang, commande: commande.id }).then((refus) => cadre.replaceChildren(aide(refus ?? EN_ATTENTE)))));
+    return cadre;
+  };
   return [
     aide(CE_QU_EST_LE_CARNET),
     reglerLeCarnet(scierie, ordonner),
     element('h2', {}, 'Commandes à livrer'),
-    acceptees.length === 0 ? element('p', {}, 'Aucune commande à livrer.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement'], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c)]), 1),
+    acceptees.length === 0 ? element('p', {}, 'Aucune commande à livrer.') : table(['Sciages', 'Volume', 'Prix par m³', 'À livrer le', 'Avancement', ''], acceptees.map((c) => [...ligneDeLaCommande(c), etatDeLaCommande(c), acheter(c)]), 1),
+    ...(acceptees.length === 0 ? [] : [aide(CE_QUE_FAIT_LE_NEGOCIANT)]),
     element('p', {}, phraseDesRetards(scierie)),
     element('h2', {}, 'Stock de sciages'),
     element('p', {}, phraseDesSechoirs(scierie)),

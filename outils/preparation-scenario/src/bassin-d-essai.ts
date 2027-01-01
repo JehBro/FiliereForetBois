@@ -61,6 +61,7 @@ const REMPLACENT_LES_VALEURS_PRIVEES = {
   mois_ralentissement: [1, 2],
   salaries_par_ligne: { grande_canter: 50, moyenne: 10, petite_ruban: 2 },
   part_production_en_commandes: 0.5,
+  pannes_ligne_par_an: { grosse_nombre: 4, grosse_duree_jours: 0.5, tres_grosse_nombre: 2, tres_grosse_duree_jours: 1 },
   capacite_stock_sciages_semaines: 10,
   part_demande_sechee: { construction: 1, menuiserie: 1, exterieur: 0, divers: 0, emballage: 0 },
   prix_bois_industrie_t: 40,
