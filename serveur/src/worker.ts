@@ -152,6 +152,11 @@ async function routerJoueur(requete: Request, env: Env, chemin: string, jeton: s
     const vue = await partie.marche(compte);
     return vue === null ? departAChoisir() : json(vue);
   }
+  // U-0129 à U-0131.
+  if (methode === 'GET' && chemin === '/api/previsions') {
+    const vue = await partie.previsions();
+    return vue === null ? departAChoisir() : json(vue);
+  }
   // V13 (D-0274 point 3).
   if (methode === 'GET' && chemin === '/api/cartes') {
     const vue = await partie.cartes(compte);

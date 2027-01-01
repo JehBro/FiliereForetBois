@@ -16,6 +16,7 @@ import { droitsDePriorite, valeurDeRevente } from '../marche/forets';
 import { prixMinimumParDefaut } from '../marche/invendus';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, lireTable, type Parametres } from '../parametres';
+import { debutDeLAnnee } from '../temps/calendrier';
 import type { ClasseQualite } from '../supply/stocks';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
 import { creerDebroussaillement } from './debroussaillement-des-forets';
@@ -263,7 +264,6 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const verification = creerVerification(monde, p, expertises, valeurs);
   const gestions = creerGestionPourAutrui(monde, p);
   const { plan } = verification;
-  const debutDeLAnnee = (annee: number): number => (annee - 1) * JOURS_PAR_AN;
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const tauxDeFrais = Object.values(lireTable(p, 'frais_acquisition_foret')).reduce((s, taux) => s + taux, 0);
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;

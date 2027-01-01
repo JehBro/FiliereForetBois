@@ -25,9 +25,11 @@ import { listeDesForetsAGerer } from './gestion';
 import { listeDesForetsAVendre } from './forets-a-vendre';
 import { courbeDansLeTemps, DEMI_ECRAN } from './graphiques';
 import { onglets } from './onglets';
+import { previsionsDuMarche, type LirePrevisions } from './previsions';
 
 export interface AccesAuMarche {
   lire(): Promise<Marche>;
+  previsions: LirePrevisions;
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
   offrir(demande: CommandeDeCoupe | CommandeDeVente | CommandeDeContrat | CommandeDeCertificat): Promise<string | null>;
 }
@@ -43,6 +45,7 @@ export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promis
     return onglets('Marché', 'marche', [
       { nom: 'Prix', contenu: () => prix(marche) },
       { nom: 'Coupes à vendre', contenu: () => [coupes(marche, acces.offrir, voir)] },
+      { nom: 'Prévisions', contenu: () => previsionsDuMarche(acces.previsions) },
       { nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois, acces.offrir) },
       { nom: 'Contrats', contenu: () => mesContrats(marche, acces.offrir) },
       { nom: 'Certification', contenu: () => [certification(marche, acces.offrir)] },

@@ -46,6 +46,8 @@ export interface LotSurPied {
   // Volume annoncé aux acheteurs, avec son erreur d'estimation (D-0176).
   volumeAnnonce: Volume;
   exploitationM3: Centimes;
+  // Jour où son vendeur l'a mis en vente, ou en a demandé l'autorisation.
+  creeLe: number;
   // Vide tant que la coupe n'est pas permise.
   enVenteDepuis: number | null;
   enSeance: boolean;
@@ -124,7 +126,7 @@ export interface EtatDuMarche {
 }
 
 export type OrdreDuMarche =
-  | { type: 'creer_lot'; lot: Omit<LotSurPied, 'id' | 'enVenteDepuis' | 'seancesPassees'> }
+  | { type: 'creer_lot'; lot: Omit<LotSurPied, 'id' | 'creeLe' | 'enVenteDepuis' | 'seancesPassees'> }
   | { type: 'remettre_en_vente'; bois: BoisDuChantier; rendu?: true }
   | { type: 'ouvrir_a_la_vente'; lot: number }
   | { type: 'retirer'; lot: number }
@@ -499,7 +501,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function remettreEnVente(etat: EtatDuMarche, { id, unite, acheteur, composants, coutM3 }: BoisDuChantier, rendu: true | undefined, jour: number): EtatDuMarche {
     const lot: LotSurPied = {
       id: etat.prochainLot, unite, vendeur: acheteur, partDeLaCoupe: 1, prelevement: [], repartDeZero: false, composants, volumeAnnonce: volumeTotal(composants), exploitationM3: coutM3,
-      enVenteDepuis: jour, enSeance: true, enGreAGre: false, revente: { chantier: id, ...(rendu === undefined ? {} : { rendu }) }, seancesPassees: 0,
+      creeLe: jour, enVenteDepuis: jour, enSeance: true, enGreAGre: false, revente: { chantier: id, ...(rendu === undefined ? {} : { rendu }) }, seancesPassees: 0,
     };
     return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, lot] };
   }
@@ -507,7 +509,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function executer(etat: EtatDuMarche, ordre: OrdreDuMarche, contexte: ContexteDePas): EtatDuMarche {
     switch (ordre.type) {
       case 'creer_lot':
-        return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, { ...ordre.lot, id: etat.prochainLot, enVenteDepuis: null, seancesPassees: 0 }], retires: etat.retires.filter((r) => r.unite !== ordre.lot.unite) };
+        return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, { ...ordre.lot, id: etat.prochainLot, creeLe: contexte.jourDeJeu, enVenteDepuis: null, seancesPassees: 0 }], retires: etat.retires.filter((r) => r.unite !== ordre.lot.unite) };
       case 'remettre_en_vente':
         return remettreEnVente(etat, ordre.bois, ordre.rendu, contexte.jourDeJeu);
       case 'ouvrir_a_la_vente': {

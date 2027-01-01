@@ -4,6 +4,7 @@ import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-ass
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
+import type { VueDesPrevisions } from '../../../noyau/src/partie-assemblee/vue-des-previsions';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
@@ -152,6 +153,16 @@ export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateD
     })),
     contrats: vue.contrats.map((c) => ({ ...c, finDeLAnneeLe: dater(c.finDeLAnneeLe), finitLe: dater(c.finitLe) })),
     derniereSeance: vue.derniereSeance && { ...vue.derniereSeance, jour: dater(vue.derniereSeance.jour) },
+  };
+}
+
+export function daterLesPrevisions(vue: VueDesPrevisions, dater: Dater): VueDesPrevisions<DateDuJoueur> {
+  const { ventes, transports, scieries } = vue;
+  return {
+    ...vue,
+    ventes: { ...ventes, mois: ventes.mois.map(dater), mesCoupes: ventes.mesCoupes.map((c) => ({ ...c, le: c.le === null ? null : dater(c.le) })) },
+    transports: { ...transports, mois: transports.mois.map(dater) },
+    scieries: scieries.map((s) => ({ ...s, abattu: s.abattu.map((b) => ({ ...b, coupeEn: dater(b.coupeEn) })) })),
   };
 }
 

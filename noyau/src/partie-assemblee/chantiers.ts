@@ -130,10 +130,52 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
   // D-0293 P2 : gazole, assurance et transferts de machines.
   const annexes = (montant: Centimes): Centimes => Math.round(monde().recolte.chargesAnnexesETF(montant));
 
+  // Les ETF d'un côté, les équipes du joueur de l'autre, et à part chaque équipe venue pour un seul chantier.
+  function journee({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+    const avances = tous
+      .filter((c) => bois.get(c.id)!.avance)
+      .map((c) => avancerUnJour({ equipes: [{ id: EQUIPE_VENUE_EXPRES, chaine: c.chaine, region: c.region }], chantiers: [c] }, jour, chaines, 1));
+    const avecLesAvances = (etat: EtatExploitation, sorties: SortieDuJour[]) => ({
+      etat: { ...etat, chantiers: [...etat.chantiers, ...avances.flatMap((a) => a.etat.chantiers)] },
+      sorties: [...sorties, ...avances.flatMap((a) => a.sorties)],
+    });
+    const chantiers = tous.filter((c) => !bois.get(c.id)!.avance);
+    const enPropre = (c: Chantier) => bois.get(c.id)!.enPropre === true;
+    // Rendu par une équipe du joueur disparue, un chantier attend une ETF.
+    const pourLesETF = chantiers.filter((c) => !enPropre(c)).map((chantier): Chantier => {
+      const { equipe, ...c } = chantier;
+      return equipe === undefined || equipe > 0 ? chantier : { ...c, chaine: chaineDesETF(bois.get(c.id)!.unite) };
+    });
+    const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, 1);
+    const siens = chantiers.filter((c) => enPropre(c) && c.entreEnFile <= jour);
+    const decales = chantiers.filter((c) => enPropre(c) && c.entreEnFile > jour);
+    if (siens.length === 0) return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...decales] }, etf.sorties);
+    const equipesPresentes = mesEquipes(lire);
+    // Une équipe revendue ou saisie laisse son chantier à la suivante.
+    const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
+    const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
+    const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, 1);
+    return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, [...etf.sorties, ...joueur.sorties]);
+  }
+
+  // Fait avancer la file telle qu'elle est aujourd'hui, sans nouveau chantier ni nouvel arrêt.
+  function* journeesAVenir(lire: LireModule, aujourdhui: Jour, nombre: number): Generator<{ jour: Jour; sorties: SortieDuJour[]; finis: Set<number> }> {
+    const exploitation = lire<EtatDeLExploitation>('exploitation');
+    const bois = new Map(exploitation.bois.map((b) => [b.id, b]));
+    let etat = { ...exploitation.chantiers, chantiers: exploitation.chantiers.chantiers.filter((c) => !bois.get(c.id)!.enVente) };
+    for (let jour = aujourdhui + 1; jour <= aujourdhui + nombre; jour++) {
+      const { etat: suivant, sorties } = journee(etat, bois, lire, jour);
+      const restants = new Set(suivant.chantiers.map((c) => c.id));
+      yield { jour, sorties, finis: new Set(sorties.map((s) => s.chantier).filter((id) => !restants.has(id))) };
+      etat = suivant;
+    }
+  }
+
   return {
     jeSaisFaire,
     chaineDesETF,
     annexes,
+    journeesAVenir,
 
     // Ce que coûtent les travaux qui restent, aujourd'hui et si une équipe vient d'une autre région.
     devisPourAvancer({ coutM3, enPropre }: BoisDuChantier, volumeRestant: Volume, jour: Jour): { debut: Jour; prix: Centimes; auLieuDe: Centimes } {
@@ -149,33 +191,7 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
       return bois.map(({ enPropre, ...b }) => (enPropre && equipes.some((e) => peutTravailler(e.chaine, monde().unites[b.unite].terrain)) ? { ...b, enPropre } : b));
     },
 
-    // Les ETF d'un côté, les équipes du joueur de l'autre, et à part chaque équipe venue pour un seul chantier.
-    journee({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
-      const avances = tous
-        .filter((c) => bois.get(c.id)!.avance)
-        .map((c) => avancerUnJour({ equipes: [{ id: EQUIPE_VENUE_EXPRES, chaine: c.chaine, region: c.region }], chantiers: [c] }, jour, chaines, 1));
-      const avecLesAvances = (etat: EtatExploitation, sorties: SortieDuJour[]) => ({
-        etat: { ...etat, chantiers: [...etat.chantiers, ...avances.flatMap((a) => a.etat.chantiers)] },
-        sorties: [...sorties, ...avances.flatMap((a) => a.sorties)],
-      });
-      const chantiers = tous.filter((c) => !bois.get(c.id)!.avance);
-      const enPropre = (c: Chantier) => bois.get(c.id)!.enPropre === true;
-      // Rendu par une équipe du joueur disparue, un chantier attend une ETF.
-      const pourLesETF = chantiers.filter((c) => !enPropre(c)).map((chantier): Chantier => {
-        const { equipe, ...c } = chantier;
-        return equipe === undefined || equipe > 0 ? chantier : { ...c, chaine: chaineDesETF(bois.get(c.id)!.unite) };
-      });
-      const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, 1);
-      const siens = chantiers.filter((c) => enPropre(c) && c.entreEnFile <= jour);
-      const decales = chantiers.filter((c) => enPropre(c) && c.entreEnFile > jour);
-      if (siens.length === 0) return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...decales] }, etf.sorties);
-      const equipesPresentes = mesEquipes(lire);
-      // Une équipe revendue ou saisie laisse son chantier à la suivante.
-      const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
-      const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
-      const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, 1);
-      return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, [...etf.sorties, ...joueur.sorties]);
-    },
+    journee,
 
     refus(commande: CommandeDeChantier, lire: LireModule): RefusDeChantier | null {
       const { chantier } = commande;

@@ -86,23 +86,20 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
   const capacites = lireTable(p, 'capacite_chantiers_mois');
   const capaciteDe = (chaine: TypeDEquipe) => valeurDeLaTable(capacites, chaine, 'capacite_chantiers_mois');
 
-  // Fait avancer la file telle qu'elle est aujourd'hui, sans nouveau chantier ni nouvel arrêt.
+  // Au rythme d'aujourd'hui.
   function prevoir(lire: LireModule, aujourdhui: number, suivis: Set<number>): Map<number, Prevision> {
-    const exploitation = lire<EtatDeLExploitation>('exploitation');
-    const bois = new Map(exploitation.bois.map((b) => [b.id, b]));
     const previsions = new Map<number, Prevision>();
-    let etat = { ...exploitation.chantiers, chantiers: exploitation.chantiers.chantiers.filter((c) => !bois.get(c.id)!.enVente) };
-    const attendus = etat.chantiers.filter((c) => suivis.has(c.id)).length;
-    let finis = 0;
-    for (let jour = aujourdhui + 1; jour <= aujourdhui + HORIZON_JOURS && finis < attendus; jour++) {
-      const journee = regles.journee(etat, bois, lire, jour);
-      const restants = new Set(journee.etat.chantiers.map((c) => c.id));
-      for (const { chantier } of journee.sorties.filter((s) => suivis.has(s.chantier))) {
-        const fin = restants.has(chantier) ? null : jour;
+    const { bois, chantiers } = lire<EtatDeLExploitation>('exploitation');
+    const enVente = new Set(bois.filter((b) => b.enVente).map((b) => b.id));
+    let attendus = chantiers.chantiers.filter((c) => suivis.has(c.id) && !enVente.has(c.id)).length;
+    if (attendus === 0) return previsions;
+    for (const { jour, sorties, finis } of regles.journeesAVenir(lire, aujourdhui, HORIZON_JOURS)) {
+      for (const { chantier } of sorties.filter((s) => suivis.has(s.chantier))) {
+        const fin = finis.has(chantier) ? jour : null;
         previsions.set(chantier, { debut: previsions.get(chantier)?.debut ?? jour, fin });
-        if (fin !== null) finis++;
+        if (fin !== null) attendus--;
       }
-      etat = journee.etat;
+      if (attendus === 0) break;
     }
     return previsions;
   }

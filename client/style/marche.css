@@ -11,6 +11,17 @@
   text-decoration: none;
 }
 
+.previsions {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.previsions :is(th, td) {
+  white-space: nowrap;
+}
+
 .marche-etroit {
   max-width: 24rem;
 }

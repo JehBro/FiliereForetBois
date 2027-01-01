@@ -510,6 +510,8 @@ export interface CoupeEnvisagee {
   aUnPSG: boolean;
   prevueAuPSG: boolean;
   autorisee: boolean;
+  /** D-0388 P1 : bois menacé (chablis, scolytés, dépérissants) : il se vend sans autorisation, quelle que soit la surface, avec ou sans plan. */
+  boisMenace?: boolean;
   /** Plafond de coupe rase du référentiel, si la forêt est certifiée (2, 5 ou 10 ha, R07-15). */
   plafondCoupeRaseCertificationHa?: number;
 }
@@ -546,10 +548,12 @@ export interface ModuleReglementation {
    * On part de la coupe envisagée et on additionne de proche en proche les coupes du même propriétaire, dans la même forêt ou une forêt voisine
    * d'une forêt déjà coupée, quel que soit leur dessin, faites dans les `fenetre_seul_tenant_mois` (12) mois du calendrier réel (D-0183) :
    * une coupe du 15 mars compte avec celles faites jusqu'au 14 mars de l'année suivante, ce jour compris. Dates AAAA-MM-JJ ; voisinage par paires.
+   * D-0389 : seules les coupes finales s'additionnent, y compris celles en vente ou en attente d'autorisation (date = date de mise en vente
+   * ou de demande d'autorisation ; pour une coupe faite, la date où elle a été coupée, précision) ; une forêt revendue ne compte plus ; une route ne sépare pas deux forêts (le voisinage donné l'inclut).
    */
   surfaceDUnSeulTenant(
     coupe: { foret: number; surfaceHa: number; date: string },
-    coupesPrecedentesDuProprietaire: { foret: number; surfaceHa: number; date: string }[],
+    coupesPrecedentesDuProprietaire: { foret: number; surfaceHa: number; date: string; finale: boolean; foretRevendue?: boolean }[],
     forestsVoisines: [number, number][],
     fenetreMois: number,
   ): number;

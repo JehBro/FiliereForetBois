@@ -11,11 +11,13 @@ import { ouvrirEcran } from './ecran';
 import { element } from './elements';
 import { table } from './finances';
 import { onglets } from './onglets';
+import { previsionsDesTransports, type LirePrevisions } from './previsions';
 
 type Commande = CommandeDeCamion | ReturnType<typeof reglageDeLOffre>;
 
 export interface AccesALaFlotte {
   lire(): Promise<Flotte>;
+  previsions: LirePrevisions;
   // Rend null si la demande est reçue, sinon la phrase à montrer.
   commander(commande: Commande): Promise<string | null>;
 }
@@ -27,6 +29,7 @@ export function ouvrirLaFlotte(acces: AccesALaFlotte): Promise<void> {
       { nom: 'Vendre des voyages', contenu: () => vendre(lue, acces.commander) },
       { nom: 'Bilan des voyages', contenu: () => bilan(lue) },
       { nom: 'Acheter un camion', contenu: () => [acheter(lue, acces.commander)] },
+      { nom: 'Prévisions', contenu: () => previsionsDesTransports(acces.previsions) },
     ], { rang: lue.camions.length === 0 ? 3 : 0 }));
 }
 

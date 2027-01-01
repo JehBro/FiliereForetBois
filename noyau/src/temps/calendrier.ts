@@ -55,6 +55,9 @@ export function anneeDe(jour: JourDeJeu): number {
   return Math.floor(jour / JOURS_PAR_ANNEE) + 1;
 }
 
+// Le 1er janvier de cette année de la partie, comptée depuis 1.
+export const debutDeLAnnee = (annee: number): JourDeJeu => (annee - 1) * joursParAnnee();
+
 export function estPremierJourDuMois(jour: JourDeJeu): boolean {
   return positionDansLAnnee(jour).jourDuMois === 1;
 }

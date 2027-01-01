@@ -29,6 +29,7 @@ import { lireCommandeDeVente, type CommandeDeVente, type RefusDeVente } from '..
 import { lireCommandeDeCoupe, type CommandeDeCoupe, type RefusDeCoupe } from '../../../noyau/src/partie-assemblee/coupes-achetees-par-le-joueur';
 import { MODULE_DES_OFFRES } from '../../../noyau/src/partie-assemblee/offres-de-coupe';
 import type { BoisExpose } from '../../../noyau/src/partie-assemblee/vue-de-l-absence';
+import type { VueDesPrevisions } from '../../../noyau/src/partie-assemblee/vue-des-previsions';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import { MODULE_DU_MATERIEL } from '../../../noyau/src/partie-assemblee/materiel-du-joueur';
@@ -51,7 +52,7 @@ import { AUCUNE_VISITE, noterAbsence, noterLecture, noterResumeLu, type Visite, 
 import type { Notion } from '../../../noyau/src/encyclopedie/encyclopedie';
 import { lireCommandeDeCarte, MODULE_DES_CARTES, type CommandeDeCarte, type RefusDeCarte, type VueDesCartes } from '../../../noyau/src/partie-assemblee/cartes-du-joueur';
 import { lireCommandeDeContrat, MODULE_DES_CONTRATS, type CommandeDeContrat, type RefusDeContrat } from '../../../noyau/src/partie-assemblee/contrats-d-appro';
-import { dateDuJoueur, daterLaForetAGerer, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLeScenario, daterLesEquipes, daterLesFinances, type DateDuJoueur } from '../partie/vues-datees';
+import { dateDuJoueur, daterLaForetAGerer, daterLaForetAVendre, daterLaParcelle, daterLaScierieDuBassin, daterLaSituation, daterMaScierie, daterLeJournal, daterLaFlotte, daterLeDepot, daterLeMarche, daterLeScenario, daterLesEquipes, daterLesFinances, daterLesPrevisions, type DateDuJoueur } from '../partie/vues-datees';
 import { prendre, type Instantane } from '../retours/instantane';
 
 // Choix techniques, pas des règles du jeu. Un jour de jeu coûte environ 10 ms sur un bassin
@@ -545,6 +546,14 @@ export class Partie extends DurableObject<Env> {
         lotsEnAttente: commandesEnAttente(partie, joueur).flatMap((c) => (c.module === MODULE_DES_OFFRES ? [c.lot] : [])),
         contratEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DES_CONTRATS),
       };
+    });
+  }
+
+  // U-0129 à U-0131.
+  previsions(): Promise<VueDesPrevisions<DateDuJoueur> | null> {
+    return this.chacunSonTour(async () => {
+      const ouverte = await this.ouvrir();
+      return ouverte === null ? null : daterLesPrevisions(ouverte.jeu.vueDesPrevisions(ouverte.partie.etat), (jour) => dateDuJoueur(jour, ouverte.parametres));
     });
   }
 

@@ -48,7 +48,7 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
     const erreur = valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation');
     const annonce = Math.max(1, volumeAnnonce(volumeTotal(composants), erreur, tirage(contexte)));
     const coutM3 = monde().recolte.coutAbattageDebardageM3(terrain, uniformePour(contexte, `chantier:${rang}`), desserte);
-    const lot: Omit<LotSurPied, 'id' | 'enVenteDepuis' | 'seancesPassees'> = {
+    const lot: Omit<LotSurPied, 'id' | 'creeLe' | 'enVenteDepuis' | 'seancesPassees'> = {
       unite: rang,
       vendeur,
       partDeLaCoupe: partRestante / nombre,

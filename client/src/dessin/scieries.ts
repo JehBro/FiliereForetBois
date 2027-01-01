@@ -17,11 +17,13 @@ import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
 import { table } from './finances';
 import { onglets } from './onglets';
+import { previsionsDeMaScierie, type LirePrevisions } from './previsions';
 
 export type OffreDeScierie = Omit<CommandeDeScierie, 'scieurDeDepart'>;
 
 export interface AccesAuxScieries {
   lire(): Promise<Scieries>;
+  previsions: LirePrevisions;
   // Rend null si l'offre est reçue, sinon la phrase à montrer.
   offrir(offre: OffreDeScierie): Promise<string | null>;
   transferer(commande: CommandeDeTransfert): Promise<string | null>;
@@ -136,7 +138,7 @@ function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: nu
 
 // ---------------------------------------------------------------- la sienne
 
-function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'transferer' | 'ordonner' | 'remplacerLaLigne'>): HTMLElement[] {
+function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'previsions' | 'transferer' | 'ordonner' | 'remplacerLaLigne'>): HTMLElement[] {
   const saisie = alerteDeSaisie(scierie);
   return [
     ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
@@ -148,6 +150,7 @@ function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: 
       { nom: 'Carnet', contenu: () => carnet(scierie, ordres.ordonner) },
       { nom: 'Production', contenu: () => production(scierie) },
       { nom: 'Achats de bois', contenu: () => achats(scierie, consignes) },
+      { nom: 'Bois à venir', contenu: () => previsionsDeMaScierie(ordres.previsions, scierie.rang) },
     ]),
   ];
 }

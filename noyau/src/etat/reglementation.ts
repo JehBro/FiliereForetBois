@@ -6,6 +6,7 @@
 // D-0164 K1 : PSG obligatoire à partir de seuil_psg_ha ; sans PSG agréé au-delà,
 // chaque coupe doit être autorisée ; sous ce seuil, seule une coupe forte au-delà
 // de seuil_coupe_forte_ha doit l'être. D-0387 P4 : ce seuil se juge d'un seul tenant chez un propriétaire.
+// D-0388 P1 : le bois menacé se vend toujours sans autorisation.
 // D-0066, R09-01, D-0189 N3 : reconstitution obligatoire, amende L163-2 si elle manque.
 
 import { centimes } from '../argent/argent';
@@ -24,6 +25,8 @@ export interface CoupeEnvisagee {
   aUnPSG: boolean;
   prevueAuPSG: boolean;
   autorisee: boolean;
+  // Arbres tombés, scolytés ou dépérissants.
+  boisMenace?: boolean;
   plafondCoupeRaseCertificationHa?: number;
 }
 
@@ -79,7 +82,8 @@ export function verifierCoupe(coupe: CoupeEnvisagee, seuils: SeuilsDeCoupe, amen
 }
 
 function coupeSansAutorisationRequise(coupe: CoupeEnvisagee, seuils: SeuilsDeCoupe): boolean {
-  if (coupe.autorisee || (coupe.aUnPSG && coupe.prevueAuPSG)) return false;
+  // D-0388 P1 : un bois menacé se signale seulement, avec ou sans plan, quelle que soit la surface.
+  if (coupe.boisMenace || coupe.autorisee || (coupe.aUnPSG && coupe.prevueAuPSG)) return false;
   if (coupe.surfaceForetHa >= seuils.seuilPsgHa) return true;
   // Sous le seuil de PSG, seule une coupe forte doit être autorisée. Le contrat ne
   // donne pas la part du volume prélevé : seule la coupe rase compte comme forte ici.
@@ -92,10 +96,17 @@ export interface CoupeDatee {
   le: JourDeJeu;
 }
 
+export interface CoupePrecedente extends CoupeDatee {
+  finale: boolean;
+  // À un autre propriétaire depuis.
+  foretRevendue?: boolean;
+}
+
 // D-0387 P4 : deux coupes se touchent quand leurs forêts sont voisines, ou par d'autres coupes de proche
 // en proche. Une coupe du 15 mars compte jusqu'au 14 mars suivant compris, pour une fenêtre de 12 mois.
-export function surfaceDUnSeulTenant(coupe: CoupeDatee, precedentes: CoupeDatee[], voisinesDe: (foret: number) => number[], fenetreMois: number): number {
-  const recentes = precedentes.filter((c) => moisPlusTard(c.le, fenetreMois) > coupe.le);
+// D-0389 : une éclaircie ne compte pas, ni une forêt revendue.
+export function surfaceDUnSeulTenant(coupe: CoupeDatee, precedentes: CoupePrecedente[], voisinesDe: (foret: number) => number[], fenetreMois: number): number {
+  const recentes = precedentes.filter((c) => c.finale && !c.foretRevendue && moisPlusTard(c.le, fenetreMois) > coupe.le);
   const coupees = new Set(recentes.map((c) => c.foret));
   const tenant = new Set([coupe.foret]);
   // Un Set parcourt aussi ce qu'on y ajoute en chemin.

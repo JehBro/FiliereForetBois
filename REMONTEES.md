@@ -6,40 +6,32 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-104 : plan simple de gestion du joueur, lectures à confirmer, et coupe des arbres tombés
-Où : U-0128, U-0167, D-0154 A1 à A4, D-0198 K4, D-0248 P6 ; `cout_psg`, `cout_avenant_psg`, `tolerance_programme_ans`
-Constat : le joueur peut faire un plan, en changer le programme et couper sans autorisation ce qui y est prévu. Deux points demandent un avis.
+### Remontée R-105 : prévisions de ventes, de bois et de transports, lectures à confirmer et marge affichée
+Où : U-0129, U-0130, U-0131, D-0155, D-0156, D-0171 F1 ; `erreur_estimation`, `facteur_erreur_sans_expertise`
+Constat : les trois prévisions sont construites, dans les écrans Marché, Scieries et Flotte. Deux points demandent un avis.
 
-1. Arbres tombés ou secs. Un plan ne peut pas les prévoir. À partir de 20 ha de forêt, les vendre demande donc 4 mois d'attente, avec ou sans plan, pendant que le bois perd de sa valeur. Dans la réalité, le tableau de la DDT de la Loire (S-0180) dit qu'ils se signalent au CRPF (L. 312-10), sans autorisation.
-   Options vues : A. les vendre sans attendre, quelle que soit la surface ; B. garder 4 mois.
-   Recommandation du développeur : A, plus proche du réel, et sans quoi une tempête punit deux fois les grands propriétaires ; non décidée.
+1. La marge affichée est plus petite que l'écart réel. Aucune valeur n'est donnée pour le flou : il reprend l'erreur d'une forêt non expertisée, soit 15 %. En laissant ensuite passer onze mois sur des bassins d'essai de 25 000 ha, le volume total mis en vente s'écarte de la prévision de 8 à 31 % selon la partie, dans un sens ou dans l'autre. Un mois ou une essence pris seuls s'écartent bien plus. L'écran dit « à 15 % près environ, sans compter les tempêtes et les changements d'avis des propriétaires ».
+   Options vues : A. garder 15 % et cette phrase ; B. afficher une marge plus large, mesurée sur des parties jouées (30 % pour un total, davantage pour un seul mois) ; C. ne plus donner de chiffre.
+   Recommandation du développeur : B, avec une mesure sur les bassins du jeu ; non décidée.
 
 2. Lectures à confirmer :
-a. Réunir ou découper des forêts sous plan demande un avenant : 500 €, et les limites ne changent qu'à la réponse, 6 mois après. Si une des forêts est vendue ou mise en vente entre-temps, rien ne change et l'avenant reste payé.
-b. L'administration accepte toujours. Une seule demande à la fois.
-c. Une coupe faite quitte le programme. Une coupe non faite dans les 4 ans n'est pas sanctionnée.
-d. Le plan porte sur toutes les forêts du joueur. Une forêt achetée ensuite n'y entre qu'avec un avenant.
-e. Sous 20 ha, le plan reste possible, sans être obligatoire.
-f. Le programme proposé suit les coupes que le jeu prévoit déjà pour estimer la valeur d'une forêt. Le joueur le change avant de l'envoyer.
+a. Une zone est un quart du bassin (nord-ouest, nord-est, sud-ouest, sud-est), faute de découpage plus fin dans le registre. La « région » de U-0129 est lue de même.
+b. Les ventes des autres s'estiment par les forêts prêtes à couper et la fréquence à laquelle leurs propriétaires vendent, sans simuler. Les coupes au catalogue sont reprises telles quelles.
+c. Les qualités suivent la répartition habituelle de chaque essence, et non celle de chaque forêt.
+d. Les coupes du joueur en vente ou en attente sont exactes. Celles de son plan de gestion ont un volume si la forêt est expertisée.
+e. Transports : seul le bois à scier compte, l'industrie venant chercher le sien. Celui des autres est donné de zone à zone, sans nom. Une vente à venir n'a pas encore d'arrivée.
+f. Scierie : le plan de production est lu comme le besoin à pleine cadence, et le budget comme ce que le joueur peut dépenser en coupes aujourd'hui.
 
-Pas construits, faute de demande dans U-0128 : code des bonnes pratiques sylvicoles, règlement type de gestion, zones particulières du plan.
-Ce qui est bloqué : rien.
-
-### Remontée R-103 : le seuil de coupe d'un seul tenant, lectures à confirmer
-Où : D-0387 P4, D-0246, D-0161 ; `seuil_coupe_forte_ha`, `fenetre_seul_tenant_mois`
-Constat : la règle est construite. La décision parle des coupes « faites » dans les 12 mois ; quatre points restaient à lire.
-
-a. Comptent aussi les coupes finales que le propriétaire a déjà mises en vente, ou pour lesquelles il attend une autorisation. Sinon, deux coupes voisines demandées la même semaine passeraient chacune sous le seuil.
-b. Seules les coupes finales s'additionnent, comme jusqu'ici pour ce seuil. Une éclaircie ne compte pas.
-c. Deux forêts séparées par une route ou une piste se touchent, comme pour la réunion (R-102, lecture 3b).
-d. L'amende encourue se calcule sur la seule coupe faite sans autorisation, et non sur tout le seul tenant : les précédentes étaient permises. Une forêt revendue ne compte plus avec celles qui restent.
-
-Effet sur les bots : aucun en deux ans sur un petit bassin de 25 000 ha (28 coupes finales, même surface coupée et même récolte avec et sans la règle). Elle touche surtout un joueur qui coupe plusieurs petites forêts voisines.
-Options vues : A. garder ces lectures ; B. pour a, ne compter que les coupes vendues, ce qui laisse contourner le seuil en vendant tout le même jour.
-Recommandation du développeur : A ; non décidée.
-Ce qui est bloqué : rien.
+Pas construit : la vue plus fine qui s'achète (étude, observatoire), sans prix ni précision au registre, et celle de la plateforme de données (U-0132, prévue après janvier).
+Ce qui est bloqué : la vue plus fine seulement.
 
 ## Closes
+
+### Remontée R-104 : plan simple de gestion du joueur, lectures à confirmer, et coupe des arbres tombés
+Close par D-0388 (2027-01-01), construite : un bois tombé ou menacé se vend sans attendre d'autorisation, quelle que soit la surface, avec ou sans plan. Les lectures 2a à 2f sont confirmées.
+
+### Remontée R-103 : le seuil de coupe d'un seul tenant, lectures à confirmer
+Close par D-0389 (2027-01-01) : les lectures a à d sont confirmées. Une coupe en vente, ou qui attend sa réponse, compte à la date où elle a été mise en vente ou demandée.
 
 ### Remontée R-102 : effet d'une croissance corrigée, ce que paie la marge des scieries, et lectures sur les forêts réunies et découpées
 Close par D-0387 (2027-01-01), construite : la courbe corrigée des résineux de plantation est au fichier, la marge des scieries reste à 10 %, et les lectures 3a à 3h sont confirmées. Le seuil d'autorisation de coupe se juge maintenant d'un seul tenant, sur douze mois : lectures dans R-103.
