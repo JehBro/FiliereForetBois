@@ -91,6 +91,14 @@ export function anneeAffichee(jour: JourDeJeu, parametres: Parametres): number {
   return lireEntier(parametres, 'annee_affichee_depart') + anneeDe(jour) - 1;
 }
 
+// Même jour du mois, `mois` mois plus tard : un 15 mars plus 12 mois donne le 15 mars suivant. Quand le
+// mois d'arrivée est trop court, son dernier jour.
+export function moisPlusTard(jour: JourDeJeu, mois: number): JourDeJeu {
+  let premier = premierJourDuMois(jour);
+  for (let m = 0; m < mois; m++) premier += joursDuMois(premier);
+  return premier + Math.min(positionDansLAnnee(jour).jourDuMois, joursDuMois(premier)) - 1;
+}
+
 /** Nombre de jours du mois (1 à 12), hors de toute date. */
 export function longueurDuMois(mois: number): number {
   if (!Number.isSafeInteger(mois) || mois < 1 || mois > LONGUEURS_DES_MOIS.length) {

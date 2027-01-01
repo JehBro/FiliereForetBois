@@ -541,6 +541,18 @@ export interface ParametresReconstitution {
 
 export interface ModuleReglementation {
   verifierCoupe(coupe: CoupeEnvisagee, seuils: SeuilsDuScenario): Verdict;
+  /**
+   * D-0387 P4 (D-0246 précisée) et précision : surface coupée d'un seul tenant chez un même propriétaire, jugée contre `seuil_coupe_forte_ha`.
+   * On part de la coupe envisagée et on additionne de proche en proche les coupes du même propriétaire, dans la même forêt ou une forêt voisine
+   * d'une forêt déjà coupée, quel que soit leur dessin, faites dans les `fenetre_seul_tenant_mois` (12) mois du calendrier réel (D-0183) :
+   * une coupe du 15 mars compte avec celles faites jusqu'au 14 mars de l'année suivante, ce jour compris. Dates AAAA-MM-JJ ; voisinage par paires.
+   */
+  surfaceDUnSeulTenant(
+    coupe: { foret: number; surfaceHa: number; date: string },
+    coupesPrecedentesDuProprietaire: { foret: number; surfaceHa: number; date: string }[],
+    forestsVoisines: [number, number][],
+    fenetreMois: number,
+  ): number;
   obligeDeReconstituer(coupe: CoupeRase, seuils: SeuilsDuScenario): boolean;
   controlerReconstitution(
     obligation: ObligationDeReconstituer,

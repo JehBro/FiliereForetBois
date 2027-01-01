@@ -33,6 +33,7 @@ import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertis
 import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestionSur } from './gestion-pour-autrui';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { EssenceDuMonde, Monde, Scierie } from './monde';
+import { planDuJoueur, type CoupePrevue } from './plan-de-gestion';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -70,7 +71,7 @@ export interface VueDeVente {
   dureeDuPretAnnees: [min: number, max: number];
 }
 
-export interface CoupeProposee {
+export interface CoupeProposee<Date = number> {
   sorte: SorteDeCoupe;
   // null sans expertise : le joueur vend alors sans connaître son bois.
   volumeM3: number | null;
@@ -79,6 +80,10 @@ export interface CoupeProposee {
   autorisationMois: number;
   // Le plus que coûterait un contrôle à qui coupe sans l'attendre (D-0161) ; null si elle est permise.
   amendeEncourueCentimes: Centimes | null;
+  // Inscrite au plan du joueur pour cette année-là : elle se fait sans demander (U-0128) ; null sinon.
+  prevueAuPlanPour: Date | null;
+  // La coupe et celles d'à côté, quand ce sont elles qui la font passer le seuil (D-0387 P4) ; null sinon.
+  surfaceDUnSeulTenantHa: number | null;
   // Surface permise par la certification quand cette coupe rase la dépasse (U-0136) ; null sinon.
   limiteDeCertificationHa: number | null;
   // Plantation, sans aide après une coupe (D-0348 P1), et dégagement des jeunes plants (D-0292 P1).
@@ -98,7 +103,9 @@ export interface VueDeParcelle<Date = number> {
   exploitabilite: ClasseDExploitabilite;
   proprietaire: 'moi' | 'public' | 'prive';
   desserte: string;
-  documentDeGestion: 'amenagement' | 'psg' | 'aucun' | 'a_faire';
+  documentDeGestion: 'amenagement' | 'psg' | 'aucun' | 'a_faire' | 'plan_agree';
+  // Le plan simple de gestion de toutes ses forêts (U-0128). Seulement chez le joueur.
+  plan: VueDuPlan<Date> | null;
   expertise: VueDExpertise<Date> | null;
   expertiseRendueLe: Date | null;
   prixDUneExpertiseCentimes: Centimes;
@@ -108,7 +115,7 @@ export interface VueDeParcelle<Date = number> {
   negociation: { offreCentimes: Centimes; contrePropositionCentimes: Centimes | null; relancePossibleLe: Date | null } | null;
   achat: { prixCentimes: Centimes; fraisCentimes: Centimes; pretCentimes: Centimes; signatureLe: Date } | null;
   // Seulement chez le joueur.
-  coupes: CoupeProposee[];
+  coupes: CoupeProposee<Date>[];
   empechement: RefusDeForet | null;
   // Sa jeune plantation attend sa réponse (D-0331 P7).
   degagement: { coutCentimes: Centimes; jusquAu: Date; retardAns: number } | null;
@@ -138,8 +145,8 @@ export interface VueDeParcelle<Date = number> {
   // Sa série, et celles de ses autres forêts qui n'en ont pas (U-0167) ; null si elle n'est pas au joueur.
   serie: { actuelle: VueDeLaSerie | null; libres: { unite: number; surfaceHa: number; essencePrincipale: string }[] } | null;
   // Ses autres forêts qui touchent celle-ci et pourraient la rejoindre, et ce qui l'interdit ; ce qui interdit
-  // de la découper (U-0167). null si elle n'est pas au joueur.
-  redessin: { voisines: { unite: number; surfaceHa: number; essencePrincipale: string; empechement: RefusDeForet | null }[]; empechementDeDecouper: RefusDeForet | null } | null;
+  // de la découper (U-0167). `avenant` : ce que demande un changement quand un plan est en vigueur. null si elle n'est pas au joueur.
+  redessin: { voisines: { unite: number; surfaceHa: number; essencePrincipale: string; empechement: RefusDeForet | null }[]; empechementDeDecouper: RefusDeForet | null; avenant: { coutCentimes: Centimes; mois: number } | null } | null;
   // Les scieries du joueur, par rang, et celle que sert cette forêt (U-0155). Seulement chez lui.
   mesScieries: number[];
   rattacheeA: number | null;
@@ -148,6 +155,34 @@ export interface VueDeParcelle<Date = number> {
   chantier: boolean;
   ventes: { jour: Date }[];
   nouvelles: { jour: Date; nom: NomDeNouvelle; montant?: Centimes }[];
+}
+
+// Une année du programme, et son premier jour dans le calendrier du joueur.
+export interface AnneeDuPlan<Date = number> {
+  annee: number;
+  debutLe: Date;
+}
+
+// Ce qu'on peut déposer aujourd'hui, et le programme que propose le professionnel.
+export interface DepotDePlan<Date = number> {
+  coutCentimes: Centimes;
+  mois: number;
+  annees: AnneeDuPlan<Date>[];
+  programme: CoupePrevue[];
+}
+
+export interface VueDuPlan<Date = number> {
+  obligatoire: boolean;
+  seuilHa: number;
+  surfaceHa: number;
+  dureeAnnees: number;
+  toleranceAnnees: number;
+  forets: { unite: number; surfaceHa: number; essencePrincipale: string }[];
+  enVigueur: { agreeLe: Date; finLe: Date } | null;
+  enInstruction: { type: 'plan' | 'avenant' | 'redessin'; reponseLe: Date } | null;
+  // null pendant une instruction. `avenant` garde le programme actuel, à modifier.
+  nouveau: DepotDePlan<Date> | null;
+  avenant: DepotDePlan<Date> | null;
 }
 
 export interface VueDeGestion<Date = number> {
@@ -227,6 +262,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
   const gestions = creerGestionPourAutrui(monde, p);
+  const { plan } = verification;
+  const debutDeLAnnee = (annee: number): number => (annee - 1) * JOURS_PAR_AN;
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const tauxDeFrais = Object.values(lireTable(p, 'frais_acquisition_foret')).reduce((s, taux) => s + taux, 0);
   const surfaceHa = (rang: number) => monde().unites[rang].surfaceM2 / M2_PAR_HA;
@@ -277,14 +314,19 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   function coupesProposees(etat: EtatPartie, rang: number, connue: UniteForestiere | null): CoupeProposee[] {
     const vraie = uniteDe(etat, rang);
     const { indices } = etat.modules.marche as EtatDuMarche;
-    const estCertifiee = (etat.modules.forets as EtatDesForets).certifications.some((c) => c.unite === rang);
+    const forets = etat.modules.forets as EtatDesForets;
+    const estAuJoueur = forets.acquises[rang] === monde().joueur;
+    const estCertifiee = forets.certifications.some((c) => c.unite === rang);
     const siennes = scieriesDuJoueur(lecteur(etat), monde()).filter((s) => !estSaisie(lecteur(etat), s.id));
     return SORTES_DE_COUPE.flatMap((sorte): CoupeProposee[] => {
       const possible = coupeDuJoueur(sorte, vraie, monde(), p);
       if (possible === null) return [];
       const estimee = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
       const { repartDeZero } = possible;
-      const verdict = reglementation.verifier({ unite: rang, repartDeZero }, { lire: lecteur(etat) });
+      const contexte = { lire: lecteur(etat), jourDeJeu: etat.jourCourant };
+      const verdict = reglementation.verifier({ unite: rang, repartDeZero, ...(sorte === 'chablis' ? { chablis: true } : {}) }, contexte);
+      const prevue = estAuJoueur ? plan.coupePrevue(forets, rang, sorte, etat.jourCourant) : null;
+      const seulTenantHa = verdict.statut === 'permise' || !repartDeZero ? null : reglementation.surfaceDUnSeulTenantHa(rang, contexte);
       const bois = estimee === null || connue === null ? null : boisDeLaCoupe(estimee, connue, monde());
       const valeurCentimes = bois === null ? null : valeurs.valeurDesComposants(bois, rang, indices);
       return [{
@@ -293,6 +335,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         valeurCentimes,
         autorisationMois: verdict.statut === 'permise' ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         amendeEncourueCentimes: verdict.statut === 'permise' ? null : verdict.amendeEncourueCentimes,
+        prevueAuPlanPour: prevue === null ? null : debutDeLAnnee(prevue.annee),
+        surfaceDUnSeulTenantHa: seulTenantHa === null || seulTenantHa === surfaceHa(rang) ? null : seulTenantHa,
         limiteDeCertificationHa: repartDeZero && estCertifiee && certifications.depasseLaLimite(rang, vraie) ? certifications.limiteDeCoupeRaseHa(rang, vraie) : null,
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
@@ -359,10 +403,38 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   }
 
   function documentDeGestion(etat: EtatPartie, rang: number): VueDeParcelle['documentDeGestion'] {
-    const { archetype, surfaceHa: totale } = proprietesActuelles(monde(), etat.modules.forets as EtatDesForets).de(rang);
+    const forets = etat.modules.forets as EtatDesForets;
+    const { archetype, surfaceHa: totale } = proprietesActuelles(monde(), forets).de(rang);
     if (archetype === 'publique') return 'amenagement';
+    if (archetype === 'joueur' && plan.enVigueur(forets, etat.jourCourant) !== null) return 'plan_agree';
     if (totale < lireNombre(p, 'seuil_psg_ha')) return 'aucun';
     return archetype === 'joueur' ? 'a_faire' : 'psg';
+  }
+
+  function planDesForets(etat: EtatPartie, rang: number): VueDuPlan {
+    const lire = lecteur(etat);
+    const jour = etat.jourCourant;
+    const forets = etat.modules.forets as EtatDesForets;
+    const { unites, surfaceHa: totale } = proprietesActuelles(monde(), forets).de(rang);
+    const actuel = plan.enVigueur(forets, jour);
+    const { enInstruction } = planDuJoueur(forets);
+    const deposer = (type: 'plan' | 'avenant', coutCentimes: Centimes, programme: CoupePrevue[]): DepotDePlan => {
+      const [premiere, derniere] = plan.anneesDuProgramme(type, forets, jour);
+      const annees = Array.from({ length: derniere - premiere + 1 }, (_, i) => ({ annee: premiere + i, debutLe: debutDeLAnnee(premiere + i) }));
+      return { coutCentimes, mois: plan.mois[type], annees, programme };
+    };
+    return {
+      obligatoire: totale >= lireNombre(p, 'seuil_psg_ha'),
+      seuilHa: lireNombre(p, 'seuil_psg_ha'),
+      surfaceHa: totale,
+      dureeAnnees: plan.dureeAnnees,
+      toleranceAnnees: plan.toleranceAnnees,
+      forets: unites.map((unite) => ({ unite, surfaceHa: surfaceHa(unite), essencePrincipale: essencePrincipale(uniteDe(etat, unite)) })),
+      enVigueur: actuel === null ? null : { agreeLe: actuel.agreeLe, finLe: actuel.finLe },
+      enInstruction: enInstruction === null ? null : { type: enInstruction.type, reponseLe: enInstruction.reponseLe },
+      nouveau: enInstruction === null ? deposer('plan', plan.cout(forets), plan.programmePropose(jour, lire)) : null,
+      avenant: enInstruction === null && actuel !== null ? deposer('avenant', plan.coutDUnAvenant, plan.programmeActuel(forets, jour)) : null,
+    };
   }
 
   function gestionDe(etat: EtatPartie, rang: number): VueDeGestion | null {
@@ -408,14 +480,17 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
 
   function redessinDeLaParcelle(etat: EtatPartie, rang: number): NonNullable<VueDeParcelle['redessin']> {
     const { redessin } = verification;
-    const { acquises } = etat.modules.forets as EtatDesForets;
+    const forets = etat.modules.forets as EtatDesForets;
+    const { acquises } = forets;
+    const planOccupe = plan.refusDUnAvenant(verification.disponible(lecteur(etat)), etat.jourCourant, forets);
     const siennes = monde().unites[rang].voisines.filter((unite) => acquises[unite] === monde().joueur);
     return {
       voisines: siennes.map((unite) => ({
         unite, surfaceHa: surfaceHa(unite), essencePrincipale: essencePrincipale(uniteDe(etat, unite)),
-        empechement: redessin.refusDeReunir([rang, unite], etat.jourCourant, lecteur(etat)),
+        empechement: redessin.refusDeReunir([rang, unite], etat.jourCourant, lecteur(etat)) ?? planOccupe,
       })),
-      empechementDeDecouper: redessin.refusDeCouperEnDeux(rang, etat.jourCourant, lecteur(etat)),
+      empechementDeDecouper: redessin.refusDeCouperEnDeux(rang, etat.jourCourant, lecteur(etat)) ?? planOccupe,
+      avenant: plan.enVigueur(forets, etat.jourCourant) === null ? null : { coutCentimes: plan.coutDUnAvenant, mois: plan.mois.avenant },
     };
   }
 
@@ -452,6 +527,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       proprietaire: aMoi ? 'moi' : archetype === 'publique' ? 'public' : 'prive',
       desserte,
       documentDeGestion: documentDeGestion(etat, rang),
+      plan: aMoi && !forets.saisies.includes(rang) ? planDesForets(etat, rang) : null,
       expertise: connue === null ? null : vueDExpertise(etat, rang, connue),
       expertiseRendueLe: forets.expertisesCommandees.find((e) => e.unite === rang)?.rendueLe ?? null,
       prixDUneExpertiseCentimes: expertises.prix(monde().unites[rang], connue !== null),

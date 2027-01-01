@@ -30,6 +30,8 @@ import type { Monde } from './monde';
 import { caractere, erreurDEstimation, EXTERIEUR, payer, payerPlusTard, tresorerie, uniformePour } from './ordres';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type DegagementADecider, type DossierDAide, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
+import type { SorteDeCoupe } from './coupes-du-joueur';
+import type { CommandeDeRedessin } from './plan-de-gestion';
 import { serieDe, seriesEncoreAuJoueur } from './series-de-forets';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -278,6 +280,30 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return suivant;
   }
 
+  // ---------------------------------------------------------------- plan de gestion (U-0128)
+
+  function suivreLePlan(etat: EtatDesForets, contexte: ContexteDePas): EtatDesForets {
+    const { jourDeJeu: jour } = contexte;
+    const { etat: suivant, nouvelle, aRedessiner } = verification.plan.suivre(etat, jour);
+    if (aRedessiner !== null) {
+      const { unite } = aRedessiner;
+      // Pendant l'examen, la forêt a pu être vendue, ou une coupe y commencer.
+      return verification.refusDeRedessiner(aRedessiner, jour, contexte.lire) === null ? redessiner(suivant, aRedessiner, contexte) : noter(suivant, { jour, unite, nom: 'avenant_sans_effet' });
+    }
+    return nouvelle === null ? suivant : noter(suivant, { jour, unite: null, nom: nouvelle });
+  }
+
+  function redessiner(etat: EtatDesForets, commande: CommandeDeRedessin, contexte: ContexteDePas): EtatDesForets {
+    const { jourDeJeu: jour } = contexte;
+    const { unite } = commande;
+    if (commande.type === 'reunir_des_forets') {
+      const { etat: suivant, garde } = verification.redessin.reunir(etat, [unite, ...commande.avec], contexte);
+      return noter(suivant, { jour, unite: garde, nom: 'forets_reunies' });
+    }
+    const { etat: suivant, nouvelle } = verification.redessin.decouper(etat, commande, contexte);
+    return noter(noter(suivant, { jour, unite, nom: 'foret_decoupee' }), { jour, unite: nouvelle, nom: 'foret_detachee' });
+  }
+
   // ---------------------------------------------------------------- commandes du joueur
 
   function appliquer(etat: EtatDesForets, commande: CommandeDeForet, contexte: ContexteDePas): EtatDesForets {
@@ -356,14 +382,14 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return { ...etat, series: etat.series.filter((s) => !s.includes(unite)) };
       case 'ordonner_a_la_serie':
         return verification.series.commandesDeLaSerie(serieDe(etat, unite)!, commande, jour, contexte.lire).reduce((suivant, { commande: sienne }) => appliquer(suivant, sienne, contexte), etat);
-      case 'reunir_des_forets': {
-        const { etat: suivant, garde } = verification.redessin.reunir(etat, [unite, ...commande.avec], contexte);
-        return noter(suivant, { jour, unite: garde, nom: 'forets_reunies' });
-      }
-      case 'decouper_la_foret': {
-        const { etat: suivant, nouvelle } = verification.redessin.decouper(etat, commande, contexte);
-        return noter(noter(suivant, { jour, unite, nom: 'foret_decoupee' }), { jour, unite: nouvelle, nom: 'foret_detachee' });
-      }
+      case 'faire_un_plan':
+        return noter(verification.plan.deposer(etat, { type: 'plan', coupes: commande.coupes }, contexte), { jour, unite: null, nom: 'plan_depose' });
+      case 'modifier_le_plan':
+        return noter(verification.plan.deposer(etat, { type: 'avenant', coupes: commande.coupes }, contexte), { jour, unite: null, nom: 'avenant_depose' });
+      case 'reunir_des_forets':
+      case 'decouper_la_foret':
+        if (verification.plan.enVigueur(etat, jour) === null) return redessiner(etat, commande, contexte);
+        return noter(verification.plan.deposer(etat, { type: 'redessin', commande }, contexte), { jour, unite, nom: 'avenant_depose' });
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -412,14 +438,16 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const entretenues = debroussaillement.entretenir(signe, contexte);
       const gerees = gestion.renouveler(signe, contexte);
       const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles, ...entretenues.nouvelles, ...gerees.nouvelles].reduce(noter, { ...gerees.etat, assurances: renouvelees.assurances, certifications: certifiees.certifications, debroussaillees: entretenues.debroussaillees });
-      if (!estPremierJourDuMois(jourDeJeu)) return assure;
-      const suivant = vendreAuxBots(retirerLesAnciennes(assure, jourDeJeu), contexte);
+      const planifie = suivreLePlan(assure, contexte);
+      if (!estPremierJourDuMois(jourDeJeu)) return planifie;
+      const suivant = vendreAuxBots(retirerLesAnciennes(planifie, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
     },
     // Le contenu a été lu à la réception (lireCommandeDeForet).
     appliquerCommande: (etat, commande: CommandeDatee, contexte) => appliquer(etat as EtatDesForets, commande as unknown as CommandeDeForet, contexte),
     executerOrdre(etat, ordre: Ordre, contexte) {
       if (ordre.type === 'coupe_rase_faite') return apresUneCoupeRase(etat as EtatDesForets, ordre.unite as number, contexte);
+      if (ordre.type === 'coupe_du_joueur_faite') return verification.plan.noterLaCoupe(etat as EtatDesForets, ordre.unite as number, ordre.sorte as SorteDeCoupe, contexte.jourDeJeu);
       if (ordre.type === 'coupe_geree_vendue') {
         const { unite, volumeM3 } = ordre as unknown as { unite: number; volumeM3: number };
         const { etat: suivant, rompu } = gestion.compterLaVente(etat as EtatDesForets, unite, volumeM3);

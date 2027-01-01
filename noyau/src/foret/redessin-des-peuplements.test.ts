@@ -32,6 +32,14 @@ describe('réunir deux peuplements', () => {
     expect([peuventSeReunir(grande, petite), peuventSeReunir(grande, { ...petite, type: '5' }), peuventSeReunir(grande, { ...petite, conversion: 'irregulier' as UniteForestiere['conversion'] })]).toEqual([true, false, false]);
   });
 
+  it('les coupes rases suivent la forêt où elle va (D-0387 P4)', () => {
+    const coupee = { ...petite, coupesRases: [{ le: 50, par: 'joueur', surfaceM2: 10_000 }] };
+    expect(reunirLesPeuplements(grande, coupee, 100).coupesRases).toEqual(coupee.coupesRases);
+    const { reste, detachee } = detacherLePeuplement(coupee, 4000, 7);
+    expect([reste.coupesRases![0].surfaceM2, detachee.coupesRases![0].surfaceM2]).toEqual([6000, 4000]);
+    expect(reste.coupesRases![0].le).toBe(50);
+  });
+
   it('une part détachée garde l\'état à l\'hectare', () => {
     const { reste, detachee } = detacherLePeuplement(petite, 4000, 7);
     expect([reste.surfaceM2, detachee.surfaceM2, detachee.peuplement, detachee.id]).toEqual([6000, 4000, petite.peuplement, 'epicea:7']);

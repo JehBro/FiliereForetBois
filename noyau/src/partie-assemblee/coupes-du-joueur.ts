@@ -12,6 +12,8 @@ import type { Monde } from './monde';
 export type SorteDeCoupe = 'chablis' | 'entretien' | 'finale';
 export const SORTES_DE_COUPE: SorteDeCoupe[] = ['chablis', 'entretien', 'finale'];
 
+export const sorteDeLaCoupe = ({ chablis, repartDeZero }: Pick<Coupe, 'chablis' | 'repartDeZero'>): SorteDeCoupe => (chablis ? 'chablis' : repartDeZero ? 'finale' : 'entretien');
+
 // null : rien à couper ainsi. Une futaie irrégulière n'a pas de coupe finale (R03-09), sauf celle
 // qui la fait passer en régulier (D-0233 X2).
 export function coupeDuJoueur(sorte: SorteDeCoupe, unite: UniteForestiere, monde: Monde, p: Parametres): Coupe | null {

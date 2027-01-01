@@ -24,6 +24,7 @@ import { estSaisie, scieriesDuJoueur } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import { sePeutCouper, type Monde } from './monde';
 import { promisEnSeance } from './offres-de-coupe';
+import { creerPlanDeGestion, SORTES_PREVUES, type CommandeDeRedessin, type CoupePrevue, type SortePrevue } from './plan-de-gestion';
 import { rangDuCompte, type EtatDeLEconomie } from './ordres';
 import { proprietesActuelles, type EtatDesForets, type PretDemande } from './proprietes';
 import { creerRedessin, type CommandeDeDecoupe } from './redessin-des-forets';
@@ -62,6 +63,8 @@ export type CommandeDeForet =
   // U-0111 : `unite` est l'une des siennes ; le contrat porte sur toutes. `taux` : part des ventes offerte.
   | { type: 'confier_la_gestion'; unite: number; volumeMaxM3: number; taux: number }
   | { type: 'reprendre_la_gestion'; unite: number }
+  // U-0128 : `unite` est l'une des siennes ; le plan porte sur toutes. `coupes` : son programme.
+  | { type: 'faire_un_plan' | 'modifier_le_plan'; unite: number; coupes: CoupePrevue[] }
   // U-0136.
   | { type: 'certifier_la_foret'; unite: number; referentiel: Referentiel }
   | { type: 'arreter_la_certification'; unite: number }
@@ -82,6 +85,7 @@ export type RefusDeForet =
   | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_debroussaillee' | 'pas_debroussaillee' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
   | 'forets_pas_voisines' | 'types_differents' | 'traitements_differents' | 'terrains_differents' | 'contrats_differents' | 'depot_sur_la_plus_petite'
   | 'foret_gagee' | 'replantation_a_decider' | 'scenario_en_cours' | 'decoupe_impossible' | 'foret_redessinee_depuis'
+  | 'plan_en_instruction' | 'pas_de_plan' | 'programme_impossible'
   | 'deja_en_serie' | 'pas_en_serie' | 'serie_sans_foret_a_servir'
   | 'scierie_a_choisir' | 'scierie_saisie' | 'bois_inadapte'
   | RefusDePret;
@@ -95,9 +99,20 @@ function lireGarantie(recu: unknown): Garantie | null {
   return typeof formule === 'string' && montantPermis(capitalParHa) ? { formule: formule as Garantie['formule'], capitalParHa } : null;
 }
 
+// Chaque coupe une seule fois ; null si une seule est illisible.
+function lireProgramme(recu: unknown): CoupePrevue[] | null {
+  if (!Array.isArray(recu)) return null;
+  const estUnEntier = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+  const coupes = recu.map((coupe): CoupePrevue | null => {
+    const { unite, sorte, annee } = (coupe ?? {}) as Record<string, unknown>;
+    return estUnEntier(unite) && estUnEntier(annee) && SORTES_PREVUES.includes(sorte as SortePrevue) ? { unite, sorte: sorte as SortePrevue, annee } : null;
+  });
+  return coupes.every((c) => c !== null) ? coupes : null;
+}
+
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie, avec, ordre } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie, avec, ordre, coupes } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
   if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'debroussailler_une_foret' || type === 'arreter_le_debroussaillement' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion' || type === 'reprendre_la_gestion' || type === 'defaire_la_serie') return { type, unite: rang };
@@ -106,6 +121,10 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   if (type === 'changer_de_traitement' && (vers === 'regulier' || vers === 'irregulier')) return { type, unite: rang, vers };
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
   if (type === 'certifier_la_foret' && REFERENTIELS.includes(referentiel as Referentiel)) return { type, unite: rang, referentiel: referentiel as Referentiel };
+  if (type === 'faire_un_plan' || type === 'modifier_le_plan') {
+    const programme = lireProgramme(coupes);
+    return programme === null ? null : { type, unite: rang, coupes: programme };
+  }
   const garantieLue = lireGarantie(garantie);
   if (type === 'assurer_une_foret') return garantieLue === null ? null : { type, unite: rang, garantie: garantieLue };
   if (type === 'former_une_serie' || type === 'reunir_des_forets') {
@@ -160,6 +179,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
   const certifications = creerCertifications(monde, p);
   const gestion = creerGestionPourAutrui(monde, p);
   const redessin = creerRedessin(monde);
+  const plan = creerPlanDeGestion(monde, p);
 
   const disponible = (lire: LireModule) => disponibleDuJoueur(lire, monde());
   const series = creerSeriesDeForets(monde, p, valeurs, refus);
@@ -296,6 +316,9 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (!estAMoi) return 'pas_a_vous';
         if (forets.gestion.confiee === null) return 'pas_confiee';
         return forets.gestion.confiee.finLe === null ? null : 'preavis_deja_donne';
+      case 'faire_un_plan':
+      case 'modifier_le_plan':
+        return estAMoi ? plan.refusDUnPlan(commande, disponible(lire), jour, forets) : 'pas_a_vous';
       case 'former_une_serie':
         return series.refusDeFormer([unite, ...commande.avec], lire);
       case 'defaire_la_serie':
@@ -305,14 +328,16 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         return serie === null ? 'pas_en_serie' : series.refusDOrdonner(serie, commande, disponible(lire), jour, lire);
       }
       case 'reunir_des_forets':
-        return redessin.refusDeReunir([unite, ...commande.avec], jour, lire);
       case 'decouper_la_foret':
-        return redessin.refusDeDecouper(commande, jour, lire);
+        return refusDeRedessiner(commande, jour, lire) ?? plan.refusDUnAvenant(disponible(lire), jour, forets);
       case 'retirer_la_coupe':
         if (!estAMoi && contrat === null) return 'pas_a_vous';
         return lots.some((l) => l.unite === unite) ? null : 'pas_en_vente';
     }
   }
 
-  return { disponible, refus, series, redessin };
+  const refusDeRedessiner = (commande: CommandeDeRedessin, jour: number, lire: LireModule): RefusDeForet | null =>
+    (commande.type === 'reunir_des_forets' ? redessin.refusDeReunir([commande.unite, ...commande.avec], jour, lire) : redessin.refusDeDecouper(commande, jour, lire));
+
+  return { disponible, refus, refusDeRedessiner, series, redessin, plan };
 }

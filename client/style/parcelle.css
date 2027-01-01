@@ -306,3 +306,20 @@
   outline: none;
   stroke-width: 4;
 }
+
+/* Le programme du plan de gestion peut compter des dizaines de coupes : il défile seul. */
+.programme-de-coupes {
+  max-height: 18rem;
+  overflow: auto;
+}
+
+.ajout-au-programme {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.ajout-au-programme select {
+  max-width: 100%;
+}

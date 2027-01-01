@@ -2,17 +2,21 @@
 //
 // D-0164 K1, R09-02 bis : au-delà de seuil_psg_ha la forêt a son plan ; en dessous, seule
 // une coupe forte se demande. Les bots respectent la règle : ils ne coupent pas sans réponse. Le
-// joueur peut passer outre (U-0152, D-0161) : un contrôle peut venir dans l'année qui suit la vente.
+// joueur suit le sien s'il en a un (plan-de-gestion.ts), et peut passer outre (U-0152, D-0161) : un contrôle peut venir dans l'année qui suit la vente.
 
 import { depuisEuros, type Centimes } from '../argent/argent';
-import { amendeInfligee, verifierCoupe, type Verdict } from '../etat/reglementation';
+import { amendeInfligee, surfaceDUnSeulTenant, verifierCoupe, type CoupeDatee, type Verdict } from '../etat/reglementation';
+import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { EtatDuMarche, LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { leJoueurVend } from './gestion-pour-autrui';
+import { sorteDeLaCoupe } from './coupes-du-joueur';
+import { creerPlanDeGestion } from './plan-de-gestion';
 import { annoncer, EXTERIEUR, payer, uniformePour } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
+import type { Proprietaire } from './unites-du-monde';
 
 export interface EtatDesAutorisations {
   demandes: { lot: number; reponseLe: number }[];
@@ -29,24 +33,50 @@ interface CoupeIllicite {
   controleLe: number | null;
 }
 
-type CoupeAVerifier = Pick<LotSurPied, 'unite' | 'repartDeZero'>;
+type CoupeAVerifier = Pick<LotSurPied, 'unite' | 'repartDeZero' | 'chablis'>;
+
+type Lecteur = Pick<ContexteDePas, 'lire' | 'jourDeJeu'>;
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const PREMIERS_HECTARES = 2; // constante : L362-1 distingue les 2 premiers hectares
 
-export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDuNoyau & { verifier(lot: CoupeAVerifier, contexte: Pick<ContexteDePas, 'lire'>): Verdict } {
-  function verifier(lot: CoupeAVerifier, contexte: Pick<ContexteDePas, 'lire'>): Verdict {
+export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDuNoyau & { verifier(lot: CoupeAVerifier, contexte: Lecteur): Verdict; surfaceDUnSeulTenantHa(unite: number, contexte: Lecteur): number } {
+  const plan = creerPlanDeGestion(monde, p);
+  const proprietaireDe = (unite: number, { lire }: Lecteur): Proprietaire => proprietesActuelles(monde(), lire<EtatDesForets>('forets')).de(unite);
+
+  // Chez ce propriétaire : ses coupes rases déjà faites, et celles qu'il a mises en vente ou demandées. Sans
+  // elles, deux coupes voisines demandées la même semaine passeraient chacune sous le seuil.
+  function autresCoupesRases(unite: number, { lire, jourDeJeu }: Lecteur, { id, unites }: Proprietaire): CoupeDatee[] {
+    const { unites: forets } = lire<EtatDeLaForet>('croissance');
+    const aVenir = new Set(lire<EtatDuMarche>('marche').lots.filter((l) => l.repartDeZero).map((l) => l.unite));
+    return unites.filter((foret) => foret !== unite).flatMap((foret) => [
+      ...(forets[foret].coupesRases ?? []).filter((c) => c.par === id).map(({ le, surfaceM2 }) => ({ foret, surfaceHa: surfaceM2 / M2_PAR_HA, le })),
+      ...(aVenir.has(foret) ? [{ foret, surfaceHa: monde().unites[foret].surfaceM2 / M2_PAR_HA, le: jourDeJeu }] : []),
+    ]);
+  }
+
+  // D-0387 P4. Une coupe rase prend toute la forêt, donc aussi ce qui y avait déjà été coupé.
+  function surfaceDUnSeulTenantHa(unite: number, contexte: Lecteur): number {
+    const coupe = { foret: unite, surfaceHa: monde().unites[unite].surfaceM2 / M2_PAR_HA, le: contexte.jourDeJeu };
+    return surfaceDUnSeulTenant(coupe, autresCoupesRases(unite, contexte, proprietaireDe(unite, contexte)), (foret) => monde().unites[foret].voisines, lireNombre(p, 'fenetre_seul_tenant_mois'));
+  }
+
+  function verifier(lot: CoupeAVerifier, contexte: Lecteur): Verdict {
     const { surfaceM2 } = monde().unites[lot.unite];
-    const proprietaire = proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets')).de(lot.unite);
+    const proprietaire = proprietaireDe(lot.unite, contexte);
     const seuilPsgHa = lireNombre(p, 'seuil_psg_ha');
-    // Forêt publique : son aménagement joue le rôle du plan. Le joueur ne peut pas encore en
-    // faire agréer un : au-delà du seuil, chaque coupe se demande (D-0082).
-    const aUnPSG = proprietaire.archetype === 'publique' || (proprietaire.archetype !== 'joueur' && proprietaire.surfaceHa >= seuilPsgHa);
+    const estAuJoueur = proprietaire.archetype === 'joueur';
+    const forets = contexte.lire<EtatDesForets>('forets');
+    // Forêt publique : son aménagement joue le rôle du plan.
+    const aUnPSG = estAuJoueur ? plan.enVigueur(forets, contexte.jourDeJeu) !== null : proprietaire.archetype === 'publique' || proprietaire.surfaceHa >= seuilPsgHa;
+    const prevueAuPSG = estAuJoueur ? plan.coupePrevue(forets, lot.unite, sorteDeLaCoupe(lot), contexte.jourDeJeu) !== null : aUnPSG;
     const amende = lireTable(p, 'amende_coupe_illicite');
+    // Au-delà de seuil_psg_ha, la surface de la coupe ne compte pas.
+    const seulTenant = lot.repartDeZero && proprietaire.surfaceHa < seuilPsgHa ? { surfaceDUnSeulTenantHa: surfaceDUnSeulTenantHa(lot.unite, contexte) } : {};
     return verifierCoupe(
-      { surfaceForetHa: proprietaire.surfaceHa, surfaceCoupeHa: surfaceM2 / M2_PAR_HA, coupeRase: lot.repartDeZero, aUnPSG, prevueAuPSG: aUnPSG, autorisee: false },
+      { surfaceForetHa: proprietaire.surfaceHa, surfaceCoupeHa: surfaceM2 / M2_PAR_HA, ...seulTenant, coupeRase: lot.repartDeZero, aUnPSG, prevueAuPSG, autorisee: false },
       { seuilPsgHa, seuilCoupeForteHa: lireNombre(p, 'seuil_coupe_forte_ha') },
       {
         parHaPremiersHectaresCentimes: depuisEuros(valeurDeLaTable(amende, 'par_ha_2_premiers', 'amende_coupe_illicite')),
@@ -114,6 +144,7 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
 
   return {
     verifier,
+    surfaceDUnSeulTenantHa,
     nom: 'reglementation',
     rythme: 'jour',
     etape: 'reglementation',

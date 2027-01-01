@@ -6,57 +6,43 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-102 : effet d'une croissance corrigée, ce que paie la marge des scieries, et lectures sur les forêts réunies et découpées
-Où : D-0386 P1 et P3, D-0384 P1, D-0198 K3 et K4 ; U-0167
+### Remontée R-104 : plan simple de gestion du joueur, lectures à confirmer, et coupe des arbres tombés
+Où : U-0128, U-0167, D-0154 A1 à A4, D-0198 K4, D-0248 P6 ; `cout_psg`, `cout_avenant_psg`, `tolerance_programme_ans`
+Constat : le joueur peut faire un plan, en changer le programme et couper sans autorisation ce qui y est prévu. Deux points demandent un avis.
 
-**1. Croissance des plantations résineuses après 45 ans : l'écart et son effet.** Placettes de l'IGN, toute la France, futaies régulières du type « résineux de plantation », médianes en m³/ha/an (`outils/preparation-scenario/mesurer-plantations-resineuses.mjs`) :
+1. Arbres tombés ou secs. Un plan ne peut pas les prévoir. À partir de 20 ha de forêt, les vendre demande donc 4 mois d'attente, avec ou sans plan, pendant que le bois perd de sa valeur. Dans la réalité, le tableau de la DDT de la Loire (S-0180) dit qu'ils se signalent au CRPF (L. 312-10), sans autorisation.
+   Options vues : A. les vendre sans attendre, quelle que soit la surface ; B. garder 4 mois.
+   Recommandation du développeur : A, plus proche du réel, et sans quoi une tempête punit deux fois les grands propriétaires ; non décidée.
 
-| Âge | Placettes | Mesuré | Jeu | Jeu, courbe corrigée |
-| --- | --- | --- | --- | --- |
-| moins de 30 ans | 1 472 | 15,6 | 10,9 | 10,8 |
-| 30 à 45 ans | 1 116 | 12,1 | 10,4 | 12,3 |
-| 45 à 60 ans | 1 002 | 8,4 | 5,0 | 9,0 |
-| 60 à 80 ans | 615 | 4,9 | 2,0 | 6,2 |
-| plus de 80 ans | 371 | 3,7 | 0,4 | 2,5 |
+2. Lectures à confirmer :
+a. Réunir ou découper des forêts sous plan demande un avenant : 500 €, et les limites ne changent qu'à la réponse, 6 mois après. Si une des forêts est vendue ou mise en vente entre-temps, rien ne change et l'avenant reste payé.
+b. L'administration accepte toujours. Une seule demande à la fois.
+c. Une coupe faite quitte le programme. Une coupe non faite dans les 4 ans n'est pas sanctionnée.
+d. Le plan porte sur toutes les forêts du joueur. Une forêt achetée ensuite n'y entre qu'avec un avenant.
+e. Sous 20 ha, le plan reste possible, sans être obligatoire.
+f. Le programme proposé suit les coupes que le jeu prévoit déjà pour estimer la valeur d'une forêt. Le joueur le change avant de l'envoyer.
 
-La courbe corrigée garde la forme du jeu : `courbe_production_totale` du type 4 passerait de A 553, k 0,058, c 3,9 à A 915, k 0,027, c 2. Elle suit les placettes après 45 ans et s'écarte peu de l'ancienne avant.
-Son effet, mesuré en jouant deux fois la même partie des bots pendant 10 ans, avec l'ancienne courbe puis la nouvelle (une seule graine, donc un ordre de grandeur) :
+Pas construits, faute de demande dans U-0128 : code des bonnes pratiques sylvicoles, règlement type de gestion, zones particulières du plan.
+Ce qui est bloqué : rien.
 
-| Bassin | Part de ces plantations | Récolte sur 10 ans | Bois sur pied de ces plantations après 10 ans | Leur valeur au départ | après 5 ans | après 10 ans |
-| --- | --- | --- | --- | --- | --- | --- |
-| Landes | 66 % de la forêt | + 1 % | + 7 % | + 11 % | + 27 % | + 7 % |
-| Auvergne-Rhône-Alpes | 4 % | + 2 % | + 6 % | + 15 % | + 26 % | + 25 % |
+### Remontée R-103 : le seuil de coupe d'un seul tenant, lectures à confirmer
+Où : D-0387 P4, D-0246, D-0161 ; `seuil_coupe_forte_ha`, `fenetre_seul_tenant_mois`
+Constat : la règle est construite. La décision parle des coupes « faites » dans les 12 mois ; quatre points restaient à lire.
 
-La récolte ne bouge presque pas : les écarts de 1 à 2 % sont de l'ordre du hasard. Le bois en plus reste debout. La valeur, elle, monte tout de suite, parce qu'elle compte la croissance à venir. Sur toute la forêt des Landes, elle gagne 9 % au départ, et elle finit à 5 % de moins après 10 ans, sans doute parce que le bois plus abondant fait baisser les prix.
-Le pin d'Alep y gagne aussi (1,3 m³ au lieu de 0,8 entre 45 et 60 ans, pour 2,6 mesurés), mais il lui faut encore sa propre courbe.
-Options vues :
-A. Intégrer la courbe corrigée pour janvier. Une seule valeur change dans le fichier ; les forêts résineuses valent plus cher dès l'achat.
-B. Garder l'ancienne courbe jusqu'après janvier. Une plantation de plus de 60 ans continue de pousser deux à dix fois trop lentement : attendre pour couper y perd trop.
-Recommandation du développeur : A ; non décidée. Dans la même mise à jour, le pin d'Alep peut attendre.
+a. Comptent aussi les coupes finales que le propriétaire a déjà mises en vente, ou pour lesquelles il attend une autorisation. Sinon, deux coupes voisines demandées la même semaine passeraient chacune sous le seuil.
+b. Seules les coupes finales s'additionnent, comme jusqu'ici pour ce seuil. Une éclaircie ne compte pas.
+c. Deux forêts séparées par une route ou une piste se touchent, comme pour la réunion (R-102, lecture 3b).
+d. L'amende encourue se calcule sur la seule coupe faite sans autorisation, et non sur tout le seul tenant : les précédentes étaient permises. Une forêt revendue ne compte plus avec celles qui restent.
 
-**2. Ce que le jeu retire avant la marge des scieries (`marge_cible`).** Quand une scierie bot fixe ce qu'elle peut payer un lot sur pied, elle compte les sciages et les connexes qu'elle en tirera, puis retire, dans cet ordre :
-a. le coût de sciage (`cout_transformation_m3`), salaires compris ;
-b. le transport jusqu'à la scierie ;
-c. l'abattage et le débardage.
-La marge de 10 % se prend sur ce qui reste, donc sur la valeur du bois sur pied, et non sur le chiffre d'affaires. Elle diminue quand le parc se vide, jusqu'à disparaître.
-Ne sont pas retirés avant : l'entretien de la ligne, l'amortissement, la contribution interprofessionnelle, les intérêts des prêts et l'impôt. Il n'y a pas non plus de frais généraux. C'est donc la marge qui doit les payer. Une marge tirée d'un résultat net après amortissement serait trop basse à cette place : il faudrait d'abord retirer l'entretien et l'amortissement. Le compte chiffré, privé, est remis au fondateur hors de ce dépôt.
-
-**3. Lectures à confirmer, construites.**
-a. Réunies, les forêts gardent le numéro, la route, la pente et le sol de la plus grande.
-b. Deux forêts séparées par une route ou une piste sont voisines : elles peuvent se réunir.
-c. La réunion est refusée si le traitement diffère, si le bois ne se sort pas avec les mêmes machines, si l'assurance, la certification ou l'entretien diffèrent, ou si la plus petite porte un dépôt ou une route payée par le joueur.
-d. Une forêt en vente, en chantier, en cours d'expertise ou dont la replantation attend une décision ne se redessine pas.
-e. Un prêt garanti par une forêt suit la forêt réunie. Une forêt qui garantit un prêt ne se découpe pas.
-f. Une part détachée est d'un seul tenant, sans surface minimale. Elle garde les arbres, les contrats et la desserte de sa forêt d'origine, et le prix payé se partage selon la surface.
-g. Une forêt ne se redessine pas pendant un scénario daté : les joueurs y sont comparés sur les mêmes forêts.
-h. L'avenant au PSG n'est pas demandé : dans la partie, le joueur n'a pas encore de PSG.
-
-**4. Seuils de surface.** Découper une forêt peut faire passer chaque part sous la surface qui demande une autorisation de coupe. D-0384 prévoit de rouvrir la question si les joueurs fusionnent pour contourner une règle ; la découpe s'y prête davantage.
-Options vues : A. ne rien changer, et regarder ce que font les joueurs ; B. compter ensemble, pour l'autorisation, les coupes de parts détachées depuis moins de quelques années.
+Effet sur les bots : aucun en deux ans sur un petit bassin de 25 000 ha (28 coupes finales, même surface coupée et même récolte avec et sans la règle). Elle touche surtout un joueur qui coupe plusieurs petites forêts voisines.
+Options vues : A. garder ces lectures ; B. pour a, ne compter que les coupes vendues, ce qui laisse contourner le seuil en vendant tout le même jour.
 Recommandation du développeur : A ; non décidée.
 Ce qui est bloqué : rien.
 
 ## Closes
+
+### Remontée R-102 : effet d'une croissance corrigée, ce que paie la marge des scieries, et lectures sur les forêts réunies et découpées
+Close par D-0387 (2027-01-01), construite : la courbe corrigée des résineux de plantation est au fichier, la marge des scieries reste à 10 %, et les lectures 3a à 3h sont confirmées. Le seuil d'autorisation de coupe se juge maintenant d'un seul tenant, sur douze mois : lectures dans R-103.
 
 ### Remontée R-101 : croissance du pin d'Alep mesurée, compte d'un m³ d'épicéa, et lectures sur les séries et la vente hors du bassin
 Close par D-0386 (2027-01-01). Les prix des connexes de résineux sont à jour, et les lectures 3a à 3f sont confirmées. Réunir et découper des forêts est construit. L'effet d'une croissance corrigée et les coûts retirés avant la marge des scieries sont dans R-102.

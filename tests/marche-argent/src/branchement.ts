@@ -158,6 +158,13 @@ export const Taxes: ModuleTaxes = taxes;
 
 export const Reglementation: ModuleReglementation = {
   verifierCoupe: (coupe, seuils) => reglementation.verifierCoupe(coupe, seuils, valeursDeLEtat.amendeDepuis(PARAMETRES_DU_JEU)),
+  surfaceDUnSeulTenant: ({ date, ...coupe }, precedentes, voisines, fenetreMois) =>
+    reglementation.surfaceDUnSeulTenant(
+      { ...coupe, le: jourDeKlaus(date) },
+      precedentes.map(({ date: faiteLe, ...c }) => ({ ...c, le: jourDeKlaus(faiteLe) })),
+      (foret) => voisines.flatMap(([a, b]) => (a === foret ? [b] : b === foret ? [a] : [])),
+      fenetreMois,
+    ),
   obligeDeReconstituer: reglementation.obligeDeReconstituer,
   controlerReconstitution: reglementation.controlerReconstitution,
   titulaireTireAuSort: forets.titulaireTireAuSort,

@@ -28,6 +28,7 @@ import { MODULE_DU_SCENARIO } from './suivi-du-scenario';
 import { creerGestionPourAutrui, estConfiee, leJoueurVend } from './gestion-pour-autrui';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 import { creerRenouvellement } from './renouvellement';
+import { sorteDeLaCoupe } from './coupes-du-joueur';
 import { annoncer, EXTERIEUR, payerPlusTard, prelever, tirage } from './ordres';
 
 export interface LotSurPied {
@@ -227,8 +228,9 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[lot.unite];
     const lotsRestants = etat.lots.filter((l) => l.unite === lot.unite && l.revente === undefined).length;
     const bois = lot.chablis ? ramasser(lot, lotsRestants, contexte) : couper(lot, lotsRestants, contexte);
+    const vendeur = vendeurDe(lot, contexte);
+    if (lotsRestants === 1 && vendeur.id === monde().joueur && !lot.chablis) contexte.ordonner('forets', { type: 'coupe_du_joueur_faite', unite: lot.unite, sorte: sorteDeLaCoupe(lot) });
     if (lot.repartDeZero && lotsRestants === 1) {
-      const vendeur = vendeurDe(lot, contexte);
       renouvellement.replanter('coupe_finale', vendeur, lot.unite, unite, contexte);
       if (vendeur.id === monde().joueur && compteDansLaLimiteDeCoupeRase(lot.chablis === true)) contexte.ordonner('forets', { type: 'coupe_rase_faite', unite: lot.unite });
     }
@@ -278,7 +280,10 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[lot.unite];
     const presents = unite.peuplement.volumeParClasse;
     const prelevement = lot.repartDeZero ? partEgale(presents, lotsRestants) : lot.prelevement.map((v, classe) => Math.min(v, presents[classe]));
-    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero && lotsRestants === 1, ...renouvellement.reprise(vendeurDe(lot, contexte), unite, contexte.jourDeJeu) });
+    const proprietaire = vendeurDe(lot, contexte);
+    const repartDeZero = lot.repartDeZero && lotsRestants === 1;
+    const coupeRase = repartDeZero ? { coupeRase: { par: proprietaire.id, surfaceM2: monde().unites[lot.unite].surfaceM2 } } : {};
+    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero, ...coupeRase, ...renouvellement.reprise(proprietaire, unite, contexte.jourDeJeu) });
     return composer(prelevement, unite, monde());
   }
 

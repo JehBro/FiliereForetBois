@@ -146,3 +146,35 @@ describe('reconstitution non faite : amende et obligation qui demeure [R09-01, R
     expect(r.obligationDemeure).toBe(false);
   });
 });
+
+describe('Seuil de coupe forte d’un seul tenant [D-0387 P4]', () => {
+  const voisines: [number, number][] = [[1, 2], [2, 3]];
+  const coupe = { foret: 1, surfaceHa: 1.5, date: '2028-03-14' };
+
+  it('on additionne les coupes du même propriétaire dans une forêt voisine, faites dans les 12 mois', () => {
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 2, surfaceHa: 1, date: '2027-09-01' }], voisines, 12)).toBeCloseTo(2.5, 9);
+  });
+
+  it('une forêt non voisine ne compte pas', () => {
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 4, surfaceHa: 1, date: '2027-09-01' }], voisines, 12)).toBeCloseTo(1.5, 9);
+  });
+
+  it('une coupe précédente dans la même forêt compte', () => {
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 1, surfaceHa: 0.8, date: '2028-01-10' }], voisines, 12)).toBeCloseTo(2.3, 9);
+  });
+
+  it('mois du calendrier : une coupe du 15 mars 2027 compte jusqu’au 14 mars 2028 compris, plus le 15 mars 2028 (précision)', () => {
+    const avant = [{ foret: 2, surfaceHa: 1, date: '2027-03-15' }];
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, avant, voisines, 12)).toBeCloseTo(2.5, 9);
+    expect(Reglementation.surfaceDUnSeulTenant({ ...coupe, date: '2028-03-15' }, avant, voisines, 12)).toBeCloseTo(1.5, 9);
+  });
+
+  it('de proche en proche : A, B et C comptent ensemble si B est coupée dans la fenêtre (précision)', () => {
+    const avecB = [{ foret: 2, surfaceHa: 0.5, date: '2027-10-01' }, { foret: 3, surfaceHa: 1, date: '2027-11-01' }];
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, avecB, voisines, 12)).toBeCloseTo(3, 9);
+  });
+
+  it('sans coupe en B, A et C ne se touchent pas et comptent à part (précision)', () => {
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 3, surfaceHa: 1, date: '2027-11-01' }], voisines, 12)).toBeCloseTo(1.5, 9);
+  });
+});

@@ -8,7 +8,7 @@ import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-l
 import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
 import type { VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
-import type { ForetAGerer, ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
+import type { DepotDePlan, ForetAGerer, ForetAVendre, SituationDuJoueur, VueDeParcelle } from '../../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { CommandeDuJoueur, MaScierie, ScierieDuBassin } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
 
 export interface DateDuJoueur {
@@ -36,7 +36,8 @@ export function daterLeScenario(vue: VueDuScenario | null, dater: Dater): VueDuS
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat, degagement, aide, assurance, debroussaillement, certification, gestion, gestionnaire, venteDeMaForet: vente } = vue;
+  const { expertise, negociation, achat, degagement, aide, assurance, debroussaillement, certification, gestion, gestionnaire, plan, venteDeMaForet: vente } = vue;
+  const daterLeDepot = (depot: DepotDePlan | null) => depot && { ...depot, annees: depot.annees.map(({ annee, debutLe }) => ({ annee, debutLe: dater(debutLe) })) };
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
@@ -48,6 +49,14 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
     certification: certification && {
       ...certification,
       engagement: certification.engagement && { ...certification.engagement, echeanceLe: dater(certification.engagement.echeanceLe), suspendueJusquAu: siConnu(certification.engagement.suspendueJusquAu) },
+    },
+    coupes: vue.coupes.map((c) => ({ ...c, prevueAuPlanPour: siConnu(c.prevueAuPlanPour) })),
+    plan: plan && {
+      ...plan,
+      enVigueur: plan.enVigueur && { agreeLe: dater(plan.enVigueur.agreeLe), finLe: dater(plan.enVigueur.finLe) },
+      enInstruction: plan.enInstruction && { ...plan.enInstruction, reponseLe: dater(plan.enInstruction.reponseLe) },
+      nouveau: daterLeDepot(plan.nouveau),
+      avenant: daterLeDepot(plan.avenant),
     },
     gestion: gestion && { ...gestion, contrat: gestion.contrat && { ...gestion.contrat, debutLe: dater(gestion.contrat.debutLe), finLe: siConnu(gestion.contrat.finLe) } },
     gestionnaire: gestionnaire && { ...gestionnaire, contrat: gestionnaire.contrat && { ...gestionnaire.contrat, debutLe: dater(gestionnaire.contrat.debutLe), finLe: siConnu(gestionnaire.contrat.finLe) } },

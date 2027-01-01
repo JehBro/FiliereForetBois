@@ -1,6 +1,6 @@
 // Tests du développeur pour le calendrier, en plus des tests du registre (tests/socle).
 import { describe, expect, it } from 'vitest';
-import { anneeDe, jourDeLaSemaine, joursDuMois, positionCommuneParis, positionDansLAnnee } from './index';
+import { anneeDe, jourDeLaSemaine, joursDuMois, moisPlusTard, positionCommuneParis, positionDansLAnnee } from './index';
 
 const parametres = {
   version: 'essai-developpeur',
@@ -56,5 +56,13 @@ describe('calendrier commun', () => {
   it('juste avant heure_paris_debut_annee, on est le 31 décembre', () => {
     const debutAnneeUtcMs = Date.UTC(2027, 0, 15, 1, 0, 0);
     expect(positionCommuneParis(debutAnneeUtcMs - 1, parametres)).toEqual({ mois: 12, jourDuMois: 31 });
+  });
+});
+
+describe('moisPlusTard', () => {
+  it('le même jour du mois, ou le dernier quand le mois est plus court', () => {
+    expect(moisPlusTard(73, 12)).toBe(73 + 365); // 15 mars
+    expect(positionDansLAnnee(moisPlusTard(30, 1))).toEqual({ mois: 2, jourDuMois: 28 }); // 31 janvier
+    expect(moisPlusTard(364, 1)).toBe(365 + 30); // 31 décembre
   });
 });
