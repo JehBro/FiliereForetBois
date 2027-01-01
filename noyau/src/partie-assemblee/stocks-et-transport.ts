@@ -339,7 +339,9 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (manutention.length > 0) payer(contexte, { de: joueur, vers: EXTERIEUR, montant: manutention.reduce((s, m) => s + m, 0), motif: { poste: 'depot' } });
     payerLesCourses(flotteDuJoueur.courses, contexte);
     if (reservations.length > 0) contexte.ordonner(MODULE_DES_VOYAGES, { type: 'solder', vides: Object.fromEntries(reservations.map((r) => [r.id, r.vides])) });
-    const attendent = (scierie: Scierie) => etat.lots.filter((l) => quiLAttend(l) === scierie && !estAuParc(l, scierie)).reduce((v, l) => v + l.volume, 0);
+    // Un lot arrivé dans un parc n'attend plus de camion, sauf pour rejoindre celui d'une autre scierie.
+    const enChemin = etat.lots.filter((l) => l.emplacement.type !== 'stock_entree' || l.transfertVers !== undefined);
+    const attendent = (scierie: Scierie) => enChemin.filter((l) => quiLAttend(l) === scierie).reduce((v, l) => v + l.volume, 0);
     const livraisons = Object.fromEntries(siennes.map((s) => [s.rang, noterLesLivraisons(etat, s, attendent(s), recuParLeJoueur[s.rang] ?? 0, contexte)]));
     return { ...etat, recuParLeJoueur, lots: [...parId.values()], livraisons };
   }
