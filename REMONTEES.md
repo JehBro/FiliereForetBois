@@ -6,40 +6,35 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-105 : prévisions de ventes, de bois et de transports, lectures à confirmer et marge affichée
-Où : U-0129, U-0130, U-0131, D-0155, D-0156, D-0171 F1 ; `erreur_estimation`, `facteur_erreur_sans_expertise`
-Constat : les trois prévisions sont construites, dans les écrans Marché, Scieries et Flotte. Deux points demandent un avis.
+### Remontée R-107 : plan de production, lectures à confirmer ; marge mesurée des prévisions
+Où : U-0141, U-0147, D-0160 S2 et S7, `variabilite_debit_semaine` ; D-0390, D-0171 F1, U-0129 à U-0131
+Constat :
 
-1. La marge affichée est plus petite que l'écart réel. Aucune valeur n'est donnée pour le flou : il reprend l'erreur d'une forêt non expertisée, soit 15 %. En laissant ensuite passer onze mois sur des bassins d'essai de 25 000 ha, le volume total mis en vente s'écarte de la prévision de 8 à 31 % selon la partie, dans un sens ou dans l'autre. Un mois ou une essence pris seuls s'écartent bien plus. L'écran dit « à 15 % près environ, sans compter les tempêtes et les changements d'avis des propriétaires ».
-   Options vues : A. garder 15 % et cette phrase ; B. afficher une marge plus large, mesurée sur des parties jouées (30 % pour un total, davantage pour un seul mois) ; C. ne plus donner de chiffre.
-   Recommandation du développeur : B, avec une mesure sur les bassins du jeu ; non décidée.
+1. Le plan de production est construit, dans l'écran Scieries, onglet « Plan ». Voici comment le registre est lu :
+a. Le « produit » est la famille de sciages que donne la grume, d'après son essence et sa qualité. Le joueur choisit donc une essence, une classe de diamètre et cette famille, et non une section.
+b. Quatre semaines se planifient d'avance. Une semaine se change jusqu'à son lundi.
+c. Une semaine laissée vide se scie en automatique, même à la main : la ligne ne s'arrête pas faute de plan.
+d. Assisté : le jeu propose ce que l'automatique scierait, d'abord le plus vieux bois du parc. Le joueur valide ou corrige.
+e. Le retard pris dans la semaine se rattrape les jours suivants, dans la limite de ce que la ligne scie en un jour. Une sorte de bois absente du parc n'est pas remplacée par une autre : la ligne scie moins.
+f. Le réalisé s'écarte du plan par la variation de débit de la semaine, les arrêts de la ligne et le bois manquant. Les pannes, citées par U-0141, n'existent pas dans le jeu : le registre ne donne ni leur fréquence ni leur durée.
+g. Les trois niveaux (à la main, assisté, automatique) ne valent que pour la production. Ceux des camions, des chantiers et des achats (U-0147) restent à construire.
 
-2. Lectures à confirmer :
-a. Une zone est un quart du bassin (nord-ouest, nord-est, sud-ouest, sud-est), faute de découpage plus fin dans le registre. La « région » de U-0129 est lue de même.
-b. Les ventes des autres s'estiment par les forêts prêtes à couper et la fréquence à laquelle leurs propriétaires vendent, sans simuler. Les coupes au catalogue sont reprises telles quelles.
-c. Les qualités suivent la répartition habituelle de chaque essence, et non celle de chaque forêt.
-d. Les coupes du joueur en vente ou en attente sont exactes. Celles de son plan de gestion ont un volume si la forêt est expertisée.
-e. Transports : seul le bois à scier compte, l'industrie venant chercher le sien. Celui des autres est donné de zone à zone, sans nom. Une vente à venir n'a pas encore d'arrivée.
-f. Scierie : le plan de production est lu comme le besoin à pleine cadence, et le budget comme ce que le joueur peut dépenser en coupes aujourd'hui.
+2. La marge des prévisions est mesurée : six parties de cinq ans, jouées par les bots seuls, sur quatre bassins du jeu de 100 000 ha (Nouvelle-Aquitaine et Auvergne-Rhône-Alpes deux fois, Grand Est, Occitanie). Ventes : 25 % sur douze mois, 44 % pour un mois seul. Transports : 70 % sur six mois comme pour un mois seul.
+   L'écart affiché est celui que deux prévisions sur trois ne dépassent pas. Il est bien plus large que les 15 % d'avant, et il penche toujours du même côté : la prévision annonce trop. La cause principale est le bois déjà en vente qui attend un acheteur, et celui qui attend un camion : la prévision le compte tout entier dans les premiers mois, alors qu'une partie traîne des mois. Dans une partie suivie de près, la moitié environ des coupes en vente de gré à gré attendait depuis plus de trois mois. Pour les transports, l'écart sur six mois est donc aussi large que celui d'un seul mois.
+   Options vues : A. garder la prévision et afficher cette marge ; B. ne compter chaque mois que la part du bois en attente qui part d'ordinaire en un mois, d'après les mois passés de la partie : la prévision se rapproche du réel, et la marge se remesure.
+   Recommandation du développeur : B, surtout pour les transports, dont la prévision sert peu aujourd'hui ; non décidée. En attendant, A est construite.
 
-Pas construit : la vue plus fine qui s'achète (étude, observatoire), sans prix ni précision au registre, et celle de la plateforme de données (U-0132, prévue après janvier).
-Ce qui est bloqué : la vue plus fine seulement.
+3. À inscrire au fichier de paramètres du registre : `marge_prevision`, avec les valeurs ci-dessus. Le registre ne l'ayant pas, elle vit dans `parametres/parametres-mesures.json` ; l'entrée du registre prendra sa place. Le tirage flou de chaque estimation (D-0171 F1) garde l'erreur d'une forêt non expertisée, et l'écart mesuré le contient.
 
-### Remontée R-106 : chaîne d'approvisionnement d'une scierie, lectures à confirmer
-Où : U-0142, D-0160 S3, D-0159, D-0013, D-0243 P3, U-0141, U-0028
-Constat : la vue est construite, dans l'écran Scieries, onglet « Chaîne ». Le registre laisse plusieurs points ouverts. Voici comment ils sont lus :
-a. Entrée du parc et boxes : le jeu n'a qu'un parc par scierie, avec une seule limite de place. La vue montre donc un étage « parc », détaillé par diamètre. Un camion n'est pas encore refusé parce qu'un box est plein (U-0028, pas construite).
-b. Jours de sciage couverts : comptés à la cadence normale de la ligne. Le plan de la semaine baisse quand le bois manque : compter avec lui ferait paraître le stock plus long au moment où il s'épuise.
-c. Plan de transport : le registre ne le chiffre pas. « Prévu » est le bois qui attendait un camion en début de semaine, dans la limite de la place au parc et de ce que la ligne doit scier dans la semaine. « Livré » est ce qui est entré au parc. Le jeu garde huit semaines.
-d. Rupture prévue : calculée sur treize semaines, sans nouvel achat. Compte le bois du parc, celui des routes et des dépôts, celui des chantiers à sa date de sortie, et les contrats. Les camions sont supposés livrer la même part du prévu que les dernières semaines. Le bois que le joueur n'a pas encore acheté n'y est pas, même si ses règles d'achat l'achèteront sans doute.
-e. Parc saturé : du bois attend dehors, et aucun lot n'a la place d'entrer.
-f. Commande menacée : même règle que dans le carnet de commandes.
-g. Plan de production : celui que le jeu calcule chaque semaine. Le plan réglé à la main (U-0141) n'est pas construit.
-Ce qui est bloqué : rien.
-Options vues : A. garder ces lectures ; B. pour la rupture (d), ajouter les achats que les règles du joueur feraient d'ordinaire : l'alerte sonnerait moins souvent, mais elle se tromperait quand le marché se tend.
-Recommandation du développeur : A, non décidée.
+Ce qui est bloqué : les pannes, et rien d'autre.
 
 ## Closes
+
+### Remontée R-106 : chaîne d'approvisionnement d'une scierie, lectures à confirmer
+Close par D-0391 (2027-01-01) : les lectures b à g sont confirmées. Le parc unique est un retard de construction : les boxes viendront avec U-0028.
+
+### Remontée R-105 : prévisions de ventes, de bois et de transports, lectures à confirmer et marge affichée
+Close par D-0390 (2027-01-01), construite : les trois prévisions affichent la marge mesurée sur des parties jouées. Les lectures 2a à 2f sont confirmées, et la vue payante plus fine attend après janvier. Le résultat de la mesure est dans R-107.
 
 ### Remontée R-104 : plan simple de gestion du joueur, lectures à confirmer, et coupe des arbres tombés
 Close par D-0388 (2027-01-01), construite : un bois tombé ou menacé se vend sans attendre d'autorisation, quelle que soit la surface, avec ou sans plan. Les lectures 2a à 2f sont confirmées.

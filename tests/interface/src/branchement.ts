@@ -13,6 +13,8 @@ import * as pilotage from '../../../client/src/vues/pilotage';
 import * as premierLancement from '../../../client/src/vues/premier-lancement';
 import * as scieries from '../../../client/src/vues/scieries';
 import * as visite from '../../../client/src/vues/visite';
+import { boisDesSemaines, estSature, rangDeLaRupture } from '../../../noyau/src/partie-assemblee/chaine-de-la-scierie';
+import { joursCouverts } from '../../../noyau/src/supply/pilotage';
 import { consignesParDefaut } from '../../../noyau/src/supply/consignes';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 
@@ -33,6 +35,13 @@ export const Interface: ModuleInterface = {
   ...parcelle,
   ...pilotage,
   ...visite,
+  joursDeSciageCouverts: (stockM3, parJourM3) => joursCouverts([{ nom: 'parc', volume: stockM3 }], parJourM3, 1).parc,
+  semaineDeRupture: (acquisM3, besoins, horizon) => {
+    const semaines = besoins.slice(0, horizon);
+    const rang = rangDeLaRupture(semaines, boisDesSemaines({ auParcM3: acquisM3, attendM3: 0, capaciteM3: acquisM3, livree: 1 }, semaines, semaines.map(() => 0)));
+    return rang < 0 ? null : rang + 1;
+  },
+  parcSature: estSature,
   reglagesDeV20: compte.reglagesDeV20,
   scierieALAchat: scieries.scierieALAchat,
   parametresDuPilotage: (role, reglages) => pilotage.parametresDuPilotage(role, reglages, consignesParDefaut(PARAMETRES_DU_JEU)),

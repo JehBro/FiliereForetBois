@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "lancer": "vite-node src/lancer.ts",
+    "mesurer-les-previsions": "vite-node src/marges-des-previsions.ts",
+    "resumer-les-marges": "vite-node src/resumer-les-marges.ts",
     "test": "vitest run",
     "verifier-types": "tsc --noEmit"
   },

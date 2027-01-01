@@ -29,8 +29,11 @@ export const COMMENT_LIRE_MA_SCIERIE = 'À gauche, ce que vos coupes et vos cont
 export const AUCUN_BOIS_ABATTU = 'Aucun bois coupé ne correspond à ces choix.';
 
 const CENT = 100;
-export const phraseDeLaMarge = ({ marge }: Previsions['ventes']): string =>
-  `Une estimation est juste à ${Math.round(marge * CENT)} % près environ, sans compter les tempêtes et les changements d’avis des propriétaires.`;
+const PAS_DE_LA_MARGE = 5;
+const arrondi = (marge: number): number => Math.round((marge * CENT) / PAS_DE_LA_MARGE) * PAS_DE_LA_MARGE;
+// D-0390 : la marge mesurée sur des parties jouées.
+export const phraseDeLaMarge = ({ marge }: Pick<Previsions['ventes'], 'marge'>, periode: string): string =>
+  `Une estimation est juste à ${arrondi(marge.total)} % près environ sur ${periode}, et à ${arrondi(marge.mois)} % près pour un mois seul, sans compter les tempêtes et les changements d’avis des propriétaires. Une essence ou une zone prise seule s’en écarte davantage.`;
 
 export const nomCourtDuMois = (mois: DateDeJeu): string => `${nomDuMois(mois)}, année ${mois.annee}`;
 export const repereDuMois = (mois: DateDeJeu): string => repereDeLaCourbe(mois, false);

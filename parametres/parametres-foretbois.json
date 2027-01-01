@@ -6464,6 +6464,25 @@
    "statut": "provisoire",
    "portee": "global",
    "decision": "D-0240"
+  },
+  {
+   "nom": "marge_prevision",
+   "valeur": {
+    "ventes": {
+     "mois": 0.44,
+     "total": 0.25
+    },
+    "transports": {
+     "mois": 0.7,
+     "total": 0.7
+    }
+   },
+   "unite": "part du volume prévu ; écart que deux prévisions sur trois ne dépassent pas, mesuré sur des parties jouées avec outils/banc-b6",
+   "source": "sans source",
+   "version": "2027-01-01.4",
+   "statut": "calé",
+   "portee": "global",
+   "decision": "D-0390"
   }
  ]
 }

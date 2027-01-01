@@ -48,7 +48,8 @@ import { creerNegociants } from './negociants';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
 import { creerChaineDeControle, creerReglesDuCertificat, type CommandeDeCertificat } from './chaine-de-controle';
-import { creerPlans, creerScieries, type EtatDesScieries } from './sciage';
+import { avecLOrdre, creerPlans, creerScieries, creerVerificationDesPlans, type EtatDesPlans, type EtatDesScieries } from './sciage';
+import type { OrdreDeProduction } from './plan-de-production';
 import { creerVueDesEquipes } from './vue-des-equipes';
 import { creerVueDesFinances } from './vue-des-finances';
 import { creerVueDesScieries } from './vue-des-scieries';
@@ -90,6 +91,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
   const refusDeCamion = creerVerificationDesCamions(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const { refus: refusDeDepot } = creerVerificationDuDepot(monde, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const coupes = creerVerificationDesCoupes(monde, parametres);
+  const refusDePlan = creerVerificationDesPlans(monde, parametres);
   const cartes = creerReglesDesCartes(notions, parametres, (lire) => disponibleDuJoueur(lire, monde()));
   const refusDeContrat = creerVerificationDesContrats(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
@@ -161,6 +163,9 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeTransfert: (etat: EtatPartie, commande: CommandeDeTransfert) => refusDeTransfert(commande, lecteur(etat), monde(), etat.modules.stocks as EtatDesStocks),
     refusDeReponse: (etat: EtatPartie, ordre: OrdreDuCarnet) => refusDeReponse(ordre, lecteur(etat), monde(), (etat.modules.scierie as EtatDesScieries).carnets),
+    refusDePlan: (etat: EtatPartie, ordre: OrdreDeProduction) => refusDePlan(ordre, etat.jourCourant, lecteur(etat)),
+    // Ce que ses plans deviendront une fois ces ordres suivis.
+    avecLesPlans: (etat: EtatPartie, ordres: OrdreDeProduction[]): EtatPartie => ({ ...etat, modules: { ...etat.modules, plans: ordres.reduce(avecLOrdre, etat.modules.plans as EtatDesPlans) } }),
     refusDeCoupe: (etat: EtatPartie, commande: CommandeDeCoupe) => coupes.refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeChantier: (etat: EtatPartie, commande: CommandeDeChantier) => creerReglesDeChantier(monde, parametres).refus(commande, lecteur(etat)),
     ...creerVueDesScieries(monde, parametres),

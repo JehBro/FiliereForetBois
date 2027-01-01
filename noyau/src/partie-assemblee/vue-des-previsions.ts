@@ -15,7 +15,7 @@ import { disponiblePourUneCoupe } from './coupes-achetees-par-le-joueur';
 import { estPourLaScierie, scieCetteEssence, scieriesDuJoueur } from './exploitants';
 import type { Monde, Scierie } from './monde';
 import { creerPrevisionsDeTransport, MOIS_DE_TRANSPORT, type TransportPrevu } from './previsions-de-transport';
-import { creerPrevisionsDeVentes, type ContexteDePrevision, type PrevisionsDeVentes } from './previsions-de-ventes';
+import { creerPrevisionsDeVentes, margeMesuree, type ContexteDePrevision, type MargeDUnePrevision, type PrevisionsDeVentes } from './previsions-de-ventes';
 import { creerSecteurs, type Secteur } from './secteurs';
 import { lotsDuParc, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
 import { creerValeurDesScieries } from './valeur-des-scieries';
@@ -47,7 +47,7 @@ export interface PrevisionsDUneScierie<Date = number> {
 
 export interface VueDesPrevisions<Date = number> {
   ventes: PrevisionsDeVentes<Date>;
-  transports: { mois: Date[]; prevus: TransportPrevu[] };
+  transports: { mois: Date[]; prevus: TransportPrevu[]; marge: MargeDUnePrevision };
   scieries: PrevisionsDUneScierie<Date>[];
   // Ce qu'il peut dépenser aujourd'hui en coupes, toutes scieries ensemble.
   budgetCentimes: Centimes;
@@ -116,7 +116,7 @@ export function creerVueDesPrevisions(monde: () => Monde, p: Parametres) {
     const secteurDe = creerSecteurs(monde());
     return {
       ventes: desVentes,
-      transports: { mois: desVentes.mois.slice(0, MOIS_DE_TRANSPORT), prevus: transports(contexte, desVentes.bois) },
+      transports: { mois: desVentes.mois.slice(0, MOIS_DE_TRANSPORT), prevus: transports(contexte, desVentes.bois), marge: margeMesuree('transports', p) },
       scieries: siennes.map((s) => uneScierie(s, sorties.get(s.rang)!, desVentes.mois, contexte, secteurDe)),
       budgetCentimes: disponiblePourUneCoupe(lire, etat.jourCourant, monde()),
     };

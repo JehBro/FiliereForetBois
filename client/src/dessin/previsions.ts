@@ -50,7 +50,7 @@ export const previsionsDuMarche = (lire: LirePrevisions): HTMLElement[] => quand
         choix('Essence', 'Toutes', essencesPrevues(ventes).map((e): [string, string] => [e, nomDeLEssence(e)]), retenir('essence')),
         choix('Qualité', 'Toutes', QUALITES.map((q): [typeof q, string] => [q, nomDeLaQualite(q)]), retenir('qualite')),
         choix('Zone', 'Tout le bassin', entrees(ZONES), retenir('secteur'))),
-      resultat, aide(phraseDeLaMarge(ventes))),
+      resultat, aide(phraseDeLaMarge(ventes, 'les douze mois'))),
     element('section', {}, element('h2', {}, 'Mes coupes'),
       ventes.mesCoupes.length === 0 ? element('p', {}, AUCUNE_COUPE_PREVUE) : table(['Parcelle', 'Coupe', 'Où elle en est', 'Quand', 'Volume'], ventes.mesCoupes.map(ligneDeMaCoupe), 4)),
   ];
@@ -79,12 +79,12 @@ export const previsionsDeMaScierie = (lire: LirePrevisions, rang: number): HTMLE
       choix('Essence', 'Celles que la scierie peut scier', essences.map((e): [string, string] => [e, nomDeLEssence(e)]), retenir('essence')),
       choix('Diamètre du bois sur pied', 'Tous', classesDeDiametre.map((c): [string, string] => [c, c === classesDeDiametre.at(-1) ? `${c} cm et plus` : `${c} cm`]), retenir('classe')),
       choix('Zone', 'Tout le bassin', entrees(ZONES), retenir('secteur'))),
-    element('section', {}, element('h2', {}, 'Les douze prochains mois'), aide(COMMENT_LIRE_MA_SCIERIE), surPied, aide(phraseDeLaMarge(previsions.ventes))),
+    element('section', {}, element('h2', {}, 'Les douze prochains mois'), aide(COMMENT_LIRE_MA_SCIERIE), surPied, aide(phraseDeLaMarge(previsions.ventes, 'les douze mois'))),
     element('section', {}, element('h2', {}, 'Bois déjà coupé, au bord des routes'), abattu),
   ];
 });
 
-export const previsionsDesTransports = (lire: LirePrevisions): HTMLElement[] => quandCEstLu(lire, ({ transports, ventes }) => {
+export const previsionsDesTransports = (lire: LirePrevisions): HTMLElement[] => quandCEstLu(lire, ({ transports }) => {
   const filtre: FiltreDeTransports = { de: null, vers: null };
   const resultat = element('div', { class: 'previsions', 'aria-live': 'polite' });
   const montrer = () => {
@@ -99,7 +99,7 @@ export const previsionsDesTransports = (lire: LirePrevisions): HTMLElement[] => 
       filtres(
         choix('Départ', 'Tout le bassin', entrees(ZONES), (de) => { filtre.de = de; montrer(); }),
         choix<Arrivee>('Arrivée', 'Toutes', entrees(ARRIVEES), (vers) => { filtre.vers = vers; montrer(); })),
-      resultat, aide(phraseDeLaMarge(ventes))),
+      resultat, aide(phraseDeLaMarge(transports, 'les six mois'))),
     element('section', {}, element('h2', {}, 'D’où vers où, sur les six mois'), table(['Départ', ...Object.values(ARRIVEES)], trajets(transports), 1), aide(COMMENT_LIRE_LES_ZONES)),
   ];
 });

@@ -7,7 +7,7 @@
 import { appliquerTaux, type Centimes } from '../argent/argent';
 import { hausseDeCadence } from '../bots/vie-des-scieries';
 import { ecartEnCloche } from '../calcul/cloche';
-import { versM3, type Volume } from '../foret/grandeurs';
+import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import { prixSurMesure, volumeSurMesureDuBassin, volumeSurMesureVendu, type PrimesSurMesure } from '../marche/prix-des-produits';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
@@ -25,6 +25,7 @@ import { creerCalculDeLImpot } from './impots-de-la-partie';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
 import { lotsDeLaScierie, lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
+import { aScierAujourdhui, AUTOMATIQUE, lignesDeLaSemaine, noterLesPrises, prendre, prendreSelonLePlan, refusDePlan, sansLesSemainesFinies, suivreLOrdre, type LigneDuPlan, type OrdreDeProduction, type Prise, type ProgrammeDeProduction, type RefusDePlan, type SemaineSciee } from './plan-de-production';
 import type { QualiteSciable, TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
@@ -32,11 +33,16 @@ export interface PlanDeSciage {
   scierie: string;
   premierJour: number;
   dernierJour: number;
+  // En automatique : tout le bois de la scierie, dans la limite de sa ligne.
   volumeParJour: Volume;
+  // Ce que la ligne sciera en plus ou en moins de son plan, en part.
+  ecart?: number;
 }
 
 export interface EtatDesPlans {
   plans: PlanDeSciage[];
+  // Par rang de scierie, ce que le joueur a réglé (U-0141).
+  programmes?: Record<number, ProgrammeDeProduction>;
 }
 
 export interface EtatDesScieries {
@@ -61,6 +67,8 @@ export interface EtatDesScieries {
   ventesDuMois: Record<number, { auPrix: number; auDepart: number }>;
   // Par rang de scierie, ce qu'elle scie en plus ce mois-ci parce que ses prix ont monté (D-0317 P2 b).
   hausses: Record<number, number>;
+  // Par rang de scierie, les dernières semaines planifiées par le joueur, celle en cours comprise (U-0141).
+  semainesPlanifiees?: Record<number, SemaineSciee[]>;
 }
 
 export interface SciagePourLeJoueur {
@@ -87,24 +95,45 @@ export const JOURS_OUVRES = 5; // constante : du lundi au vendredi
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
+const SEMAINES_GARDEES = 4; // constante : technique, un mois de production à comparer au plan
+
+// Ce que la scierie doit scier un jour de cette semaine, selon le joueur ou en automatique.
+export function volumeParJour({ plans, programmes }: EtatDesPlans, { id, rang }: Pick<Scierie, 'id' | 'rang'>, jour: number): Volume | null {
+  const plan = plans.find((pl) => pl.scierie === id && pl.premierJour <= jour && jour <= pl.dernierJour);
+  if (plan === undefined) return null;
+  const lignes = lignesDeLaSemaine(programmes, rang, plan.premierJour);
+  return lignes === null ? plan.volumeParJour : Math.round((lignes.reduce((s, l) => s + depuisM3(l.volumeM3), 0) * (1 + (plan.ecart ?? 0))) / JOURS_OUVRES);
+}
+
+export const prochainLundi = (jour: number, p: Parametres): number => jour + ((JOURS_PAR_SEMAINE - jourDeLaSemaine(jour, p)) % JOURS_PAR_SEMAINE);
+
+// Une nouvelle ligne qui entre en service dans la semaine tourne dès ce jour-là (D-0364 P3).
+export function capaciteDeLaSemaine(scierie: Scierie, dernierJour: number, monde: Monde, valeurs: ReturnType<typeof creerValeurDesScieries>, { jourDeJeu, lire }: Pick<ContexteDePas, 'jourDeJeu' | 'lire'>): Volume {
+  const chantier = chantierDeLigne(lire, scierie);
+  return JOURS_OUVRES * (chantier !== null && chantier.enServiceLe <= dernierJour ? monde.avecLaLigne(scierie, chantier.ligne).capaciteJour : valeurs.capaciteJour(scierie, jourDeJeu, lire));
+}
+
+export const avecLOrdre = (etat: EtatDesPlans, ordre: OrdreDeProduction): EtatDesPlans =>
+  ({ ...etat, programmes: { ...etat.programmes, [ordre.scierie]: suivreLOrdre(etat.programmes?.[ordre.scierie] ?? AUTOMATIQUE, ordre) } });
+
+// Rend null si l'ordre peut être suivi.
+export function creerVerificationDesPlans(monde: () => Monde, p: Parametres) {
+  const valeurs = creerValeurDesScieries(p);
+  return (ordre: OrdreDeProduction, jour: number, lire: LireModule): RefusDePlan | null =>
+    refusDePlan(ordre, jour, prochainLundi(jour, p), (scierie, lundi) => versM3(capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire })), lire, monde());
+}
 
 export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const valeurs = creerValeurDesScieries(p);
-
-  // Une nouvelle ligne qui entre en service dans la semaine tourne dès ce jour-là (D-0364 P3).
-  function capaciteDeLaSemaine(scierie: Scierie, dernierJour: number, { jourDeJeu, lire }: ContexteDePas): Volume {
-    const chantier = chantierDeLigne(lire, scierie);
-    return chantier !== null && chantier.enServiceLe <= dernierJour ? monde().avecLaLigne(scierie, chantier.ligne).capaciteJour : valeurs.capaciteJour(scierie, jourDeJeu, lire);
-  }
+  const refus = creerVerificationDesPlans(monde, p);
 
   // Volume voulu : tout le bois que la scierie possède ; le débit réel s'écarte un peu du plan.
   function planifier(scierie: Scierie, contexte: ContexteDePas): PlanDeSciage {
     const bois = lotsDeLaScierie(contexte.lire, monde(), scierie).filter((l) => l.transfertVers === undefined).reduce((s, l) => s + l.volume, 0);
     const prevue = semaineDuPlan(contexte.jourDeJeu, lireNombre(p, 'jour_semaine_depart'));
-    const semaine = planDeLaSemaine(bois, capaciteDeLaSemaine(scierie, prevue.dernierJour, contexte) * JOURS_OUVRES);
+    const semaine = planDeLaSemaine(bois, capaciteDeLaSemaine(scierie, prevue.dernierJour, monde(), valeurs, contexte));
     const ecart = lireNombre(p, 'variabilite_debit_semaine') * ecartEnCloche(() => tirage(contexte).uniforme());
-    const volumeParJour = Math.max(0, Math.round((semaine * (1 + ecart)) / JOURS_OUVRES));
-    return { scierie: scierie.id, ...prevue, volumeParJour };
+    return { scierie: scierie.id, ...prevue, volumeParJour: Math.max(0, Math.round((semaine * (1 + ecart)) / JOURS_OUVRES)), ecart };
   }
 
   return {
@@ -117,8 +146,19 @@ export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       if (!estLeJourDuPlan(jourDeJeu, lireNombre(p, 'jour_semaine_depart'), lireNombre(p, 'jour_plan_hebdo'))) return etat;
-      const enCours = (etat as EtatDesPlans).plans.filter((plan) => plan.dernierJour >= jourDeJeu);
-      return { plans: [...enCours, ...scieriesOuvertes(contexte.lire, monde()).map((s) => planifier(s, contexte))] };
+      const { plans, programmes = {} } = etat as EtatDesPlans;
+      const enCours = plans.filter((plan) => plan.dernierJour >= jourDeJeu);
+      // Une scierie perdue laisse son programme.
+      const gardes = scieriesDuJoueur(contexte.lire, monde()).filter((s) => programmes[s.rang] !== undefined).map((s) => [s.rang, sansLesSemainesFinies(programmes[s.rang], jourDeJeu)]);
+      return { plans: [...enCours, ...scieriesOuvertes(contexte.lire, monde()).map((s) => planifier(s, contexte))], programmes: Object.fromEntries(gardes) };
+    },
+    // Le contenu a été lu à la réception (lireOrdreDeProduction).
+    appliquerCommande(recu, commande, contexte) {
+      const etat = recu as EtatDesPlans;
+      const ordre = commande as unknown as OrdreDeProduction;
+      if (refus(ordre, contexte.jourDeJeu, contexte.lire) === null) return avecLOrdre(etat, ordre);
+      annoncer(contexte, { unite: null, scierie: ordre.scierie, nom: 'commande_sans_effet' });
+      return etat;
     },
   };
 }
@@ -180,14 +220,27 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   const capaciteDesSechoirsM3 = ({ cellulesDeSechoir }: Scierie) => cellulesDeSechoir * lireNombre(p, 'capacite_sechoir_m3');
 
-  // Le bois du parc, du plus ancien au plus récent, jusqu'au volume du plan.
-  function scier(scierie: Scierie, voulu: Volume, sciages: EtatDesSciages, surMesureM3: number, carnetDuMatin: EtatDuCarnet | null, contexte: ContexteDePas): Sciage {
+  // Une grume promise à une autre de ses scieries attend son camion.
+  const grumesDuParc = (scierie: Scierie, { lire }: ContexteDePas) => lotsDuParc(lire<EtatDesStocks>('stocks'), scierie).filter((l) => l.transfertVers === undefined);
+
+  // La semaine que le joueur a remplie, avec ce qui en est déjà scié ; null : elle se scie en automatique.
+  function semaineDuJoueur({ rang }: Scierie, lundi: number, dejaSciees: SemaineSciee[], { lire }: ContexteDePas): SemaineSciee | null {
+    const lignes = lignesDeLaSemaine(lire<EtatDesPlans>('plans').programmes, rang, lundi);
+    return lignes && { lundi, lignes, scie: dejaSciees.find((s) => s.lundi === lundi)?.scie ?? {} };
+  }
+
+  function grumesDuJour(scierie: Scierie, plan: PlanDeSciage, semaine: SemaineSciee | null, contexte: ContexteDePas): { prevu: Volume; prises: Prise[] } {
+    if (semaine === null) return { prevu: plan.volumeParJour, prises: prendre(grumesDuParc(scierie, contexte), plan.volumeParJour) };
+    const voulus = aScierAujourdhui(semaine, plan.ecart ?? 0, JOURS_OUVRES - jourDeLaSemaine(contexte.jourDeJeu, p), valeurs.capaciteJour(scierie, contexte.jourDeJeu, contexte.lire));
+    return { prevu: voulus.reduce((s, v) => s + v.volume, 0), prises: prendreSelonLePlan(grumesDuParc(scierie, contexte), voulus, monde()) };
+  }
+
+  function scier(scierie: Scierie, grumes: Prise[], sciages: EtatDesSciages, surMesureM3: number, carnetDuMatin: EtatDuCarnet | null, contexte: ContexteDePas): Sciage {
     const { jourDeJeu } = contexte;
     const exploitant = exploitantDe(contexte.lire, monde(), scierie);
     let { produitCeMois, certifieCeMois, exportes } = sciages;
     let venuDehors = 0;
-    const prises: { lot: number; volume: Volume }[] = [];
-    let reste = voulu;
+    const scie = grumes.reduce((s, g) => s + g.volume, 0);
     let auPrix = 0;
     let auDepart = 0;
     let connexes = 0;
@@ -213,12 +266,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       enCommande += servi.valeur;
       servi.auComptant.forEach(vendreAuComptant);
     }
-    // Une grume promise à une autre de ses scieries attend son camion.
-    for (const lot of lotsDuParc(contexte.lire<EtatDesStocks>('stocks'), scierie).filter((l) => l.transfertVers === undefined)) {
-      if (reste === 0) break;
-      const volume = Math.min(reste, lot.volume);
-      reste -= volume;
-      prises.push({ lot: lot.id, volume });
+    for (const { lot, volume } of grumes) {
       const scie = monde().essences[lot.essence].scie!;
       const qualite = lot.qualite as QualiteSciable;
       const sciagesM3 = versM3(volume) * scie.partSciee;
@@ -255,7 +303,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       sciagesM3Total += sciagesM3;
       bois += versM3(volume) * (lot.coutM3 ?? 0);
     }
-    const scieM3 = versM3(voulu - reste);
+    const scieM3 = versM3(scie);
     const transformation = Math.round(transforme * scierie.coutVariableM3);
     const sechage = Math.round(energie);
     // Les petits lots sur commande portent sur les mêmes sciages, payés plus cher que le jour même.
@@ -269,8 +317,8 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       scieM3, sciagesM3: sciagesM3Total, certifiesM3, connexesM3: scieM3 - transforme,
       boisCentimes: Math.round(bois), transformationCentimes: transformation + sechage, ventesCentimes: Math.round(recette + enCommande), connexesCentimes: Math.round(connexes),
     };
-    if (prises.length === 0 && recette === 0 && enCommande === 0) return { scie: 0, venuDehors, annee: RIEN_SCIE, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet };
-    if (prises.length > 0) contexte.ordonner('stocks', { type: 'scier', prises });
+    if (grumes.length === 0 && recette === 0 && enCommande === 0) return { scie: 0, venuDehors, annee: RIEN_SCIE, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet };
+    if (grumes.length > 0) contexte.ordonner('stocks', { type: 'scier', prises: grumes.map(({ lot, volume }) => ({ lot: lot.id, volume })) });
     payer(contexte, { de: exploitant, vers: EXTERIEUR, montant: transformation, motif: { poste: 'sciage' } });
     if (sechage > 0) payer(contexte, { de: exploitant, vers: EXTERIEUR, montant: sechage, motif: { poste: 'sechage' } });
     payerPlusTard(contexte, delaiDePaiement, { de: EXTERIEUR, vers: exploitant, montant: Math.round(recette), motif: { poste: 'vente_de_sciages' } });
@@ -279,7 +327,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const contributions = appliquerTaux(Math.round(recette + connexes), monde().tauxCvo.scierie);
     payerPlusTard(contexte, delaiDePaiement, { de: exploitant, vers: EXTERIEUR, montant: contributions, motif: { poste: 'cvo_de_la_scierie' } });
     const annee = { marge: Math.round(recette + enCommande + connexes - bois) - transformation - sechage - contributions, chiffreDAffaires: Math.round(recette + enCommande + connexes), sciagesM3: sciagesM3Total };
-    return { scie: voulu - reste, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet };
+    return { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet };
   }
 
   // Une commande part dès qu'elle est prête, au plus tard à l'échéance (D-0344 P4).
@@ -395,9 +443,8 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return estSaisie(contexte.lire, scierie.id) ? { ...suivant, propositions: [] } : regles.appliquerLaConsigne(suivant, sciagesDesGrumes(scierie, contexte));
   }
 
-  // Une grume promise à une autre de ses scieries ne compte pas.
   function sciagesDesGrumes(scierie: Scierie, contexte: ContexteDePas): ProductionDeSciages {
-    return lotsDuParc(contexte.lire<EtatDesStocks>('stocks'), scierie).filter((l) => l.transfertVers === undefined).reduce<ProductionDeSciages>((s, lot) =>
+    return grumesDuParc(scierie, contexte).reduce<ProductionDeSciages>((s, lot) =>
       ajouter(s, { essence: lot.essence, qualite: lot.qualite as QualiteSciable, certifie: sciagesCertifies(scierie, lot.venuDehors ? null : lot, contexte), volumeM3: versM3(lot.volume) * monde().essences[lot.essence].scie!.partSciee }), []);
   }
 
@@ -406,6 +453,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     let { consomme, dontVenuDehors, sciages, duJoueur, hausses } = etat;
     const margeDeLaPremiereAnnee = { ...etat.margeDeLaPremiereAnnee };
     const deLAnnee = { ...etat.deLAnnee };
+    const semainesPlanifiees = { ...etat.semainesPlanifiees };
     let ventesDuMois = { ...etat.ventesDuMois };
     const carnets = { ...rendreLesCarnets(etat, contexte), ...carnetDuScenario(sciages, jourDeJeu) };
     if (estPremierJourDuMois(jourDeJeu)) {
@@ -428,8 +476,10 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const plan = plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jourDeJeu && jourDeJeu <= pl.dernierJour);
       // Sans plan, la ligne du joueur s'arrête ; son stock et ses séchoirs, non.
       if (plan === undefined && !auJoueur) continue;
-      const volumeDuJour = plan === undefined || estALArret(contexte.lire, scierie, jourDeJeu) ? 0 : plan.volumeParJour;
-      const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet } = scier(scierie, volumeDuJour, sciages, sienneM3, auJoueur ? carnetDe({ carnets }, scierie.rang) : null, contexte);
+      const semaine = auJoueur && plan !== undefined ? semaineDuJoueur(scierie, plan.premierJour, semainesPlanifiees[scierie.rang] ?? [], contexte) : null;
+      const { prevu, prises } = plan === undefined || estALArret(contexte.lire, scierie, jourDeJeu) ? { prevu: 0, prises: [] } : grumesDuJour(scierie, plan, semaine, contexte);
+      if (semaine !== null) semainesPlanifiees[scierie.rang] = [...(semainesPlanifiees[scierie.rang] ?? []).filter((s) => s.lundi !== semaine.lundi), noterLesPrises(semaine, prises, monde())].slice(-SEMAINES_GARDEES);
+      const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet } = scier(scierie, prises, sciages, sienneM3, auJoueur ? carnetDe({ carnets }, scierie.rang) : null, contexte);
       if (carnet !== null) carnets[scierie.rang] = livrerLesCommandes(carnet, scierie, contexte);
       consomme += scie;
       dontVenuDehors += venuDehors;
@@ -440,8 +490,8 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const mois = ventesDuMois[scierie.rang] ?? { auPrix: 0, auDepart: 0 };
       ventesDuMois[scierie.rang] = { auPrix: mois.auPrix + auPrix, auDepart: mois.auDepart + auDepart };
       sciages = { ...sciages, produitCeMois, certifieCeMois, exportes };
-      if (auJoueur && (plan !== undefined || bilan.ventesCentimes > 0)) duJoueur = { ...duJoueur, [scierie.rang]: noter(duJoueur[scierie.rang] ?? AUCUN_JOUR, bilan, scierie.ligne, versM3(volumeDuJour), jourDeJeu) };
+      if (auJoueur && (plan !== undefined || bilan.ventesCentimes > 0)) duJoueur = { ...duJoueur, [scierie.rang]: noter(duJoueur[scierie.rang] ?? AUCUN_JOUR, bilan, scierie.ligne, versM3(prevu), jourDeJeu) };
     }
-    return { ...etat, consomme, dontVenuDehors, sciages, duJoueur, carnets, deLAnnee, margeDeLaPremiereAnnee, ventesDuMois, hausses };
+    return { ...etat, consomme, dontVenuDehors, sciages, duJoueur, carnets, deLAnnee, margeDeLaPremiereAnnee, ventesDuMois, hausses, semainesPlanifiees };
   }
 }

@@ -13,7 +13,7 @@ import { contratsDuJoueur, livraisonsPrevues } from './contrats-d-appro';
 import { estPourLaScierie } from './exploitants';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { creerReglesDeSechage } from './sechage-des-scieries';
-import { JOURS_OUVRES, type EtatDesPlans, type EtatDesScieries } from './sciage';
+import { JOURS_OUVRES, volumeParJour, type EtatDesPlans, type EtatDesScieries } from './sciage';
 import { estAuParc, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
 import { classeDuLot } from './transferts-entre-parcs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
@@ -65,6 +65,25 @@ export interface ChaineDeLaScierie<Date = number> {
 
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const SEMAINES_PREVUES = 13; // constante : technique, un trimestre, plus loin les achats à venir comptent trop
+
+// Ce que la ligne trouvera à scier chaque semaine, avec le seul bois déjà acquis (D-0391 P2).
+export function boisDesSemaines({ auParcM3, attendM3, capaciteM3, livree }: { auParcM3: number; attendM3: number; capaciteM3: number; livree: number }, besoins: number[], arrivees: number[]): number[] {
+  let parcM3 = auParcM3;
+  let enAttenteM3 = attendM3;
+  return besoins.map((besoinM3, rang) => {
+    enAttenteM3 += arrivees[rang];
+    const arriveM3 = Math.min(enAttenteM3 * livree, Math.max(0, capaciteM3 - parcM3) + besoinM3);
+    const possibleM3 = Math.min(besoinM3, parcM3 + arriveM3);
+    enAttenteM3 -= arriveM3;
+    parcM3 += arriveM3 - possibleM3;
+    return possibleM3;
+  });
+}
+
+// Le rang de la première semaine où la ligne manque de bois ; -1 : aucune.
+export const rangDeLaRupture = (besoins: number[], possibles: number[]): number => besoins.findIndex((besoin, rang) => possibles[rang] < besoin);
+
+export const estSature = (attendM3: number, unLotPeutEntrer: boolean): boolean => attendM3 > 0 && !unLotPeutEntrer;
 
 const totalM3 = (lots: { volumeM3: number }[]): number => lots.reduce((s, l) => s + l.volumeM3, 0);
 
@@ -122,18 +141,9 @@ export function creerChaineDeLaScierie(monde: () => Monde, p: Parametres) {
     const sorties = sortiesDeForet(scierie, lundis, jour, lire);
     const contrats = contratsDuJoueur(lire, monde()).filter((c) => c.scierie === scierie.rang && c.vendeur !== monde().joueur)
       .map((c) => livraisonsPrevues(c, [...lundis, lundis.at(-1)! + JOURS_PAR_SEMAINE], jour));
-    let parcM3 = auParcM3;
-    let enAttenteM3 = attendM3;
-    return lundis.map((du, rang) => {
-      const restants = Array.from({ length: JOURS_PAR_SEMAINE }, (_, j) => du + j).filter((j) => j > jour);
-      const besoinM3 = restants.reduce((s, j) => s + capaciteLe(scierie, j, jour, lire), 0);
-      enAttenteM3 += sorties[rang] + contrats.reduce((s, c) => s + c[rang], 0);
-      const arriveM3 = Math.min(enAttenteM3 * livree, Math.max(0, versM3(scierie.capaciteParc) - parcM3) + besoinM3);
-      const possibleM3 = Math.min(besoinM3, parcM3 + arriveM3);
-      enAttenteM3 -= arriveM3;
-      parcM3 += arriveM3 - possibleM3;
-      return { du, besoinM3, possibleM3 };
-    });
+    const besoins = lundis.map((du) => Array.from({ length: JOURS_PAR_SEMAINE }, (_, j) => du + j).filter((j) => j > jour).reduce((s, j) => s + capaciteLe(scierie, j, jour, lire), 0));
+    const arrivees = lundis.map((_, rang) => sorties[rang] + contrats.reduce((s, c) => s + c[rang], 0));
+    return boisDesSemaines({ auParcM3, attendM3, capaciteM3: versM3(scierie.capaciteParc), livree }, besoins, arrivees).map((possibleM3, rang) => ({ du: lundis[rang], besoinM3: besoins[rang], possibleM3 }));
   }
 
   return function chaineDeLaScierie(scierie: Scierie, commandesMenacees: number, jour: number, lire: LireModule): ChaineDeLaScierie {
@@ -158,17 +168,16 @@ export function creerChaineDeLaScierie(monde: () => Monde, p: Parametres) {
 
     const boxes = new Map<string | null, number>();
     for (const lot of auParc) boxes.set(classeDuLot(lot, monde()), (boxes.get(classeDuLot(lot, monde())) ?? 0) + versM3(lot.volume));
-    const plan = lire<EtatDesPlans>('plans').plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jour && jour <= pl.dernierJour);
     const aScierM3 = carnet.acceptees.reduce((s, c) => s + c.volumeM3 - c.pretM3, 0);
     const parcelles = new Set(auBord.map((l) => l.unite));
     const livraisons = (stocks.livraisons?.[scierie.rang] ?? []).map(({ lundi, prevu, recu }) => ({ du: lundi, prevuM3: versM3(prevu), recuM3: versM3(recu) }));
     const semaines = semainesAVenir(scierie, enM3(auParc.filter((l) => l.transfertVers === undefined)), enM3(ailleurs), partLivree(livraisons), jour, lire);
-    const manque = semaines.findIndex((s) => s.possibleM3 < s.besoinM3);
+    const manque = rangDeLaRupture(semaines.map((s) => s.besoinM3), semaines.map((s) => s.possibleM3));
     const place = scierie.capaciteParc - auParc.reduce((s, l) => s + l.volume, 0);
     return {
       etages: [...boisRond.map(({ nom, volume }) => ({ nom, volumeM3: versM3(volume), joursDeSciage: jours[nom] })), deSciages('sciages_verts', vertsM3), deSciages('sciages_secs', secsM3)],
       boxes: [...monde().classesDeDiametre, null].flatMap((classe) => (boxes.has(classe) ? [{ classe, volumeM3: boxes.get(classe)! }] : [])),
-      plan: { cetteSemaineM3: versM3(plan?.volumeParJour ?? 0) * JOURS_OUVRES, pleineCadenceM3: versM3(pleineCadence) },
+      plan: { cetteSemaineM3: versM3(volumeParJour(lire<EtatDesPlans>('plans'), scierie, jour) ?? 0) * JOURS_OUVRES, pleineCadenceM3: versM3(pleineCadence) },
       commandes: { nombre: carnet.acceptees.length, aScierM3, joursDeSciage: aScierM3 / sciagesParJourM3, menacees: commandesMenacees },
       camions: {
         voyagesAFaire: ailleurs.reduce((s, l) => s + voyagesDuLot(l, monde()), 0),
@@ -177,7 +186,7 @@ export function creerChaineDeLaScierie(monde: () => Monde, p: Parametres) {
       livraisons,
       semaines,
       ruptureLe: manque < 0 ? null : { du: semaines[manque].du, dansSemaines: manque },
-      parcSature: ailleurs.length > 0 && ailleurs.every((l) => l.volume > place),
+      parcSature: estSature(enM3(ailleurs), ailleurs.some((l) => l.volume <= place)),
     };
   };
 }

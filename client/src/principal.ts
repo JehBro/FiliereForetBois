@@ -2,6 +2,7 @@
 // quel écran montrer.
 
 import type { OrdreDuCarnet } from '../../noyau/src/partie-assemblee/carnet-de-commandes';
+import type { OrdreDeProduction } from '../../noyau/src/partie-assemblee/plan-de-production';
 import type { RemplacementDeLigne } from '../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { CommandeDeTransfert } from '../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import type { FondDeCarte } from '../../noyau/src/bassin/fond-de-carte';
@@ -174,6 +175,7 @@ async function afficherLeBassin(): Promise<void> {
     offrir: (offre: OffreDeScierie) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
     transferer: (commande: CommandeDeTransfert) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
     ordonner: (ordre: OrdreDuCarnet) => essayer(() => appeler('POST', '/api/partie/commandes', ordre)),
+    planifier: (ordre: OrdreDeProduction) => essayer(() => appeler('POST', '/api/partie/commandes', ordre)),
     remplacerLaLigne: (commande: RemplacementDeLigne) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
   const equipes = {

@@ -170,6 +170,8 @@ const JOURS_PAR_MOIS = 30;
 
 export const MESSAGES_DE_REFUS: Record<string, string> = {
   commande_inconnue: 'Cette commande n’est plus proposée.',
+  semaine_commencee: 'Cette semaine a déjà commencé. Choisissez la suivante.',
+  plan_trop_grand: 'C’est plus que ce que la ligne peut scier en une semaine.',
   rien_a_transferer: 'Ce bois n’est plus au parc.',
   pseudonyme_pris: 'Ce pseudonyme est déjà pris. Essayez-en un autre.',
   pseudonyme_invalide: 'Écrivez un pseudonyme court, d’au moins une lettre.',
