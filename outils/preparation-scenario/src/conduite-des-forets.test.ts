@@ -25,8 +25,10 @@ const unites = (etat: EtatPartie) => (etat.modules.croissance as EtatDeLaForet).
 const infractions = (etat: EtatPartie) => (etat.modules.reglementation as EtatDesAutorisations).infractions;
 const noms = (etat: EtatPartie, unite: number) => partie.vueDeLaParcelle(etat, unite).nouvelles.map((n) => n.nom);
 const volume = ({ peuplement }: UniteForestiere) => peuplement.volumeParClasse.reduce((s, v) => s + v, 0);
-const chezLeJoueur = (etat: EtatPartie, unite: number): EtatPartie =>
-  ({ ...etat, modules: { ...etat.modules, forets: { ...(etat.modules.forets as EtatDesForets), acquises: { [unite]: 'joueur' }, achetees: { [unite]: { jour: etat.jourCourant, prix: 1_000_000, erreur: 1 } } } } });
+const chezLeJoueur = (etat: EtatPartie, ...rangs: number[]): EtatPartie => {
+  const pourChacune = <T>(valeur: T) => Object.fromEntries(rangs.map((rang) => [rang, valeur]));
+  return { ...etat, modules: { ...etat.modules, forets: { ...(etat.modules.forets as EtatDesForets), acquises: pourChacune('joueur'), achetees: pourChacune({ jour: etat.jourCourant, prix: 1_000_000, erreur: 1 }) } } };
+};
 const libre = (etat: EtatPartie, unite: number) => {
   const { lots, retires } = etat.modules.marche as EtatDuMarche;
   const { annonces, promesses } = etat.modules.forets as EtatDesForets;
@@ -131,5 +133,57 @@ describe('couper sans autorisation (U-0152, D-0162 M10)', () => {
     expect(Math.abs(amendes.length / n - lireTable(P, 'probabilite_controle').coupe_illicite)).toBeLessThan(0.05);
     const payees = (apres.modules.economie as EtatDeLEconomie).mouvements.parMois.filter((m) => m.poste === 'amende').reduce((s, m) => s + m.montant, 0);
     expect(payees).toBe(-amendes.reduce((s, e) => s + e.montant!, 0));
+  });
+});
+
+describe('le seuil de coupe d’un seul tenant (D-0387 P4)', () => {
+  const SEUIL_M2 = lireNombre(P, 'seuil_coupe_forte_ha') * 10_000;
+  const coupable = (rang: number) => unites(depart)[rang].peuplement.traitement !== 'irregulier' && volume(unites(depart)[rang]) > 1_500_000 && libre(depart, rang);
+  const finale = (etat: EtatPartie, rang: number) => partie.vueDeLaParcelle(etat, rang).coupes.find((c) => c.sorte === 'finale')!;
+  const vendre = (unite: number): CommandeDeForet => ({ type: 'vendre_une_coupe', unite, coupe: 'finale', enSeance: false, prixMinimum: 1 });
+  // Deux voisines sous le seuil, qui le passent ensemble.
+  const deuxVoisines = (): [number, number] => {
+    const { unites: duMonde } = partie.monde();
+    const petite = (rang: number) => duMonde[rang].surfaceM2 < SEUIL_M2 && duMonde[rang].exploitable && coupable(rang);
+    for (const [rang, { voisines, surfaceM2 }] of duMonde.entries()) {
+      if (!petite(rang)) continue;
+      const voisine = voisines.find((v) => petite(v) && surfaceM2 + duMonde[v].surfaceM2 > SEUIL_M2);
+      if (voisine !== undefined) return [rang, voisine];
+    }
+    throw new Error('aucune paire ne convient');
+  };
+  const ensembleHa = ([a, b]: [number, number]) => (partie.monde().unites[a].surfaceM2 + partie.monde().unites[b].surfaceM2) / 10_000;
+  const coupeeLe = (etat: EtatPartie, rang: number, le: number, par: string): EtatPartie => {
+    const foret = etat.modules.croissance as EtatDeLaForet;
+    const coupesRases = [{ le, par, surfaceM2: partie.monde().unites[rang].surfaceM2 }];
+    return { ...etat, modules: { ...etat.modules, croissance: { ...foret, unites: foret.unites.map((u, r) => (r === rang ? { ...u, coupesRases } : u)) } } };
+  };
+
+  it('la première coupe est libre ; mise en vente, elle fait passer le seuil à sa voisine', () => {
+    const [a, b] = deuxVoisines();
+    const etat = chezLeJoueur(depart, a, b);
+    expect(finale(etat, a)).toMatchObject({ autorisationMois: 0, surfaceDUnSeulTenantHa: null });
+    const enVente = demander(etat, vendre(a));
+    expect(finale(enVente, b).autorisationMois).toBe(4);
+    expect(finale(enVente, b).surfaceDUnSeulTenantHa).toBeCloseTo(ensembleHa([a, b]), 9);
+  });
+
+  it('une coupe faite compte douze mois, chez le même propriétaire seulement', () => {
+    const [a, b] = deuxVoisines();
+    const etat = chezLeJoueur({ ...depart, jourCourant: 400 }, a, b);
+    expect(finale(coupeeLe(etat, a, 36, 'joueur'), b).autorisationMois).toBe(4);
+    expect(finale(coupeeLe(etat, a, 35, 'joueur'), b).autorisationMois).toBe(0);
+    expect(finale(coupeeLe(etat, a, 36, 'un_autre'), b).autorisationMois).toBe(0);
+  });
+
+  it('les coupes finales vendues depuis le départ sont retenues, au nom du vendeur', () => {
+    const { ventes } = depart.modules.marche as EtatDuMarche;
+    const coupees = unites(depart).flatMap((u, unite) => (u.coupesRases ?? []).map((c) => ({ ...c, unite })));
+    expect(coupees.length).toBeGreaterThan(0);
+    for (const { unite, le, par, surfaceM2 } of coupees) {
+      expect(surfaceM2).toBe(partie.monde().unites[unite].surfaceM2);
+      const vente = ventes.find((v) => v.unite === unite && v.jour === le);
+      if (vente !== undefined) expect(vente.vendeur).toBe(par);
+    }
   });
 });

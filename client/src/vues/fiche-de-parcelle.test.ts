@@ -67,7 +67,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null };
+    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null };
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 

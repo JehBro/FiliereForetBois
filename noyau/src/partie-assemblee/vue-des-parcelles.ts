@@ -79,6 +79,8 @@ export interface CoupeProposee {
   autorisationMois: number;
   // Le plus que coûterait un contrôle à qui coupe sans l'attendre (D-0161) ; null si elle est permise.
   amendeEncourueCentimes: Centimes | null;
+  // La coupe et celles d'à côté, quand ce sont elles qui la font passer le seuil (D-0387 P4) ; null sinon.
+  surfaceDUnSeulTenantHa: number | null;
   // Surface permise par la certification quand cette coupe rase la dépasse (U-0136) ; null sinon.
   limiteDeCertificationHa: number | null;
   // Plantation, sans aide après une coupe (D-0348 P1), et dégagement des jeunes plants (D-0292 P1).
@@ -284,7 +286,9 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       if (possible === null) return [];
       const estimee = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
       const { repartDeZero } = possible;
-      const verdict = reglementation.verifier({ unite: rang, repartDeZero }, { lire: lecteur(etat) });
+      const contexte = { lire: lecteur(etat), jourDeJeu: etat.jourCourant };
+      const verdict = reglementation.verifier({ unite: rang, repartDeZero }, contexte);
+      const seulTenantHa = verdict.statut === 'permise' || !repartDeZero ? null : reglementation.surfaceDUnSeulTenantHa(rang, contexte);
       const bois = estimee === null || connue === null ? null : boisDeLaCoupe(estimee, connue, monde());
       const valeurCentimes = bois === null ? null : valeurs.valeurDesComposants(bois, rang, indices);
       return [{
@@ -293,6 +297,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         valeurCentimes,
         autorisationMois: verdict.statut === 'permise' ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         amendeEncourueCentimes: verdict.statut === 'permise' ? null : verdict.amendeEncourueCentimes,
+        surfaceDUnSeulTenantHa: seulTenantHa === null || seulTenantHa === surfaceHa(rang) ? null : seulTenantHa,
         limiteDeCertificationHa: repartDeZero && estCertifiee && certifications.depasseLaLimite(rang, vraie) ? certifications.limiteDeCoupeRaseHa(rang, vraie) : null,
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),

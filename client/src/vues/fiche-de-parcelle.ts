@@ -251,6 +251,7 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
     ['Volume estimé', c.volumeM3 === null ? 'Inconnu sans expertise' : volumeEstime(c.volumeM3)],
     ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
     ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
+    ...(c.surfaceDUnSeulTenantHa === null ? [] : [['Surface d’un seul tenant', `${nombreHa(c.surfaceDUnSeulTenantHa)}, avec vos coupes récentes dans les forêts voisines`] as Ligne]),
     ['Autorisation', c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }

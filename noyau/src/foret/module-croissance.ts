@@ -51,12 +51,21 @@ export interface UniteForestiere {
   repriseLe?: number;
   // Dernière coupe qui a laissé le peuplement debout : elle freine le feu (D-0241 R1).
   eclaircieLe?: number;
+  // Ses coupes rases pendant la partie, pour le seuil de coupe d'un seul tenant (D-0387 P4).
+  coupesRases?: CoupeRaseFaite[];
   // Le traitement que son propriétaire a choisi à la place de celui du départ (D-0233).
   conversion?: TraitementChoisi;
   // Tombés ou tués d'un coup, pas encore vendus ; absent quand il n'y en a pas.
   chablis?: Chablis[];
   // Morts depuis le 1er janvier, versés au bois mort à la fin de l'année.
   mortaliteDeLAnnee: VolumeParHa;
+}
+
+export interface CoupeRaseFaite {
+  le: number;
+  // Le propriétaire de la forêt ce jour-là.
+  par: string;
+  surfaceM2: number;
 }
 
 export interface EtatDeLaForet {
@@ -131,6 +140,8 @@ export interface OrdreDePrelever {
   repartDeZero: boolean;
   // Jour où les jeunes arbres se mettent vraiment à pousser, quand personne ne les dégage.
   repriseLe?: number;
+  // Pour une coupe finale : qui coupe, et quelle surface.
+  coupeRase?: Omit<CoupeRaseFaite, 'le'>;
 }
 
 export type OrdreALaForet =
@@ -184,7 +195,9 @@ function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever, jour: number, pa
   const { eclaircieLe: _, ...unite } = unites[ordre.unite];
   const eclaircie = ordre.repartDeZero ? {} : { eclaircieLe: jour };
   const retard = ordre.repartDeZero && ordre.repriseLe !== undefined ? { repriseLe: ordre.repriseLe } : {};
-  const coupee = { ...unite, ...eclaircie, ...retard, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  // Toute la forêt est coupée : ce qui l'avait été avant est dessous.
+  const coupeRase = ordre.coupeRase === undefined ? {} : { coupesRases: [{ le: jour, ...ordre.coupeRase }] };
+  const coupee = { ...unite, ...eclaircie, ...retard, ...coupeRase, peuplement: apresLaCoupe(unite.peuplement, ordre) };
   unites[ordre.unite] = ordre.repartDeZero && unite.conversion === 'regulier' ? renouvelerEnRegulier(coupee, lectureEnMemoire(parametres)) : coupee;
   return { ...foret, unites };
 }

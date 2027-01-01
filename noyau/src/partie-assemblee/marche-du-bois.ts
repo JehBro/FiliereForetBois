@@ -278,7 +278,10 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const unite = contexte.lire<EtatDeLaForet>('croissance').unites[lot.unite];
     const presents = unite.peuplement.volumeParClasse;
     const prelevement = lot.repartDeZero ? partEgale(presents, lotsRestants) : lot.prelevement.map((v, classe) => Math.min(v, presents[classe]));
-    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero: lot.repartDeZero && lotsRestants === 1, ...renouvellement.reprise(vendeurDe(lot, contexte), unite, contexte.jourDeJeu) });
+    const proprietaire = vendeurDe(lot, contexte);
+    const repartDeZero = lot.repartDeZero && lotsRestants === 1;
+    const coupeRase = repartDeZero ? { coupeRase: { par: proprietaire.id, surfaceM2: monde().unites[lot.unite].surfaceM2 } } : {};
+    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero, ...coupeRase, ...renouvellement.reprise(proprietaire, unite, contexte.jourDeJeu) });
     return composer(prelevement, unite, monde());
   }
 

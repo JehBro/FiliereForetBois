@@ -60,6 +60,7 @@ export function reunirLesPeuplements(a: UniteForestiere, b: UniteForestiere, jou
   const attente = ({ repriseLe }: UniteForestiere) => Math.max(0, (repriseLe ?? jour) - jour);
   const retard = Math.round(melanger(attente(a), attente(b)));
   const chablis = [...etaler(a.chablis, a.surfaceM2 / surfaceM2), ...etaler(b.chablis, b.surfaceM2 / surfaceM2)];
+  const coupesRases = [...(a.coupesRases ?? []), ...(b.coupesRases ?? [])];
   const { repriseLe: _reprise, eclaircieLe: _eclaircie, chablis: _chablis, ...commune } = a;
   return {
     ...commune,
@@ -72,15 +73,21 @@ export function reunirLesPeuplements(a: UniteForestiere, b: UniteForestiere, jou
     // Éclaircie à moitié seulement, la forêt ne freine pas le feu (D-0241 R1).
     ...(a.eclaircieLe === undefined || b.eclaircieLe === undefined ? {} : { eclaircieLe: Math.min(a.eclaircieLe, b.eclaircieLe) }),
     ...(chablis.length === 0 ? {} : { chablis }),
+    ...(coupesRases.length === 0 ? {} : { coupesRases }),
   };
 }
 
 // Il ne reste rien d'elle que son rang.
-export function viderLUnite({ chablis: _, ...unite }: UniteForestiere): UniteForestiere {
+export function viderLUnite({ chablis: _chablis, coupesRases: _coupes, ...unite }: UniteForestiere): UniteForestiere {
   return { ...unite, surfaceM2: 0 };
 }
 
 // D-0198 K3 : même type et même état à l'hectare des deux côtés.
 export function detacherLePeuplement(unite: UniteForestiere, surfaceM2: number, nouvelle: number): { reste: UniteForestiere; detachee: UniteForestiere } {
-  return { reste: { ...unite, surfaceM2: unite.surfaceM2 - surfaceM2 }, detachee: { ...unite, id: `${unite.id}:${nouvelle}`, surfaceM2 } };
+  const part = (surface: number): UniteForestiere => ({
+    ...unite,
+    surfaceM2: surface,
+    ...(unite.coupesRases === undefined ? {} : { coupesRases: unite.coupesRases.map((c) => ({ ...c, surfaceM2: (c.surfaceM2 * surface) / unite.surfaceM2 })) }),
+  });
+  return { reste: part(unite.surfaceM2 - surfaceM2), detachee: { ...part(surfaceM2), id: `${unite.id}:${nouvelle}` } };
 }
