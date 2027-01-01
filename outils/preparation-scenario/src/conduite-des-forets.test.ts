@@ -176,6 +176,23 @@ describe('le seuil de coupe d’un seul tenant (D-0387 P4)', () => {
     expect(finale(coupeeLe(etat, a, 36, 'un_autre'), b).autorisationMois).toBe(0);
   });
 
+  it('en vente depuis plus de douze mois, une coupe ne compte plus : sa mise en vente fait foi (D-0389)', () => {
+    const [a, b] = deuxVoisines();
+    const enVente = demander(chezLeJoueur({ ...depart, jourCourant: 400 }, a, b), vendre(a));
+    const marche = enVente.modules.marche as EtatDuMarche;
+    const depuis = (jour: number): EtatPartie => ({ ...enVente, modules: { ...enVente.modules, marche: { ...marche, lots: marche.lots.map((l) => (l.unite === a ? { ...l, creeLe: jour, enVenteDepuis: jour } : l)) } } });
+    expect(finale(depuis(37), b).autorisationMois).toBe(4);
+    expect(finale(depuis(35), b).autorisationMois).toBe(0);
+  });
+
+  it('des arbres tombés ou morts se vendent sans autorisation, quelle que soit la surface (D-0388)', () => {
+    const grande = chercher(depart, (_, rang) => partie.monde().unites[rang].surfaceM2 > lireNombre(P, 'seuil_coupe_forte_ha') * 10_000 && partie.monde().unites[rang].exploitable).rang;
+    const etat = chezLeJoueur(depart, grande, grande);
+    const foret = etat.modules.croissance as EtatDeLaForet;
+    const tombe = { ...etat, modules: { ...etat.modules, croissance: { ...foret, unites: foret.unites.map((u, r) => (r === grande ? { ...u, chablis: [{ depuis: depart.jourCourant, cause: 'tempete' as const, volumeParClasse: u.peuplement.volumeParClasse }] } : u)) } } };
+    expect(partie.vueDeLaParcelle(tombe as EtatPartie, grande).coupes.find((c) => c.sorte === 'chablis')).toMatchObject({ autorisationMois: 0 });
+  });
+
   it('les coupes finales vendues depuis le départ sont retenues, au nom du vendeur', () => {
     const { ventes } = depart.modules.marche as EtatDuMarche;
     const coupees = unites(depart).flatMap((u, unite) => (u.coupesRases ?? []).map((c) => ({ ...c, unite })));

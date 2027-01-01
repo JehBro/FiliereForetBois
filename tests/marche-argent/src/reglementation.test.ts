@@ -50,6 +50,11 @@ describe('jamais de refus : avertissement et risque [D-0161, M09-6]', () => {
     expect(v.amendeEncourueCentimes).toBeGreaterThan(0);
   });
 
+  it('le bois menacé se vend sans autorisation, quelle que soit la surface, avec ou sans plan [D-0388 P1]', () => {
+    const v = Reglementation.verifierCoupe(coupe({ aUnPSG: false, prevueAuPSG: false, surfaceCoupeHa: 15, boisMenace: true }), SEUILS_LOIRE);
+    expect(v.statut).toBe('permise');
+  });
+
   it('avec une autorisation, la même coupe est permise', () => {
     const v = Reglementation.verifierCoupe(coupe({ aUnPSG: false, prevueAuPSG: false, autorisee: true }), SEUILS_LOIRE);
     expect(v.statut).toBe('permise');
@@ -152,29 +157,37 @@ describe('Seuil de coupe forte d’un seul tenant [D-0387 P4]', () => {
   const coupe = { foret: 1, surfaceHa: 1.5, date: '2028-03-14' };
 
   it('on additionne les coupes du même propriétaire dans une forêt voisine, faites dans les 12 mois', () => {
-    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 2, surfaceHa: 1, date: '2027-09-01' }], voisines, 12)).toBeCloseTo(2.5, 9);
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 2, surfaceHa: 1, date: '2027-09-01', finale: true }], voisines, 12)).toBeCloseTo(2.5, 9);
   });
 
   it('une forêt non voisine ne compte pas', () => {
-    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 4, surfaceHa: 1, date: '2027-09-01' }], voisines, 12)).toBeCloseTo(1.5, 9);
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 4, surfaceHa: 1, date: '2027-09-01', finale: true }], voisines, 12)).toBeCloseTo(1.5, 9);
   });
 
   it('une coupe précédente dans la même forêt compte', () => {
-    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 1, surfaceHa: 0.8, date: '2028-01-10' }], voisines, 12)).toBeCloseTo(2.3, 9);
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 1, surfaceHa: 0.8, date: '2028-01-10', finale: true }], voisines, 12)).toBeCloseTo(2.3, 9);
   });
 
   it('mois du calendrier : une coupe du 15 mars 2027 compte jusqu’au 14 mars 2028 compris, plus le 15 mars 2028 (précision)', () => {
-    const avant = [{ foret: 2, surfaceHa: 1, date: '2027-03-15' }];
+    const avant = [{ foret: 2, surfaceHa: 1, date: '2027-03-15', finale: true }];
     expect(Reglementation.surfaceDUnSeulTenant(coupe, avant, voisines, 12)).toBeCloseTo(2.5, 9);
     expect(Reglementation.surfaceDUnSeulTenant({ ...coupe, date: '2028-03-15' }, avant, voisines, 12)).toBeCloseTo(1.5, 9);
   });
 
   it('de proche en proche : A, B et C comptent ensemble si B est coupée dans la fenêtre (précision)', () => {
-    const avecB = [{ foret: 2, surfaceHa: 0.5, date: '2027-10-01' }, { foret: 3, surfaceHa: 1, date: '2027-11-01' }];
+    const avecB = [{ foret: 2, surfaceHa: 0.5, date: '2027-10-01', finale: true }, { foret: 3, surfaceHa: 1, date: '2027-11-01', finale: true }];
     expect(Reglementation.surfaceDUnSeulTenant(coupe, avecB, voisines, 12)).toBeCloseTo(3, 9);
   });
 
   it('sans coupe en B, A et C ne se touchent pas et comptent à part (précision)', () => {
-    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 3, surfaceHa: 1, date: '2027-11-01' }], voisines, 12)).toBeCloseTo(1.5, 9);
+    expect(Reglementation.surfaceDUnSeulTenant(coupe, [{ foret: 3, surfaceHa: 1, date: '2027-11-01', finale: true }], voisines, 12)).toBeCloseTo(1.5, 9);
+  });
+
+  it('seules les coupes finales s’additionnent ; une forêt revendue ne compte plus [D-0389]', () => {
+    const voisines2: [number, number][] = [[1, 2]];
+    const c = { foret: 1, surfaceHa: 1.5, date: '2028-03-14' };
+    expect(Reglementation.surfaceDUnSeulTenant(c, [{ foret: 2, surfaceHa: 1, date: '2027-09-01', finale: false }], voisines2, 12)).toBeCloseTo(1.5, 9);
+    expect(Reglementation.surfaceDUnSeulTenant(c, [{ foret: 2, surfaceHa: 1, date: '2027-09-01', finale: true, foretRevendue: true }], voisines2, 12)).toBeCloseTo(1.5, 9);
+    expect(Reglementation.surfaceDUnSeulTenant(c, [{ foret: 2, surfaceHa: 1, date: '2027-09-01', finale: true }], voisines2, 12)).toBeCloseTo(2.5, 9);
   });
 });

@@ -253,7 +253,7 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
     ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
     ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
     ...(c.surfaceDUnSeulTenantHa === null ? [] : [['Surface d’un seul tenant', `${nombreHa(c.surfaceDUnSeulTenantHa)}, avec vos coupes récentes dans les forêts voisines`] as Ligne]),
-    ['Autorisation', c.prevueAuPlanPour !== null ? 'Pas nécessaire, prévue à votre plan de gestion' : c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
+    ['Autorisation', c.prevueAuPlanPour !== null ? 'Pas nécessaire, prévue à votre plan de gestion' : c.sorte === 'chablis' ? 'Pas nécessaire : des arbres tombés ou morts se signalent seulement' : c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }
 

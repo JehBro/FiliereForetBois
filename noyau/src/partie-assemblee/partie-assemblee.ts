@@ -31,6 +31,7 @@ import { creerCoupesAcheteesParLeJoueur, creerVerificationDesCoupes, type Comman
 import { parcellesAvecDuBoisAuSol, creerVueDesBoisExposes } from './vue-de-l-absence';
 import { creerVueDuDepot } from './vue-du-depot';
 import { creerVueDuMarche } from './vue-du-marche';
+import { creerVueDesPrevisions } from './vue-des-previsions';
 import { creerVentesAuBordDeLaRoute, type CommandeDeVente } from './ventes-au-bord-de-la-route';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import type { EtatDesForets } from './proprietes';
@@ -127,6 +128,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const parcelles = creerVueDesParcelles(monde, parametres, reglementation);
 
+  let previsions: ReturnType<typeof creerVueDesPrevisions> | undefined;
+
   return situerLesVues({
     monde,
     // Ceux de la partie : un scénario daté a ses prix et son année.
@@ -168,6 +171,8 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
     boisExposes: (etat: EtatPartie) => creerVueDesBoisExposes(monde, parametres)(etat),
     parcellesAvecDuBoisAuSol: (etat: EtatPartie) => parcellesAvecDuBoisAuSol(etat, creerPatrimoineDuJoueur(monde, parametres).foretsDuJoueur(etat.modules.forets as EtatDesForets)),
     vueDuMarche: (etat: EtatPartie) => creerVueDuMarche(monde, parametres)(etat),
+    // Gardée d'un appel à l'autre : elle retient les coupes déjà cherchées.
+    vueDesPrevisions: (etat: EtatPartie) => (previsions ??= creerVueDesPrevisions(monde, parametres))(etat),
     simulerUnPret: finances.simulerUnPret,
     journalDuJoueur: finances.vueDuJournal,
     nouvellePartie: (graine: number, jourDeDepart = 0): EtatPartie => etatInitial(modules, graine, jourDeDepart),

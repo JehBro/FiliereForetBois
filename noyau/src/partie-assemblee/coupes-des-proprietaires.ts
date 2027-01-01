@@ -23,6 +23,7 @@ import { creerMiseEnVente } from './mise-en-vente';
 import { annoncer, uniformePour } from './ordres';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
 import type { Proprietaire } from './unites-du-monde';
+import type { Archetype } from './valeurs';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
 const TOUTE_LA_SURFACE = 10_000; // constante : parts d'essence en dix-millièmes
@@ -33,6 +34,8 @@ export interface SuiviDesCoupes {
   // Unités dont la coupe attend que les lots précédents partent (D-0337 P5, D-0343 P3).
   coupesReportees: number[];
 }
+
+type Lecteur = Pick<ContexteDePas, 'lire'>;
 
 export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
   const prixDeDepart = lireTable(p, 'prix_reference_sur_pied');
@@ -55,7 +58,7 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
       : probabiliteMensuelleDeBase(valeurDeLaTable(monde().valeurs.rythmeCoupeUnites, archetype, 'rythme_coupe_unites_5_ans'));
   }
 
-  const proprietes = (contexte: ContexteDePas) => proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets'));
+  const proprietes = (contexte: Lecteur) => proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets'));
   const gestion = creerGestionPourAutrui(monde, p);
 
   // Qui décide des coupes de cette unité ; null : le joueur, chez lui ou dans une forêt qu'il gère.
@@ -72,7 +75,7 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     return volumeCoupeParLeGestionnaireBot(m3, confiee.volumeMaxM3 - confiee.venduM3 - gestion.enVenteM3(confiee, contexte)) === m3;
   }
 
-  const bots = (contexte: ContexteDePas) => proprietes(contexte).proprietaires.filter((pr) => pr.archetype !== 'joueur');
+  const bots = (contexte: Lecteur) => proprietes(contexte).proprietaires.filter((pr) => pr.archetype !== 'joueur');
 
   // Multiplicateur des chances de base, recalculé chaque année : l'offre attendue vaut
   // alors la récolte de référence et sa marge.
@@ -93,7 +96,7 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
 
   // D-0313 P4 : plus l'essence est chère par rapport au départ, plus on la met en vente. Le
   // rythme de l'année n'en tient pas compte : c'est lui qui fixe la récolte aux prix de départ.
-  function attraitDuPrix(rang: number, contexte: ContexteDePas): number {
+  function attraitDuPrix(rang: number, contexte: Lecteur): number {
     const { indices } = contexte.lire<EtatDuMarche>('marche');
     return contexte.lire<EtatDeLaForet>('croissance').unites[rang].essences.reduce((total, { essence, dixMilliemes }) => {
       const produit = monde().essences[essence].scie?.prixSurPied;
@@ -112,6 +115,16 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
       return uniformePour(contexte, `coupe:${id}`) < chance * attraitDuPrix(unite, contexte) ? [unite] : [];
     }
     return unites.filter((u) => uniformePour(contexte, `coupe:${id}:${u}`) < chance * attraitDuPrix(u, contexte));
+  }
+
+  // D-0171 F1 : ce qu'on peut attendre chaque mois, sans tirage, des forêts où le joueur ne décide pas.
+  function chancesDeCouper(rythme: number, contexte: Lecteur): { rang: number; archetype: Archetype; chanceParMois: number }[] {
+    const gerant = gerantDuJoueur(monde(), contexte.lire<EtatDesForets>('forets'));
+    return [...bots(contexte), ...(gerant === null ? [] : [gerant])].flatMap((proprietaire) => {
+      const rangs = proprietaire.unites.filter(vendable);
+      const chance = (chanceDuMois(proprietaire) * rythme) / (decideLuiMeme(proprietaire) ? rangs.length : 1);
+      return rangs.map((rang) => ({ rang, archetype: proprietaire.archetype as Archetype, chanceParMois: Math.min(1, chance * attraitDuPrix(rang, contexte)) }));
+    });
   }
 
   // partRestante : pour une coupe dont une partie des lots a déjà été vendue.
@@ -216,5 +229,5 @@ export function creerCoupesDesProprietaires(monde: () => Monde, p: Parametres) {
     }));
   }
 
-  return { rythmeDeLAnnee, deciderLesCoupes, besoinsDArgent, boisAScierAttenduM3 };
+  return { rythmeDeLAnnee, chancesDeCouper, deciderLesCoupes, besoinsDArgent, boisAScierAttenduM3 };
 }

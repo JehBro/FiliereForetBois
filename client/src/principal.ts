@@ -42,6 +42,7 @@ import type { CommandeDEquipe } from '../../noyau/src/partie-assemblee/equipes-d
 import type { AccesAuDepot } from './dessin/depot';
 import type { Depot } from './vues/depot';
 import type { AccesALaFlotte } from './dessin/flotte';
+import type { Previsions } from './vues/previsions';
 import type { Flotte } from './vues/flotte';
 import type { AccesAuMarche } from './dessin/marche';
 import type { Marche } from './vues/marche';
@@ -166,8 +167,10 @@ async function afficherLeBassin(): Promise<void> {
     // S'il se perd, le même résumé reviendra à la prochaine visite.
     resumeLu: () => void essayer(() => appeler('POST', '/api/partie/resume-lu')),
   };
+  const previsions = () => appeler<Previsions>('GET', '/api/previsions');
   const scieries = {
     lire: () => appeler<Scieries>('GET', '/api/scieries'),
+    previsions,
     offrir: (offre: OffreDeScierie) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
     transferer: (commande: CommandeDeTransfert) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
     ordonner: (ordre: OrdreDuCarnet) => essayer(() => appeler('POST', '/api/partie/commandes', ordre)),
@@ -183,10 +186,12 @@ async function afficherLeBassin(): Promise<void> {
   };
   const flotte: AccesALaFlotte = {
     lire: () => appeler<Flotte>('GET', '/api/flotte'),
+    previsions,
     commander: (commande) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
   const marche: AccesAuMarche = {
     lire: () => appeler<Marche>('GET', '/api/marche'),
+    previsions,
     offrir: (offre) => essayer(() => appeler('POST', '/api/partie/commandes', offre)),
   };
   // Une fiche relue pendant la même visite ne redemande pas sa carte.

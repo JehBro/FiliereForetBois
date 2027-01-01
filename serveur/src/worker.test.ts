@@ -267,6 +267,18 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await commander({ type: 'vendre_au_bord_de_la_route', essence: 'epicea', qualite: 'rebut', acheteurs: 'scieries', lieu: 'bord_de_route' })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
+  it('les prévisions se lisent, avec les dates du joueur', async () => {
+    const session = await connecter('lou@exemple.fr', 'Lou');
+    expect((await appeler('GET', '/api/previsions', session)).statut).toBe(409);
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const { corps } = await appeler('GET', '/api/previsions', session);
+    expect(corps.ventes.mois).toHaveLength(12);
+    expect(corps.ventes.mois[0]).toHaveProperty('annee');
+    expect(corps.transports.mois).toHaveLength(6);
+    expect(corps.ventes.bois.length).toBeGreaterThan(0);
+    expect(corps.scieries).toEqual([]);
+  }, 30_000);
+
   it('V7 : un contrat que personne ne propose est refusé', async () => {
     const session = await connecter('iris@exemple.fr', 'Iris');
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });

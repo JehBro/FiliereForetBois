@@ -5,7 +5,7 @@
 // joueur suit le sien s'il en a un (plan-de-gestion.ts), et peut passer outre (U-0152, D-0161) : un contrôle peut venir dans l'année qui suit la vente.
 
 import { depuisEuros, type Centimes } from '../argent/argent';
-import { amendeInfligee, surfaceDUnSeulTenant, verifierCoupe, type CoupeDatee, type Verdict } from '../etat/reglementation';
+import { amendeInfligee, surfaceDUnSeulTenant, verifierCoupe, type CoupePrecedente, type Verdict } from '../etat/reglementation';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
@@ -48,12 +48,12 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
 
   // Chez ce propriétaire : ses coupes rases déjà faites, et celles qu'il a mises en vente ou demandées. Sans
   // elles, deux coupes voisines demandées la même semaine passeraient chacune sous le seuil.
-  function autresCoupesRases(unite: number, { lire, jourDeJeu }: Lecteur, { id, unites }: Proprietaire): CoupeDatee[] {
+  function autresCoupesRases(unite: number, { lire }: Lecteur, { id, unites }: Proprietaire): CoupePrecedente[] {
     const { unites: forets } = lire<EtatDeLaForet>('croissance');
-    const aVenir = new Set(lire<EtatDuMarche>('marche').lots.filter((l) => l.repartDeZero).map((l) => l.unite));
+    const aVenir = new Map(lire<EtatDuMarche>('marche').lots.filter((l) => l.repartDeZero).map((l) => [l.unite, l.enVenteDepuis ?? l.creeLe]));
     return unites.filter((foret) => foret !== unite).flatMap((foret) => [
-      ...(forets[foret].coupesRases ?? []).filter((c) => c.par === id).map(({ le, surfaceM2 }) => ({ foret, surfaceHa: surfaceM2 / M2_PAR_HA, le })),
-      ...(aVenir.has(foret) ? [{ foret, surfaceHa: monde().unites[foret].surfaceM2 / M2_PAR_HA, le: jourDeJeu }] : []),
+      ...(forets[foret].coupesRases ?? []).filter((c) => c.par === id).map(({ le, surfaceM2 }) => ({ foret, surfaceHa: surfaceM2 / M2_PAR_HA, le, finale: true })),
+      ...(aVenir.has(foret) ? [{ foret, surfaceHa: monde().unites[foret].surfaceM2 / M2_PAR_HA, le: aVenir.get(foret)!, finale: true }] : []),
     ]);
   }
 
@@ -76,7 +76,7 @@ export function creerReglementation(monde: () => Monde, p: Parametres): ModuleDu
     // Au-delà de seuil_psg_ha, la surface de la coupe ne compte pas.
     const seulTenant = lot.repartDeZero && proprietaire.surfaceHa < seuilPsgHa ? { surfaceDUnSeulTenantHa: surfaceDUnSeulTenantHa(lot.unite, contexte) } : {};
     return verifierCoupe(
-      { surfaceForetHa: proprietaire.surfaceHa, surfaceCoupeHa: surfaceM2 / M2_PAR_HA, ...seulTenant, coupeRase: lot.repartDeZero, aUnPSG, prevueAuPSG, autorisee: false },
+      { surfaceForetHa: proprietaire.surfaceHa, surfaceCoupeHa: surfaceM2 / M2_PAR_HA, ...seulTenant, coupeRase: lot.repartDeZero, aUnPSG, prevueAuPSG, autorisee: false, boisMenace: lot.chablis === true },
       { seuilPsgHa, seuilCoupeForteHa: lireNombre(p, 'seuil_coupe_forte_ha') },
       {
         parHaPremiersHectaresCentimes: depuisEuros(valeurDeLaTable(amende, 'par_ha_2_premiers', 'amende_coupe_illicite')),
