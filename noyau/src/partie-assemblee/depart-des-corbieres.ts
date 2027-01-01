@@ -58,7 +58,7 @@ export function foretsDetruites({ fichier, traversees }: Pick<DepartDesCorbieres
 // Les plus proches du milieu du territoire, qui est aussi le lieu du départ de feu.
 function lesForetsTraversees({ unites }: Monde, surfaceHa: number): number[] {
   const milieu = { x: moyenne(unites.map((u) => u.centre.x)), y: moyenne(unites.map((u) => u.centre.y)) };
-  const ecart = ({ centre: { x, y } }: Monde['unites'][number]) => (x - milieu.x) ** 2 + (y - milieu.y) ** 2; // constante : carré d'une distance
+  const ecart = ({ centre: { x, y } }: Monde['unites'][number]) => carre(x - milieu.x) + carre(y - milieu.y);
   const rangees = unites.map((unite, rang) => ({ rang, surfaceM2: unite.surfaceM2, loin: ecart(unite) })).sort((a, b) => a.loin - b.loin || a.rang - b.rang);
   let reste = surfaceHa * M2_PAR_HA;
   return rangees.filter(({ surfaceM2 }) => {
@@ -68,6 +68,7 @@ function lesForetsTraversees({ unites }: Monde, surfaceHa: number): number[] {
   }).map(({ rang }) => rang);
 }
 
+const carre = (x: number) => x * x;
 const moyenne = (valeurs: number[]) => valeurs.reduce((s, x) => s + x, 0) / valeurs.length;
 
 // D-0217 C2 et C3 : des forêts privées, toutes sur le passage du feu, environ de la même surface.
