@@ -9,6 +9,7 @@ import {
   type ParcelleDuPlan, type PlanDeDecoupe,
 } from '../vues/redessin';
 import { A_QUOI_SERT_UNE_SERIE } from '../vues/series';
+import { phraseDeLAvenant } from '../vues/plan-de-gestion';
 import type { Commander } from './actions-de-parcelle';
 import { aide, bloc, EN_ATTENTE } from './champs';
 import { element } from './elements';
@@ -16,12 +17,15 @@ import { element } from './elements';
 type CommandeDeRegroupement = Extract<CommandeDeForet, { type: 'reunir_des_forets' | 'former_une_serie' }>;
 export type LireLePlan = () => Promise<PlanDeDecoupe>;
 
+const avertirDeLAvenant = ({ avenant }: NonNullable<VueDeParcelle['redessin']>): HTMLElement[] => (avenant === null ? [] : [aide(phraseDeLAvenant(avenant))]);
+
 export function reunirLaForet({ unite, redessin }: VueDeParcelle, commander: Commander): HTMLElement[] {
   if (redessin === null || redessin.voisines.length === 0) return [];
   const possibles = redessin.voisines.filter((v) => v.empechement === null).map((voisine) => ({ voisine, saisie: element('input', { type: 'checkbox' }) }));
   const refusees = redessin.voisines.filter((v) => v.empechement !== null);
   const contenu = [
     aide(A_QUOI_SERT_UNE_REUNION),
+    ...avertirDeLAvenant(redessin),
     ...possibles.map(({ voisine, saisie }) => element('label', { class: 'case-a-cocher' }, saisie, element('span', {}, nomDeLaVoisine(voisine)))),
     ...refusees.map((v) => aide(`${nomDeLaVoisine(v)}. ${messageDeRefus(v.empechement!)}`)),
   ];
@@ -38,7 +42,7 @@ export function regrouperLaSelection(parcelles: VueDeParcelle[], commander: Comm
   if (parcelles.some((p) => p.demandeEnAttente !== null)) return [aide(EN_ATTENTE)];
   const [unite, ...avec] = parcelles.map((p) => p.unite);
   return [
-    bloc<CommandeDeRegroupement>('Les réunir', [aide(A_QUOI_SERT_UNE_REUNION)], 'Réunir ces forêts', commander, () => ({ type: 'reunir_des_forets', unite, avec })),
+    bloc<CommandeDeRegroupement>('Les réunir', [aide(A_QUOI_SERT_UNE_REUNION), ...avertirDeLAvenant(parcelles[0].redessin!)], 'Réunir ces forêts', commander, () => ({ type: 'reunir_des_forets', unite, avec })),
     ...(parcelles.some((p) => p.serie?.actuelle !== null) ? [] : [bloc<CommandeDeRegroupement>('Les gérer en série', [aide(A_QUOI_SERT_UNE_SERIE)], 'Former la série', commander, () => ({ type: 'former_une_serie', unite, avec }))]),
   ];
 }
@@ -47,7 +51,7 @@ export function regrouperLaSelection(parcelles: VueDeParcelle[], commander: Comm
 export function decouperLaForet({ unite, redessin }: VueDeParcelle, commander: Commander, lireLePlan: LireLePlan): HTMLElement[] {
   if (redessin === null) return [];
   const contenu = element('div', {}, ...(redessin.empechementDeDecouper === null ? [] : [aide(messageDeRefus(redessin.empechementDeDecouper))]));
-  const volet = element('details', { class: 'fiche-decoupe' }, element('summary', {}, 'Découper cette forêt'), contenu);
+  const volet = element('details', { class: 'fiche-decoupe' }, element('summary', {}, 'Découper cette forêt'), ...avertirDeLAvenant(redessin), contenu);
   if (redessin.empechementDeDecouper === null) {
     volet.addEventListener('toggle', () => {
       if (!volet.open) return;

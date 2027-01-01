@@ -38,6 +38,12 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   foret_vendue: (m) => `forêt vendue pour ${m}. S’il restait un prêt sur elle, il est remboursé d’abord.`,
   vente_de_foret_annulee: () => 'vente annulée, l’acheteur n’avait plus l’argent. La forêt reste à vous.',
   forets_reunies: () => 'vos forêts voisines sont réunies en une seule.',
+  plan_depose: () => 'plan de gestion de vos forêts envoyé à l’administration.',
+  plan_agree: () => 'votre plan de gestion est accepté : ses coupes se font sans demander d’autorisation.',
+  avenant_depose: () => 'changement de votre plan de gestion envoyé à l’administration.',
+  avenant_agree: () => 'le nouveau programme de votre plan de gestion est accepté.',
+  avenant_sans_effet: () => 'les limites de vos forêts n’ont pas changé : ce n’était plus possible le jour de la réponse.',
+  plan_termine: () => 'votre plan de gestion est terminé : ses coupes ne sont plus autorisées d’avance.',
   foret_decoupee: () => 'forêt découpée le long du cadastre : une part en est détachée.',
   foret_detachee: () => 'nouvelle forêt, détachée de sa voisine.',
   foret_certifiee_pefc: (m) => `forêt certifiée PEFC, ${m} pour l’année.`,
@@ -179,6 +185,12 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   foret_vendue: 'marche',
   vente_de_foret_annulee: 'marche',
   forets_reunies: 'foret',
+  plan_depose: 'foret',
+  plan_agree: 'foret',
+  avenant_depose: 'foret',
+  avenant_agree: 'foret',
+  avenant_sans_effet: 'foret',
+  plan_termine: 'foret',
   foret_decoupee: 'foret',
   foret_detachee: 'foret',
   foret_certifiee_pefc: 'foret',
@@ -279,12 +291,12 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 const URGENTS: ReadonlySet<NomDEvenement> = new Set(['tempete', 'scolytes', 'coupe_en_retard', 'echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi', 'depot_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'debroussaillement_impaye', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee', 'certificat_impaye']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['plan_termine', 'avenant_sans_effet', 'bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'debroussaillement_impaye', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee', 'certificat_impaye']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 
 // Les grands événements : ceux qui changent ce que le joueur possède, ou qui l'attendent.
-const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'amende_payee', 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'foret_vendue', 'acheteur_de_foret_trouve', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'bois_vendu_hors_du_bassin', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'scierie_a_l_arret', 'ligne_en_service', 'priorite_exercee', 'coupe_vendue', 'coupe_livree', 'offre_acceptee', 'indemnite_recue', 'scenario_termine']);
+const GRANDS: ReadonlySet<NomDEvenement> = new Set([...URGENTS, ...A_SURVEILLER, 'plan_agree', 'avenant_agree', 'amende_payee', 'coupe_perdue', 'coupe_rendue', 'incendie', 'camion_reparti_vide', 'depot_ouvert', 'vol_au_bord_de_la_route', 'foret_saisie_vendue', 'foret_vendue', 'acheteur_de_foret_trouve', 'pret_rembourse', 'foret_achetee', 'scierie_achetee', 'scierie_saisie_vendue', 'scierie_fermee', 'bois_abattu_vendu', 'bois_vendu_hors_du_bassin', 'equipe_complete', 'premier_voyage_vendu', 'semaine_de_voyages_remplie', 'relance_recue', 'scierie_a_l_arret', 'ligne_en_service', 'priorite_exercee', 'coupe_vendue', 'coupe_livree', 'offre_acceptee', 'indemnite_recue', 'scenario_termine']);
 
 export const estUnGrandEvenement = ({ nom }: Pick<Evenement, 'nom'>): boolean => GRANDS.has(nom);
 

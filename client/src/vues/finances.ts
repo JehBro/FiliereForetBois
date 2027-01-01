@@ -55,6 +55,7 @@ const POSTES: Record<Poste, string> = {
   prime_d_assurance: 'Assurance de mes forêts',
   debroussaillement: 'Débroussaillement de mes forêts',
   certification: 'Certification de mes forêts',
+  plan_de_gestion: 'Plan de gestion de mes forêts',
   chaine_de_controle: 'Certification de mon entreprise',
   indemnite_d_assurance: 'Indemnités d’assurance',
   achat_de_carte: 'Achats de cartes',

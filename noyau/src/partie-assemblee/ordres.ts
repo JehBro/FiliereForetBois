@@ -23,7 +23,7 @@ export type Poste = 'vente_de_bois' | 'commission_de_gestion' | 'remuneration_du
   | 'achat_de_scierie' | 'achat_de_ligne' | 'vente_de_scierie' | 'aide_au_depart' | 'achat_de_bois' | 'travaux_en_foret' | 'transport' | 'sciage' | 'sechage' | 'salaires' | 'entretien'
   | 'achat_de_machines' | 'vente_de_machines' | 'vente_de_camion' | 'licenciements' | 'aide_aux_machines' | 'achat_de_camion' | 'achat_de_terrain' | 'vente_de_terrain' | 'achat_de_depot' | 'vente_de_depot' | 'aide_au_stockage' | 'renforcement_de_desserte' | 'depot' | 'vente_de_voyages' | 'frais_des_camions'
   | 'vente_de_sciages' | 'vente_de_connexes' | 'vente_de_bois_d_industrie' | 'relance'
-  | 'vente_de_bois_abattu' | 'cvo_de_la_scierie' | 'impot_sur_les_societes' | 'degagement' | 'amende' | 'prime_d_assurance' | 'debroussaillement' | 'certification' | 'chaine_de_controle' | 'indemnite_d_assurance' | 'penalite_de_retard' | 'penalite_de_contrat' | 'penalite_de_commande' | 'achat_de_carte' | 'collection_complete'
+  | 'vente_de_bois_abattu' | 'cvo_de_la_scierie' | 'impot_sur_les_societes' | 'degagement' | 'amende' | 'prime_d_assurance' | 'debroussaillement' | 'certification' | 'plan_de_gestion' | 'chaine_de_controle' | 'indemnite_d_assurance' | 'penalite_de_retard' | 'penalite_de_contrat' | 'penalite_de_commande' | 'achat_de_carte' | 'collection_complete'
   | 'vente_de_foret' | 'frais_de_vente' | 'pret_recu' | 'echeance_de_pret' | 'remboursement_de_pret';
 
 export interface Motif {

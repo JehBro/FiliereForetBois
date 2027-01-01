@@ -12,11 +12,18 @@ import { depotsDuJoueur, parcelleDuDepot, renforcementsDuJoueur } from './depot-
 import type { EtatDesEmprunts } from './emprunts';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
+import { planDuJoueur, programmeDecoupe, programmeReuni, type EtatDuPlan } from './plan-de-gestion';
 import type { EtatDesForets, Expertise } from './proprietes';
 
 // `apres` : nombre de redessins quand la découpe a été préparée. Un autre depuis a pu changer les
 // limites de la forêt ou de ses voisines.
 export type CommandeDeDecoupe = { type: 'decouper_la_foret'; unite: number; apres: number } & Decoupe;
+
+// Le programme de coupes suit les nouvelles limites.
+function avecSonProgramme(etat: EtatDesForets, changer: (coupes: NonNullable<EtatDuPlan['enVigueur']>['coupes']) => NonNullable<EtatDuPlan['enVigueur']>['coupes']): Pick<EtatDesForets, 'plan'> {
+  const { enVigueur, enInstruction } = planDuJoueur(etat);
+  return enVigueur === null ? {} : { plan: { enInstruction, enVigueur: { ...enVigueur, coupes: changer(enVigueur.coupes) } } };
+}
 
 const sans = <T extends { unite: number }>(liste: T[], unite: number): T[] => liste.filter((x) => x.unite !== unite);
 
@@ -150,6 +157,7 @@ export function creerRedessin(monde: () => Monde) {
         const suspensions = [c.suspendueLe, autre.suspendueLe].filter((jour) => jour !== null);
         return { ...c, enInfraction: c.enInfraction || autre.enInfraction, suspendueLe: suspensions.length === 0 ? null : Math.max(...suspensions) };
       }),
+      ...avecSonProgramme(etat, (coupes) => programmeReuni(coupes, unite, avec)),
       negociations: sans(etat.negociations, avec),
       series: etat.series.map((serie) => serie.filter((foret) => foret !== avec)).filter((serie) => serie.length > 1),
     };
@@ -181,6 +189,7 @@ export function creerRedessin(monde: () => Monde) {
           rattachements: copie(etat.rattachements),
           expertises: copie(etat.expertises),
           achetees: { ...etat.achetees, [unite]: { ...achat, prix: achat.prix - prix }, [nouvelle]: { ...achat, prix } },
+          ...avecSonProgramme(etat, (coupes) => programmeDecoupe(coupes, unite, nouvelle)),
           assurances: recopier(etat.assurances),
           debroussaillees: recopier(etat.debroussaillees),
           certifications: recopier(etat.certifications),

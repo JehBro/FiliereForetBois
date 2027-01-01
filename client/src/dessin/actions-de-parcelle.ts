@@ -16,6 +16,7 @@ import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from '
 import { element } from './elements';
 import { decouperLaForet, reunirLaForet, type LireLePlan } from './redessin';
 import { gererEnSerie } from './series';
+import { planDeMesForets } from './plan-de-gestion';
 import { confierMesForets, gererCetteForet } from './gestion';
 
 // Rend null si la demande est reçue, sinon la phrase à montrer.
@@ -39,7 +40,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander, lire
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...(p.plan === null ? [] : planDeMesForets(p.unite, p.plan, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {

@@ -9,6 +9,7 @@ import type { EtatDeLaGestion } from './gestion-pour-autrui';
 import type { Centimes } from '../argent/argent';
 import type { Chablis } from '../foret/chablis';
 import type { VolumeParHa } from '../foret/grandeurs';
+import type { EtatDuPlan } from './plan-de-gestion';
 import type { Serie } from './series-de-forets';
 import { proprietaireDuJoueur, type Proprietaire } from './unites-du-monde';
 import type { Monde } from './monde';
@@ -77,6 +78,7 @@ export type NomDeNouvelle =
   | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'debroussaillement_fait' | 'debroussaillement_termine' | 'debroussaillement_impaye' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'foret_certifiee_pefc' | 'foret_certifiee_fsc' | 'coupe_hors_certification' | 'certification_suspendue' | 'certification_terminee' | 'certification_impayee'
   | 'gestion_prise' | 'entreprise_certifiee' | 'certificat_termine' | 'certificat_impaye' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue' | 'gestion_confiee' | 'gestion_a_reprendre' | 'gestion_reprise' | 'coupe_du_gestionnaire'
+  | 'plan_depose' | 'plan_agree' | 'avenant_depose' | 'avenant_agree' | 'avenant_sans_effet' | 'plan_termine'
   | 'forets_reunies' | 'foret_decoupee' | 'foret_detachee'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
@@ -180,6 +182,8 @@ export interface EtatDesForets {
   rattachements: Record<string, number>;
   // Ses forêts gérées ensemble, chacune dans une série au plus (U-0167).
   series: Serie[];
+  // Son plan simple de gestion (U-0128) ; absent s'il n'en a jamais demandé.
+  plan?: EtatDuPlan;
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

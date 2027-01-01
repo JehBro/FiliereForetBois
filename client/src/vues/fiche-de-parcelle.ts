@@ -23,6 +23,7 @@ const DOCUMENTS: Record<VueDuNoyau['documentDeGestion'], string> = {
   amenagement: 'Aménagement de forêt publique',
   psg: 'Plan simple de gestion obligatoire',
   a_faire: 'Plan simple de gestion à établir',
+  plan_agree: 'Plan simple de gestion en vigueur',
   aucun: 'Aucun obligatoire',
 };
 
@@ -252,7 +253,7 @@ export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
     ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
     ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
     ...(c.surfaceDUnSeulTenantHa === null ? [] : [['Surface d’un seul tenant', `${nombreHa(c.surfaceDUnSeulTenantHa)}, avec vos coupes récentes dans les forêts voisines`] as Ligne]),
-    ['Autorisation', c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
+    ['Autorisation', c.prevueAuPlanPour !== null ? 'Pas nécessaire, prévue à votre plan de gestion' : c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }
 
