@@ -52,6 +52,8 @@ export interface ModuleQualiteIGN {
   classeDuJeu(qualite: QualiteIGN): 'Q1' | 'Q2' | 'Q3' | 'bois_industrie';
   /** D-0373 P3 : QUALITE ne juge que les arbres de 0,705 m de tour et plus. */
   qualiteJugee(circonferenceM: number): boolean;
+  /** D-0377 : une essence qui a moins de 40 placettes jugées dans une région prend la répartition de la France entière. */
+  repartitionRetenue<R>(placettesDansLaRegion: number, repartitionRegion: R, repartitionFrance: R, seuilPlacettes: number): R;
 }
 
 export interface ModuleConversions {

@@ -116,3 +116,20 @@ describe('Prix du dehors pour l’épicéa dans « Scolytes dans l’Est » [D-0
     expect(Marche.prixDuDehorsEpiceaSC2(serie, '2021-03-31')).toBe(4_400);
   });
 });
+
+describe('La série historique est un prix payé en forêt [D-0378 P1]', () => {
+  const base = { valeurDeLaSerie: 1_040, prixExterieur: 7_000, transportExterieur: 1_500 };
+
+  it('essence de la série dans un scénario historique : la valeur de la série, sans retirer le transport (vers 10 € en 2009)', () => {
+    expect(Marche.offreDuDehorsSurPied({ ...base, scenarioHistorique: true, essenceDeLaSerie: true })).toBe(1_040);
+  });
+
+  it('une autre essence, ou hors scénario historique : prix extérieur moins le transport', () => {
+    expect(Marche.offreDuDehorsSurPied({ ...base, scenarioHistorique: true, essenceDeLaSerie: false })).toBe(5_500);
+    expect(Marche.offreDuDehorsSurPied({ ...base, scenarioHistorique: false, essenceDeLaSerie: true })).toBe(5_500);
+  });
+
+  it('la limite du bois menacé se calcule sur ce même prix', () => {
+    expect(Marche.prixPourLaValeurDuBoisMenace(3_000, 1_040)).toBe(1_040);
+  });
+});

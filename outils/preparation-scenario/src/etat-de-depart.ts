@@ -21,7 +21,8 @@ interface Points {
 interface LoiDUnType {
   // Repères mesurés sur les mêmes placettes, pour contrôler le tirage ; il ne les lit pas.
   controle: { volumeMoyenM3Ha: number; volumeMedianM3Ha: number; partDuVolumeParClasse: number[] };
-  fertilite: Points;
+  // null : aucun arbre daté de ce type sur les placettes lues.
+  fertilite: Points | null;
   bornesDeFertilite: number[];
   ageAns?: Points;
   volumeM3Ha: Record<string, Record<ClasseDeFertilite, Points>>;
@@ -150,7 +151,9 @@ export function tirerEtatDeDepart(
   const loi = deLaRegion.lois[nomDeLaLoi];
   if (loi === undefined) throw new Error(`états IGN : pas de loi « ${nomDeLaLoi} » en « ${region} »`);
 
-  const indice = auRang(loi.fertilite.points, tireur.uniforme());
+  // Le rang se tire toujours : la suite du tirage n'en dépend pas. 1 est la fertilité médiane du type.
+  const rang = tireur.uniforme();
+  const indice = loi.fertilite === null ? 1 : auRang(loi.fertilite.points, rang);
   const [faible, bonne] = loi.bornesDeFertilite;
   const classe: ClasseDeFertilite = indice < faible ? 'faible' : indice < bonne ? 'moyenne' : 'bonne';
   const ageAns = irregulier ? null : auRang(loi.ageAns!.points, tireur.uniforme());

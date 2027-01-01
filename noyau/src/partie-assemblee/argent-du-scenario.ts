@@ -3,7 +3,7 @@
 // scieries perdent de l'argent sur chaque mètre cube et ferment avant l'arrivée du joueur (R-84).
 
 import { lireTable, type Parametres } from '../parametres';
-import { coutDuScenarioHistorique, prixDeDepart, type FichierDeScenario } from '../scenarios/scenarios';
+import { coutDuScenarioHistorique, prixDeDepart, type FichierDePartie } from '../scenarios/scenarios';
 
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 // Certains coûts unitaires ne font que quelques centimes : on les garde au dix-millième d'euro.
@@ -53,13 +53,13 @@ const ramenerLaGrille = (grille: Record<string, Record<string, number>>, convert
   Object.fromEntries(Object.entries(grille).map(([formule, primes]) => [formule,
     Object.fromEntries(Object.entries(primes).map(([capital, prime]) => [String(Math.round(convertir(Number(capital)))), convertir(prime)]))]));
 
-export function parametresDuScenario(fichier: FichierDeScenario, p: Parametres): Parametres {
-  const prixDuPin = lireTable(p, 'prix_reference_sur_pied')[fichier.essenceDeReference] * CENTIMES_PAR_EURO;
-  const coutRamene: Conversion = (euros) => coutDuScenarioHistorique(euros * PRECISION_DES_COUTS, fichier.prixDeReferenceM3, prixDuPin) / PRECISION_DES_COUTS;
-  // Les autres prix gardent leur rapport d'aujourd'hui au pin maritime.
+export function parametresDuScenario(fichier: FichierDePartie, p: Parametres): Parametres {
+  const prixAujourdhui = lireTable(p, 'prix_reference_sur_pied')[fichier.essenceDeReference] * CENTIMES_PAR_EURO;
+  const coutRamene: Conversion = (euros) => coutDuScenarioHistorique(euros * PRECISION_DES_COUTS, fichier.prixDeReferenceM3, prixAujourdhui) / PRECISION_DES_COUTS;
+  // Les autres prix gardent leur rapport d'aujourd'hui à l'essence de référence.
   const convertirLesPrix = (prix: Record<string, number>): Record<string, number> => {
     const centimes = Object.fromEntries(Object.entries(prix).map(([produit, euros]) => [produit, euros * CENTIMES_PAR_EURO]));
-    const { [REFERENCE]: _, ...deDepart } = prixDeDepart({ ...centimes, [REFERENCE]: prixDuPin }, REFERENCE, fichier.prixDeReferenceM3);
+    const { [REFERENCE]: _, ...deDepart } = prixDeDepart({ ...centimes, [REFERENCE]: prixAujourdhui }, REFERENCE, fichier.prixDeReferenceM3);
     return Object.fromEntries(Object.entries(deDepart).map(([produit, valeur]) => [produit, valeur / CENTIMES_PAR_EURO]));
   };
   const valeurs: Record<string, unknown> = { ...p.valeurs, annee_affichee_depart: fichier.anneeAfficheeDepart };

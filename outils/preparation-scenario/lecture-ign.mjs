@@ -42,6 +42,14 @@ export const PERIMETRES = {
     structure: (_, sfo) => STRUCTURE_AVANT_2014[sfo] ?? null,
     penteParDefaut: classeDePente,
   },
+  // D-0175 : placettes relevées avant le pic des scolytes, dans les cinq départements du Nord-Est.
+  vosges: {
+    departements: { vosges: '54 57 67 68 88' },
+    campagnes: 'campagnes 2015 à 2018',
+    garde: (campagne) => campagne >= 2015 && campagne <= 2018,
+    structure: (sver) => (STRUCTURES_ACTUELLES.includes(sver) ? sver : null),
+    penteParDefaut: () => '',
+  },
 };
 
 // Les arguments communs aux scripts : dossier de l'export, fichier de sortie, périmètre.

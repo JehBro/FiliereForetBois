@@ -10,7 +10,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { essence, lire, lireLesArguments } from './lecture-ign.mjs';
-import { CLASSES_DU_JEU, classeDuJeu, qualiteJugee } from './qualite-ign.mjs';
+import { CLASSES_DU_JEU, classeDuJeu, qualiteJugee, repartitionRetenue } from './qualite-ign.mjs';
 
 const PLACETTES_MIN = 40; // comme les lois de l'état de départ
 const TOUTES = 'france';
@@ -46,7 +46,7 @@ function repartition({ volumes }) {
 const essences = Object.keys(releves[TOUTES]).sort();
 const [qualiteParEssence, effectifs] = [{}, {}];
 for (const region of [...new Set(regionDuDepartement.values())]) {
-  const retenu = (nom) => ((releves[region]?.[nom]?.placettes.size ?? 0) >= PLACETTES_MIN ? region : TOUTES);
+  const retenu = (nom) => repartitionRetenue(releves[region]?.[nom]?.placettes.size ?? 0, region, TOUTES, PLACETTES_MIN);
   qualiteParEssence[region] = Object.fromEntries(essences.map((nom) => [nom, repartition(releves[retenu(nom)][nom])]));
   effectifs[region] = Object.fromEntries(essences.map((nom) => [nom, { placettes: releves[region]?.[nom]?.placettes.size ?? 0, arbres: releves[region]?.[nom]?.arbres ?? 0, loi: retenu(nom) === TOUTES ? TOUTES : 'region' }]));
 }

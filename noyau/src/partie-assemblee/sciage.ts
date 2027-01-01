@@ -20,6 +20,7 @@ import type { LireModule } from './commandes-de-foret';
 import { aAccesAuSurMesure, estSaisie, estSonAnniversaire, exploitantDe, scieriesDuJoueur, scieriesOuvertes, MODULE_DU_PARC, type AnneeDeScierie, type EtatDuParc, type MoisDeSciage } from './exploitants';
 import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, prixDeReferenceDuProduit, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
 import { creerBoisCertifie } from './bois-certifie';
+import { scierieRemiseCeSoir } from './depart-des-scolytes';
 import { creerCalculDeLImpot } from './impots-de-la-partie';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
@@ -377,6 +378,16 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return { avantChargesFixes: marge, marge: marge - valeurs.chargesFixesDuMois(scierie, jourDeJeu, lire) * MOIS_PAR_AN, chiffreDAffaires, sciagesM3 };
   }
 
+  function carnetDuScenario(sciages: EtatDesSciages, jour: number): EtatDesScieries['carnets'] {
+    const remise = scierieRemiseCeSoir(monde(), jour);
+    if (remise === null) return {};
+    const essence = monde().scenario!.fichier.essenceDeReference;
+    const { Q1, Q2, Q3 } = monde().essences[essence].qualites;
+    const production = Object.entries({ Q1, Q2, Q3 }).filter(([, part]) => part > 0).map(([qualite, part]) =>
+      ({ essence, qualite: qualite as QualiteSciable, certifie: false, volumeM3: (remise.commandesFermesSciagesM3 * part) / (Q1 + Q2 + Q3) }));
+    return { [remise.rang]: reglesDuCarnet(sciages).carnetDejaPlein(production, remise.moisDeCommandesFermes, jour) };
+  }
+
   // Une scierie saisie finit son bois : elle ne prend plus de commandes.
   function semaineDuCarnet(scierie: Scierie, carnet: EtatDuCarnet, sciages: EtatDesSciages, contexte: ContexteDePas): EtatDuCarnet {
     const regles = reglesDuCarnet(sciages);
@@ -396,7 +407,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     const margeDeLaPremiereAnnee = { ...etat.margeDeLaPremiereAnnee };
     const deLAnnee = { ...etat.deLAnnee };
     let ventesDuMois = { ...etat.ventesDuMois };
-    const carnets = { ...rendreLesCarnets(etat, contexte) };
+    const carnets = { ...rendreLesCarnets(etat, contexte), ...carnetDuScenario(sciages, jourDeJeu) };
     if (estPremierJourDuMois(jourDeJeu)) {
       sciages = marche.cloreLeMois(sciages, jourDeJeu);
       hausses = haussesDuMois(ventesDuMois);

@@ -41,13 +41,13 @@ import * as pilotage from '../../../noyau/src/supply/pilotage';
 import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
 import { creerEquipes } from '../../../noyau/src/recolte/equipes';
 import { lireTable } from '../../../noyau/src/parametres';
-import { classeDuJeu, qualiteJugee } from '../../../outils/preparation-scenario/qualite-ign.mjs';
+import { classeDuJeu, qualiteJugee, repartitionRetenue } from '../../../outils/preparation-scenario/qualite-ign.mjs';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
 import { lotsBordDeRouteDeLExploitant } from '../../../noyau/src/recolte/bord-de-route';
 
 export const Grandeurs: ModuleGrandeurs = grandeurs;
 export const Conversions: ModuleConversions = conversions;
-export const QualiteIGN: ModuleQualiteIGN = { classeDuJeu, qualiteJugee };
+export const QualiteIGN: ModuleQualiteIGN = { classeDuJeu, qualiteJugee, repartitionRetenue };
 export const Billonnage: ModuleBillonnage = billonnage;
 export const Scierie: ModuleScierie = reception;
 export const Operations: ModuleOperations = operations;

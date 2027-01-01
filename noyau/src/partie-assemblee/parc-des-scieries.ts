@@ -117,8 +117,11 @@ export function creerParcDesScieries(monde: () => Monde, p: Parametres, refus: R
     if (jour < JOURS_PAR_AN) return etat;
     const duJoueur = scieriesDuJoueur(lire, monde());
     const enVente = new Set(etat.encheres.map((e) => e.scierie));
+    // Celle que le joueur d'un scénario reprendra doit tourner encore à l'ouverture.
+    const { scenario } = monde();
+    const promise = scenario?.nom === 'scolytes' && jour < scenario.ouvertureLe ? scenario.scierie.rang : null;
     let suivant = etat;
-    for (const scierie of scieriesOuvertes(lire, monde()).filter((s) => estSonAnniversaire(lire, s, jour) && !duJoueur.includes(s) && !enVente.has(s.id))) {
+    for (const scierie of scieriesOuvertes(lire, monde()).filter((s) => estSonAnniversaire(lire, s, jour) && !duJoueur.includes(s) && !enVente.has(s.id) && s.rang !== promise)) {
       suivant = deciderDeLaLigne(suivant, scierie, contexte);
       if (suivant.fermees.some((f) => f.scierie === scierie.id)) continue;
       if (departSansRepreneur(scierie.ligne, uniformePour(contexte, `depart:${scierie.id}`), chances)) suivant = ouvrirUneEnchere(suivant, scierie, 'depart_sans_repreneur', contexte);

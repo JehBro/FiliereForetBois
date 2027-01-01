@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { VueApresKlaus } from '../../../noyau/src/partie-assemblee/suivi-apres-klaus';
+import type { VueDesScolytes } from '../../../noyau/src/partie-assemblee/suivi-des-scolytes';
+import type { DateDeJeu } from './bassin';
 import { contenuDeLaFiche, ficheDuMoment, SCENARIOS, type Scenario } from './scenario';
 
-const DEPART: Scenario = { id: 'klaus', surfaceDuJoueurHa: 150, ouverture: { valeurNetteCentimes: 60_000_000, prixDuPinM3: 2_500 }, tempete: null, bilan: null };
-const TOUCHE: Scenario = {
+const DEPART: VueApresKlaus<DateDeJeu> = { id: 'klaus', surfaceDuJoueurHa: 150, ouverture: { valeurNetteCentimes: 60_000_000, prixDuPinM3: 2_500 }, tempete: null, bilan: null };
+const TOUCHE: VueApresKlaus<DateDeJeu> = {
   ...DEPART,
   tempete: { le: { annee: 2009, mois: 1, jourDuMois: 24 }, aidesLe: { annee: 2009, mois: 3, jourDuMois: 1 }, finLe: { annee: 2014, mois: 1, jourDuMois: 24 }, abattusDuJoueurM3: 10_000, abattusDuBassinM3: 1_000_000, anneesDeRecolte: 2.9, valorisesM3: 2_500 },
 };
-const FINI: Scenario = { ...TOUCHE, bilan: { partValorisee: 0.4, valeurNetteCentimes: 45_000_000, baisseDuPrixDuPin: 0.3, anneesJusquAuCreux: 1.2 } };
+const FINI: VueApresKlaus<DateDeJeu> = { ...TOUCHE, bilan: { partValorisee: 0.4, valeurNetteCentimes: 45_000_000, baisseDuPrixDuPin: 0.3, anneesJusquAuCreux: 1.2 } };
 const texte = (s: Scenario) => JSON.stringify(contenuDeLaFiche(s)).replace(/\s/g, ' ');
 
-describe('les fiches d\'un scénario (D-0214 K6 et K7)', () => {
+describe('les fiches d\'« Après Klaus » (D-0214 K6 et K7)', () => {
   it('à l\'ouverture : la situation de 2008 et un hiver à risque, jamais la date ni l\'ampleur', () => {
     expect(ficheDuMoment(DEPART)).toBe('ouverture');
     expect(texte(DEPART)).toContain('L’hiver est à risque');
@@ -34,5 +37,40 @@ describe('les fiches d\'un scénario (D-0214 K6 et K7)', () => {
     const { chiffres, sources } = contenuDeLaFiche(FINI);
     expect(chiffres.filter(({ reel }) => reel !== undefined)).toHaveLength(3);
     expect(sources).toHaveLength(2);
+  });
+});
+
+describe('les fiches de « Scolytes dans l\'Est » (D-0216 P6 et P7)', () => {
+  const debut: VueDesScolytes<DateDeJeu> = {
+    id: 'scolytes', ouverture: { valeurNetteCentimes: 100_000_000, prixDeLEpiceaM3: 4_600, consommationAnnuelleM3: 60_000 },
+    finLe: { annee: 2021, mois: 3, jourDuMois: 31 }, scierie: { tauxDeMarche: 0, joursSansBois: 0, margeCentimes: 0 }, epidemie: null, bilan: null,
+  };
+  const malade: VueDesScolytes<DateDeJeu> = {
+    ...debut, scierie: { tauxDeMarche: 0.82, joursSansBois: 12, margeCentimes: -5_000_000 },
+    epidemie: { depuisLe: { annee: 2018, mois: 7, jourDuMois: 1 }, aidesLe: { annee: 2019, mois: 4, jourDuMois: 1 }, mortsM3: 40_000, partDeLEpicea: 0.02 },
+  };
+  const fini: VueDesScolytes<DateDeJeu> = {
+    ...malade, bilan: { valeurNetteCentimes: 90_000_000, prixDeLEpiceaM3: 3_600, scierieTenue: true, mortsParAnM3: [40_000, 140_000, 170_000], decoteDuBoisMort: null, partSortieDuBassin: null, baisseDuPrixDeLEpicea: 0.2, anneesJusquAuCreux: 1.5 },
+  };
+
+  it('à l\'ouverture : la scierie reprise, sans rien annoncer de l\'épidémie', () => {
+    expect(ficheDuMoment(debut)).toBe('ouverture');
+    expect(texte(debut)).toContain('46 € le m³');
+    expect(texte(debut)).not.toMatch(/scolyte|juillet/i);
+    expect(SCENARIOS.scolytes.phrase).not.toMatch(/juillet/);
+  });
+
+  it('aux premiers foyers : les arbres morts, la marche de la scierie et la date de l\'aide', () => {
+    expect(ficheDuMoment(malade)).toBe('apres');
+    expect(texte(malade)).toContain('40 000 m³, soit 2 %');
+    expect(texte(malade)).toMatch(/1(er)? avril 2019/);
+  });
+
+  it('à la fin : les trois étés, et le réel quand une source le donne', () => {
+    expect(ficheDuMoment(fini)).toBe('bilan');
+    expect(texte(fini)).toContain('40 000 m³, puis 140 000 m³, puis 170 000 m³');
+    expect(texte(fini)).toContain('aucune vente');
+    expect(contenuDeLaFiche(fini).chapeau).toContain('Vous avez tenu votre scierie');
+    expect(contenuDeLaFiche({ ...fini, bilan: { ...fini.bilan!, scierieTenue: false } }).chapeau).toContain('perdu');
   });
 });

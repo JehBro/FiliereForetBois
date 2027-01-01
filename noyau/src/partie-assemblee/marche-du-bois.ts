@@ -255,7 +255,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     payerEnEcheances(lot, acheteur, prix, contexte);
     if (lot.livreeA === undefined && vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
     if (contexte.lire<EtatDesForets>('forets').gestion.contrats.length > 0) contexte.ordonner('forets', { type: 'coupe_geree_vendue', unite: lot.unite, volumeM3: versM3(lot.volumeAnnonce) });
-    if (monde().scenario !== undefined && lot.chablis && lot.vendeur === monde().joueur) contexte.ordonner(MODULE_DU_SCENARIO, { type: 'chablis_valorises', composants });
+    if (monde().scenario !== undefined && lot.chablis) contexte.ordonner(MODULE_DU_SCENARIO, { type: 'chablis_vendus', vendeur: lot.vendeur, acheteur, composants: bois, prixDuBoisM3: prixDuBoisASciageM3(prix, bois, lot.exploitationM3) });
     if (lot.parLeGestionnaire) contexte.ordonner('forets', { type: 'coupe_du_gestionnaire_vendue', volumeM3: versM3(volumeTotal(lot.composants)) });
     return inscrireLaVente(etat, lot, achat, contexte);
   }

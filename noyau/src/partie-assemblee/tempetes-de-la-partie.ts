@@ -20,7 +20,7 @@ export function creerTempetes(monde: () => Monde, p: Parametres) {
 
   function axeDeLaTempete(contexte: ContexteDePas): AxeDeTempete {
     const { scenario, unites } = monde();
-    if (scenario?.tempete.le === contexte.jourDeJeu) return scenario.tempete;
+    if (scenario?.nom === 'klaus' && scenario.tempete.le === contexte.jourDeJeu) return scenario.tempete;
     return {
       directionDegres: regles.directionDuCouloir(uniformePour(contexte, 'tempete:direction')),
       passeParLUnite: contexte.tirerEntierPourObjet('tempete:axe', 0, unites.length - 1),
@@ -36,6 +36,7 @@ export function creerTempetes(monde: () => Monde, p: Parametres) {
       const { jourDeJeu } = contexte;
       const { scenario } = monde();
       if (scenario !== undefined && jourDeJeu < scenario.finLe) {
+        if (scenario.nom !== 'klaus') return null;
         const { le } = scenario.tempete;
         return le >= jourDeJeu && le < jourDeJeu + JOURS_PAR_AN ? le : null;
       }

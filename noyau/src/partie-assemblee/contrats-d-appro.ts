@@ -22,6 +22,7 @@ import type { EtatDesBots } from './bots';
 import type { LireModule } from './commandes-de-foret';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { estSaisie, exploitantDe, scieCetteEssence, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
+import { scierieRemiseCeSoir } from './depart-des-scolytes';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
@@ -187,6 +188,13 @@ export function creerReglesDesContrats(monde: () => Monde, p: Parametres) {
     signer: (essence: string, jour: number, lire: LireModule): ContratAppro => signerContrat(jour, () => indiceAuBordDeLaRoute(essence, lire), periodeDeRevision),
     revisionDue: ({ prix }: Contrat, jour: number): boolean => jour >= prix.signeLe + periodeDeRevision,
 
+    // Ce que les forêts publiques peuvent encore promettre à cette scierie : `dAbord`, puis le plus gros volume.
+    contratsPublics: (scierie: Scierie, dAbord: string, etat: EtatDesContratsDAppro): PropositionDeContrat[] =>
+      essencesDe(scierie)
+        .flatMap((essence) => foretsPubliques().map((vendeur) => ({ scierie: scierie.rang, vendeur, essence, maxAnnuelM3: offreAnnuelleRestanteM3(vendeur, essence, etat) })))
+        .filter((c) => assez(c.essence, c.maxAnnuelM3))
+        .sort((a, b) => Number(b.essence === dAbord) - Number(a.essence === dAbord) || b.maxAnnuelM3 - a.maxAnnuelM3),
+
     // Du plus intéressant au moins intéressant pour cette scierie bot.
     achatsPossibles(scierie: Scierie, etat: EtatDesContratsDAppro, { lire, jourDeJeu }: ContexteDePas): PropositionDeContrat[] {
       const besoin = besoinAnnuelM3(scierie, etat.contrats, jourDeJeu, lire);
@@ -332,6 +340,23 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     return suivant;
   }
 
+  // D-0216 P2 : la scierie d'un scénario a la moitié de son bois sous contrats d'un an, dans son essence
+  // d'abord, puis dans les autres résineux. Ils remplacent ceux de son ancien exploitant.
+  function signerCeuxDuScenario(avant: EtatDesContratsDAppro, contexte: ContexteDePas): EtatDesContratsDAppro {
+    const remise = scierieRemiseCeSoir(monde(), contexte.jourDeJeu);
+    if (remise === null) return avant;
+    const { scieries, scenario } = monde();
+    let suivant = { ...avant, contrats: avant.contrats.filter((c) => c.scierie !== remise.rang) };
+    let resteM3 = Math.floor(remise.volumeSousContratParAnM3);
+    for (const choix of regles.contratsPublics(scieries[remise.rang], scenario!.fichier.essenceDeReference, suivant)) {
+      const volumeM3 = Math.min(resteM3, choix.maxAnnuelM3);
+      if (volumeM3 === 0) break;
+      suivant = ajouter(suivant, choix, volumeM3, 1, contexte);
+      resteM3 -= volumeM3;
+    }
+    return suivant;
+  }
+
   function agir(etat: EtatDesContratsDAppro, contexte: ContexteDePas): EtatDesContratsDAppro {
     const { jourDeJeu, lire } = contexte;
     const ouvertes = new Set(scieriesOuvertes(lire, monde()).map((s) => s.rang));
@@ -349,6 +374,7 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
     if (rythmeDesCoupes !== null && (etat.offreAnnuelleM3 === null || estPremierJourDeLAnnee(jourDeJeu))) {
       suivant = { ...suivant, offreAnnuelleM3: proprietaires.boisAScierAttenduM3('publique', rythmeDesCoupes, partFaconnee, contexte) };
     }
+    suivant = signerCeuxDuScenario(suivant, contexte);
     return estPremierJourDuMois(jourDeJeu) ? signerDesBots(suivant, contexte) : suivant;
   }
 

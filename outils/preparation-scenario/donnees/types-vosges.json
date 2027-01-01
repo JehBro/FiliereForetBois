@@ -1,0 +1,35 @@
+{
+ "source": "IGN, inventaire forestier national, données brutes, campagnes 2015 à 2018 (Licence Ouverte)",
+ "unite": "nombre de placettes",
+ "regions": {
+  "vosges": {
+   "plaine": {
+    "1": 121,
+    "2": 474,
+    "3": 117,
+    "4": 7,
+    "5": 159,
+    "6": 20,
+    "7": 3
+   },
+   "colline": {
+    "1": 9,
+    "2": 98,
+    "3": 27,
+    "4": 6,
+    "5": 111,
+    "6": 2,
+    "7": 0
+   },
+   "montagne": {
+    "1": 13,
+    "2": 100,
+    "3": 37,
+    "4": 7,
+    "5": 207,
+    "6": 2,
+    "7": 0
+   }
+  }
+ }
+}

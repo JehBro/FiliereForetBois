@@ -40,8 +40,9 @@ ESSAIS = 5
 # Le catalogue de l'IGN refuse l'en-tête par défaut de Python : l'outil dit son nom.
 EN_TETES = {"User-Agent": "preparation-scenario/1.0"}
 
-# Sabres est au milieu des cantons les plus touchés par Klaus (S-0279).
-TERRITOIRES = {"landes": {"commune": "40246", "foretHa": 100_000}}
+# Sabres est au milieu des cantons les plus touchés par Klaus (S-0279). Saulcy-sur-Meurthe est au milieu
+# des plus grandes forêts d'épicéa et de sapin des Vosges (D-0379).
+TERRITOIRES = {"landes": {"commune": "40246", "foretHa": 100_000}, "vosges": {"commune": "88445", "foretHa": 100_000}}
 RAYON_DE_RECHERCHE_M = 60_000
 
 PAS_M = 36

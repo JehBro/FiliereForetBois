@@ -8,6 +8,7 @@
 // montrent pas (D-0214 K3, K6 ; D-0216 P6 ; D-0217 C1).
 
 import { auCentime } from '../bots/moule';
+import { joursParAnnee, longueurDuMois } from '../temps/calendrier';
 
 export type Scenario = 'klaus' | 'scolytes' | 'corbieres' | 'megafeu';
 
@@ -20,7 +21,7 @@ export interface DateCivile {
 export type SorteDAide = 'transport_chablis' | 'stockage_arrose' | 'nettoyage_reconstitution';
 
 export interface FichierDeScenario {
-  id: Scenario;
+  id: 'klaus';
   ouverture: DateCivile;
   anneeAfficheeDepart: number;
   essenceDeReference: string;
@@ -69,6 +70,9 @@ export interface FichierScolytes {
   foyersQuiSEtendent: boolean;
   aideTransportHorsBassin: { montantM3: number; aPartirDeLAnnee: number };
 }
+
+// Les scénarios qui se jouent dans la partie complète.
+export type FichierDePartie = FichierDeScenario | FichierScolytes;
 
 export interface DepartDeLaScierieSc2 {
   stockM3: number;
@@ -130,6 +134,12 @@ export function sc1(surfaceJoueurHa: number): FichierDeScenario {
 
 // D-0290 P4 : l'année des bots seuls précède l'ouverture.
 export const premiereAnnee = ({ ouverture }: Pick<FichierDeScenario, 'ouverture'>): number => ouverture.annee - 1;
+
+export function jourDeJeuDe({ annee, mois, jour }: DateCivile, fichier: Pick<FichierDeScenario, 'ouverture'>): number {
+  let rang = (annee - premiereAnnee(fichier)) * joursParAnnee() + jour - 1;
+  for (let m = 1; m < mois; m++) rang += longueurDuMois(m);
+  return rang;
+}
 
 // D-0291 P5 : une scierie bot arrose si la perte évitée dépasse le coût de l'aire.
 export function scierieBotArrose(perteParDegradationEvitee: number, coutDeLAireArrosee: number): boolean {

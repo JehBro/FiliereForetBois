@@ -223,6 +223,11 @@ export interface ModuleMarche {
   rachatParLaGrandeLigneExterieure(lot: { resineux: boolean; sciable: boolean; invendu: boolean }, prixExterieur: Centimes, transportExterieur: Centimes): Centimes | null;
   /** D-0360 P2 : le propriétaire peut refuser une offre de rachat sous sa limite ; il l'accepte à sa limite ou au-dessus (précision). */
   rachatAccepteParLeProprietaire(offre: Centimes, limiteDuProprietaire: Centimes): boolean;
+  /**
+   * D-0378 P1 : dans un scénario historique, pour le bois sur pied de l'essence de la série, le dehors offre la valeur de la série,
+   * sans retirer le transport (prix payé en forêt). Autrement : prix extérieur moins le transport (D-0360 P2).
+   */
+  offreDuDehorsSurPied(p: { scenarioHistorique: boolean; essenceDeLaSerie: boolean; valeurDeLaSerie: Centimes; prixExterieur: Centimes; transportExterieur: Centimes }): Centimes;
   /** D-0369 P2 : la grande ligne du dehors fait aussi son offre à chaque séance sur un lot de bois couché proposé de gré à gré. */
   grandeLigneOffreALaSeanceSurUnGreAGre(boisCouche: boolean): boolean;
   /**
