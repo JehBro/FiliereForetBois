@@ -731,12 +731,18 @@ export interface FichierScolytes {
     dette: Centimes;
     aUneForet: boolean;
   };
+  /** D-0216 P3 : l'été sec lance la crise : premiers foyers le 1er juillet 2018 (précision de D-0381). */
   declenchement: DateCivile;
+  /** D-0381 P2 : à partir de 2019, les foyers apparaissent et s'étendent pendant `saison_scolytes`, d'avril à septembre, bornes comprises. */
+  saisonDesFoyers: { debutMois: number; finMois: number };
+  /** D-0381 P1 : placettes à moins de 24 km du centre du territoire, relevées de 2005 à 2017. */
+  placettes: { rayonKm: number; premiereAnnee: number; derniereAnnee: number };
   /** Part de l'épicéa sur pied tuée, année 1, 2, 3. */
   partTueeParAn: number[];
   /** Les foyers s'étendent aux peuplements voisins. */
   foyersQuiSEtendent: boolean;
-  aideTransportHorsBassin: { montantM3: Centimes; aPartirDeLAnnee: number };
+  /** D-0381 P3 : 15 €/m³ à quiconque sort du bois scolyté du bassin, le joueur compris, du 1er avril 2019 à la fin. */
+  aideTransportHorsBassin: { montantM3: Centimes; aPartirDu: DateCivile; joueurCompris: boolean };
 }
 
 export interface DepartDeLaScierieSc2 {
@@ -788,6 +794,11 @@ export interface ModuleScenarios {
   scierieBotArrose(perteParDegradationEvitee: Centimes, coutDeLAireArrosee: Centimes): boolean;
   sc2(consommationAnnuelleM3: number): FichierScolytes;
   /** D-0216 P2 : parc, contrats, trésorerie et commandes de départ, tirés de la consommation. */
+  /**
+   * D-0381 P2 et précision : des foyers apparaissent ou s'étendent ce mois-là : l'année du déclenchement, de son mois à la fin de la saison ;
+   * les années suivantes, pendant toute la saison, bornes comprises.
+   */
+  foyersActifs(mois: { annee: number; mois: number }, declenchement: DateCivile, saison: { debutMois: number; finMois: number }): boolean;
   departDeLaScierieSc2(fichier: FichierScolytes, prixGrumesM3: Centimes, rendementSciage: number): DepartDeLaScierieSc2;
   ficheDOuvertureSc2(fichier: FichierScolytes): Record<string, unknown>;
   /** K1 : les autres produits gardent leur rapport actuel au prix de référence. */

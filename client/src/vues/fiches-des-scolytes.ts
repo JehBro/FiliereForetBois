@@ -65,7 +65,7 @@ function bilan({ ouverture: depart, scierie }: Scenario, b: NonNullable<Scenario
       { nom: 'Jours sans bois à scier', valeur: nombre(scierie.joursSansBois) },
       { nom: 'Marge de la scierie sur trois ans', valeur: ecart(scierie.margeCentimes) },
       { nom: 'Votre valeur nette', valeur: `${montantExact(b.valeurNetteCentimes)}, soit ${ecart(b.valeurNetteCentimes - depart.valeurNetteCentimes)} depuis avril 2018` },
-      { nom: 'Épicéa mort chaque été', valeur: b.mortsParAnM3.map(m3).join(', puis '), reel: '1, 4, puis 5 millions de m³ dans le Grand Est et en Bourgogne-Franche-Comté' },
+      { nom: 'Épicéa mort chaque année', valeur: b.mortsParAnM3.map(m3).join(', puis '), reel: '1, 4, puis 5 millions de m³ dans le Grand Est et en Bourgogne-Franche-Comté' },
       { nom: 'Prix de l’épicéa mort, sous celui de l’épicéa sain', valeur: siVendu(b.decoteDuBoisMort) },
       { nom: 'Part de l’épicéa mort partie hors du bassin', valeur: siVendu(b.partSortieDuBassin), reel: 'une partie, vers l’Ouest' },
       { nom: 'Plus forte baisse du prix de l’épicéa sain', valeur: pourCent(b.baisseDuPrixDeLEpicea), reel: 'de 46 à 36 € le m³, soit 22 %' },

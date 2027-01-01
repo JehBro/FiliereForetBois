@@ -50,6 +50,23 @@ describe('Le déclenchement et l’ampleur (P3, P4)', () => {
     expect(SC2().declenchement).toEqual({ annee: 2018, mois: 7, jour: 1 });
   });
 
+  it('en 2018, foyers de juillet à fin septembre ; ensuite d’avril à septembre, bornes comprises [D-0381 P2, précision]', () => {
+    const d = { annee: 2018, mois: 7, jour: 1 };
+    const saison = { debutMois: 4, finMois: 9 };
+    expect(SC2().saisonDesFoyers).toEqual(saison);
+    expect(Scenarios.foyersActifs({ annee: 2018, mois: 6 }, d, saison)).toBe(false);
+    expect(Scenarios.foyersActifs({ annee: 2018, mois: 7 }, d, saison)).toBe(true);
+    expect(Scenarios.foyersActifs({ annee: 2018, mois: 9 }, d, saison)).toBe(true);
+    expect(Scenarios.foyersActifs({ annee: 2018, mois: 10 }, d, saison)).toBe(false);
+    expect(Scenarios.foyersActifs({ annee: 2019, mois: 3 }, d, saison)).toBe(false);
+    expect(Scenarios.foyersActifs({ annee: 2019, mois: 4 }, d, saison)).toBe(true);
+    expect(Scenarios.foyersActifs({ annee: 2020, mois: 9 }, d, saison)).toBe(true);
+  });
+
+  it('forêt du territoire : placettes à moins de 24 km, relevées de 2005 à 2017 [D-0381 P1]', () => {
+    expect(SC2().placettes).toEqual({ rayonKm: 24, premiereAnnee: 2005, derniereAnnee: 2017 });
+  });
+
   it('part de l’épicéa sur pied tuée : 2 %, puis 7 %, puis 9 % par an', () => {
     expect(SC2().partTueeParAn).toEqual([0.02, 0.07, 0.09]);
   });
@@ -58,7 +75,7 @@ describe('Le déclenchement et l’ampleur (P3, P4)', () => {
     expect(SC2().foyersQuiSEtendent).toBe(true);
   });
 
-  it('le joueur ne connaît pas la date du déclenchement (P6)', () => {
+  it('le joueur ne connaît ni la date du déclenchement ni l’ampleur (P6)', () => {
     const fiche = JSON.stringify(Scenarios.ficheDOuvertureSc2(SC2()));
     expect(fiche).not.toMatch(/"declenchement"/);
     expect(fiche).not.toMatch(/"partTueeParAn"/);
@@ -66,7 +83,7 @@ describe('Le déclenchement et l’ampleur (P3, P4)', () => {
 });
 
 describe('L’aide au transport (P5)', () => {
-  it('15 € le m³ pour sortir le bois scolyté du bassin, à partir de la 2e année', () => {
-    expect(SC2().aideTransportHorsBassin).toEqual({ montantM3: 1_500, aPartirDeLAnnee: 2 });
+  it('15 € le m³ à quiconque sort du bois scolyté du bassin, le joueur compris, dès le 1er avril 2019 [D-0381 P3]', () => {
+    expect(SC2().aideTransportHorsBassin).toEqual({ montantM3: 1_500, aPartirDu: { annee: 2019, mois: 4, jour: 1 }, joueurCompris: true });
   });
 });

@@ -53,10 +53,15 @@ describe('« Scolytes dans l\'Est »', () => {
     ouverture = jusquA(veille, ouvertureLe);
   }, 100_000);
 
-  it('dure du 1er avril 2018 au 31 mars 2021, avec trois étés d\'épidémie (D-0216 P1, P3, P4)', () => {
+  it('dure du 1er avril 2018 au 31 mars 2021, avec trois saisons de foyers (D-0216 P1, P3, P4)', () => {
     expect(ouvertureLe).toBe(UN_AN + PREMIER_AVRIL);
     expect(finLe).toBe(ouvertureLe + 3 * UN_AN - 1);
-    expect(vagues).toEqual([0.02, 0.07, 0.09].map((part, n) => ({ le: (n + 1) * UN_AN + PREMIER_JUILLET, part })));
+    expect(vagues[0]).toMatchObject({ le: UN_AN + PREMIER_JUILLET, annee: 1 });
+    // D-0381 P2 : juillet à septembre en 2018, puis avril à septembre.
+    expect([1, 2, 3].map((n) => vagues.filter(({ annee }) => annee === n).length)).toEqual([3, 6, 6]);
+    for (const [n, tuee] of fichier.partTueeParAn.entries()) {
+      expect(1 - vagues.filter(({ annee }) => annee === n + 1).reduce((reste, { part }) => reste * (1 - part), 1)).toBeCloseTo(tuee, 9);
+    }
     expect(aidesLe).toBe(ouvertureLe + UN_AN);
     expect(p.valeurs.annee_affichee_depart).toBe(2018);
   });
@@ -85,10 +90,10 @@ describe('« Scolytes dans l\'Est »', () => {
     const apres = jusquA(avant, vagues[0].le + 1);
     expect(vue(apres)!.epidemie).toMatchObject({ depuisLe: vagues[0].le, aidesLe });
     const { vivant } = epicea(avant, vagues[0].le);
-    expect(epicea(apres, vagues[0].le).morts / vivant).toBeCloseTo(0.02, 2);
+    expect(epicea(apres, vagues[0].le).morts / vivant).toBeCloseTo(0.02 / 3, 2);
   }, 100_000);
 
-  it('tue 7 % puis 9 % de l\'épicéa les étés suivants, puis dresse le bilan', () => {
+  it('tue sa part de l\'épicéa mois après mois, puis dresse le bilan', () => {
     let etat = ouverture;
     const parts = vagues.map(({ le }) => {
       etat = jusquA(etat, le);

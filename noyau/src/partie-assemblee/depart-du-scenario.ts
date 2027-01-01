@@ -5,7 +5,7 @@
 import type { Centimes } from '../argent/argent';
 import { foretDeDepart } from '../foret/module-croissance';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
-import { sc1, sc2, type FichierDePartie, type FichierDeScenario, type FichierScolytes } from '../scenarios/scenarios';
+import { saisonDesScolytes, sc1, sc2, type FichierDePartie, type FichierDeScenario, type FichierScolytes } from '../scenarios/scenarios';
 import type { AxeDeTempete } from './couloir-de-tempete';
 import { creerDepartApresKlaus, tresorerieApresKlaus } from './depart-apres-klaus';
 import { creerDepartDesScolytes, type ScierieDuScenario } from './depart-des-scolytes';
@@ -27,11 +27,18 @@ export interface DepartApresKlaus extends DepartCommun {
   tempete: AxeDeTempete & { le: number };
 }
 
+// Les foyers d'un mois : la part de l'épicéa encore vivant qu'ils tuent ce jour-là. `annee` : 1 la première
+// année de l'épidémie.
+export interface VagueDeFoyers {
+  le: number;
+  annee: number;
+  part: number;
+}
+
 export interface DepartDesScolytes extends DepartCommun {
   nom: 'scolytes';
   fichier: FichierScolytes;
-  // Une par an : la part de l'épicéa du bassin que les scolytes tuent ce jour-là.
-  vagues: { le: number; part: number }[];
+  vagues: VagueDeFoyers[];
   scierie: ScierieDuScenario;
 }
 
@@ -43,10 +50,10 @@ export type NomDeScenario = DepartDuScenario['nom'];
 export const REGION_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'nouvelle_aquitaine', scolytes: 'grand_est' };
 export const TERRITOIRE_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'landes', scolytes: 'vosges' };
 // Tant que le fichier de paramètres n'a pas tout cela, le scénario ne se joue pas.
-const PARAMETRES_ATTENDUS: Record<NomDeScenario, string[]> = { klaus: ['surface_joueur_sc1'], scolytes: ['serie_prix_epicea_sc2', 'catalogue_lignes'] };
+const PARAMETRES_ATTENDUS: Record<NomDeScenario, string[]> = { klaus: ['surface_joueur_sc1'], scolytes: ['serie_prix_epicea_sc2', 'saison_scolytes', 'catalogue_lignes'] };
 const FICHIERS: Record<NomDeScenario, (p: Parametres) => FichierDePartie> = {
   klaus: (p) => sc1(lireNombre(p, 'surface_joueur_sc1')),
-  scolytes: (p) => sc2(consommationDeLaLigneMoyenneM3(p)),
+  scolytes: (p) => sc2(consommationDeLaLigneMoyenneM3(p), saisonDesScolytes(p)),
 };
 
 // D-0375 P3 : ce que la ligne moyenne du jeu scie dans l'année.

@@ -6,8 +6,8 @@ import { volumeSurPied } from '../foret/croissance';
 import { depuisM3, versM3ParHa } from '../foret/grandeurs';
 import type { UniteForestiere } from '../foret/module-croissance';
 import { lireTable, type Parametres } from '../parametres';
-import { departDeLaScierieSc2, jourDeJeuDe, type FichierScolytes } from '../scenarios/scenarios';
-import type { DepartDesScolytes } from './depart-du-scenario';
+import { departDeLaScierieSc2, foyersActifs, jourDeJeuDe, type FichierScolytes } from '../scenarios/scenarios';
+import type { DepartDesScolytes, VagueDeFoyers } from './depart-du-scenario';
 import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde, Scierie } from './monde';
 
@@ -23,13 +23,13 @@ export interface ScierieDuScenario {
 }
 
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
+const MOIS_PAR_AN = 12; // constante : calendrier
 
 export function creerDepartDesScolytes(fichier: FichierScolytes, monde: Monde, unites: UniteForestiere[], p: Parametres): { depart: DepartDesScolytes; scierie: Scierie } {
-  const { declenchement, ouverture, essenceDeReference: essence, aideTransportHorsBassin } = fichier;
+  const { ouverture, essenceDeReference: essence, aideTransportHorsBassin } = fichier;
   const choisie = choisirLaScierie(essence, monde, unites);
   const prixGrumesM3 = lireTable(p, 'prix_reference_sur_pied')[essence] * CENTIMES_PAR_EURO + creerExterieurDuBassin(() => monde, p).travauxMoyensM3();
   const { stockM3, ...reste } = departDeLaScierieSc2(fichier, prixGrumesM3, monde.essences[essence].scie!.partSciee);
-  const dansNAns = (n: number, { annee, ...date }: typeof ouverture) => jourDeJeuDe({ ...date, annee: annee + n }, fichier);
   return {
     // D-0216 P2 : une ligne résineuse, et un parc de deux mois.
     scierie: { ...choisie, resineuse: true, capaciteParc: Math.max(choisie.capaciteParc, depuisM3(stockM3)) },
@@ -38,12 +38,24 @@ export function creerDepartDesScolytes(fichier: FichierScolytes, monde: Monde, u
       fichier,
       foretsDuJoueur: [],
       scierie: { ...reste, rang: choisie.rang, stockM3, prixGrumesM3, moisDeCommandesFermes: fichier.scierie.moisDeCommandesFermes },
-      vagues: fichier.partTueeParAn.map((part, n) => ({ le: dansNAns(n, declenchement), part })),
+      vagues: vaguesDeFoyers(fichier),
       ouvertureLe: jourDeJeuDe(ouverture, fichier),
       finLe: jourDeJeuDe(fichier.fin, fichier),
-      aidesLe: dansNAns(aideTransportHorsBassin.aPartirDeLAnnee - 1, ouverture),
+      aidesLe: jourDeJeuDe(aideTransportHorsBassin.aPartirDu, fichier),
     },
   };
+}
+
+// D-0381 P2 : la part de l'année se répartit également entre les mois de la saison. Chaque mois prend la
+// sienne sur ce qui reste vivant, donc une part un peu plus grande que le mois d'avant.
+function vaguesDeFoyers(fichier: FichierScolytes): VagueDeFoyers[] {
+  const { declenchement, saisonDesFoyers, partTueeParAn } = fichier;
+  return partTueeParAn.flatMap((partDeLAnnee, n) => {
+    const annee = declenchement.annee + n;
+    const mois = Array.from({ length: MOIS_PAR_AN }, (_, rang) => rang + 1).filter((m) => foyersActifs({ annee, mois: m }, declenchement, saisonDesFoyers));
+    const duMois = partDeLAnnee / mois.length;
+    return mois.map((m, rang) => ({ le: jourDeJeuDe({ annee, mois: m, jour: 1 }, fichier), annee: n + 1, part: duMois / (1 - rang * duMois) }));
+  });
 }
 
 // D-0375 P3 : la ligne moyenne du jeu. Entre plusieurs, la scierie la plus près de l'épicéa. Un petit

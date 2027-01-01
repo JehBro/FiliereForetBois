@@ -48,7 +48,7 @@ export interface SuiviDesScolytes {
   // La veille au soir : le joueur arrive le matin de l'ouverture.
   ouverture: Situation | null;
   scierie: MarcheDeLaScierie;
-  // Un relevé par été.
+  // Un relevé par vague de foyers.
   mortsM3: number[];
   // Juste avant les premiers foyers.
   prixAvantM3: Centimes | null;
@@ -158,12 +158,12 @@ export function vueDesScolytes({ fichier, vagues, aidesLe, finLe }: DepartDesSco
     scierie: { tauxDeMarche: possibleM3 === 0 ? 0 : scieM3 / possibleM3, joursSansBois, margeCentimes },
     epidemie: mortsM3.length === 0 ? null : {
       depuisLe: vagues[0].le, aidesLe, mortsM3: mortsM3.reduce((s, m3) => s + m3, 0),
-      // Des arbres vivants de chaque année, il reste 1 moins la part tuée.
+      // Des arbres vivants avant chaque vague, il reste 1 moins la part tuée.
       partDeLEpicea: 1 - vagues.slice(0, mortsM3.length).reduce((reste, { part }) => reste * (1 - part), 1),
     },
     bilan: bilan === null || prixAvantM3 === null || creux === null ? null : {
       ...bilan,
-      mortsParAnM3: mortsM3,
+      mortsParAnM3: [...new Set(vagues.map(({ annee }) => annee))].map((n) => mortsM3.reduce((s, m3, rang) => (vagues[rang].annee === n ? s + m3 : s), 0)),
       decoteDuBoisMort: ventes.prixSainCentimes === 0 ? null : 1 - ventes.prixCentimes / ventes.prixSainCentimes,
       partSortieDuBassin: ventes.m3 === 0 ? null : ventes.horsDuBassinM3 / ventes.m3,
       baisseDuPrixDeLEpicea: Math.max(0, 1 - creux.prixM3 / prixAvantM3),

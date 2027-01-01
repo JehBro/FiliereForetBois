@@ -67,7 +67,7 @@ const REMPLACENT_LES_VALEURS_PRIVEES = {
   prix_reference_chutes_scierie: 25,
   // Une seule échelle pour toutes les essences : aucun rapport avec les vrais prix.
   prix_reference_sciages: {
-    sapin_epicea_choix_2: 300, sapin_epicea_choix_4: 225, pin_maritime_choix_1: 350, pin_maritime_choix_2: 275, douglas_choix_1: 350, douglas_choix_2: 300,
+    sapin_epicea_choix_2: 300, sapin_epicea_choix_4: 225, pin_maritime_choix_1: 350, pin_maritime_choix_2: 275, pin_sylvestre_choix_1: 290, pin_sylvestre_choix_2: 230, pin_laricio_choix_1: 300, pin_laricio_choix_2: 235, douglas_choix_1: 350, douglas_choix_2: 300,
     chene_plots_qba: 1200, chene_plateaux_qs2: 1000, chene_pieces_qp1: 600, hetre_plots: 450, hetre_plots_fb2: 350,
     peuplier_choix_1: 275, peuplier_choix_2: 275, peuplier_choix_3: 225, frene_q1: 1000, frene_q2: 800, frene_q3: 500,
   },

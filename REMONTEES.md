@@ -6,46 +6,35 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer
-Où : U-0162, D-0379 (sa condition de réouverture), D-0175, D-0216, D-0375
-Constat : le scénario est construit sur le vrai territoire autour de Saulcy-sur-Meurthe (99 387 ha de forêt, dont 59 % publique). Deux décisions se contredisent sur ses forêts. D-0379 a choisi ce lieu parce que l'épicéa y fait 34 % du volume. D-0175 tire les peuplements des placettes de **cinq départements entiers** : l'épicéa n'y fait que 13 % du volume, et le sapin 21 %.
-J'ai joué les trois ans en pilotage automatique, une partie par cas, avec et sans épidémie. L'essai « locale » ne prend que les placettes à moins de 24 km du centre du territoire ; il n'est pas dans le jeu.
+### Remontée R-97 : « Scolytes dans l'Est », le bois scolyté ne passe presque pas par les scieries ; l'aide au joueur n'a pas d'usage
+Où : U-0162, D-0381 P2 et P3, D-0378, D-0216 P5
+Constat : D-0381 est construite. La forêt vient des 687 placettes à moins de 24 km, et l'épicéa fait 30 % du volume. Les foyers s'ouvrent chaque mois de la saison. La crise pèse maintenant sur la scierie du joueur, laissée en pilotage automatique :
 
-| | Cinq départements, sans | Cinq départements, avec | Locale, sans | Locale, avec |
-| --- | --- | --- | --- | --- |
-| Épicéa dans le volume | 13 % | 13 % | 25 % | 25 % |
-| Marche de la scierie du joueur | 84 % | 78 % | 93 % | 78 % |
-| Jours sans bois en trois ans | 94 | 119 | 14 | 140 |
-| Marge sur trois ans | perte | perte | bénéfice | perte |
+| | Sans épidémie, partie 1 | Avec, partie 1 | Avec, partie 2 |
+| --- | --- | --- | --- |
+| Marche de la scierie sur trois ans | 86 % | 51 % | 68 % |
+| Jours sans bois | 88 | 243 | 169 |
+| Plus forte baisse du prix de l'épicéa sain | 18 % | 18 % | 22 % |
 
-Avec les cinq départements, la scierie manque de résineux même sans épidémie, et la crise y change peu. Avec la forêt locale, c'est la crise qui fait basculer la scierie.
-Le reste suit le réel dans les deux cas : le prix de l'épicéa sain baisse d'environ 20 à 23 % (réel : 22 %), l'épicéa mort se vend 17 à 18 % moins cher, et il part presque en entier hors du bassin.
-**Lectures à confirmer** :
-   1. les scolytes tuent l'épicéa en une fois, le 1er juillet de chaque année (2, 7, puis 9 % du bassin). Après le scénario, l'épidémie suit les règles ordinaires ;
-   2. l'aide de 15 €/m³ s'ouvre le 1er avril 2019 et dure jusqu'à la fin. Seuls les négociants la touchent : le prix de la grande scierie du dehors ne retire déjà plus le transport (D-0378) ;
-   3. la ligne moyenne du joueur ne scie que des résineux, comme le demande D-0216 P2, alors que les autres lignes moyennes scient aussi des feuillus. C'est la scierie moyenne la plus proche de l'épicéa ;
-   4. ses contrats sont signés avec les forêts publiques, l'épicéa d'abord, pour un an. Ils ne se renouvellent pas seuls ;
-   5. les trois mois de commandes fermes se livrent sur trois mois, au prix du jour de l'ouverture ;
-   6. les deux mois d'achats en caisse se comptent au prix sur pied plus les travaux ;
-   7. aucune grande tempête ne passe pendant les trois ans ;
-   8. la carte est celle d'aujourd'hui, pas de 2018. La fiche d'ouverture le dit.
-Ce qui est bloqué : rien. Le scénario se joue avec les cinq départements, comme le demande D-0175.
-Options vues :
-A. Prendre les placettes proches du territoire. La crise pèse sur le joueur, et la forêt ressemble à celle du lieu. Il y a moins de placettes, donc une composition moins sûre.
-B. Garder les cinq départements. La scierie souffre surtout d'un bassin pauvre en résineux.
-Recommandation du développeur : A, non décidée.
-
-### Remontée R-95 : aucune source ne donne un prix de sciage pour le pin sylvestre et le pin laricio
-Où : D-0377, R-93, R-70, `prix_reference_sciages`
-Constat : D-0377 demande de passer aux prix des sciages des pins. J'ai relu les sources du registre : aucune ne donne un prix en euros pour des sciages de pin sylvestre ou de pin laricio. Aujourd'hui, les deux prennent le prix des sciages de pin maritime. La seule donnée propre au pin sylvestre est un indice de l'INSEE (S-0405), sans niveau en euros.
-Or, sur pied, ils se vendent moins cher que le pin maritime : 44 et 45 €/m³, contre 53 (S-0151). Le même prix de sciage pour un bois moins cher sur pied explique au moins une partie de leur écart (R-93).
-Ce qui est bloqué : la correction des deux pins. Le pin maritime a son propre prix : rien à y changer sans autre source.
-Options vues :
-A. Comme pour le frêne (D-0355 P2) : prix des sciages de pin maritime, multiplié par le rapport des prix sur pied, soit 0,83 pour le pin sylvestre et 0,85 pour le laricio. Les scieries paient alors ces pins moins cher, sans rien chercher de plus.
-B. Chercher un vrai prix, puis corriger. Les deux pins restent trop chers d'ici là.
-Recommandation du développeur : A pour janvier, puis B quand une source existe, non décidée.
+**1. Le point de calage de D-0381 P2 n'est pas atteint.** La scierie devrait recevoir des scolytés en continu. En trois ans, environ 99 % du bois scolyté vendu part au dehors, et la scierie du joueur n'en achète presque pas, alors qu'elle manque de bois. Les ventes, elles, s'étalent bien d'avril à octobre, avec un creux l'hiver.
+La cause : le dehors paie le prix de la série sans retirer le transport (D-0378). Pour une scierie moyenne, ce qu'elle peut payer reste le plus souvent juste sous le prix demandé, et une petite scierie est loin en dessous. C'est le même défaut que dans une partie ordinaire, où l'épicéa se vend 9 à 29 % sous sa référence : aux coûts du jeu, le sciage des résineux blancs ne paie pas le bois à son prix. Retirer le transport au dehors ne suffit pas : à l'essai, avant D-0381, le prix de l'épicéa tombait de moitié et plus de 90 % du bois partait encore.
+**2. Le joueur n'a aucun moyen de sortir du bois du bassin.** L'aide de 15 €/m³ lui est ouverte par D-0381 P3, mais il ne vend son bois coupé qu'aux scieries, aux acheteurs d'industrie et aux négociants du bassin. Les négociants la touchent déjà.
+Ce qui est bloqué : rien. Le scénario se joue.
+Options vues, point 1 :
+A. Chercher le rendement et le coût de sciage des résineux, en même temps que ceux du chêne et du frêne (D-0377). Cela corrige aussi les parties ordinaires.
+B. Dans ce scénario seulement, le dehors ne prend que le bois scolyté refusé par les scieries du bassin à un prix plus bas, fixé par une règle à écrire.
+Options vues, point 2 :
+A. Donner au joueur un troisième acheteur pour son bois coupé, « hors du bassin » : le prix au port, moins le transport, plus l'aide. C'est le calcul du négociant, sans sa marge ni ses conteneurs.
+B. Laisser l'aide aux négociants seuls, et l'écrire.
+Recommandation du développeur : A pour les deux points, non décidée.
 
 ## Closes
+
+### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer
+Close par D-0381 (2027-01-01), construite : forêts tirées des placettes à moins de 24 km, relevées de 2005 à 2017 ; foyers de juillet à septembre en 2018, puis d'avril à septembre. Les lectures 3 à 8 sont confirmées. Nouvelles mesures et aide au joueur dans R-97.
+
+### Remontée R-95 : aucune source ne donne un prix de sciage pour le pin sylvestre et le pin laricio
+Close par D-0380 (2027-01-01), construite : leurs sciages prennent le prix du pin maritime, multiplié par le rapport des prix sur pied. Écart au prix de référence en deuxième année, moyenne de quatre parties par région, avant puis après : pin sylvestre de +66 à +12 % en Nouvelle-Aquitaine et de +58 à +22 % en Auvergne-Rhône-Alpes ; laricio de +44 à +18 % et de +65 à +17 %. Une partie diffère encore beaucoup d'une autre (de -14 à +46 %).
 
 ### Remontée R-94 : « Scolytes dans l'Est », la commune proposée
 Close par D-0379 (2026-12-31) : le territoire est bâti autour de Saulcy-sur-Meurthe. Le scénario est construit, avec une contradiction sur la part d'épicéa et des lectures dans R-96.

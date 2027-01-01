@@ -2,7 +2,7 @@
 // (D-0042, D-0188 : l'état se tire dans les distributions IGN du type, il n'est jamais
 // copié d'une placette).
 //
-// Usage : node extraire-etats-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes]
+// Usage : node extraire-etats-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes | vosges]
 // Source : IGN, inventaire forestier national, export des données brutes (Licence Ouverte).
 //
 // Une loi est mesurée sur les placettes de la région (D-0279 point 3). Quand elles sont
@@ -65,15 +65,15 @@ function volumeDeLaCourbe(type, ageAns) {
   return A * (1 - Math.exp(-k * ageAns)) ** c;
 }
 
-const { dossier, sortie, perimetre, regionDuDepartement } = lireLesArguments('extraire-etats-ign.mjs');
+const { dossier, sortie, perimetre, regionDe } = lireLesArguments('extraire-etats-ign.mjs');
 
 // 1. Une ligne par placette.
 const placettes = new Map();
-await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'PENTEXP', 'SVER', 'SFO', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, pentexp, structureActuelle, structureAncienne, portance, asperite, itineraire) => {
+await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'XL', 'YL', 'PENTEXP', 'SVER', 'SFO', 'PORTANCE', 'ASPERITE', 'ITI'], (campagne, idp, visite, dep, x, y, pentexp, structureActuelle, structureAncienne, portance, asperite, itineraire) => {
   if (visite !== '1') return;
   const sver = perimetre.structure(structureActuelle, structureAncienne);
   if (!perimetre.garde(Number(campagne)) || sver === null) return;
-  const region = regionDuDepartement.get(dep) ?? null; // hors des six régions : sert aux lois « france »
+  const region = regionDe(dep, x, y) ?? null; // hors des six régions : sert aux lois « france »
   placettes.set(`${campagne}|${idp}`, {
     region, sver, portance, asperite, itineraire, relief: relief(pentexp), penteMinPct: PENTE_MIN_PCT[pentexp] ?? null, groupes: new Map(), essences: new Map(), classes: CLASSES_CM.map(() => 0),
     ages: [], dates: [], surfaceTerriere: 0, tiges: 0, gainM3: 0, volumeDuGain: 0, sol: null, exposition: null,
