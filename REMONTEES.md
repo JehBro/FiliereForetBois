@@ -83,18 +83,19 @@ A. Payer le surcoût fait passer le chantier en tête de la file : il prend la p
 B. Payer le surcoût fait venir une équipe d'une autre région, comme un renfort. Le chantier commence après `delai_renfort_etf_jours`, sans retarder personne.
 Recommandation du développeur : A, avec le surcoût de 30 % déjà décidé pour un camion urgent ; non décidée.
 
-### Remontée R-100 : redessiner ses unités de gestion, où passe la coupure et à quoi sert une série
+### Remontée R-100 : redessiner ses unités de gestion, ce que font une fusion inégale et une série
 Où : U-0167, D-0198 K2 à K4
-Constat : les règles de base existent (fusion d'unités voisines identiques, découpe, série), mais ne sont pas branchées dans la partie. Il manque :
-a. où passe la limite quand le joueur découpe. Dans les bassins du jeu, une unité ne couvre qu'une parcelle du cadastre : aucune limite existante ne la partage ;
-b. la fusion de voisines de même type, mais d'âge ou de volume différents, le cas le plus courant ;
-c. ce que change une série d'unités éloignées : rien ne dit quelles décisions se prennent pour toutes à la fois.
-Ce qui est bloqué : U-0167.
-Options vues :
-A. Le joueur choisit une surface à détacher, et le jeu trace une ligne droite. La fusion fait la moyenne à l'hectare, pondérée par la surface. Une série permet de donner un même ordre (coupe, assurance, débroussaillement) à toutes ses forêts d'un coup.
-B. Le joueur trace lui-même la limite sur la carte. C'est plus fidèle, et nettement plus long à construire.
-C. Construire les séries seulement, avec les ordres groupés, et garder découpe et fusion pour après la version publique.
-Recommandation du développeur : C, parce que les ordres groupés servent tout de suite au joueur qui a beaucoup de forêts ; non décidée.
+Constat : les règles de base existent (fusion de voisines identiques, découpe, série), mais ne sont pas branchées dans la partie. La découpe peut suivre les limites du cadastre : dans un bassin d'essai, deux unités sur trois couvrent plusieurs parcelles. C'est un travail technique de mon côté, car la partie ne garde aujourd'hui que la surface totale de chaque unité. Il manque deux règles :
+a. la fusion de voisines de même type, mais d'âge ou de volume différents, le cas le plus courant. Le code la refuse ;
+b. ce que change une série d'unités éloignées : rien ne dit quelles décisions se prennent pour toutes à la fois.
+Ce qui est bloqué : la fusion et les séries de U-0167.
+Options vues, point a :
+A. La forêt fusionnée prend la moyenne à l'hectare, pondérée par la surface. Le joueur perd l'étalement des âges, donc des coupes.
+B. Garder le refus : seules des voisines de même type et du même âge, à une tolérance près, se fondent. La tolérance est à fixer.
+Options vues, point b :
+A. Une série permet de donner un même ordre (coupe, assurance, débroussaillement) à toutes ses forêts d'un coup.
+B. Une série n'est qu'un nom et une couleur sur la carte.
+Recommandation du développeur : B pour le point a, A pour le point b ; non décidée.
 
 ## Closes
 
