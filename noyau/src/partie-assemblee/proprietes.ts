@@ -9,6 +9,7 @@ import type { EtatDeLaGestion } from './gestion-pour-autrui';
 import type { Centimes } from '../argent/argent';
 import type { Chablis } from '../foret/chablis';
 import type { VolumeParHa } from '../foret/grandeurs';
+import type { Serie } from './series-de-forets';
 import { proprietaireDuJoueur, type Proprietaire } from './unites-du-monde';
 import type { Monde } from './monde';
 
@@ -71,7 +72,7 @@ export type NomDeNouvelle =
   | 'foret_saisie_vendue' | 'scierie_achetee' | 'ligne_remplacee' | 'ligne_commandee' | 'scierie_a_l_arret' | 'ligne_en_service' | 'scierie_saisie' | 'scierie_saisie_vendue' | 'scierie_aux_encheres' | 'enchere_deposee' | 'scierie_fermee' | 'encheres_sans_offre' | 'bois_achete' | 'relance_recue'
   | 'equipe_achetee' | 'salarie_embauche' | 'equipe_complete' | 'equipe_revendue' | 'equipe_saisie' | 'camion_revendu' | 'camion_saisi'
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
-  | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
+  | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_vendu_hors_du_bassin' | 'bois_propose_a_l_industrie'
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
   | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'debroussaillement_fait' | 'debroussaillement_termine' | 'debroussaillement_impaye' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'foret_certifiee_pefc' | 'foret_certifiee_fsc' | 'coupe_hors_certification' | 'certification_suspendue' | 'certification_terminee' | 'certification_impayee'
@@ -174,6 +175,8 @@ export interface EtatDesForets {
   gestion: EtatDeLaGestion;
   // Rang de la scierie du joueur que sert chaque forêt rattachée (U-0155, D-0165 R1).
   rattachements: Record<string, number>;
+  // Ses forêts gérées ensemble, chacune dans une série au plus (U-0167).
+  series: Serie[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }

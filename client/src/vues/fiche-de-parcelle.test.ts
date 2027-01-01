@@ -21,7 +21,7 @@ const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
   proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, aide: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
-  demandeEnAttente: null, gestion: null, gestionnaire: null, mesScieries: [], rattacheeA: null, saisie: false, certification: null, venteDeMaForet: null, assurance: null, debroussaillement: null, garantiesProposees: [], traitement: null,
+  demandeEnAttente: null, gestion: null, gestionnaire: null, mesScieries: [], rattacheeA: null, saisie: false, serie: null, certification: null, venteDeMaForet: null, assurance: null, debroussaillement: null, garantiesProposees: [], traitement: null,
 };
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -145,7 +145,7 @@ describe('la fiche d\'une parcelle', () => {
       chantier_en_cours: true, deja_en_vente: true, traitement_impossible: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
       foret_en_vente: true, foret_pas_en_vente: true, vente_de_foret_promise: true, deja_certifiee: true, pas_certifiee: true, deja_assuree: true, pas_assuree: true, deja_debroussaillee: true, pas_debroussaillee: true, garantie_inconnue: true,
-      pas_a_gerer: true, pas_en_gestion: true, preavis_deja_donne: true, volume_de_gestion_depasse: true, deja_confiee: true, pas_confiee: true, foret_confiee: true, gestionnaire_introuvable: true, scierie_a_choisir: true, scierie_saisie: true, bois_inadapte: true,
+      pas_a_gerer: true, pas_en_gestion: true, preavis_deja_donne: true, volume_de_gestion_depasse: true, deja_confiee: true, pas_confiee: true, foret_confiee: true, gestionnaire_introuvable: true, deja_en_serie: true, pas_en_serie: true, serie_sans_foret_a_servir: true, scierie_a_choisir: true, scierie_saisie: true, bois_inadapte: true,
     };
     for (const code of [...Object.keys(codes), 'demande_en_attente']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);
   });

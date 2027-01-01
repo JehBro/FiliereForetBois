@@ -136,7 +136,7 @@ describe('premier lancement (V16), de bout en bout', () => {
   it('« Après Klaus » s\'ouvre le 1er octobre 2008, avec les forêts du joueur et sans annoncer la tempête (D-0214)', async () => {
     const session = await connecter('maud@exemple.fr', 'Maud');
     const { proposition } = (await appeler('GET', '/api/depart', session)).corps;
-    expect(proposition.scenarios).toEqual(['klaus', 'scolytes']);
+    expect(proposition.scenarios).toEqual(['klaus', 'scolytes', 'corbieres']);
     expect((await appeler('POST', '/api/depart', session, { entree: 'scenario', scenario: 'klaus' })).statut).toBe(201);
     let { corps } = await appeler('GET', '/api/partie', session);
     expect(corps.scenario).toBeNull();

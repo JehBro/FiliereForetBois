@@ -14,3 +14,11 @@
 .marche-etroit {
   max-width: 24rem;
 }
+
+/* Les boutons d'une ligne de tableau ne se touchent pas. */
+.boutons-de-vente {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 1rem;
+}

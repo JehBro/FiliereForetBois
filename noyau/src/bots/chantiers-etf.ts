@@ -64,6 +64,11 @@ export function prixAvecRenfort(prixDuChantier: Centimes, surcout: number): Cent
   return prixDuChantier + appliquerTaux(prixDuChantier, tauxEnDixMilliemes(surcout));
 }
 
+// D-0385 : l'équipe vient d'une autre région exprès pour ce chantier, donc les autres gardent leur tour.
+export function avancerUnChantier(prix: Centimes, surcout: number, jourDeLaDemande: number, delaiJours: number): { prix: Centimes; debut: number; autresChantiersRetardes: boolean } {
+  return { prix: prixAvecRenfort(prix, surcout), debut: jourDeLaDemande + delaiJours, autresChantiersRetardes: false };
+}
+
 // D-0300 P2 et P3 : une équipe au câble au plus par bassin, dans quelques régions seulement.
 export function creerCable(p: Parametres) {
   const regions = lireValeur(p, 'regions_avec_cable') as string[];

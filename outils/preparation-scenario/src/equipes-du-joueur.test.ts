@@ -210,6 +210,22 @@ describe('les chantiers du joueur', () => {
     expect(partie.refusDeChantier(commence, commande)).toBe('chantier_commence');
   }, 100_000);
 
+  it('un chantier avancé commence après le délai des renforts, plus cher, sans retarder les autres (D-0385)', () => {
+    const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
+    const etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.avance !== null && c.debutPrevuLe !== null));
+    const { id, avance } = chantiers(etat).find((c) => c.avance !== null && c.debutPrevuLe !== null)!;
+    const surcout = P.valeurs.surcout_renfort_etf as number;
+    expect(avance!.prixCentimes / avance!.auLieuDeCentimes).toBeCloseTo(1 + surcout, 3);
+    const commande = { type: 'avancer_un_chantier' as const, chantier: id };
+    const avancee = demander(etat, 'exploitation', commande);
+    expect(suivre(avancee, id)).toMatchObject({ dejaAvance: true, avance: null, peutEtreDecale: false, debutPrevuLe: etat.jourCourant + (P.valeurs.delai_renfort_etf_jours as number) });
+    expect(partie.refusDeChantier(avancee, commande)).toBe('chantier_deja_avance');
+    for (const autre of chantiers(attendre(etat, 1))) {
+      if (autre.id !== id && autre.debutPrevuLe !== null) expect(suivre(avancee, autre.id).debutPrevuLe).toBeLessThanOrEqual(autre.debutPrevuLe);
+    }
+    rienNeSePerd(attendre(avancee, 60));
+  }, 100_000);
+
   it('une prévision tient : le chantier démarre le jour annoncé la veille', () => {
     const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
     let etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1));

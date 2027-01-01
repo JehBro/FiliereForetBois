@@ -4,7 +4,7 @@ import type { CommandeDEquipe, MontageDEquipe } from '../../../noyau/src/partie-
 import type { CommandeDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import {
   AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, POURQUOI_TOUT_EST_ARRETE, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
-  ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, type Chantier, type Equipe, type Equipes,
+  offreDAvance, ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, type Chantier, type Equipe, type Equipes,
 } from '../vues/equipes';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -160,9 +160,10 @@ function mesChantiers({ chantiers, arret, demandeEnAttente }: Equipes, commander
     });
     return b;
   };
-  const choix = ({ id, aMesEquipes, peutChangerDeMains, peutEtreDecale }: Chantier) => element('div', {}, ...(demandeEnAttente ? [] : [
+  const choix = ({ id, aMesEquipes, peutChangerDeMains, peutEtreDecale, avance }: Chantier) => element('div', { class: 'boutons-de-vente' }, ...(demandeEnAttente ? [] : [
     ...(peutChangerDeMains ? [demander(aMesEquipes ? 'Confier à une entreprise' : 'Prendre avec mes équipes', { type: 'confier_un_chantier', chantier: id, aMesEquipes: !aMesEquipes })] : []),
     ...(peutEtreDecale ? [demander('Décaler d’un mois', { type: 'decaler_un_chantier', chantier: id })] : []),
+    ...(avance === null ? [] : [demander(offreDAvance(avance), { type: 'avancer_un_chantier', chantier: id })]),
   ]));
   return [
     ...(arret === null ? [] : [element('p', { class: 'message' }, POURQUOI_TOUT_EST_ARRETE[arret])]),

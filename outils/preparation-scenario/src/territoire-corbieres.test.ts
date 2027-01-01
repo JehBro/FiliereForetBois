@@ -29,9 +29,7 @@ describe('le territoire réel des Corbières', () => {
   });
 
   it('a sur le passage du feu de quoi donner au joueur environ 100 ha de pins et de chênes (D-0217 C2)', () => {
-    const complets = parametresComplets(PARAMETRES_DU_JEU);
-    // Le fichier ne donne pas encore ces deux surfaces (R-98).
-    const p = { ...complets, valeurs: { ...complets.valeurs, surface_joueur_sc3: 100, surface_parcourue_feu_sc3: 16_000 } };
+    const p = parametresComplets(PARAMETRES_DU_JEU);
     const monde = mondeDuScenario(fichierDuScenario('corbieres', p)!, pourLaPartie, p);
     const { foretsDuJoueur, traversees } = monde.scenario as DepartDesCorbieres;
     const surfaceHa = (rangs: number[]) => rangs.reduce((s, rang) => s + monde.unites[rang].surfaceM2, 0) / 10_000;

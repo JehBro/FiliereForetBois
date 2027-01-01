@@ -16,8 +16,8 @@ export const CE_QU_EST_UN_CONTRAT = 'Un contrat fixe d’avance un volume de boi
 export const commentMarcheUnContrat = ({ reglesDesContrats: { revisionEnMois, penaliteEnPart } }: Marche): string =>
   `Le prix est celui du marché le jour de la signature, puis il est revu tous les ${revisionEnMois} mois. Si le vendeur ne livre pas tout dans l’année, il paie ${penaliteEnPart * CENT} % de la valeur manquante, et le contrat baisse à ce qu’il a livré. Celui qui rompt paie ${penaliteEnPart * CENT} % de ce qui restait à livrer.`;
 
-export function aucunContratPossible({ monBois }: Marche): string {
-  return monBois === null
+export function aucunContratPossible({ aUneScierie }: Marche): string {
+  return aUneScierie
     ? 'Aucune forêt publique n’a de bois à vous promettre en ce moment.'
     : 'Aucune scierie du bassin ne cherche de contrat en ce moment : celles qui ont déjà un tiers de leur bois sous contrat n’en signent plus.';
 }

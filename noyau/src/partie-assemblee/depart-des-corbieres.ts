@@ -16,8 +16,8 @@ import { proprietaireDuJoueur } from './unites-du-monde';
 import { creerValeurDesForets } from './valeur-des-forets';
 
 // D-0217 C2 : des pins, avec du taillis de chêne.
-const PARCELLES_DE_PIN = 7; // constante : lecture de D-0217 C2 à confirmer (R-98)
-const PARCELLES_DE_CHENE = 3; // constante : lecture de D-0217 C2 à confirmer (R-98)
+const PARCELLES_DE_PIN = 7; // constante : D-0383 P5
+const PARCELLES_DE_CHENE = 3; // constante : D-0383 P5
 const MOITIE = 0.5; // constante : essence principale d'une forêt, et milieu d'un rang
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
 const M2_PAR_HA = 10_000; // constante : unité de surface
@@ -30,6 +30,8 @@ const SAUT = 7; // constante : premier avec 10, pour ne pas détruire les sept p
 export function creerDepartDesCorbieres(fichier: FichierCorbieres, monde: Monde, unites: UniteForestiere[], p: Parametres): { depart: DepartDesCorbieres; tresorerie: Centimes } {
   const traversees = lesForetsTraversees(monde, lireNombre(p, 'surface_parcourue_feu_sc3'));
   const siennes = choisirLesForets(fichier, traversees, monde, unites);
+  // D-0383 P4 : la cotisation suit l'équipement, dès les frais du premier mois.
+  if (fichier.joueur.massifEquipe) for (const unite of siennes) monde.massifsEquipesDfci.add(monde.unites[unite].massif);
   const { valeurDeLaForet } = creerValeurDesForets(() => monde, p);
   const indices = indicesDeDepart(p);
   const aLui = new Set(siennes);

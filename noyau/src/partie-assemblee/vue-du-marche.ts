@@ -62,8 +62,9 @@ export interface VueDuMarche<Date = number> {
   seances: { jour: Date; grande: boolean; lots: number }[];
   joursDePublication: number;
   coupes: CoupeEnVente<Date>[];
-  // Son bois coupé, par essence et qualité, s'il n'a pas de scierie (D-0326 P4) ; null sinon.
-  monBois: BoisAuBordDeLaRoute[] | null;
+  // Son bois coupé, par essence et qualité (D-0326 P4). Avec une scierie, il ne se vend que hors du bassin.
+  monBois: BoisAuBordDeLaRoute[];
+  aUneScierie: boolean;
   contrats: ContratDuJoueur<Date>[];
   // Ce qu'il peut signer aujourd'hui.
   contratsPossibles: ContratPossible[];
@@ -223,7 +224,8 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
       seances: seances.map((j) => ({ jour: j, grande: estGrande(j), lots: coupes.filter((c) => c.seanceLe === j).length })),
       joursDePublication: ventes.joursDePublication,
       coupes,
-      monBois: siennes.length === 0 ? auBordDeLaRoute.aVendre('bord_de_route', lire) : null,
+      monBois: auBordDeLaRoute.aVendre('bord_de_route', jour, lire),
+      aUneScierie: siennes.length > 0,
       contrats: sesContrats(lire),
       contratsPossibles: contratsPossibles({ lire, jourDeJeu: jour, graine: etat.graine }),
       reglesDesContrats: { dureesAnnees: dureesPossibles, penaliteEnPart: lireNombre(p, 'penalite_rupture_contrat'), revisionEnMois: lireNombre(p, 'periode_revision_contrat_mois') },

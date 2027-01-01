@@ -11,7 +11,7 @@ import { lireMontant, nomDeLEssence } from '../vues/fiche-de-parcelle';
 import { repereDeLaCourbe } from '../vues/finances';
 import type { MarcheDesForets } from '../vues/forets-a-vendre';
 import {
-  A_QUOI_SERT_LE_CERTIFICAT, AUCUN_BOIS_COUPE, boisDeLaCoupe, COMMENT_SE_VEND_MON_BOIS, ligneDeMonBois, nomDeMonBois, type MonBois, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
+  A_QUOI_SERT_LE_CERTIFICAT, AUCUN_BOIS_COUPE, boisDeLaCoupe, COMMENT_SE_VEND_MON_BOIS, ligneDeMonBois, nomDeMonBois, seVendHorsDuBassin, type MonBois, CE_QU_EST_L_INDICE, CE_QU_EST_L_INDUSTRIE, CE_QU_EST_LE_COURS, CE_QUI_SE_PAIE_PLUS_TARD, commentElleSeVend, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat,
   lignesDesSeances, lignesDuCertificat, nomDeLaCoupe, phraseDesSeances, phraseDuResultat, prixDeLIndustrie, reponseDuVendeur, type Coupe, type CoursDUnProduit, type FiltreDeCoupes, type Marche, type TriDeCoupes,
 } from '../vues/marche';
 import { montantExact } from '../vues/montants';
@@ -43,7 +43,7 @@ export function ouvrirLeMarche(acces: AccesAuMarche, lireLesForets: () => Promis
     return onglets('Marché', 'marche', [
       { nom: 'Prix', contenu: () => prix(marche) },
       { nom: 'Coupes à vendre', contenu: () => [coupes(marche, acces.offrir, voir)] },
-      ...(marche.monBois === null ? [] : [{ nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois!, acces.offrir) }]),
+      { nom: 'Mon bois coupé', contenu: () => monBois(marche.monBois, acces.offrir) },
       { nom: 'Contrats', contenu: () => mesContrats(marche, acces.offrir) },
       { nom: 'Certification', contenu: () => [certification(marche, acces.offrir)] },
       { nom: 'Séances', contenu: () => seances(marche, voir) },
@@ -188,9 +188,10 @@ function monBois(lots: MonBois[], vendre: AccesAuMarche['offrir']): HTMLElement[
 }
 
 export function tableDeMonBois(lots: MonBois[], lieu: LieuDeVente, vendre: (commande: CommandeDeVente) => Promise<string | null>): HTMLElement {
-  return table(['Bois', 'Volume', 'Aux scieries, au prix du jour', 'À l’industrie', ''], lots.map((lot) => [nomDeMonBois(lot), ...ligneDeMonBois(lot), boutonsDeVente(lot)]), 1);
+  return table(['Bois', 'Volume', 'Aux scieries, au prix du jour', 'À l’industrie', 'Hors du bassin', ''], lots.map((lot) => [nomDeMonBois(lot), ...ligneDeMonBois(lot), boutonsDeVente(lot)]), 1);
 
-  function boutonsDeVente({ essence, qualite }: MonBois): HTMLElement {
+  function boutonsDeVente(lot: MonBois): HTMLElement {
+    const { essence, qualite, prixAuxScieriesCentimes } = lot;
     const cadre = element('div', { class: 'boutons-de-vente' });
     const message = element('p', { class: 'message', role: 'alert' });
     const demander = async (acheteurs: CommandeDeVente['acheteurs']) => {
@@ -198,7 +199,11 @@ export function tableDeMonBois(lots: MonBois[], lieu: LieuDeVente, vendre: (comm
       if (refus === null) cadre.replaceChildren(aide(EN_ATTENTE));
       else message.textContent = refus;
     };
-    cadre.append(bouton('Vendre aux scieries', 'bouton', () => void demander('scieries')), bouton('Vendre à l’industrie', 'bouton-retour', () => void demander('industrie')), message);
+    cadre.append(
+      ...(prixAuxScieriesCentimes === null ? [] : [bouton('Vendre aux scieries', 'bouton', () => void demander('scieries')), bouton('Vendre à l’industrie', 'bouton-retour', () => void demander('industrie'))]),
+      ...(seVendHorsDuBassin(lot) ? [bouton('Vendre hors du bassin', 'bouton-retour', () => void demander('hors_du_bassin'))] : []),
+      message,
+    );
     return cadre;
   }
 }

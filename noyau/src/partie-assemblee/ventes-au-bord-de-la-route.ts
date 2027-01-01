@@ -2,7 +2,7 @@
 // scierie, il vend aussi celui de son dépôt (D-0330 P3).
 //
 // De gré à gré au prix du jour, par essence et qualité, aux scieries du bassin ou aux acheteurs
-// d'industrie. D-0127 : le prix au bord de la route est le prix sur pied plus la coupe et le
+// d'industrie, ou bien hors du bassin (D-0382 P3). D-0127 : le prix au bord de la route est le prix sur pied plus la coupe et le
 // débardage.
 
 import type { Centimes } from '../argent/argent';
@@ -13,8 +13,10 @@ import type { Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
 import type { LireModule } from './commandes-de-foret';
 import type { ChoisirUnePreneuse } from './bois-faconne';
+import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import { scieriesDuJoueur } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
+import { enPeriodeHumide } from './arrets-de-chantier';
 import { creerBoisCertifie } from './bois-certifie';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, parcelleDuDepot } from './depot-du-joueur';
@@ -25,7 +27,7 @@ import type { QualiteSciable } from './valeurs';
 
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
-const ACHETEURS = ['scieries', 'industrie'] as const;
+const ACHETEURS = ['scieries', 'industrie', 'hors_du_bassin'] as const;
 
 export interface CommandeDeVente {
   type: 'vendre_au_bord_de_la_route';
@@ -35,7 +37,7 @@ export interface CommandeDeVente {
   lieu: LieuDeVente;
 }
 export type LieuDeVente = 'bord_de_route' | 'depot';
-export type RefusDeVente = 'rien_a_vendre' | 'bois_reserve_a_la_scierie';
+export type RefusDeVente = 'rien_a_vendre' | 'bois_reserve_a_la_scierie' | 'bois_bloque_sur_piste' | 'transport_trop_cher';
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeVente(recu: unknown): CommandeDeVente | null {
@@ -51,15 +53,24 @@ export interface BoisAuBordDeLaRoute {
   essence: string;
   qualite: QualiteSciable;
   volumeM3: number;
-  prixAuxScieriesCentimes: Centimes;
-  prixALIndustrieCentimes: Centimes;
+  // null : réservé à sa scierie.
+  prixAuxScieriesCentimes: Centimes | null;
+  prixALIndustrieCentimes: Centimes | null;
+  // Ce qui peut partir aujourd'hui, transport payé et aide comprise.
+  horsDuBassin: { volumeM3: number; recetteCentimes: Centimes };
 }
 
 export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
   const boisCertifie = creerBoisCertifie(monde, p);
   const reserveALaScierie = (lieu: LieuDeVente, lire: LireModule) => lieu === 'bord_de_route' && scieriesDuJoueur(lire, monde()).length > 0;
   const lotsAVendre = (lieu: LieuDeVente, lire: LireModule): LotDeBois[] =>
-    (reserveALaScierie(lieu, lire) ? [] : lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === monde().joueur && l.emplacement.type === lieu));
+    lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === monde().joueur && l.emplacement.type === lieu);
+  const deLaSorte = ({ essence, qualite, lieu }: CommandeDeVente, lire: LireModule): LotDeBois[] => lotsAVendre(lieu, lire).filter((l) => l.essence === essence && l.qualite === qualite);
+
+  const exterieur = creerExterieurDuBassin(monde, p);
+  const recetteHorsDuBassin = (lot: LotDeBois, jour: number): number => versM3(lot.volume) * exterieur.recetteDuJoueurM3(lot, jour);
+  // En période humide, un camion ne va pas chercher le bois resté sur une piste.
+  const peutPartir = ({ surPiste }: LotDeBois, jour: number, lire: LireModule): boolean => surPiste !== true || !enPeriodeHumide(lire, monde(), jour);
 
   function prixDuJour({ essence, qualite, unite, volume }: LotDeBois, lire: LireModule): Centimes {
     const { terrain, desserte } = monde().unites[unite];
@@ -89,31 +100,52 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
   return {
     prixDuJour,
 
-    refus({ essence, qualite, lieu }: CommandeDeVente, lire: LireModule): RefusDeVente | null {
-      if (reserveALaScierie(lieu, lire)) return 'bois_reserve_a_la_scierie';
-      return lotsAVendre(lieu, lire).some((l) => l.essence === essence && l.qualite === qualite) ? null : 'rien_a_vendre';
+    refus(commande: CommandeDeVente, jour: number, lire: LireModule): RefusDeVente | null {
+      const dehors = commande.acheteurs === 'hors_du_bassin';
+      if (!dehors && reserveALaScierie(commande.lieu, lire)) return 'bois_reserve_a_la_scierie';
+      const lots = deLaSorte(commande, lire);
+      if (lots.length === 0) return 'rien_a_vendre';
+      if (!dehors) return null;
+      const partants = lots.filter((l) => peutPartir(l, jour, lire));
+      if (partants.length === 0) return 'bois_bloque_sur_piste';
+      return partants.reduce((s, l) => s + recetteHorsDuBassin(l, jour), 0) > 0 ? null : 'transport_trop_cher';
     },
 
     // D-0326 P4 : un lot regroupe le bois de même essence et de même qualité.
-    aVendre(lieu: LieuDeVente, lire: LireModule): BoisAuBordDeLaRoute[] {
+    aVendre(lieu: LieuDeVente, jour: number, lire: LireModule): BoisAuBordDeLaRoute[] {
+      const reserve = reserveALaScierie(lieu, lire);
       const lots = new Map<string, BoisAuBordDeLaRoute>();
       for (const lot of lotsAVendre(lieu, lire)) {
         const { essence, qualite } = lot;
         const cle = `${essence}:${qualite}`;
-        const deja = lots.get(cle) ?? { essence, qualite: qualite as QualiteSciable, volumeM3: 0, prixAuxScieriesCentimes: 0, prixALIndustrieCentimes: 0 };
+        const deja = lots.get(cle) ?? { essence, qualite: qualite as QualiteSciable, volumeM3: 0, prixAuxScieriesCentimes: 0, prixALIndustrieCentimes: 0, horsDuBassin: { volumeM3: 0, recetteCentimes: 0 } };
+        const part = peutPartir(lot, jour, lire);
         lots.set(cle, {
           ...deja,
           volumeM3: deja.volumeM3 + versM3(lot.volume),
-          prixAuxScieriesCentimes: deja.prixAuxScieriesCentimes + prixDuJour(lot, lire),
-          prixALIndustrieCentimes: deja.prixALIndustrieCentimes + prixALIndustrie(lot),
+          prixAuxScieriesCentimes: reserve ? null : deja.prixAuxScieriesCentimes! + prixDuJour(lot, lire),
+          prixALIndustrieCentimes: reserve ? null : deja.prixALIndustrieCentimes! + prixALIndustrie(lot),
+          horsDuBassin: part
+            ? { volumeM3: deja.horsDuBassin.volumeM3 + versM3(lot.volume), recetteCentimes: deja.horsDuBassin.recetteCentimes + Math.round(recetteHorsDuBassin(lot, jour)) }
+            : deja.horsDuBassin,
         });
       }
       return [...lots.values()].sort((a, b) => b.volumeM3 - a.volumeM3);
     },
 
-    vendre({ essence, qualite, acheteurs, lieu }: CommandeDeVente, choisirUnePreneuse: ChoisirUnePreneuse, contexte: ContexteDePas): void {
+    vendre(commande: CommandeDeVente, choisirUnePreneuse: ChoisirUnePreneuse, contexte: ContexteDePas): void {
+      const { essence, acheteurs } = commande;
       const { joueur } = monde();
-      const lots = lotsAVendre(lieu, contexte.lire).filter((l) => l.essence === essence && l.qualite === qualite);
+      const lots = deLaSorte(commande, contexte.lire);
+      if (acheteurs === 'hors_du_bassin') {
+        const partants = lots.filter((l) => peutPartir(l, contexte.jourDeJeu, contexte.lire));
+        const montant = partants.reduce((s, l) => s + Math.round(recetteHorsDuBassin(l, contexte.jourDeJeu)), 0);
+        contexte.ordonner('stocks', { type: 'expedier', prises: partants.map((l) => ({ lot: l.id, volume: l.volume })) });
+        payer(contexte, { de: EXTERIEUR, vers: joueur, montant, motif: { poste: 'vente_de_bois_abattu' } });
+        payerLaSortie(partants, contexte);
+        annoncer(contexte, { unite: null, nom: 'bois_vendu_hors_du_bassin', montant });
+        return;
+      }
       if (acheteurs === 'industrie') {
         contexte.ordonner('stocks', { type: 'retirer', lots: lots.map((l) => l.id) });
         // Livré aussitôt s'ils ont de la place, sinon il attend (D-0293 P4).

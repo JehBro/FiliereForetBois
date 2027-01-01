@@ -41,6 +41,10 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
 
     partVenteFaconnee: (proprietaire: 'publique' | 'prive', table: { publique: number }): number => (proprietaire === 'publique' ? table.publique : 0),
 
+    // D-0382 P3 : ce que touche le joueur, sans la marge du négociant ni ses conteneurs.
+    recetteDeVenteHorsDuBassin: (prixAuPort: Centimes, transport: Centimes, aideOuverte: boolean, aideTransport: Centimes): Centimes =>
+      prixAuPort - transport + (aideOuverte ? aideTransport : 0),
+
     negociantAchete: (prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean => prixLocal < prixExterieur - coutDuTransport,
   };
 }

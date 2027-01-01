@@ -36,6 +36,7 @@ import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
+import { serieDe, type VueDeLaSerie } from './series-de-forets';
 import { creerValeurDesForets } from './valeur-des-forets';
 
 // Les vues sont datées en jours de jeu ; le serveur les rend dans le calendrier du joueur.
@@ -133,6 +134,8 @@ export interface VueDeParcelle<Date = number> {
   gestionnaire: VueDuGestionnaire<Date> | null;
   // La banque vend cette forêt du joueur (D-0309 P10).
   saisie: boolean;
+  // Sa série, et celles de ses autres forêts qui n'en ont pas (U-0167) ; null si elle n'est pas au joueur.
+  serie: { actuelle: VueDeLaSerie | null; libres: { unite: number; surfaceHa: number; essencePrincipale: string }[] } | null;
   // Les scieries du joueur, par rang, et celle que sert cette forêt (U-0155). Seulement chez lui.
   mesScieries: number[];
   rattacheeA: number | null;
@@ -387,6 +390,16 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     };
   }
 
+  function serieDeLaParcelle(etat: EtatPartie, rang: number): NonNullable<VueDeParcelle['serie']> {
+    const forets = etat.modules.forets as EtatDesForets;
+    const actuelle = serieDe(forets, rang);
+    const libres = proprietesActuelles(monde(), forets).de(rang).unites.filter((unite) => unite !== rang && serieDe(forets, unite) === null);
+    return {
+      actuelle: actuelle === null ? null : verification.series.vue(actuelle, etat.jourCourant, lecteur(etat)),
+      libres: libres.map((unite) => ({ unite, surfaceHa: surfaceHa(unite), essencePrincipale: essencePrincipale(uniteDe(etat, unite)) })),
+    };
+  }
+
   function vueDeLaParcelle(etat: EtatPartie, rang: number): VueDeParcelle {
     const unite = uniteDe(etat, rang);
     const forets = etat.modules.forets as EtatDesForets;
@@ -444,6 +457,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       gestion,
       gestionnaire: aMoi ? gestionnaireDuJoueur(etat, rang) : null,
       saisie: forets.saisies.includes(rang),
+      serie: aMoi ? serieDeLaParcelle(etat, rang) : null,
       mesScieries: aMoi ? scieriesDuJoueur(lecteur(etat), monde()).map((s) => s.rang) : [],
       rattacheeA: aMoi ? forets.rattachements[rang] ?? null : null,
       enVente: lots.length === 0 ? null : {

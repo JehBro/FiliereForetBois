@@ -2,7 +2,7 @@
 // P5) ou tué par les scolytes (D-0216 P5). En partie ordinaire, elles n'existent pas.
 //
 // Transport : dans le bassin, aucun trajet n'atteint la distance minimale, et la grande ligne du dehors
-// est trop près. Seuls les négociants, qui portent ce bois jusqu'à un port, y ont droit.
+// est trop près. Y a droit qui porte ce bois jusqu'à un port : les négociants et le joueur (D-0382 P3).
 
 import type { Centimes } from '../argent/argent';
 import { aideRuptureDeCharge, aidesChablisEnVigueur, aideStockageDUnDepot, aideTransportChablisParTonne, tonnesEnM3, type AideAuTransportDesChablis } from '../etat/aides-et-cotisations';

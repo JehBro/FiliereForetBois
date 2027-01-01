@@ -759,7 +759,11 @@ export interface FichierCorbieres {
   anneeAfficheeDepart: number;
   feu: DateCivile;
   fin: DateCivile;
-  joueur: { surfaceHa: number; essences: string[]; zoneDfci: boolean; assure: boolean };
+  joueur: {
+    surfaceHa: number; essences: string[]; zoneDfci: boolean; assure: boolean;
+    /** D-0383 P4 : le massif du joueur est équipé contre le feu dès le départ, et le joueur paie la cotisation DFCI. */
+    massifEquipe: boolean; paieLaCotisationDfci: boolean;
+  };
   feuTraverseToutesLesParcellesDuJoueur: boolean;
   partDetruiteSansPreparation: number;
   /** Aides propres au scénario : aucune (C6). */
@@ -980,6 +984,11 @@ export interface ModuleChantiersETF {
   /** E5 : des ETF d'autres régions arrivent `delai_renfort_etf` jours après que la file a dépassé `seuil_file_renfort_mois`. */
   renfortsPresents(fileEnMois: number, seuilMois: number, joursDepuisLeDepassement: number, delaiJours: number): boolean;
   /**
+   * D-0385 P1 : avancer un chantier : le joueur paie `surcout_renfort_etf` (20 %) pour une équipe d'une autre région ;
+   * le chantier commence `delai_renfort_etf_jours` (14) après la demande, et aucun autre chantier n'est retardé.
+   */
+  avancerUnChantier(prix: Centimes, surcout: number, jourDeLaDemande: Jour, delaiJours: number): { prix: Centimes; debut: Jour; autresChantiersRetardes: boolean };
+  /**
    * D-0288 P8 : équipes de départ : une par ETF, puis une de plus à tour de rôle jusqu'à couvrir
    * la récolte de référence × (1 + `marge_equipes_etf`). Rend le nombre d'équipes par ETF.
    */
@@ -1039,6 +1048,11 @@ export interface ModuleDebouchesExterieurs {
   negociantPeutAcheter(essence: string, qualite: 'A' | 'B' | 'C' | 'D', vendeur: 'publique' | 'prive' | 'joueur'): boolean;
   /** D-0336 P1 : part des lots vendus bord de route (`part_vente_faconnee`) : forêts publiques 0,47 ; les privés vendent sur pied (0). */
   partVenteFaconnee(proprietaire: 'publique' | 'prive', table: { publique: number }): number;
+  /**
+   * D-0382 P3 : le joueur vend son bois coupé hors du bassin : prix rendu au port du négociant − transport + aide au transport quand elle est ouverte.
+   * Sans marge ni conteneurs.
+   */
+  recetteDeVenteHorsDuBassin(prixAuPort: Centimes, transport: Centimes, aideOuverte: boolean, aideTransport: Centimes): Centimes;
   /** P2 : le négociant achète quand le prix local tombe sous le prix extérieur moins le transport. */
   negociantAchete(prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean;
   /**

@@ -47,7 +47,7 @@ function alerte({ finLe, scierie }: Scenario, { depuisLe, aidesLe, mortsM3, part
     phrases: [
       'Les scolytes sont des insectes qui creusent sous l’écorce et tuent l’arbre. D’une année à l’autre, les foyers s’étendent aux épicéas voisins.',
       'Le bois des arbres morts bleuit et se vend moins cher. Plus vous attendez, plus il perd de sa valeur.',
-      `À partir du ${dateEnClair(aidesLe)}, l’État paie une part du transport de ce bois hors du bassin : les négociants peuvent alors en offrir un peu plus, et vous le disputer.`,
+      `À partir du ${dateEnClair(aidesLe)}, l’État paie une part du transport de ce bois hors du bassin : les négociants peuvent alors en offrir un peu plus, et vous le disputer. Vous y avez droit aussi, pour le bois coupé que vous vendez hors du bassin, depuis le marché.`,
       `Votre objectif ne change pas : tenir la scierie jusqu’au ${dateEnClair(finLe)}.`,
     ],
     sources: [RFF],

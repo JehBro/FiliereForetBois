@@ -30,6 +30,7 @@ import type { Monde } from './monde';
 import { caractere, erreurDEstimation, EXTERIEUR, payer, payerPlusTard, tresorerie, uniformePour } from './ordres';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type DegagementADecider, type DossierDAide, type EtatDesForets, type Nouvelle, type PretDemande, type Promesse, type Proprietes } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
+import { serieDe, seriesEncoreAuJoueur } from './series-de-forets';
 import { creerValeurDesForets } from './valeur-des-forets';
 
 const MOIS_PAR_AN = 12; // constante : calendrier
@@ -349,6 +350,12 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return noter(gestion.confier(etat, commande, jour), { jour, unite: null, nom: 'gestion_confiee' });
       case 'reprendre_la_gestion':
         return noter(gestion.reprendre(etat, jour), { jour, unite: null, nom: 'gestion_a_reprendre' });
+      case 'former_une_serie':
+        return { ...etat, series: [...etat.series, [unite, ...commande.avec]] };
+      case 'defaire_la_serie':
+        return { ...etat, series: etat.series.filter((s) => !s.includes(unite)) };
+      case 'ordonner_a_la_serie':
+        return verification.series.commandesDeLaSerie(serieDe(etat, unite)!, commande, jour, contexte.lire).reduce((suivant, { commande: sienne }) => appliquer(suivant, sienne, contexte), etat);
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;
@@ -384,14 +391,14 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (jourDeDepart): EtatDesForets => ({ ...foretsDuDepart(jourDeDepart), annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], debroussaillees: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, ventes: [] }),
+    etatInitial: (jourDeDepart): EtatDesForets => ({ ...foretsDuDepart(jourDeDepart), annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], debroussaillees: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, series: [], ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
       // Sans réponse le jour où la plantation se paie, ou après la vente de la forêt : personne ne dégage.
       const ouverts = connu.degagements.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
       const dossiersDAide = connu.dossiersDAide.filter(({ jusquAu, unite }) => jusquAu > jourDeJeu && connu.acquises[unite] === monde().joueur);
-      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts, dossiersDAide }, contexte), contexte), contexte), contexte);
+      const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts, dossiersDAide, series: seriesEncoreAuJoueur(connu, monde().joueur) }, contexte), contexte), contexte), contexte);
       const renouvelees = assurances.renouveler(signe, contexte);
       const certifiees = certifications.renouveler(signe, contexte);
       const entretenues = debroussaillement.entretenir(signe, contexte);

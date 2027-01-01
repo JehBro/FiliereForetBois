@@ -104,12 +104,17 @@ export interface PeuplementAReunir {
   surfaceHa: number;
 }
 
-// D-0353 P5.
+// D-0353 P5, D-0384 P1 : quel que soit leur âge.
 export function reunirDeuxPeuplements(a: PeuplementAReunir, b: PeuplementAReunir): PeuplementAReunir {
   if (a.type !== b.type) throw new RangeError(`peuplements de types différents : ${a.type} et ${b.type}`);
   const surfaceHa = a.surfaceHa + b.surfaceHa;
   return { type: a.type, ageAns: (a.ageAns * a.surfaceHa + b.ageAns * b.surfaceHa) / surfaceHa, surfaceHa };
 }
+
+export type OrdreCommun = 'coupe' | 'assurance' | 'debroussaillement';
+
+// D-0384 P2 : un même ordre à toutes les forêts de la série.
+export const ordreALaSerie = (forets: number[], ordre: OrdreCommun): { foret: number; ordre: OrdreCommun }[] => forets.map((foret) => ({ foret, ordre }));
 
 export interface BoisAReunir {
   surfaceHa: number;
