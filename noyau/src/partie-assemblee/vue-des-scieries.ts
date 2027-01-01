@@ -9,8 +9,8 @@ import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { creerAchatDeSciages } from './achat-de-sciages';
-import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
-import type { EtatDesBots } from './bots';
+import { achatsFixes, cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
+import type { creerBots, EtatDesBots } from './bots';
 import { carnetDe, cleDuProduit, enStockM3, estPrete, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
 import { creerChaineDeLaScierie, type ChaineDeLaScierie } from './chaine-de-la-scierie';
 import type { EtatDeLExploitation } from './chantiers';
@@ -24,6 +24,7 @@ import { capaciteDuStockDeSciages } from '../scierie/carnet';
 import { coutDuTrajet, enKm, sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { classeDuLot } from './transferts-entre-parcs';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
+import { AUTOMATIQUE, lignesDeLaSemaine, lundisAPlanifier, type PlanAFixer } from './programme';
 import { volumeParJour, type EtatDesPlans, type EtatDesScieries } from './sciage';
 import { creerReglesDeSechage } from './sechage-des-scieries';
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
@@ -128,6 +129,8 @@ export interface MaScierie<Date = number> {
   chaine: ChaineDeLaScierie<Date>;
   // U-0141.
   plan: PlanDeMaScierie<Date>;
+  // U-0147.
+  planDAchats: PlanAFixer<LigneDAchat, Date>;
   // `horsDuBassin` : depuis le 1er janvier (D-0321 P2). Le bois à payer est celui de toutes ses
   // scieries, qui ont la même caisse.
   carnet: {
@@ -146,7 +149,8 @@ export interface MaScierie<Date = number> {
     sechoirs: { cellules: number; capaciteM3: number; occupeM3: number };
     decoteComptant: number;
   };
-  achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
+  // `semaineFixee` : ces lignes viennent du plan d'achats (U-0147), pas de la consigne C2.
+  achats: { lignes: (LigneDAchat & { resteM3: number })[] | null; semaineFixee: boolean; boisAPayerCentimes: Centimes; horsDuBassin: { acheteM3: number; maximumM3: number } };
 }
 
 export interface LigneAuCatalogue {
@@ -175,7 +179,9 @@ export interface BilanDuMois<Date = number> {
 
 const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 
-export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
+type ProposerLesAchats = ReturnType<typeof creerBots>['proposerLesAchats'];
+
+export function creerVueDesScieries(monde: () => Monde, p: Parametres, proposerLesAchats: ProposerLesAchats) {
   const valeurs = creerValeurDesScieries(p);
   const prixDAchat = creerAchatDeSciages(monde, p);
   const chaineDeLaScierie = creerChaineDeLaScierie(monde, p);
@@ -274,7 +280,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
     const auParcM3 = total(auParc);
     const prevuM3 = versM3(volumeParJour(lire<EtatDesPlans>('plans'), scierie, etat.jourCourant) ?? 0);
     const capaciteM3ParJour = versM3(valeurs.capaciteJour(scierie, etat.jourCourant, lire));
-    const lignes = lignesDAchat(lire, monde(), scierie, p);
+    const lignes = lignesDAchat(lire, monde(), scierie, etat.jourCourant, p);
     const reste = resteAAcheter(lire, scierie);
 
     // Assez de bois au parc pour la prochaine journée : c'est la ligne qui limite. Sinon, le bois
@@ -330,9 +336,17 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
       chaine: chaineDeLaScierie(scierie, carnet.acceptees.filter((c) => c.retardPossible).length, etat.jourCourant, lire),
       plan: planDeMaScierie(scierie, etat.jourCourant, lire),
+      planDAchats: planDAchats(scierie, etat, lire),
       carnet,
-      achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: reste[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
+      achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: reste[cleDuBois(l)] ?? 0 })) ?? null, semaineFixee: achatsFixes(lire, scierie, etat.jourCourant, p) !== null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
     };
+  }
+
+  function planDAchats(scierie: Scierie, { graine, jourCourant: jour }: EtatPartie, lire: LireModule): MaScierie['planDAchats'] {
+    const programme = lire<EtatDesPlans>('plans').achats?.[scierie.rang];
+    const fixees = lundisAPlanifier(jour, p).map((lundi) => ({ lundi, lignes: lignesDeLaSemaine(programme, lundi) }));
+    const propositions = proposerLesAchats(scierie, fixees.map((s) => s.lignes), { lire, jourDeJeu: jour, graine });
+    return { niveau: (programme ?? AUTOMATIQUE).niveau, semaines: fixees.map((s, rang) => ({ ...s, du: s.lundi, proposition: propositions[rang] })) };
   }
 
   function leCarnet(scierie: Scierie, jour: number, lire: LireModule): MaScierie['carnet'] {

@@ -21,6 +21,7 @@ import { lireCommandeDeCertificat, MODULE_DU_CERTIFICAT, type CommandeDeCertific
 import { enlevementsDeLaConsigne, MODULE_DU_DEPOT } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { lireCommandeDeDepot, type CommandeDeDepot, type RefusDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
 import { lireOrdreDeProduction, type OrdreDeProduction, type RefusDePlan } from '../../../noyau/src/partie-assemblee/plan-de-production';
+import { lireOrdreDePlan, type OrdreDePlan, type RefusDOrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import { lireOrdreDuCarnet, type OrdreDuCarnet, type RefusDeReponse } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
 import { lireCommandeDeTransfert, type CommandeDeTransfert, type RefusDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { lireCommandeDeVoyage, MODULE_DES_VOYAGES, type CommandeDeVoyage, type RefusDeVoyage } from '../../../noyau/src/partie-assemblee/voyages-reserves';
@@ -105,7 +106,7 @@ interface PartieOuverte {
 export type ParcelleDuJoueur = VueDeParcelle<DateDuJoueur> & { demandeEnAttente: CommandeDeForet['type'] | null };
 
 // Pourquoi une commande n'est pas prise ; le code sert de clé aux phrases de l'écran.
-export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat | RefusDeTransfert | RefusDeReponse | RefusDePlan | RefusDeCarte | RefusDeCertificat;
+export type RefusDeCommande = 'commande_refusee' | 'demande_en_attente' | RefusDeForet | RefusDeScierie | RefusDEquipe | RefusDeChantier | RefusDeCamion | RefusDeDepot | RefusDeVoyage | RefusDeCoupe | RefusDeVente | RefusDeContrat | RefusDeTransfert | RefusDeReponse | RefusDePlan | RefusDOrdreDePlan | RefusDeCarte | RefusDeCertificat;
 
 export type CartesDuJoueur = VueDesCartes & { enAttente: string[] };
 
@@ -115,6 +116,8 @@ export type MarcheDuJoueur = VueDuMarche<DateDuJoueur> & { lotsEnAttente: number
 export interface ScieriesDuJoueur {
   scieries: ScierieDuBassin<DateDuJoueur>[];
   miennes: MaScierie<DateDuJoueur>[];
+  // Ce qu'on peut choisir d'acheter.
+  bois: BoisDuBassin;
   demandeEnAttente: boolean;
 }
 
@@ -483,7 +486,8 @@ export class Partie extends DurableObject<Env> {
       const dater = (jour: number) => dateDuJoueur(jour, parametres);
       return {
         scieries: jeu.scieriesDuBassin(partie.etat).map((s) => daterLaScierieDuBassin(s, dater)),
-        miennes: jeu.mesScieries(jeu.avecLesPlans(partie.etat, commandesEnAttente(partie, joueur).flatMap((c) => (c.module === 'plans' ? [c] : [])))).map((s) => daterMaScierie(s, dater)),
+        miennes: jeu.mesScieries(avecSesPlans(ouverte, joueur)).map((s) => daterMaScierie(s, dater)),
+        bois: jeu.boisDuBassin(),
         demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DE_LA_SCIERIE || c.module === MODULE_DU_PARC),
       };
     });
@@ -497,7 +501,7 @@ export class Partie extends DurableObject<Env> {
       const { jeu, partie } = ouverte;
       const parametres = ouverte.parametres;
       return {
-        ...daterLesEquipes(jeu.vueDesEquipes(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
+        ...daterLesEquipes(jeu.vueDesEquipes(avecSesPlans(ouverte, joueur)), (jour) => dateDuJoueur(jour, parametres)),
         demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DU_MATERIEL || c.module === 'exploitation'),
       };
     });
@@ -510,10 +514,10 @@ export class Partie extends DurableObject<Env> {
       if (ouverte === null) return null;
       const { partie, jeu, parametres } = ouverte;
       return {
-        ...daterLeDepot(jeu.vueDuDepot(partie.etat), (jour) => dateDuJoueur(jour, parametres)),
+        ...daterLeDepot(jeu.vueDuDepot(avecSesPlans(ouverte, joueur)), (jour) => dateDuJoueur(jour, parametres)),
         enlevements: enlevementsDeLaConsigne(consignesReglees(ouverte, joueur)),
         demandeEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DU_DEPOT),
-        voyageEnAttente: commandesEnAttente(partie, joueur).some((c) => c.module === MODULE_DES_VOYAGES),
+        voyageEnAttente: commandesEnAttente(partie, joueur).some(reserveDesCamions),
       };
     });
   }
@@ -703,7 +707,7 @@ type CommandeLue = ConsigneLue | (CommandeDeForet & { module: 'forets' }) | (Com
   | (CommandeDeCamion & { module: typeof MODULE_DE_LA_FLOTTE }) | (CommandeDeCoupe & { module: typeof MODULE_DES_OFFRES })
   | (CommandeDeVente & { module: 'bots' }) | (CommandeDeDepot & { module: typeof MODULE_DU_DEPOT })
   | (CommandeDeVoyage & { module: typeof MODULE_DES_VOYAGES }) | (CommandeDeContrat & { module: typeof MODULE_DES_CONTRATS })
-  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES }) | (CommandeDeTransfert & { module: 'stocks' }) | (OrdreDuCarnet & { module: 'scierie' }) | (OrdreDeProduction & { module: 'plans' })
+  | (CommandeDeCarte & { module: typeof MODULE_DES_CARTES }) | (CommandeDeTransfert & { module: 'stocks' }) | (OrdreDuCarnet & { module: 'scierie' }) | ((OrdreDeProduction | OrdreDePlan) & { module: 'plans' })
   | (CommandeDeCertificat & { module: typeof MODULE_DU_CERTIFICAT });
 
 // Les commandes que le jeu connaît, réduites à ce qui est attendu ; null pour toute autre.
@@ -736,7 +740,7 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   if (transfert !== null) return { ...transfert, module: 'stocks' };
   const carnet = lireOrdreDuCarnet(recu);
   if (carnet !== null) return { ...carnet, module: 'scierie' };
-  const plan = lireOrdreDeProduction(recu);
+  const plan = lireOrdreDeProduction(recu) ?? lireOrdreDePlan(recu, bois);
   if (plan !== null) return { ...plan, module: 'plans' };
   const coupe = lireCommandeDeCoupe(recu);
   if (coupe !== null) return { ...coupe, module: MODULE_DES_OFFRES };
@@ -748,6 +752,13 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
   const commande = lireCommandeDeForet(recu);
   return commande === null ? null : { ...commande, module: 'forets' };
 }
+
+// Une semaine de camions à la fois, comme une réservation.
+const reserveDesCamions = ({ module, type }: { module?: unknown; type: string }): boolean => module === MODULE_DES_VOYAGES || type === 'planifier_les_camions';
+
+// Ses plans tels qu'il les a laissés, même si le jour n'est pas encore passé.
+const avecSesPlans = ({ partie, jeu }: PartieOuverte, joueur: string): EtatPartie =>
+  jeu.avecLesPlans(partie.etat, commandesEnAttente(partie, joueur).flatMap((c) => (c.module === 'plans' ? [c] : [])));
 
 const refusDeConsigne = ({ partie, jeu }: PartieOuverte, { scierie }: ConsigneLue): RefusDeCommande | null =>
   (scierie === undefined || jeu.situationDuJoueur(partie.etat).scieries.includes(scierie) ? null : 'commande_refusee');
@@ -769,7 +780,7 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   }
   if (commande.module === MODULE_DU_DEPOT) return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeDepot(partie.etat, commande);
   // Deux réservations du même jour se disputeraient les mêmes camions.
-  if (commande.module === MODULE_DES_VOYAGES) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_VOYAGES) ? 'demande_en_attente' : jeu.refusDeVoyage(partie.etat, commande);
+  if (commande.module === MODULE_DES_VOYAGES) return commandesEnAttente(partie, acteur).some(reserveDesCamions) ? 'demande_en_attente' : jeu.refusDeVoyage(partie.etat, commande);
   // Deux contrats du même jour se partageraient le même bois.
   if (commande.module === MODULE_DES_CONTRATS) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DES_CONTRATS) ? 'demande_en_attente' : jeu.refusDeContrat(partie.etat, commande);
   if (commande.module === MODULE_DU_CERTIFICAT) return commandesEnAttente(partie, acteur).some((c) => c.module === MODULE_DU_CERTIFICAT) ? 'demande_en_attente' : jeu.refusDeCertificat(partie.etat, commande);
@@ -780,6 +791,7 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
     return dejaRepondu ? 'demande_en_attente' : jeu.refusDeReponse(partie.etat, commande);
   }
   // Le dernier réglage du jour compte, pour le niveau comme pour chaque semaine.
+  if (commande.module === 'plans' && reserveDesCamions(commande) && commandesEnAttente(partie, acteur).some(reserveDesCamions)) return 'demande_en_attente';
   if (commande.module === 'plans') return jeu.refusDePlan(partie.etat, commande);
   if (commande.module === 'stocks') return jeu.refusDeTransfert(partie.etat, commande);
   if (commande.module === 'exploitation') return jeu.refusDeChantier(partie.etat, commande);

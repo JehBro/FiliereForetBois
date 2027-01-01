@@ -20,6 +20,8 @@ import { AUCUNE_LIMITE, creerDebouchesDeLIndustrie, type EtatDesDebouches } from
 import { creerMateriel, equipesDuJoueur, peutTravailler } from './materiel-du-joueur';
 import { capaciteAnnuelleM3, type Monde } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
+import { lignesDeLaSemaine, lundiDe } from './programme';
+import type { EtatDesPlans } from './sciage';
 import type { Arrivage } from './stocks-et-transport';
 
 // Le bois d'un chantier : à qui il est, et ce qu'il reste à sortir.
@@ -130,8 +132,23 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
   // D-0293 P2 : gazole, assurance et transferts de machines.
   const annexes = (montant: Centimes): Centimes => Math.round(monde().recolte.chargesAnnexesETF(montant));
 
+  // U-0147 : une semaine que le joueur a fixée, seuls ses chantiers du plan commencent. Celui d'une équipe venue exprès est déjà payé.
+  function horsDuPlan(bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): (c: Chantier) => boolean {
+    const lignes = lignesDeLaSemaine(lire<EtatDesPlans>('plans').chantiers, lundiDe(jour, p));
+    return (c) => {
+      const { acheteur, entame, avance } = bois.get(c.id)!;
+      return lignes !== null && acheteur === monde().joueur && !entame && !avance && c.equipe === undefined && !lignes.includes(c.id);
+    };
+  }
+
+  function journee({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour, jourDuPlan: Jour = jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+    const retenu = horsDuPlan(bois, lire, jourDuPlan);
+    const { etat, sorties } = journeeDesEquipes({ equipes, chantiers: tous.filter((c) => !retenu(c)) }, bois, lire, jour);
+    return { etat: { ...etat, chantiers: [...etat.chantiers, ...tous.filter(retenu)] }, sorties };
+  }
+
   // Les ETF d'un côté, les équipes du joueur de l'autre, et à part chaque équipe venue pour un seul chantier.
-  function journee({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+  function journeeDesEquipes({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
     const avances = tous
       .filter((c) => bois.get(c.id)!.avance)
       .map((c) => avancerUnJour({ equipes: [{ id: EQUIPE_VENUE_EXPRES, chaine: c.chaine, region: c.region }], chantiers: [c] }, jour, chaines, 1));
@@ -158,13 +175,14 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
     return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, [...etf.sorties, ...joueur.sorties]);
   }
 
-  // Fait avancer la file telle qu'elle est aujourd'hui, sans nouveau chantier ni nouvel arrêt.
+  // Fait avancer la file telle qu'elle est aujourd'hui, sans nouveau chantier ni nouvel arrêt. Le travail d'un jour se
+  // voit le lendemain matin : `jour` est la date où le joueur le découvre, le plan suivi est celui de la veille.
   function* journeesAVenir(lire: LireModule, aujourdhui: Jour, nombre: number): Generator<{ jour: Jour; sorties: SortieDuJour[]; finis: Set<number> }> {
     const exploitation = lire<EtatDeLExploitation>('exploitation');
     const bois = new Map(exploitation.bois.map((b) => [b.id, b]));
     let etat = { ...exploitation.chantiers, chantiers: exploitation.chantiers.chantiers.filter((c) => !bois.get(c.id)!.enVente) };
     for (let jour = aujourdhui + 1; jour <= aujourdhui + nombre; jour++) {
-      const { etat: suivant, sorties } = journee(etat, bois, lire, jour);
+      const { etat: suivant, sorties } = journee(etat, bois, lire, jour, jour - 1);
       const restants = new Set(suivant.chantiers.map((c) => c.id));
       yield { jour, sorties, finis: new Set(sorties.map((s) => s.chantier).filter((id) => !restants.has(id))) };
       etat = suivant;

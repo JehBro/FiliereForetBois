@@ -2,6 +2,7 @@
 // dessin. Tout est calculé par le serveur.
 
 import type { Goulot, MaScierie as MaScierieDuNoyau, ScierieDuBassin as ScierieDuNoyau } from '../../../noyau/src/partie-assemblee/vue-des-scieries';
+import type { BoisDuBassin } from '../../../noyau/src/supply/consignes';
 import { dateEnClair, nomDuMois, type DateDeJeu } from './bassin';
 import { nomDeLaScierie } from './evenements';
 import { NOMS_DES_FAMILLES } from './marche';
@@ -15,6 +16,7 @@ export interface Scieries {
   scieries: ScierieDuBassin[];
   // Dans l'ordre d'achat.
   miennes: MaScierie[];
+  bois: BoisDuBassin;
   demandeEnAttente: boolean;
 }
 
@@ -277,17 +279,19 @@ export function lignesDesAchats({ achats }: MaScierie): string[][] {
 }
 
 export function phraseDesAchats({ achats }: MaScierie): string {
-  return achats.lignes === null
-    ? 'Votre scierie achète seule : elle vise de quoi tourner et ne paie que ce que ses sciages rapportent. Pour choisir les bois et les prix, réglez la consigne « Achats de ma scierie ».'
-    : 'Votre scierie n’achète que les bois ci-dessous, sans dépasser vos prix. Dans un lot mélangé, le reste est payé au prix du bois d’industrie.';
+  if (achats.lignes === null) return 'Votre scierie achète seule : elle vise de quoi tourner et ne paie que ce que ses sciages rapportent. Pour choisir les bois et les prix, réglez la consigne « Achats de ma scierie », ou fixez des semaines ci-dessous.';
+  const choix = achats.semaineFixee ? 'Vous avez fixé les achats de cette semaine. ' : '';
+  return achats.lignes.length === 0
+    ? `${choix}Votre scierie n’achète rien.`
+    : `${choix}Votre scierie n’achète que les bois ci-dessous, sans dépasser vos prix. Dans un lot mélangé, le reste est payé au prix du bois d’industrie.`;
 }
 
 // D-0321 P2.
-export function phraseDuBoisDuDehors({ achats: { lignes, horsDuBassin: { acheteM3, maximumM3 } } }: MaScierie): string {
+export function phraseDuBoisDuDehors({ achats: { lignes, semaineFixee, horsDuBassin: { acheteM3, maximumM3 } } }: MaScierie): string {
   const bilan = `Depuis le 1er janvier : ${volume(acheteM3)}, sur ${volume(maximumM3)} au plus dans l’année.`;
   return lignes === null
     ? `Quand le bassin ne lui fournit pas assez de bois, elle en fait venir de l’extérieur, transport compris dans le prix. ${bilan}`
-    : `Avec votre consigne, elle n’achète que dans le bassin. ${bilan}`;
+    : `Avec ${semaineFixee ? 'votre plan' : 'votre consigne'}, elle n’achète que dans le bassin. ${bilan}`;
 }
 
 export const CE_QUE_LA_SCIERIE_GARDE = 'Avant d’acheter, elle garde en caisse de quoi payer les prochains mois de prêt, de salaires et d’entretien. Si votre caisse est trop basse, elle n’achète pas.';

@@ -7,8 +7,9 @@ import type { Parametres } from '../parametres';
 import { carnetDe } from './carnet-de-commandes';
 import type { LireModule } from './commandes-de-foret';
 import type { Monde, Scierie } from './monde';
-import { AUTOMATIQUE, cleDeLaSorte, lignesDeLaSemaine, proposerLesSemaines, SEMAINES_A_PLANIFIER, sorteDuLot, type LigneDuPlan, type NiveauDuPlan, type SorteDeGrumes } from './plan-de-production';
-import { capaciteDeLaSemaine, prochainLundi, type EtatDesPlans, type EtatDesScieries } from './sciage';
+import { cleDeLaSorte, proposerLesSemaines, sorteDuLot, type LigneDuPlan, type SorteDeGrumes } from './plan-de-production';
+import { AUTOMATIQUE, JOURS_PAR_SEMAINE, lignesDeLaSemaine, lundisAPlanifier, SEMAINES_A_PLANIFIER, type NiveauDuPlan, type SemaineAFixer } from './programme';
+import { capaciteDeLaSemaine, type EtatDesPlans, type EtatDesScieries } from './sciage';
 import { estAuParc, lotsDeLaScierie } from './stocks-et-transport';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
@@ -18,15 +19,8 @@ export interface BoisAPlanifier extends SorteDeGrumes {
   enRouteM3: number;
 }
 
-export interface SemaineAPlanifier<Date = number> {
-  // Son lundi, pour le joueur et pour le serveur.
-  du: Date;
-  lundi: number;
+export interface SemaineAPlanifier<Date = number> extends SemaineAFixer<LigneDuPlan, Date> {
   capaciteM3: number;
-  // Ce que le joueur a fixé ; null : elle se sciera en automatique.
-  lignes: LigneDuPlan[] | null;
-  // Mode assisté : ce que l'automatique scierait.
-  proposition: LigneDuPlan[];
 }
 
 export interface PlanDeMaScierie<Date = number> {
@@ -38,8 +32,6 @@ export interface PlanDeMaScierie<Date = number> {
   // Les semaines que le joueur avait fixées, de la plus récente à la plus ancienne.
   realise: { du: Date; lignes: (LigneDuPlan & { scieM3: number })[] }[];
 }
-
-const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 
 export function creerVueDuPlanDeProduction(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
@@ -67,8 +59,7 @@ export function creerVueDuPlanDeProduction(monde: () => Monde, p: Parametres) {
       commandes.set(cle, { ...connue, boisM3: connue.boisM3 + (volumeM3 - pretM3) / monde().essences[essence].scie!.partSciee, echeanceLe: Math.min(connue.echeanceLe, echeance) });
     }
 
-    const lundis = Array.from({ length: SEMAINES_A_PLANIFIER }, (_, rang) => prochainLundi(jour, p) + rang * JOURS_PAR_SEMAINE);
-    const aRemplir = lundis.map((lundi) => ({ lundi, capacite: capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire }), lignes: lignesDeLaSemaine(programmes, scierie.rang, lundi) }));
+    const aRemplir = lundisAPlanifier(jour, p).map((lundi) => ({ lundi, capacite: capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire }), lignes: lignesDeLaSemaine(programmes?.[scierie.rang], lundi) }));
     const propositions = proposerLesSemaines(lots, aRemplir, monde());
     const ordre = (sorte: SorteDeGrumes) => [...bois.keys()].indexOf(cleDeLaSorte(sorte));
     const gardees = (semainesPlanifiees?.[scierie.rang] ?? []).filter((s) => s.lundi + SEMAINES_A_PLANIFIER * JOURS_PAR_SEMAINE > jour);

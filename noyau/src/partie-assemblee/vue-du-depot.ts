@@ -21,7 +21,10 @@ import { metresARenforcer } from './places-de-depot';
 import type { EtatDesForets } from './proprietes';
 import type { EtatDesStocks } from './stocks-et-transport';
 import { creerVentesAuBordDeLaRoute, type BoisAuBordDeLaRoute } from './ventes-au-bord-de-la-route';
-import { creerReglesDeVoyage, MODULE_DES_VOYAGES, voyagesDuLot, type EtatDesVoyages } from './voyages-reserves';
+import { creerReglesDeVoyage, MODULE_DES_VOYAGES, voyagesDuLot, type EtatDesVoyages, type VoyagePlanifie } from './voyages-reserves';
+import { AUTOMATIQUE, JOURS_PAR_SEMAINE, lignesDeLaSemaine, lundisAPlanifier, type NiveauDuPlan, type SemaineAFixer } from './programme';
+import { creerPropositionsDeCamions } from './propositions-de-camions';
+import type { EtatDesPlans } from './sciage';
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
@@ -92,6 +95,13 @@ export interface VueDesVoyages<Date = number> {
   reservations: { id: number; unite: number; jour: Date; voyages: number; coutCentimes: Centimes; annulable: boolean }[];
   annulations: number;
   memoireSemaines: number;
+  // U-0147. Seules les semaines que l'on peut réserver en entier.
+  plan: { niveau: NiveauDuPlan; semaines: SemaineDeCamions<Date>[] };
+}
+
+export interface SemaineDeCamions<Date = number> extends SemaineAFixer<VoyagePlanifie, Date> {
+  // Les camions à réserver chaque jour, ceux que le joueur y a déjà compris.
+  jours: { numero: number; jour: Date; places: number }[];
 }
 
 export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
@@ -127,6 +137,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
   }
 
   const voyages = creerReglesDeVoyage(monde, p);
+  const proposerDesCamions = creerPropositionsDeCamions(monde, p);
 
   function vueDesVoyages(jour: number, lire: LireModule): VueDesVoyages {
     const attend = voyages.boisCoupe(lire);
@@ -143,6 +154,24 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
       reservations: lire<EtatDesVoyages>(MODULE_DES_VOYAGES).reservations.map(({ tarif, ...r }) => ({ ...r, coutCentimes: r.voyages * tarif, annulable: r.jour > jour })),
       annulations: voyages.annulationsRetenues(lire, jour),
       memoireSemaines: voyages.memoireSemaines,
+      plan: planDeCamions(jour, lire),
+    };
+  }
+
+  function planDeCamions(jour: number, lire: LireModule): VueDesVoyages['plan'] {
+    const programme = lire<EtatDesPlans>('plans').camions;
+    const dernier = voyages.joursPossibles(jour).at(-1)!;
+    const semaines = lundisAPlanifier(jour, p).filter((lundi) => lundi + JOURS_PAR_SEMAINE - 1 <= dernier).map((lundi) => ({ lundi, fixee: lignesDeLaSemaine(programme, lundi) !== null }));
+    const propositions = proposerDesCamions(semaines.filter((s) => !s.fixee).map((s) => s.lundi), jour, lire);
+    const { reservations } = lire<EtatDesVoyages>(MODULE_DES_VOYAGES);
+    return {
+      niveau: (programme ?? AUTOMATIQUE).niveau,
+      semaines: semaines.map(({ lundi, fixee }) => {
+        const reserves = reservations.filter((r) => r.jour > jour && r.jour >= lundi && r.jour < lundi + JOURS_PAR_SEMAINE).map(({ unite, jour: le, voyages: nombre }) => ({ unite, jour: le, voyages: nombre }));
+        const jours = voyages.joursPossibles(jour).filter((j) => j >= lundi && j < lundi + JOURS_PAR_SEMAINE)
+          .map((j) => ({ numero: j, jour: j, places: voyages.placesLe(j, jour, lire) + reserves.filter((r) => r.jour === j).reduce((somme, r) => somme + r.voyages, 0) })).filter((j) => j.places > 0);
+        return { du: lundi, lundi, jours, lignes: fixee ? reserves : null, proposition: [...reserves, ...(propositions.get(lundi) ?? [])] };
+      }),
     };
   }
 

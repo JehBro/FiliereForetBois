@@ -2,6 +2,7 @@
 
 import type { CommandeDEquipe, MontageDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import type { CommandeDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
+import type { OrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import {
   AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, POURQUOI_TOUT_EST_ARRETE, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
   offreDAvance, ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, type Chantier, type Equipe, type Equipes,
@@ -14,11 +15,12 @@ import { ouvrirEcran } from './ecran';
 import { element } from './elements';
 import { table } from './finances';
 import { onglets } from './onglets';
+import { planDesChantiers } from './plans-du-joueur';
 
 export interface AccesAuxEquipes {
   lire(): Promise<Equipes>;
   // Rend null si la demande est reçue, sinon la phrase à montrer.
-  commander(commande: CommandeDEquipe | CommandeDeChantier): Promise<string | null>;
+  commander(commande: CommandeDEquipe | CommandeDeChantier | OrdreDePlan): Promise<string | null>;
 }
 
 export function ouvrirLesEquipes(acces: AccesAuxEquipes, voirLaParcelle: (unite: number) => void): Promise<void> {
@@ -146,7 +148,8 @@ function assistant({ modeles, demandeEnAttente, dureeDuPretAnnees: [min, max], .
 
 // ---------------------------------------------------------------- les chantiers
 
-function mesChantiers({ chantiers, arret, demandeEnAttente }: Equipes, commander: AccesAuxEquipes['commander'], voir: (unite: number) => HTMLElement): HTMLElement[] {
+function mesChantiers(lues: Equipes, commander: AccesAuxEquipes['commander'], voir: (unite: number) => HTMLElement): HTMLElement[] {
+  const { chantiers, arret, demandeEnAttente } = lues;
   if (chantiers.length === 0) return [element('p', {}, AUCUN_CHANTIER)];
   const reponse = element('p', { class: 'message', role: 'status' });
   const demander = (texte: string, commande: CommandeDeChantier) => {
@@ -170,5 +173,6 @@ function mesChantiers({ chantiers, arret, demandeEnAttente }: Equipes, commander
     table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), choix(c)]), 5),
     reponse,
     aide(COMMENT_CA_MARCHE),
+    ...planDesChantiers(lues, commander),
   ];
 }

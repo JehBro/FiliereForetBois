@@ -8,12 +8,10 @@ import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import type { LireModule } from './commandes-de-foret';
 import { estSaisie, scieCetteEssence, scieriesDuJoueur } from './exploitants';
 import type { Monde, Scierie } from './monde';
+import { choisirLeNiveau, estUnNiveau, fixerLaSemaine, JOURS_PAR_SEMAINE, SEMAINES_A_PLANIFIER, type NiveauDuPlan, type Programme } from './programme';
 import type { LotDeBois } from './stocks-et-transport';
 import { classeDuLot } from './transferts-entre-parcs';
 import type { QualiteSciable } from './valeurs';
-
-export const NIVEAUX_DU_PLAN = ['manuel', 'assiste', 'automatique'] as const;
-export type NiveauDuPlan = (typeof NIVEAUX_DU_PLAN)[number];
 
 // Une sorte de grumes : ce qu'un scieur distingue quand il compose sa semaine.
 export interface SorteDeGrumes {
@@ -28,15 +26,7 @@ export interface LigneDuPlan extends SorteDeGrumes {
   volumeM3: number;
 }
 
-export interface SemainePlanifiee {
-  lundi: number;
-  lignes: LigneDuPlan[];
-}
-
-export interface ProgrammeDeProduction {
-  niveau: NiveauDuPlan;
-  semaines: SemainePlanifiee[];
-}
+export type ProgrammeDeProduction = Programme<LigneDuPlan>;
 
 export interface ChoixDuNiveau {
   type: 'choisir_le_niveau_du_plan';
@@ -53,11 +43,7 @@ export interface PlanificationDUneSemaine {
 export type OrdreDeProduction = ChoixDuNiveau | PlanificationDUneSemaine;
 export type RefusDePlan = 'scierie_inconnue' | 'semaine_commencee' | 'plan_trop_grand' | 'commande_refusee';
 
-export const SEMAINES_A_PLANIFIER = 4; // constante : technique, un mois d'avance
 const LIGNES_AU_PLUS = 300; // constante : technique, plus que toutes les sortes de grumes d'un bassin
-const JOURS_PAR_SEMAINE = 7; // constante : calendrier
-
-export const AUTOMATIQUE: ProgrammeDeProduction = { niveau: 'automatique', semaines: [] };
 
 export const cleDeLaSorte = ({ essence, classe, famille }: SorteDeGrumes): string => `${essence}|${classe}|${famille}`;
 
@@ -69,7 +55,7 @@ export function sorteDuLot(lot: Pick<LotDeBois, 'essence' | 'qualite' | 'diametr
 export function lireOrdreDeProduction(recu: unknown): OrdreDeProduction | null {
   const { type, scierie, niveau, lundi, lignes } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(scierie)) return null;
-  if (type === 'choisir_le_niveau_du_plan') return NIVEAUX_DU_PLAN.includes(niveau as NiveauDuPlan) ? { type, scierie: scierie as number, niveau: niveau as NiveauDuPlan } : null;
+  if (type === 'choisir_le_niveau_du_plan') return estUnNiveau(niveau) ? { type, scierie: scierie as number, niveau } : null;
   if (type !== 'planifier_la_production' || !Number.isSafeInteger(lundi)) return null;
   if (lignes === null) return { type, scierie: scierie as number, lundi: lundi as number, lignes };
   if (!Array.isArray(lignes) || lignes.length > LIGNES_AU_PLUS) return null;
@@ -105,20 +91,8 @@ export function refusDePlan(ordre: OrdreDeProduction, jour: number, prochainLund
   return volumeDesLignes(lignes) > Math.ceil(capaciteM3(scierie, lundi)) ? 'plan_trop_grand' : null;
 }
 
-export function suivreLOrdre(programme: ProgrammeDeProduction, ordre: OrdreDeProduction): ProgrammeDeProduction {
-  // Repasser en automatique oublie les semaines remplies.
-  if (ordre.type === 'choisir_le_niveau_du_plan') return { niveau: ordre.niveau, semaines: ordre.niveau === 'automatique' ? [] : programme.semaines };
-  const { lundi, lignes } = ordre;
-  const autres = programme.semaines.filter((s) => s.lundi !== lundi);
-  return { niveau: programme.niveau === 'automatique' ? 'manuel' : programme.niveau, semaines: lignes === null ? autres : [...autres, { lundi, lignes }].sort((a, b) => a.lundi - b.lundi) };
-}
-
-// Les semaines finies s'oublient.
-export const sansLesSemainesFinies = ({ niveau, semaines }: ProgrammeDeProduction, jour: number): ProgrammeDeProduction => ({ niveau, semaines: semaines.filter((s) => s.lundi + JOURS_PAR_SEMAINE > jour) });
-
-// Ce que le joueur a rempli pour cette semaine ; null : elle se scie en automatique.
-export const lignesDeLaSemaine = (programmes: Record<number, ProgrammeDeProduction> | undefined, rang: number, lundi: number): LigneDuPlan[] | null =>
-  programmes?.[rang]?.semaines.find((s) => s.lundi === lundi)?.lignes ?? null;
+export const suivreLOrdre = (programme: ProgrammeDeProduction, ordre: OrdreDeProduction): ProgrammeDeProduction =>
+  (ordre.type === 'choisir_le_niveau_du_plan' ? choisirLeNiveau(programme, ordre.niveau) : fixerLaSemaine(programme, ordre.lundi, ordre.lignes));
 
 export interface SemaineSciee {
   lundi: number;

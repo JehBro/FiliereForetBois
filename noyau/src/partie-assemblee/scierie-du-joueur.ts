@@ -12,6 +12,8 @@ import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordo
 import { lireNombre, type Parametres } from '../parametres';
 import { jourDeLaSemaine } from '../temps/calendrier';
 import { cleDuBois, lignesDAchat, resteAAcheter } from './achats-du-scieur';
+import { JOURS_PAR_SEMAINE, lignesDeLaSemaine } from './programme';
+import type { EtatDesPlans } from './sciage';
 import { chantierDeLigne, creerChangementDeLigne } from './changement-de-ligne';
 import type { LireModule } from './commandes-de-foret';
 import { scierieRemiseCeSoir } from './depart-des-scolytes';
@@ -150,12 +152,15 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     return { ...etat, negociations: [...etat.negociations.filter((n) => n !== derniere), suite] };
   }
 
-  // Le lundi, la consigne ajoute la semaine à ce qu'il reste à acheter.
+  // Le lundi, la consigne ajoute la semaine à ce qu'il reste à acheter. Une semaine fixée part de rien, et ne laisse rien à la suivante.
   function ajouterLaSemaine(etat: EtatDeLaScierieDuJoueur, contexte: ContexteDePas): EtatDeLaScierieDuJoueur {
     if (jourDeLaSemaine(contexte.jourDeJeu, p) !== 0) return etat;
     const deLaSemaine = (scierie: Scierie) => {
-      const reste = resteAAcheter(contexte.lire, scierie);
-      const lignes = lignesDAchat(contexte.lire, monde(), scierie, p) ?? [];
+      const { jourDeJeu: jour, lire } = contexte;
+      const programme = lire<EtatDesPlans>('plans').achats?.[scierie.rang];
+      const fixee = [jour, jour - JOURS_PAR_SEMAINE].some((lundi) => lignesDeLaSemaine(programme, lundi) !== null);
+      const reste = fixee ? {} : resteAAcheter(lire, scierie);
+      const lignes = lignesDAchat(lire, monde(), scierie, jour, p) ?? [];
       return Object.fromEntries(lignes.map((l) => [cleDuBois(l), (reste[cleDuBois(l)] ?? 0) + l.volumeM3ParSemaine]));
     };
     return { ...etat, resteAAcheterM3: Object.fromEntries(scieriesDuJoueur(contexte.lire, monde()).map((s) => [s.id, deLaSemaine(s)])) };
