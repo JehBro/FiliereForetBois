@@ -34,6 +34,10 @@ const SCIERIE: MaScierie = {
     acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
   },
   achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
+  chaine: {
+    etages: [], boxes: [], plan: { cetteSemaineM3: 0, pleineCadenceM3: 150 }, commandes: { nombre: 0, aScierM3: 0, joursDeSciage: 0, menacees: 0 },
+    camions: { voyagesAFaire: 0, reserves: [] }, livraisons: [], semaines: [], ruptureLe: null, parcSature: false,
+  },
 };
 
 describe('l\'écran de la scierie (V4, D-0271)', () => {

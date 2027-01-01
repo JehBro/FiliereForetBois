@@ -97,6 +97,18 @@ export const attenduParContratM3 = (lire: LireModule, { rang }: Scierie, jour: n
 
 export const finDuContrat = ({ signeLe, dureeAns }: Contrat): number => signeLe + dureeAns * JOURS_PAR_AN;
 
+// Ce qui devrait arriver entre deux dates qui se suivent, à partir d'aujourd'hui : ce qui reste de l'année du
+// contrat se répartit jusqu'à son terme, puis chaque année à parts égales.
+export function livraisonsPrevues(contrat: Contrat, dates: number[], jour: number): number[] {
+  const finDeCetteAnnee = finDeLAnnee(contrat);
+  const parJourCetteAnnee = resteDeLAnneeM3(contrat) / Math.max(1, finDeCetteAnnee - jour);
+  const joursEntre = (debut: number, fin: number) => Math.max(0, fin - debut);
+  return dates.slice(1).map((jusquAu, rang) => {
+    const [de, a] = [Math.max(dates[rang], jour), Math.min(jusquAu, finDuContrat(contrat))];
+    return joursEntre(de, Math.min(a, finDeCetteAnnee)) * parJourCetteAnnee + (joursEntre(Math.max(de, finDeCetteAnnee), a) * contrat.volumeAnnuelM3) / JOURS_PAR_AN;
+  });
+}
+
 // D-0339 P3, en années.
 export const dureesDesContrats = (p: Parametres): { min: number; max: number } => {
   const { min, max } = lireTable(p, 'duree_contrat_appro');

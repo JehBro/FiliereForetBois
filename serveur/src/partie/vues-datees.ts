@@ -4,6 +4,7 @@ import type { VueDesFinances, VueDuJournal } from '../../../noyau/src/partie-ass
 import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau/src/temps/calendrier';
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
+import type { ChaineDeLaScierie } from '../../../noyau/src/partie-assemblee/chaine-de-la-scierie';
 import type { VueDesPrevisions } from '../../../noyau/src/partie-assemblee/vue-des-previsions';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
@@ -95,6 +96,17 @@ export function daterLaScierieDuBassin(scierie: ScierieDuBassin, dater: Dater): 
   return { ...scierie, encheres: encheres && { ...encheres, clotureLe: dater(encheres.clotureLe) }, aVendre: aVendre && { ...aVendre, negociation: aVendre.negociation && { ...aVendre.negociation, jour: dater(aVendre.negociation.jour) } } };
 }
 
+function daterLaChaine(chaine: ChaineDeLaScierie, dater: Dater): ChaineDeLaScierie<DateDuJoueur> {
+  const { camions, livraisons, semaines, ruptureLe } = chaine;
+  return {
+    ...chaine,
+    camions: { ...camions, reserves: camions.reserves.map((r) => ({ ...r, jour: dater(r.jour) })) },
+    livraisons: livraisons.map((l) => ({ ...l, du: dater(l.du) })),
+    semaines: semaines.map((s) => ({ ...s, du: dater(s.du) })),
+    ruptureLe: ruptureLe && { ...ruptureLe, du: dater(ruptureLe.du) },
+  };
+}
+
 export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<DateDuJoueur> {
   const { flux, carnet, chantier } = scierie;
   const daterLaCommande = (c: CommandeDuJoueur): CommandeDuJoueur<DateDuJoueur> => ({ ...c, echeanceLe: dater(c.echeanceLe) });
@@ -106,6 +118,7 @@ export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<Date
     flux: { ...flux, sciage: flux.sciage && { ...flux.sciage, jour: dater(flux.sciage.jour) } },
     carnet: { ...carnet, propositions: carnet.propositions.map(daterLaCommande), acceptees: carnet.acceptees.map(daterLaCommande) },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
+    chaine: daterLaChaine(scierie.chaine, dater),
   };
 }
 
