@@ -72,6 +72,30 @@ B. Garder la surface entière, et chercher un coût à l'hectare propre aux trav
 C. Laisser tel quel : le scénario montre surtout que l'assurance coûte peu.
 Recommandation du développeur : pour le point 1, 100 et 16 000 ha ; pour le point 2, B d'abord, puis A si le coût reste trop haut ; non décidée.
 
+### Remontée R-99 : avancer un chantier contre un surcoût, sans montant ni règle de priorité
+Où : U-0145, D-0160 (S5), R05-16, D-0154
+Constat : décaler un chantier est construit : tant qu'il n'a pas commencé, chaque demande le repousse d'un mois, et il reprend la file à sa nouvelle date. L'avancer demande « un surcoût, si une équipe est libre ». Deux choses manquent :
+a. le montant du surcoût. Le fichier a 30 % pour un camion de renfort (`surcout_renfort_urgent`) et 20 % pour une équipe venue d'une autre région (`surcout_renfort_etf`), aucun pour un chantier avancé ;
+b. le sens de « libre ». Une équipe libre prend d'elle-même le chantier suivant de la file : il n'y en a donc jamais une sans travail quand des chantiers attendent.
+Ce qui est bloqué : la moitié « avancer » de U-0145.
+Options vues :
+A. Payer le surcoût fait passer le chantier en tête de la file : il prend la première équipe qui se libère. Les autres attendent un peu plus.
+B. Payer le surcoût fait venir une équipe d'une autre région, comme un renfort. Le chantier commence après `delai_renfort_etf_jours`, sans retarder personne.
+Recommandation du développeur : A, avec le surcoût de 30 % déjà décidé pour un camion urgent ; non décidée.
+
+### Remontée R-100 : redessiner ses unités de gestion, où passe la coupure et à quoi sert une série
+Où : U-0167, D-0198 K2 à K4
+Constat : les règles de base existent (fusion d'unités voisines identiques, découpe, série), mais ne sont pas branchées dans la partie. Il manque :
+a. où passe la limite quand le joueur découpe. Dans les bassins du jeu, une unité ne couvre qu'une parcelle du cadastre : aucune limite existante ne la partage ;
+b. la fusion de voisines de même type, mais d'âge ou de volume différents, le cas le plus courant ;
+c. ce que change une série d'unités éloignées : rien ne dit quelles décisions se prennent pour toutes à la fois.
+Ce qui est bloqué : U-0167.
+Options vues :
+A. Le joueur choisit une surface à détacher, et le jeu trace une ligne droite. La fusion fait la moyenne à l'hectare, pondérée par la surface. Une série permet de donner un même ordre (coupe, assurance, débroussaillement) à toutes ses forêts d'un coup.
+B. Le joueur trace lui-même la limite sur la carte. C'est plus fidèle, et nettement plus long à construire.
+C. Construire les séries seulement, avec les ordres groupés, et garder découpe et fusion pour après la version publique.
+Recommandation du développeur : C, parce que les ordres groupés servent tout de suite au joueur qui a beaucoup de forêts ; non décidée.
+
 ## Closes
 
 ### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer

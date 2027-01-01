@@ -149,21 +149,24 @@ function assistant({ modeles, demandeEnAttente, dureeDuPretAnnees: [min, max], .
 function mesChantiers({ chantiers, arret, demandeEnAttente }: Equipes, commander: AccesAuxEquipes['commander'], voir: (unite: number) => HTMLElement): HTMLElement[] {
   if (chantiers.length === 0) return [element('p', {}, AUCUN_CHANTIER)];
   const reponse = element('p', { class: 'message', role: 'status' });
-  const changer = ({ id, aMesEquipes, peutChangerDeMains }: Chantier) => {
-    if (!peutChangerDeMains || demandeEnAttente) return '';
-    const b = element('button', { class: 'bouton-retour', type: 'button' }, aMesEquipes ? 'Confier à une entreprise' : 'Prendre avec mes équipes');
+  const demander = (texte: string, commande: CommandeDeChantier) => {
+    const b = element('button', { class: 'bouton-retour', type: 'button' }, texte);
     b.addEventListener('click', () => {
       b.disabled = true;
-      void commander({ type: 'confier_un_chantier', chantier: id, aMesEquipes: !aMesEquipes }).then((refus) => {
+      void commander(commande).then((refus) => {
         reponse.textContent = refus ?? EN_ATTENTE;
         b.disabled = refus === null;
       });
     });
     return b;
   };
+  const choix = ({ id, aMesEquipes, peutChangerDeMains, peutEtreDecale }: Chantier) => element('div', {}, ...(demandeEnAttente ? [] : [
+    ...(peutChangerDeMains ? [demander(aMesEquipes ? 'Confier à une entreprise' : 'Prendre avec mes équipes', { type: 'confier_un_chantier', chantier: id, aMesEquipes: !aMesEquipes })] : []),
+    ...(peutEtreDecale ? [demander('Décaler d’un mois', { type: 'decaler_un_chantier', chantier: id })] : []),
+  ]));
   return [
     ...(arret === null ? [] : [element('p', { class: 'message' }, POURQUOI_TOUT_EST_ARRETE[arret])]),
-    table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), changer(c)]), 5),
+    table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), choix(c)]), 5),
     reponse,
     aide(COMMENT_CA_MARCHE),
   ];

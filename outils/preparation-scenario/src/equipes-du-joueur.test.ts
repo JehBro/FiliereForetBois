@@ -197,6 +197,19 @@ describe('les chantiers du joueur', () => {
     expect((rendu.modules.exploitation as EtatDeLExploitation).bois.find((b) => b.id === id)?.enPropre).toBeUndefined();
   }, 100_000);
 
+  it('un chantier en attente se décale d\'un mois, autant de fois qu\'on veut (D-0160, R05-16)', () => {
+    const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
+    const etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.peutEtreDecale));
+    const { id } = chantiers(etat).find((c) => c.peutEtreDecale)!;
+    const commande = { type: 'decaler_un_chantier' as const, chantier: id };
+    const deuxFois = demander(demander(etat, 'exploitation', commande), 'exploitation', commande);
+    expect(suivre(attendre(deuxFois, 55), id).etat).toBe('en_attente');
+    expect(suivre(deuxFois, id).debutPrevuLe ?? Infinity).toBeGreaterThanOrEqual(etat.jourCourant + 60);
+    expect(partie.refusDeChantier(etat, { ...commande, chantier: 999_999 })).toBe('chantier_inconnu');
+    const commence = jusquA(deuxFois, (e) => suivre(e, id)?.etat === 'au_travail');
+    expect(partie.refusDeChantier(commence, commande)).toBe('chantier_commence');
+  }, 100_000);
+
   it('une prévision tient : le chantier démarre le jour annoncé la veille', () => {
     const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
     let etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1));

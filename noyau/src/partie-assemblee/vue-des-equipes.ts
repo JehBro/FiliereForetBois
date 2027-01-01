@@ -54,6 +54,8 @@ export interface ChantierDuJoueur<Date = number> {
   finPrevueLe: Date | null;
   // Il peut passer des ETF à ses équipes, ou l'inverse.
   peutChangerDeMains: boolean;
+  // Il n'a pas commencé : il peut attendre un mois de plus.
+  peutEtreDecale: boolean;
 }
 
 export interface VueDesEquipes<Date = number> {
@@ -124,6 +126,7 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
         debutPrevuLe: enCours ? null : (prevision?.debut ?? null),
         finPrevueLe: prevision?.fin ?? null,
         peutChangerDeMains: regles.refus({ type: 'confier_un_chantier', chantier: b.id, aMesEquipes: !aMesEquipes }, lire) === null,
+        peutEtreDecale: regles.refus({ type: 'decaler_un_chantier', chantier: b.id }, lire) === null,
       };
     });
   }

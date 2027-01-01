@@ -5,7 +5,7 @@ import { MESSAGES_DE_REFUS } from './premier-lancement';
 
 const JOUR = { annee: 2, mois: 3, jourDuMois: 4 };
 const modele = { chaine: 'mecanisee' as const, machines: [], prixCentimes: 83_000_000, aideCentimes: 16_600_000, pretMaximumCentimes: 0, salaries: 2, capaciteM3ParMois: 1_500, entretienMensuelCentimes: 691_667, salairesMensuelsCentimes: 540_000 };
-const chantier: Chantier = { id: 1, unite: 4, volumeM3: 200, aMesEquipes: true, etat: 'en_attente', debutPrevuLe: JOUR, finPrevueLe: null, peutChangerDeMains: true };
+const chantier: Chantier = { id: 1, unite: 4, volumeM3: 200, aMesEquipes: true, etat: 'en_attente', debutPrevuLe: JOUR, finPrevueLe: null, peutChangerDeMains: true, peutEtreDecale: true };
 const espaces = (texte: string) => texte.replace(/\s/g, ' ');
 
 describe('V18 : mes équipes (D-0272)', () => {
