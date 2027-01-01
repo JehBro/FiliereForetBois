@@ -59,7 +59,7 @@ export interface ResultatDeReception {
 
 export function receptionner(lot: LotLivre, scierie: Scierie, catalogue: TypeDeLigne[]): ResultatDeReception {
   const seuil = seuilDeLaLigne(scierie.typeDeLigne, catalogue);
-  const refus = raisonDeRefus(lot, scierie.parc);
+  const refus = raisonDeRefus(lot.billons, scierie.parc);
   if (refus !== undefined) {
     return {
       decharge: false,
@@ -88,7 +88,7 @@ export function receptionner(lot: LotLivre, scierie: Scierie, catalogue: TypeDeL
     volumeAutreEssence: autreEssence,
     traitementAutreEssence: scierie.traitementAutreEssence,
     // [CONTRAT PROPOSÉ] Le stock d'entrée est sur écorce et non trié (D-0013) : tout le lot y entre d'abord.
-    parc: { ...parc, stockEntree: { ...parc.stockEntree, occupe: parc.stockEntree.occupe + volumeDuLot(lot) } },
+    parc: { ...parc, stockEntree: { ...parc.stockEntree, occupe: parc.stockEntree.occupe + volumeTotal(lot.billons) } },
   };
 }
 
@@ -100,14 +100,15 @@ function seuilDeLaLigne(typeDeLigne: string, catalogue: TypeDeLigne[]): number {
 
 // D-0013 : le camion ne décharge pas si un box qu'il doit alimenter est plein.
 // [CONTRAT PROPOSÉ] Il ne décharge pas non plus si le lot ne tient pas dans le stock d'entrée.
-function raisonDeRefus(lot: LotLivre, parc: EtatParc): ResultatDeReception['raison'] {
-  const classesAlimentees = new Set(lot.billons.map((b) => b.classe));
+// Un billon sans classe ne vise aucun box : son diamètre est inconnu.
+export function raisonDeRefus(billons: (Pick<BillonLivre, 'volume'> & { classe?: number })[], parc: EtatParc): ResultatDeReception['raison'] {
+  const classesAlimentees = new Set(billons.map((b) => b.classe));
   const boxPlein = parc.boxes.some((box) => classesAlimentees.has(box.classe) && box.occupe >= box.capacite);
   if (boxPlein) return 'box_plein';
-  if (parc.stockEntree.occupe + volumeDuLot(lot) > parc.stockEntree.capacite) return 'stock_entree_plein';
+  if (parc.stockEntree.occupe + volumeTotal(billons) > parc.stockEntree.capacite) return 'stock_entree_plein';
   return undefined;
 }
 
-function volumeDuLot(lot: LotLivre): Volume {
-  return lot.billons.reduce((somme, b) => somme + b.volume, 0);
+function volumeTotal(billons: Pick<BillonLivre, 'volume'>[]): Volume {
+  return billons.reduce((somme, b) => somme + b.volume, 0);
 }

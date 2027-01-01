@@ -207,3 +207,18 @@ export const puissancePourLeDossier = (puissanceLigneKw: number, puissancesSecho
 
 // D-0243 P1, D-0368 P2 : à canters, au joueur comme aux bots.
 export const grandeLigneScie = (essenceResineuse: boolean): boolean => essenceResineuse;
+
+export interface PannesParAn {
+  grosse_nombre: number;
+  grosse_duree_jours: number;
+  tres_grosse_nombre: number;
+  tres_grosse_duree_jours: number;
+}
+
+// D-0392 P2 : les pannes d'une heure n'y sont pas, elles restent dans l'écart de débit de la semaine.
+export const joursPerdusParLesPannes = (pannes: PannesParAn): number =>
+  pannes.grosse_nombre * pannes.grosse_duree_jours + pannes.tres_grosse_nombre * pannes.tres_grosse_duree_jours;
+
+// D-0392 P2 : le débit connu d'une ligne contient déjà ses pannes ; un jour sans panne, elle scie un peu plus.
+export const debitDesJoursSansPanne = (debitMoyen: number, joursDeSciageParAn: number, joursPerdus: number): number =>
+  (debitMoyen * joursDeSciageParAn) / (joursDeSciageParAn - joursPerdus);

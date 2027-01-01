@@ -42,7 +42,7 @@ export interface EtatDesImpots {
 }
 
 const RECETTES: Poste[] = ['commission_de_gestion', 'vente_de_bois_abattu', 'vente_de_voyages', 'vente_de_sciages', 'vente_de_connexes', 'vente_de_bois_d_industrie', 'vente_de_machines', 'vente_de_camion', 'vente_de_depot', 'aide_aux_machines'];
-const DEPENSES: Poste[] = ['depot', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'sechage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard', 'penalite_de_contrat', 'penalite_de_commande', 'chaine_de_controle'];
+const DEPENSES: Poste[] = ['depot', 'cvo_de_la_scierie', 'achat_de_bois', 'travaux_en_foret', 'transport', 'sciage', 'sechage', 'salaires', 'entretien', 'licenciements', 'frais_des_camions', 'penalite_de_retard', 'penalite_de_contrat', 'penalite_de_commande', 'achat_de_sciages', 'chaine_de_controle'];
 // Un achat de matériel se déduit sur sa durée, par l'amortissement, et l'aide reçue compte au même
 // rythme (D-0376 P1) : c'est l'amortir une fois l'aide retirée. Un terrain ne s'amortit pas.
 const ACHATS_DE_MATERIEL: Poste[] = ['achat_de_machines', 'achat_de_camion', 'achat_de_depot', 'aide_au_stockage'];

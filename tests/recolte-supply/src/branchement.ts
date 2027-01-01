@@ -37,6 +37,7 @@ import { delaiAvantPerte } from '../../../noyau/src/supply/delai-avant-perte';
 import { parametresDeDegradation } from '../../../noyau/src/supply/degradation';
 import * as consignes from '../../../noyau/src/supply/consignes';
 import * as transformation from '../../../noyau/src/scierie/transformation';
+import { partQuiPartEnUnMois } from '../../../noyau/src/supply/attente';
 import * as pilotage from '../../../noyau/src/supply/pilotage';
 import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
 import { creerEquipes } from '../../../noyau/src/recolte/equipes';
@@ -86,6 +87,7 @@ export const Consignes: ModuleConsignes = {
 const DELAIS_ICPE = lireTable(PARAMETRES_DU_JEU, 'delai_mise_en_service_icpe_mois');
 export const Transformation: ModuleTransformation = {
   ...transformation,
+  partQuiPartEnUnMois,
   delaiICPEMois: (regime, tirage, chanceCoderst) =>
     transformation.delaiICPEMois(regime, tirage, chanceCoderst, {
       declaration: DELAIS_ICPE.declaration,

@@ -34,6 +34,7 @@ import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertis
 import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestionSur } from './gestion-pour-autrui';
 import type { EtatDuMarche } from './marche-du-bois';
 import type { EssenceDuMonde, Monde, Scierie } from './monde';
+import { creerParcAGrumes } from './parc-a-grumes';
 import { planDuJoueur, type CoupePrevue } from './plan-de-gestion';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
 import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
@@ -598,9 +599,10 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     });
   }
 
-  // Plein, le parc n'a plus la place d'un camion.
+  // Plein, le stock d'entrée n'a plus la place d'un camion.
+  const parcs = creerParcAGrumes(monde, p);
   const placeAuParcM3 = (etat: EtatPartie, scierie: Scierie) =>
-    versM3(scierie.capaciteParc - lotsDuParc(etat.modules.stocks as EtatDesStocks, scierie).reduce((v, l) => v + l.volume, 0));
+    versM3(parcs.placeALEntree(parcs.trier(scierie, lotsDuParc(etat.modules.stocks as EtatDesStocks, scierie))));
 
   function situationDuJoueur(etat: EtatPartie): SituationDuJoueur {
     const forets = etat.modules.forets as EtatDesForets;

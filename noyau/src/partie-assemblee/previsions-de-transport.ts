@@ -11,7 +11,7 @@ import { creerReglesDeChantier, joursDeFile, type EtatDeLExploitation } from './
 import { scierieDestinataire, scieriesDuJoueur, type BoisEnChemin } from './exploitants';
 import type { LireModule } from './commandes-de-foret';
 import { distanceDeLaForetM, type Monde, type Scierie } from './monde';
-import { facteurDeFlou, moisAVenir, type BoisPrevu, type ContexteDePrevision } from './previsions-de-ventes';
+import { creerDeparts, facteurDeFlou, moisAVenir, type BoisPrevu, type ContexteDePrevision } from './previsions-de-ventes';
 import { creerSecteurs, type Secteur } from './secteurs';
 import type { EtatDesStocks } from './stocks-et-transport';
 
@@ -64,10 +64,17 @@ export function creerPrevisionsDeTransport(monde: () => Monde, p: Parametres) {
       prevus.set(cle, connu);
     };
     const aMoi = (acheteur: string) => acheteur === monde().joueur;
+    const { lots, attente } = lire<EtatDesStocks>('stocks');
+    const departs = creerDeparts(attente, jour, MOIS_DE_TRANSPORT);
+    // Le mien est montré dès qu'il est au bord de la route ; celui des autres attend son camion comme d'ordinaire.
+    const mettreAuBordDeLaRoute = (bois: Omit<TransportPrevu, 'voyages'>, essence: string) => {
+      if (bois.aMoi) ajouter(bois, essence);
+      else for (const { rang, part } of departs(bois.mois)) ajouter({ ...bois, mois: rang, volumeM3: bois.volumeM3 * part }, essence);
+    };
 
-    for (const lot of lire<EtatDesStocks>('stocks').lots) {
+    for (const lot of lots) {
       if (lot.emplacement.type !== 'bord_de_route' || lot.unite < 0) continue;
-      ajouter({ mois: 0, de: secteurDe(lot.unite), vers: versOu(lot.proprietaire, lot), aMoi: aMoi(lot.proprietaire), volumeM3: versM3(lot.volume) }, lot.essence);
+      mettreAuBordDeLaRoute({ mois: 0, de: secteurDe(lot.unite), vers: versOu(lot.proprietaire, lot), aMoi: aMoi(lot.proprietaire), volumeM3: versM3(lot.volume) }, lot.essence);
     }
 
     const bois = new Map(lire<EtatDeLExploitation>('exploitation').bois.map((b) => [b.id, b]));
@@ -79,7 +86,7 @@ export function creerPrevisionsDeTransport(monde: () => Monde, p: Parametres) {
         const total = b.composants.reduce((s, c) => s + c.volume, 0);
         // Le bois d'industrie se vend au bord de la route : son acheteur vient le prendre.
         for (const c of b.composants.filter(({ usage }) => usage === 'sciage')) {
-          ajouter({ mois: rang, de: secteurDe(b.unite), vers: versOu(b.acheteur, b), aMoi: aMoi(b.acheteur), volumeM3: versM3((volume * c.volume) / total) }, c.essence);
+          mettreAuBordDeLaRoute({ mois: rang, de: secteurDe(b.unite), vers: versOu(b.acheteur, b), aMoi: aMoi(b.acheteur), volumeM3: versM3((volume * c.volume) / total) }, c.essence);
         }
       }
     }
@@ -87,7 +94,7 @@ export function creerPrevisionsDeTransport(monde: () => Monde, p: Parametres) {
     const file = joursDeFile(lire, p);
     for (const { mois: vendu, secteur, essence, aScierM3 } of ventes) {
       const coupeLe = Math.max(moisPlusTard(mois[0], vendu), jour) + file;
-      if (coupeLe < fin) ajouter({ mois: mois.filter((debut) => debut <= coupeLe).length - 1, de: secteur, vers: null, aMoi: false, volumeM3: aScierM3 }, essence);
+      if (coupeLe < fin) mettreAuBordDeLaRoute({ mois: mois.filter((debut) => debut <= coupeLe).length - 1, de: secteur, vers: null, aMoi: false, volumeM3: aScierM3 }, essence);
     }
 
     return [...prevus.values()].map((t) => {

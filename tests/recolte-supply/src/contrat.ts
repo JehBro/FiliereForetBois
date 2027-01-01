@@ -584,6 +584,23 @@ export interface ModuleTransformation {
   penaliteDeRetard(valeurManquanteCentimes: Centimes, taux: number): Centimes;
   /** D-0243 P2 : sciages étiquetés d'une année = débit × jours × rendement de parc × rendement de sciage × rendement de tri. */
   sciagesEtiquetesParAn(debitM3Jour: number, jours: number, rendements: { parc: number; sciage: number; tri: number }): Volume;
+  /**
+   * D-0392 P2 : jours de sciage perdus par an à cause des grosses et très grosses pannes (pannes_ligne_par_an).
+   * Les pannes d'une heure n'y sont pas : elles restent dans variabilite_debit_semaine.
+   */
+  joursPerdusParLesPannes(pannes: { grosse_nombre: number; grosse_duree_jours: number; tres_grosse_nombre: number; tres_grosse_duree_jours: number }): number;
+  /**
+   * D-0392 P2 : débit des jours sans panne, relevé pour que la moyenne annuelle reste debit_ligne_m3_jour.
+   * D-0392 (précision) : la moyenne se compte sur les jours de sciage de l'année, donnés en argument.
+   */
+  debitDesJoursSansPanne(debitMoyenM3Jour: number, joursDeSciageParAn: number, joursPerdus: number): number;
+  /**
+   * D-0392 P3 et précision : part du bois en attente qui part d'ordinaire en un mois, calculée à part pour les ventes
+   * et pour les transports. Rapport des sommes sur les 6 derniers mois de la partie (les mois disponibles s'il y en a
+   * moins) : somme des volumes partis dans le mois ÷ somme des volumes en attente au début de chaque mois.
+   * Sans aucun mois passé, rend 1 (tout le bois en attente compte, comme avant). Les mois sont donnés du plus ancien au plus récent.
+   */
+  partQuiPartEnUnMois(moisPasses: { enAttenteAuDebutM3: number; partiDansLeMoisM3: number }[]): number;
 }
 
 // ---------------------------------------------------------------- pilotage de la supply à la semaine (D-0160, I-0048)

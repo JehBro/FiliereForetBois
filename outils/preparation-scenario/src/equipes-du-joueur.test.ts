@@ -228,14 +228,21 @@ describe('les chantiers du joueur', () => {
 
   it('une prévision tient : le chantier démarre le jour annoncé la veille', () => {
     const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
-    let etat = jusquA(scieur, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1));
-    const { id } = chantiers(etat).find((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null)!;
-    // Une revente ou un arrêt déplacent les dates en route : seule l'annonce de la veille compte.
-    let annonce = suivre(etat, id).debutPrevuLe;
-    while (suivre(etat, id).etat === 'en_attente') {
-      annonce = suivre(etat, id).debutPrevuLe;
-      etat = attendre(etat, 1);
-    }
-    expect(etat.jourCourant).toBe(annonce);
+    const equipes = (e: EtatPartie) => (e.modules.exploitation as EtatDeLExploitation).chantiers.equipes.length;
+    let etat = scieur;
+    let veille: EtatPartie;
+    let id: number;
+    // Une équipe venue d'une autre région ce jour-là (D-0297) avance le début : on suit alors un autre chantier.
+    do {
+      etat = jusquA(etat, (e) => chantiers(e).some((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null && c.debutPrevuLe > e.jourCourant + 1));
+      ({ id } = chantiers(etat).find((c) => c.etat === 'en_attente' && c.debutPrevuLe !== null)!);
+      // Une revente ou un arrêt déplacent les dates en route : seule l'annonce de la veille compte.
+      veille = etat;
+      while (suivre(etat, id).etat === 'en_attente') {
+        veille = etat;
+        etat = attendre(etat, 1);
+      }
+    } while (equipes(etat) > equipes(veille));
+    expect(etat.jourCourant).toBe(suivre(veille, id).debutPrevuLe);
   }, 100_000);
 });

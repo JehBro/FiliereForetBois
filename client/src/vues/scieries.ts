@@ -219,6 +219,12 @@ export const ligneDeLaCommande = (commande: Commande): string[] =>
 export const etatDeLaCommande = ({ pretM3, volumeM3, retardPossible }: Commande): string =>
   `${volume(pretM3)} prêts sur ${volume(volumeM3)}${retardPossible ? ', retard possible' : ''}`;
 
+// U-0146 : null quand il ne manque rien.
+export const offreDuNegociant = ({ pretM3, volumeM3, achatCentimes }: Commande): string | null =>
+  (achatCentimes === null ? null : `Acheter ${volume(volumeM3 - pretM3)} pour ${montantExact(achatCentimes)}`);
+
+export const CE_QUE_FAIT_LE_NEGOCIANT = 'Un négociant peut fournir tout de suite les sciages qui manquent à une commande. Il les vend plus cher que le prix du marché : à garder pour les commandes que votre ligne ne finira pas à temps.';
+
 export const avisSurUneProposition = ({ retardPossible }: Commande): string =>
   (retardPossible ? 'Au rythme de la semaine passée, elle ne serait pas prête à temps.' : '');
 

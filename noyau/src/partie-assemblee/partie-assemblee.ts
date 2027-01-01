@@ -53,6 +53,7 @@ import type { OrdreDeProduction } from './plan-de-production';
 import { creerVueDesEquipes } from './vue-des-equipes';
 import { creerVueDesFinances } from './vue-des-finances';
 import { creerVueDesScieries } from './vue-des-scieries';
+import { creerAchatDeSciages } from './achat-de-sciages';
 import { refusDeReponse, type OrdreDuCarnet } from './carnet-de-commandes';
 import { refusDeTransfert, type CommandeDeTransfert } from './transferts-entre-parcs';
 import { creerVueDesParcelles } from './vue-des-parcelles';
@@ -162,7 +163,13 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
     refusDeContrat: (etat: EtatPartie, commande: CommandeDeContrat) => refusDeContrat(commande, { lire: lecteur(etat), jourDeJeu: etat.jourCourant, graine: etat.graine }),
     refusDeVente: (etat: EtatPartie, commande: CommandeDeVente) => creerVentesAuBordDeLaRoute(monde, parametres).refus(commande, etat.jourCourant, lecteur(etat)),
     refusDeTransfert: (etat: EtatPartie, commande: CommandeDeTransfert) => refusDeTransfert(commande, lecteur(etat), monde(), etat.modules.stocks as EtatDesStocks),
-    refusDeReponse: (etat: EtatPartie, ordre: OrdreDuCarnet) => refusDeReponse(ordre, lecteur(etat), monde(), (etat.modules.scierie as EtatDesScieries).carnets),
+    refusDeReponse: (etat: EtatPartie, ordre: OrdreDuCarnet) => {
+      const { carnets, sciages } = etat.modules.scierie as EtatDesScieries;
+      const refus = refusDeReponse(ordre, lecteur(etat), monde(), carnets);
+      if (refus !== null || ordre.type !== 'acheter_des_sciages') return refus;
+      const commande = carnets[ordre.scierie].acceptees.find((c) => c.id === ordre.commande)!;
+      return creerAchatDeSciages(monde, parametres)(commande, sciages) > disponibleDuJoueur(lecteur(etat), monde()) ? 'tresorerie_insuffisante' : null;
+    },
     refusDePlan: (etat: EtatPartie, ordre: OrdreDeProduction) => refusDePlan(ordre, etat.jourCourant, lecteur(etat)),
     // Ce que ses plans deviendront une fois ces ordres suivis.
     avecLesPlans: (etat: EtatPartie, ordres: OrdreDeProduction[]): EtatPartie => ({ ...etat, modules: { ...etat.modules, plans: ordres.reduce(avecLOrdre, etat.modules.plans as EtatDesPlans) } }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
-import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDesAchats, moisDeProduction, phraseDeLaDestination, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDesRetards, phraseDuBesoinDeTresorerie, phraseDuGoulot, lignesDeLaLigneNeuve, phraseDuChantier, phrasesDeLInstallation, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
+import { ageEnClair, alerteDeSaisie, alerteDuParc, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDuCredit, ligneDeLaCommande, lignesDesAchats, moisDeProduction, offreDuNegociant, phraseDeLaDestination, phraseDeLaReponse, phraseDesAchats, phraseDuBoisDuDehors, phraseDesEncheres, phraseDesRetards, phraseDuBesoinDeTresorerie, phraseDuGoulot, lignesDeLaLigneNeuve, phraseDuChantier, phrasesDeLInstallation, remplissageDuParc, schemaDuFlux, type MaScierie, type ScierieDuBassin } from './scieries';
 
 const espacesSimples = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
 const date = (mois: number) => ({ annee: 1, mois, jourDuMois: 3 });
@@ -31,12 +31,12 @@ const SCIERIE: MaScierie = {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
     reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, sechoirs: { cellules: 1, capaciteM3: 250, occupeM3: 40 }, decoteComptant: 0.05,
     stock: [{ famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 20 }],
-    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true }],
+    acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true, achatCentimes: 475_200 }],
   },
   achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
   plan: { niveau: 'automatique', bois: [], commandes: [], semaines: [], realise: [] },
   chaine: {
-    etages: [], boxes: [], plan: { cetteSemaineM3: 0, pleineCadenceM3: 150 }, commandes: { nombre: 0, aScierM3: 0, joursDeSciage: 0, menacees: 0 },
+    etages: [], stockEntree: { volumeM3: 0, capaciteM3: 100 }, boxes: [], diametreInconnuM3: 0, plan: { cetteSemaineM3: 0, pleineCadenceM3: 150 }, commandes: { nombre: 0, aScierM3: 0, joursDeSciage: 0, menacees: 0 },
     camions: { voyagesAFaire: 0, reserves: [] }, livraisons: [], semaines: [], ruptureLe: null, parcSature: false,
   },
 };
@@ -79,6 +79,8 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
     const [commande] = SCIERIE.carnet.acceptees;
     expect(ligneDeLaCommande(commande).map(espacesSimples)).toEqual(['Pin maritime, construction', '30 m³', '240 €', '3 juillet, année 1']);
     expect(espacesSimples(etatDeLaCommande(commande))).toBe('12 m³ prêts sur 30 m³, retard possible');
+    expect(espacesSimples(offreDuNegociant(commande)!)).toBe('Acheter 18 m³ pour 4 752 €');
+    expect(offreDuNegociant({ ...commande, achatCentimes: null })).toBeNull();
     expect(phraseDesRetards(SCIERIE)).toContain('10 % de la valeur de ce qui manque');
     expect(phraseDesRetards(SCIERIE)).toContain('Vous avez eu 1 retard ');
   });

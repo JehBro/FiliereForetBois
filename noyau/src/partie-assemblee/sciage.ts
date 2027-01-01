@@ -14,9 +14,11 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import { capaciteDuStockDeSciages, clotureALEcheance, prixAuComptant } from '../scierie/carnet';
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
 import { estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
-import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreAuSechoir, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type ProductionDeSciages, type TasDeSciages } from './carnet-de-commandes';
+import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreAuSechoir, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type AchatDeSciages, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type ProductionDeSciages, type TasDeSciages } from './carnet-de-commandes';
 import { chantierDeLigne, estALArret } from './changement-de-ligne';
-import type { LireModule } from './commandes-de-foret';
+import { creerAchatDeSciages } from './achat-de-sciages';
+import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
+import { creerPannesDeLigne } from './pannes-de-ligne';
 import { aAccesAuSurMesure, estSaisie, estSonAnniversaire, exploitantDe, scieriesDuJoueur, scieriesOuvertes, MODULE_DU_PARC, type AnneeDeScierie, type EtatDuParc, type MoisDeSciage } from './exploitants';
 import { ajouterALaFamille, AUCUN_SCIAGE, creerMarcheDesSciages, prixDeReferenceDuProduit, type EtatDesSciages, type ParFamille } from './marche-des-sciages';
 import { creerBoisCertifie } from './bois-certifie';
@@ -202,6 +204,8 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const decoteComptant = lireNombre(p, 'decote_comptant');
   const { sciagesCertifies } = creerBoisCertifie(monde, p);
   const valeurs = creerValeurDesScieries(p);
+  const pannes = creerPannesDeLigne(p);
+  const prixDAchat = creerAchatDeSciages(monde, p);
   const impot = creerCalculDeLImpot(p);
   const anneesDeJugement = lireNombre(p, 'annees_jugement_fin_de_vie');
   const hausseMax = lireNombre(p, 'hausse_cadence_max');
@@ -230,9 +234,16 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   }
 
   function grumesDuJour(scierie: Scierie, plan: PlanDeSciage, semaine: SemaineSciee | null, contexte: ContexteDePas): { prevu: Volume; prises: Prise[] } {
-    if (semaine === null) return { prevu: plan.volumeParJour, prises: prendre(grumesDuParc(scierie, contexte), plan.volumeParJour) };
-    const voulus = aScierAujourdhui(semaine, plan.ecart ?? 0, JOURS_OUVRES - jourDeLaSemaine(contexte.jourDeJeu, p), valeurs.capaciteJour(scierie, contexte.jourDeJeu, contexte.lire));
-    return { prevu: voulus.reduce((s, v) => s + v.volume, 0), prises: prendreSelonLePlan(grumesDuParc(scierie, contexte), voulus, monde()) };
+    // Le prévu est celui d'un jour sans panne.
+    const sansPanne = pannes.hausseSansPanne();
+    const partTournee = 1 - pannes.partPerdueLe(scierie, contexte);
+    if (semaine === null) {
+      const prevu = Math.round(plan.volumeParJour * sansPanne);
+      return { prevu, prises: prendre(grumesDuParc(scierie, contexte), Math.round(prevu * partTournee)) };
+    }
+    const capacite = Math.round(valeurs.capaciteJour(scierie, contexte.jourDeJeu, contexte.lire) * sansPanne);
+    const voulus = (deCeJour: Volume) => aScierAujourdhui(semaine, plan.ecart ?? 0, JOURS_OUVRES - jourDeLaSemaine(contexte.jourDeJeu, p), deCeJour);
+    return { prevu: voulus(capacite).reduce((s, v) => s + v.volume, 0), prises: prendreSelonLePlan(grumesDuParc(scierie, contexte), voulus(Math.round(capacite * partTournee)), monde()) };
   }
 
   function scier(scierie: Scierie, grumes: Prise[], sciages: EtatDesSciages, surMesureM3: number, carnetDuMatin: EtatDuCarnet | null, contexte: ContexteDePas): Sciage {
@@ -400,11 +411,28 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     appliquerCommande(recu, commandeRecue: CommandeDatee, contexte) {
       const etat = recu as EtatDesScieries;
       const ordre = commandeRecue as unknown as OrdreDuCarnet;
-      if (refusDeReponse(ordre, contexte.lire, monde(), etat.carnets) === null) return { ...etat, carnets: { ...etat.carnets, [ordre.scierie]: obeir(carnetDe(etat, ordre.scierie), ordre) } };
+      const refusee = refusDeReponse(ordre, contexte.lire, monde(), etat.carnets) !== null;
+      if (!refusee && ordre.type === 'acheter_des_sciages') return acheterDesSciages(etat, ordre, contexte);
+      if (!refusee) return { ...etat, carnets: { ...etat.carnets, [ordre.scierie]: obeir(carnetDe(etat, ordre.scierie), ordre) } };
       annoncer(contexte, { unite: null, scierie: ordre.scierie, nom: 'commande_sans_effet' });
       return etat;
     },
   };
+
+  // U-0146 : payés comme le joueur est payé des siens, au même délai.
+  function acheterDesSciages(etat: EtatDesScieries, ordre: AchatDeSciages, contexte: ContexteDePas): EtatDesScieries {
+    const { scierie } = ordre;
+    const carnet = carnetDe(etat, scierie);
+    const montant = prixDAchat(carnet.acceptees.find((c) => c.id === ordre.commande)!, etat.sciages);
+    if (montant > disponibleDuJoueur(contexte.lire, monde())) {
+      annoncer(contexte, { unite: null, scierie, nom: 'commande_sans_effet' });
+      return etat;
+    }
+    payerPlusTard(contexte, delaiDePaiement, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste: 'achat_de_sciages' } });
+    annoncer(contexte, { unite: null, scierie, nom: 'sciages_achetes', montant });
+    const avant = etat.deLAnnee[scierie] ?? RIEN_SCIE;
+    return { ...etat, carnets: { ...etat.carnets, [scierie]: obeir(carnet, ordre) }, deLAnnee: { ...etat.deLAnnee, [scierie]: { ...avant, marge: avant.marge - montant } } };
+  }
 
   // D-0293 P9. Le bois d'une année ne compte qu'une fois scié : la variation des stocks est déjà
   // dans la marge. Le joueur, lui, déclare tout ensemble (impots-de-la-partie.ts).
@@ -477,7 +505,9 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       // Sans plan, la ligne du joueur s'arrête ; son stock et ses séchoirs, non.
       if (plan === undefined && !auJoueur) continue;
       const semaine = auJoueur && plan !== undefined ? semaineDuJoueur(scierie, plan.premierJour, semainesPlanifiees[scierie.rang] ?? [], contexte) : null;
-      const { prevu, prises } = plan === undefined || estALArret(contexte.lire, scierie, jourDeJeu) ? { prevu: 0, prises: [] } : grumesDuJour(scierie, plan, semaine, contexte);
+      const tourne = plan !== undefined && !estALArret(contexte.lire, scierie, jourDeJeu);
+      if (auJoueur && tourne && pannes.partPerdueLe(scierie, contexte) > 0) annoncer(contexte, { unite: null, scierie: scierie.rang, nom: 'panne_de_ligne' });
+      const { prevu, prises } = tourne ? grumesDuJour(scierie, plan, semaine, contexte) : { prevu: 0, prises: [] };
       if (semaine !== null) semainesPlanifiees[scierie.rang] = [...(semainesPlanifiees[scierie.rang] ?? []).filter((s) => s.lundi !== semaine.lundi), noterLesPrises(semaine, prises, monde())].slice(-SEMAINES_GARDEES);
       const { scie, venuDehors, annee, auPrix, auDepart, produitCeMois, certifieCeMois, exportes, bilan, carnet } = scier(scierie, prises, sciages, sienneM3, auJoueur ? carnetDe({ carnets }, scierie.rang) : null, contexte);
       if (carnet !== null) carnets[scierie.rang] = livrerLesCommandes(carnet, scierie, contexte);

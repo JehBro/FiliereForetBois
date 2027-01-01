@@ -23,6 +23,7 @@ import { familleDeSciage, type FamilleDeSciage } from '../marche/prix-des-produi
 import { creerAttenteEnForet, type AttenteEnForet } from '../supply/attente-en-foret';
 import { degradationDesEssences } from '../supply/degradation';
 import type { ClasseQualite } from '../supply/stocks';
+import { diametreMoyen } from '../foret/coupe-finale';
 import { bornesDeSciage, finBoutDesBilles, facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
 import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
@@ -139,6 +140,8 @@ export interface Monde {
   partsDesEssences: Record<string, number>;
   // Par essence, part de chaque classe de diamètre qui se vend comme bois d'œuvre dans le bassin.
   partsSciables: PartsSciables;
+  // Par essence, le bois à scier des forêts du premier jour, rangé selon le diamètre moyen de leurs arbres.
+  volumesParDiametre: Record<string, number[]>;
   // CVO des scieries et des ETF, en dix-millièmes de leur chiffre d'affaires.
   tauxCvo: { scierie: number; etf: number };
   chargesMensuelles: Record<string, Centimes>;
@@ -249,8 +252,10 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
     tresoreriesDeDepart: {},
+    volumesParDiametre: {},
     rangsDesComptes: new Map(),
   };
+  monde.volumesParDiametre = lesVolumesParDiametre(bassin, monde);
   monde.chargesMensuelles = lesCharges(monde, p);
   monde.tresoreriesDeDepart = lesTresoreries(monde, p);
   monde.rangsDesComptes = new Map(Object.keys(monde.tresoreriesDeDepart).map((acteur, rang) => [acteur, rang]));
@@ -313,6 +318,22 @@ function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Re
   const surfaces = surfacesParEssence(bassin, unites, unites.keys());
   const total = Object.values(surfaces).reduce((s, x) => s + x, 0);
   return Object.fromEntries(Object.entries(surfaces).map(([essence, surface]) => [essence, surface / total]));
+}
+
+// Une coupe donne des grumes du diamètre moyen de ses arbres : toute la forêt compte dans cette classe.
+function lesVolumesParDiametre(bassin: PaquetDeBassin, { unites, essences, diametresCm, partsSciables }: Monde): Record<string, number[]> {
+  const volumes = Object.fromEntries(Object.keys(essences).map((essence) => [essence, diametresCm.map(() => 0)]));
+  for (const [rang, { depart }] of bassin.unites.entries()) {
+    if (depart === undefined || depart.volumeParClasse.every((v) => v === 0)) continue;
+    const moyenCm = diametreMoyen(depart.volumeParClasse.map((volume, classe) => ({ volume, diametreCm: diametresCm[classe] })));
+    const ecart = (classe: number) => Math.abs(diametresCm[classe] - moyenCm);
+    const classeMoyenne = diametresCm.reduce((proche, _, classe) => (ecart(classe) < ecart(proche) ? classe : proche), 0);
+    for (const { essence, dixMilliemes } of depart.essences) {
+      const aScier = depart.volumeParClasse.reduce((s, v, classe) => s + v * partsSciables[essence][classe], 0);
+      volumes[essence][classeMoyenne] += aScier * dixMilliemes * unites[rang].surfaceM2;
+    }
+  }
+  return volumes;
 }
 
 export const distanceDeLaForetM = ({ unites }: Pick<Monde, 'unites'>, { distancesM }: Scierie, unite: number): number => distancesM[unites[unite].acces];

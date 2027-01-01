@@ -232,6 +232,28 @@ describe('le carnet de commandes (D-0338, U-0140)', () => {
     rienNeSePerd(etat);
   }, 60_000);
 
+  it('un négociant fournit ce qui manque, au prix du marché plus sa marge (U-0146)', () => {
+    const { id } = carnet(proposees).propositions[0];
+    const acheter = { type: 'acheter_des_sciages' as const, scierie: 0, commande: id };
+    expect(partie.refusDeReponse(proposees, acheter)).toBe('commande_inconnue');
+    const acceptee = demander(proposees, 'scierie', repondre(id));
+    const [commande] = carnet(acceptee).acceptees;
+    // La commande se paie au prix du marché, sans prime ; le négociant demande un dixième de plus.
+    const manque = commande.volumeM3 - commande.pretM3;
+    expect(commande.achatCentimes! / (manque * commande.prixM3Centimes * 1.1)).toBeCloseTo(1, 1);
+    expect(partie.refusDeReponse(enCaisse(acceptee, 0), acheter)).toBe('tresorerie_insuffisante');
+    expect(partie.refusDeReponse(acceptee, acheter)).toBeNull();
+
+    const achetee = demander(acceptee, 'scierie', acheter);
+    expect(noms(achetee)).toContain('sciages_achetes');
+    expect((achetee.modules.contrats as EtatDesContrats).echeances).toContainEqual(expect.objectContaining({ de: 'joueur', montant: commande.achatCentimes, motif: { poste: 'achat_de_sciages' } }));
+    // Complète, elle part à la prochaine journée de la scierie, et se paie entière.
+    const livree = attendre(achetee, 3);
+    expect(carnet(livree).acceptees).toEqual([]);
+    expect(noms(livree)).not.toContain('commande_en_retard');
+    rienNeSePerd(livree);
+  }, 60_000);
+
   describe('le stock de sciages (D-0344, D-0354)', () => {
     const regler = (etat: EtatPartie, accepterCeQuiTient: boolean, garderEnStock: boolean) => demander(etat, 'scierie', { type: 'regler_le_carnet', scierie: 0, accepterCeQuiTient, garderEnStock });
 

@@ -3,6 +3,7 @@
 
 import { versM3 } from '../foret/grandeurs';
 import { lireNombre, type Parametres } from '../parametres';
+import type { EtatParc } from '../scierie/reception';
 import { joursCouverts } from '../supply/pilotage';
 import { jourDeLaSemaine } from '../temps/calendrier';
 import { carnetDe, type EtatDuCarnet } from './carnet-de-commandes';
@@ -12,10 +13,10 @@ import type { LireModule } from './commandes-de-foret';
 import { contratsDuJoueur, livraisonsPrevues } from './contrats-d-appro';
 import { estPourLaScierie } from './exploitants';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
+import { creerParcAGrumes } from './parc-a-grumes';
 import { creerReglesDeSechage } from './sechage-des-scieries';
 import { JOURS_OUVRES, volumeParJour, type EtatDesPlans, type EtatDesScieries } from './sciage';
 import { estAuParc, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
-import { classeDuLot } from './transferts-entre-parcs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { MODULE_DES_VOYAGES, voyagesDuLot, type EtatDesVoyages } from './voyages-reserves';
 
@@ -29,6 +30,14 @@ export interface EtageDeLaChaine {
   joursDeSciage: number;
 }
 
+export interface BoxDuParc {
+  classe: string;
+  volumeM3: number;
+  capaciteM3: number;
+  // Le bois qui attend un camion et que ce box, plein, empêche de décharger.
+  bloqueM3: number;
+}
+
 export interface SemaineDeLaChaine<Date = number> {
   // Lundi.
   du: Date;
@@ -39,8 +48,11 @@ export interface SemaineDeLaChaine<Date = number> {
 
 export interface ChaineDeLaScierie<Date = number> {
   etages: EtageDeLaChaine[];
-  // Le parc, box par box : la classe de diamètre, ou null quand on ne la connaît pas.
-  boxes: { classe: string | null; volumeM3: number }[];
+  // Le parc (U-0028) : ce que les camions ont déchargé et qui n'a pas de place dans son box, puis un box par diamètre.
+  stockEntree: { volumeM3: number; capaciteM3: number };
+  boxes: BoxDuParc[];
+  // Réparti entre les boxes, faute d'en connaître le diamètre.
+  diametreInconnuM3: number;
   plan: { cetteSemaineM3: number; pleineCadenceM3: number };
   commandes: {
     nombre: number;
@@ -89,10 +101,18 @@ const totalM3 = (lots: { volumeM3: number }[]): number => lots.reduce((s, l) => 
 
 export function creerChaineDeLaScierie(monde: () => Monde, p: Parametres) {
   const chantiers = creerReglesDeChantier(monde, p);
+  const parcs = creerParcAGrumes(monde, p);
   const valeurs = creerValeurDesScieries(p);
   const { seDemandeSeche } = creerReglesDeSechage(p);
 
   const enM3 = (lots: LotDeBois[]) => versM3(lots.reduce((s, l) => s + l.volume, 0));
+
+  function boxesDuParc(parc: EtatParc, attendent: LotDeBois[]): BoxDuParc[] {
+    const bloques = attendent.filter((l) => parcs.refus(l, parc) === 'box_plein');
+    return parc.boxes
+      .map(({ classe, capacite, occupe }) => ({ classe: monde().classesDeDiametre[classe], volumeM3: versM3(occupe), capaciteM3: versM3(capacite), bloqueM3: enM3(bloques.filter((l) => parcs.rangDuBox(l) === classe)) }))
+      .filter(({ volumeM3, capaciteM3, bloqueM3 }) => volumeM3 > 0 || bloqueM3 > 0 || Math.round(capaciteM3) > 0);
+  }
 
   // D-0354 : le stock a sa part verte et sa part sèche ; ce qui est au séchoir est encore vert.
   function sciages({ stock, enSechage, acceptees }: EtatDuCarnet): { vertsM3: number; secsM3: number } {
@@ -166,17 +186,17 @@ export function creerChaineDeLaScierie(monde: () => Monde, p: Parametres) {
     const { vertsM3, secsM3 } = sciages(carnet);
     const deSciages = (nom: NomDEtage, volumeM3: number): EtageDeLaChaine => ({ nom, volumeM3, joursDeSciage: volumeM3 / sciagesParJourM3 });
 
-    const boxes = new Map<string | null, number>();
-    for (const lot of auParc) boxes.set(classeDuLot(lot, monde()), (boxes.get(classeDuLot(lot, monde())) ?? 0) + versM3(lot.volume));
+    const parc = parcs.trier(scierie, auParc);
     const aScierM3 = carnet.acceptees.reduce((s, c) => s + c.volumeM3 - c.pretM3, 0);
     const parcelles = new Set(auBord.map((l) => l.unite));
     const livraisons = (stocks.livraisons?.[scierie.rang] ?? []).map(({ lundi, prevu, recu }) => ({ du: lundi, prevuM3: versM3(prevu), recuM3: versM3(recu) }));
     const semaines = semainesAVenir(scierie, enM3(auParc.filter((l) => l.transfertVers === undefined)), enM3(ailleurs), partLivree(livraisons), jour, lire);
     const manque = rangDeLaRupture(semaines.map((s) => s.besoinM3), semaines.map((s) => s.possibleM3));
-    const place = scierie.capaciteParc - auParc.reduce((s, l) => s + l.volume, 0);
     return {
       etages: [...boisRond.map(({ nom, volume }) => ({ nom, volumeM3: versM3(volume), joursDeSciage: jours[nom] })), deSciages('sciages_verts', vertsM3), deSciages('sciages_secs', secsM3)],
-      boxes: [...monde().classesDeDiametre, null].flatMap((classe) => (boxes.has(classe) ? [{ classe, volumeM3: boxes.get(classe)! }] : [])),
+      stockEntree: { volumeM3: versM3(parc.stockEntree.occupe), capaciteM3: versM3(parc.stockEntree.capacite) },
+      boxes: boxesDuParc(parc, ailleurs),
+      diametreInconnuM3: enM3(auParc.filter((l) => parcs.rangDuBox(l) === null)),
       plan: { cetteSemaineM3: versM3(volumeParJour(lire<EtatDesPlans>('plans'), scierie, jour) ?? 0) * JOURS_OUVRES, pleineCadenceM3: versM3(pleineCadence) },
       commandes: { nombre: carnet.acceptees.length, aScierM3, joursDeSciage: aScierM3 / sciagesParJourM3, menacees: commandesMenacees },
       camions: {
@@ -186,7 +206,7 @@ export function creerChaineDeLaScierie(monde: () => Monde, p: Parametres) {
       livraisons,
       semaines,
       ruptureLe: manque < 0 ? null : { du: semaines[manque].du, dansSemaines: manque },
-      parcSature: estSature(enM3(ailleurs), ailleurs.some((l) => l.volume <= place)),
+      parcSature: estSature(enM3(ailleurs), ailleurs.some((l) => parcs.refus(l, parc) === null)),
     };
   };
 }

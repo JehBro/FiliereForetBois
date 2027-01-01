@@ -28,6 +28,7 @@ import type { EtatDesForets } from './proprietes';
 import { creerBoisCertifie } from './bois-certifie';
 import { creerBoisFaconne, type ChoisirUnePreneuse } from './bois-faconne';
 import { creerVentesAuBordDeLaRoute, type CommandeDeVente } from './ventes-au-bord-de-la-route';
+import { creerParcAGrumes } from './parc-a-grumes';
 import { annoncer, caractere, EXTERIEUR, payerPlusTard, tresorerie, tresorerieLibre } from './ordres';
 import type { creerNegociants } from './negociants';
 import type { BoisDuChantier, EtatDeLExploitation } from './chantiers';
@@ -83,6 +84,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   const auBordDeLaRoute = creerVentesAuBordDeLaRoute(monde, p);
   const boisFaconne = creerBoisFaconne(monde, p);
   const boisCertifie = creerBoisCertifie(monde, p);
+  const parcs = creerParcAGrumes(monde, p);
   const debouches = creerDebouchesExterieurs(p);
 
   // Une scierie saisie finit de scier son bois, sans en racheter.
@@ -369,7 +371,8 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     if (!peutAcheter(tresorerie(contexte, monde(), acheteur), plancher, presse)) return 0;
 
     const manqueM3 = cibleM3 - besoins.stockM3 - besoins.achetesNonLivresM3;
-    const placeM3 = versM3(scierie.capaciteParc - lotsDuParc(lire<EtatDesStocks>('stocks'), scierie).reduce((s, l) => s + l.volume, 0));
+    // Le camion décharge au stock d'entrée (U-0028).
+    const placeM3 = versM3(parcs.placeALEntree(parcs.trier(scierie, lotsDuParc(lire<EtatDesStocks>('stocks'), scierie))));
     const volumeM3 = Math.min(manqueM3, placeM3, exterieur.resteAchetableM3(besoins.consommationJourM3, dejaAcheteM3));
     const arret = coutDUnArretM3(scierie, contexte);
     const certifie = boisCertifie.sciagesCertifies(scierie, null, contexte);
