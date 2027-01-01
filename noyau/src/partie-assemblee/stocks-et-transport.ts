@@ -21,7 +21,7 @@ import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { scierieActuelle, estPourLaScierie, exploitantDe, scieCetteEssence, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerJourneeDeLaFlotte, MODULE_DE_LA_FLOTTE, type Course } from './flotte-du-joueur';
 import { scierieRemiseCeSoir } from './depart-des-scolytes';
-import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
+import { coutDuTrajet, distanceDeLaForetM, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
 import { creerDepose } from './places-de-depot';
 import { carnetDe } from './carnet-de-commandes';
@@ -219,7 +219,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       // D-0333 P1 : les camions vont au dépôt hors forêt le plus proche qui a de la place.
       lePlusProche({ unite, volume }: LotDeBois) {
         const possibles = (recoivent ? [...parId.values()] : []).filter(({ depot, place }) => 'site' in depot.lieu && volume <= place);
-        const distanceM = ({ lieu }: DepotDuJoueur) => monde().distancesDuSite((lieu as { site: number }).site).unitesM[unite];
+        const distanceM = ({ lieu }: DepotDuJoueur) => monde().distancesDuSite((lieu as { site: number }).site).unitesM[monde().unites[unite].acces];
         return possibles.map((d) => ({ ...d, vers: d, distanceM: distanceM(d.depot) })).sort((a, b) => a.distanceM - b.distanceM || a.depot.id - b.depot.id)[0] ?? null;
       },
     };
@@ -240,7 +240,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const carnet = carnetDe({ carnets }, l.transfertVers ?? scierieDestinataire(siennes, l, monde())!.rang);
       return scie !== undefined && l.qualite !== 'rebut' && carnet.acceptees.some((c) => c.essence === l.essence && c.famille === scie.familles[l.qualite as QualiteSciable]);
     };
-    const distanceKm = (l: LotDeBois) => (l.transfertVers !== undefined ? enKm(distanceDuTransfertM(l, monde())) : estAuDepot(l) ? 0 : enKm(scierieDestinataire(siennes, l, monde())!.distancesM[l.unite]));
+    const distanceKm = (l: LotDeBois) => (l.transfertVers !== undefined ? enKm(distanceDuTransfertM(l, monde())) : estAuDepot(l) ? 0 : enKm(distanceDeLaForetM(monde(), scierieDestinataire(siennes, l, monde())!, l.unite)));
     const choisis = choisirLesEnlevements(attente.filter((l) => siens.has(l.id)).map((l) => ({ ...l, distanceKm: distanceKm(siens.get(l.id)!), sertUneCommandeFerme: sertUneCommandeFerme(siens.get(l.id)!) })), parametres.priorite as PrioriteEnlevement, siens.size);
     return rangs.map((id) => (siens.has(id) ? choisis.shift()! : id));
   }
@@ -281,7 +281,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       if (arrivee === null && scierie === null) continue;
       // D-0330 P1 : une piste ne porte pas un grumier quand le sol est mouillé.
       if (!enlevementParGrumierPossible(origine !== null || lot.transfertVers !== undefined ? 'depot' : lot.surPiste === true ? 'piste' : 'route_empierree', humide)) continue;
-      const distanceM = arrivee !== null ? arrivee.distanceM : lot.transfertVers !== undefined ? distanceDuTransfertM(lot, monde()) : origine !== null ? distanceVersLaScierieM(origine.depot, scierie!.rang, monde()) : scierie!.distancesM[lot.unite];
+      const distanceM = arrivee !== null ? arrivee.distanceM : lot.transfertVers !== undefined ? distanceDuTransfertM(lot, monde()) : origine !== null ? distanceVersLaScierieM(origine.depot, scierie!.rang, monde()) : distanceDeLaForetM(monde(), scierie!, lot.unite);
       const voyages = voyagesDuLot(lot, monde());
       if (reservation !== null && voyages > reservation.vides) continue;
       const toursParJour = voyagesParJour(enKm(distanceM), monde().journeeDeCamion);

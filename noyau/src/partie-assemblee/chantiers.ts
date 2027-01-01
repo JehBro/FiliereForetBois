@@ -4,7 +4,7 @@
 // sol est trop humide ou le danger de feu extrême. Le bois d'industrie se vend au bord de la route.
 
 import { appliquerTaux, type Centimes } from '../argent/argent';
-import { avancerUnChantier, equipesDeRenfort, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
+import { avancerUnChantier, equipesDeRenfort, peutEtreAvance, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import { creerCoupeNonExploitee } from '../marche/coupe-non-exploitee';
 import { estPremierJourDuMois } from '../temps/calendrier';
@@ -184,7 +184,7 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
       if (vise === undefined) return 'chantier_inconnu';
       if (vise.enVente) return 'chantier_en_vente';
       if (vise.entame || chantiers.chantiers.some((c) => c.id === chantier && c.equipe !== undefined)) return 'chantier_commence';
-      if (vise.avance) return 'chantier_deja_avance';
+      if (!peutEtreAvance(vise.avance === true)) return 'chantier_deja_avance';
       return commande.type === 'confier_un_chantier' && commande.aMesEquipes && !jeSaisFaire(lire, vise.unite) ? 'pas_d_equipe' : null;
     },
   };

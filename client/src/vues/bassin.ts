@@ -2,6 +2,7 @@
 // légende, info-bulle et sélection. Aucun dessin ici.
 
 import type { FondDeCarte, Plages, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
+import { type Cadastre, type Redessin } from '../../../noyau/src/bassin/redessins';
 import type { NiveauDeZoom } from './carte';
 import { contourAdouci, poidsDesVoisines, VOISINES_PAR_COTE } from './lissage';
 
@@ -86,6 +87,11 @@ export interface Selection {
   parType: { libelle: string; surfaceHa: number }[];
 }
 
+// Les numéros des occupations du sol commencent loin au-dessus de ceux des forêts, qui deviennent plus
+// nombreuses quand le joueur les découpe. La carte graphique les lit sur trois octets.
+const PREMIERE_OCCUPATION = 2 ** 23;
+const M2_PAR_HA = 10_000;
+
 export class Bassin {
   readonly largeurM: number;
   readonly hauteurM: number;
@@ -96,6 +102,9 @@ export class Bassin {
   private readonly alentours: { occupations: Int32Array; types: Int32Array };
   // Un numéro par parcelle, puis un par occupation du sol hors forêt.
   readonly identites: Int32Array;
+  // Les forêts réunies ou découpées par le joueur, déjà portées sur la carte (U-0167).
+  redessins: Redessin[] = [];
+  private index: number[][] | null = null;
 
   constructor(
     readonly fond: FondDeCarte,
@@ -113,7 +122,7 @@ export class Bassin {
     this.horsBassin = fond.occupations.indexOf('hors_bassin');
     const { largeur, hauteur, occupation, type } = fond.alentours;
     this.alentours = { occupations: deplier(occupation, largeur * hauteur), types: deplier(type, largeur * hauteur) };
-    this.identites = this.unites.map((u, c) => (u === 0 ? fond.unites.length + 1 + this.occupations[c] : u));
+    this.identites = this.unites.map((u, c) => (u === 0 ? PREMIERE_OCCUPATION + this.occupations[c] : u));
     this.largeurM = fond.largeur * fond.pasM;
     this.hauteurM = fond.hauteur * fond.pasM;
   }
@@ -171,16 +180,52 @@ export class Bassin {
   }
 
   // Cellules de chaque unité ; sert à la sélection et aux arbres.
-  readonly cellulesParUnite = (() => {
-    let index: number[][] | undefined;
-    return (): number[][] => {
-      if (index === undefined) {
-        index = this.fond.unites.map(() => []);
-        for (let c = 0; c < this.unites.length; c++) if (this.unites[c] !== 0) index[this.unites[c] - 1].push(c);
-      }
-      return index;
-    };
-  })();
+  cellulesParUnite(): number[][] {
+    if (this.index === null) {
+      this.index = this.fond.unites.map(() => []);
+      for (let c = 0; c < this.unites.length; c++) if (this.unites[c] !== 0) this.index[this.unites[c] - 1].push(c);
+    }
+    return this.index;
+  }
+
+  // U-0167 : porte sur la carte les redessins que le serveur vient d'appliquer. Le cadastre n'est lu que
+  // pour les découpes. Rend vrai si la carte a changé.
+  async suivreLesRedessins(redessins: Redessin[], lireLeCadastre: (forets: number[]) => Promise<Cadastre>): Promise<boolean> {
+    const nouveaux = redessins.slice(this.redessins.length);
+    if (nouveaux.length === 0) return false;
+    const decoupees = nouveaux.flatMap((r) => (r.type === 'detacher' ? r.parcelles.map(([foret]) => foret) : []));
+    const cadastre = await lireLeCadastre(decoupees);
+    for (const redessin of nouveaux) this.redessiner(redessin, cadastre);
+    this.redessins = redessins;
+    return true;
+  }
+
+  private redessiner(redessin: Redessin, cadastre: Cadastre): void {
+    const { unites } = this.fond;
+    const origine = unites[redessin.unite];
+    if (redessin.type === 'reunir') {
+      const { unite, avec } = redessin;
+      this.donner(this.cellulesParUnite()[avec], unite);
+      unites[unite] = { ...origine, surfaceHa: origine.surfaceHa + unites[avec].surfaceHa };
+      unites[avec] = { ...unites[avec], surfaceHa: 0 };
+      return;
+    }
+    const surfaceHa = redessin.surfaceM2 / M2_PAR_HA;
+    unites[redessin.unite] = { ...origine, surfaceHa: origine.surfaceHa - surfaceHa };
+    unites[redessin.nouvelle] = { ...origine, surfaceHa };
+    const siennes = redessin.parcelles.flatMap(([foret, rang]) => deplierLesSuites(cadastre(foret)[rang].cellules)).filter((c) => this.unites[c] === redessin.unite + 1);
+    this.donner(siennes, redessin.nouvelle);
+  }
+
+  private donner(cellules: number[], unite: number): void {
+    for (const c of cellules) this.unites[c] = this.identites[c] = unite + 1;
+    this.index = null;
+  }
+
+  // Une forêt réunie à une autre se retrouve sous le numéro de celle-ci.
+  rangActuel(unite: number): number {
+    return this.redessins.reduce((rang, r) => (r.type === 'reunir' && r.avec === rang ? r.unite : rang), unite);
+  }
 
   // Les alentours du bassin, en grosses cellules : ils continuent le paysage.
   couleurDesAlentours(cellule: number, calque: CalqueDeCouleur): string {
@@ -264,9 +309,20 @@ export class Bassin {
   // Un point au milieu de la parcelle, pour y centrer la carte.
   milieuDe(unite: number): { x: number; y: number } {
     const cellules = this.cellulesParUnite()[unite];
+    if (cellules.length === 0) return this.milieuSansCellule(unite);
     const milieu = cellules[Math.floor(cellules.length / 2)];
     const { largeur, pasM } = this.fond;
     return { x: ((milieu % largeur) + 0.5) * pasM, y: (Math.floor(milieu / largeur) + 0.5) * pasM };
+  }
+
+  // Une part minuscule peut n'avoir gagné aucune cellule de la carte.
+  private milieuSansCellule(unite: number): { x: number; y: number } {
+    for (const r of [...this.redessins].reverse()) {
+      if (r.type !== 'detacher') continue;
+      if (r.nouvelle === unite) return r.detachee.centre;
+      if (r.unite === unite) return r.reste.centre;
+    }
+    return { x: this.largeurM / 2, y: this.hauteurM / 2 };
   }
 
   // null tant que le joueur ne possède rien.
@@ -318,6 +374,13 @@ export function deplier(plages: Plages, taille: number): Int32Array {
   }
   if (debut !== taille) throw new RangeError(`fond de carte illisible : ${debut} cellules au lieu de ${taille}`);
   return valeurs;
+}
+
+// Couples [première cellule, nombre de cellules qui se suivent].
+export function deplierLesSuites(suites: number[]): number[] {
+  const cellules: number[] = [];
+  for (let i = 0; i < suites.length; i += 2) for (let c = 0; c < suites[i + 1]; c++) cellules.push(suites[i] + c);
+  return cellules;
 }
 
 export function octetsDe(couleur: string): [number, number, number] {

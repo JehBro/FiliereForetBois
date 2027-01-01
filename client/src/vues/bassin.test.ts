@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { FondDeCarte, UniteDuFond } from '../../../noyau/src/bassin/fond-de-carte';
+import type { Redessin } from '../../../noyau/src/bassin/redessins';
 import { Bassin, CALQUES_DE_COULEUR, couleursDesCalques, dateEnClair, deplier } from './bassin';
 
 const unite = (type: string, publique: boolean, surfaceHa: number): UniteDuFond => ({
@@ -89,6 +90,23 @@ describe('le bassin de la carte', () => {
     expect(borde.uniteEn(35, 25)).toBeNull();
     expect(borde.couleurDeLaCellule(11, 'type', 'massif')).toBe(borde.couleurDeLaCellule(3, 'type', 'massif'));
     expect(borde.legende('type').map((l) => l.libelle)).not.toContain('Hors du bassin');
+  });
+
+  it('les forêts réunies ou découpées changent sur la carte (U-0167)', async () => {
+    const carte = new Bassin(structuredClone(FOND), new Set([0, 1]));
+    const situation = { centre: { x: 5, y: 15 }, bordeUneRoute: false, voisines: [], separations: [] };
+    // La parcelle cadastrale du bas de la première forêt : ses cellules 4 et 5.
+    const cadastre = async () => () => [0, 1].map((rang) => ({ surfaceM2: 10_000, centre: situation.centre, bordeUneRoute: false, voisines: [], cellules: [4 * rang, 2] }));
+    const decoupe = { type: 'detacher', unite: 0, nouvelle: 2, parcelles: [[0, 1]], surfaceM2: 10_000, detachee: situation, reste: situation, separation: null } as Redessin;
+    expect(await carte.suivreLesRedessins([decoupe], cadastre)).toBe(true);
+    expect([carte.cellulesParUnite()[0], carte.cellulesParUnite()[2]]).toEqual([[0, 1], [4, 5]]);
+    expect(carte.fond.unites.map((u) => u.surfaceHa)).toEqual([2, 12, 1]);
+    // Une forêt nouvelle ne se confond pas avec le champ voisin.
+    expect(new Set([...carte.identites].filter((_, c) => c < 4 || c > 5)).has(carte.identites[4])).toBe(false);
+    const reunion: Redessin = { type: 'reunir', unite: 1, avec: 2 };
+    expect(await carte.suivreLesRedessins([decoupe, reunion], cadastre)).toBe(true);
+    expect([carte.cellulesParUnite()[1], carte.cellulesParUnite()[2], carte.rangActuel(2), carte.fond.unites[1].surfaceHa]).toEqual([[2, 3, 4, 5, 6, 7], [], 1, 13]);
+    expect(await carte.suivreLesRedessins([decoupe, reunion], cadastre)).toBe(false);
   });
 
   it('un fond de carte incomplet est refusé', () => {

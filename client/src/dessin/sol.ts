@@ -164,11 +164,15 @@ export function matiereDuSol(couleurs: THREE.DataTexture, reglages: ReglagesDuSo
 
 // Un numéro par cellule, sur trois octets ; le quatrième vaut 0 hors du bassin.
 export function textureDesIdentites(identites: Int32Array, jouable: (cellule: number) => boolean, largeur: number, hauteur: number): THREE.DataTexture {
-  const octets = new Uint8Array(identites.length * 4);
-  identites.forEach((n, i) => octets.set([n & 255, (n >> 8) & 255, (n >> 16) & 255, jouable(i) ? 255 : 0], i * 4));
-  const texture = new THREE.DataTexture(octets, largeur, hauteur);
-  texture.needsUpdate = true;
+  const texture = new THREE.DataTexture(new Uint8Array(identites.length * 4), largeur, hauteur);
+  ecrireLesIdentites(texture, identites, jouable);
   return texture;
+}
+
+export function ecrireLesIdentites(texture: THREE.DataTexture, identites: Int32Array, jouable: (cellule: number) => boolean): void {
+  const octets = texture.image.data as Uint8Array;
+  identites.forEach((n, i) => octets.set([n & 255, (n >> 8) & 255, (n >> 16) & 255, jouable(i) ? 255 : 0], i * 4));
+  texture.needsUpdate = true;
 }
 
 export function textureDesAltitudes(altitudesM: number[], largeur: number, hauteur: number): THREE.DataTexture {

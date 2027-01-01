@@ -17,6 +17,7 @@ import {
   type SurfacesDuBassin,
   type Zone,
 } from '../../../noyau/src/preparation/calage';
+import { separationDe, type Limite } from '../../../noyau/src/bassin/redessins';
 import type { CourbeParAge } from '../../../noyau/src/foret/croissance';
 import type { Troncon } from '../../../noyau/src/geographie/reseau';
 import { AUCUN, celluleGrossiere, contour, M2_PAR_HA, surfaceCelluleM2, voisines, type Grille } from './grille';
@@ -315,7 +316,7 @@ function sitesDeDepot({ grille: g, reseau }: BassinGenere): { noeud: string; ter
 }
 
 // Les cellules du cadastre que traverse une voie ; une route l'emporte sur une piste.
-function voiesParCellule({ foncier: { grilleDuCadastre: gc }, reseau }: BassinGenere): Voie[] {
+export function voiesParCellule({ foncier: { grilleDuCadastre: gc }, reseau }: BassinGenere): Voie[] {
   const voies = new Array<Voie>(gc.largeur * gc.hauteur).fill(null);
   for (const { sorte, points } of reseau.troncons) {
     const voie = sorte === 'piste' ? 'piste' : 'route';
@@ -334,45 +335,51 @@ function voiesParCellule({ foncier: { grilleDuCadastre: gc }, reseau }: BassinGe
   return voies;
 }
 
+// Entre des groupes de parcelles : la longueur de chaque limite commune, en côtés de cellules, et la voie
+// qui la longe.
+export function limitesEntre({ foncier: { parcelles, grilleDuCadastre: gc } }: BassinGenere, groupes: number[][], voies: Voie[]): { autour: Map<number, Limite>[]; bordeUneRoute: boolean[] } {
+  const groupeDe = new Int32Array(gc.largeur * gc.hauteur).fill(AUCUN);
+  groupes.forEach((groupe, rang) => groupe.forEach((pa) => parcelles[pa].cellules.forEach((i) => (groupeDe[i] = rang))));
+  const autour = groupes.map(() => new Map<number, Limite>());
+  const bordeUneRoute = groupes.map(() => false);
+  groupeDe.forEach((groupe, i) => {
+    if (groupe !== AUCUN && voies[i] === 'route') bordeUneRoute[groupe] = true;
+    for (const v of [i % gc.largeur === gc.largeur - 1 ? AUCUN : i + 1, i + gc.largeur]) {
+      const autre = v === AUCUN ? AUCUN : (groupeDe[v] ?? AUCUN);
+      if (groupe === autre || (groupe === AUCUN && autre === AUCUN)) continue;
+      const voie = [voies[i], voies[v]].includes('route') ? 'route' : (voies[i] ?? voies[v]);
+      if (voie === 'route') for (const g of [groupe, autre]) if (g !== AUCUN) bordeUneRoute[g] = true;
+      if (groupe === AUCUN || autre === AUCUN) continue;
+      const limite = autour[groupe].get(autre) ?? { total: 0, route: 0, piste: 0 };
+      limite.total++;
+      if (voie !== null) limite[voie]++;
+      autour[groupe].set(autre, limite);
+      autour[autre].set(groupe, limite);
+    }
+  });
+  return { autour, bordeUneRoute };
+}
+
 // Autour de chaque unité : celles qui la touchent, dans l'ordre des rangs, et la voie qui les
 // sépare sur plus de la moitié de leur limite. Le feu s'arrête parfois à cette voie (D-0232 I2).
 function alentoursDesUnites(b: BassinGenere): { voisines: number[]; separations: Voie[]; bordeUneRoute: boolean; distanceRouteM: number }[] {
-  const { unites, parcelles, grilleDuCadastre: gc } = b.foncier;
-  const uniteDe = new Int32Array(gc.largeur * gc.hauteur).fill(AUCUN);
-  for (const u of unites) for (const pa of u.parcelles) for (const i of parcelles[pa].cellules) uniteDe[i] = u.id;
+  const { unites, grilleDuCadastre: gc } = b.foncier;
   const voies = voiesParCellule(b);
-  const autour = unites.map(() => new Map<number, { total: number; route: number; piste: number }>());
-  const bordeUneRoute = unites.map(() => false);
-  uniteDe.forEach((unite, i) => {
-    if (unite !== AUCUN && voies[i] === 'route') bordeUneRoute[unite] = true;
-    for (const v of [i % gc.largeur === gc.largeur - 1 ? AUCUN : i + 1, i + gc.largeur]) {
-      const autre = v === AUCUN ? AUCUN : (uniteDe[v] ?? AUCUN);
-      if (unite === autre || (unite === AUCUN && autre === AUCUN)) continue;
-      const voie = [voies[i], voies[v]].includes('route') ? 'route' : (voies[i] ?? voies[v]);
-      if (voie === 'route') for (const u of [unite, autre]) if (u !== AUCUN) bordeUneRoute[u] = true;
-      if (unite === AUCUN || autre === AUCUN) continue;
-      const limite = autour[unite].get(autre) ?? { total: 0, route: 0, piste: 0 };
-      limite.total++;
-      if (voie !== null) limite[voie]++;
-      autour[unite].set(autre, limite);
-      autour[autre].set(unite, limite);
-    }
-  });
+  const { autour, bordeUneRoute } = limitesEntre(b, unites.map((u) => u.parcelles), voies);
   // D-0332 P1 : du milieu de l'unité à la route la plus proche. Sans aucune route, tout est loin.
   const pasDUneRoute = pasDepuis([...voies.keys()].filter((i) => voies[i] === 'route'), gc);
   const distanceRouteM = (unite: Unite) => {
     const pas = pasDUneRoute[celluleDuMilieu(b, unite)];
     return (pas < 0 ? gc.largeur : pas) * gc.pasM;
   };
-  const separation = ({ total, route, piste }: { total: number; route: number; piste: number }): Voie => (2 * route > total ? 'route' : 2 * (route + piste) > total ? 'piste' : null);
   return autour.map((limites, unite) => {
     const rangees = [...limites].sort(([a], [z]) => a - z);
-    return { voisines: rangees.map(([autre]) => autre), separations: rangees.map(([, limite]) => separation(limite)), bordeUneRoute: bordeUneRoute[unite], distanceRouteM: distanceRouteM(unites[unite]) };
+    return { voisines: rangees.map(([autre]) => autre), separations: rangees.map(([, limite]) => separationDe(limite)), bordeUneRoute: bordeUneRoute[unite], distanceRouteM: distanceRouteM(unites[unite]) };
   });
 }
 
 // Le milieu des cellules d'une unité, en mètres entiers.
-function centreDe({ parcelles, grilleDuCadastre: gc }: Foncier, unite: Unite): { x: number; y: number } {
+export function centreDe({ parcelles, grilleDuCadastre: gc }: Foncier, unite: Pick<Unite, 'parcelles'>): { x: number; y: number } {
   const cellules = unite.parcelles.flatMap((pa) => parcelles[pa].cellules);
   const moyenne = (coordonnee: (i: number) => number) => Math.round((cellules.reduce((s, i) => s + coordonnee(i) + 0.5, 0) / cellules.length) * gc.pasM);
   return { x: moyenne((i) => i % gc.largeur), y: moyenne((i) => Math.floor(i / gc.largeur)) };

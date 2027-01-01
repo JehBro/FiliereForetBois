@@ -45,6 +45,12 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
     recetteDeVenteHorsDuBassin: (prixAuPort: Centimes, transport: Centimes, aideOuverte: boolean, aideTransport: Centimes): Centimes =>
       prixAuPort - transport + (aideOuverte ? aideTransport : 0),
 
+    // D-0386 : avoir une scierie n'y change rien.
+    venteHorsDuBassinOuverte: (_joueurAUneScierie: boolean): boolean => true,
+
+    // D-0386 : en période humide, un camion ne va pas chercher le bois resté sur une piste.
+    partLeJourMeme: (pisteHumide: boolean): boolean => !pisteHumide,
+
     negociantAchete: (prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean => prixLocal < prixExterieur - coutDuTransport,
   };
 }

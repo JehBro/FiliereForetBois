@@ -3,6 +3,7 @@
 // D-0302 : sans expertise, même chez soi, on ne connaît que ce qui se voit du chemin. Une
 // expertise donne l'état complet, figé et daté.
 
+import type { Redessin } from '../bassin/redessins';
 import type { Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
@@ -136,6 +137,9 @@ export interface VueDeParcelle<Date = number> {
   saisie: boolean;
   // Sa série, et celles de ses autres forêts qui n'en ont pas (U-0167) ; null si elle n'est pas au joueur.
   serie: { actuelle: VueDeLaSerie | null; libres: { unite: number; surfaceHa: number; essencePrincipale: string }[] } | null;
+  // Ses autres forêts qui touchent celle-ci et pourraient la rejoindre, et ce qui l'interdit ; ce qui interdit
+  // de la découper (U-0167). null si elle n'est pas au joueur.
+  redessin: { voisines: { unite: number; surfaceHa: number; essencePrincipale: string; empechement: RefusDeForet | null }[]; empechementDeDecouper: RefusDeForet | null } | null;
   // Les scieries du joueur, par rang, et celle que sert cette forêt (U-0155). Seulement chez lui.
   mesScieries: number[];
   rattacheeA: number | null;
@@ -200,6 +204,8 @@ export interface SituationDuJoueur<Date = number> {
   scieries: number[];
   parcsSatures: number[];
   objectifsAtteints: string[];
+  // Ses forêts réunies ou découpées, pour la carte (U-0167).
+  redessins: Redessin[];
   // Alerte urgente (D-0253 P3) ; `saisieLe` : jour où la banque se servira.
   retardDePret: { impayeCentimes: Centimes; saisieLe: Date | null } | null;
 }
@@ -400,6 +406,19 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     };
   }
 
+  function redessinDeLaParcelle(etat: EtatPartie, rang: number): NonNullable<VueDeParcelle['redessin']> {
+    const { redessin } = verification;
+    const { acquises } = etat.modules.forets as EtatDesForets;
+    const siennes = monde().unites[rang].voisines.filter((unite) => acquises[unite] === monde().joueur);
+    return {
+      voisines: siennes.map((unite) => ({
+        unite, surfaceHa: surfaceHa(unite), essencePrincipale: essencePrincipale(uniteDe(etat, unite)),
+        empechement: redessin.refusDeReunir([rang, unite], etat.jourCourant, lecteur(etat)),
+      })),
+      empechementDeDecouper: redessin.refusDeCouperEnDeux(rang, etat.jourCourant, lecteur(etat)),
+    };
+  }
+
   function vueDeLaParcelle(etat: EtatPartie, rang: number): VueDeParcelle {
     const unite = uniteDe(etat, rang);
     const forets = etat.modules.forets as EtatDesForets;
@@ -458,6 +477,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       gestionnaire: aMoi ? gestionnaireDuJoueur(etat, rang) : null,
       saisie: forets.saisies.includes(rang),
       serie: aMoi ? serieDeLaParcelle(etat, rang) : null,
+      redessin: aMoi && !forets.saisies.includes(rang) ? redessinDeLaParcelle(etat, rang) : null,
       mesScieries: aMoi ? scieriesDuJoueur(lecteur(etat), monde()).map((s) => s.rang) : [],
       rattacheeA: aMoi ? forets.rattachements[rang] ?? null : null,
       enVente: lots.length === 0 ? null : {
@@ -524,6 +544,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       scieries: scieries.map((s) => s.rang),
       parcsSatures: scieries.filter((s) => placeAuParcM3(etat, s) < unCamionM3).map((s) => s.rang),
       objectifsAtteints: forets.reussites.flatMap((nom) => OBJECTIFS_ATTEINTS_PAR[nom]!),
+      redessins: (etat.modules.croissance as EtatDeLaForet).redessins ?? [],
       retardDePret: impayeCentimes === 0 ? null : { impayeCentimes, saisieLe },
     };
   }

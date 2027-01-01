@@ -87,7 +87,7 @@ export function vueApresKlaus(monde: Monde, { tempete: { le }, aidesLe, finLe, f
   if (ouverture === null) return null;
   return {
     id: 'klaus',
-    surfaceDuJoueurHa: foretsDuJoueur.reduce((s, { unite }) => s + monde.unites[unite].surfaceM2, 0) / M2_PAR_HA,
+    surfaceDuJoueurHa: foretsDuJoueur.reduce((s, { unite }) => s + monde.unites[unite].surfaceDeDepartM2, 0) / M2_PAR_HA,
     // Le prix du jour : il a bougé pendant l'année des bots seuls (D-0369 P1).
     ouverture,
     tempete: tempete === null ? null : {

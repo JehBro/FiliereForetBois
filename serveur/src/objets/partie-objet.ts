@@ -7,7 +7,9 @@ import type { EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { parametresEffectifs } from '../../../noyau/src/parametres/fichier';
 import { lireNombre, type Parametres } from '../../../noyau/src/parametres/lecture';
 import { COMMANDE_DE_CONSIGNE, regler } from '../../../noyau/src/partie-assemblee/consignes-du-joueur';
-import { lireCommandeDeForet, type CommandeDeForet, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { FORETS_PAR_TRANCHE, foretsDOrigine, preparerLaDecoupe, trancheDe, type Cadastre, type ParcelleDuCadastre } from '../../../noyau/src/bassin/redessins';
+import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
+import { lireCommandeDeForet, lireDemandeDeDecoupe, type CommandeDeForet, type DemandeDeDecoupe, type RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { lireCommandeDePret, type CommandeDePret } from '../../../noyau/src/partie-assemblee/emprunts';
 import { fichierDuScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 import { rangDuMois } from '../../../noyau/src/partie-assemblee/mouvements-du-joueur';
@@ -448,11 +450,11 @@ export class Partie extends DurableObject<Env> {
       if (ouverte === null) return null;
       const { jeu, partie } = ouverte;
       const parametres = ouverte.parametres;
-      if (unites.some((unite) => unite >= jeu.monde().unites.length)) return { parcelles: [] };
+      if (unites.some((unite) => unite >= (partie.etat.modules.croissance as EtatDeLaForet).unites.length)) return { parcelles: [] };
       const enAttente = commandesDeForetEnAttente(partie, joueur);
       const parcelles = unites.map((unite) => ({
         ...daterLaParcelle(jeu.vueDeLaParcelle(partie.etat, unite), (jour) => dateDuJoueur(jour, parametres)),
-        demandeEnAttente: enAttente.find((c) => c.unite === unite)?.type ?? null,
+        demandeEnAttente: enAttente.find((c) => c.unite === unite || ('avec' in c && c.avec.includes(unite)))?.type ?? null,
       }));
       return { parcelles };
     });
@@ -580,8 +582,9 @@ export class Partie extends DurableObject<Env> {
       const ouverte = await this.ouvrir();
       if (ouverte === null) return null;
       const { partie, jeu } = ouverte;
-      const contenu = lireCommande(recu, jeu.boisDuBassin(), ouverte.entete.depart.metier === 'scieur');
-      const refus = contenu === null ? 'commande_refusee' : 'consigne' in contenu ? refusDeConsigne(ouverte, contenu) : refusDuJeu(ouverte, acteur, contenu);
+      const decoupe = lireDemandeDeDecoupe(recu);
+      const contenu = decoupe !== null ? await this.preparerLaDecoupe(ouverte, decoupe) : lireCommande(recu, jeu.boisDuBassin(), ouverte.entete.depart.metier === 'scieur');
+      const refus = contenu === null ? (decoupe === null ? 'commande_refusee' : 'decoupe_impossible') : 'consigne' in contenu ? refusDeConsigne(ouverte, contenu) : refusDuJeu(ouverte, acteur, contenu);
       if (refus !== null) {
         await this.consigner({ sorte: 'commande_refusee', motif: refus });
         return { refus };
@@ -595,6 +598,22 @@ export class Partie extends DurableObject<Env> {
         throw erreur;
       }
     });
+  }
+
+  // U-0167 : le joueur choisit des parcelles cadastrales, le cadastre dit le reste. La partie ne le garde pas
+  // en mémoire : il est dix fois plus lourd qu'elle. null si ce n'est pas une découpe possible.
+  private async preparerLaDecoupe({ entete, jeu, partie }: PartieOuverte, { unite, parcelles }: DemandeDeDecoupe): Promise<CommandeLue | null> {
+    const { redessins } = jeu.situationDuJoueur(partie.etat);
+    if (unite >= (partie.etat.modules.croissance as EtatDeLaForet).unites.length) return null;
+    const tranches = new Map<number, ParcelleDuCadastre[][]>();
+    for (const tranche of new Set(foretsDOrigine(redessins, unite).map(trancheDe))) {
+      const reponse = await this.env.FICHIERS.fetch(`https://fichiers/cadastre/${bassinDuDepart(entete.depart)}/${tranche}.json`);
+      if (!reponse.ok) return null;
+      tranches.set(tranche, await reponse.json<ParcelleDuCadastre[][]>());
+    }
+    const cadastre: Cadastre = (foret) => tranches.get(trancheDe(foret))?.[foret % FORETS_PAR_TRANCHE] ?? [];
+    const decoupe = preparerLaDecoupe(cadastre, redessins, unite, parcelles);
+    return decoupe === null ? null : { type: 'decouper_la_foret', unite, apres: redessins.length, ...decoupe, module: 'forets' };
   }
 
   // D-0210 : pris par le serveur au moment du feedback, limité à ce que le joueur voit.
@@ -720,6 +739,8 @@ function lireCommande(recu: unknown, bois: BoisDuBassin, scieurDeDepart: boolean
 const refusDeConsigne = ({ partie, jeu }: PartieOuverte, { scierie }: ConsigneLue): RefusDeCommande | null =>
   (scierie === undefined || jeu.situationDuJoueur(partie.etat).scieries.includes(scierie) ? null : 'commande_refusee');
 
+const REDESSINS: CommandeDeForet['type'][] = ['reunir_des_forets', 'decouper_la_foret'];
+
 // Une seule demande par forêt et par jour de jeu, un seul prêt, une seule offre de scierie : la suivante dépend de la réponse.
 function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Exclude<CommandeLue, { consigne: Consigne }>): RefusDeCommande | null {
   if (commande.module === MODULE_DES_CARTES) return jeu.refusDeCarte(partie.etat, commande);
@@ -729,6 +750,8 @@ function refusDuJeu({ partie, jeu }: PartieOuverte, acteur: string, commande: Ex
   }
   if (commande.module === 'forets') {
     if (commandesDeForetEnAttente(partie, acteur).some((c) => c.unite === commande.unite)) return 'demande_en_attente';
+    // Une forêt redessinée change les limites de ses voisines : la suivante attend le lendemain.
+    if (REDESSINS.includes(commande.type) && commandesDeForetEnAttente(partie, acteur).some((c) => REDESSINS.includes(c.type))) return 'demande_en_attente';
     return jeu.refus(partie.etat, commande);
   }
   if (commande.module === MODULE_DU_DEPOT) return commandesEnAttente(partie, acteur).some((c) => c.type !== COMMANDE_DE_CONSIGNE.type) ? 'demande_en_attente' : jeu.refusDeDepot(partie.etat, commande);

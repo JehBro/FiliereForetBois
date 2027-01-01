@@ -17,16 +17,19 @@ import iconeJournal from 'lucide-static/icons/scroll-text.svg';
 import plus from 'lucide-static/icons/plus.svg';
 import fleche from 'lucide-static/icons/navigation.svg';
 import toutVoir from 'lucide-static/icons/maximize.svg';
+import { foretsDOrigine, type Cadastre, type Redessin } from '../../../noyau/src/bassin/redessins';
 import { CALQUES_DE_COULEUR, nombreHa, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
 import { longueurDeLEchelle } from '../vues/carte';
 import { type VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
 import type { MarcheDesForets } from '../vues/forets-a-vendre';
+import { planDeDecoupe, type PlanDeDecoupe } from '../vues/redessin';
 import { phraseDuRetard } from '../vues/finances';
 import type { Journal } from '../vues/journal';
 import type { Retour } from '../vues/retour';
 import type { Commander } from './actions-de-parcelle';
 import { dessin, element } from './elements';
+import { regrouperLaSelection } from './redessin';
 import { ficheDeParcelle, ficheDeSelection } from './panneau-parcelle';
 import { ouvrirAvantDePartir, type AccesAuDepart } from './avant-de-partir';
 import iconeBoutique from 'lucide-static/icons/shopping-bag.svg';
@@ -80,6 +83,7 @@ export interface Situation {
   disponibleCentimes: number;
   valeurNetteCentimes: number;
   miennes: number[];
+  redessins: Redessin[];
   gerees: number[];
   objectifsAtteints: string[];
   // Un monde d'essai d'administrateur (D-0139).
@@ -95,6 +99,8 @@ export interface Situation {
 export interface AccesAuxForets {
   parcelles(unites: number[]): Promise<VueDeParcelle[]>;
   marche(): Promise<MarcheDesForets>;
+  // Les parcelles cadastrales des forêts du premier jour qu'on lui nomme.
+  cadastre(forets: number[]): Promise<Cadastre>;
   commander: Commander;
 }
 
@@ -112,7 +118,7 @@ export interface AccesAuRetour {
 
 export interface CarteOuverte {
   // Quand la partie avance.
-  actualiser(situation: Situation): void;
+  actualiser(situation: Situation): Promise<void>;
   // V10 : à chaque tranche du rattrapage, puis pour le résumé.
   montrerLeRetour(retour: Retour, termine: boolean): void;
   // Sa fiche du moment, si le joueur ne l'a pas encore lue.
@@ -213,14 +219,25 @@ export function afficherCarte(
     if (tutoriel !== null) page.querySelector('.carte-ecran')!.append(tutoriel);
   }
 
-  function actualiser(suivante: Situation): void {
+  async function actualiser(suivante: Situation): Promise<void> {
     const { miennes } = bassin;
+    const redessinee = await bassin.suivreLesRedessins(suivante.redessins, forets.cadastre);
     montrerLaSituation(suivante);
     scenario = suivante.scenario;
-    if (suivante.miennes.length !== miennes.size) scene.montrerMesParcelles();
+    if (redessinee || suivante.miennes.length !== miennes.size) scene.montrerMesParcelles();
+    if (redessinee) montrerLeRedessin();
     void chargerLeMarcheDesForets();
     // Le joueur est peut-être en train d'écrire une offre : sa fiche ne bouge pas sous ses doigts.
     if (selection.size === 1 && !panneau.contains(document.activeElement)) lireLeDetail();
+  }
+
+  // Une forêt choisie peut avoir changé de limites, ou avoir rejoint sa voisine.
+  function montrerLeRedessin(): void {
+    scene.redessinerLesForets();
+    preparerLaMiniCarte(calqueChoisi);
+    const suivies = new Set([...selection].map((unite) => bassin.rangActuel(unite)));
+    if (suivies.size === selection.size && [...suivies].every((unite) => selection.has(unite))) scene.montrerLaSelection(selection);
+    else choisir(suivies);
   }
 
   // Une fiche neuve s'ouvre d'elle-même, mais jamais par-dessus un autre écran.
@@ -375,7 +392,8 @@ export function afficherCarte(
       ...[...bassin.gerees].map((unite) => actif(`${bassin.infoBulle(unite)[0]}, en gestion`, () => allerA(unite))));
   }
 
-  function allerA(unite: number): void {
+  function allerA(ancienRang: number): void {
+    const unite = bassin.rangActuel(ancienRang);
     choisir(new Set([unite]));
     scene.centrer(bassin.milieuDe(unite), LARGEUR_VUE_SUR_UN_ACTIF_M);
   }
@@ -508,12 +526,18 @@ export function afficherCarte(
       (parcelles) => {
         if (selection !== attendue) return;
         const [parcelle] = parcelles;
-        panneau.replaceChildren(boutonFermer(), ...(parcelles.length === 1 ? ficheDeParcelle(parcelle, bassin, commander, ongletOuvert) : [...contenuDuPanneau(), ...ficheDeSelection(parcelles)]));
+        panneau.replaceChildren(boutonFermer(), ...(parcelles.length === 1 ? ficheDeParcelle(parcelle, bassin, commander, ongletOuvert, () => parcellesADecouper(parcelle.unite)) : [...contenuDuPanneau(), ...ficheDeSelection(parcelles), ...regrouperLaSelection(parcelles, commander)]));
       },
       () => {
         if (selection === attendue) panneau.append(element('p', { class: 'message' }, 'Le détail n’a pas pu être chargé. Cliquez de nouveau sur la parcelle.'));
       },
     );
+  }
+
+  // U-0167 : lues seulement si le joueur ouvre la découpe.
+  async function parcellesADecouper(unite: number): Promise<PlanDeDecoupe> {
+    const cadastre = await forets.cadastre(foretsDOrigine(bassin.redessins, unite));
+    return planDeDecoupe(cadastre, bassin.redessins, unite, bassin.fond.largeur);
   }
 
   async function commander(commande: Parameters<Commander>[0]): Promise<string | null> {

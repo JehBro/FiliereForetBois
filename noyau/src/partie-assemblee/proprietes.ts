@@ -77,6 +77,7 @@ export type NomDeNouvelle =
   | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'debroussaillement_fait' | 'debroussaillement_termine' | 'debroussaillement_impaye' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'foret_certifiee_pefc' | 'foret_certifiee_fsc' | 'coupe_hors_certification' | 'certification_suspendue' | 'certification_terminee' | 'certification_impayee'
   | 'gestion_prise' | 'entreprise_certifiee' | 'certificat_termine' | 'certificat_impaye' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue' | 'gestion_confiee' | 'gestion_a_reprendre' | 'gestion_reprise' | 'coupe_du_gestionnaire'
+  | 'forets_reunies' | 'foret_decoupee' | 'foret_detachee'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
   | 'depot_a_autoriser' | 'depot_ouvert' | 'depot_revendu' | 'depot_saisi' | 'desserte_renforcee' | 'bois_bloque_sur_piste'
   | 'scenario_termine'
@@ -137,6 +138,8 @@ export interface VenteDeForet {
   vendeur: string;
   acheteur: string;
   prix: Centimes;
+  // Ce jour-là : le joueur a pu la redessiner depuis.
+  surfaceM2: number;
   // Celle de la forêt le jour de la vente (D-0131 point 5).
   categorie: string;
 }
@@ -188,8 +191,12 @@ export interface Proprietes {
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
-// Refaire la liste coûte un parcours du bassin : elle ne change que le jour d'une signature.
+// Refaire la liste coûte un parcours du bassin : elle ne change que le jour d'une signature, ou quand le
+// joueur redessine ses forêts, ce qui change aussi `acquises`.
 const dejaCalculees = new WeakMap<EtatDesForets['acquises'], Proprietes>();
+
+// Une forêt réunie à une autre n'est plus à personne.
+const PERSONNE: Proprietaire = { id: '', archetype: 'A1', unites: [], surfaceHa: 0 };
 
 export function proprietesActuelles(monde: Monde, { acquises }: Pick<EtatDesForets, 'acquises'>): Proprietes {
   const connues = dejaCalculees.get(acquises);
@@ -197,19 +204,27 @@ export function proprietesActuelles(monde: Monde, { acquises }: Pick<EtatDesFore
   const changements = Object.entries(acquises).map(([unite, id]) => ({ unite: Number(unite), id }));
   const parId = new Map(monde.proprietaires.map((pr) => [pr.id, pr]));
   parId.set(monde.joueur, proprietaireDuJoueur(monde.joueur));
-  const touches = new Set(changements.flatMap(({ unite, id }) => [monde.unites[unite].proprietaire.id, id]));
+  const { videes } = monde;
+  const touches = new Set([...videes.map((unite) => monde.unites[unite].proprietaire.id), ...changements.flatMap(({ unite, id }) => [monde.unites[unite].proprietaire.id, id])]);
   for (const id of touches) parId.set(id, { ...parId.get(id)!, unites: [...parId.get(id)!.unites] });
-  for (const { unite, id } of changements) {
-    const { proprietaire, surfaceM2 } = monde.unites[unite];
-    const [ancien, nouveau] = [parId.get(proprietaire.id)!, parId.get(id)!];
+  // Celui du premier jour rend ce que la forêt mesurait ce jour-là, même redessinée depuis.
+  const retirer = (unite: number): void => {
+    const { proprietaire, surfaceDeDepartM2 } = monde.unites[unite];
+    const ancien = parId.get(proprietaire.id)!;
     ancien.unites = ancien.unites.filter((u) => u !== unite);
-    ancien.surfaceHa -= surfaceM2 / M2_PAR_HA;
+    ancien.surfaceHa -= surfaceDeDepartM2 / M2_PAR_HA;
+  };
+  for (const unite of videes) retirer(unite);
+  for (const { unite, id } of changements) {
+    retirer(unite);
+    const { surfaceM2 } = monde.unites[unite];
+    const nouveau = parId.get(id)!;
     nouveau.unites.push(unite);
     nouveau.surfaceHa += surfaceM2 / M2_PAR_HA;
   }
   const proprietes: Proprietes = {
     proprietaires: [...parId.values()],
-    de: (unite) => parId.get(acquises[unite] ?? monde.unites[unite].proprietaire.id)!,
+    de: (unite) => (videes.includes(unite) ? PERSONNE : parId.get(acquises[unite] ?? monde.unites[unite].proprietaire.id)!),
   };
   dejaCalculees.set(acquises, proprietes);
   return proprietes;

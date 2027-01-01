@@ -66,7 +66,9 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   // Abattre et débarder coûte dehors ce que cela coûte en moyenne ici.
   let travaux: Centimes | undefined;
   function travauxM3(): Centimes {
-    const { recolte, unites } = monde();
+    // Celles du premier jour : le prix de dehors ne dépend pas de ce que le joueur redessine.
+    const { recolte } = monde();
+    const unites = monde().unites.filter(({ acces }, rang) => acces === rang);
     return (travaux ??= depuisEuros(unites.reduce((s, { terrain, desserte }) => s + recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte), 0) / unites.length));
   }
 
@@ -109,6 +111,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     prixAuPortM3,
     transportAuPortM3,
     aideJusquAuPortM3,
+    partLeJourMeme: debouches.partLeJourMeme,
     // D-0382 P3.
     recetteDuJoueurM3(lot: LotDeBois, jour: number): number {
       const aide = aideJusquAuPortM3(boisDeLaCrise(lot), jour);

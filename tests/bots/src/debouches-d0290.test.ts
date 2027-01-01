@@ -74,3 +74,14 @@ describe('Vente du joueur hors du bassin [D-0382 P3]', () => {
     expect(DebouchesExterieurs.recetteDeVenteHorsDuBassin(6_000, 2_000, false, 1_500)).toBe(4_000);
   });
 });
+
+describe('Vente hors du bassin, lectures confirmées [D-0386]', () => {
+  it('ouverte au joueur qui a une scierie', () => {
+    expect(DebouchesExterieurs.venteHorsDuBassinOuverte(true)).toBe(true);
+  });
+
+  it('le bois part le jour même, sauf sur une piste humide', () => {
+    expect(DebouchesExterieurs.partLeJourMeme(false)).toBe(true);
+    expect(DebouchesExterieurs.partLeJourMeme(true)).toBe(false);
+  });
+});

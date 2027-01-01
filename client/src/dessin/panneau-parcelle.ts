@@ -10,6 +10,7 @@ import {
 import { actionsDeLaParcelle, demanderUneExpertise, type Commander } from './actions-de-parcelle';
 import { element } from './elements';
 import { barreDeParts, courbe, histogramme } from './graphiques';
+import type { LireLePlan } from './redessin';
 import { onglets } from './onglets';
 
 const CLASSES: ClasseDeQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
@@ -19,7 +20,7 @@ const lignes = (contenu: Ligne[]) =>
 
 const aide = (texte: string) => element('p', { class: 'aide' }, texte);
 
-export function ficheDeParcelle(p: VueDeParcelle, bassin: Bassin, commander: Commander, ongletOuvert: { rang: number }): HTMLElement[] {
+export function ficheDeParcelle(p: VueDeParcelle, bassin: Bassin, commander: Commander, ongletOuvert: { rang: number }, lireLePlan: LireLePlan): HTMLElement[] {
   const [titre, , propriete] = bassin.infoBulle(p.unite);
   return [
     element('h2', {}, titre),
@@ -27,7 +28,7 @@ export function ficheDeParcelle(p: VueDeParcelle, bassin: Bassin, commander: Com
     ...onglets('Fiche de la parcelle', 'fiche', [
       { nom: 'Peuplement', contenu: () => [...peuplement(p), demanderUneExpertise(p, commander)] },
       { nom: 'Foncier', contenu: () => [lignes(foncier(p, bassin.nomDeLaDesserte(p.desserte)))] },
-      { nom: 'Actions', contenu: () => actionsDeLaParcelle(p, commander) },
+      { nom: 'Actions', contenu: () => actionsDeLaParcelle(p, commander, lireLePlan) },
       { nom: 'Historique', contenu: () => evenements(p) },
     ], ongletOuvert),
   ];

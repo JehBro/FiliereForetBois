@@ -126,7 +126,7 @@ export function creerRelevesDuBanc(partie: PartieAssemblee, graine: number, para
   // D-0313 P2 : le prix à l'hectare de chaque forêt vendue pendant la partie.
   function prixDesForetsVenduesHa(etat: EtatPartie): number[] {
     const { ventes } = etat.modules.forets as EtatDesForets;
-    return ventes.map(({ prix, unite }) => (prix / CENTIMES_PAR_EURO / partie.monde().unites[unite].surfaceM2) * M2_PAR_HA);
+    return ventes.map(({ prix, surfaceM2 }) => (prix / CENTIMES_PAR_EURO / surfaceM2) * M2_PAR_HA);
   }
 
   // D-0316 P4 : les scieries fermées en moyenne par an, sur toute la partie, et le parc de départ.

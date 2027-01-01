@@ -276,6 +276,12 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     return { ...etat, prets: vendu.bien === 'foret' ? prets.filter((x) => x.restantDu > 0) : solder(prets, contexte) };
   }
 
+  // La forêt `avec` a rejoint `unite` (D-0384 P1) : elle garantit toujours le prêt qui l'a payée.
+  function suivreLaForet(etat: EtatDesEmprunts, unite: number, avec: number): EtatDesEmprunts {
+    const prets = etat.prets.map((pret): Pret => (pret.gage?.bien === 'foret' && pret.gage.numero === avec ? { ...pret, gage: { bien: 'foret', numero: unite } } : pret));
+    return { ...etat, prets, choix: [...new Set(etat.choix.map((choisie) => (choisie === avec ? unite : choisie)))] };
+  }
+
   return {
     nom: 'emprunts',
     rythme: 'jour',
@@ -306,6 +312,7 @@ export function creerEmprunts(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     executerOrdre(etat, ordre: Ordre, contexte) {
       if (ordre.type === 'signer') return signer(etat as EtatDesEmprunts, ordre.pret as PretDemande, contexte, ordre.nature as NatureDePret | undefined, ordre.gage as Gage | undefined);
       if (ordre.type === 'bien_vendu') return rembourserLeGage(etat as EtatDesEmprunts, ordre.gage as Gage, ordre.prix as Centimes, contexte);
+      if (ordre.type === 'foret_reunie') return suivreLaForet(etat as EtatDesEmprunts, ordre.unite as number, ordre.avec as number);
       return encaisserUneSaisie(etat as EtatDesEmprunts, ordre.montant as Centimes, contexte);
     },
   };

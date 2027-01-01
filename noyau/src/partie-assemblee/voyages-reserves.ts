@@ -16,7 +16,7 @@ import type { LireModule } from './commandes-de-foret';
 import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
 import { depotsDuJoueur, enlevementsDeLaConsigne } from './depot-du-joueur';
 import { scierieDestinataire, scieriesDuJoueur } from './exploitants';
-import { coutDuTrajet, profilHebdomadaire, type Monde } from './monde';
+import { coutDuTrajet, distanceDeLaForetM, profilHebdomadaire, type Monde } from './monde';
 import { annoncer, payer } from './ordres';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
 
@@ -70,9 +70,10 @@ export function creerReglesDeVoyage(monde: () => Monde, p: Parametres) {
   function distanceM(unite: number, lire: LireModule): number | null {
     const sites = depotsDuJoueur(lire).flatMap(({ lieu }) => ('site' in lieu ? [lieu.site] : []));
     const { destination } = enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p));
-    if (destination === 'depot' && sites.length > 0) return Math.min(...sites.map((site) => monde().distancesDuSite(site).unitesM[unite]));
+    if (destination === 'depot' && sites.length > 0) return Math.min(...sites.map((site) => monde().distancesDuSite(site).unitesM[monde().unites[unite].acces]));
     const lot = boisCoupe(lire).find((l) => l.unite === unite);
-    return lot === undefined ? null : scierieDestinataire(scieriesDuJoueur(lire, monde()), lot, monde())?.distancesM[unite] ?? null;
+    const scierie = lot === undefined ? null : scierieDestinataire(scieriesDuJoueur(lire, monde()), lot, monde());
+    return scierie === null ? null : distanceDeLaForetM(monde(), scierie, unite);
   }
 
   const annulationsRetenues = (lire: LireModule, jour: number): number =>

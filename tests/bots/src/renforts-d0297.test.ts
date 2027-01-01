@@ -58,3 +58,10 @@ describe('Avancer un chantier contre un surcoût [D-0385]', () => {
     expect(ChantiersETF.avancerUnChantier(1_000_000, 0.2, 100, 14)).toEqual({ prix: 1_200_000, debut: 114, autresChantiersRetardes: false });
   });
 });
+
+describe('Un chantier ne s’avance qu’une fois [D-0386]', () => {
+  it('refusé s’il a déjà été avancé', () => {
+    expect(ChantiersETF.peutEtreAvance(false)).toBe(true);
+    expect(ChantiersETF.peutEtreAvance(true)).toBe(false);
+  });
+});

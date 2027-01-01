@@ -42,7 +42,8 @@ export interface VueDesCorbieres<D = number> {
 
 const M2_PAR_HA = 10_000; // constante : unité de surface
 
-const surfaceHa = ({ unites }: Monde, rangs: number[]) => rangs.reduce((s, rang) => s + unites[rang].surfaceM2, 0) / M2_PAR_HA;
+// Un scénario se joue sur les forêts de son premier jour : ce que le joueur redessine après n'y change rien.
+const surfaceHa = ({ unites }: Monde, rangs: number[]) => rangs.reduce((s, rang) => s + unites[rang].surfaceDeDepartM2, 0) / M2_PAR_HA;
 
 export function creerSuiviDesCorbieres(monde: () => Monde, scenario: () => DepartDesCorbieres, valeurNette: (lire: LireModule, jour: number) => Centimes, p: Parametres) {
   const indemnites = (lire: LireModule): Centimes =>

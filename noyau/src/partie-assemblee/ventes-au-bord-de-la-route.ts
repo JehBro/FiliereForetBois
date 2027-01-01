@@ -18,7 +18,7 @@ import { scieriesDuJoueur } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
 import { enPeriodeHumide } from './arrets-de-chantier';
 import { creerBoisCertifie } from './bois-certifie';
-import { coutDuTrajet, type Monde, type Scierie } from './monde';
+import { coutDuTrajet, distanceDeLaForetM, type Monde, type Scierie } from './monde';
 import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, parcelleDuDepot } from './depot-du-joueur';
 import { annoncer, EXTERIEUR, payer } from './ordres';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
@@ -69,8 +69,7 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
 
   const exterieur = creerExterieurDuBassin(monde, p);
   const recetteHorsDuBassin = (lot: LotDeBois, jour: number): number => versM3(lot.volume) * exterieur.recetteDuJoueurM3(lot, jour);
-  // En période humide, un camion ne va pas chercher le bois resté sur une piste.
-  const peutPartir = ({ surPiste }: LotDeBois, jour: number, lire: LireModule): boolean => surPiste !== true || !enPeriodeHumide(lire, monde(), jour);
+  const peutPartir = ({ surPiste }: LotDeBois, jour: number, lire: LireModule): boolean => exterieur.partLeJourMeme(surPiste === true && enPeriodeHumide(lire, monde(), jour));
 
   function prixDuJour({ essence, qualite, unite, volume }: LotDeBois, lire: LireModule): Centimes {
     const { terrain, desserte } = monde().unites[unite];
@@ -94,7 +93,7 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
 
   function distanceM(lot: LotDeBois, scierie: Scierie, lire: LireModule): number {
     const depot = sonDepot(lot, lire);
-    return depot === null ? scierie.distancesM[lot.unite] : distanceVersLaScierieM(depot, scierie.rang, monde());
+    return depot === null ? distanceDeLaForetM(monde(), scierie, lot.unite) : distanceVersLaScierieM(depot, scierie.rang, monde());
   }
 
   return {

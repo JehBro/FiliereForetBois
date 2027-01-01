@@ -11,7 +11,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { coursDEauParSorte, octetsDe, type Bassin, type CalqueDeCouleur } from '../vues/bassin';
 import { calquesVisibles, equidistanceDesCourbes, niveauDeZoom, type Calque, type NiveauDeZoom } from '../vues/carte';
 import { ForetDessinee } from './arbres';
-import { matiereDuSol, textureDesAltitudes, textureDesIdentites, type ReglagesDuSol } from './sol';
+import { ecrireLesIdentites, matiereDuSol, textureDesAltitudes, textureDesIdentites, type ReglagesDuSol } from './sol';
 
 // Choix d'affichage, sans effet sur le jeu : largeurs de terrain, en mètres, où l'on change
 // de niveau de zoom (D-0195).
@@ -340,6 +340,13 @@ export class SceneDeLaCarte {
     this.contourDeMesParcelles = this.remplacerLeContour(this.contourDeMesParcelles, this.bassin.miennes, '#d55e00', 4);
   }
 
+  // U-0167 : des forêts ont été réunies ou découpées.
+  redessinerLesForets(): void {
+    ecrireLesIdentites(this.sol.identites.value, this.bassin.identites, (c) => !this.bassin.estHorsDuBassin(c));
+    this.plantee = null;
+    this.colorier(this.calque);
+  }
+
   private remplacerLeContour(ancien: LineSegments2 | null, unites: ReadonlySet<number>, couleur: string, epaisseur: number): LineSegments2 | null {
     if (ancien !== null) {
       this.scene.remove(ancien);
@@ -348,8 +355,9 @@ export class SceneDeLaCarte {
       ancien.material.dispose();
     }
     this.demanderUneImage();
-    if (unites.size === 0) return null;
-    const contour = this.traitsPoses(this.bassin.contour(unites), couleur, epaisseur);
+    const trace = this.bassin.contour(unites);
+    if (trace.length === 0) return null;
+    const contour = this.traitsPoses(trace, couleur, epaisseur);
     contour.material.resolution.set(this.toile.clientWidth, this.toile.clientHeight);
     this.passerDevantLesArbres(contour);
     this.scene.add(contour);

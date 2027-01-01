@@ -2,6 +2,7 @@ node_modules/
 parametres/parametres-prives.json
 client/dist/
 client/cartes/
+client/cadastre/
 client/bassins/
 outils/banc-b6/resultats/
 client/encyclopedie.json

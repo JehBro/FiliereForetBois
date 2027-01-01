@@ -23,7 +23,9 @@ export function creerDegatsEnForet(monde: () => Monde, p: Parametres) {
   const renouvellement = creerRenouvellement(monde, p);
   const assurances = creerAssurances(monde, p);
 
-  return function abattreDesArbres(cause: CauseDeChablis, coups: Coup[], contexte: ContexteDePas): void {
+  return function abattreDesArbres(cause: CauseDeChablis, touchees: Coup[], contexte: ContexteDePas): void {
+    // Une forêt réunie à une autre n'existe plus.
+    const coups = touchees.filter(({ unite }) => !monde().videes.includes(unite));
     if (coups.length === 0) return;
     const { de } = proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets'));
     const avant = contexte.lire<EtatDeLaForet>('croissance').unites;

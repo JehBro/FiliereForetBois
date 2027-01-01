@@ -5,6 +5,7 @@
 // mortalité de fond (D-0227 F4, D-0287) puis bois mort (D-0227 F2).
 
 import type { EtatDeDepart, PaquetDeBassin } from '../bassin/format';
+import type { Decoupe, Redessin } from '../bassin/redessins';
 import { ecartEnCloche } from '../calcul/cloche';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
@@ -37,6 +38,7 @@ import {
   type LoisDePeuplement,
   type TypeDePeuplement,
 } from './lois-du-fichier';
+import { detacherLePeuplement, reunirLesPeuplements, viderLUnite } from './redessin-des-peuplements';
 
 export interface UniteForestiere {
   id: string;
@@ -59,7 +61,10 @@ export interface UniteForestiere {
 
 export interface EtatDeLaForet {
   region: string;
+  // Une forêt réunie à une autre y reste, sans surface.
   unites: UniteForestiere[];
+  // Absent tant que le joueur n'a rien redessiné (U-0167).
+  redessins?: Redessin[];
 }
 
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
@@ -138,10 +143,13 @@ export type OrdreALaForet =
   | { type: 'changer_de_traitement'; unite: number }
   // D-0333 P1 : la surface d'une place de dépôt sort de la production.
   | { type: 'sortir_de_la_production'; unite: number; surfaceM2: number }
-  | { type: 'sortir_les_chablis'; unite: number; part: number };
+  | { type: 'sortir_les_chablis'; unite: number; part: number }
+  | { type: 'reunir'; unite: number; avec: number }
+  | ({ type: 'detacher'; unite: number } & Decoupe);
 
 function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour, parametres }: Pick<ContexteDePas, 'jourDeJeu' | 'parametres'>): EtatDeLaForet {
   if (ordre.type === 'prelever') return prelever(foret, ordre, jour, parametres);
+  if (ordre.type === 'reunir' || ordre.type === 'detacher') return redessiner(foret, ordre, jour);
   const unites = [...foret.unites];
   if (ordre.type === 'sortir_de_la_production') unites[ordre.unite] = { ...unites[ordre.unite], surfaceM2: unites[ordre.unite].surfaceM2 - ordre.surfaceM2 };
   else if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
@@ -153,6 +161,22 @@ function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour,
   } else if (ordre.type === 'changer_de_traitement') unites[ordre.unite] = changerDeTraitement(unites[ordre.unite], lectureEnMemoire(parametres));
   else for (const { unite, parts, repriseLe } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour, repriseLe);
   return { ...foret, unites };
+}
+
+// Les peuplements et la liste des redessins changent ensemble : le monde de la partie se lit dans la liste.
+function redessiner(foret: EtatDeLaForet, ordre: Extract<OrdreALaForet, { type: 'reunir' | 'detacher' }>, jour: number): EtatDeLaForet {
+  const unites = [...foret.unites];
+  const { unite } = ordre;
+  const redessins = foret.redessins ?? [];
+  if (ordre.type === 'reunir') {
+    unites[unite] = reunirLesPeuplements(unites[unite], unites[ordre.avec], jour);
+    unites[ordre.avec] = viderLUnite(unites[ordre.avec]);
+    return { ...foret, unites, redessins: [...redessins, ordre] };
+  }
+  const nouvelle = unites.length;
+  const { reste, detachee } = detacherLePeuplement(unites[unite], ordre.surfaceM2, nouvelle);
+  unites[unite] = reste;
+  return { ...foret, unites: [...unites, detachee], redessins: [...redessins, { ...ordre, nouvelle }] };
 }
 
 function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever, jour: number, parametres: Parametres): EtatDeLaForet {
@@ -182,7 +206,7 @@ function pasDuMois(foret: EtatDeLaForet, contexte: ContexteDePas): EtatDeLaForet
   const effets = effetsDeLAnnee(foret.region, contexte);
   const jours = joursDuMois(jourDeJeu);
   const unites = anneeFinie.map((unite) => {
-    if (unite.repriseLe !== undefined && unite.repriseLe > jourDeJeu) return unite;
+    if (unite.surfaceM2 === 0 || (unite.repriseLe !== undefined && unite.repriseLe > jourDeJeu)) return unite;
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');
     const { etat, mortalite } = pousser(unite.peuplement, loi, { joursDuMois: jours, effetAnnee: effets(unite.essences) });
     return { ...unite, peuplement: etat, mortaliteDeLAnnee: unite.mortaliteDeLAnnee + mortalite };
