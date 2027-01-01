@@ -94,7 +94,7 @@ describe('réunir deux forêts voisines (D-0384 P1)', () => {
   });
 
   it('refuse ce qui n\'est pas voisin, pas au joueur, pas du même contrat ou en vente', () => {
-    const avecLaPetite = { type: 'reunir_des_forets', unite: grande, avec: [petite] } as const;
+    const avecLaPetite: CommandeDeForet = { type: 'reunir_des_forets', unite: grande, avec: [petite] };
     expect(partie.refus(aMoi, { type: 'reunir_des_forets', unite: grande, avec: [ailleurs] })).toBe('forets_pas_voisines');
     expect(partie.refus(aMoi, { type: 'reunir_des_forets', unite: grande, avec: [mondeDe(aMoi).unites[grande].voisines.find((v) => v !== petite) ?? ailleurs + 1] })).toBe('pas_a_vous');
     expect(partie.refus(reunie, avecLaPetite)).toBe('pas_a_vous');
