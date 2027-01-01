@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
 import { Miniflare, type MiniflareOptions, Response as ReponseLocale, type Request as RequeteLocale } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FORETS_PAR_TRANCHE, trancheDe } from '../../noyau/src/bassin/redessins';
 import { paquetDePartie } from '../../noyau/src/bassin/paquet-de-partie';
 import type { FichierParametres } from '../../noyau/src/parametres/fichier';
 import { bassinDEssai, bassinEtSonDessin, parametresComplets } from '../../outils/preparation-scenario/src/bassin-d-essai';
@@ -56,7 +57,8 @@ beforeAll(async () => {
   const bassinDuScenario = bassinCompresse(bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 12_000));
   const fichier = (adresse: string) => {
     const tranche = /\/cadastre\/grand_est\/(\d+)\.json$/.exec(adresse);
-    if (tranche !== null) return ReponseLocale.json(tranches[Number(tranche[1])]);
+    // La dernière tranche manque : le site répond alors par sa page.
+    if (tranche !== null) return Number(tranche[1]) === tranches.length - 1 ? new ReponseLocale('<!doctype html>', { headers: { 'content-type': 'text/html' } }) : ReponseLocale.json(tranches[Number(tranche[1])]);
     if (adresse.endsWith('/encyclopedie.json')) return ReponseLocale.json({ notions: NOTIONS });
     return new ReponseLocale(adresse.includes('/landes.') ? bassinDuScenario : bassin);
   };
@@ -351,6 +353,8 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(await decouper([[unite, 1]])).toBe('pas_a_vous');
     expect(await decouper([[unite, 0], [unite, 1]])).toBe('decoupe_impossible');
     expect(await decouper([[unite + 1, 0]])).toBe('decoupe_impossible');
+    const sansCadastre = trancheDe(cadastre.length - 1) * FORETS_PAR_TRANCHE;
+    expect(await demander({ type: 'decouper_la_foret', unite: sansCadastre, parcelles: [[sansCadastre, 0]] })).toBe('decoupe_impossible');
     expect(await decouper('tout')).toBe('commande_refusee');
     expect(await demander({ type: 'decouper_la_foret', unite: 10 ** 7, parcelles: [[0, 0]] })).toBe('decoupe_impossible');
     // Le navigateur ne dit pas lui-même ce que devient la forêt.

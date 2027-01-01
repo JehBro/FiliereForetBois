@@ -6,41 +6,60 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-101 : croissance du pin d'Alep mesurée, compte d'un m³ d'épicéa, et lectures sur les séries et la vente hors du bassin
-Où : D-0382 P1 et P3, D-0383 P6, D-0384, D-0385 ; U-0145, U-0163, U-0167
+### Remontée R-102 : effet d'une croissance corrigée, ce que paie la marge des scieries, et lectures sur les forêts réunies et découpées
+Où : D-0386 P1 et P3, D-0384 P1, D-0198 K3 et K4 ; U-0167
 
-**1. Le pin d'Alep pousse trop lentement dans le jeu, et non trop vite.** R-98 (4j) disait le contraire : c'était une supposition, et la mesure la contredit. Placettes de l'IGN, toute la France, futaies régulières où l'essence fait au moins 75 % du volume, médianes en m³/ha/an (`outils/preparation-scenario/mesurer-pin-d-alep.mjs`) :
+**1. Croissance des plantations résineuses après 45 ans : l'écart et son effet.** Placettes de l'IGN, toute la France, futaies régulières du type « résineux de plantation », médianes en m³/ha/an (`outils/preparation-scenario/mesurer-plantations-resineuses.mjs`) :
 
-| Âge | Pin d'Alep, placettes | Mesuré | Jeu | Pin maritime, placettes | Mesuré | Jeu |
+| Âge | Placettes | Mesuré | Jeu | Jeu, courbe corrigée |
+| --- | --- | --- | --- | --- |
+| moins de 30 ans | 1 472 | 15,6 | 10,9 | 10,8 |
+| 30 à 45 ans | 1 116 | 12,1 | 10,4 | 12,3 |
+| 45 à 60 ans | 1 002 | 8,4 | 5,0 | 9,0 |
+| 60 à 80 ans | 615 | 4,9 | 2,0 | 6,2 |
+| plus de 80 ans | 371 | 3,7 | 0,4 | 2,5 |
+
+La courbe corrigée garde la forme du jeu : `courbe_production_totale` du type 4 passerait de A 553, k 0,058, c 3,9 à A 915, k 0,027, c 2. Elle suit les placettes après 45 ans et s'écarte peu de l'ancienne avant.
+Son effet, mesuré en jouant deux fois la même partie des bots pendant 10 ans, avec l'ancienne courbe puis la nouvelle (une seule graine, donc un ordre de grandeur) :
+
+| Bassin | Part de ces plantations | Récolte sur 10 ans | Bois sur pied de ces plantations après 10 ans | Leur valeur au départ | après 5 ans | après 10 ans |
 | --- | --- | --- | --- | --- | --- | --- |
-| moins de 30 ans | 74 | 2,5 | 1,0 | 902 | 13,6 | 10,6 |
-| 30 à 45 ans | 119 | 2,2 | 1,1 | 489 | 9,2 | 8,3 |
-| 45 à 60 ans | 166 | 2,6 | 0,8 | 472 | 6,5 | 4,3 |
-| 60 à 80 ans | 134 | 1,9 | 0,5 | 382 | 5,8 | 2,3 |
-| plus de 80 ans | 138 | 1,8 | 0,2 | 198 | 5,3 | 0,6 |
+| Landes | 66 % de la forêt | + 1 % | + 7 % | + 11 % | + 27 % | + 7 % |
+| Auvergne-Rhône-Alpes | 4 % | + 2 % | + 6 % | + 15 % | + 26 % | + 25 % |
 
-Le jeu lit la hauteur des arbres pour juger le terrain : il prend une forêt de pin d'Alep pour du pin maritime sur un terrain très pauvre. Le même tableau montre un défaut plus large : passé 45 ans, le pin maritime aussi pousse trop lentement.
-La courbe propre n'est pas construite : ses valeurs doivent entrer au fichier de paramètres. La limite est écrite dans la fiche du scénario, comme D-0383 P6 le prévoit.
+La récolte ne bouge presque pas : les écarts de 1 à 2 % sont de l'ordre du hasard. Le bois en plus reste debout. La valeur, elle, monte tout de suite, parce qu'elle compte la croissance à venir. Sur toute la forêt des Landes, elle gagne 9 % au départ, et elle finit à 5 % de moins après 10 ans, sans doute parce que le bois plus abondant fait baisser les prix.
+Le pin d'Alep y gagne aussi (1,3 m³ au lieu de 0,8 entre 45 et 60 ans, pour 2,6 mesurés), mais il lui faut encore sa propre courbe.
 Options vues :
-A. Une courbe propre au pin d'Alep, calée sur ce tableau. Elle ne sert presque qu'à « Feu des Corbières », où cinq ans de croissance pèsent peu.
-B. Revoir d'abord la courbe des plantations résineuses après 45 ans, qui touche toutes les régions, puis le pin d'Alep.
-Recommandation du développeur : B, après janvier ; non décidée.
+A. Intégrer la courbe corrigée pour janvier. Une seule valeur change dans le fichier ; les forêts résineuses valent plus cher dès l'achat.
+B. Garder l'ancienne courbe jusqu'après janvier. Une plantation de plus de 60 ans continue de pousser deux à dix fois trop lentement : attendre pour couper y perd trop.
+Recommandation du développeur : A ; non décidée. Dans la même mise à jour, le pin d'Alep peut attendre.
 
-**2. Le compte d'un m³ d'épicéa est fait (D-0382 P1).** Il contient des prix privés : il est remis au fondateur hors de ce dépôt. Ce qu'on peut en dire ici : les sciages paient à peu près le bois, comme au point de calage ; les connexes paient bien moins que le coût de sciage, alors qu'ils devraient le couvrir. Leur prix dans le fichier date de 2015 (S-0307), quand les autres sont récents. S'y ajoute la marge que toute scierie bot demande (`marge_cible`, 10 %, sans source) : à elle seule, elle dépasse ce qui reste à une scierie moyenne.
-À chercher : un prix récent des connexes de résineux, et une source pour la marge.
+**2. Ce que le jeu retire avant la marge des scieries (`marge_cible`).** Quand une scierie bot fixe ce qu'elle peut payer un lot sur pied, elle compte les sciages et les connexes qu'elle en tirera, puis retire, dans cet ordre :
+a. le coût de sciage (`cout_transformation_m3`), salaires compris ;
+b. le transport jusqu'à la scierie ;
+c. l'abattage et le débardage.
+La marge de 10 % se prend sur ce qui reste, donc sur la valeur du bois sur pied, et non sur le chiffre d'affaires. Elle diminue quand le parc se vide, jusqu'à disparaître.
+Ne sont pas retirés avant : l'entretien de la ligne, l'amortissement, la contribution interprofessionnelle, les intérêts des prêts et l'impôt. Il n'y a pas non plus de frais généraux. C'est donc la marge qui doit les payer. Une marge tirée d'un résultat net après amortissement serait trop basse à cette place : il faudrait d'abord retirer l'entretien et l'amortissement. Le compte chiffré, privé, est remis au fondateur hors de ce dépôt.
 
 **3. Lectures à confirmer, construites.**
-a. Un joueur qui a une scierie peut aussi vendre hors du bassin son bois au bord de la route. Les ventes aux scieries et à l'industrie lui restent fermées, comme avant.
-b. Le bois vendu hors du bassin part le jour même. Celui qu'une piste humide bloque ne part pas.
-c. Un chantier ne s'avance qu'une fois.
-d. Une forêt n'est que dans une série à la fois.
-e. Une coupe de série se vend forêt par forêt, chacune à un prix minimum tiré de son expertise. Une forêt sans expertise, déjà en vente ou en chantier reste de côté.
-f. Assurer ou débroussailler une série se paie en une fois : s'il manque de l'argent pour une forêt, rien n'est fait.
+a. Réunies, les forêts gardent le numéro, la route, la pente et le sol de la plus grande.
+b. Deux forêts séparées par une route ou une piste sont voisines : elles peuvent se réunir.
+c. La réunion est refusée si le traitement diffère, si le bois ne se sort pas avec les mêmes machines, si l'assurance, la certification ou l'entretien diffèrent, ou si la plus petite porte un dépôt ou une route payée par le joueur.
+d. Une forêt en vente, en chantier, en cours d'expertise ou dont la replantation attend une décision ne se redessine pas.
+e. Un prêt garanti par une forêt suit la forêt réunie. Une forêt qui garantit un prêt ne se découpe pas.
+f. Une part détachée est d'un seul tenant, sans surface minimale. Elle garde les arbres, les contrats et la desserte de sa forêt d'origine, et le prix payé se partage selon la surface.
+g. Une forêt ne se redessine pas pendant un scénario daté : les joueurs y sont comparés sur les mêmes forêts.
+h. L'avenant au PSG n'est pas demandé : dans la partie, le joueur n'a pas encore de PSG.
 
-**4. Reste à construire, sans question : réunir et découper des forêts (D-0384 P1).** Le calcul de la fusion existe et passe ses tests, mais le joueur n'y a pas encore accès. La partie suppose partout que les forêts du départ ne changent pas de contour : c'est un chantier à part.
+**4. Seuils de surface.** Découper une forêt peut faire passer chaque part sous la surface qui demande une autorisation de coupe. D-0384 prévoit de rouvrir la question si les joueurs fusionnent pour contourner une règle ; la découpe s'y prête davantage.
+Options vues : A. ne rien changer, et regarder ce que font les joueurs ; B. compter ensemble, pour l'autorisation, les coupes de parts détachées depuis moins de quelques années.
+Recommandation du développeur : A ; non décidée.
 Ce qui est bloqué : rien.
 
 ## Closes
+
+### Remontée R-101 : croissance du pin d'Alep mesurée, compte d'un m³ d'épicéa, et lectures sur les séries et la vente hors du bassin
+Close par D-0386 (2027-01-01). Les prix des connexes de résineux sont à jour, et les lectures 3a à 3f sont confirmées. Réunir et découper des forêts est construit. L'effet d'une croissance corrigée et les coûts retirés avant la marge des scieries sont dans R-102.
 
 ### Remontée R-100 : redessiner ses unités de gestion, ce que font une fusion inégale et une série
 Close par D-0384 (2027-01-01). Les séries sont construites : un même ordre de coupe, d'assurance ou de débroussaillement pour toutes leurs forêts. La fusion de forêts d'âges différents est calculée, mais pas encore ouverte au joueur : voir R-101, point 4.

@@ -35,7 +35,7 @@ export function creerMondeDuJour(construire: () => Monde): { monde: () => Monde;
 // Un ordre à la forêt peut changer le monde : le module qui l'a donné lit le nouveau aussitôt après.
 export function situerLeModule(module: ModuleDuNoyau, situer: Situer): ModuleDuNoyau {
   const { agir, appliquerCommande, etatInitial, executerOrdre, nom } = module;
-  const ici = (contexte: ContexteDePas) => situer(contexte.lire<EtatDeLaForet>(FORET));
+  const ici = (etat: unknown, contexte: ContexteDePas) => situer(nom === FORET ? (etat as EtatDeLaForet) : contexte.lire<EtatDeLaForet>(FORET));
   return {
     ...module,
     etatInitial(jourDeDepart, graine) {
@@ -43,18 +43,18 @@ export function situerLeModule(module: ModuleDuNoyau, situer: Situer): ModuleDuN
       return etatInitial(jourDeDepart, graine);
     },
     agir(etat, contexte) {
-      ici(contexte);
+      ici(etat, contexte);
       return agir(etat, contexte);
     },
     ...(appliquerCommande === undefined ? {} : {
       appliquerCommande(etat, commande, contexte) {
-        ici(contexte);
+        ici(etat, contexte);
         return appliquerCommande(etat, commande, contexte);
       },
     }),
     ...(executerOrdre === undefined ? {} : {
       executerOrdre(etat, ordre, contexte) {
-        ici(contexte);
+        ici(etat, contexte);
         const suivant = executerOrdre(etat, ordre, contexte);
         if (nom === FORET) situer(suivant as EtatDeLaForet);
         return suivant;

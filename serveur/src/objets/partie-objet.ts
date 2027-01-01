@@ -608,7 +608,8 @@ export class Partie extends DurableObject<Env> {
     const tranches = new Map<number, ParcelleDuCadastre[][]>();
     for (const tranche of new Set(foretsDOrigine(redessins, unite).map(trancheDe))) {
       const reponse = await this.env.FICHIERS.fetch(`https://fichiers/cadastre/${bassinDuDepart(entete.depart)}/${tranche}.json`);
-      if (!reponse.ok) return null;
+      // Sans ce fichier, c'est la page du jeu qui répond (wrangler.toml).
+      if (!reponse.ok || !reponse.headers.get('content-type')?.includes('json')) return null;
       tranches.set(tranche, await reponse.json<ParcelleDuCadastre[][]>());
     }
     const cadastre: Cadastre = (foret) => tranches.get(trancheDe(foret))?.[foret % FORETS_PAR_TRANCHE] ?? [];
