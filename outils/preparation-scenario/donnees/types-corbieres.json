@@ -1,0 +1,35 @@
+{
+ "source": "IGN, inventaire forestier national, données brutes, campagnes 2005 et suivantes (Licence Ouverte)",
+ "unite": "nombre de placettes",
+ "regions": {
+  "corbieres": {
+   "plaine": {
+    "1": 132,
+    "2": 177,
+    "3": 62,
+    "4": 241,
+    "5": 181,
+    "6": 376,
+    "7": 0
+   },
+   "colline": {
+    "1": 162,
+    "2": 155,
+    "3": 34,
+    "4": 242,
+    "5": 252,
+    "6": 324,
+    "7": 0
+   },
+   "montagne": {
+    "1": 366,
+    "2": 575,
+    "3": 82,
+    "4": 275,
+    "5": 659,
+    "6": 856,
+    "7": 0
+   }
+  }
+ }
+}

@@ -92,8 +92,10 @@ describe('faire une offre sur une coupe', () => {
   });
 
   it('un peu sous le prix demandé, le vendeur contre-propose, et tient sa parole', () => {
-    const lot = lotDe(scieur, aPrixDemande);
-    const etat = offrir(scieur, lot.lot, Math.round(lot.prixDemandeCentimes! * 0.98));
+    const unPeuSous = (c: CoupeEnVente) => offrir(scieur, c.lot, Math.round(c.prixDemandeCentimes! * 0.98));
+    // Un vendeur accommodant accepte aussitôt : il faut en trouver un qui négocie.
+    const lot = lotDe(scieur, (c) => aPrixDemande(c) && offres(unPeuSous(c)).negociations.length > 0);
+    const etat = unPeuSous(lot);
     const { contreProposition } = offres(etat).negociations[0];
     expect(contreProposition).toBeGreaterThan(lot.prixDemandeCentimes! * 0.98);
     expect(contreProposition).toBeLessThanOrEqual(lot.prixDemandeCentimes!);

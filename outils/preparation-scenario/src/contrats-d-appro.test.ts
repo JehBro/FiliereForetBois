@@ -130,7 +130,10 @@ describe('le joueur sans scierie vend par contrat (U-0122)', () => {
   });
 
   it('le prix ne change qu’à la révision, tous les six mois (I-0043 P4)', () => {
-    const signe = avec(demander(libres, demande()), (c) => (c.vendeur === 'joueur' ? { livreM3: 1e9 } : {}));
+    // Une scierie qui ferme rompt ses contrats : il faut un client encore ouvert à la révision.
+    const ouvertes = new Set(contrats(attendre(arrivee, 200)).map((c) => c.scierie));
+    const { scierie, vendeur, essence, maxAnnuelM3 } = possibles().find((c) => ouvertes.has(c.scierie))!;
+    const signe = avec(demander(libres, demande({ scierie, vendeur, essence, volumeAnnuelM3: maxAnnuelM3 })), (c) => (c.vendeur === 'joueur' ? { livreM3: 1e9 } : {}));
     const prix = (etat: EtatPartie) => partie.vueDuMarche(etat).contrats[0].prixParQualite;
     expect(prix(attendre(signe, 170))).toEqual(prix(signe));
     const revise = attendre(signe, 200);

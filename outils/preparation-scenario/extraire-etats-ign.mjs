@@ -2,7 +2,7 @@
 // (D-0042, D-0188 : l'état se tire dans les distributions IGN du type, il n'est jamais
 // copié d'une placette).
 //
-// Usage : node extraire-etats-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes | vosges]
+// Usage : node extraire-etats-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes | vosges | corbieres]
 // Source : IGN, inventaire forestier national, export des données brutes (Licence Ouverte).
 //
 // Une loi est mesurée sur les placettes de la région (D-0279 point 3). Quand elles sont
@@ -65,7 +65,7 @@ function volumeDeLaCourbe(type, ageAns) {
   return A * (1 - Math.exp(-k * ageAns)) ** c;
 }
 
-const { dossier, sortie, perimetre, regionDe } = lireLesArguments('extraire-etats-ign.mjs');
+const { dossier, sortie, perimetre, regionDe, espece } = lireLesArguments('extraire-etats-ign.mjs');
 
 // 1. Une ligne par placette.
 const placettes = new Map();
@@ -83,11 +83,12 @@ await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V'
   if (veget !== '0' && veget !== '') return;
   const poids = Number(w) || 0;
   const volume = (Number(v) || 0) * poids;
-  const e = essence(espar);
+  const e = essence(espece(espar));
   const p = placettes.get(`${campagne}|${idp}`);
   if (p === undefined || c13 === '') return;
   const diametreCm = (Number(c13) / Math.PI) * 100;
-  p.groupes.set(groupe(espar), (p.groupes.get(groupe(espar)) ?? 0) + volume);
+  const g = groupe(espece(espar));
+  p.groupes.set(g, (p.groupes.get(g) ?? 0) + volume);
   p.essences.set(e, (p.essences.get(e) ?? 0) + volume);
   p.classes[classeDeDiametre(diametreCm)] += volume;
   p.surfaceTerriere += poids * diametreCm * diametreCm;

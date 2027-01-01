@@ -30,12 +30,13 @@ export function daterLeScenario(vue: VueDuScenario | null, dater: Dater): VueDuS
     const { epidemie } = vue;
     return { ...vue, finLe: dater(vue.finLe), epidemie: epidemie && { ...epidemie, depuisLe: dater(epidemie.depuisLe), aidesLe: dater(epidemie.aidesLe) } };
   }
+  if (vue.id === 'corbieres') return { ...vue, feu: vue.feu && { ...vue.feu, le: dater(vue.feu.le), finLe: dater(vue.feu.finLe) } };
   return { ...vue, tempete: vue.tempete && { ...vue.tempete, le: dater(vue.tempete.le), aidesLe: dater(vue.tempete.aidesLe), finLe: dater(vue.tempete.finLe) } };
 }
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat, degagement, aide, assurance, certification, gestion, gestionnaire, venteDeMaForet: vente } = vue;
+  const { expertise, negociation, achat, degagement, aide, assurance, debroussaillement, certification, gestion, gestionnaire, venteDeMaForet: vente } = vue;
   return {
     ...vue,
     expertise: expertise && { ...expertise, jour: dater(expertise.jour) },
@@ -43,6 +44,7 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
     negociation: negociation && { ...negociation, relancePossibleLe: siConnu(negociation.relancePossibleLe) },
     achat: achat && { ...achat, signatureLe: dater(achat.signatureLe) },
     assurance: assurance && { ...assurance, echeanceLe: dater(assurance.echeanceLe) },
+    debroussaillement: debroussaillement && { ...debroussaillement, entretien: debroussaillement.entretien && { ...debroussaillement.entretien, echeanceLe: dater(debroussaillement.entretien.echeanceLe) } },
     certification: certification && {
       ...certification,
       engagement: certification.engagement && { ...certification.engagement, echeanceLe: dater(certification.engagement.echeanceLe), suspendueJusquAu: siConnu(certification.engagement.suspendueJusquAu) },

@@ -109,6 +109,9 @@ const PHRASES: Record<NomDEvenement, (montant: string) => string> = {
   assurance_souscrite: (m) => `forêt assurée pour un an, ${m}.`,
   assurance_terminee: () => 'assurance arrêtée comme vous l’avez demandé. La forêt n’est plus couverte.',
   assurance_impayee: (m) => `votre trésorerie ne suffisait pas pour la prime d’assurance de ${m}. La forêt n’est plus couverte.`,
+  debroussaillement_fait: (m) => `forêt débroussaillée contre le feu, ${m}.`,
+  debroussaillement_termine: () => 'entretien arrêté comme vous l’avez demandé. Les broussailles reviennent.',
+  debroussaillement_impaye: (m) => `votre trésorerie ne suffisait pas pour l’entretien de ${m}. Les broussailles reviennent.`,
   indemnite_recue: (m) => `l’assurance vous verse ${m}.`,
   passage_en_irregulier: () => 'forêt conduite en futaie irrégulière. Les diamètres mettront des dizaines d’années à se mélanger.',
   passage_en_regulier: () => 'passage en futaie régulière décidé. Il commencera à la prochaine coupe finale.',
@@ -244,6 +247,9 @@ const CATEGORIES: Record<NomDEvenement, Categorie> = {
   assurance_souscrite: 'argent',
   assurance_terminee: 'argent',
   assurance_impayee: 'argent',
+  debroussaillement_fait: 'foret',
+  debroussaillement_termine: 'foret',
+  debroussaillement_impaye: 'argent',
   indemnite_recue: 'argent',
   passage_en_irregulier: 'foret',
   passage_en_regulier: 'foret',
@@ -265,7 +271,7 @@ export const categorieDe = (nom: NomDEvenement): Categorie => CATEGORIES[nom];
 const URGENTS: ReadonlySet<NomDEvenement> = new Set(['tempete', 'scolytes', 'coupe_en_retard', 'echeance_impayee', 'foret_saisie', 'scierie_saisie', 'equipe_saisie', 'camion_saisi', 'depot_saisi']);
 
 // À surveiller : ce qui attend une décision du joueur (D-0309 P13).
-const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee', 'certificat_impaye']);
+const A_SURVEILLER: ReadonlySet<NomDEvenement> = new Set(['bois_abattu_sans_acheteur', 'livraison_impossible', 'bois_bloque_sur_piste', 'contre_proposition', 'contre_proposition_de_coupe', 'coupe_invendue', 'contrat_mal_livre', 'contrat_rompu', 'contrat_termine', 'commande_en_retard', 'coupe_autorisation_refusee', 'signature_impossible', 'scierie_aux_encheres', 'degagement_a_decider', 'aide_a_demander', 'assurance_impayee', 'debroussaillement_impaye', 'foret_retiree_de_la_vente', 'vente_de_foret_annulee', 'certification_suspendue', 'certification_impayee', 'certificat_impaye']);
 
 export const niveauDe = (nom: NomDEvenement): NiveauDAlerte => (URGENTS.has(nom) ? 'urgent' : A_SURVEILLER.has(nom) ? 'a_surveiller' : 'information');
 

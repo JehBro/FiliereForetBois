@@ -185,6 +185,8 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   vendeur_a_relancer: 'Le vendeur vient de refuser. Laissez passer quelques jours avant une nouvelle offre.',
   deja_assuree: 'Cette forêt est déjà assurée.',
   pas_assuree: 'Cette forêt n’a pas d’assurance à arrêter.',
+  deja_debroussaillee: 'Cette forêt est déjà débroussaillée.',
+  pas_debroussaillee: 'Cette forêt n’a pas d’entretien à arrêter.',
   garantie_inconnue: 'L’assureur ne propose pas ce capital.',
   pas_a_vous: 'Cette parcelle n’est pas à vous.',
   chantier_en_cours: 'Une coupe est déjà en cours sur cette parcelle.',

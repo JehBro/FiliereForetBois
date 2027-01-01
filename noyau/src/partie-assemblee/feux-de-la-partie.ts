@@ -8,7 +8,7 @@
 import { creerAleas, parametresAleasDepuis, type CauseDeDepart } from '../foret/aleas';
 import { effetAnnee } from '../foret/climat';
 import { lireEcartsDeLEffetAnnee, type TypeDePeuplement } from '../foret/lois-du-fichier';
-import type { EtatDeLaForet } from '../foret/module-croissance';
+import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { creerRisqueDeFeu, type TypeCombustible } from '../foret/risque-de-feu';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
@@ -18,6 +18,8 @@ import { sinusEtCosinus } from '../calcul/fonctions';
 import { anneeDe, positionDansLAnnee } from '../temps/calendrier';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerDegatsEnForet, type Coup } from './degats-en-foret';
+import type { EtatDesForets } from './proprietes';
+import { foretsDetruites } from './depart-des-corbieres';
 import type { Monde } from './monde';
 import { uniformePour } from './ordres';
 
@@ -25,6 +27,7 @@ const COMBUSTIBLE: Record<TypeDePeuplement, TypeCombustible> = {
   1: 'chenes', 2: 'autres_feuillus', 3: 'autres_feuillus', 4: 'resineux_plantation', 5: 'resineux_montagne', 6: 'taillis', 7: 'peupleraie', // constante : types de peuplement de D-0188
 };
 const MOIS_PAR_AN = 12; // constante : calendrier
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const QUARTS_DE_TOUR = 4; // constante : dans un tour complet
 const DEGRES_PAR_QUART = 90; // constante : unité d'angle
 const ANNEE_ORDINAIRE = 2; // constante : 2 − effet de l'année, soit 1 en moyenne, plus une année sèche, moins une année humide
@@ -39,8 +42,9 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
   const abattreDesArbres = creerDegatsEnForet(monde, p);
   const partDesCauses = lireTable(p, 'repartition_causes_feu') as Record<CauseDeDepart, number>;
   const poidsDeLAnnee = Array.from({ length: MOIS_PAR_AN }, (_, i) => risque.poidsMensuelDuFeu(i + 1)).reduce((s, x) => s + x, 0);
-  // Aucune unité n'est encore débroussaillée, aucun massif n'est encore équipé.
-  const partDetruite = 1 - regles.partFaibleIntensite(0, 0);
+  // D-0232 I4, D-0241 R3 : une forêt débroussaillée brûle plus souvent en faible intensité. Elle compte
+  // comme une préparation complète, les autres comme aucune.
+  const partDetruite = (debroussaillee: boolean) => 1 - regles.partFaibleIntensite(debroussaillee ? 1 : 0, lireNombre(p, 'effet_equipements_dfci'));
   const lutte = { chanceArretSecours: lireNombre(p, 'chance_arret_secours'), facteurMassifEquipe: lireNombre(p, 'facteur_massif_equipe_dfci'), chanceArretSansCoupure: lireNombre(p, 'chance_arret_sans_coupure') };
   const [extinctionOrdinaire, extinctionEnDangerExtreme] = [lireNombre(p, 'chance_extinction_au_depart'), lireNombre(p, 'chance_extinction_danger_extreme')];
   const partNaissante = lireNombre(p, 'part_parcelle_feu_naissant');
@@ -51,7 +55,8 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
     aucune: 1 - regles.chanceDArretAvecSecours(null, equipe, lutte),
   });
   const [ordinaires, equipes] = [chancesDePasser(false), chancesDePasser(true)];
-  const combustibiliteDuType = (type: TypeDePeuplement) => risque.combustibilite(COMBUSTIBLE[type], { sousBoisDeLande: false, debroussaillee: false, anneesDepuisEclaircie: null });
+  const combustibiliteDe = ({ type, eclaircieLe }: UniteForestiere, debroussaillee: boolean, jour: number) =>
+    risque.combustibilite(COMBUSTIBLE[type], { sousBoisDeLande: false, debroussaillee, anneesDepuisEclaircie: eclaircieLe === undefined ? null : (jour - eclaircieLe) / JOURS_PAR_AN });
 
   // Où chaque cause peut allumer un feu. La foudre tombe partout.
   function lieuxDesCauses({ lire }: ContexteDePas): Record<CauseDeDepart, (rang: number) => boolean> {
@@ -122,11 +127,22 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
   return {
     dangerExtreme,
 
+    // D-0217 C3 : le feu d'un scénario, à la même date et au même endroit pour tous. Les autres feux continuent.
+    brulerPourLeScenario(contexte: ContexteDePas): void {
+      const { scenario } = monde();
+      if (scenario?.nom !== 'corbieres' || scenario.feuLe !== contexte.jourDeJeu) return;
+      const { unites } = contexte.lire<EtatDeLaForet>('croissance');
+      const debroussaillees = new Set(contexte.lire<EtatDesForets>('forets').debroussaillees.map((d) => d.unite));
+      const detruites = foretsDetruites(scenario, debroussaillees, lireNombre(p, 'effet_equipements_dfci')).sort((a, b) => a - b);
+      abattreDesArbres('feu', detruites.map((unite): Coup => ({ unite, parts: Object.fromEntries(unites[unite].essences.map((e) => [e.essence, 1])) })), contexte);
+    },
+
     bruler(contexte: ContexteDePas): void {
       const { unites } = contexte.lire<EtatDeLaForet>('croissance');
       const { mois } = positionDansLAnnee(contexte.jourDeJeu);
       const { region } = monde();
-      const combustibilite = (rang: number) => combustibiliteDuType(unites[rang].type);
+      const debroussaillees = new Set(contexte.lire<EtatDesForets>('forets').debroussaillees.map((d) => d.unite));
+      const combustibilite = (rang: number) => combustibiliteDe(unites[rang], debroussaillees.has(rang), contexte.jourDeJeu);
       const danger = Math.max(0, ANNEE_ORDINAIRE - effetAnnee(contexte.graine, region, anneeDe(contexte.jourDeJeu), lireEcartsDeLEffetAnnee(p, region).resineux));
       const partDuMois = (danger * risque.partDeForetBruleeParAn(region) * risque.poidsMensuelDuFeu(mois)) / poidsDeLAnnee;
       if (partDuMois === 0) return;
@@ -152,7 +168,7 @@ export function creerFeux(monde: () => Monde, p: Parametres) {
           else for (const rang of etendre(depart, combustibilite, tirer)) brulees.set(rang, 1);
         }
       }
-      const coups = [...brulees].sort(([a], [b]) => a - b).map(([unite, part]): Coup => ({ unite, parts: Object.fromEntries(unites[unite].essences.map((e) => [e.essence, partDetruite * part])) }));
+      const coups = [...brulees].sort(([a], [b]) => a - b).map(([unite, part]): Coup => ({ unite, parts: Object.fromEntries(unites[unite].essences.map((e) => [e.essence, partDetruite(debroussaillees.has(unite)) * part])) }));
       abattreDesArbres('feu', coups, contexte);
     },
   };

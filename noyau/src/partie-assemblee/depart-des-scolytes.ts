@@ -12,6 +12,8 @@ import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import type { Monde, Scierie } from './monde';
 
 export interface ScierieDuScenario {
+  // Celle du scénario : son bois, ses contrats et ses commandes la prennent d'abord.
+  essence: string;
   rang: number;
   stockM3: number;
   // Ce que ce bois a coûté, rendu au bord de la route.
@@ -37,7 +39,7 @@ export function creerDepartDesScolytes(fichier: FichierScolytes, monde: Monde, u
       nom: 'scolytes',
       fichier,
       foretsDuJoueur: [],
-      scierie: { ...reste, rang: choisie.rang, stockM3, prixGrumesM3, moisDeCommandesFermes: fichier.scierie.moisDeCommandesFermes },
+      scierie: { ...reste, rang: choisie.rang, essence: fichier.essenceDeReference, stockM3, prixGrumesM3, moisDeCommandesFermes: fichier.scierie.moisDeCommandesFermes },
       vagues: vaguesDeFoyers(fichier),
       ouvertureLe: jourDeJeuDe(ouverture, fichier),
       finLe: jourDeJeuDe(fichier.fin, fichier),

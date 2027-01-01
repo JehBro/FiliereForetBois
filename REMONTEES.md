@@ -28,6 +28,50 @@ A. Donner au joueur un troisième acheteur pour son bois coupé, « hors du bass
 B. Laisser l'aide aux négociants seuls, et l'écrire.
 Recommandation du développeur : A pour les deux points, non décidée.
 
+### Remontée R-98 : protéger ses forêts du feu, et « Feu des Corbières » : valeurs absentes et lectures à confirmer
+Où : U-0078, U-0163, D-0217, D-0232, D-0241, D-0289 P8, D-0334 P5
+Constat : le joueur peut débroussailler une forêt depuis sa fiche, et une éclaircie récente la rend moins combustible. « Feu des Corbières » est construit, mais reste caché tant que le fichier n'a pas les deux surfaces du point 1.
+
+**1. Deux surfaces manquent au fichier.**
+a. `surface_joueur_sc3` : D-0217 C2 dit « environ 100 ha ».
+b. La surface que le feu parcourt. Je l'ai nommée `surface_parcourue_feu_sc3`. Le vrai feu a parcouru environ 16 000 ha et en a détruit plus de 11 000 (S-0282). Avec 16 000 ha et 70 % de forêts détruites, le jeu en détruirait environ 11 200. Le réel compte aussi les garrigues et les landes ; le jeu ne brûle que des forêts.
+
+**2. Le choix de D-0217 C2 est déséquilibré.** Débroussailler coûte 0,65 €/m² la première fois, soit 650 000 € pour 100 ha. Assurer les mêmes forêts coûte au plus environ 1 800 € par an. La trésorerie de départ couvre le plus cher des deux. Le scénario joué en entier sur la vraie carte, une partie par choix, sans autre action du joueur :
+
+| | Rien | Assuré contre l'incendie | Tout débroussaillé |
+| --- | --- | --- | --- |
+| Valeur nette à l'ouverture | 818 000 € | 818 000 € | 818 000 € |
+| Forêt détruite, sur 100 ha | 70 ha | 70 ha | 30 ha |
+| Perte nette le jour du feu | 42 500 € | 6 300 € | 28 100 € |
+| Valeur nette à la fin | 830 000 € | 862 000 € | 213 000 € |
+
+Ses forêts valent environ 170 000 € : les débroussailler coûte près de quatre fois leur valeur. Dans le bassin, le feu traverse 16 000 ha et en détruit 10 900, près du réel.
+
+**3. Ce que la spécification ne dit pas, non construit.**
+a. Équiper un massif en pistes et en citernes (U-0078) : qui le décide, la longueur de piste par hectare et la part payée par l'État.
+b. L'obligation de débroussailler près des maisons : le jeu ne connaît pas la surface concernée dans chaque parcelle.
+c. La préparation des bots « selon leur archétype » (D-0217 C3) : aucun taux. Aucun ne débroussaille.
+d. Laisser le bois brûlé sur place ou le broyer à ses frais (D-0217 C4) : aucun coût de broyage. Le joueur peut le vendre ou le laisser.
+e. Aucun massif d'Occitanie n'est équipé contre le feu au départ (D-0334 P5), alors que D-0217 place le joueur en zone à risque DFCI. Il ne paie donc pas de cotisation dans ce scénario.
+
+**4. Lectures à confirmer, construites.**
+a. Le débroussaillement est fait le jour de la commande. L'entretien annuel se paie ensuite tout seul, jusqu'à ce que le joueur l'arrête ou ne puisse plus payer.
+b. Une forêt débroussaillée compte comme une préparation complète ; les autres, comme aucune.
+c. Toute coupe qui laisse la forêt debout compte comme une éclaircie pendant cinq ans.
+d. La cotisation DFCI se paie sur les seules forêts des massifs équipés.
+e. Le joueur a dix forêts privées : sept où le pin domine et trois taillis où le chêne domine.
+f. Le feu traverse les forêts les plus proches du centre de la carte, près de Ribaute. Chacune est détruite en entier ou pas du tout : 7 sur 10 sans préparation, 3 ou 4 sur 10 débroussaillées. Dans un feu ordinaire, c'est une part des arbres qui meurt.
+g. Après tout feu, dans toutes les parties, le pin se ressème seul 7 fois sur 10, et le propriétaire ne paie alors pas sa replantation.
+h. Une forêt est « reconstituée » quand de jeunes arbres y poussent au 31 août 2029. Si le joueur ne fait pas dégager ses plants, ils ont cinq ans de retard (`retard_sans_degagement_ans`) : seuls ses taillis, qui repartent des souches, comptent alors. Une forêt vendue depuis ne compte plus.
+i. Les prix et les coûts sont ceux d'aujourd'hui.
+j. Les placettes IGN des cinq départements de D-0175 servent toutes, campagnes 2005 et suivantes : 5 151 entrent dans un type de peuplement. Pin d'Alep et pin parasol y comptent comme du pin maritime, et chêne vert comme du chêne pubescent (D-0289 P8). Ils poussent donc dans le jeu aussi vite que ces essences, ce qui est trop pour un pin d'Alep.
+Ce qui est bloqué : l'ouverture de « Feu des Corbières » au joueur (point 1) ; la fin de U-0078 (point 3, a et b).
+Options vues, point 2 :
+A. Ne débroussailler qu'une part de chaque forêt, par exemple des bandes le long des voies, avec une surface à fixer. Le coût baisse, et le choix redevient réel.
+B. Garder la surface entière, et chercher un coût à l'hectare propre aux travaux en forêt : celui du fichier vient du débroussaillement autour des maisons.
+C. Laisser tel quel : le scénario montre surtout que l'assurance coûte peu.
+Recommandation du développeur : pour le point 1, 100 et 16 000 ha ; pour le point 2, B d'abord, puis A si le coût reste trop haut ; non décidée.
+
 ## Closes
 
 ### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer

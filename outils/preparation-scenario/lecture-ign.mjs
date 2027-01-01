@@ -52,6 +52,16 @@ export const PERIMETRES = {
     // Centre de la carte extraite par extraire-territoire-ign.py, en Lambert 93.
     autour: { x: 993_425, y: 6_799_800, rayonM: 24_000 },
   },
+  // D-0175 : tout le pourtour méditerranéen, sur toute la période.
+  corbieres: {
+    departements: { corbieres: '11 66 34 30 13' },
+    campagnes: 'campagnes 2005 et suivantes',
+    garde: () => true,
+    structure: (sver, sfo) => (STRUCTURES_ACTUELLES.includes(sver) ? sver : (STRUCTURE_AVANT_2014[sfo] ?? null)),
+    penteParDefaut: classeDePente,
+    // D-0289 P8 : pin d'Alep et pin parasol se lisent comme du pin maritime, chêne vert comme du chêne pubescent.
+    rattachements: { '57A': '51', 55: '51', '06': '05' },
+  },
 };
 
 // Les arguments communs aux scripts : dossier de l'export, fichier de sortie, périmètre.
@@ -67,7 +77,8 @@ export function lireLesArguments(script) {
   const dansLaZone = (x, y) => autour === undefined || (Number(x) - autour.x) ** 2 + (Number(y) - autour.y) ** 2 < autour.rayonM ** 2;
   // La région d'une placette ; undefined hors du périmètre.
   const regionDe = (departement, x, y) => (dansLaZone(x, y) ? regionDuDepartement.get(departement) : undefined);
-  return { dossier, sortie, perimetre, regionDuDepartement, regionDe };
+  const espece = (espar) => perimetre.rattachements?.[espar] ?? espar;
+  return { dossier, sortie, perimetre, regionDuDepartement, regionDe, espece };
 }
 const ESSENCES = { '02': 'chenes', '03': 'chenes', '05': 'chenes', 19: 'peuplier', 51: 'pin_maritime', 64: 'douglas' };
 const PREMIER_CODE_RESINEUX = 51;

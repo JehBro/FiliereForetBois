@@ -83,7 +83,7 @@ export interface FichierScolytes {
 }
 
 // Les scénarios qui se jouent dans la partie complète.
-export type FichierDePartie = FichierDeScenario | FichierScolytes;
+export type FichierDePartie = FichierDeScenario | FichierScolytes | FichierCorbieres;
 
 export interface DepartDeLaScierieSc2 {
   stockM3: number;

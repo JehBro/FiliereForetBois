@@ -162,6 +162,15 @@ export function phraseDeLAssurance({ garantie, primeCentimes, echeanceLe, resili
   return `${nomDeLaGarantie(garantie)}. ${resiliee ? `Contrat arrêté : la forêt reste couverte jusqu’au ${fin}.` : `Prochaine prime : ${montantExact(primeCentimes)}, le ${fin}.`}`;
 }
 
+// ---------------------------------------------------------------- débroussailler (U-0078)
+
+export const PHRASE_DU_DEBROUSSAILLEMENT = 'Sans broussailles, le feu entre moins facilement dans la forêt et y détruit moins d’arbres. Elles repoussent : il faut repasser chaque année.';
+
+export function phraseDeLEntretien(entretienAnnuelCentimes: number, { echeanceLe, arrete }: NonNullable<NonNullable<VueDeParcelle['debroussaillement']>['entretien']>): string {
+  const jour = dateEnClair(echeanceLe);
+  return arrete ? `Entretien arrêté : la forêt reste propre jusqu’au ${jour}.` : `Forêt débroussaillée. Prochain entretien : ${montantExact(entretienAnnuelCentimes)}, le ${jour}.`;
+}
+
 // ---------------------------------------------------------------- vendre la forêt (U-0045)
 
 type VenteDeMaForet = NonNullable<VueDeParcelle['venteDeMaForet']>;

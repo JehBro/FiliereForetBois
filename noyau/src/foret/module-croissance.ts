@@ -47,6 +47,8 @@ export interface UniteForestiere {
   boisMort: BoisMort;
   // Étouffés par la végétation, les jeunes arbres ne poussent pas avant ce jour (D-0292 P1).
   repriseLe?: number;
+  // Dernière coupe qui a laissé le peuplement debout : elle freine le feu (D-0241 R1).
+  eclaircieLe?: number;
   // Le traitement que son propriétaire a choisi à la place de celui du départ (D-0233).
   conversion?: TraitementChoisi;
   // Tombés ou tués d'un coup, pas encore vendus ; absent quand il n'y en a pas.
@@ -139,7 +141,7 @@ export type OrdreALaForet =
   | { type: 'sortir_les_chablis'; unite: number; part: number };
 
 function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour, parametres }: Pick<ContexteDePas, 'jourDeJeu' | 'parametres'>): EtatDeLaForet {
-  if (ordre.type === 'prelever') return prelever(foret, ordre, parametres);
+  if (ordre.type === 'prelever') return prelever(foret, ordre, jour, parametres);
   const unites = [...foret.unites];
   if (ordre.type === 'sortir_de_la_production') unites[ordre.unite] = { ...unites[ordre.unite], surfaceM2: unites[ordre.unite].surfaceM2 - ordre.surfaceM2 };
   else if (ordre.type === 'sortir_les_chablis') unites[ordre.unite] = sortirLesChablis(unites[ordre.unite], ordre.part);
@@ -153,11 +155,12 @@ function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour,
   return { ...foret, unites };
 }
 
-function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever, parametres: Parametres): EtatDeLaForet {
+function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever, jour: number, parametres: Parametres): EtatDeLaForet {
   const unites = [...foret.unites];
-  const unite = unites[ordre.unite];
+  const { eclaircieLe: _, ...unite } = unites[ordre.unite];
+  const eclaircie = ordre.repartDeZero ? {} : { eclaircieLe: jour };
   const retard = ordre.repartDeZero && ordre.repriseLe !== undefined ? { repriseLe: ordre.repriseLe } : {};
-  const coupee = { ...unite, ...retard, peuplement: apresLaCoupe(unite.peuplement, ordre) };
+  const coupee = { ...unite, ...eclaircie, ...retard, peuplement: apresLaCoupe(unite.peuplement, ordre) };
   unites[ordre.unite] = ordre.repartDeZero && unite.conversion === 'regulier' ? renouvelerEnRegulier(coupee, lectureEnMemoire(parametres)) : coupee;
   return { ...foret, unites };
 }

@@ -54,6 +54,9 @@ const ramenerLaGrille = (grille: Record<string, Record<string, number>>, convert
     Object.fromEntries(Object.entries(primes).map(([capital, prime]) => [String(Math.round(convertir(Number(capital)))), convertir(prime)]))]));
 
 export function parametresDuScenario(fichier: FichierDePartie, p: Parametres): Parametres {
+  const valeurs: Record<string, unknown> = { ...p.valeurs, annee_affichee_depart: fichier.anneeAfficheeDepart };
+  // Un scénario récent se joue aux prix d'aujourd'hui (D-0217 n'en donne pas d'autres).
+  if (!('prixDeReferenceM3' in fichier)) return { ...p, valeurs };
   const prixAujourdhui = lireTable(p, 'prix_reference_sur_pied')[fichier.essenceDeReference] * CENTIMES_PAR_EURO;
   const coutRamene: Conversion = (euros) => coutDuScenarioHistorique(euros * PRECISION_DES_COUTS, fichier.prixDeReferenceM3, prixAujourdhui) / PRECISION_DES_COUTS;
   // Les autres prix gardent leur rapport d'aujourd'hui à l'essence de référence.
@@ -62,7 +65,6 @@ export function parametresDuScenario(fichier: FichierDePartie, p: Parametres): P
     const { [REFERENCE]: _, ...deDepart } = prixDeDepart({ ...centimes, [REFERENCE]: prixAujourdhui }, REFERENCE, fichier.prixDeReferenceM3);
     return Object.fromEntries(Object.entries(deDepart).map(([produit, valeur]) => [produit, valeur / CENTIMES_PAR_EURO]));
   };
-  const valeurs: Record<string, unknown> = { ...p.valeurs, annee_affichee_depart: fichier.anneeAfficheeDepart };
   // Une valeur privée peut manquer sur ce poste : elle manquera à sa lecture, comme en partie ordinaire.
   const remplacer = (nom: string, conversion: (valeur: unknown) => unknown) => {
     if (nom in valeurs) valeurs[nom] = conversion(valeurs[nom]);

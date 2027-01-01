@@ -381,7 +381,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   function carnetDuScenario(sciages: EtatDesSciages, jour: number): EtatDesScieries['carnets'] {
     const remise = scierieRemiseCeSoir(monde(), jour);
     if (remise === null) return {};
-    const essence = monde().scenario!.fichier.essenceDeReference;
+    const { essence } = remise;
     const { Q1, Q2, Q3 } = monde().essences[essence].qualites;
     const production = Object.entries({ Q1, Q2, Q3 }).filter(([, part]) => part > 0).map(([qualite, part]) =>
       ({ essence, qualite: qualite as QualiteSciable, certifie: false, volumeM3: (remise.commandesFermesSciagesM3 * part) / (Q1 + Q2 + Q3) }));

@@ -69,7 +69,7 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       charges[s.id] = scieries.chargesFixesDuMois(s, jour, lire) + (rachat !== null && jour < rachat.jusquAu ? rachat.mensualite : 0);
     }
     if (Object.keys(forets.acquises).length === 0) return charges;
-    for (const proprietaire of proprietesActuelles(monde(), forets).proprietaires) charges[proprietaire.id] = chargesDUneForet(proprietaire, p);
+    for (const proprietaire of proprietesActuelles(monde(), forets).proprietaires) charges[proprietaire.id] = chargesDUneForet(proprietaire, monde(), p);
     return charges;
   }
 

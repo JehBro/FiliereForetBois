@@ -1,14 +1,14 @@
 // Types de peuplement par région et par relief, comptés sur les placettes de l'IGN
 // (D-0197 C7, D-0279 point 3). Le troisième argument choisit les départements et les campagnes.
 //
-// Usage : node extraire-types-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes | vosges]
+// Usage : node extraire-types-ign.mjs <dossier de l'export IGN décompressé> <fichier de sortie> [regions | landes | vosges | corbieres]
 // Source : IGN, inventaire forestier national, export des données brutes (Licence Ouverte).
 
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { groupe, lire, lireLesArguments, relief, typeDePeuplement } from './lecture-ign.mjs';
 
-const { dossier, sortie, perimetre, regionDe } = lireLesArguments('extraire-types-ign.mjs');
+const { dossier, sortie, perimetre, regionDe, espece } = lireLesArguments('extraire-types-ign.mjs');
 const placettes = new Map();
 await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'DEP', 'XL', 'YL', 'PENTEXP', 'SVER', 'SFO'], (campagne, idp, visite, dep, x, y, pentexp, structureActuelle, structureAncienne) => {
   const sver = perimetre.structure(structureActuelle, structureAncienne);
@@ -23,7 +23,7 @@ await lire(join(dossier, 'ECOLOGIE.csv'), ['CAMPAGNE', 'IDP', 'PENT2'], (campagn
 await lire(join(dossier, 'ARBRE.csv'), ['CAMPAGNE', 'IDP', 'VEGET', 'ESPAR', 'V', 'W'], (campagne, idp, veget, espar, v, w) => {
   const placette = placettes.get(`${campagne}|${idp}`);
   if (placette === undefined || (veget !== '0' && veget !== '')) return;
-  const g = groupe(espar);
+  const g = groupe(espece(espar));
   placette.volumes.set(g, (placette.volumes.get(g) ?? 0) + (Number(v) || 0) * (Number(w) || 0));
 });
 

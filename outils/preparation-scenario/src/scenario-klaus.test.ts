@@ -85,7 +85,8 @@ describe('« Après Klaus »', () => {
     const tropTot = jusquA(lendemain, tempete.le + 2, [construire]);
     expect(depense(tropTot)).toBeGreaterThan(0);
     expect(aide(tropTot)).toBe(0);
-    const aTemps = jusquA(jusquA(lendemain, partie.monde().scenario!.aidesLe), partie.monde().scenario!.aidesLe + 1, [construire]);
+    const { aidesLe } = partie.monde().scenario as DepartApresKlaus;
+    const aTemps = jusquA(jusquA(lendemain, aidesLe), aidesLe + 1, [construire]);
     expect(aide(aTemps)).toBeGreaterThan(0);
     expect(aide(aTemps)).toBeLessThan(depense(aTemps));
     rienNeSePerd(aTemps);

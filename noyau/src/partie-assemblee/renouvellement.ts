@@ -7,7 +7,7 @@
 import { payeLeDegagement } from '../bots/coupes';
 import { retardDeRegeneration } from '../economie/gestion';
 import { aideAuRenouvellement, reconstitutionApres } from '../etat/aides-et-cotisations';
-import type { CauseDeChablis } from '../foret/chablis';
+import { estUnPin, type CauseDeChablis } from '../foret/chablis';
 import type { UniteForestiere } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
@@ -15,7 +15,7 @@ import { creerCertifications } from './certifications-des-forets';
 import { coutDeRenouvellement, coutDuDegagement } from './coupes';
 import type { Monde } from './monde';
 import type { Proprietaire } from './unites-du-monde';
-import { annoncer, EXTERIEUR, payerPlusTard } from './ordres';
+import { annoncer, EXTERIEUR, payerPlusTard, uniformePour } from './ordres';
 import type { DossierDAide } from './proprietes';
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
@@ -53,7 +53,9 @@ export function creerRenouvellement(monde: () => Monde, p: Parametres) {
     replanter(cause: 'coupe_finale' | CauseDeChablis, proprietaire: Proprietaire, rang: number, unite: UniteForestiere, contexte: ContexteDePas): void {
       const dansJours = delaiDePaiementJours();
       const { id } = proprietaire;
-      const plantation = coutDeRenouvellement(unite, monde());
+      // D-0217 C5, D-0289 P8 : après un feu, le pin se ressème souvent seul.
+      const pinRessemeSeul = cause === 'feu' && unite.essences.some(({ essence }) => estUnPin(essence)) && uniformePour(contexte, `ressemis:${rang}`) < lireNombre(p, 'probabilite_regeneration_apres_feu');
+      const plantation = coutDeRenouvellement(pinRessemeSeul ? { ...unite, essences: unite.essences.filter(({ essence }) => !estUnPin(essence)) } : unite, monde());
       payerPlusTard(contexte, dansJours, { de: id, vers: EXTERIEUR, montant: plantation, motif: { poste: 'replantation', unite: rang } });
       // Une forêt qui se ressème seule ne coûte rien à replanter : il n'y a rien à aider.
       if (plantation > 0 && reconstitutionApres(cause).dossierDAideOuvert) {

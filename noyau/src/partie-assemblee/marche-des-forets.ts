@@ -16,6 +16,7 @@ import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordo
 import { lireListe, lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
 import { creerAssurances } from './assurances-des-forets';
+import { creerDebroussaillement } from './debroussaillement-des-forets';
 import { creerVerification, type CommandeDeForet } from './commandes-de-foret';
 import { coupeDuJoueur } from './coupes-du-joueur';
 import { creerAchatsDesBots } from './achats-de-forets-des-bots';
@@ -40,6 +41,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
   const assurances = creerAssurances(monde, p);
+  const debroussaillement = creerDebroussaillement(monde, p);
   const certifications = creerCertifications(monde, p);
   const gestion = creerGestionPourAutrui(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
@@ -329,6 +331,10 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return noter({ ...etat, assurances: [...etat.assurances, assurances.souscrire(unite, commande.garantie, contexte)] }, { jour, unite, nom: 'assurance_souscrite', montant: assurances.prime(unite, commande.garantie) });
       case 'resilier_une_assurance':
         return { ...etat, assurances: etat.assurances.map((a) => (a.unite === unite ? { ...a, resiliee: true } : a)) };
+      case 'debroussailler_une_foret':
+        return noter({ ...etat, debroussaillees: [...etat.debroussaillees, debroussaillement.commencer(unite, contexte)] }, { jour, unite, nom: 'debroussaillement_fait', montant: debroussaillement.coutDuPremierPassage(unite) });
+      case 'arreter_le_debroussaillement':
+        return { ...etat, debroussaillees: etat.debroussaillees.map((d) => (d.unite === unite ? { ...d, arretee: true } : d)) };
       case 'certifier_la_foret': {
         const { referentiel } = commande;
         return noter({ ...etat, certifications: [...etat.certifications, certifications.engager(unite, referentiel, contexte)] }, { jour, unite, nom: referentiel === 'pefc' ? 'foret_certifiee_pefc' : 'foret_certifiee_fsc', montant: certifications.coutParAn(unite) });
@@ -378,7 +384,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     // Avant que les bots décident : une forêt mise en vente ce matin ne se coupe plus.
     etape: 'bots',
-    etatInitial: (jourDeDepart): EtatDesForets => ({ ...foretsDuDepart(jourDeDepart), annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, ventes: [] }),
+    etatInitial: (jourDeDepart): EtatDesForets => ({ ...foretsDuDepart(jourDeDepart), annonces: [], promesses: [], negociations: [], expertises: {}, expertisesCommandees: [], nouvelles: [], bilans: {}, saisies: [], encheres: [], sansOffre: [], reussites: [], degagements: [], dossiersDAide: [], assurances: [], debroussaillees: [], certifications: [], gestion: { offres: [], contrats: [], confiee: null }, rattachements: {}, ventes: [] }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
       const connu = { ...(etat as EtatDesForets), ...(estPremierJourDeLAnnee(jourDeJeu) ? resumerLesVieillesAnnees(etat as EtatDesForets, jourDeJeu, anneesDetaillees) : {}) };
@@ -388,8 +394,9 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const signe = signer(cloreLesEncheres(ouvrirLesEncheres(rendreLesExpertises({ ...connu, degagements: ouverts, dossiersDAide }, contexte), contexte), contexte), contexte);
       const renouvelees = assurances.renouveler(signe, contexte);
       const certifiees = certifications.renouveler(signe, contexte);
+      const entretenues = debroussaillement.entretenir(signe, contexte);
       const gerees = gestion.renouveler(signe, contexte);
-      const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles, ...gerees.nouvelles].reduce(noter, { ...gerees.etat, assurances: renouvelees.assurances, certifications: certifiees.certifications });
+      const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles, ...entretenues.nouvelles, ...gerees.nouvelles].reduce(noter, { ...gerees.etat, assurances: renouvelees.assurances, certifications: certifiees.certifications, debroussaillees: entretenues.debroussaillees });
       if (!estPremierJourDuMois(jourDeJeu)) return assure;
       const suivant = vendreAuxBots(retirerLesAnciennes(assure, jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
