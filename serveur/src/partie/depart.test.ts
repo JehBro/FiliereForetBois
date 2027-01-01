@@ -33,7 +33,7 @@ describe('départ d\'une partie (V16)', () => {
   });
 
   it('un scénario ne se propose que si le fichier donne la surface du joueur (D-0214 K2)', () => {
-    const { surface_joueur_sc1: _, ...valeurs } = P.valeurs as Record<string, unknown>;
+    const { surface_joueur_sc1: _klaus, surface_joueur_sc3: _corbieres, ...valeurs } = P.valeurs as Record<string, unknown>;
     const [sans, avec] = [{ ...P, valeurs }, { ...P, valeurs: { ...valeurs, surface_joueur_sc1: 150 } }];
     const choix = { entree: 'scenario', scenario: 'klaus' };
     expect(propositionDeDepart(sans).scenarios).toEqual([]);
