@@ -9,12 +9,13 @@ const TOUT: FiltreDeVentes = { essence: null, secteur: null, qualite: null, clas
 const bois = { mois: 0, secteur: 'nord_est' as const, essence: 'epicea', auCatalogue: true, aScierM3: 80, industrieM3: 20, parClasseM3: { 30: 50, 40: 30 } };
 const PREVISIONS: Previsions = {
   ventes: {
-    mois: [le(3, 12), le(4, 1)], marge: 0.15, classesDeDiametre: ['30', '40'],
+    mois: [le(3, 12), le(4, 1)], marge: { mois: 0.41, total: 0.24 }, classesDeDiametre: ['30', '40'],
     qualites: { epicea: { Q1: 0.1, Q2: 0.4, Q3: 0.3, rebut: 0.2 }, chene_rouvre: { Q1: 0.25, Q2: 0.25, Q3: 0.5, rebut: 0 } },
     bois: [bois, { ...bois, auCatalogue: false, aScierM3: 1_234, industrieM3: 0 }, { ...bois, mois: 1, essence: 'chene_rouvre', secteur: 'sud_ouest', auCatalogue: false }],
     mesCoupes: [],
   },
   transports: {
+    marge: { mois: 0.5, total: 0.3 },
     mois: [le(3, 12), le(4, 1)],
     prevus: [
       { mois: 0, de: 'nord_est', vers: 'sud_est', aMoi: true, volumeM3: 60, voyages: 2 },
@@ -46,7 +47,7 @@ describe('les prévisions de ventes', () => {
   });
 
   it('disent leur marge, et où en sont mes coupes', () => {
-    expect(phraseDeLaMarge(ventes)).toContain('à 15 % près environ');
+    expect(phraseDeLaMarge(ventes, 'les douze mois')).toContain('à 25 % près environ sur les douze mois, et à 40 % près pour un mois seul, sans compter');
     const coupe = { unite: 6, sorte: 'finale' as const, volumeM3: 120 };
     expect(ligneDeMaCoupe({ ...coupe, etat: 'en_vente', le: null }).map(espaces)).toEqual(['Parcelle 7', 'Coupe finale', 'En vente', 'Dès maintenant', '120 m³']);
     expect(ligneDeMaCoupe({ ...coupe, etat: 'en_vente', le: le(4, 3, 12) })[3]).toBe('Séance du 12 mars, année 4');

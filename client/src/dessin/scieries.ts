@@ -3,6 +3,7 @@
 import goulot from 'lucide-static/icons/triangle-alert.svg';
 import type { CommandeDeScierie, RemplacementDeLigne } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { OrdreDuCarnet } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import type { OrdreDeProduction } from '../../../noyau/src/partie-assemblee/plan-de-production';
 import type { CommandeDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
 import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -18,6 +19,7 @@ import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
 import { table } from './finances';
 import { onglets } from './onglets';
+import { planDeProduction } from './plan-de-production';
 import { previsionsDeMaScierie, type LirePrevisions } from './previsions';
 
 export type OffreDeScierie = Omit<CommandeDeScierie, 'scieurDeDepart'>;
@@ -30,6 +32,7 @@ export interface AccesAuxScieries {
   transferer(commande: CommandeDeTransfert): Promise<string | null>;
   ordonner(ordre: OrdreDuCarnet): Promise<string | null>;
   remplacerLaLigne(commande: RemplacementDeLigne): Promise<string | null>;
+  planifier(ordre: OrdreDeProduction): Promise<string | null>;
 }
 
 export interface LiensDesScieries {
@@ -139,7 +142,7 @@ function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: nu
 
 // ---------------------------------------------------------------- la sienne
 
-function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'previsions' | 'transferer' | 'ordonner' | 'remplacerLaLigne'>): HTMLElement[] {
+function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'previsions' | 'transferer' | 'ordonner' | 'remplacerLaLigne' | 'planifier'>): HTMLElement[] {
   const saisie = alerteDeSaisie(scierie);
   return [
     ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
@@ -147,6 +150,7 @@ function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: 
     schema(scierie),
     ...onglets('Ma scierie', 'scierie', [
       { nom: 'Chaîne', contenu: () => maChaine(scierie) },
+      { nom: 'Plan', contenu: () => planDeProduction(scierie, ordres.planifier) },
       { nom: 'Ligne', contenu: () => ligneDeSciage(scierie, ordres.remplacerLaLigne) },
       { nom: 'Parc', contenu: () => parc(scierie, ordres.transferer) },
       { nom: 'Carnet', contenu: () => carnet(scierie, ordres.ordonner) },

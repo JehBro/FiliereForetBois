@@ -133,3 +133,15 @@
   font-weight: 700;
   text-decoration: none;
 }
+
+/* Le plan de production, semaine par semaine (U-0141). */
+.plan-niveaux {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plan-volume {
+  width: 6rem;
+  text-align: right;
+}

@@ -243,4 +243,13 @@ export interface ModuleInterface {
    * D-0329 (précision) : avec une seule scierie, elle est prise sans question ; sans scierie, aucune.
    */
   scierieALAchat(scieriesDuJoueur: string[]): { aChoisir: string[] } | { scierie: string } | null;
+  /** D-0391 P2 (vue « Chaîne ») : jours de sciage couverts = stock de grumes ÷ consommation d'un jour à la cadence normale de la ligne. */
+  joursDeSciageCouverts(stockGrumesM3: number, consommationJourCadenceNormaleM3: number): number;
+  /**
+   * D-0391 P2 : rupture prévue sur 13 semaines avec le seul bois déjà acquis : rend la première semaine (1 à 13) où le stock ne couvre plus
+   * la consommation prévue, ou null s'il n'y en a pas dans l'horizon. [CONTRAT PROPOSÉ] consommation par semaine donnée.
+   */
+  semaineDeRupture(boisAcquisM3: number, consommationParSemaineM3: number[], horizonSemaines: number): number | null;
+  /** D-0391 P2 : un parc est saturé quand du bois attend dehors sans qu'aucun lot puisse entrer. */
+  parcSature(boisQuiAttendDehorsM3: number, unLotPeutEntrer: boolean): boolean;
 }

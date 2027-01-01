@@ -10,7 +10,7 @@ import { depuisM3, versM3 } from '../foret/grandeurs';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
-import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { creerEstimation, volumeAnnonce } from '../recolte/estimation';
 import type { ClasseQualite } from '../supply/stocks';
 import { debutDeLAnnee, moisPlusTard, positionDansLAnnee, premierJourDuMois } from '../temps/calendrier';
@@ -54,12 +54,18 @@ export interface MaCoupePrevue<Date = number> {
   volumeM3: number | null;
 }
 
+// D-0390 : l'écart entre une prévision et ce qui arrive, mesuré sur des parties jouées, en part. Il est plus
+// grand pour un mois seul que pour toute la période.
+export interface MargeDUnePrevision {
+  mois: number;
+  total: number;
+}
+
 export interface PrevisionsDeVentes<Date = number> {
   // Le premier jour de chaque mois.
   mois: Date[];
   bois: BoisPrevu[];
-  // Écart habituel entre une estimation et le vrai volume, en part.
-  marge: number;
+  marge: MargeDUnePrevision;
   classesDeDiametre: string[];
   // Ce que donne d'ordinaire le bois à scier de chaque essence.
   qualites: Record<string, Record<ClasseQualite, number>>;
@@ -82,8 +88,11 @@ const JOURS_ENTRE_SEANCES_AU_PLUS = 400; // constante : technique, plus d'une an
 
 export const moisAVenir = (jour: number, nombre: number): number[] => Array.from({ length: nombre }, (_, rang) => moisPlusTard(premierJourDuMois(jour), rang));
 
-// D-0304 P4 : sans expertise de ces forêts, l'erreur est celle du niveau succinct.
-export const margeDUnePrevision = (p: Parametres): number => creerEstimation(p).ecartTypeDEstimation(valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation'), false);
+export const margeMesuree = (quoi: 'ventes' | 'transports', p: Parametres): MargeDUnePrevision =>
+  (lireValeur(p, 'marge_prevision') as Record<typeof quoi, MargeDUnePrevision>)[quoi];
+
+// D-0304 P4 : le flou d'une estimation est l'erreur du niveau succinct, sans expertise de ces forêts.
+const ecartDuFlou = (p: Parametres): number => creerEstimation(p).ecartTypeDEstimation(valeurDeLaTable(lireTable(p, 'erreur_estimation'), 'defaut', 'erreur_estimation'), false);
 
 // D-0171 F1 : une graine par acteur, cible et date.
 export function facteurDeFlou(cible: string, moisVise: number, { graine }: Pick<ContexteDePrevision, 'graine'>, monde: Monde, p: Parametres): number {
@@ -93,7 +102,7 @@ export function facteurDeFlou(cible: string, moisVise: number, { graine }: Pick<
     hasard = etat;
     return valeur / NOMBRE_DE_MOTS_32;
   };
-  return versM3(volumeAnnonce(depuisM3(1), margeDUnePrevision(p), { uniforme }));
+  return versM3(volumeAnnonce(depuisM3(1), ecartDuFlou(p), { uniforme }));
 }
 
 export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
@@ -239,7 +248,7 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
     return {
       mois,
       bois: [...prevus.values()].map(flouter),
-      marge: margeDUnePrevision(p),
+      marge: margeMesuree('ventes', p),
       classesDeDiametre: monde().classesDeDiametre,
       qualites: Object.fromEntries(Object.entries(monde().essences).map(([essence, { qualites }]) => [essence, qualites])),
       mesCoupes: mesCoupes(lots.filter((l) => duJoueur(l) && l.revente === undefined), reponses, finDuDernier, contexte),

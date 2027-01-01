@@ -5,6 +5,7 @@ import { anneeAffichee, joursParAnnee, positionDansLAnnee } from '../../../noyau
 import type { Parametres } from '../../../noyau/src/parametres/lecture';
 import type { VueDuDepot } from '../../../noyau/src/partie-assemblee/vue-du-depot';
 import type { ChaineDeLaScierie } from '../../../noyau/src/partie-assemblee/chaine-de-la-scierie';
+import type { PlanDeMaScierie } from '../../../noyau/src/partie-assemblee/vue-du-plan-de-production';
 import type { VueDesPrevisions } from '../../../noyau/src/partie-assemblee/vue-des-previsions';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
@@ -107,6 +108,13 @@ function daterLaChaine(chaine: ChaineDeLaScierie, dater: Dater): ChaineDeLaScier
   };
 }
 
+const daterLePlan = ({ commandes, semaines, realise, ...plan }: PlanDeMaScierie, dater: Dater): PlanDeMaScierie<DateDuJoueur> => ({
+  ...plan,
+  commandes: commandes.map((c) => ({ ...c, echeanceLe: dater(c.echeanceLe) })),
+  semaines: semaines.map((s) => ({ ...s, du: dater(s.du) })),
+  realise: realise.map((s) => ({ ...s, du: dater(s.du) })),
+});
+
 export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<DateDuJoueur> {
   const { flux, carnet, chantier } = scierie;
   const daterLaCommande = (c: CommandeDuJoueur): CommandeDuJoueur<DateDuJoueur> => ({ ...c, echeanceLe: dater(c.echeanceLe) });
@@ -119,6 +127,7 @@ export function daterMaScierie(scierie: MaScierie, dater: Dater): MaScierie<Date
     carnet: { ...carnet, propositions: carnet.propositions.map(daterLaCommande), acceptees: carnet.acceptees.map(daterLaCommande) },
     mois: scierie.mois.map((m) => ({ ...m, mois: dater(m.mois) })),
     chaine: daterLaChaine(scierie.chaine, dater),
+    plan: daterLePlan(scierie.plan, dater),
   };
 }
 

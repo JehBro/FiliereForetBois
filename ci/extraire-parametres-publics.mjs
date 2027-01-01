@@ -19,7 +19,9 @@ if (!entree || !sortie) {
 const fichier = JSON.parse(readFileSync(entree, 'utf8'));
 // Un témoignage peut n'être cité que dans l'unité, ou pour une seule valeur d'une table.
 const estPrivee = (e) => SOURCES_PRIVEES.some((s) => JSON.stringify(e).includes(s));
-const publique = { version: fichier.version, entrees: fichier.entrees.filter((e) => !estPrivee(e)) };
+// Ce que le développeur a mesuré à la demande d'une décision, tant que le registre ne l'a pas repris.
+const mesures = JSON.parse(readFileSync(join(sortie, 'parametres-mesures.json'), 'utf8')).entrees.filter((m) => !fichier.entrees.some((e) => e.nom === m.nom));
+const publique = { version: fichier.version, entrees: [...fichier.entrees.filter((e) => !estPrivee(e)), ...mesures] };
 const privee = { version: fichier.version, entrees: fichier.entrees.filter(estPrivee) };
 writeFileSync(join(sortie, 'parametres-foretbois.json'), JSON.stringify(publique, null, 1) + '\n');
 writeFileSync(join(sortie, 'parametres-prives.json'), JSON.stringify(privee, null, 1) + '\n');

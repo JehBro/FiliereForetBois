@@ -25,7 +25,7 @@ import { coutDuTrajet, distanceDeLaForetM, enKm, profilHebdomadaire, type Monde,
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
 import { creerDepose } from './places-de-depot';
 import { carnetDe } from './carnet-de-commandes';
-import { JOURS_OUVRES, type EtatDesPlans, type EtatDesScieries } from './sciage';
+import { JOURS_OUVRES, volumeParJour, type EtatDesPlans, type EtatDesScieries } from './sciage';
 import { distanceDuTransfertM, refusDeTransfert, sansTransfert, transferer, type CommandeDeTransfert } from './transferts-entre-parcs';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 import type { QualiteSciable } from './valeurs';
@@ -353,8 +353,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const connues = matin.livraisons?.[scierie.rang] ?? [];
     const enCours = connues.at(-1);
     if (enCours?.lundi === lundi) return [...connues.slice(0, -1), { ...enCours, recu: enCours.recu + recu }];
-    const plan = lire<EtatDesPlans>('plans').plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jourDeJeu && jourDeJeu <= pl.dernierJour);
-    const aScier = (plan?.volumeParJour ?? 0) * Math.max(0, JOURS_OUVRES - rangDuJour);
+    const aScier = (volumeParJour(lire<EtatDesPlans>('plans'), scierie, jourDeJeu) ?? 0) * Math.max(0, JOURS_OUVRES - rangDuJour);
     const place = scierie.capaciteParc - lotsDuParc(matin, scierie).reduce((v, l) => v + l.volume, 0);
     return [...connues, { lundi, prevu: Math.min(attendent, Math.max(0, place + aScier)), recu }].slice(-SEMAINES_GARDEES);
   }
