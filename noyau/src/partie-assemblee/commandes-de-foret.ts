@@ -9,6 +9,7 @@ import { autreTraitement, type TraitementChoisi } from '../foret/changement-de-t
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
+import { creerDebroussaillement } from './debroussaillement-des-forets';
 import { joueurPeutLivrerSaScierie, joueurPeutVendreLuiMeme } from '../marche/forets';
 import { creerCertifications, REFERENTIELS, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
@@ -49,6 +50,9 @@ export type CommandeDeForet =
   // U-0153.
   | { type: 'assurer_une_foret'; unite: number; garantie: Garantie }
   | { type: 'resilier_une_assurance'; unite: number }
+  // U-0078.
+  | { type: 'debroussailler_une_foret'; unite: number }
+  | { type: 'arreter_le_debroussaillement'; unite: number }
   // U-0110 : `unite` est l'une des parcelles du propriétaire ; le contrat porte sur toutes.
   | { type: 'prendre_en_gestion'; unite: number }
   | { type: 'rendre_la_gestion'; unite: number }
@@ -64,7 +68,7 @@ export type RefusDeForet =
   | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'pas_en_vente' | 'rien_a_degager' | 'pas_d_aide'
   | 'foret_en_vente' | 'foret_pas_en_vente' | 'vente_de_foret_promise'
   | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'deja_confiee' | 'pas_confiee' | 'foret_confiee' | 'gestionnaire_introuvable' | 'volume_de_gestion_depasse'
-  | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
+  | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_debroussaillee' | 'pas_debroussaillee' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
   | 'scierie_a_choisir' | 'scierie_saisie' | 'bois_inadapte'
   | RefusDePret;
 
@@ -77,7 +81,7 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
-  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion' || type === 'reprendre_la_gestion') return { type, unite: rang };
+  if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'debroussailler_une_foret' || type === 'arreter_le_debroussaillement' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion' || type === 'reprendre_la_gestion') return { type, unite: rang };
   if (type === 'vendre_la_foret' && montantPermis(prixMinimum)) return { type, unite: rang, prixMinimum };
   if (type === 'confier_la_gestion' && Number.isSafeInteger(volumeMaxM3) && (volumeMaxM3 as number) > 0 && typeof taux === 'number' && taux >= 0 && taux <= 1) return { type, unite: rang, volumeMaxM3: volumeMaxM3 as number, taux };
   if (type === 'changer_de_traitement' && (vers === 'regulier' || vers === 'irregulier')) return { type, unite: rang, vers };
@@ -111,6 +115,7 @@ export const promisParLeJoueur = (lire: LireModule, { joueur }: Monde): Centimes
 export function creerVerification(monde: () => Monde, p: Parametres, expertises: ReturnType<typeof creerExpertises>, valeurs: ReturnType<typeof creerValeurDesForets>) {
   const prets = creerVerificationDesPrets(monde, p);
   const assurances = creerAssurances(monde, p);
+  const debroussaillement = creerDebroussaillement(monde, p);
   const certifications = creerCertifications(monde, p);
   const gestion = creerGestionPourAutrui(monde, p);
 
@@ -219,6 +224,14 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       case 'resilier_une_assurance':
         if (!estAMoi) return 'pas_a_vous';
         return forets.assurances.some((a) => a.unite === unite && !a.resiliee) ? null : 'pas_assuree';
+      case 'debroussailler_une_foret':
+        if (!estAMoi) return 'pas_a_vous';
+        if (forets.saisies.includes(unite)) return 'foret_saisie';
+        if (forets.debroussaillees.some((d) => d.unite === unite)) return 'deja_debroussaillee';
+        return debroussaillement.coutDuPremierPassage(unite) > disponible(lire) ? 'tresorerie_insuffisante' : null;
+      case 'arreter_le_debroussaillement':
+        if (!estAMoi) return 'pas_a_vous';
+        return forets.debroussaillees.some((d) => d.unite === unite && !d.arretee) ? null : 'pas_debroussaillee';
       case 'certifier_la_foret':
         if (!estAMoi) return 'pas_a_vous';
         if (forets.saisies.includes(unite)) return 'foret_saisie';

@@ -8,9 +8,11 @@ import type { EtatDeLaForet, UniteForestiere } from '../../../noyau/src/foret/mo
 import { avancer, empreinte, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import type { EtatDesAleas } from '../../../noyau/src/partie-assemblee/aleas-de-la-partie';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
+import { chargesDUneForet } from '../../../noyau/src/partie-assemblee/monde';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import type { EtatDesStocks } from '../../../noyau/src/partie-assemblee/stocks-et-transport';
+import { lireNombre } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
@@ -200,6 +202,11 @@ describe('la propagation d\'un feu que personne n\'éteint à son départ', () =
 
 it('seuls les massifs de pin maritime de Nouvelle-Aquitaine sont équipés contre le feu au départ (D-0334 P5)', () => {
   const landes = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 5_000);
-  expect(assemblerLaPartie(() => landes, COMPLETS).monde().massifsEquipesDfci.size).toBeGreaterThan(0);
+  const monde = assemblerLaPartie(() => landes, COMPLETS).monde();
+  expect(monde.massifsEquipesDfci.size).toBeGreaterThan(0);
+  // D-0084 : leurs propriétaires paient chaque mois leur cotisation par hectare, en plus de l'impôt.
+  const parAn = (rang: number) => chargesDUneForet({ id: 'x', archetype: 'A2', unites: [rang], surfaceHa: 100 }, { ...monde, unites: monde.unites.map((u) => ({ ...u, surfaceM2: 1_000_000 })) }, COMPLETS) * 12;
+  const [equipee, ordinaire] = [true, false].map((equipe) => monde.unites.findIndex((u) => monde.massifsEquipesDfci.has(u.massif) === equipe));
+  expect((parAn(equipee) - parAn(ordinaire)) / 100).toBeCloseTo(lireNombre(COMPLETS, 'cotisation_dfci') * 100, 0);
   expect(monter({}).partie.monde().massifsEquipesDfci.size).toBe(0);
 }, 60_000);

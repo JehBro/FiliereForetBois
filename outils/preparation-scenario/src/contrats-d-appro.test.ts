@@ -130,11 +130,12 @@ describe('le joueur sans scierie vend par contrat (U-0122)', () => {
   });
 
   it('le prix ne change qu’à la révision, tous les six mois (I-0043 P4)', () => {
-    const signe = avec(demander(libres, demande()), (c) => (c.vendeur === 'joueur' ? { livreM3: 1e9 } : {}));
+    // Le prix a été fixé il y a 170 jours : une scierie qui fermerait d'ici là romprait le contrat.
+    const signe = avec(demander(libres, demande()), (c) => (c.vendeur === 'joueur' ? { livreM3: 1e9, prix: { ...c.prix, signeLe: c.prix.signeLe - 170 } } : {}));
     const prix = (etat: EtatPartie) => partie.vueDuMarche(etat).contrats[0].prixParQualite;
-    expect(prix(attendre(signe, 170))).toEqual(prix(signe));
-    const revise = attendre(signe, 200);
-    expect(contrats(revise).find((c) => c.vendeur === 'joueur')!.prix.signeLe).toBeGreaterThan(ARRIVEE + 170);
+    expect(prix(attendre(signe, 10))).toEqual(prix(signe));
+    const revise = attendre(signe, 20);
+    expect(contrats(revise).find((c) => c.vendeur === 'joueur')!.prix.signeLe).toBeGreaterThan(ARRIVEE + 10);
   }, 60_000);
 
   it('une demande illisible est refusée', () => {

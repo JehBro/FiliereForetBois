@@ -23,7 +23,7 @@ describe('le prix du dehors dans « Après Klaus » (D-0370 P1)', () => {
 });
 
 it('suit l\'épicéa par palier annuel dans « Scolytes dans l\'Est », sa valeur de 2018 dès l\'ouverture (D-0375 P1)', () => {
-  const scolytes = sc2(60_000);
+  const scolytes = sc2(60_000, { debutMois: 4, finMois: 9 });
   const parametres = { version: 'essai', valeurs: { serie_prix_epicea_sc2: { '2018': 50, '2019': 30, '2020': 30, '2021': 40 } } };
   const le1er = (annee: number, mois: number) => prixDeLaSerie({ nom: 'scolytes', fichier: scolytes }, jourDeJeuDe({ annee, mois, jour: 1 }, scolytes), parametres);
   expect([le1er(2017, 4), le1er(2018, 4), le1er(2018, 12), le1er(2019, 1), le1er(2021, 3)]).toEqual([50, 50, 50, 30, 40]);

@@ -142,16 +142,18 @@ export function creerScolytes(monde: () => Monde, p: Parametres) {
     return { ...etat, epidemies };
   }
 
-  // Une part de tout l'épicéa du bassin, près des foyers de l'an dernier. Ensuite, le jeu libre reprend
+  // D-0381 P2 : chaque mois de la saison, une part de tout l'épicéa du bassin, près des foyers déjà
+  // ouverts : ceux de l'an dernier, puis ceux de l'année. Après le scénario, le jeu libre reprend
   // l'épidémie où elle en est.
   function imposer(etat: EtatDesScolytes, { vagues }: DepartDesScolytes, contexte: ContexteDePas): EtatDesScolytes {
-    const annee = vagues.findIndex(({ le }) => le === contexte.jourDeJeu) + 1;
-    if (annee === 0) return etat;
-    const { part } = vagues[annee - 1];
+    const rang = vagues.findIndex(({ le }) => le === contexte.jourDeJeu);
+    if (rang === -1) return etat;
+    const { annee, part } = vagues[rang];
+    const nouvelleAnnee = annee !== vagues[rang - 1]?.annee;
     const coups = foyers([...monde().unites.keys()], EPICEA, part, voisinageDes(etat.sources), contexte);
     abattreDesArbres('scolytes', coups, contexte);
     const touches = new Set(coups.map(({ unite }) => monde().unites[unite].massif));
-    return { epidemies: { ...etat.epidemies, ...Object.fromEntries([...touches].map((massif) => [massif, { annee, etesCalmes: 0 }])) }, sources: coups.map(({ unite }) => unite), massifsCharges: [] };
+    return { epidemies: { ...etat.epidemies, ...Object.fromEntries([...touches].map((massif) => [massif, { annee, etesCalmes: 0 }])) }, sources: [...(nouvelleAnnee ? [] : etat.sources), ...coups.map(({ unite }) => unite)], massifsCharges: [] };
   }
 
   return {

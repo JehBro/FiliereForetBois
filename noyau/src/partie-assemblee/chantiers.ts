@@ -62,12 +62,11 @@ export interface BoisEnAttente {
   volume: Volume;
 }
 
-// Le joueur choisit qui fait un de ses chantiers, tant qu'il n'a pas commencé (D-0272 point 3).
-export interface CommandeDeChantier {
-  type: 'confier_un_chantier';
-  chantier: number;
-  aMesEquipes: boolean;
-}
+// Tant qu'un de ses chantiers n'a pas commencé, le joueur choisit qui le fait (D-0272 point 3), et peut le
+// décaler (D-0160, R05-16).
+export type CommandeDeChantier =
+  | { type: 'confier_un_chantier'; chantier: number; aMesEquipes: boolean }
+  | { type: 'decaler_un_chantier'; chantier: number };
 
 export type RefusDeChantier = 'chantier_inconnu' | 'chantier_commence' | 'chantier_en_vente' | 'pas_d_equipe';
 
@@ -88,12 +87,16 @@ export interface EtatDeLExploitation {
 
 const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
+// Chaque demande décale d'un mois ; le joueur la répète autant qu'il veut.
+const DECALAGE_JOURS = Math.round(JOURS_PAR_AN / MOIS_PAR_AN);
 const CHAINES: NomDeChaine[] = ['mecanisee', 'cable', 'manuelle', 'cheval'];
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeChantier(recu: unknown): CommandeDeChantier | null {
   const { type, chantier, aMesEquipes } = (recu ?? {}) as Record<string, unknown>;
-  return type === 'confier_un_chantier' && Number.isSafeInteger(chantier) && typeof aMesEquipes === 'boolean' ? { type, chantier: chantier as number, aMesEquipes } : null;
+  if (!Number.isSafeInteger(chantier)) return null;
+  if (type === 'decaler_un_chantier') return { type, chantier: chantier as number };
+  return type === 'confier_un_chantier' && typeof aMesEquipes === 'boolean' ? { type, chantier: chantier as number, aMesEquipes } : null;
 }
 
 // Combien de mois de travail attendent les équipes mécanisées des ETF.
@@ -140,23 +143,25 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
         return equipe === undefined || equipe > 0 ? chantier : { ...c, chaine: chaineDesETF(bois.get(c.id)!.unite) };
       });
       const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, 1);
-      const siens = chantiers.filter(enPropre);
-      if (siens.length === 0) return etf;
+      const siens = chantiers.filter((c) => enPropre(c) && c.entreEnFile <= jour);
+      const decales = chantiers.filter((c) => enPropre(c) && c.entreEnFile > jour);
+      if (siens.length === 0) return { ...etf, etat: { equipes, chantiers: [...etf.etat.chantiers, ...decales] } };
       const equipesPresentes = mesEquipes(lire);
       // Une équipe revendue ou saisie laisse son chantier à la suivante.
       const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
       const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
       const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, 1);
-      return { etat: { equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers] }, sorties: [...etf.sorties, ...joueur.sorties] };
+      return { etat: { equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, sorties: [...etf.sorties, ...joueur.sorties] };
     },
 
-    refus({ chantier, aMesEquipes }: CommandeDeChantier, lire: LireModule): RefusDeChantier | null {
+    refus(commande: CommandeDeChantier, lire: LireModule): RefusDeChantier | null {
+      const { chantier } = commande;
       const { bois, chantiers } = lire<EtatDeLExploitation>('exploitation');
       const vise = bois.find((b) => b.id === chantier && b.acheteur === monde().joueur);
       if (vise === undefined) return 'chantier_inconnu';
       if (vise.enVente) return 'chantier_en_vente';
       if (vise.entame || chantiers.chantiers.some((c) => c.id === chantier && c.equipe !== undefined)) return 'chantier_commence';
-      return aMesEquipes && !jeSaisFaire(lire, vise.unite) ? 'pas_d_equipe' : null;
+      return commande.type === 'confier_un_chantier' && commande.aMesEquipes && !jeSaisFaire(lire, vise.unite) ? 'pas_d_equipe' : null;
     },
   };
 }
@@ -359,8 +364,14 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
   }
 
   // Rendu aux ETF, il garde sa place dans leur file : il y est entré le jour de l'achat.
-  function changerDeMains(etat: EtatDeLExploitation, { chantier, aMesEquipes }: CommandeDeChantier): EtatDeLExploitation {
+  function changerDeMains(etat: EtatDeLExploitation, { chantier, aMesEquipes }: Extract<CommandeDeChantier, { type: 'confier_un_chantier' }>): EtatDeLExploitation {
     return { ...etat, bois: etat.bois.map(({ enPropre, ...b }) => ((b.id === chantier ? aMesEquipes : enPropre) ? { ...b, enPropre: true } : b)) };
+  }
+
+  // Il rentre dans la file à sa nouvelle date, derrière ceux qui y seront arrivés avant.
+  function decaler(etat: EtatDeLExploitation, chantier: number, jour: Jour): EtatDeLExploitation {
+    const chantiers = etat.chantiers.chantiers.map((c) => (c.id === chantier ? { ...c, entreEnFile: Math.max(c.entreEnFile, jour) + DECALAGE_JOURS } : c));
+    return { ...etat, chantiers: { ...etat.chantiers, chantiers } };
   }
 
   return {
@@ -380,9 +391,12 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     // Le contenu a été lu à la réception (lireCommandeDeChantier).
     appliquerCommande(recu, commande: CommandeDatee, contexte) {
       const demande = commande as unknown as CommandeDeChantier;
-      if (regles.refus(demande, contexte.lire) === null) return changerDeMains(recu as EtatDeLExploitation, demande);
-      annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });
-      return recu;
+      if (regles.refus(demande, contexte.lire) !== null) {
+        annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });
+        return recu;
+      }
+      const etat = recu as EtatDeLExploitation;
+      return demande.type === 'decaler_un_chantier' ? decaler(etat, demande.chantier, contexte.jourDeJeu) : changerDeMains(etat, demande);
     },
     executerOrdre: (etat, ordre: Ordre, contexte) => executer(etat as EtatDeLExploitation, ordre as unknown as OrdreDExploitation, contexte),
   };

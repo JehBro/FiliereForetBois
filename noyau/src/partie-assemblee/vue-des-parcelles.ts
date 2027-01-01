@@ -17,6 +17,7 @@ import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, lireTable, type Parametres } from '../parametres';
 import type { ClasseQualite } from '../supply/stocks';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
+import { creerDebroussaillement } from './debroussaillement-des-forets';
 import type { creerReglementation } from './autorisations';
 import { creerBoisCertifie } from './bois-certifie';
 import { creerCertifications, type Referentiel } from './certifications-des-forets';
@@ -116,6 +117,8 @@ export interface VueDeParcelle<Date = number> {
   // Son contrat, et ce qu'il peut choisir s'il n'en a pas (U-0153).
   assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
   garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
+  // Contre le feu (U-0078). `entretien` : null tant que la forêt n'est pas débroussaillée. Seulement chez le joueur.
+  debroussaillement: { premierPassageCentimes: Centimes; entretienAnnuelCentimes: Centimes; entretien: { echeanceLe: Date; arrete: boolean } | null } | null;
   // Ce qu'elle coûte par an, et la plus grande coupe rase permise (U-0136). `engagement` : null tant
   // que la forêt n'est pas certifiée. Seulement chez le joueur. `scieries` : celles du bassin qui tournent
   // sans lui, et parmi elles celles qui n'achètent que du bois certifié (U-0138).
@@ -209,6 +212,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
   const valeurs = creerValeurDesForets(monde, p);
   const expertises = creerExpertises(p);
   const assurances = creerAssurances(monde, p);
+  const debroussaillement = creerDebroussaillement(monde, p);
   const certifications = creerCertifications(monde, p);
   const { exigeDuCertifie } = creerBoisCertifie(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
@@ -286,6 +290,15 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         scieriesPossibles: siennes.filter((s) => peutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),
       }];
     });
+  }
+
+  function debroussaillementDe({ debroussaillees }: EtatDesForets, rang: number): NonNullable<VueDeParcelle['debroussaillement']> {
+    const faite = debroussaillees.find((d) => d.unite === rang);
+    return {
+      premierPassageCentimes: debroussaillement.coutDuPremierPassage(rang),
+      entretienAnnuelCentimes: debroussaillement.coutDeLEntretien(rang),
+      entretien: faite === undefined ? null : { echeanceLe: faite.echeanceLe, arrete: faite.arretee },
+    };
   }
 
   function vueDeVente(etat: EtatPartie, rang: number): VueDeVente | null {
@@ -425,6 +438,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       traitement: aMoi ? { actuel: unite.peuplement.traitement, autre: autreTraitement(unite), conversion: conversionEnCours(unite, lois, lireNombre(p, 'tolerance_structure_irreguliere')) } : null,
       assurance: contrat === undefined ? null : { garantie: { formule: contrat.formule, capitalParHa: contrat.capitalParHa }, primeCentimes: assurances.prime(rang, contrat), echeanceLe: contrat.echeanceLe, resiliee: contrat.resiliee },
       garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
+      debroussaillement: aMoi && !forets.saisies.includes(rang) ? debroussaillementDe(forets, rang) : null,
       certification: aMoi && !forets.saisies.includes(rang) ? certificationDe(etat, rang) : null,
       venteDeMaForet: aMoi && !forets.saisies.includes(rang) ? venteParLeJoueur(etat, rang, connue) : null,
       gestion,

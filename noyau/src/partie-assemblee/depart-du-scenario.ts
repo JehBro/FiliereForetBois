@@ -5,9 +5,10 @@
 import type { Centimes } from '../argent/argent';
 import { foretDeDepart } from '../foret/module-croissance';
 import { lireNombre, lireValeur, type Parametres } from '../parametres';
-import { sc1, sc2, type FichierDePartie, type FichierDeScenario, type FichierScolytes } from '../scenarios/scenarios';
+import { saisonDesScolytes, sc1, sc2, sc3, type FichierCorbieres, type FichierDePartie, type FichierDeScenario, type FichierScolytes } from '../scenarios/scenarios';
 import type { AxeDeTempete } from './couloir-de-tempete';
 import { creerDepartApresKlaus, tresorerieApresKlaus } from './depart-apres-klaus';
+import { creerDepartDesCorbieres } from './depart-des-corbieres';
 import { creerDepartDesScolytes, type ScierieDuScenario } from './depart-des-scolytes';
 import { creerMonde, type BassinDeLaPartie, type Monde } from './monde';
 
@@ -17,36 +18,54 @@ interface DepartCommun {
   // Le joueur arrive ce jour-là, après l'année des bots seuls (D-0290 P4).
   ouvertureLe: number;
   finLe: number;
-  // Les aides de l'État au bois de la crise.
-  aidesLe: number;
 }
 
 export interface DepartApresKlaus extends DepartCommun {
   nom: 'klaus';
   fichier: FichierDeScenario;
   tempete: AxeDeTempete & { le: number };
+  // Les aides de l'État au bois de la crise.
+  aidesLe: number;
+}
+
+// Les foyers d'un mois : la part de l'épicéa encore vivant qu'ils tuent ce jour-là. `annee` : 1 la première
+// année de l'épidémie.
+export interface VagueDeFoyers {
+  le: number;
+  annee: number;
+  part: number;
 }
 
 export interface DepartDesScolytes extends DepartCommun {
   nom: 'scolytes';
   fichier: FichierScolytes;
-  // Une par an : la part de l'épicéa du bassin que les scolytes tuent ce jour-là.
-  vagues: { le: number; part: number }[];
+  vagues: VagueDeFoyers[];
   scierie: ScierieDuScenario;
+  aidesLe: number;
 }
 
-export type DepartDuScenario = DepartApresKlaus | DepartDesScolytes;
+export interface DepartDesCorbieres extends DepartCommun {
+  nom: 'corbieres';
+  fichier: FichierCorbieres;
+  feuLe: number;
+  // Les forêts sur le passage du feu. `resistance`, de 0 à 1 : il détruit celles qui en ont moins que la
+  // part détruite.
+  traversees: { unite: number; resistance: number }[];
+}
+
+export type DepartDuScenario = DepartApresKlaus | DepartDesScolytes | DepartDesCorbieres;
 
 // Les scénarios jouables, la région dont ils suivent les paramètres et le vrai territoire où ils
 // se jouent (D-0173, D-0196).
 export type NomDeScenario = DepartDuScenario['nom'];
-export const REGION_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'nouvelle_aquitaine', scolytes: 'grand_est' };
-export const TERRITOIRE_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'landes', scolytes: 'vosges' };
+export const REGION_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'nouvelle_aquitaine', scolytes: 'grand_est', corbieres: 'occitanie' };
+export const TERRITOIRE_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'landes', scolytes: 'vosges', corbieres: 'corbieres' };
 // Tant que le fichier de paramètres n'a pas tout cela, le scénario ne se joue pas.
-const PARAMETRES_ATTENDUS: Record<NomDeScenario, string[]> = { klaus: ['surface_joueur_sc1'], scolytes: ['serie_prix_epicea_sc2', 'catalogue_lignes'] };
+const PARAMETRES_ATTENDUS: Record<NomDeScenario, string[]> = { klaus: ['surface_joueur_sc1'], scolytes: ['serie_prix_epicea_sc2', 'saison_scolytes', 'catalogue_lignes'], corbieres: ['surface_joueur_sc3', 'surface_parcourue_feu_sc3'] };
 const FICHIERS: Record<NomDeScenario, (p: Parametres) => FichierDePartie> = {
   klaus: (p) => sc1(lireNombre(p, 'surface_joueur_sc1')),
-  scolytes: (p) => sc2(consommationDeLaLigneMoyenneM3(p)),
+  scolytes: (p) => sc2(consommationDeLaLigneMoyenneM3(p), saisonDesScolytes(p)),
+  corbieres: (p) => sc3(lireNombre(p, 'surface_joueur_sc3'), lireNombre(p, 'part_detruite_sans_preparation')),
 };
 
 // D-0375 P3 : ce que la ligne moyenne du jeu scie dans l'année.
@@ -68,6 +87,12 @@ export function mondeDuScenario(fichier: FichierDePartie, bassin: BassinDeLaPart
     const depart = creerDepartApresKlaus(fichier, monde, unites, p);
     monde.scenario = depart;
     monde.tresoreriesDeDepart[monde.joueur] = tresorerieApresKlaus(depart, monde, p);
+    return monde;
+  }
+  if (fichier.id === 'corbieres') {
+    const { depart, tresorerie } = creerDepartDesCorbieres(fichier, monde, unites, p);
+    monde.scenario = depart;
+    monde.tresoreriesDeDepart[monde.joueur] = tresorerie;
     return monde;
   }
   const { depart, scierie } = creerDepartDesScolytes(fichier, monde, unites, p);

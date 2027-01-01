@@ -70,6 +70,7 @@ export const BancB6: ModuleBancB6 = bancB6;
 export const Decider: ModuleDecider = decider;
 export const Scenarios: ModuleScenarios = {
   ...scenarios,
+  sc2: (consommationAnnuelleM3) => scenarios.sc2(consommationAnnuelleM3, scenarios.saisonDesScolytes(PARAMETRES_DU_JEU)),
   sc3: (surfaceJoueurHa) => scenarios.sc3(surfaceJoueurHa, lireNombre(PARAMETRES_DU_JEU, 'part_detruite_sans_preparation')),
 };
 export const BoisBrule: ModuleBoisBrule = boisBrule;

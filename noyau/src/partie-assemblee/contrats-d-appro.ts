@@ -345,10 +345,10 @@ export function creerContratsDAppro(monde: () => Monde, p: Parametres): ModuleDu
   function signerCeuxDuScenario(avant: EtatDesContratsDAppro, contexte: ContexteDePas): EtatDesContratsDAppro {
     const remise = scierieRemiseCeSoir(monde(), contexte.jourDeJeu);
     if (remise === null) return avant;
-    const { scieries, scenario } = monde();
+    const { scieries } = monde();
     let suivant = { ...avant, contrats: avant.contrats.filter((c) => c.scierie !== remise.rang) };
     let resteM3 = Math.floor(remise.volumeSousContratParAnM3);
-    for (const choix of regles.contratsPublics(scieries[remise.rang], scenario!.fichier.essenceDeReference, suivant)) {
+    for (const choix of regles.contratsPublics(scieries[remise.rang], remise.essence, suivant)) {
       const volumeM3 = Math.min(resteM3, choix.maxAnnuelM3);
       if (volumeM3 === 0) break;
       suivant = ajouter(suivant, choix, volumeM3, 1, contexte);

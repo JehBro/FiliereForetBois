@@ -118,7 +118,7 @@ export function ouEnEst({ etat, debutPrevuLe, finPrevueLe }: Chantier): string {
 }
 
 export const AUCUN_CHANTIER = 'Aucun chantier pour l’instant. Vos équipes travaillent sur les coupes que vous achetez, et aujourd’hui seule votre scierie en achète. Le bois de vos forêts se vend sur pied : son acheteur s’occupe du chantier.';
-export const COMMENT_CA_MARCHE = 'Vos équipes prennent d’abord vos chantiers les plus anciens, un à la fois, sans attendre leur tour derrière les autres. Une coupe confiée à une entreprise entre dans la file du bassin. Les dates supposent que rien n’arrête les chantiers d’ici là.';
+export const COMMENT_CA_MARCHE = 'Vos équipes prennent d’abord vos chantiers les plus anciens, un à la fois, sans attendre leur tour derrière les autres. Une coupe confiée à une entreprise entre dans la file du bassin. Décalé, un chantier laisse passer ceux qui arrivent avant sa nouvelle date. Ne le décalez pas sans fin : une coupe achetée et jamais commencée revient à son vendeur. Les dates supposent que rien n’arrête les chantiers d’ici là.';
 export const POURQUOI_TOUT_EST_ARRETE: Record<NonNullable<Equipes['arret']>, string> = {
   sol_humide: 'C’est la période humide : les engins s’embourberaient, aucun chantier du bassin ne travaille. Chacun reprendra quand le sol portera de nouveau.',
   danger_de_feu: 'Année sèche, danger de feu extrême : les engins n’ont pas le droit d’entrer en forêt. Tous les chantiers du bassin attendent la fin du mois.',

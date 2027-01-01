@@ -51,6 +51,7 @@ export function creerAleasDeLaPartie(monde: () => Monde, p: Parametres): ModuleD
       feux.bruler(contexte);
       dangerDeFeuExtreme = feux.dangerExtreme(contexte);
     }
+    feux.brulerPourLeScenario(contexte);
     if (jourDeJeu % JOURS_PAR_SEMAINE === 0) vols.volerAuBordDesRoutes(contexte);
     return { hiver, tempeteLe, dangerDeFeuExtreme, scolytes: scolytes.suivre(etat.scolytes, contexte) };
   }

@@ -4,7 +4,7 @@
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, phraseDeLAssurance, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, PHRASE_DE_LA_LIVRAISON, PHRASE_DU_RATTACHEMENT, scierieProposee, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
@@ -37,7 +37,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -88,6 +88,21 @@ function changerLeTraitement({ unite, traitement, enVente, chantier }: VueDeParc
     lignes([['Aujourd’hui', nomDuTraitement(traitement)]]),
     element('p', {}, phraseDuChangement(traitement)),
   ], nomDuChangement(traitement), commander, () => ({ type: 'changer_de_traitement', unite, vers }))];
+}
+
+// U-0078.
+function debroussaillerLaForet({ unite, debroussaillement }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (debroussaillement === null) return [];
+  const { premierPassageCentimes, entretienAnnuelCentimes, entretien } = debroussaillement;
+  if (entretien === null) {
+    return [bloc<CommandeDeForet>('Protéger du feu', [
+      aide(PHRASE_DU_DEBROUSSAILLEMENT),
+      lignes([['Premier passage', montantExact(premierPassageCentimes)], ['Puis chaque année', montantExact(entretienAnnuelCentimes)]]),
+    ], 'Débroussailler', commander, () => ({ type: 'debroussailler_une_foret', unite }))];
+  }
+  const phrase = element('p', {}, phraseDeLEntretien(entretienAnnuelCentimes, entretien));
+  if (entretien.arrete) return [element('h3', {}, 'Protéger du feu'), phrase];
+  return [bloc<CommandeDeForet>('Protéger du feu', [phrase], 'Arrêter l’entretien', commander, () => ({ type: 'arreter_le_debroussaillement', unite }))];
 }
 
 // U-0153 : une prime par an, forêt par forêt.

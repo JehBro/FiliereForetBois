@@ -10,6 +10,7 @@ import { salariesDUneLigne } from '../bots/vie-des-scieries';
 import { creerCable, equipesDeDepart } from '../bots/chantiers-etf';
 import { creerAleas, parametresAleasDepuis } from '../foret/aleas';
 import { creerPlantation, diametreDeLaClasseCm } from '../foret/coupe-finale';
+import { cotisationDFCI } from '../etat/aides-et-cotisations';
 import type { HauteursMedianes } from '../foret/hauteur';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import { groupeDeLEssence } from '../foret/lois-du-fichier';
@@ -557,7 +558,7 @@ function lesClasses(p: Parametres): string[] {
 // Charges fixes d'un mois : ce que l'acteur paie même s'il n'a pas d'activité.
 function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   const charges: Record<string, Centimes> = { [monde.joueur]: 0 };
-  for (const pr of monde.proprietaires) charges[pr.id] = chargesDUneForet(pr, p);
+  for (const pr of monde.proprietaires) charges[pr.id] = chargesDUneForet(pr, monde, p);
   for (const sc of monde.scieries) charges[sc.id] = sc.entretienMensuel + sc.entretienMensuelDesSechoirs + sc.salairesMensuels;
   for (const id of monde.industriels) charges[id] = 0;
   for (const etf of monde.etfs) charges[etf] = 0;
@@ -568,9 +569,12 @@ function lesCharges(monde: Monde, p: Parametres): Record<string, Centimes> {
   return charges;
 }
 
-export function chargesDUneForet({ surfaceHa, archetype }: Proprietaire, p: Parametres): Centimes {
+// D-0084, D-0334 P5 : dans un massif équipé contre le feu, chacun paie sa part des pistes et des points d'eau.
+export function chargesDUneForet({ surfaceHa, archetype, unites: siennes }: Proprietaire, { unites, massifsEquipesDfci }: Pick<Monde, 'unites' | 'massifsEquipesDfci'>, p: Parametres): Centimes {
+  const surfaceEquipeeHa = siennes.reduce((s, rang) => s + (massifsEquipesDfci.has(unites[rang].massif) ? unites[rang].surfaceM2 : 0), 0) / M2_PAR_HA;
   const garderie = archetype === 'publique' ? depuisEuros(lireTable(p, 'frais_garderie').par_ha) : 0;
-  return Math.round((surfaceHa * (depuisEuros(lireNombre(p, 'impot_forfaitaire_ha')) + garderie)) / MOIS_PAR_AN);
+  const cotisation = cotisationDFCI(surfaceEquipeeHa, true, depuisEuros(lireNombre(p, 'cotisation_dfci')));
+  return Math.round((surfaceHa * (depuisEuros(lireNombre(p, 'impot_forfaitaire_ha')) + garderie) + cotisation) / MOIS_PAR_AN);
 }
 
 // D-0258 : salaires de l'équipe et entretien de ses machines.

@@ -73,8 +73,8 @@ function choisirLesForets({ joueur, evenement }: FichierDeScenario, monde: Monde
 }
 
 // D-0214 K2 : un an de frais à l'ouverture. L'année des bots seuls coûte la même somme avant.
-export function tresorerieApresKlaus({ foretsDuJoueur }: DepartApresKlaus, { unites, joueur }: Monde, p: Parametres): Centimes {
-  const surfaceHa = foretsDuJoueur.reduce((s, { unite }) => s + unites[unite].surfaceM2, 0) / M2_PAR_HA;
-  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(joueur), surfaceHa }, p) * MOIS_PAR_AN;
+export function tresorerieApresKlaus({ foretsDuJoueur }: DepartApresKlaus, monde: Monde, p: Parametres): Centimes {
+  const surfaceHa = foretsDuJoueur.reduce((s, { unite }) => s + monde.unites[unite].surfaceM2, 0) / M2_PAR_HA;
+  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(monde.joueur), unites: foretsDuJoueur.map(({ unite }) => unite), surfaceHa }, monde, p) * MOIS_PAR_AN;
   return fraisDUnAn + tresorerieDeDepart(fraisDUnAn);
 }

@@ -6,46 +6,104 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer
-Où : U-0162, D-0379 (sa condition de réouverture), D-0175, D-0216, D-0375
-Constat : le scénario est construit sur le vrai territoire autour de Saulcy-sur-Meurthe (99 387 ha de forêt, dont 59 % publique). Deux décisions se contredisent sur ses forêts. D-0379 a choisi ce lieu parce que l'épicéa y fait 34 % du volume. D-0175 tire les peuplements des placettes de **cinq départements entiers** : l'épicéa n'y fait que 13 % du volume, et le sapin 21 %.
-J'ai joué les trois ans en pilotage automatique, une partie par cas, avec et sans épidémie. L'essai « locale » ne prend que les placettes à moins de 24 km du centre du territoire ; il n'est pas dans le jeu.
+### Remontée R-97 : « Scolytes dans l'Est », le bois scolyté ne passe presque pas par les scieries ; l'aide au joueur n'a pas d'usage
+Où : U-0162, D-0381 P2 et P3, D-0378, D-0216 P5
+Constat : D-0381 est construite. La forêt vient des 687 placettes à moins de 24 km, et l'épicéa fait 30 % du volume. Les foyers s'ouvrent chaque mois de la saison. La crise pèse maintenant sur la scierie du joueur, laissée en pilotage automatique :
 
-| | Cinq départements, sans | Cinq départements, avec | Locale, sans | Locale, avec |
-| --- | --- | --- | --- | --- |
-| Épicéa dans le volume | 13 % | 13 % | 25 % | 25 % |
-| Marche de la scierie du joueur | 84 % | 78 % | 93 % | 78 % |
-| Jours sans bois en trois ans | 94 | 119 | 14 | 140 |
-| Marge sur trois ans | perte | perte | bénéfice | perte |
+| | Sans épidémie, partie 1 | Avec, partie 1 | Avec, partie 2 |
+| --- | --- | --- | --- |
+| Marche de la scierie sur trois ans | 86 % | 51 % | 68 % |
+| Jours sans bois | 88 | 243 | 169 |
+| Plus forte baisse du prix de l'épicéa sain | 18 % | 18 % | 22 % |
 
-Avec les cinq départements, la scierie manque de résineux même sans épidémie, et la crise y change peu. Avec la forêt locale, c'est la crise qui fait basculer la scierie.
-Le reste suit le réel dans les deux cas : le prix de l'épicéa sain baisse d'environ 20 à 23 % (réel : 22 %), l'épicéa mort se vend 17 à 18 % moins cher, et il part presque en entier hors du bassin.
-**Lectures à confirmer** :
-   1. les scolytes tuent l'épicéa en une fois, le 1er juillet de chaque année (2, 7, puis 9 % du bassin). Après le scénario, l'épidémie suit les règles ordinaires ;
-   2. l'aide de 15 €/m³ s'ouvre le 1er avril 2019 et dure jusqu'à la fin. Seuls les négociants la touchent : le prix de la grande scierie du dehors ne retire déjà plus le transport (D-0378) ;
-   3. la ligne moyenne du joueur ne scie que des résineux, comme le demande D-0216 P2, alors que les autres lignes moyennes scient aussi des feuillus. C'est la scierie moyenne la plus proche de l'épicéa ;
-   4. ses contrats sont signés avec les forêts publiques, l'épicéa d'abord, pour un an. Ils ne se renouvellent pas seuls ;
-   5. les trois mois de commandes fermes se livrent sur trois mois, au prix du jour de l'ouverture ;
-   6. les deux mois d'achats en caisse se comptent au prix sur pied plus les travaux ;
-   7. aucune grande tempête ne passe pendant les trois ans ;
-   8. la carte est celle d'aujourd'hui, pas de 2018. La fiche d'ouverture le dit.
-Ce qui est bloqué : rien. Le scénario se joue avec les cinq départements, comme le demande D-0175.
+**1. Le point de calage de D-0381 P2 n'est pas atteint.** La scierie devrait recevoir des scolytés en continu. En trois ans, environ 99 % du bois scolyté vendu part au dehors, et la scierie du joueur n'en achète presque pas, alors qu'elle manque de bois. Les ventes, elles, s'étalent bien d'avril à octobre, avec un creux l'hiver.
+La cause : le dehors paie le prix de la série sans retirer le transport (D-0378). Pour une scierie moyenne, ce qu'elle peut payer reste le plus souvent juste sous le prix demandé, et une petite scierie est loin en dessous. C'est le même défaut que dans une partie ordinaire, où l'épicéa se vend 9 à 29 % sous sa référence : aux coûts du jeu, le sciage des résineux blancs ne paie pas le bois à son prix. Retirer le transport au dehors ne suffit pas : à l'essai, avant D-0381, le prix de l'épicéa tombait de moitié et plus de 90 % du bois partait encore.
+**2. Le joueur n'a aucun moyen de sortir du bois du bassin.** L'aide de 15 €/m³ lui est ouverte par D-0381 P3, mais il ne vend son bois coupé qu'aux scieries, aux acheteurs d'industrie et aux négociants du bassin. Les négociants la touchent déjà.
+Ce qui est bloqué : rien. Le scénario se joue.
+Options vues, point 1 :
+A. Chercher le rendement et le coût de sciage des résineux, en même temps que ceux du chêne et du frêne (D-0377). Cela corrige aussi les parties ordinaires.
+B. Dans ce scénario seulement, le dehors ne prend que le bois scolyté refusé par les scieries du bassin à un prix plus bas, fixé par une règle à écrire.
+Options vues, point 2 :
+A. Donner au joueur un troisième acheteur pour son bois coupé, « hors du bassin » : le prix au port, moins le transport, plus l'aide. C'est le calcul du négociant, sans sa marge ni ses conteneurs.
+B. Laisser l'aide aux négociants seuls, et l'écrire.
+Recommandation du développeur : A pour les deux points, non décidée.
+
+### Remontée R-98 : protéger ses forêts du feu, et « Feu des Corbières » : valeurs absentes et lectures à confirmer
+Où : U-0078, U-0163, D-0217, D-0232, D-0241, D-0289 P8, D-0334 P5
+Constat : le joueur peut débroussailler une forêt depuis sa fiche, et une éclaircie récente la rend moins combustible. « Feu des Corbières » est construit, mais reste caché tant que le fichier n'a pas les deux surfaces du point 1.
+
+**1. Deux surfaces manquent au fichier.**
+a. `surface_joueur_sc3` : D-0217 C2 dit « environ 100 ha ».
+b. La surface que le feu parcourt. Je l'ai nommée `surface_parcourue_feu_sc3`. Le vrai feu a parcouru environ 16 000 ha et en a détruit plus de 11 000 (S-0282). Avec 16 000 ha et 70 % de forêts détruites, le jeu en détruirait environ 11 200. Le réel compte aussi les garrigues et les landes ; le jeu ne brûle que des forêts.
+
+**2. Le choix de D-0217 C2 est déséquilibré.** Débroussailler coûte 0,65 €/m² la première fois, soit 650 000 € pour 100 ha. Assurer les mêmes forêts coûte au plus environ 1 800 € par an. La trésorerie de départ couvre le plus cher des deux. Le scénario joué en entier sur la vraie carte, une partie par choix, sans autre action du joueur :
+
+| | Rien | Assuré contre l'incendie | Tout débroussaillé |
+| --- | --- | --- | --- |
+| Valeur nette à l'ouverture | 818 000 € | 818 000 € | 818 000 € |
+| Forêt détruite, sur 100 ha | 70 ha | 70 ha | 30 ha |
+| Perte nette le jour du feu | 42 500 € | 6 300 € | 28 100 € |
+| Valeur nette à la fin | 830 000 € | 862 000 € | 213 000 € |
+
+Ses forêts valent environ 170 000 € : les débroussailler coûte près de quatre fois leur valeur. Dans le bassin, le feu traverse 16 000 ha et en détruit 10 900, près du réel.
+
+**3. Ce que la spécification ne dit pas, non construit.**
+a. Équiper un massif en pistes et en citernes (U-0078) : qui le décide, la longueur de piste par hectare et la part payée par l'État.
+b. L'obligation de débroussailler près des maisons : le jeu ne connaît pas la surface concernée dans chaque parcelle.
+c. La préparation des bots « selon leur archétype » (D-0217 C3) : aucun taux. Aucun ne débroussaille.
+d. Laisser le bois brûlé sur place ou le broyer à ses frais (D-0217 C4) : aucun coût de broyage. Le joueur peut le vendre ou le laisser.
+e. Aucun massif d'Occitanie n'est équipé contre le feu au départ (D-0334 P5), alors que D-0217 place le joueur en zone à risque DFCI. Il ne paie donc pas de cotisation dans ce scénario.
+
+**4. Lectures à confirmer, construites.**
+a. Le débroussaillement est fait le jour de la commande. L'entretien annuel se paie ensuite tout seul, jusqu'à ce que le joueur l'arrête ou ne puisse plus payer.
+b. Une forêt débroussaillée compte comme une préparation complète ; les autres, comme aucune.
+c. Toute coupe qui laisse la forêt debout compte comme une éclaircie pendant cinq ans.
+d. La cotisation DFCI se paie sur les seules forêts des massifs équipés.
+e. Le joueur a dix forêts privées : sept où le pin domine et trois taillis où le chêne domine.
+f. Le feu traverse les forêts les plus proches du centre de la carte, près de Ribaute. Chacune est détruite en entier ou pas du tout : 7 sur 10 sans préparation, 3 ou 4 sur 10 débroussaillées. Dans un feu ordinaire, c'est une part des arbres qui meurt.
+g. Après tout feu, dans toutes les parties, le pin se ressème seul 7 fois sur 10, et le propriétaire ne paie alors pas sa replantation.
+h. Une forêt est « reconstituée » quand de jeunes arbres y poussent au 31 août 2029. Si le joueur ne fait pas dégager ses plants, ils ont cinq ans de retard (`retard_sans_degagement_ans`) : seuls ses taillis, qui repartent des souches, comptent alors. Une forêt vendue depuis ne compte plus.
+i. Les prix et les coûts sont ceux d'aujourd'hui.
+j. Les placettes IGN des cinq départements de D-0175 servent toutes, campagnes 2005 et suivantes : 5 151 entrent dans un type de peuplement. Pin d'Alep et pin parasol y comptent comme du pin maritime, et chêne vert comme du chêne pubescent (D-0289 P8). Ils poussent donc dans le jeu aussi vite que ces essences, ce qui est trop pour un pin d'Alep.
+Ce qui est bloqué : l'ouverture de « Feu des Corbières » au joueur (point 1) ; la fin de U-0078 (point 3, a et b).
+Options vues, point 2 :
+A. Ne débroussailler qu'une part de chaque forêt, par exemple des bandes le long des voies, avec une surface à fixer. Le coût baisse, et le choix redevient réel.
+B. Garder la surface entière, et chercher un coût à l'hectare propre aux travaux en forêt : celui du fichier vient du débroussaillement autour des maisons.
+C. Laisser tel quel : le scénario montre surtout que l'assurance coûte peu.
+Recommandation du développeur : pour le point 1, 100 et 16 000 ha ; pour le point 2, B d'abord, puis A si le coût reste trop haut ; non décidée.
+
+### Remontée R-99 : avancer un chantier contre un surcoût, sans montant ni règle de priorité
+Où : U-0145, D-0160 (S5), R05-16, D-0154
+Constat : décaler un chantier est construit : tant qu'il n'a pas commencé, chaque demande le repousse d'un mois, et il reprend la file à sa nouvelle date. L'avancer demande « un surcoût, si une équipe est libre ». Deux choses manquent :
+a. le montant du surcoût. Le fichier a 30 % pour un camion de renfort (`surcout_renfort_urgent`) et 20 % pour une équipe venue d'une autre région (`surcout_renfort_etf`), aucun pour un chantier avancé ;
+b. le sens de « libre ». Une équipe libre prend d'elle-même le chantier suivant de la file : il n'y en a donc jamais une sans travail quand des chantiers attendent.
+Ce qui est bloqué : la moitié « avancer » de U-0145.
 Options vues :
-A. Prendre les placettes proches du territoire. La crise pèse sur le joueur, et la forêt ressemble à celle du lieu. Il y a moins de placettes, donc une composition moins sûre.
-B. Garder les cinq départements. La scierie souffre surtout d'un bassin pauvre en résineux.
-Recommandation du développeur : A, non décidée.
+A. Payer le surcoût fait passer le chantier en tête de la file : il prend la première équipe qui se libère. Les autres attendent un peu plus.
+B. Payer le surcoût fait venir une équipe d'une autre région, comme un renfort. Le chantier commence après `delai_renfort_etf_jours`, sans retarder personne.
+Recommandation du développeur : A, avec le surcoût de 30 % déjà décidé pour un camion urgent ; non décidée.
 
-### Remontée R-95 : aucune source ne donne un prix de sciage pour le pin sylvestre et le pin laricio
-Où : D-0377, R-93, R-70, `prix_reference_sciages`
-Constat : D-0377 demande de passer aux prix des sciages des pins. J'ai relu les sources du registre : aucune ne donne un prix en euros pour des sciages de pin sylvestre ou de pin laricio. Aujourd'hui, les deux prennent le prix des sciages de pin maritime. La seule donnée propre au pin sylvestre est un indice de l'INSEE (S-0405), sans niveau en euros.
-Or, sur pied, ils se vendent moins cher que le pin maritime : 44 et 45 €/m³, contre 53 (S-0151). Le même prix de sciage pour un bois moins cher sur pied explique au moins une partie de leur écart (R-93).
-Ce qui est bloqué : la correction des deux pins. Le pin maritime a son propre prix : rien à y changer sans autre source.
-Options vues :
-A. Comme pour le frêne (D-0355 P2) : prix des sciages de pin maritime, multiplié par le rapport des prix sur pied, soit 0,83 pour le pin sylvestre et 0,85 pour le laricio. Les scieries paient alors ces pins moins cher, sans rien chercher de plus.
-B. Chercher un vrai prix, puis corriger. Les deux pins restent trop chers d'ici là.
-Recommandation du développeur : A pour janvier, puis B quand une source existe, non décidée.
+### Remontée R-100 : redessiner ses unités de gestion, ce que font une fusion inégale et une série
+Où : U-0167, D-0198 K2 à K4
+Constat : les règles de base existent (fusion de voisines identiques, découpe, série), mais ne sont pas branchées dans la partie. La découpe peut suivre les limites du cadastre : dans un bassin d'essai, deux unités sur trois couvrent plusieurs parcelles. C'est un travail technique de mon côté, car la partie ne garde aujourd'hui que la surface totale de chaque unité. Il manque deux règles :
+a. la fusion de voisines de même type, mais d'âge ou de volume différents, le cas le plus courant. Le code la refuse ;
+b. ce que change une série d'unités éloignées : rien ne dit quelles décisions se prennent pour toutes à la fois.
+Ce qui est bloqué : la fusion et les séries de U-0167.
+Options vues, point a :
+A. La forêt fusionnée prend la moyenne à l'hectare, pondérée par la surface. Le joueur perd l'étalement des âges, donc des coupes.
+B. Garder le refus : seules des voisines de même type et du même âge, à une tolérance près, se fondent. La tolérance est à fixer.
+Options vues, point b :
+A. Une série permet de donner un même ordre (coupe, assurance, débroussaillement) à toutes ses forêts d'un coup.
+B. Une série n'est qu'un nom et une couleur sur la carte.
+Recommandation du développeur : B pour le point a, A pour le point b ; non décidée.
 
 ## Closes
+
+### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer
+Close par D-0381 (2027-01-01), construite : forêts tirées des placettes à moins de 24 km, relevées de 2005 à 2017 ; foyers de juillet à septembre en 2018, puis d'avril à septembre. Les lectures 3 à 8 sont confirmées. Nouvelles mesures et aide au joueur dans R-97.
+
+### Remontée R-95 : aucune source ne donne un prix de sciage pour le pin sylvestre et le pin laricio
+Close par D-0380 (2027-01-01), construite : leurs sciages prennent le prix du pin maritime, multiplié par le rapport des prix sur pied. Écart au prix de référence en deuxième année, moyenne de quatre parties par région, avant puis après : pin sylvestre de +66 à +12 % en Nouvelle-Aquitaine et de +58 à +22 % en Auvergne-Rhône-Alpes ; laricio de +44 à +18 % et de +65 à +17 %. Une partie diffère encore beaucoup d'une autre (de -14 à +46 %).
 
 ### Remontée R-94 : « Scolytes dans l'Est », la commune proposée
 Close par D-0379 (2026-12-31) : le territoire est bâti autour de Saulcy-sur-Meurthe. Le scénario est construit, avec une contradiction sur la part d'épicéa et des lectures dans R-96.

@@ -41,8 +41,12 @@ ESSAIS = 5
 EN_TETES = {"User-Agent": "preparation-scenario/1.0"}
 
 # Sabres est au milieu des cantons les plus touchés par Klaus (S-0279). Saulcy-sur-Meurthe est au milieu
-# des plus grandes forêts d'épicéa et de sapin des Vosges (D-0379).
-TERRITOIRES = {"landes": {"commune": "40246", "foretHa": 100_000}, "vosges": {"commune": "88445", "foretHa": 100_000}}
+# des plus grandes forêts d'épicéa et de sapin des Vosges (D-0379). Le feu du 5 août 2025 est parti de Ribaute.
+TERRITOIRES = {
+    "landes": {"commune": "40246", "foretHa": 100_000},
+    "vosges": {"commune": "88445", "foretHa": 100_000},
+    "corbieres": {"commune": "11311", "foretHa": 100_000},
+}
 RAYON_DE_RECHERCHE_M = 60_000
 
 PAS_M = 36
@@ -51,6 +55,8 @@ FINESSE = PAS_M // PAS_CADASTRE_M
 MULTIPLE_DE_LA_FENETRE = 8  # comme src/forme.ts
 PAS_DU_DECOR_CELLULES = 4  # comme src/territoire.ts
 MARGE_DU_DECOR = 0.3
+ALTITUDE_MIN_M = -100  # plus bas, le relevé n'a pas de valeur
+PART_MAX_DE_TROUS = 0.001
 M2_PAR_HA = 10_000
 BOSQUET_MIN_HA = 0.5  # D-0188 S2 : plus petit, un bois ne ferait pas une unité de gestion
 ECART_DU_TRACE_M = 4  # un tracé simplifié ne s'écarte pas plus de la route relevée
@@ -60,7 +66,7 @@ AGRICOLE, LANDE, URBAIN, ACTIVITE, FORET, EAU = range(1, 7)
 # BD CARTO ; la forêt vient de la BD Forêt et l'eau de la BD TOPO, plus précises.
 OCCUPATION_DE_LA_BD_CARTO = {
     "Bâti": URBAIN, "Zone d'activités": ACTIVITE, "Carrière, décharge": ACTIVITE, "Broussailles": LANDE,
-    "Rocher, éboulis": LANDE, "Sable, gravier": LANDE, "Marais, tourbière": LANDE, "Prairie": AGRICOLE,
+    "Rocher, éboulis": LANDE, "Sable, gravier": LANDE, "Marais, tourbière": LANDE, "Marais salant": LANDE, "Prairie": AGRICOLE,
     "Vigne, verger": AGRICOLE, "Forêt": AGRICOLE, "Eau libre": AGRICOLE, "Glacier, névé": LANDE,
 }
 
@@ -133,7 +139,7 @@ def millesime(ressource):
 
 
 def altitudes(x0, y1, pas, largeur, hauteur):
-    """RGE ALTI au centre de chaque maille, tuile par tuile."""
+    """RGE ALTI au centre de chaque maille, tuile par tuile, et les mailles de mer, où il ne dit rien."""
     cote = 1024
     resultat = np.zeros((hauteur, largeur), dtype="float32")
 
@@ -145,9 +151,17 @@ def altitudes(x0, y1, pas, largeur, hauteur):
         resultat[j : j + h, i : i + l] = np.frombuffer(contenu, "<f4").reshape(h, l)
 
     en_parallele(tuile, [(i, j) for j in range(0, hauteur, cote) for i in range(0, largeur, cote)])
-    if resultat.min() < -100:
+    absentes = resultat < ALTITUDE_MIN_M
+    # La mer touche le bord de la carte. Ailleurs, c'est un trou du relevé : il prend l'altitude voisine.
+    zones, _ = label(absentes)
+    bords = np.concatenate([zones[0], zones[-1], zones[:, 0], zones[:, -1]])
+    mer = absentes & np.isin(zones, bords)
+    trous = absentes & ~mer
+    if trous.mean() > PART_MAX_DE_TROUS:
         raise RuntimeError("altitude absente d'une partie du territoire")
-    return np.rint(resultat).astype(int)
+    lignes, colonnes = distance_transform_edt(absentes, return_distances=False, return_indices=True)
+    resultat = np.where(trous, resultat[lignes, colonnes], resultat)
+    return np.rint(np.where(mer, 0, resultat)).astype(int), mer
 
 
 def est_en_foret(code):
@@ -308,6 +322,11 @@ def main():
     pas_decor = PAS_M * PAS_DU_DECOR_CELLULES
     cote_decor = (cellules + 2 * marge) // PAS_DU_DECOR_CELLULES
     decor = peindre(couches, from_origin(x0 - m, y1 + m, pas_decor, pas_decor), (cote_decor, cote_decor))
+    relief, mer = altitudes(x0, y1, PAS_M, cellules, cellules)
+    if (mer & dedans).any():
+        raise RuntimeError("la mer entre dans le territoire")
+    relief_du_decor, mer_du_decor = altitudes(x0 - m, y1 + m, pas_decor, cote_decor, cote_decor)
+    decor[mer_du_decor] = EAU
 
     repere = Repere(x0, y1)
     shapely.prepare(contour)
@@ -352,8 +371,8 @@ def main():
         "margeCellules": marge,
         "pasDuDecorCellules": PAS_DU_DECOR_CELLULES,
         "occupations": OCCUPATIONS,
-        "altitudesM": altitudes(x0, y1, PAS_M, cellules, cellules).ravel().tolist(),
-        "altitudesDuDecorM": altitudes(x0 - m, y1 + m, pas_decor, cote_decor, cote_decor).ravel().tolist(),
+        "altitudesM": relief.ravel().tolist(),
+        "altitudesDuDecorM": relief_du_decor.ravel().tolist(),
         "occupation": en_plages(occupation),
         "occupationDuDecor": en_plages(decor),
         "parcelles": en_plages(cadastre),

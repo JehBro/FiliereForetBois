@@ -384,8 +384,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   function remettreLeStock(etat: EtatDesStocks, { jourDeJeu }: ContexteDePas): EtatDesStocks {
     const remise = scierieRemiseCeSoir(monde(), jourDeJeu);
     if (remise === null) return etat;
-    const { joueur, essences, scenario } = monde();
-    const essence = scenario!.fichier.essenceDeReference;
+    const { joueur, essences } = monde();
+    const { essence } = remise;
     const nombre = Math.round(remise.stockM3 / versM3(monde().scieries[remise.rang].consommationJour));
     const { Q1, Q2, Q3 } = essences[essence].qualites;
     const sciable = Q1 + Q2 + Q3;

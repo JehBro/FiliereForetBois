@@ -8,6 +8,7 @@
 // montrent pas (D-0214 K3, K6 ; D-0216 P6 ; D-0217 C1).
 
 import { auCentime } from '../bots/moule';
+import { lireTable, type Parametres } from '../parametres';
 import { joursParAnnee, longueurDuMois } from '../temps/calendrier';
 
 export type Scenario = 'klaus' | 'scolytes' | 'corbieres' | 'megafeu';
@@ -57,6 +58,11 @@ export interface ReglagesDeScierie {
   aUneForet: boolean;
 }
 
+export interface SaisonDesFoyers {
+  debutMois: number;
+  finMois: number;
+}
+
 export interface FichierScolytes {
   id: 'scolytes';
   ouverture: DateCivile;
@@ -65,14 +71,19 @@ export interface FichierScolytes {
   essenceDeReference: string;
   prixDeReferenceM3: number;
   scierie: ReglagesDeScierie;
+  // L'été sec : les premiers foyers.
   declenchement: DateCivile;
+  // Les années suivantes, bornes comprises.
+  saisonDesFoyers: SaisonDesFoyers;
+  // Où les forêts du territoire ont été relevées, avant la crise.
+  placettes: { rayonKm: number; premiereAnnee: number; derniereAnnee: number };
   partTueeParAn: number[];
   foyersQuiSEtendent: boolean;
-  aideTransportHorsBassin: { montantM3: number; aPartirDeLAnnee: number };
+  aideTransportHorsBassin: { montantM3: number; aPartirDu: DateCivile; joueurCompris: boolean };
 }
 
 // Les scénarios qui se jouent dans la partie complète.
-export type FichierDePartie = FichierDeScenario | FichierScolytes;
+export type FichierDePartie = FichierDeScenario | FichierScolytes | FichierCorbieres;
 
 export interface DepartDeLaScierieSc2 {
   stockM3: number;
@@ -201,7 +212,19 @@ export function reglagesDeScierie(consommationAnnuelleM3: number): ReglagesDeSci
   };
 }
 
-export function sc2(consommationAnnuelleM3: number): FichierScolytes {
+export function saisonDesScolytes(p: Parametres): SaisonDesFoyers {
+  const { debut_mois: debutMois, fin_mois: finMois } = lireTable(p, 'saison_scolytes');
+  return { debutMois, finMois };
+}
+
+// D-0381 P2 : des foyers apparaissent ou s'étendent ce mois-là. L'année du déclenchement, ils commencent
+// avec lui.
+export function foyersActifs({ annee, mois }: { annee: number; mois: number }, declenchement: DateCivile, { debutMois, finMois }: SaisonDesFoyers): boolean {
+  if (annee < declenchement.annee) return false;
+  return mois >= (annee === declenchement.annee ? declenchement.mois : debutMois) && mois <= finMois;
+}
+
+export function sc2(consommationAnnuelleM3: number, saisonDesFoyers: SaisonDesFoyers): FichierScolytes {
   return {
     id: 'scolytes',
     ouverture: { annee: 2018, mois: 4, jour: 1 }, // constante : D-0216 P1
@@ -211,9 +234,11 @@ export function sc2(consommationAnnuelleM3: number): FichierScolytes {
     prixDeReferenceM3: 4_600, // constante : environ 46 €/m³, D-0216 P1 (S-0229)
     scierie: reglagesDeScierie(consommationAnnuelleM3),
     declenchement: { annee: 2018, mois: 7, jour: 1 }, // constante : D-0216 P3
+    saisonDesFoyers,
+    placettes: { rayonKm: 24, premiereAnnee: 2005, derniereAnnee: 2017 }, // constante : D-0381 P1
     partTueeParAn: [0.02, 0.07, 0.09], // constante : D-0216 P4 (S-0230)
     foyersQuiSEtendent: true,
-    aideTransportHorsBassin: { montantM3: 1_500, aPartirDeLAnnee: 2 }, // constante : D-0216 P5 (S-0230)
+    aideTransportHorsBassin: { montantM3: 1_500, aPartirDu: { annee: 2019, mois: 4, jour: 1 }, joueurCompris: true }, // constante : D-0216 P5 (S-0230), D-0381 P3
   };
 }
 

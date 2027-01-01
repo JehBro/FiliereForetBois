@@ -5,7 +5,7 @@ import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes
 import {
   scierieProposee, avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
   fenetreDeLaCoupeSansAutorisation, foncier, nomDuChangement, nomDuTraitement, phraseDuChangement,
-  additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLExpertise,
+  additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLEntretien, phraseDeLExpertise,
   phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
 } from './fiche-de-parcelle';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
@@ -21,7 +21,7 @@ const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
   proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, aide: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
-  demandeEnAttente: null, gestion: null, gestionnaire: null, mesScieries: [], rattacheeA: null, saisie: false, certification: null, venteDeMaForet: null, assurance: null, garantiesProposees: [], traitement: null,
+  demandeEnAttente: null, gestion: null, gestionnaire: null, mesScieries: [], rattacheeA: null, saisie: false, certification: null, venteDeMaForet: null, assurance: null, debroussaillement: null, garantiesProposees: [], traitement: null,
 };
 const espacesSimples = (texte: string) => texte.replace(/\s/g, ' ');
 
@@ -110,6 +110,11 @@ describe('la fiche d\'une parcelle', () => {
     expect(phraseDeLAssurance({ ...contrat, resiliee: true })).toMatch(/reste couverte jusqu’au 3 mai/);
   });
 
+  it('une forêt débroussaillée dit quand et combien coûte le prochain entretien, ou jusqu’à quand elle reste propre (U-0078)', () => {
+    expect(espacesSimples(phraseDeLEntretien(325_000, { echeanceLe: date(5), arrete: false }))).toMatch(/Prochain entretien : 3 250 €, le 3 mai/);
+    expect(phraseDeLEntretien(325_000, { echeanceLe: date(5), arrete: true })).toMatch(/reste propre jusqu’au 3 mai/);
+  });
+
   it('vendre sa forêt : le prix minimum, puis l’acheteur et la date de signature (U-0045)', () => {
     const vente = { valeurCentimes: null, annonce: null, promesse: null, tauxDeFraisDuVendeur: 0.05, tauxDeFraisDeLAcheteur: 0.068, empechement: null };
     expect(phraseDeLaVenteDeForet(vente)).toBeNull();
@@ -139,7 +144,7 @@ describe('la fiche d\'une parcelle', () => {
       tresorerie_insuffisante: true, expertise_en_cours: true, pas_a_vendre: true, achat_en_cours: true, vendeur_a_relancer: true, pas_a_vous: true,
       chantier_en_cours: true, deja_en_vente: true, traitement_impossible: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
-      foret_en_vente: true, foret_pas_en_vente: true, vente_de_foret_promise: true, deja_certifiee: true, pas_certifiee: true, deja_assuree: true, pas_assuree: true, garantie_inconnue: true,
+      foret_en_vente: true, foret_pas_en_vente: true, vente_de_foret_promise: true, deja_certifiee: true, pas_certifiee: true, deja_assuree: true, pas_assuree: true, deja_debroussaillee: true, pas_debroussaillee: true, garantie_inconnue: true,
       pas_a_gerer: true, pas_en_gestion: true, preavis_deja_donne: true, volume_de_gestion_depasse: true, deja_confiee: true, pas_confiee: true, foret_confiee: true, gestionnaire_introuvable: true, scierie_a_choisir: true, scierie_saisie: true, bois_inadapte: true,
     };
     for (const code of [...Object.keys(codes), 'demande_en_attente']) expect(MESSAGES_DE_REFUS).toHaveProperty(code);

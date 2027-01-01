@@ -4,6 +4,7 @@
 
 import type { CertificationDeForet } from './certifications-des-forets';
 import type { AssuranceDeForet } from './assurances-des-forets';
+import type { ForetDebroussaillee } from './debroussaillement-des-forets';
 import type { EtatDeLaGestion } from './gestion-pour-autrui';
 import type { Centimes } from '../argent/argent';
 import type { Chablis } from '../foret/chablis';
@@ -72,7 +73,7 @@ export type NomDeNouvelle =
   | 'offre_de_coupe_acceptee' | 'offre_de_coupe_refusee' | 'contre_proposition_de_coupe' | 'offre_de_coupe_perdue'
   | 'bois_abattu_vendu' | 'bois_abattu_sans_acheteur' | 'bois_propose_a_l_industrie'
   | 'coupe_exploitee' | 'impot_paye' | 'perte_reportee' | 'coupe_en_retard' | 'coupe_perdue' | 'coupe_rendue'
-  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
+  | 'tempete' | 'scolytes' | 'incendie' | 'degagement_a_decider' | 'degagement_commande' | 'aide_a_demander' | 'aide_accordee' | 'assurance_souscrite' | 'assurance_terminee' | 'assurance_impayee' | 'debroussaillement_fait' | 'debroussaillement_termine' | 'debroussaillement_impaye' | 'indemnite_recue' | 'vol_au_bord_de_la_route'
   | 'foret_certifiee_pefc' | 'foret_certifiee_fsc' | 'coupe_hors_certification' | 'certification_suspendue' | 'certification_terminee' | 'certification_impayee'
   | 'gestion_prise' | 'entreprise_certifiee' | 'certificat_termine' | 'certificat_impaye' | 'gestion_preavis' | 'gestion_terminee' | 'gestion_rompue' | 'commission_recue' | 'gestion_confiee' | 'gestion_a_reprendre' | 'gestion_reprise' | 'coupe_du_gestionnaire'
   | 'passage_en_irregulier' | 'passage_en_regulier' | 'coupe_sans_autorisation' | 'amende_payee'
@@ -165,6 +166,8 @@ export interface EtatDesForets {
   dossiersDAide: DossierDAide[];
   // Forêts que le joueur a assurées (U-0153).
   assurances: AssuranceDeForet[];
+  // Forêts que le joueur a débroussaillées contre le feu (U-0078).
+  debroussaillees: ForetDebroussaillee[];
   // Forêts que le joueur a certifiées (U-0136).
   certifications: CertificationDeForet[];
   // Forêts que d'autres confient au joueur (U-0110), et les siennes s'il les confie (U-0111).

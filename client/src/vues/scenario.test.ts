@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { VueApresKlaus } from '../../../noyau/src/partie-assemblee/suivi-apres-klaus';
+import type { VueDesCorbieres } from '../../../noyau/src/partie-assemblee/suivi-des-corbieres';
 import type { VueDesScolytes } from '../../../noyau/src/partie-assemblee/suivi-des-scolytes';
 import type { DateDeJeu } from './bassin';
 import { contenuDeLaFiche, ficheDuMoment, SCENARIOS, type Scenario } from './scenario';
@@ -72,5 +73,32 @@ describe('les fiches de « Scolytes dans l\'Est » (D-0216 P6 et P7)', () => {
     expect(texte(fini)).toContain('aucune vente');
     expect(contenuDeLaFiche(fini).chapeau).toContain('Vous avez tenu votre scierie');
     expect(contenuDeLaFiche({ ...fini, bilan: { ...fini.bilan!, scierieTenue: false } }).chapeau).toContain('perdu');
+  });
+});
+
+describe('les fiches de « Feu des Corbières » (D-0217 C1 et C7)', () => {
+  const debut: VueDesCorbieres<DateDeJeu> = { id: 'corbieres', surfaceDuJoueurHa: 100, ouverture: { valeurNetteCentimes: 50_000_000 }, feu: null, bilan: null };
+  const brule: VueDesCorbieres<DateDeJeu> = {
+    ...debut, feu: { le: { annee: 2025, mois: 8, jourDuMois: 5 }, finLe: { annee: 2029, mois: 8, jourDuMois: 31 }, traverseesHa: 16_000, detruitesHa: 11_200, detruitesDuJoueurHa: 70, debroussailleesHa: 0, perteNetteCentimes: 12_000_000, indemnitesCentimes: 0 },
+  };
+  const fini: VueDesCorbieres<DateDeJeu> = { ...brule, bilan: { valeurNetteCentimes: 40_000_000, gardeesHa: 70, reconstitueesHa: 35 } };
+
+  it('à l\'ouverture : le risque, sans la date ni l\'annonce du feu', () => {
+    expect(ficheDuMoment(debut)).toBe('ouverture');
+    expect(texte(debut)).not.toMatch(/2025|août/);
+    expect(SCENARIOS.corbieres.phrase).not.toMatch(/2025|août/);
+  });
+
+  it('après le feu : ce qui est détruit chez le joueur, comparé au réel dans le bassin', () => {
+    expect(ficheDuMoment(brule)).toBe('apres');
+    expect(texte(brule)).toContain('70 ha sur 100 ha');
+    expect(texte(brule)).toContain('5 août 2025');
+  });
+
+  it('à la fin : la perte nette et la reconstitution', () => {
+    expect(ficheDuMoment(fini)).toBe('bilan');
+    expect(texte(fini)).toContain('35 ha, soit 50 %');
+    expect(contenuDeLaFiche(fini).chapeau).toContain('pas toutes');
+    expect(contenuDeLaFiche({ ...fini, bilan: { ...fini.bilan!, gardeesHa: 0, reconstitueesHa: 0 } }).chapeau).toContain('aucune');
   });
 });

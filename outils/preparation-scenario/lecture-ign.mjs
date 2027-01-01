@@ -1,7 +1,7 @@
 // Lecture de l'export de l'inventaire forestier de l'IGN, commune aux scripts extraire-*.
 // Même lecture que l'analyse du registre : campagnes 2014 et suivantes, premières
 // visites, essence dominante à 75 % du volume, structure SVER. Un territoire de scénario
-// a sa propre fenêtre de campagnes et ses départements (D-0175).
+// a sa propre fenêtre de campagnes et ses placettes (D-0175, D-0381).
 
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -42,13 +42,25 @@ export const PERIMETRES = {
     structure: (_, sfo) => STRUCTURE_AVANT_2014[sfo] ?? null,
     penteParDefaut: classeDePente,
   },
-  // D-0175 : placettes relevées avant le pic des scolytes, dans les cinq départements du Nord-Est.
+  // D-0381 P1 : placettes proches du territoire de « Scolytes dans l'Est », relevées avant la crise.
   vosges: {
     departements: { vosges: '54 57 67 68 88' },
-    campagnes: 'campagnes 2015 à 2018',
-    garde: (campagne) => campagne >= 2015 && campagne <= 2018,
-    structure: (sver) => (STRUCTURES_ACTUELLES.includes(sver) ? sver : null),
-    penteParDefaut: () => '',
+    campagnes: 'campagnes 2005 à 2017, à moins de 24 km du centre du territoire',
+    garde: (campagne) => campagne <= 2017,
+    structure: (sver, sfo) => (STRUCTURES_ACTUELLES.includes(sver) ? sver : (STRUCTURE_AVANT_2014[sfo] ?? null)),
+    penteParDefaut: classeDePente,
+    // Centre de la carte extraite par extraire-territoire-ign.py, en Lambert 93.
+    autour: { x: 993_425, y: 6_799_800, rayonM: 24_000 },
+  },
+  // D-0175 : tout le pourtour méditerranéen, sur toute la période.
+  corbieres: {
+    departements: { corbieres: '11 66 34 30 13' },
+    campagnes: 'campagnes 2005 et suivantes',
+    garde: () => true,
+    structure: (sver, sfo) => (STRUCTURES_ACTUELLES.includes(sver) ? sver : (STRUCTURE_AVANT_2014[sfo] ?? null)),
+    penteParDefaut: classeDePente,
+    // D-0289 P8 : pin d'Alep et pin parasol se lisent comme du pin maritime, chêne vert comme du chêne pubescent.
+    rattachements: { '57A': '51', 55: '51', '06': '05' },
   },
 };
 
@@ -61,7 +73,12 @@ export function lireLesArguments(script) {
     process.exit(2);
   }
   const regionDuDepartement = new Map(Object.entries(perimetre.departements).flatMap(([region, liste]) => liste.split(' ').map((d) => [d, region])));
-  return { dossier, sortie, perimetre, regionDuDepartement };
+  const { autour } = perimetre;
+  const dansLaZone = (x, y) => autour === undefined || (Number(x) - autour.x) ** 2 + (Number(y) - autour.y) ** 2 < autour.rayonM ** 2;
+  // La région d'une placette ; undefined hors du périmètre.
+  const regionDe = (departement, x, y) => (dansLaZone(x, y) ? regionDuDepartement.get(departement) : undefined);
+  const espece = (espar) => perimetre.rattachements?.[espar] ?? espar;
+  return { dossier, sortie, perimetre, regionDuDepartement, regionDe, espece };
 }
 const ESSENCES = { '02': 'chenes', '03': 'chenes', '05': 'chenes', 19: 'peuplier', 51: 'pin_maritime', 64: 'douglas' };
 const PREMIER_CODE_RESINEUX = 51;

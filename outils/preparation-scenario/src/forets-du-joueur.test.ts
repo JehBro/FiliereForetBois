@@ -390,7 +390,7 @@ describe('le patrimoine (D-0308 P7, D-0309)', () => {
     const { unite, signe } = acheter(arrivee);
     const coupes = partie.vueDeLaParcelle(attendre(demander(signe, { type: 'commander_une_expertise', unite }), 15), unite).coupes;
     expect(coupes.length).toBeGreaterThan(0);
-    for (const c of coupes) expect(c.prixMinimumCentimes).toBe(Math.round(Math.max(0, c.valeurCentimes!) * 0.7));
+    for (const c of coupes) expect(c.prixMinimumCentimes).toBe(Math.round((Math.max(0, c.valeurCentimes!) * 7) / 10));
   });
 });
 
