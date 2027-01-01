@@ -1,7 +1,7 @@
 // Dessin de l'onglet Actions : acheter la forêt (V3, D-0273), y vendre une coupe (U-0018).
 // Le serveur vérifie tout ; un refus s'affiche sous le bouton.
 
-import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import type { CommandeDeForet, DemandeDeDecoupe } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
   coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
@@ -14,11 +14,12 @@ import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { element } from './elements';
+import { decouperLaForet, reunirLaForet, type LireLePlan } from './redessin';
 import { gererEnSerie } from './series';
 import { confierMesForets, gererCetteForet } from './gestion';
 
 // Rend null si la demande est reçue, sinon la phrase à montrer.
-export type Commander = (commande: CommandeDeForet) => Promise<string | null>;
+export type Commander = (commande: Exclude<CommandeDeForet, { type: 'decouper_la_foret' }> | DemandeDeDecoupe) => Promise<string | null>;
 
 export function demanderUneExpertise(p: VueDeParcelle, commander: Commander): HTMLElement {
   if (p.expertiseRendueLe !== null) return aide(`Expertise commandée, rendue le ${dateEnClair(p.expertiseRendueLe)}.`);
@@ -27,7 +28,7 @@ export function demanderUneExpertise(p: VueDeParcelle, commander: Commander): HT
   return bloc<CommandeDeForet>(null, [aide(phraseDuPrixDUneExpertise(p))], `${nom} pour ${montantExact(p.prixDUneExpertiseCentimes)}`, commander, () => ({ type: 'commander_une_expertise', unite: p.unite }));
 }
 
-export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTMLElement[] {
+export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander, lireLePlan: LireLePlan): HTMLElement[] {
   if (p.demandeEnAttente !== null) return [aide(EN_ATTENTE)];
   if (p.achat !== null) return achatPromis(p.achat);
   const gestion = p.gestion === null ? [] : gererCetteForet(p.unite, p.gestion, commander);
@@ -38,7 +39,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {

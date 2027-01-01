@@ -23,8 +23,9 @@ await build({
   loader: { '.svg': 'text', '.woff2': 'file', '.woff': 'file' },
   assetNames: 'polices/[name]-[hash]',
 });
-// Fonds de carte des régions, écrits par outils/preparation-scenario (npm run bassin-du-jeu).
-if (existsSync('cartes')) await cp('cartes', `${SORTIE}/cartes`, { recursive: true });
+// Fonds de carte et parcelles cadastrales des régions, écrits par outils/preparation-scenario
+// (npm run bassin-du-jeu).
+for (const dossier of ['cartes', 'cadastre']) if (existsSync(dossier)) await cp(dossier, `${SORTIE}/${dossier}`, { recursive: true });
 // Bassins lus par le serveur seul (npm run bassin-du-jeu) ; le Worker en refuse l'accès.
 if (existsSync('bassins')) await cp('bassins', `${SORTIE}/bassins`, { recursive: true });
 // Les fiches viendront du dépôt de contenu (D-0077) ; d'ici là, du texte de remplissage (D-0329 P2).

@@ -22,7 +22,7 @@ import { lignesDAchat, limiteDeLaConsigneM3 } from './achats-du-scieur';
 import { prochaineEcheance, type EtatDesEmprunts } from './emprunts';
 import { promisParLeJoueur } from './commandes-de-foret';
 import { estPourLaScierie, estSaisie, exploitantDe, scieCetteEssence, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
-import { coutDuTrajet, type Monde, type Scierie } from './monde';
+import { coutDuTrajet, distanceDeLaForetM, type Monde, type Scierie } from './monde';
 import { leJoueurVend } from './gestion-pour-autrui';
 import type { EtatDesForets } from './proprietes';
 import { creerBoisCertifie } from './bois-certifie';
@@ -90,7 +90,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
 
   // Valeur d'un m³ du lot une fois scié, frais déduits.
   function valeurDuLotM3(lot: LotSurPied, scierie: Scierie, contexte: ContexteDePas): number {
-    const trajet = coutDuTrajet(monde(), scierie.distancesM[lot.unite]);
+    const trajet = coutDuTrajet(monde(), distanceDeLaForetM(monde(), scierie, lot.unite));
     const certifie = boisCertifie.sciagesCertifies(scierie, lot, contexte);
     const valeur = lot.composants.reduce((total, c) => {
       const essence = monde().essences[c.essence];
@@ -214,7 +214,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
   // Ce qu'une coupe achetée coûte encore avant la première vente de sciages : travaux,
   // transport et sciage. Le bois d'industrie se vend au bord de la route.
   function depensesDApres(composants: Composant[], travauxM3: Centimes, unite: number, scierie: Scierie): Centimes {
-    const trajet = coutDuTrajet(monde(), scierie.distancesM[unite]);
+    const trajet = coutDuTrajet(monde(), distanceDeLaForetM(monde(), scierie, unite));
     return composants.reduce((s, c) => {
       const m3 = c.usage === 'sciage' ? travauxM3 + trajet / monde().essences[c.essence].chargeCamionM3 + coutDeSciageM3(c.essence, scierie) : Math.max(0, travauxM3 - monde().essences[c.essence].prixIndustrieM3);
       return s + versM3(c.volume) * m3;

@@ -661,6 +661,12 @@ export interface ModuleForets {
   partageDeLaCoupeLivree(coupe: { boisDOeuvreM3: number; industrieEtEnergieM3: number }): { versLaScierieM3: number; auBordDeLaRouteM3: number };
   /** D-0384 P2 : une série donne un même ordre (coupe, assurance ou débroussaillement) à toutes ses forêts d'un coup. */
   ordreALaSerie(forets: number[], ordre: 'coupe' | 'assurance' | 'debroussaillement'): { foret: number; ordre: 'coupe' | 'assurance' | 'debroussaillement' }[];
+  /** D-0386 (lecture 3d) : une forêt n'est que dans une série. */
+  peutEntrerDansLaSerie(dejaDansUneAutreSerie: boolean): boolean;
+  /** D-0386 (lecture 3e) : une coupe de série se vend forêt par forêt, chacune au prix de son expertise. */
+  lotsDUneCoupeDeSerie(forets: { foret: number; prixDExpertise: Centimes }[]): { foret: number; prixDemande: Centimes }[];
+  /** D-0386 (lecture 3f) : un ordre de série se paie en une fois ; s'il manque de l'argent, rien n'est fait. */
+  executerLOrdreDeSerie(coutsParForet: Centimes[], tresorerie: Centimes): { fait: boolean; paye: Centimes };
   /** D-0353 P5, D-0384 P1 : réunir deux peuplements : même type seulement (refus sinon), quel que soit l'âge ; âge = moyenne pondérée par la surface. */
   reunirDeuxPeuplements(a: { type: string; ageAns: number; surfaceHa: number }, b: { type: string; ageAns: number; surfaceHa: number }): { type: string; ageAns: number; surfaceHa: number };
 }

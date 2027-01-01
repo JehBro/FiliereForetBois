@@ -3,7 +3,7 @@
 
 import type { Centimes } from '../argent/argent';
 import type { EtatDeLaForet } from '../foret/module-croissance';
-import { ordreALaSerie } from '../marche/forets';
+import { executerLOrdreDeSerie, ordreALaSerie, peutEntrerDansLaSerie } from '../marche/forets';
 import { prixMinimumParDefaut } from '../marche/invendus';
 import { lireNombre, type Parametres } from '../parametres';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
@@ -89,14 +89,13 @@ export function creerSeriesDeForets(
       if (unites.some((unite) => monde().unites[unite] === undefined)) return 'parcelle_inconnue';
       const { de } = proprietesActuelles(monde(), forets);
       if (unites.some((unite) => de(unite).id !== monde().joueur)) return 'pas_a_vous';
-      return unites.some((unite) => serieDe(forets, unite) !== null) ? 'deja_en_serie' : null;
+      return unites.every((unite) => peutEntrerDansLaSerie(serieDe(forets, unite) !== null)) ? null : 'deja_en_serie';
     },
 
-    // Tout ou rien sur l'argent : le joueur a vu le prix de la série entière.
     refusDOrdonner(serie: Serie, demande: OrdreDeSerie, disponible: Centimes, jour: number, lire: LireModule): RefusDeForet | null {
       const commandes = commandesDeLaSerie(serie, demande, jour, lire);
       if (commandes.length === 0) return 'serie_sans_foret_a_servir';
-      return total(commandes) > disponible ? 'tresorerie_insuffisante' : null;
+      return executerLOrdreDeSerie(commandes.map(({ cout }) => cout), disponible).fait ? null : 'tresorerie_insuffisante';
     },
 
     vue(unites: Serie, jour: number, lire: LireModule): VueDeLaSerie {

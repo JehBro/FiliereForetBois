@@ -15,7 +15,7 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import type { Consigne } from '../supply/consignes';
 import { coutDeManutentionAuDepot, delaiDAutorisationDuDepot } from '../supply/depot';
 import type { LireModule } from './commandes-de-foret';
-import type { Monde } from './monde';
+import { distanceDeLaForetM, type Monde } from './monde';
 import type { LotDeBois } from './stocks-et-transport';
 
 export type SorteDeDepot = 'sec' | 'arrose';
@@ -145,5 +145,5 @@ export function creerReglesDuDepot(p: Parametres) {
 // route que sa parcelle.
 export const distanceVersLaScierieM = (depot: DepotDuJoueur, rang: number, monde: Monde): number => {
   const parcelle = parcelleDuDepot(depot);
-  return parcelle === null ? monde.distancesDuSite((depot.lieu as { site: number }).site).scieriesM[rang] : monde.scieries[rang].distancesM[parcelle];
+  return parcelle === null ? monde.distancesDuSite((depot.lieu as { site: number }).site).scieriesM[rang] : distanceDeLaForetM(monde, monde.scieries[rang], parcelle);
 };

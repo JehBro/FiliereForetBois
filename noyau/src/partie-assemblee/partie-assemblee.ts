@@ -37,8 +37,9 @@ import type { EtatDesForets } from './proprietes';
 import { creerImpots } from './impots-de-la-partie';
 import { creerForets } from './marche-des-forets';
 import { creerMarche, type EtatDuMarche } from './marche-du-bois';
-import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
+import { creerMonde, JOUEUR, type BassinDeLaPartie } from './monde';
 import { parametresDuScenario } from './argent-du-scenario';
+import { creerMondeDuJour, situerLeModule, situerLesVues } from './monde-du-jour';
 import { mondeDuScenario } from './depart-du-scenario';
 import { creerSuiviDuScenario, MODULE_DU_SCENARIO, vueDuScenario, type EtatDuSuivi, type VueDuScenario } from './suivi-du-scenario';
 import type { FichierDePartie } from '../scenarios/scenarios';
@@ -79,13 +80,7 @@ export interface BilanArgent {
 
 export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Parametres, notions: () => Notion[] = () => [], scenario: FichierDePartie | null = null) {
   const parametres = scenario === null ? duJeu : parametresDuScenario(scenario, duJeu);
-  let construit: Monde | undefined;
-  const monde = (): Monde => {
-    if (construit === undefined) {
-      construit = scenario === null ? creerMonde(bassin(), parametres) : mondeDuScenario(scenario, bassin(), parametres);
-    }
-    return construit;
-  };
+  const { monde, situer } = creerMondeDuJour(() => (scenario === null ? creerMonde(bassin(), parametres) : mondeDuScenario(scenario, bassin(), parametres)));
 
   const finances = creerVueDesFinances(monde, parametres);
   const prets = creerVerificationDesPrets(monde, parametres);
@@ -98,7 +93,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
   const refusDeContrat = creerVerificationDesContrats(monde, parametres);
   const reglementation = creerReglementation(monde, parametres);
   const negociants = creerNegociants(monde, parametres);
-  const modules: ModuleDuNoyau[] = [
+  const modules = ([
     creerConsignes(parametres),
     creerCroissance(() => foretDeDepart(bassin().paquet, bassin().region, parametres)),
     creerPlans(monde, parametres),
@@ -127,12 +122,12 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
     creerImpots(monde, negociants.valeurAuDepart, parametres),
     creerJournalDuMois(monde, finances.valeurNette),
     ...(scenario === null ? [] : [creerSuiviDuScenario(scenario.id, monde, finances.valeurNette, parametres)]),
-  ];
+  ] satisfies ModuleDuNoyau[]).map((module) => situerLeModule(module, situer));
 
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;
   const parcelles = creerVueDesParcelles(monde, parametres, reglementation);
 
-  return {
+  return situerLesVues({
     monde,
     // Ceux de la partie : un scénario daté a ses prix et son année.
     parametres,
@@ -200,5 +195,5 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
     transactions(etat: EtatPartie): { jourDeJeu: number; vendeur: string; acheteur: string; prixCentimes: Centimes }[] {
       return (etat.modules.marche as EtatDuMarche).ventes.map((v) => ({ jourDeJeu: v.jour, vendeur: v.vendeur, acheteur: v.acheteur, prixCentimes: v.prix }));
     },
-  };
+  }, situer);
 }

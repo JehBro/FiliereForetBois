@@ -48,7 +48,7 @@ export interface Scierie {
   entretienMensuel: Centimes; // de la ligne
   cellulesDeSechoir: number; // D-0352 P1
   entretienMensuelDesSechoirs: Centimes;
-  distancesM: number[]; // par unité, en mètres par la route
+  distancesM: number[]; // par unité du premier jour (UniteDuMonde.acces), en mètres par la route
 }
 
 export interface EquipeDEtf {
@@ -96,6 +96,8 @@ export interface Monde {
   recolteDeReferenceM3: number; // par an, à l'échelle du bassin
   proprietaires: Proprietaire[];
   unites: UniteDuMonde[];
+  // Rangs des forêts réunies à une autre : elles n'existent plus.
+  videes: number[];
   // Ce que tient chaque place de dépôt au bord d'une route empierrée (D-0332 P2, D-0333 P2).
   capacitesDesPlaces: Volume[];
   distanceDebardageMaxM: number;
@@ -103,7 +105,7 @@ export interface Monde {
   stockParM2DeDepot: number;
   // Où un joueur peut acheter un terrain pour son dépôt, en mètres (D-0330 P2, D-0333 P1).
   sitesDeDepot: { x: number; y: number; terrain: 'agricole' | 'zone_activite' }[];
-  // Par la route, d'un de ces emplacements à chaque unité et à chaque scierie.
+  // Par la route, d'un de ces emplacements à chaque unité du premier jour (UniteDuMonde.acces) et à chaque scierie.
   distancesDuSite(site: number): DistancesDuSite;
   // Rangs des unités de chaque massif.
   massifs: Map<number, number[]>;
@@ -213,6 +215,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     recolteDeReferenceM3: recolteAnnuelleM3,
     proprietaires,
     unites,
+    videes: [],
     ...lesMassifsEquipes(bassin, unites, region, p),
     capacitesDesPlaces: places.capacites,
     distanceDebardageMaxM: lireNombre(p, 'distance_debardage_max'),
@@ -311,6 +314,8 @@ function lesPartsDesEssences(bassin: PaquetDeBassin, unites: UniteDuMonde[]): Re
   const total = Object.values(surfaces).reduce((s, x) => s + x, 0);
   return Object.fromEntries(Object.entries(surfaces).map(([essence, surface]) => [essence, surface / total]));
 }
+
+export const distanceDeLaForetM = ({ unites }: Pick<Monde, 'unites'>, { distancesM }: Scierie, unite: number): number => distancesM[unites[unite].acces];
 
 export function enKm(metres: number): number {
   return metres / 1000; // constante : mètres dans un kilomètre

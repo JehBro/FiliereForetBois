@@ -1,7 +1,7 @@
-// La croissance du pin d'Alep mesurée sur les placettes de l'IGN, à côté de celle que le jeu lui donne
-// (D-0383 P6), et le pin maritime pour juger la mesure.
+// La croissance des plantations résineuses mesurée sur les placettes de l'IGN, à côté de celle que le jeu
+// leur donne (D-0383 P6, D-0386 P1), et la courbe qui rendrait la mesure après 45 ans.
 //
-// Usage : node mesurer-pin-d-alep.mjs <dossier de l'export IGN décompressé>
+// Usage : node mesurer-plantations-resineuses.mjs <dossier de l'export IGN décompressé>
 // Source : IGN, inventaire forestier national, export des données brutes (Licence Ouverte).
 //
 // Futaies régulières où l'essence fait au moins 75 % du volume, toute la France, campagnes 2005 et
@@ -11,16 +11,19 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { groupe, lire, PERIMETRES, typeDePeuplement } from './lecture-ign.mjs';
 
-const ESSENCES = { '57A': 'pin d’Alep', 51: 'pin maritime' };
+const ESSENCES = { '57A': 'pin d’Alep', 51: 'pin maritime', 64: 'douglas' };
 const PART_DOMINANTE = 0.75;
 const TYPE = '4';
 const DECALAGE_AGE_ANS = 4; // comme extraire-etats-ign.mjs
 const TRANCHES_ANS = [[0, 30], [30, 45], [45, 60], [60, 80], [80, Infinity]];
 const ARBRES_MIN_PAR_REPERE = 40;
+const AGE_CORRIGE_ANS = 45;
+const AGE_MAX_ANS = 120;
+const PAS_DES_REPERES_ANS = 5;
 
 const dossier = process.argv[2];
 if (!dossier) {
-  console.error('usage : node mesurer-pin-d-alep.mjs <dossier de l’export IGN>');
+  console.error('usage : node mesurer-plantations-resineuses.mjs <dossier de l’export IGN>');
   process.exit(2);
 }
 const { structure, rattachements } = PERIMETRES.corbieres;
@@ -41,8 +44,8 @@ function facteurDeDensite(densite) {
   if (densite <= optimum) return 1 + ((gain - 1) * (densite - seuil)) / (optimum - seuil);
   return densite >= 1 ? 1 : gain + ((1 - gain) * (densite - optimum)) / (1 - optimum);
 }
-const accroissementDuJeu = ({ age, volume, indice }) =>
-  (courbe(production, age + 0.5) - courbe(production, age - 0.5)) * facteurDeDensite(volume / (courbe(surPied, age) * facteurMax)) * indice ** exposant;
+const accroissementDuJeu = ({ age, volume, indice }, totale = production) =>
+  (courbe(totale, age + 0.5) - courbe(totale, age - 0.5)) * facteurDeDensite(volume / (courbe(surPied, age) * facteurMax)) * indice ** exposant;
 
 const placettes = new Map();
 await lire(join(dossier, 'PLACETTE.csv'), ['CAMPAGNE', 'IDP', 'VISITE', 'SVER', 'SFO'], (campagne, idp, visite, actuelle, ancienne) => {
@@ -80,14 +83,43 @@ for (const p of retenues) {
 }
 const mesurables = retenues.filter((p) => p.indice !== null && p.volumeDuGain > 0.5 * p.volume);
 
-for (const [espar, nom] of Object.entries(ESSENCES)) {
-  console.log(`\n${nom} : médianes par âge (volume et accroissement à l’hectare)`);
+const mesure = (p) => (p.gainM3 / p.volumeDuGain) * p.volume;
+const tableauParAge = (titre, placettesDe) => {
+  console.log(`\n${titre} : médianes par âge (volume et accroissement à l’hectare)`);
   console.table(TRANCHES_ANS.map(([debut, fin]) => {
-    const ps = mesurables.filter((p) => (p.essences[espar] ?? 0) >= PART_DOMINANTE * p.volume && p.age >= debut && p.age < fin);
-    const mesures = ps.map((p) => (p.gainM3 / p.volumeDuGain) * p.volume);
+    const ps = placettesDe.filter((p) => p.age >= debut && p.age < fin);
     return {
       age: `${debut} à ${fin}`, placettes: ps.length, 'âge médian': mediane(ps.map((p) => p.age)), 'hauteur/type': mediane(ps.map((p) => p.indice)).toFixed(2), 'volume m3': mediane(ps.map((p) => p.volume)).toFixed(0),
-      'mesuré m3/an': mediane(mesures).toFixed(2), 'jeu m3/an': mediane(ps.map(accroissementDuJeu)).toFixed(2),
+      'mesuré m3/an': mediane(ps.map(mesure)).toFixed(2), 'jeu m3/an': mediane(ps.map((p) => accroissementDuJeu(p))).toFixed(2), 'corrigé m3/an': mediane(ps.map((p) => accroissementDuJeu(p, corrigee))).toFixed(2),
     };
   }));
+};
+
+// D-0386 P1 : la même forme de courbe, tenue à celle du jeu avant 45 ans et aux placettes après.
+function corrigerApres45Ans() {
+  const pousse = (c, age) => courbe(c, age + 0.5) - courbe(c, age - 0.5);
+  const reperes = [];
+  for (let age = 12; age < AGE_CORRIGE_ANS; age += PAS_DES_REPERES_ANS) reperes.push({ age, pousse: pousse(production, age) });
+  for (let age = AGE_CORRIGE_ANS; age < AGE_MAX_ANS; age += PAS_DES_REPERES_ANS) {
+    const ps = mesurables.filter((p) => p.age >= age && p.age < age + PAS_DES_REPERES_ANS);
+    // Ce que la courbe devrait donner pour que le jeu rende la mesure.
+    if (ps.length >= ARBRES_MIN_PAR_REPERE) reperes.push({ age: mediane(ps.map((p) => p.age)), pousse: mediane(ps.map((p) => (mesure(p) * pousse(production, p.age)) / accroissementDuJeu(p))) });
+  }
+  let meilleure = { ecart: Infinity };
+  for (let k = 0.002; k < 0.08; k += 0.001) {
+    for (let c = 1; c < 4; c += 0.05) {
+      const unitaires = reperes.map(({ age }) => pousse({ A: 1, k, c }, age));
+      const A = reperes.reduce((s, r, i) => s + r.pousse * unitaires[i], 0) / unitaires.reduce((s, u) => s + u * u, 0);
+      const ecart = reperes.reduce((s, r, i) => s + (r.pousse - A * unitaires[i]) ** 2, 0);
+      if (ecart < meilleure.ecart) meilleure = { ecart, A: Math.round(A), k: Number(k.toFixed(3)), c: Number(c.toFixed(2)) };
+    }
+  }
+  console.table(reperes.map(({ age, pousse: voulue }) => ({ age, 'voulue m3/an': voulue.toFixed(1), 'jeu m3/an': pousse(production, age).toFixed(1), 'corrigée m3/an': pousse(meilleure, age).toFixed(1) })));
+  const { A, k, c } = meilleure;
+  console.log('courbe de production totale :', production, '; corrigée :', { A, k, c });
+  return { A, k, c };
 }
+const corrigee = corrigerApres45Ans();
+
+tableauParAge('toutes les plantations résineuses', mesurables);
+for (const [espar, nom] of Object.entries(ESSENCES)) tableauParAge(nom, mesurables.filter((p) => (p.essences[espar] ?? 0) >= PART_DOMINANTE * p.volume));

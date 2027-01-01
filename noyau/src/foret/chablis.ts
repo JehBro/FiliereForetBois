@@ -26,7 +26,7 @@ export const estAttaque = ({ cause, pinsAttaques }: Chablis, essence: string): b
 const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
 
 // Parts entières qui font toujours le même total.
-function enDixMilliemes(poids: { essence: string; poids: number }[]): EtatDeDepart['essences'] {
+export function enDixMilliemes(poids: { essence: string; poids: number }[]): EtatDeDepart['essences'] {
   const total = poids.reduce((s, x) => s + x.poids, 0);
   let cumul = 0;
   let donne = 0;

@@ -24,7 +24,8 @@ import { Bassin, dateEnClair, type DateDeJeu } from './vues/bassin';
 import type { ConsignesDuJoueur } from './vues/consignes';
 import type { Piste } from './vues/objectifs';
 import type { Scenario } from './vues/scenario';
-import type { CommandeDeForet } from '../../noyau/src/partie-assemblee/commandes-de-foret';
+import type { Commander } from './dessin/actions-de-parcelle';
+import { lecteurDuCadastre } from './vues/redessin';
 import type { SituationDuJoueur } from '../../noyau/src/partie-assemblee/vue-des-parcelles';
 import type { VueDeParcelle } from './vues/fiche-de-parcelle';
 import type { CommandeDePret } from '../../noyau/src/partie-assemblee/emprunts';
@@ -131,6 +132,8 @@ async function afficherLeBassin(): Promise<void> {
   const [fond, contenu] = await Promise.all([appeler<FondDeCarte>('GET', `/cartes/${nomDuBassin}.json`), appeler<ContenuDeLEncyclopedie>('GET', '/encyclopedie.json')]);
   const encyclopedie = new Encyclopedie(contenu);
   const bassin = new Bassin(fond, new Set(situation.miennes));
+  const cadastre = lecteurDuCadastre((tranche) => appeler('GET', `/cadastre/${nomDuBassin}/${tranche}.json`));
+  await bassin.suivreLesRedessins(situation.redessins, cadastre);
   // La carte (et sa bibliothèque 3D) ne se charge qu'à ce moment.
   const { afficherCarte } = await import('./dessin/carte');
   const objectifs = {
@@ -146,7 +149,8 @@ async function afficherLeBassin(): Promise<void> {
   const forets = {
     parcelles: async (unites: number[]) => (await appeler<{ parcelles: VueDeParcelle[] }>('GET', `/api/parcelles?unites=${unites.join(',')}`)).parcelles,
     marche: () => appeler<MarcheDesForets>('GET', '/api/forets'),
-    commander: (commande: CommandeDeForet) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
+    cadastre,
+    commander: (commande: Parameters<Commander>[0]) => essayer(() => appeler('POST', '/api/partie/commandes', commande)),
   };
   const finances = {
     lire: () => appeler<Finances>('GET', '/api/finances'),
@@ -251,7 +255,7 @@ async function raconter(partie: ReponseDePartie, carte: CarteOuverte): Promise<v
     if (retour !== null) carte.montrerLeRetour(retour, termine);
   };
   const atteinte = await rattraper(partie, montrer);
-  if (atteinte !== partie) carte.actualiser(situationAffichee(atteinte));
+  if (atteinte !== partie) await carte.actualiser(situationAffichee(atteinte));
   montrer(atteinte);
   carte.montrerLeScenario();
   suivreLaPartie(atteinte.jour, carte);
@@ -272,8 +276,8 @@ function suivreLaPartie(jourAffiche: number, carte: CarteOuverte): void {
   function suivre(): void {
     document.removeEventListener('visibilitychange', auRetour);
     if (document.hidden) return suivreLaPartie(jourAffiche, carte);
-    void lireLaPartie().then((partie) => {
-      if (partie.jour !== jourAffiche) carte.actualiser(situationAffichee(partie));
+    void lireLaPartie().then(async (partie) => {
+      if (partie.jour !== jourAffiche) await carte.actualiser(situationAffichee(partie));
       if (partie.retour !== null) return raconter(partie, carte);
       carte.montrerLeScenario();
       return suivreLaPartie(partie.jour, carte);

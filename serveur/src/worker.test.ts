@@ -7,9 +7,11 @@ import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
 import { Miniflare, type MiniflareOptions, Response as ReponseLocale, type Request as RequeteLocale } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { FORETS_PAR_TRANCHE, trancheDe } from '../../noyau/src/bassin/redessins';
 import { paquetDePartie } from '../../noyau/src/bassin/paquet-de-partie';
 import type { FichierParametres } from '../../noyau/src/parametres/fichier';
-import { bassinDEssai, parametresComplets } from '../../outils/preparation-scenario/src/bassin-d-essai';
+import { bassinDEssai, bassinEtSonDessin, parametresComplets } from '../../outils/preparation-scenario/src/bassin-d-essai';
+import { cadastreDuBassin, parTranches } from '../../outils/preparation-scenario/src/cadastre';
 import { PARAMETRES_DU_JEU } from '../../tests/commun/parametres-du-jeu';
 
 const SITE = 'https://foretbois.test';
@@ -29,14 +31,13 @@ function fichierDuJeu(): string {
 }
 
 // Un petit bassin, le même pour toutes les régions, sauf celle du scénario : il lui faut des pins.
-function bassinCompresse(region: string, surfaceHa: number): Uint8Array {
-  const essai = bassinDEssai(PARAMETRES_DU_JEU, region, surfaceHa);
-  return gzipSync(JSON.stringify({ ...essai, paquet: paquetDePartie(essai.paquet) }));
-}
+const bassinCompresse = (essai: ReturnType<typeof bassinDEssai>): Uint8Array =>
+  gzipSync(JSON.stringify({ ...essai, paquet: paquetDePartie(essai.paquet) }));
 
 const NOTIONS = [1, 2].map((n) => ({ id: `fiche-${n}`, titre: `Fiche ${n}`, domaine: 1, disciplines: ['biologie'], textes: { sensibilisation: 'texte' }, sources: ['s'], statut: 'publiee' }));
 
 let serveur: Miniflare;
+let cadastre: ReturnType<typeof cadastreDuBassin>;
 let options: MiniflareOptions & { bindings: Record<string, string> };
 let dernierCourriel = '';
 
@@ -49,8 +50,18 @@ beforeAll(async () => {
     platform: 'node',
     external: ['cloudflare:workers'],
   });
-  const bassin = bassinCompresse('grand_est', 10_000);
-  const bassinDuScenario = bassinCompresse('nouvelle_aquitaine', 12_000);
+  const essai = bassinEtSonDessin(PARAMETRES_DU_JEU, 'grand_est', 10_000);
+  cadastre = cadastreDuBassin(essai.bassin);
+  const tranches = parTranches(cadastre);
+  const bassin = bassinCompresse(essai.pourLaPartie);
+  const bassinDuScenario = bassinCompresse(bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 12_000));
+  const fichier = (adresse: string) => {
+    const tranche = /\/cadastre\/grand_est\/(\d+)\.json$/.exec(adresse);
+    // La dernière tranche manque : le site répond alors par sa page.
+    if (tranche !== null) return Number(tranche[1]) === tranches.length - 1 ? new ReponseLocale('<!doctype html>', { headers: { 'content-type': 'text/html' } }) : ReponseLocale.json(tranches[Number(tranche[1])]);
+    if (adresse.endsWith('/encyclopedie.json')) return ReponseLocale.json({ notions: NOTIONS });
+    return new ReponseLocale(adresse.includes('/landes.') ? bassinDuScenario : bassin);
+  };
   options = {
     modules: [{ type: 'ESModule', path: 'worker.js', contents: outputFiles[0].text }],
     compatibilityDate: DATE_DU_MOTEUR_LOCAL,
@@ -68,7 +79,7 @@ beforeAll(async () => {
       BREVO_CLE_API: 'cle-d-essai',
       EXPEDITEUR_ADRESSE: 'jeu@foretbois.test',
     },
-    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => (requete.url.endsWith('/encyclopedie.json') ? ReponseLocale.json({ notions: NOTIONS }) : new ReponseLocale(requete.url.includes('/landes.') ? bassinDuScenario : bassin)) },
+    serviceBindings: { FICHIERS: async (requete: RequeteLocale) => fichier(requete.url) },
     outboundService: async (requete: RequeteLocale) => {
       dernierCourriel = ((await requete.json()) as { textContent: string }).textContent;
       return ReponseLocale.json({});
@@ -331,6 +342,25 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ enlevements: { destination: 'depot' }, demandeEnAttente: true, voyageEnAttente: false, voyages: { parcelles: [], reservations: [], annulations: 0, memoireSemaines: 12 } });
     expect((await commander({ type: 'reserver_des_voyages', unite: 0, jour: 400, voyages: 1 })).corps).toEqual({ erreur: 'aucun_bois_a_transporter' });
     expect((await commander({ type: 'annuler_une_reservation', reservation: 1 })).corps).toEqual({ erreur: 'reservation_inconnue' });
+  }, 30_000);
+
+  it('U-0167 : une découpe se lit dans le cadastre, et seul le propriétaire la demande', async () => {
+    const session = await connecter('lise@exemple.fr', 'Lise');
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const demander = async (commande: unknown) => (await appeler('POST', '/api/partie/commandes', session, commande)).corps.erreur;
+    const unite = cadastre.findIndex((parcelles) => parcelles.length === 2);
+    const decouper = (parcelles: unknown) => demander({ type: 'decouper_la_foret', unite, parcelles });
+    expect(await decouper([[unite, 1]])).toBe('pas_a_vous');
+    expect(await decouper([[unite, 0], [unite, 1]])).toBe('decoupe_impossible');
+    expect(await decouper([[unite + 1, 0]])).toBe('decoupe_impossible');
+    const sansCadastre = trancheDe(cadastre.length - 1) * FORETS_PAR_TRANCHE;
+    expect(await demander({ type: 'decouper_la_foret', unite: sansCadastre, parcelles: [[sansCadastre, 0]] })).toBe('decoupe_impossible');
+    expect(await decouper('tout')).toBe('commande_refusee');
+    expect(await demander({ type: 'decouper_la_foret', unite: 10 ** 7, parcelles: [[0, 0]] })).toBe('decoupe_impossible');
+    // Le navigateur ne dit pas lui-même ce que devient la forêt.
+    expect(await demander({ type: 'decouper_la_foret', unite, apres: 0, surfaceM2: 1, parcelles: 'tout' })).toBe('commande_refusee');
+    expect(await demander({ type: 'reunir_des_forets', unite, avec: [unite + 1] })).toBe('pas_a_vous');
+    expect((await appeler('GET', '/api/partie', session)).corps.situation.redessins).toEqual([]);
   }, 30_000);
 
   it('V6 : une consigne se règle, un réglage impossible est refusé sans bloquer la partie', async () => {

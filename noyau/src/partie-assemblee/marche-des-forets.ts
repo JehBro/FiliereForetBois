@@ -236,7 +236,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       };
       const transferer = (nouveau: string, payeur: string) => {
         regler(payeur, promesse, saisie, contexte);
-        const vente = { jour, unite, vendeur, acheteur: nouveau, prix, categorie: valeurs.categorie(contexte.lire<EtatDeLaForet>('croissance').unites[unite], unite) };
+        const vente = { jour, unite, vendeur, acheteur: nouveau, prix, surfaceM2: monde().unites[unite].surfaceM2, categorie: valeurs.categorie(contexte.lire<EtatDeLaForet>('croissance').unites[unite], unite) };
         const recentes = suivant.ventes.filter((v) => v.jour > jour - valeurs.dureeMoyenneJours);
         suivant = { ...suivant, acquises: { ...suivant.acquises, [unite]: nouveau }, ventes: [...recentes, vente] };
         if (vendeur === monde().joueur) suivant = noter({ ...suivant, saisies: suivant.saisies.filter((u) => u !== unite), sansOffre: suivant.sansOffre.filter((u) => u !== unite) }, { jour, unite, nom: saisie ? 'foret_saisie_vendue' : 'foret_vendue', montant: prix });
@@ -356,6 +356,14 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         return { ...etat, series: etat.series.filter((s) => !s.includes(unite)) };
       case 'ordonner_a_la_serie':
         return verification.series.commandesDeLaSerie(serieDe(etat, unite)!, commande, jour, contexte.lire).reduce((suivant, { commande: sienne }) => appliquer(suivant, sienne, contexte), etat);
+      case 'reunir_des_forets': {
+        const { etat: suivant, garde } = verification.redessin.reunir(etat, [unite, ...commande.avec], contexte);
+        return noter(suivant, { jour, unite: garde, nom: 'forets_reunies' });
+      }
+      case 'decouper_la_foret': {
+        const { etat: suivant, nouvelle } = verification.redessin.decouper(etat, commande, contexte);
+        return noter(noter(suivant, { jour, unite, nom: 'foret_decoupee' }), { jour, unite: nouvelle, nom: 'foret_detachee' });
+      }
       case 'retirer_la_coupe':
         for (const lot of contexte.lire<EtatDuMarche>('marche').lots.filter((l) => l.unite === unite && l.revente === undefined)) contexte.ordonner('marche', { type: 'retirer', lot: lot.id });
         return etat;

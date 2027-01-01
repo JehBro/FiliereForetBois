@@ -5,8 +5,9 @@
 // être fondues. S'il a un PSG, il lui faut un avenant (`delai_avenant_psg`, appliqué
 // par l'appelant).
 //
-// Pas encore construit : la fusion de voisines d'états à l'hectare différents (D-0384 P1). De types
-// différents, elle est interdite (D-0353 P5).
+// La partie ne passe pas par ici : ses forêts se redessinent une à une, états différents compris
+// (D-0384 P1 ; redessins.ts et foret/redessin-des-peuplements.ts). De types différents, la fusion est
+// interdite (D-0353 P5).
 
 import { type Bassin, type Couverture, type UniteDeGestion } from './bassin';
 

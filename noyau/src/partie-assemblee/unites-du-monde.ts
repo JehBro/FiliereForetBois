@@ -1,5 +1,6 @@
 // Les unités de gestion vues par la partie : à qui, comment on y travaille, ce que le
-// propriétaire verse sur ses ventes. Rien de cela ne change pendant la partie.
+// propriétaire verse sur ses ventes. Rien de cela ne change pendant la partie, sauf pour les forêts que
+// le joueur redessine (monde-redessine.ts).
 
 import { tauxEnDixMilliemes } from '../argent/argent';
 import type { PaquetDeBassin } from '../bassin/format';
@@ -23,6 +24,10 @@ export interface Proprietaire {
 export interface UniteDuMonde {
   proprietaire: Proprietaire;
   surfaceM2: number;
+  // Ce qu'elle mesurait au premier jour ; 0 pour une part détachée depuis.
+  surfaceDeDepartM2: number;
+  // Rang de la forêt dont elle prend la route : le sien, ou celui de la forêt dont elle a été détachée.
+  acces: number;
   terrain: 'mecanisable' | 'cable';
   desserte: NiveauDeDesserte;
   // Faux là où le relief interdit toute exploitation (D-0301 P5).
@@ -102,7 +107,7 @@ export function lesUnites(bassin: PaquetDeBassin, places: Map<string, number>, p
   const aleas = creerAleas(parametresAleasDepuis(p));
   const lieux = new Map(bassin.reseau.noeuds.map(({ id, x, y }) => [id, { x, y }]));
 
-  return bassin.unites.map((u): UniteDuMonde => {
+  return bassin.unites.map((u, rang): UniteDuMonde => {
     const proprietaire = parId.get(u.propriete ?? '')!;
     const pente = u.depart?.terrain.penteMinPct;
     if (pente === undefined) throw new Error(`unité ${u.id} : pente absente du bassin`);
@@ -116,6 +121,8 @@ export function lesUnites(bassin: PaquetDeBassin, places: Map<string, number>, p
     return {
       proprietaire,
       surfaceM2: surfaceDe(u),
+      surfaceDeDepartM2: surfaceDe(u),
+      acces: rang,
       terrain: recolte.cableNecessaire(pente, pisteAPortee(u)) ? 'cable' : 'mecanisable',
       desserte: recolte.niveauDeDepart(classe),
       classe,

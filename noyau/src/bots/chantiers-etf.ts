@@ -69,6 +69,9 @@ export function avancerUnChantier(prix: Centimes, surcout: number, jourDeLaDeman
   return { prix: prixAvecRenfort(prix, surcout), debut: jourDeLaDemande + delaiJours, autresChantiersRetardes: false };
 }
 
+// D-0386 : un chantier ne s'avance qu'une fois.
+export const peutEtreAvance = (dejaAvance: boolean): boolean => !dejaAvance;
+
 // D-0300 P2 et P3 : une équipe au câble au plus par bassin, dans quelques régions seulement.
 export function creerCable(p: Parametres) {
   const regions = lireValeur(p, 'regions_avec_cable') as string[];

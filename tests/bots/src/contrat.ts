@@ -988,6 +988,8 @@ export interface ModuleChantiersETF {
    * le chantier commence `delai_renfort_etf_jours` (14) après la demande, et aucun autre chantier n'est retardé.
    */
   avancerUnChantier(prix: Centimes, surcout: number, jourDeLaDemande: Jour, delaiJours: number): { prix: Centimes; debut: Jour; autresChantiersRetardes: boolean };
+  /** D-0386 (lecture 3c) : un chantier ne s'avance qu'une fois. */
+  peutEtreAvance(dejaAvance: boolean): boolean;
   /**
    * D-0288 P8 : équipes de départ : une par ETF, puis une de plus à tour de rôle jusqu'à couvrir
    * la récolte de référence × (1 + `marge_equipes_etf`). Rend le nombre d'équipes par ETF.
@@ -1053,6 +1055,10 @@ export interface ModuleDebouchesExterieurs {
    * Sans marge ni conteneurs.
    */
   recetteDeVenteHorsDuBassin(prixAuPort: Centimes, transport: Centimes, aideOuverte: boolean, aideTransport: Centimes): Centimes;
+  /** D-0386 (lecture 3a) : la vente hors du bassin est ouverte au joueur qui a une scierie. */
+  venteHorsDuBassinOuverte(joueurAUneScierie: boolean): boolean;
+  /** D-0386 (lecture 3b) : le bois vendu hors du bassin part le jour même, sauf sur une piste humide. */
+  partLeJourMeme(pisteHumide: boolean): boolean;
   /** P2 : le négociant achète quand le prix local tombe sous le prix extérieur moins le transport. */
   negociantAchete(prixLocal: Centimes, prixExterieur: Centimes, coutDuTransport: Centimes): boolean;
   /**

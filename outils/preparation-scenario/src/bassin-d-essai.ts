@@ -65,6 +65,7 @@ const REMPLACENT_LES_VALEURS_PRIVEES = {
   part_demande_sechee: { construction: 1, menuiserie: 1, exterieur: 0, divers: 0, emballage: 0 },
   prix_bois_industrie_t: 40,
   prix_reference_chutes_scierie: 25,
+  prix_reference_connexes: { plaquettes: 50, sciures_resineux: 50, sciures_feuillus: 20, ecorces_resineux: 25, ecorces_feuillus: 15 },
   // Une seule échelle pour toutes les essences : aucun rapport avec les vrais prix.
   prix_reference_sciages: {
     sapin_epicea_choix_2: 300, sapin_epicea_choix_4: 225, pin_maritime_choix_1: 350, pin_maritime_choix_2: 275, pin_sylvestre_choix_1: 290, pin_sylvestre_choix_2: 230, pin_laricio_choix_1: 300, pin_laricio_choix_2: 235, douglas_choix_1: 350, douglas_choix_2: 300,

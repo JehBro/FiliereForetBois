@@ -44,7 +44,7 @@ export function enPlages(valeurs: ArrayLike<number>): Plages {
 
 // Chaque cellule de la carte prend l'unité qui en couvre le plus. Une unité trop petite pour
 // gagner une cellule prend celle où elle est la plus présente : tout se voit et se clique.
-function unitesParCellule(b: BassinGenere): Int32Array {
+export function unitesParCellule(b: BassinGenere): Int32Array {
   const { grille: g, foncier } = b;
   const fine = foncier.grilleDuCadastre;
   const rapport = g.pasM / fine.pasM;

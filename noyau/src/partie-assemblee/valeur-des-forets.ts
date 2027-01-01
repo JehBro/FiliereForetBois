@@ -78,7 +78,7 @@ export function creerValeurDesForets(monde: () => Monde, p: Parametres) {
     moyenneDesVentes(rang: number, categorie: string, ventes: VenteDeForet[], jour: number): Centimes | null {
       const comparables = ventes.filter((v) => v.categorie === categorie && dansLaFenetre(v.jour, jour, dureeMoyenneJours));
       if (comparables.length === 0) return null;
-      const prixParM2 = comparables.reduce((s, v) => s + v.prix / monde().unites[v.unite].surfaceM2, 0) / comparables.length;
+      const prixParM2 = comparables.reduce((s, v) => s + v.prix / v.surfaceM2, 0) / comparables.length;
       return Math.round(prixParM2 * monde().unites[rang].surfaceM2);
     },
 

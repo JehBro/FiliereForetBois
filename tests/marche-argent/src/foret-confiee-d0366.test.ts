@@ -69,3 +69,22 @@ describe('Série d’unités [D-0384 P2]', () => {
     ]);
   });
 });
+
+describe('Séries, lectures confirmées [D-0386]', () => {
+  it('une forêt n’est que dans une série', () => {
+    expect(Forets.peutEntrerDansLaSerie(false)).toBe(true);
+    expect(Forets.peutEntrerDansLaSerie(true)).toBe(false);
+  });
+
+  it('une coupe de série se vend forêt par forêt, au prix de l’expertise', () => {
+    expect(Forets.lotsDUneCoupeDeSerie([{ foret: 3, prixDExpertise: 500_000 }, { foret: 7, prixDExpertise: 320_000 }])).toEqual([
+      { foret: 3, prixDemande: 500_000 },
+      { foret: 7, prixDemande: 320_000 },
+    ]);
+  });
+
+  it('un ordre de série se paie en une fois ; rien n’est fait s’il manque de l’argent', () => {
+    expect(Forets.executerLOrdreDeSerie([10_000, 20_000], 50_000)).toEqual({ fait: true, paye: 30_000 });
+    expect(Forets.executerLOrdreDeSerie([10_000, 20_000], 25_000)).toEqual({ fait: false, paye: 0 });
+  });
+});

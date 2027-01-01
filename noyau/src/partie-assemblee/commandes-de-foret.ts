@@ -4,6 +4,7 @@
 // où elle s'applique, car la partie a pu bouger entre-temps.
 
 import type { Centimes } from '../argent/argent';
+import type { ParcelleCadastrale } from '../bassin/redessins';
 import { peutRelancer } from '../bots/gre-a-gre';
 import { autreTraitement, type TraitementChoisi } from '../foret/changement-de-traitement';
 import type { EtatDeLaForet } from '../foret/module-croissance';
@@ -25,6 +26,7 @@ import { sePeutCouper, type Monde } from './monde';
 import { promisEnSeance } from './offres-de-coupe';
 import { rangDuCompte, type EtatDeLEconomie } from './ordres';
 import { proprietesActuelles, type EtatDesForets, type PretDemande } from './proprietes';
+import { creerRedessin, type CommandeDeDecoupe } from './redessin-des-forets';
 import { creerSeriesDeForets, serieDe, type OrdreDeSerie } from './series-de-forets';
 import type { creerValeurDesForets } from './valeur-des-forets';
 
@@ -66,7 +68,11 @@ export type CommandeDeForet =
   // U-0167, D-0384 P2 : `unite` est l'une des forêts de la série.
   | { type: 'former_une_serie'; unite: number; avec: number[] }
   | { type: 'defaire_la_serie'; unite: number }
-  | ({ type: 'ordonner_a_la_serie'; unite: number } & OrdreDeSerie);
+  | ({ type: 'ordonner_a_la_serie'; unite: number } & OrdreDeSerie)
+  // U-0167, D-0384 P1.
+  | { type: 'reunir_des_forets'; unite: number; avec: number[] }
+  // Le joueur choisit les parcelles ; le serveur lit le reste dans le cadastre (lireDemandeDeDecoupe).
+  | CommandeDeDecoupe;
 
 export type RefusDeForet =
   | 'parcelle_inconnue' | 'tresorerie_insuffisante' | 'expertise_en_cours' | 'pas_a_vendre' | 'achat_en_cours'
@@ -74,6 +80,8 @@ export type RefusDeForet =
   | 'foret_en_vente' | 'foret_pas_en_vente' | 'vente_de_foret_promise'
   | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'deja_confiee' | 'pas_confiee' | 'foret_confiee' | 'gestionnaire_introuvable' | 'volume_de_gestion_depasse'
   | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_debroussaillee' | 'pas_debroussaillee' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
+  | 'forets_pas_voisines' | 'types_differents' | 'traitements_differents' | 'terrains_differents' | 'contrats_differents' | 'depot_sur_la_plus_petite'
+  | 'foret_gagee' | 'replantation_a_decider' | 'scenario_en_cours' | 'decoupe_impossible' | 'foret_redessinee_depuis'
   | 'deja_en_serie' | 'pas_en_serie' | 'serie_sans_foret_a_servir'
   | 'scierie_a_choisir' | 'scierie_saisie' | 'bois_inadapte'
   | RefusDePret;
@@ -100,7 +108,7 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   if (type === 'certifier_la_foret' && REFERENTIELS.includes(referentiel as Referentiel)) return { type, unite: rang, referentiel: referentiel as Referentiel };
   const garantieLue = lireGarantie(garantie);
   if (type === 'assurer_une_foret') return garantieLue === null ? null : { type, unite: rang, garantie: garantieLue };
-  if (type === 'former_une_serie') {
+  if (type === 'former_une_serie' || type === 'reunir_des_forets') {
     const autres = Array.isArray(avec) ? [...new Set(avec)].filter((u) => u !== rang) : [];
     return autres.length > 0 && autres.every((u) => Number.isSafeInteger(u) && u >= 0) ? { type, unite: rang, avec: autres } : null;
   }
@@ -124,6 +132,21 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   return null;
 }
 
+// U-0167 : ce que le joueur envoie pour découper une forêt ; null si c'est illisible.
+export interface DemandeDeDecoupe {
+  type: 'decouper_la_foret';
+  unite: number;
+  parcelles: ParcelleCadastrale[];
+}
+
+export function lireDemandeDeDecoupe(recu: unknown): DemandeDeDecoupe | null {
+  const { type, unite, parcelles } = (recu ?? {}) as Record<string, unknown>;
+  const estUnRang = (v: unknown) => Number.isSafeInteger(v) && (v as number) >= 0;
+  if (type !== 'decouper_la_foret' || !estUnRang(unite) || !Array.isArray(parcelles)) return null;
+  const lisibles = parcelles.every((pa) => Array.isArray(pa) && pa.length === 2 && pa.every(estUnRang)); // constante : une forêt et un rang
+  return lisibles ? { type, unite: unite as number, parcelles: parcelles as ParcelleCadastrale[] } : null;
+}
+
 // U-0036 : on ne dépense pas plus que sa trésorerie, achats déjà promis compris.
 export const disponibleDuJoueur = (lire: LireModule, monde: Monde): Centimes => lire<EtatDeLEconomie>('economie').soldes[rangDuCompte(monde, monde.joueur)] - promisParLeJoueur(lire, monde);
 
@@ -136,6 +159,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
   const debroussaillement = creerDebroussaillement(monde, p);
   const certifications = creerCertifications(monde, p);
   const gestion = creerGestionPourAutrui(monde, p);
+  const redessin = creerRedessin(monde);
 
   const disponible = (lire: LireModule) => disponibleDuJoueur(lire, monde());
   const series = creerSeriesDeForets(monde, p, valeurs, refus);
@@ -144,7 +168,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
     const { unite } = commande;
     const forets = lire<EtatDesForets>('forets');
     const uniteDuMonde = monde().unites[unite];
-    if (uniteDuMonde === undefined) return 'parcelle_inconnue';
+    if (uniteDuMonde === undefined || monde().videes.includes(unite)) return 'parcelle_inconnue';
     const estAMoi = proprietesActuelles(monde(), forets).de(unite).id === monde().joueur;
     const { lots, retires } = lire<EtatDuMarche>('marche');
     const enChantier = () => lire<EtatDeLExploitation>('exploitation').bois.some((b) => b.unite === unite);
@@ -280,11 +304,15 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         const serie = serieDe(forets, unite);
         return serie === null ? 'pas_en_serie' : series.refusDOrdonner(serie, commande, disponible(lire), jour, lire);
       }
+      case 'reunir_des_forets':
+        return redessin.refusDeReunir([unite, ...commande.avec], jour, lire);
+      case 'decouper_la_foret':
+        return redessin.refusDeDecouper(commande, jour, lire);
       case 'retirer_la_coupe':
         if (!estAMoi && contrat === null) return 'pas_a_vous';
         return lots.some((l) => l.unite === unite) ? null : 'pas_en_vente';
     }
   }
 
-  return { disponible, refus, series };
+  return { disponible, refus, series, redessin };
 }

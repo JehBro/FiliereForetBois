@@ -18,7 +18,7 @@ import { essenceDominante, estimer, volumeTotal, type Composant } from './coupes
 import { scieriesDuJoueur } from './exploitants';
 import type { Lecture } from './bois-certifie';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
-import { coutDuTrajet, type Monde } from './monde';
+import { coutDuTrajet, distanceDeLaForetM, type Monde } from './monde';
 import { leJoueurVend } from './gestion-pour-autrui';
 import type { EtatDesForets } from './proprietes';
 import { MODULE_DES_OFFRES, type EtatDesOffresDeCoupe } from './offres-de-coupe';
@@ -198,7 +198,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
         mortsLe: lot.chablis ? Math.min(...lot.composants.map((c) => c.mortLe!)) : null,
         exploitationM3Centimes: lot.exploitationM3,
         versMesScieries: siennes.map((s) => ({
-          scierie: s.rang, distanceKm: s.distancesM[lot.unite] / METRES_PAR_KM, transportM3Centimes: transportM3(lot, s.distancesM[lot.unite]), empechement: verification.empechementDeLaScierie(lot, s, lire),
+          scierie: s.rang, distanceKm: distanceDeLaForetM(monde(), s, lot.unite) / METRES_PAR_KM, transportM3Centimes: transportM3(lot, distanceDeLaForetM(monde(), s, lot.unite)), empechement: verification.empechementDeLaScierie(lot, s, lire),
         })).sort((a, b) => a.distanceKm - b.distanceKm),
         valeurAuCoursCentimes: Math.round((estimer(lot, marche.indices, monde()) * lot.volumeAnnonce) / volumeTotal(lot.composants)),
         seanceLe: lot.enGreAGre ? null : seanceDe(lot),

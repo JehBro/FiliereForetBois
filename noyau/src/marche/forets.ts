@@ -116,6 +116,19 @@ export type OrdreCommun = 'coupe' | 'assurance' | 'debroussaillement';
 // D-0384 P2 : un même ordre à toutes les forêts de la série.
 export const ordreALaSerie = (forets: number[], ordre: OrdreCommun): { foret: number; ordre: OrdreCommun }[] => forets.map((foret) => ({ foret, ordre }));
 
+// D-0386 : une forêt n'est que dans une série.
+export const peutEntrerDansLaSerie = (dejaDansUneAutreSerie: boolean): boolean => !dejaDansUneAutreSerie;
+
+// D-0386 : une coupe de série se vend forêt par forêt, chacune au prix de son expertise.
+export const lotsDUneCoupeDeSerie = (forets: { foret: number; prixDExpertise: Centimes }[]): { foret: number; prixDemande: Centimes }[] =>
+  forets.map(({ foret, prixDExpertise }) => ({ foret, prixDemande: prixDExpertise }));
+
+// D-0386 : tout ou rien, car le joueur a vu le prix de la série entière.
+export function executerLOrdreDeSerie(coutsParForet: Centimes[], tresorerie: Centimes): { fait: boolean; paye: Centimes } {
+  const total = coutsParForet.reduce((s, cout) => s + cout, 0);
+  return total > tresorerie ? { fait: false, paye: 0 } : { fait: true, paye: total };
+}
+
 export interface BoisAReunir {
   surfaceHa: number;
   volumeM3Ha: number;
