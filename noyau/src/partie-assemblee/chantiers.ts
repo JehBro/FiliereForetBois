@@ -4,7 +4,7 @@
 // sol est trop humide ou le danger de feu extrême. Le bois d'industrie se vend au bord de la route.
 
 import { appliquerTaux, type Centimes } from '../argent/argent';
-import { equipesDeRenfort, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
+import { avancerUnChantier, equipesDeRenfort, prixAvecRenfort, renfortsPresents, renfortsRepartent } from '../bots/chantiers-etf';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import { creerCoupeNonExploitee } from '../marche/coupe-non-exploitee';
 import { estPremierJourDuMois } from '../temps/calendrier';
@@ -34,6 +34,8 @@ export interface BoisDuChantier {
   entame?: true;
   // Confié aux équipes du joueur, et non aux ETF.
   enPropre?: true;
+  // Une équipe d'une autre région vient exprès pour lui (D-0385).
+  avance?: true;
   // Rang de la scierie à laquelle son acheteur le destine (D-0329 P5).
   pour?: number;
   // Diamètre moyen des arbres coupés, pesé par leur volume.
@@ -63,12 +65,13 @@ export interface BoisEnAttente {
 }
 
 // Tant qu'un de ses chantiers n'a pas commencé, le joueur choisit qui le fait (D-0272 point 3), et peut le
-// décaler (D-0160, R05-16).
+// décaler (D-0160, R05-16) ou l'avancer (D-0385).
 export type CommandeDeChantier =
   | { type: 'confier_un_chantier'; chantier: number; aMesEquipes: boolean }
-  | { type: 'decaler_un_chantier'; chantier: number };
+  | { type: 'decaler_un_chantier'; chantier: number }
+  | { type: 'avancer_un_chantier'; chantier: number };
 
-export type RefusDeChantier = 'chantier_inconnu' | 'chantier_commence' | 'chantier_en_vente' | 'pas_d_equipe';
+export type RefusDeChantier = 'chantier_inconnu' | 'chantier_commence' | 'chantier_en_vente' | 'chantier_deja_avance' | 'pas_d_equipe';
 
 type Jour = number;
 
@@ -89,21 +92,23 @@ const MOIS_PAR_AN = 12; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 // Chaque demande décale d'un mois ; le joueur la répète autant qu'il veut.
 const DECALAGE_JOURS = Math.round(JOURS_PAR_AN / MOIS_PAR_AN);
+// Les ETF sont numérotées à partir de 1, les équipes du joueur en dessous de 0.
+const EQUIPE_VENUE_EXPRES = 0;
 const CHAINES: NomDeChaine[] = ['mecanisee', 'cable', 'manuelle', 'cheval'];
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeChantier(recu: unknown): CommandeDeChantier | null {
   const { type, chantier, aMesEquipes } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(chantier)) return null;
-  if (type === 'decaler_un_chantier') return { type, chantier: chantier as number };
+  if (type === 'decaler_un_chantier' || type === 'avancer_un_chantier') return { type, chantier: chantier as number };
   return type === 'confier_un_chantier' && typeof aMesEquipes === 'boolean' ? { type, chantier: chantier as number, aMesEquipes } : null;
 }
 
 // Combien de mois de travail attendent les équipes mécanisées des ETF.
 function fileDesETF({ bois, chantiers: { equipes, chantiers } }: EtatDeLExploitation, p: Parametres): { mecanisees: number; mois: number } {
   const mecanisees = equipes.filter((e) => e.chaine === 'mecanisee').length;
-  const enPropre = new Set(bois.filter((b) => b.enPropre).map((b) => b.id));
-  const enFileM3 = versM3(chantiers.filter((c) => c.chaine === 'mecanisee' && !enPropre.has(c.id)).reduce((s, c) => s + c.volumeRestant, 0));
+  const horsDeLaFile = new Set(bois.filter((b) => b.enPropre || b.avance).map((b) => b.id));
+  const enFileM3 = versM3(chantiers.filter((c) => c.chaine === 'mecanisee' && !horsDeLaFile.has(c.id)).reduce((s, c) => s + c.volumeRestant, 0));
   return { mecanisees, mois: enFileM3 / ((mecanisees * capaciteAnnuelleM3('mecanisee', p)) / MOIS_PAR_AN) };
 }
 
@@ -116,16 +121,26 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
   const capacites = lireTable(p, 'capacite_chantiers_mois');
   const chaines: ChaineExploitation[] = CHAINES.map((nom) => ({ nom, postes: [], rendementM3ParJour: (valeurDeLaTable(capacites, nom, 'capacite_chantiers_mois') * MOIS_PAR_AN) / JOURS_PAR_AN }));
 
-  // Les ETF sont numérotées à partir de 1 : les équipes du joueur prennent les nombres négatifs.
   const mesEquipes = (lire: LireModule) => equipesDuJoueur(lire).filter(estComplete).map(({ id, chaine }) => ({ id: -id, chaine }));
 
   const jeSaisFaire = (lire: LireModule, unite: number): boolean => mesEquipes(lire).some((e) => peutTravailler(e.chaine, monde().unites[unite].terrain));
 
   const chaineDesETF = (unite: number): NomDeChaine => (monde().unites[unite].terrain === 'cable' ? 'cable' : 'mecanisee');
 
+  // D-0293 P2 : gazole, assurance et transferts de machines.
+  const annexes = (montant: Centimes): Centimes => Math.round(monde().recolte.chargesAnnexesETF(montant));
+
   return {
     jeSaisFaire,
     chaineDesETF,
+    annexes,
+
+    // Ce que coûtent les travaux qui restent, aujourd'hui et si une équipe vient d'une autre région.
+    devisPourAvancer({ coutM3, enPropre }: BoisDuChantier, volumeRestant: Volume, jour: Jour): { debut: Jour; prix: Centimes; auLieuDe: Centimes } {
+      const travaux = Math.round(versM3(volumeRestant) * coutM3);
+      const { debut, prix } = avancerUnChantier(travaux, lireNombre(p, 'surcout_renfort_etf'), jour, lireNombre(p, 'delai_renfort_etf_jours'));
+      return { debut, prix, auLieuDe: enPropre ? annexes(travaux) : travaux };
+    },
 
     // Sans aucune équipe pour ce terrain, même à compléter, le chantier passe aux ETF.
     rendreAuxETF(bois: BoisDuChantier[], lire: LireModule): BoisDuChantier[] {
@@ -134,8 +149,16 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
       return bois.map(({ enPropre, ...b }) => (enPropre && equipes.some((e) => peutTravailler(e.chaine, monde().unites[b.unite].terrain)) ? { ...b, enPropre } : b));
     },
 
-    // Les ETF d'un côté, les équipes du joueur de l'autre.
-    journee({ equipes, chantiers }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+    // Les ETF d'un côté, les équipes du joueur de l'autre, et à part chaque équipe venue pour un seul chantier.
+    journee({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+      const avances = tous
+        .filter((c) => bois.get(c.id)!.avance)
+        .map((c) => avancerUnJour({ equipes: [{ id: EQUIPE_VENUE_EXPRES, chaine: c.chaine, region: c.region }], chantiers: [c] }, jour, chaines, 1));
+      const avecLesAvances = (etat: EtatExploitation, sorties: SortieDuJour[]) => ({
+        etat: { ...etat, chantiers: [...etat.chantiers, ...avances.flatMap((a) => a.etat.chantiers)] },
+        sorties: [...sorties, ...avances.flatMap((a) => a.sorties)],
+      });
+      const chantiers = tous.filter((c) => !bois.get(c.id)!.avance);
       const enPropre = (c: Chantier) => bois.get(c.id)!.enPropre === true;
       // Rendu par une équipe du joueur disparue, un chantier attend une ETF.
       const pourLesETF = chantiers.filter((c) => !enPropre(c)).map((chantier): Chantier => {
@@ -145,13 +168,13 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
       const etf = avancerUnJour({ equipes, chantiers: pourLesETF }, jour, chaines, 1);
       const siens = chantiers.filter((c) => enPropre(c) && c.entreEnFile <= jour);
       const decales = chantiers.filter((c) => enPropre(c) && c.entreEnFile > jour);
-      if (siens.length === 0) return { ...etf, etat: { equipes, chantiers: [...etf.etat.chantiers, ...decales] } };
+      if (siens.length === 0) return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...decales] }, etf.sorties);
       const equipesPresentes = mesEquipes(lire);
       // Une équipe revendue ou saisie laisse son chantier à la suivante.
       const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
       const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
       const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, 1);
-      return { etat: { equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, sorties: [...etf.sorties, ...joueur.sorties] };
+      return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, [...etf.sorties, ...joueur.sorties]);
     },
 
     refus(commande: CommandeDeChantier, lire: LireModule): RefusDeChantier | null {
@@ -161,6 +184,7 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
       if (vise === undefined) return 'chantier_inconnu';
       if (vise.enVente) return 'chantier_en_vente';
       if (vise.entame || chantiers.chantiers.some((c) => c.id === chantier && c.equipe !== undefined)) return 'chantier_commence';
+      if (vise.avance) return 'chantier_deja_avance';
       return commande.type === 'confier_un_chantier' && commande.aMesEquipes && !jeSaisFaire(lire, vise.unite) ? 'pas_d_equipe' : null;
     },
   };
@@ -200,7 +224,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     return { sorti, reste };
   }
 
-  const estUnRenfort = (equipe: number) => equipe > monde().equipes.length;
+  const estUnRenfort = (equipe: number) => equipe === EQUIPE_VENUE_EXPRES || equipe > monde().equipes.length;
 
   // D-0297 P1 : des équipes d'autres régions viennent quand la file dure, et repartent
   // quand elle est résorbée, chacune une fois son chantier fini.
@@ -220,8 +244,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     return { ...etat, fileLongueDepuis: depuis, chantiers: { equipes: presentes, chantiers } };
   }
 
-  // D-0293 P2 : gazole, assurance et transferts de machines.
-  const annexes = (montant: Centimes): Centimes => Math.round(monde().recolte.chargesAnnexesETF(montant));
+  const { annexes } = regles;
 
   function payerLesTravaux(contexte: ContexteDePas, { acheteur, enPropre }: BoisDuChantier, equipe: number, montant: Centimes): void {
     // Les salaires et l'entretien de ses équipes se paient au mois.
@@ -286,7 +309,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       }
       if (b.acheteur === joueur) annoncer(contexte, { unite: b.unite, nom: 'coupe_perdue' });
       if (vendeur === joueur) annoncer(contexte, { unite: b.unite, nom: 'coupe_rendue' });
-      const { enPropre: _, prolonge: __, prixDuBoisM3: ___, ...reste } = b;
+      const { enPropre: _, prolonge: __, prixDuBoisM3: ___, avance: ____, ...reste } = b;
       const rendu: BoisDuChantier = { ...reste, acheteur: vendeur, enVente: true };
       contexte.ordonner('marche', { type: 'remettre_en_vente', bois: rendu, rendu: true });
       return rendu;
@@ -355,7 +378,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };
       const { enVente: _, ...repris } = bois;
       if (ordre.type === 'reprendre') return repris;
-      const { prixDuBoisM3: __, pour: ___, certifie: ____, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
+      const { prixDuBoisM3: __, pour: ___, certifie: ____, avance: _____, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
       // Un industriel ne scie pas.
       if (ordre.prixDuBoisM3 === undefined) return { ...cede, composants: cede.composants.map((c) => ({ ...c, usage: 'industrie' })) };
       return { ...cede, prixDuBoisM3: ordre.prixDuBoisM3, ...(ordre.certifie ? { certifie: true } : {}), ...(ordre.pour === undefined ? {} : { pour: ordre.pour }) };
@@ -372,6 +395,17 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
   function decaler(etat: EtatDeLExploitation, chantier: number, jour: Jour): EtatDeLExploitation {
     const chantiers = etat.chantiers.chantiers.map((c) => (c.id === chantier ? { ...c, entreEnFile: Math.max(c.entreEnFile, jour) + DECALAGE_JOURS } : c));
     return { ...etat, chantiers: { ...etat.chantiers, chantiers } };
+  }
+
+  function avancer(etat: EtatDeLExploitation, chantier: number, jour: Jour): EtatDeLExploitation {
+    const bois = etat.bois.map((b): BoisDuChantier => {
+      if (b.id !== chantier) return b;
+      const { enPropre: _, ...confie } = b;
+      return { ...confie, avance: true };
+    });
+    const vise = bois.find((b) => b.id === chantier)!;
+    const chantiers = etat.chantiers.chantiers.map((c) => (c.id === chantier ? { ...c, chaine: regles.chaineDesETF(vise.unite), entreEnFile: regles.devisPourAvancer(vise, c.volumeRestant, jour).debut } : c));
+    return { ...etat, bois, chantiers: { ...etat.chantiers, chantiers } };
   }
 
   return {
@@ -396,7 +430,11 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
         return recu;
       }
       const etat = recu as EtatDeLExploitation;
-      return demande.type === 'decaler_un_chantier' ? decaler(etat, demande.chantier, contexte.jourDeJeu) : changerDeMains(etat, demande);
+      switch (demande.type) {
+        case 'confier_un_chantier': return changerDeMains(etat, demande);
+        case 'decaler_un_chantier': return decaler(etat, demande.chantier, contexte.jourDeJeu);
+        case 'avancer_un_chantier': return avancer(etat, demande.chantier, contexte.jourDeJeu);
+      }
     },
     executerOrdre: (etat, ordre: Ordre, contexte) => executer(etat as EtatDeLExploitation, ordre as unknown as OrdreDExploitation, contexte),
   };

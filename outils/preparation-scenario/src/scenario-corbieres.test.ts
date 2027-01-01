@@ -6,6 +6,8 @@ import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { fichierDuScenario, type DepartDesCorbieres } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import { chargesDUneForet } from '../../../noyau/src/partie-assemblee/monde';
+import { proprietaireDuJoueur } from '../../../noyau/src/partie-assemblee/unites-du-monde';
 import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import type { VueDesCorbieres } from '../../../noyau/src/partie-assemblee/suivi-des-corbieres';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
@@ -15,8 +17,8 @@ const UN_AN = 365;
 const PREMIER_SEPTEMBRE = 243;
 const CINQ_AOUT = 216;
 const COMPLETS = parametresComplets(PARAMETRES_DU_JEU);
-// Le fichier ne donne pas encore ces deux surfaces (R-98) : celles-ci ne servent qu'aux tests.
-const AVEC_LES_SURFACES = { ...COMPLETS, valeurs: { ...COMPLETS.valeurs, surface_joueur_sc3: 100, surface_parcourue_feu_sc3: 3_000 } };
+// Le bassin d'essai est trop petit pour le feu de 16 000 ha du fichier.
+const AVEC_LES_SURFACES = { ...COMPLETS, valeurs: { ...COMPLETS.valeurs, surface_parcourue_feu_sc3: 3_000 } };
 const partie = assemblerLaPartie(() => bassinDEssai(PARAMETRES_DU_JEU, 'occitanie', 12_000), AVEC_LES_SURFACES, () => [], fichierDuScenario('corbieres', AVEC_LES_SURFACES)!);
 const p = partie.parametres;
 const { ouvertureLe, feuLe, finLe, foretsDuJoueur, traversees } = partie.monde().scenario as DepartDesCorbieres;
@@ -52,6 +54,15 @@ describe('« Feu des Corbières »', () => {
     expect(partie.situationDuJoueur(ouverture).miennes).toHaveLength(10);
     expect(siennes.every((unite) => traversees.some((t) => t.unite === unite))).toBe(true);
     expect(vue(ouverture)).toMatchObject({ id: 'corbieres', feu: null, bilan: null });
+  });
+
+  it('équipe leurs massifs contre le feu et lui fait payer la cotisation (D-0383 P4)', () => {
+    const monde = partie.monde();
+    const surfaceHa = siennes.reduce((s, unite) => s + monde.unites[unite].surfaceM2, 0) / 10_000;
+    const sesForets = { ...proprietaireDuJoueur(monde.joueur), unites: siennes, surfaceHa };
+    const cotisation = chargesDUneForet(sesForets, monde, p) - chargesDUneForet(sesForets, { ...monde, massifsEquipesDfci: new Set() }, p);
+    expect(siennes.every((unite) => monde.massifsEquipesDfci.has(monde.unites[unite].massif))).toBe(true);
+    expect(cotisation).toBeCloseTo((surfaceHa * (p.valeurs.cotisation_dfci as number) * 100) / 12, -1);
   });
 
   it('détruit en entier 7 forêts sur 10 quand rien n\'est débroussaillé, sans l\'annoncer (D-0217 C3)', () => {

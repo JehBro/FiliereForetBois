@@ -59,3 +59,13 @@ describe('Livraison d’une coupe à sa propre scierie [D-0366 P3, P4]', () => {
     expect(Forets.partageDeLaCoupeLivree({ boisDOeuvreM3: 300, industrieEtEnergieM3: 120 })).toEqual({ versLaScierieM3: 300, auBordDeLaRouteM3: 120 });
   });
 });
+
+describe('Série d’unités [D-0384 P2]', () => {
+  it('un même ordre donné à toutes les forêts de la série', () => {
+    expect(Forets.ordreALaSerie([3, 7, 9], 'assurance')).toEqual([
+      { foret: 3, ordre: 'assurance' },
+      { foret: 7, ordre: 'assurance' },
+      { foret: 9, ordre: 'assurance' },
+    ]);
+  });
+});

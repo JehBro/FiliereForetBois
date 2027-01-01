@@ -29,6 +29,9 @@ function ouverture({ surfaceDuJoueurHa, ouverture: { valeurNetteCentimes } }: Sc
     phrases: [
       'Votre caisse couvre une année de frais, et de quoi débroussailler toutes vos forêts ou les assurer, mais pas les deux. Vous n’avez ni dette, ni assurance.',
       'Une forêt débroussaillée a moins de chances d’être détruite par un feu. Une forêt assurée vous rapporte une indemnité si elle brûle. Les deux se décident sur la fiche de chaque parcelle.',
+      'Votre massif est déjà équipé contre le feu, avec ses pistes et ses points d’eau. Vous en payez votre part chaque mois.',
+      // Limites de D-0383 P3 et P6.
+      'Le jeu simplifie : les voisins ne préparent pas leurs forêts, l’obligation de débroussailler autour des maisons n’existe pas, et le pin d’Alep y pousse deux à trois fois moins vite que dans les relevés de l’IGN.',
       // Écart au réel E17 (U-0165).
       'La carte est celle des vraies Corbières, autour de Ribaute : relief, forêts, routes et limites des parcelles. Elle date d’aujourd’hui. Les propriétaires et les scieries sont inventés.',
     ],

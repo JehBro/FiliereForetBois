@@ -2,12 +2,12 @@
 
 import type { Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
-import { versM3 } from '../foret/grandeurs';
+import { versM3, type Volume } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { TypeDEquipe } from '../recolte/equipes';
 import { arretDesChantiers, type ArretDesChantiers } from './arrets-de-chantier';
-import { creerReglesDeChantier, type EtatDeLExploitation } from './chantiers';
+import { creerReglesDeChantier, type BoisDuChantier, type EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
 import { CHAINES_DU_JOUEUR, creerMateriel, equipesDuJoueur, type Machine } from './materiel-du-joueur';
@@ -56,6 +56,9 @@ export interface ChantierDuJoueur<Date = number> {
   peutChangerDeMains: boolean;
   // Il n'a pas commencé : il peut attendre un mois de plus.
   peutEtreDecale: boolean;
+  // Une équipe d'une autre région le ferait plus tôt (D-0385) ; null si elle n'y gagne rien.
+  avance: { debut: Date; prixCentimes: Centimes; auLieuDeCentimes: Centimes } | null;
+  dejaAvance: boolean;
 }
 
 export interface VueDesEquipes<Date = number> {
@@ -104,6 +107,12 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
     return previsions;
   }
 
+  function offreDAvance(b: BoisDuChantier, volumeRestant: Volume, debutPrevu: number | null, lire: LireModule, jour: number): ChantierDuJoueur['avance'] {
+    if (regles.refus({ type: 'avancer_un_chantier', chantier: b.id }, lire) !== null) return null;
+    const { debut, prix, auLieuDe } = regles.devisPourAvancer(b, volumeRestant, jour);
+    return debutPrevu !== null && debutPrevu <= debut ? null : { debut, prixCentimes: prix, auLieuDeCentimes: auLieuDe };
+  }
+
   function chantiersDuJoueur(lire: LireModule, jour: number): ChantierDuJoueur[] {
     const exploitation = lire<EtatDeLExploitation>('exploitation');
     const siens = exploitation.bois.filter((b) => b.acheteur === monde().joueur);
@@ -127,6 +136,8 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
         finPrevueLe: prevision?.fin ?? null,
         peutChangerDeMains: regles.refus({ type: 'confier_un_chantier', chantier: b.id, aMesEquipes: !aMesEquipes }, lire) === null,
         peutEtreDecale: regles.refus({ type: 'decaler_un_chantier', chantier: b.id }, lire) === null,
+        avance: offreDAvance(b, chantier.volumeRestant, prevision?.debut ?? null, lire, jour),
+        dejaAvance: b.avance === true,
       };
     });
   }

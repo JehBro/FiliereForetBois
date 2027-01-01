@@ -485,7 +485,7 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     appliquerCommande(etat, recue: CommandeDatee, contexte) {
       const commande = recue as unknown as CommandeDeVente;
       const precedent = etat as EtatDesBots;
-      if (auBordDeLaRoute.refus(commande, contexte.lire) === null) {
+      if (auBordDeLaRoute.refus(commande, contexte.jourDeJeu, contexte.lire) === null) {
         const achetesAuBordM3 = { ...precedent.achetesAuBordM3 };
         auBordDeLaRoute.vendre(commande, choisirUnePreneuse(achetesAuBordM3, contexte), contexte);
         return { ...precedent, achetesAuBordM3 };

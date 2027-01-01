@@ -7,20 +7,19 @@
 
 import type { Centimes } from '../argent/argent';
 import { disponible } from '../bots/comptes';
-import { creerDebouchesExterieurs, type QualiteDeGrume } from '../bots/debouches-exterieurs';
+import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { capaciteConteneurM3, empotageAuM3, parametresDesDeparts, partir, peutReserverUnDepart, repartirAchat, reserver, urgence, valeurAuM3, type DepartDeConteneurs } from '../bots/departs';
 import { limiteNegociant } from '../bots/limites';
 import { choisirLots, offreSousPli } from '../bots/seance';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
-import type { ClasseQualite } from '../supply/stocks';
 import { enPeriodeHumide } from './arrets-de-chantier';
 import type { ChoisirUnePreneuse } from './bois-faconne';
 import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import { volumeTotal, type Composant } from './coupes';
-import { creerExterieurDuBassin } from './exterieur-du-bassin';
+import { boisDeLaCrise, creerExterieurDuBassin, LETTRES } from './exterieur-du-bassin';
 import { acheteurs, estPublic, type LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { EXTERIEUR, payer, tresorerieLibre } from './ordres';
@@ -30,8 +29,6 @@ import type { QualiteSciable } from './valeurs';
 const MODULE_DES_NEGOCIANTS = 'negociants';
 const PORT = 'exterieur';
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
-// D-0340 P2.
-const LETTRES: Record<ClasseQualite, QualiteDeGrume> = { Q1: 'A', Q2: 'B', Q3: 'C', rebut: 'D' };
 
 export interface EtatDesNegociants {
   // Le départ réservé de chacun, et sa date ; absent tant qu'il n'a pas de quoi remplir un conteneur.
@@ -42,7 +39,6 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
   const reglage = parametresDesDeparts(p);
   const exterieur = creerExterieurDuBassin(monde, p);
   const debouches = creerDebouchesExterieurs(p);
-  const rapportDuChene = lireNombre(p, 'rapport_export_interieur_chene');
   const margeCible = lireNombre(p, 'marge_cible_negociant');
 
   const capaciteM3 = (essence: string): number => capaciteConteneurM3(monde().essences[essence].densiteKgM3, reglage);
@@ -50,7 +46,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
   // Un conteneur porte plus de m³ d'un bois léger : la place se compte en conteneurs, pas en m³.
   const enConteneurs = (bois: { essence: string; volume: Volume }[]): number => bois.reduce((s, b) => s + versM3(b.volume) / capaciteM3(b.essence), 0);
 
-  const prixAuPortM3 = (essence: string, qualite: ClasseQualite, jour: number): Centimes => debouches.prixExterieur(exterieur.prixAuPortM3(essence, qualite, jour), essence, LETTRES[qualite], rapportDuChene);
+  const { prixAuPortM3 } = exterieur;
 
   const sonBoisCoupe = (negociant: string, lire: LireModule): LotDeBois[] =>
     lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === negociant && l.emplacement.type === 'bord_de_route').sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
@@ -76,9 +72,6 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
 
   // Un départ se compte ici en conteneurs pleins : la capacité de chacun vaut 1.
   const departCharge = (conteneurs: number, jour: number): DepartDeConteneurs => repartirAchat(reserver(PORT, jour, 1, reglage), conteneurs).depart;
-
-  // Le bois d'un arbre mort compte son âge depuis sa mort.
-  const boisDeLaCrise = ({ essence, jourAbattage, attaque }: LotDeBois) => ({ essence, mortLe: jourAbattage, attaque });
 
   // `aideM3` : ce que l'État paie du trajet, pour le bois d'une crise (D-0369 P3, D-0216 P5).
   function limiteM3(essence: string, qualite: QualiteSciable, presse: number, aideM3: Centimes, jour: number): Centimes {

@@ -5,8 +5,8 @@
 // être fondues. S'il a un PSG, il lui faut un avenant (`delai_avenant_psg`, appliqué
 // par l'appelant).
 //
-// Non construit, faute de décision : la fusion d'unités voisines de types ou d'états à
-// l'hectare différents. Elle est refusée plutôt que tranchée ici.
+// Pas encore construit : la fusion de voisines d'états à l'hectare différents (D-0384 P1). De types
+// différents, elle est interdite (D-0353 P5).
 
 import { type Bassin, type Couverture, type UniteDeGestion } from './bassin';
 
@@ -31,7 +31,7 @@ export function regrouper<E>(
   }
   const [premiere, ...autres] = choisies;
   if (autres.some((u) => u.typeDePeuplement !== premiere.typeDePeuplement || !memesValeurs(u.etatParHectare, premiere.etatParHectare))) {
-    throw new Error('fusion refusée : unités de types ou d\'états différents, cas non tranché (D-0198 K4)');
+    throw new Error('fusion refusée : unités de types ou d\'états différents (D-0353 P5, D-0384 P1)');
   }
   const fondue: UniteDeGestion<E> = { ...premiere, couvertures: additionnerCouvertures(choisies.flatMap((u) => u.couvertures)) };
   const retirees = new Set(autres.map((u) => u.id));

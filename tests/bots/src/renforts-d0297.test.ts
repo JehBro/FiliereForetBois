@@ -52,3 +52,9 @@ describe('Équipe au câble [D-0300]', () => {
     expect(ChantiersETF.volumeAuCableMisEnVente(5_000, 1_800, 0)).toBe(0);
   });
 });
+
+describe('Avancer un chantier contre un surcoût [D-0385]', () => {
+  it('prix + 20 %, début 14 jours après la demande, personne n’est retardé', () => {
+    expect(ChantiersETF.avancerUnChantier(1_000_000, 0.2, 100, 14)).toEqual({ prix: 1_200_000, debut: 114, autresChantiersRetardes: false });
+  });
+});

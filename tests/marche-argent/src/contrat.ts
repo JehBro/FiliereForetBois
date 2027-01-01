@@ -659,7 +659,9 @@ export interface ModuleForets {
   livraisonASaScierieAdmise(essencesDuBoisDOeuvre: string[], essencesSciees: string[], autorisation: boolean): boolean;
   /** D-0366 P4 : le bois d'industrie et d'énergie de la coupe livrée se vend à part, au bord de la route. */
   partageDeLaCoupeLivree(coupe: { boisDOeuvreM3: number; industrieEtEnergieM3: number }): { versLaScierieM3: number; auBordDeLaRouteM3: number };
-  /** D-0353 P5 : réunir deux peuplements : même type seulement (refus sinon) ; âge = moyenne pondérée par la surface. */
+  /** D-0384 P2 : une série donne un même ordre (coupe, assurance ou débroussaillement) à toutes ses forêts d'un coup. */
+  ordreALaSerie(forets: number[], ordre: 'coupe' | 'assurance' | 'debroussaillement'): { foret: number; ordre: 'coupe' | 'assurance' | 'debroussaillement' }[];
+  /** D-0353 P5, D-0384 P1 : réunir deux peuplements : même type seulement (refus sinon), quel que soit l'âge ; âge = moyenne pondérée par la surface. */
   reunirDeuxPeuplements(a: { type: string; ageAns: number; surfaceHa: number }, b: { type: string; ageAns: number; surfaceHa: number }): { type: string; ageAns: number; surfaceHa: number };
 }
 

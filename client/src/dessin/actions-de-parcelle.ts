@@ -14,6 +14,7 @@ import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { element } from './elements';
+import { gererEnSerie } from './series';
 import { confierMesForets, gererCetteForet } from './gestion';
 
 // Rend null si la demande est reçue, sinon la phrase à montrer.
@@ -37,7 +38,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander): HTM
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {

@@ -2,6 +2,7 @@
 // au prix du premier jour. Q-0334 réexamine ces règles : elles tiennent toutes à des paramètres.
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { creerDebouchesExterieurs, type QualiteDeGrume } from '../bots/debouches-exterieurs';
 import { distanceAuPortDExport } from '../bots/departs';
 import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, offreDuDehorsSurPied, prixDAchatALExterieur, volumeAchetableALExterieur } from '../marche/exterieur';
@@ -12,6 +13,7 @@ import { scieCetteEssence } from './exploitants';
 import { creerPrixSurPiedDuDehors, suitLaSerie } from './prix-du-dehors';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import type { ClasseQualite } from '../supply/stocks';
+import type { LotDeBois } from './stocks-et-transport';
 import type { QualiteSciable } from './valeurs';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 
@@ -22,6 +24,8 @@ const enSorte = (sorte: string) => {
   return { essence, qualite };
 };
 const QUALITES: QualiteSciable[] = ['Q1', 'Q2', 'Q3'];
+// D-0340 P2.
+export const LETTRES: Record<ClasseQualite, QualiteDeGrume> = { Q1: 'A', Q2: 'B', Q3: 'C', rebut: 'D' };
 
 // Un lot mélangé, en camions pleins, rendu à la scierie.
 export interface LotDuDehors {
@@ -30,6 +34,9 @@ export interface LotDuDehors {
   bois: { essence: string; qualite: QualiteSciable; volumeM3: number; prixM3: Centimes }[];
 }
 
+// Le bois d'un arbre mort compte son âge depuis sa mort.
+export const boisDeLaCrise = ({ essence, jourAbattage, attaque }: LotDeBois): BoisDeLaCrise => ({ essence, mortLe: jourAbattage, attaque });
+
 export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const prixSurPied = creerPrixSurPiedDuDehors(monde, p);
   const partMax = lireNombre(p, 'part_max_appro_exterieur');
@@ -37,6 +44,8 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   const distancesDesPorts = lireTable(p, 'distance_port_km');
   const distanceDeLaGrandeLigneKm = lireNombre(p, 'distance_grande_ligne_exterieure_km');
   const aides = creerAidesAuxChablis(monde, p);
+  const debouches = creerDebouchesExterieurs(p);
+  const rapportDuChene = lireNombre(p, 'rapport_export_interieur_chene');
   const distanceAuPortKm = () => distanceAuPortDExport(monde().region, distancesDesPorts);
   const transportM3 = (essence: string, km: number): Centimes => Math.round(coutDuTrajet(monde(), km * METRES_PAR_KM) / monde().essences[essence].chargeCamionM3);
 
@@ -46,6 +55,13 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
   function prixDe(essence: string, qualite: ClasseQualite, jour: number): Centimes {
     return Math.round(monde().recolte.prixDeReferenceDeLaClasse(prixSurPiedDehors(essence, jour), qualite, monde().essences[essence].groupe));
   }
+
+  // D-0127 : un bois au bord de la route vaut son prix sur pied et ses travaux, dehors comme ici.
+  const prixAuPortM3 = (essence: string, qualite: ClasseQualite, jour: number): Centimes =>
+    debouches.prixExterieur(prixDe(essence, qualite, jour) + travauxM3(), essence, LETTRES[qualite], rapportDuChene);
+  // D-0351 P1.
+  const transportAuPortM3 = (essence: string): Centimes => transportM3(essence, distanceAuPortKm());
+  const aideJusquAuPortM3 = (bois: BoisDeLaCrise, jour: number): Centimes => aides.jusquAuPortM3(bois, distanceAuPortKm(), jour);
 
   // Abattre et débarder coûte dehors ce que cela coûte en moyenne ici.
   let travaux: Centimes | undefined;
@@ -90,11 +106,14 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
 
     travauxMoyensM3: travauxM3,
 
-    // D-0127 : un bois au bord de la route vaut son prix sur pied et ses travaux, dehors comme ici.
-    prixAuPortM3: (essence: string, qualite: ClasseQualite, jour: number): Centimes => prixDe(essence, qualite, jour) + travauxM3(),
-    // D-0351 P1.
-    transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceAuPortKm()),
-    aideJusquAuPortM3: (bois: BoisDeLaCrise, jour: number): Centimes => aides.jusquAuPortM3(bois, distanceAuPortKm(), jour),
+    prixAuPortM3,
+    transportAuPortM3,
+    aideJusquAuPortM3,
+    // D-0382 P3.
+    recetteDuJoueurM3(lot: LotDeBois, jour: number): number {
+      const aide = aideJusquAuPortM3(boisDeLaCrise(lot), jour);
+      return debouches.recetteDeVenteHorsDuBassin(prixAuPortM3(lot.essence, lot.qualite, jour), transportAuPortM3(lot.essence), aide > 0, aide);
+    },
 
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 

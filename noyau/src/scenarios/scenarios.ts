@@ -98,7 +98,7 @@ export interface FichierCorbieres {
   anneeAfficheeDepart: number;
   feu: DateCivile;
   fin: DateCivile;
-  joueur: { surfaceHa: number; essences: string[]; zoneDfci: boolean; assure: boolean };
+  joueur: { surfaceHa: number; essences: string[]; zoneDfci: boolean; assure: boolean; massifEquipe: boolean; paieLaCotisationDfci: boolean };
   feuTraverseToutesLesParcellesDuJoueur: boolean;
   partDetruiteSansPreparation: number;
   aidesPropres: string[];
@@ -277,7 +277,15 @@ export function sc3(surfaceJoueurHa: number, partDetruiteSansPreparation: number
     anneeAfficheeDepart: 2024, // constante : D-0217 C1
     feu: { annee: 2025, mois: 8, jour: 5 }, // constante : D-0217 C1
     fin: { annee: 2029, mois: 8, jour: 31 }, // constante : D-0217 C1
-    joueur: { surfaceHa: surfaceJoueurHa, essences: ['pin_d_alep', 'pin_parasol', 'garrigue', 'chene_vert'], zoneDfci: true, assure: false },
+    joueur: {
+      surfaceHa: surfaceJoueurHa,
+      essences: ['pin_d_alep', 'pin_parasol', 'garrigue', 'chene_vert'],
+      zoneDfci: true,
+      assure: false,
+      // D-0383 P4 : les massifs méditerranéens ont déjà leur plan de protection.
+      massifEquipe: true,
+      paieLaCotisationDfci: true,
+    },
     feuTraverseToutesLesParcellesDuJoueur: true,
     partDetruiteSansPreparation,
     aidesPropres: [],

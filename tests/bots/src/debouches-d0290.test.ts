@@ -64,3 +64,13 @@ describe('Acheteur d’industrie sur les lots sur pied [D-0359 P1, D-0360 P3]', 
     expect(DebouchesExterieurs.offreIndustrielleSurPied(0.6, 0.5, 4_500, couts)).toBeNull();
   });
 });
+
+describe('Vente du joueur hors du bassin [D-0382 P3]', () => {
+  it('prix au port − transport + aide ouverte : 60 − 20 + 15 = 55 €', () => {
+    expect(DebouchesExterieurs.recetteDeVenteHorsDuBassin(6_000, 2_000, true, 1_500)).toBe(5_500);
+  });
+
+  it('aide fermée : 60 − 20 = 40 €', () => {
+    expect(DebouchesExterieurs.recetteDeVenteHorsDuBassin(6_000, 2_000, false, 1_500)).toBe(4_000);
+  });
+});

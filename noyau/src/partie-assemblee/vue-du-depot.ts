@@ -156,7 +156,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
     const surPiste = lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === monde().joueur && l.surPiste === true);
     return {
       depots: depots.map((d) => vu(d, jour, lire)),
-      bois: ventes.aVendre('depot', lire),
+      bois: ventes.aVendre('depot', jour, lire),
       terrains: monde().sitesDeDepot.map((lieu, site) => ({ ...lieu, site })).filter(({ site }) => !sitesPris.has(site)),
       parcelles: siennes.filter((unite) => parcellePossible(unite, monde(), lire) && !parcellesPrises.has(unite)).map((unite) => ({ ...monde().unites[unite].centre, unite })),
       prix: {

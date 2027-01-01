@@ -117,7 +117,7 @@ export const ligneDeLaDesserte = ({ unite, metres, prixCentimes }: Depot['desser
 
 export const DEPOT_VIDE = 'Vos dépôts sont vides.';
 export const AUCUN_DEPOT = 'Vous n’avez pas de dépôt.';
-export const COMMENT_SE_VEND_LE_DEPOT = 'Vendu au prix du jour. La reprise du bois est à votre charge, le camion à celle de l’acheteur. Une scierie qui a déjà trop de bois n’en prend pas.';
+export const COMMENT_SE_VEND_LE_DEPOT = 'Vendu au prix du jour. La reprise du bois est à votre charge, le camion à celle de l’acheteur. Une scierie qui a déjà trop de bois n’en prend pas. Hors du bassin, tout part tout de suite, et le prix affiché est déjà diminué du transport.';
 export const OU_POSER_LE_DEPOT = 'Déplacez la souris : le dépôt se pose au bord d’une route, en zone agricole ou d’activité. Cliquez pour choisir.';
 
 // L'emplacement possible le plus proche d'un point de la carte.

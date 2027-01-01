@@ -21,6 +21,7 @@ describe('SC3 « Corbières » (D-0217)', () => {
 
   it('`surface_joueur_sc3` de pin d’Alep, pin parasol, garrigue et chêne vert, en zone DFCI, sans assurance (C2)', () => {
     expect(SC3().joueur).toMatchObject({ surfaceHa: 100, zoneDfci: true, assure: false });
+    expect(SC3().joueur).toMatchObject({ massifEquipe: true, paieLaCotisationDfci: true }); // D-0383 P4
     expect([...SC3().joueur.essences].sort()).toEqual(['chene_vert', 'garrigue', 'pin_d_alep', 'pin_parasol']);
     expect(Scenarios.sc3(80).joueur.surfaceHa).toBe(80);
   });

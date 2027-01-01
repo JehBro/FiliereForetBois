@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boisDeLaCoupe, canalDe, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDuResultat, lignesDesSeances, lignesDuCertificat, nomDeLaCoupe, phraseDuResultat, reponseDuVendeur, type Coupe, type FiltreDeCoupes, type Marche,
+  boisDeLaCoupe, canalDe, coursDesSciages, coursDuBoisSurPied, detailDeLaCoupe, filtrerLesCoupes, ligneDeLaCoupe, ligneDeMonBois, ligneDuResultat, lignesDesSeances, lignesDuCertificat, nomDeLaCoupe, phraseDuResultat, reponseDuVendeur, seVendHorsDuBassin, type Coupe, type FiltreDeCoupes, type Marche, type MonBois,
 } from './marche';
 import { MESSAGES_DE_REFUS } from './premier-lancement';
 
@@ -12,7 +12,7 @@ const COUPE: Coupe = {
 const enSeance = { ...COUPE, lot: 2, prixDemandeCentimes: null, seanceLe: jour(3, 5), essencePrincipale: 'hetre', volumeM3: 80 };
 const TOUTES: FiltreDeCoupes = { canal: null, essence: null, pourMaScierie: false, mesOffres: false };
 const marche = (change: Partial<Marche>): Marche => ({
-  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: null, contrats: [], contratsPossibles: [], reglesDesContrats: { dureesAnnees: [1, 2, 3], penaliteEnPart: 0.1, revisionEnMois: 6 }, derniereSeance: null, lotsEnAttente: [], contratEnAttente: false,
+  jour: jour(2), disponibleCentimes: 0, releves: [], departSurPied: {}, industrie: [], seances: [], joursDePublication: 30, coupes: [], monBois: [], aUneScierie: true, contrats: [], contratsPossibles: [], reglesDesContrats: { dureesAnnees: [1, 2, 3], penaliteEnPart: 0.1, revisionEnMois: 6 }, derniereSeance: null, lotsEnAttente: [], contratEnAttente: false,
   certificat: { jusquAu: null, arrete: false, chiffreDAffairesBoisCentimes: 0, cotisationCentimes: 10_000, auditCentimes: 50_000, enAttente: false }, ...change,
 });
 const brut = (texte: string) => texte.replace(/[\u00a0\u202f]/g, ' ');
@@ -92,6 +92,23 @@ describe('les séances (D-0144)', () => {
     expect(ligneDuResultat(lot).map(brut)).toEqual(['Chêne rouvre', 'Perdue à 4 000 €', '50 m³', '3', '5 000 €', '100 €']);
     expect(ligneDuResultat({ ...lot, prixCentimes: null, offres: 0 })[4]).toBe('Invendue');
     expect(phraseDuResultat({ jour: jour(1), lots: [lot, { ...lot, prixCentimes: null, offres: 0 }] })).toBe('1 coupe vendue sur 2, 1,5 offre par coupe en moyenne.');
+  });
+});
+
+describe('mon bois coupé, hors du bassin (D-0382 P3)', () => {
+  const bois = { essence: 'epicea', qualite: 'Q2', volumeM3: 100, prixAuxScieriesCentimes: 500_000, prixALIndustrieCentimes: 300_000, horsDuBassin: { volumeM3: 100, recetteCentimes: 400_000 } } as MonBois;
+
+  it('donne les trois prix, et dit la part qui peut partir', () => {
+    expect(ligneDeMonBois(bois).map(brut)).toEqual(['100 m³', '5 000 €, soit 50 € par m³', '3 000 €, soit 30 € par m³', '4 000 €, soit 40 € par m³']);
+    expect(brut(ligneDeMonBois({ ...bois, horsDuBassin: { volumeM3: 50, recetteCentimes: 200_000 } })[3])).toBe('2 000 €, soit 40 € par m³, pour 50 m³ qui peuvent partir');
+  });
+
+  it('dit pourquoi il ne se vend pas', () => {
+    expect(ligneDeMonBois({ ...bois, prixAuxScieriesCentimes: null })[1]).toBe('Réservé à votre scierie');
+    const bloque = { ...bois, horsDuBassin: { volumeM3: 0, recetteCentimes: 0 } };
+    const tropCher = { ...bois, horsDuBassin: { volumeM3: 100, recetteCentimes: -1_000 } };
+    expect([bloque, tropCher].map((b) => ligneDeMonBois(b)[3])).toEqual(['Bloqué sur une piste par la période humide', 'Le transport coûte plus que le bois']);
+    expect([bois, bloque, tropCher].map(seVendHorsDuBassin)).toEqual([true, false, false]);
   });
 });
 
