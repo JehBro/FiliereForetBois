@@ -83,7 +83,7 @@ export interface JourDeSciage {
   connexesM3: number;
 }
 
-const JOURS_OUVRES = 5; // constante : du lundi au vendredi
+export const JOURS_OUVRES = 5; // constante : du lundi au vendredi
 const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier

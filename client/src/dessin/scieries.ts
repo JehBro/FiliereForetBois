@@ -13,6 +13,7 @@ import {
   CE_QUE_FAIT_LE_STOCK, lignesDuStock, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
+import { maChaine } from './chaine';
 import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
 import { table } from './finances';
@@ -145,6 +146,7 @@ function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: 
     element('p', { class: 'chapeau' }, `Votre scierie, ${nomDeLaScierie(scierie.rang).toLowerCase()} de la carte. `, bouton('Voir sur la carte', () => voir(scierie.rang))),
     schema(scierie),
     ...onglets('Ma scierie', 'scierie', [
+      { nom: 'Chaîne', contenu: () => maChaine(scierie) },
       { nom: 'Ligne', contenu: () => ligneDeSciage(scierie, ordres.remplacerLaLigne) },
       { nom: 'Parc', contenu: () => parc(scierie, ordres.transferer) },
       { nom: 'Carnet', contenu: () => carnet(scierie, ordres.ordonner) },

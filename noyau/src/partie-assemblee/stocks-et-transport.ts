@@ -25,7 +25,7 @@ import { coutDuTrajet, distanceDeLaForetM, enKm, profilHebdomadaire, type Monde,
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
 import { creerDepose } from './places-de-depot';
 import { carnetDe } from './carnet-de-commandes';
-import type { EtatDesScieries } from './sciage';
+import { JOURS_OUVRES, type EtatDesPlans, type EtatDesScieries } from './sciage';
 import { distanceDuTransfertM, refusDeTransfert, sansTransfert, transferer, type CommandeDeTransfert } from './transferts-entre-parcs';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 import type { QualiteSciable } from './valeurs';
@@ -64,6 +64,16 @@ export interface EtatDesStocks {
   entre: Volume;
   // Livré aujourd'hui aux scieries du joueur, par rang.
   recuParLeJoueur: Record<number, Volume>;
+  // Par rang de scierie du joueur, ses dernières semaines de transport, de la plus ancienne à celle en cours.
+  livraisons?: Record<number, SemaineDeLivraisons[]>;
+}
+
+// D-0159 : le transport ne livre pas toujours ce que le parc attendait de lui.
+export interface SemaineDeLivraisons {
+  lundi: number;
+  // Le bois qui attendait un camion, dans la limite de ce que le parc pouvait recevoir en sciant à son rythme.
+  prevu: Volume;
+  recu: Volume;
 }
 
 export interface Arrivage {
@@ -97,6 +107,7 @@ export type OrdreDesStocks =
   | { type: 'voler'; lots: number[] };
 
 const HORS_DU_BASSIN = -1; // constante : rang d'une unité qui n'existe pas
+const SEMAINES_GARDEES = 8; // constante : technique, deux mois de transport
 const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
 
 export const estAuParc = ({ emplacement }: LotDeBois, { rang }: Scierie): boolean => emplacement.type === 'stock_entree' && emplacement.scierie === rang;
@@ -328,7 +339,22 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     if (manutention.length > 0) payer(contexte, { de: joueur, vers: EXTERIEUR, montant: manutention.reduce((s, m) => s + m, 0), motif: { poste: 'depot' } });
     payerLesCourses(flotteDuJoueur.courses, contexte);
     if (reservations.length > 0) contexte.ordonner(MODULE_DES_VOYAGES, { type: 'solder', vides: Object.fromEntries(reservations.map((r) => [r.id, r.vides])) });
-    return { ...etat, recuParLeJoueur, lots: [...parId.values()] };
+    const attendent = (scierie: Scierie) => etat.lots.filter((l) => quiLAttend(l) === scierie && !estAuParc(l, scierie)).reduce((v, l) => v + l.volume, 0);
+    const livraisons = Object.fromEntries(siennes.map((s) => [s.rang, noterLesLivraisons(etat, s, attendent(s), recuParLeJoueur[s.rang] ?? 0, contexte)]));
+    return { ...etat, recuParLeJoueur, lots: [...parId.values()], livraisons };
+  }
+
+  // Le plan de la semaine se fige à son premier jour ; il compte le bois présent ce matin-là.
+  function noterLesLivraisons(matin: EtatDesStocks, scierie: Scierie, attendent: Volume, recu: Volume, { jourDeJeu, lire }: ContexteDePas): SemaineDeLivraisons[] {
+    const rangDuJour = jourDeLaSemaine(jourDeJeu, p);
+    const lundi = jourDeJeu - rangDuJour;
+    const connues = matin.livraisons?.[scierie.rang] ?? [];
+    const enCours = connues.at(-1);
+    if (enCours?.lundi === lundi) return [...connues.slice(0, -1), { ...enCours, recu: enCours.recu + recu }];
+    const plan = lire<EtatDesPlans>('plans').plans.find((pl) => pl.scierie === scierie.id && pl.premierJour <= jourDeJeu && jourDeJeu <= pl.dernierJour);
+    const aScier = (plan?.volumeParJour ?? 0) * Math.max(0, JOURS_OUVRES - rangDuJour);
+    const place = scierie.capaciteParc - lotsDuParc(matin, scierie).reduce((v, l) => v + l.volume, 0);
+    return [...connues, { lundi, prevu: Math.min(attendent, Math.max(0, place + aScier)), recu }].slice(-SEMAINES_GARDEES);
   }
 
   // D-0326 P6 : le bois des parcelles réservées passe avant tous les autres.

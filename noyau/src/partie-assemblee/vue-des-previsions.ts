@@ -10,7 +10,7 @@ import { moisPlusTard, premierJourDuMois } from '../temps/calendrier';
 import { creerBoisFaconne } from './bois-faconne';
 import { creerReglesDeChantier, type EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
-import { contratsDuJoueur, finDeLAnnee, finDuContrat, type Contrat } from './contrats-d-appro';
+import { contratsDuJoueur, livraisonsPrevues } from './contrats-d-appro';
 import { disponiblePourUneCoupe } from './coupes-achetees-par-le-joueur';
 import { estPourLaScierie, scieCetteEssence, scieriesDuJoueur } from './exploitants';
 import type { Monde, Scierie } from './monde';
@@ -54,20 +54,6 @@ export interface VueDesPrevisions<Date = number> {
 }
 
 const MOIS_PAR_AN = 12; // constante : calendrier
-const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
-
-// Ce qui reste de l'année du contrat se répartit jusqu'à son terme, puis chaque année à parts égales.
-function livraisonsDuContrat(contrat: Contrat, mois: number[], jour: number): number[] {
-  const { volumeAnnuelM3, livreM3 } = contrat;
-  const finDeCetteAnnee = finDeLAnnee(contrat);
-  const resteParJour = Math.max(0, volumeAnnuelM3 - livreM3) / Math.max(1, finDeCetteAnnee - jour);
-  const joursEntre = (debut: number, fin: number) => Math.max(0, fin - debut);
-  return mois.map((debut) => {
-    const [de, a] = [Math.max(debut, jour), Math.min(moisPlusTard(debut, 1), finDuContrat(contrat))];
-    return joursEntre(de, Math.min(a, finDeCetteAnnee)) * resteParJour + (joursEntre(Math.max(de, finDeCetteAnnee), a) * volumeAnnuelM3) / JOURS_PAR_AN;
-  });
-}
-
 export function creerVueDesPrevisions(monde: () => Monde, p: Parametres) {
   const ventes = creerPrevisionsDeVentes(monde, p);
   const transports = creerPrevisionsDeTransport(monde, p);
@@ -108,7 +94,7 @@ export function creerVueDesPrevisions(monde: () => Monde, p: Parametres) {
     const estPourElle = estPourLaScierie(lire, monde(), scierie);
     const auBord = stocks.lots.filter((l) => l.emplacement.type === 'bord_de_route' && estPourElle(l.proprietaire, l));
     const total = (lots: LotDeBois[]) => versM3(lots.reduce((s, l) => s + l.volume, 0));
-    const livraisons = contratsDuJoueur(lire, monde()).filter((c) => c.scierie === scierie.rang && c.vendeur !== monde().joueur).map((c) => livraisonsDuContrat(c, mois, jour));
+    const livraisons = contratsDuJoueur(lire, monde()).filter((c) => c.scierie === scierie.rang && c.vendeur !== monde().joueur).map((c) => livraisonsPrevues(c, [...mois, moisPlusTard(mois[0], mois.length)], jour));
     const essences = Object.keys(monde().essences).filter((e) => scieCetteEssence(scierie, e, monde()));
     return {
       rang: scierie.rang,

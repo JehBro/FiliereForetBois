@@ -25,6 +25,20 @@ f. Scierie : le plan de production est lu comme le besoin à pleine cadence, et 
 Pas construit : la vue plus fine qui s'achète (étude, observatoire), sans prix ni précision au registre, et celle de la plateforme de données (U-0132, prévue après janvier).
 Ce qui est bloqué : la vue plus fine seulement.
 
+### Remontée R-106 : chaîne d'approvisionnement d'une scierie, lectures à confirmer
+Où : U-0142, D-0160 S3, D-0159, D-0013, D-0243 P3, U-0141, U-0028
+Constat : la vue est construite, dans l'écran Scieries, onglet « Chaîne ». Le registre laisse plusieurs points ouverts. Voici comment ils sont lus :
+a. Entrée du parc et boxes : le jeu n'a qu'un parc par scierie, avec une seule limite de place. La vue montre donc un étage « parc », détaillé par diamètre. Un camion n'est pas encore refusé parce qu'un box est plein (U-0028, pas construite).
+b. Jours de sciage couverts : comptés à la cadence normale de la ligne. Le plan de la semaine baisse quand le bois manque : compter avec lui ferait paraître le stock plus long au moment où il s'épuise.
+c. Plan de transport : le registre ne le chiffre pas. « Prévu » est le bois qui attendait un camion en début de semaine, dans la limite de la place au parc et de ce que la ligne doit scier dans la semaine. « Livré » est ce qui est entré au parc. Le jeu garde huit semaines.
+d. Rupture prévue : calculée sur treize semaines, sans nouvel achat. Compte le bois du parc, celui des routes et des dépôts, celui des chantiers à sa date de sortie, et les contrats. Les camions sont supposés livrer la même part du prévu que les dernières semaines. Le bois que le joueur n'a pas encore acheté n'y est pas, même si ses règles d'achat l'achèteront sans doute.
+e. Parc saturé : du bois attend dehors, et aucun lot n'a la place d'entrer.
+f. Commande menacée : même règle que dans le carnet de commandes.
+g. Plan de production : celui que le jeu calcule chaque semaine. Le plan réglé à la main (U-0141) n'est pas construit.
+Ce qui est bloqué : rien.
+Options vues : A. garder ces lectures ; B. pour la rupture (d), ajouter les achats que les règles du joueur feraient d'ordinaire : l'alerte sonnerait moins souvent, mais elle se tromperait quand le marché se tend.
+Recommandation du développeur : A, non décidée.
+
 ## Closes
 
 ### Remontée R-104 : plan simple de gestion du joueur, lectures à confirmer, et coupe des arbres tombés

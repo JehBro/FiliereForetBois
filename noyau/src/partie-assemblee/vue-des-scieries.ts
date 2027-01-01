@@ -11,6 +11,7 @@ import { lireNombre, lireValeur, type Parametres } from '../parametres';
 import { cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
 import { carnetDe, cleDuProduit, enStockM3, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
+import { creerChaineDeLaScierie, type ChaineDeLaScierie } from './chaine-de-la-scierie';
 import type { EtatDeLExploitation } from './chantiers';
 import { chantierDeLigne, creerChangementDeLigne } from './changement-de-ligne';
 import type { LireModule } from './commandes-de-foret';
@@ -119,6 +120,8 @@ export interface MaScierie<Date = number> {
     tris: { essence: string; classe: string | null; volumeM3: number; partVers: number | null }[];
   };
   mois: BilanDuMois<Date>[];
+  // U-0142.
+  chaine: ChaineDeLaScierie<Date>;
   // `horsDuBassin` : depuis le 1er janvier (D-0321 P2). Le bois à payer est celui de toutes ses
   // scieries, qui ont la même caisse.
   carnet: {
@@ -168,6 +171,7 @@ const CENTIMES_PAR_EURO = 100; // constante : unité de monnaie
 
 export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
+  const chaineDeLaScierie = creerChaineDeLaScierie(monde, p);
   const changement = creerChangementDeLigne(p);
   const exterieur = creerExterieurDuBassin(monde, p);
   const patrimoine = creerPatrimoineDuJoueur(monde, p);
@@ -292,6 +296,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       return { rang: s.rang, ligne: s.ligne, seuilDiametreCm: seuil(s), distanceKm: enKm(distanceM), voyageCentimes: coutDuTrajet(monde(), distanceM) };
     });
 
+    const carnet = leCarnet(scierie, etat.jourCourant, lire);
     return {
       rang: scierie.rang,
       ligne: scierie.ligne,
@@ -316,7 +321,8 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres) {
       chantier: chantierDeLigne(lire, scierie),
       parc: { capaciteM3: versM3(scierie.capaciteParc), joursDeSciage: Math.floor(auParcM3 / capaciteM3ParJour), bois: parEssence.sort((a, b) => b.volumeM3 - a.volumeM3), tris: [...tris.values()].sort((a, b) => b.volumeM3 - a.volumeM3) },
       mois: mois.map((m) => bilanDuMois(m, scierie, lire)).reverse(),
-      carnet: leCarnet(scierie, etat.jourCourant, lire),
+      chaine: chaineDeLaScierie(scierie, carnet.acceptees.filter((c) => c.retardPossible).length, etat.jourCourant, lire),
+      carnet,
       achats: { lignes: lignes?.map((l) => ({ ...l, resteM3: reste[cleDuBois(l)] ?? 0 })) ?? null, boisAPayerCentimes: patrimoine.boisAPayer(lire), horsDuBassin: achatsHorsDuBassin(scierie, etat.jourCourant, lire) },
     };
   }
