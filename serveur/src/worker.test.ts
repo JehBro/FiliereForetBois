@@ -268,7 +268,7 @@ describe('premier lancement (V16), de bout en bout', () => {
   }, 30_000);
 
   it('les prévisions se lisent, avec les dates du joueur', async () => {
-    const session = await connecter('lou@exemple.fr', 'Lou');
+    const session = await connecter('previsions@exemple.fr', 'Previsionniste');
     expect((await appeler('GET', '/api/previsions', session)).statut).toBe(409);
     await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
     const { corps } = await appeler('GET', '/api/previsions', session);
