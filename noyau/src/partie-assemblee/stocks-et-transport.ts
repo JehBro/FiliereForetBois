@@ -18,8 +18,9 @@ import {
 } from './depot-du-joueur';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { scierieActuelle, estPourLaScierie, exploitantDe, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
+import { scierieActuelle, estPourLaScierie, exploitantDe, scieCetteEssence, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
 import { creerJourneeDeLaFlotte, MODULE_DE_LA_FLOTTE, type Course } from './flotte-du-joueur';
+import { scierieRemiseCeSoir } from './depart-des-scolytes';
 import { coutDuTrajet, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
 import { creerDepose } from './places-de-depot';
@@ -166,10 +167,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     for (const scierie of monde().scieries) {
       const { parcM3 } = creerDepartDuBassin(p).stockDeDepartDeLaScierie(versM3(scierie.consommationJour), versM3(scierie.capaciteParc));
       const proches = scierie.distancesM.map((metres, unite) => ({ metres, unite })).sort((a, b) => a.metres - b.metres || a.unite - b.unite);
-      const essences = Object.keys(monde().essences).filter((e) => {
-        const { scie, groupe } = monde().essences[e];
-        return scie !== undefined && (scierie.ligne !== 'grande_canter' || groupe === 'resineux');
-      });
+      const essences = Object.keys(monde().essences).filter((e) => scieCetteEssence(scierie, e, monde()));
       let auParc = 0;
       for (let jour = 0; jour < joursDeStock; jour++) {
         const essence = essences[jour % essences.length];
@@ -375,19 +373,34 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return { ...etat, lots, sorti: etat.sorti + partent.reduce((s, l) => s + l.volume, 0) };
   }
 
+  // Le camion vient de loin et va droit au parc ; la flotte du bassin n'y est pour rien.
+  function entrerAuParc(etat: EtatDesStocks, scierie: number, arrivages: Omit<Arrivage, 'unite'>[], jour: number): EtatDesStocks {
+    const lots = arrivages.map((arrivage, i): LotDeBois => ({ ...nouveauLot(etat.prochainLot + i, { ...arrivage, unite: HORS_DU_BASSIN }, jour), emplacement: { type: 'stock_entree', scierie }, venuDehors: true }));
+    return { ...etat, prochainLot: etat.prochainLot + lots.length, lots: [...etat.lots, ...lots], entre: etat.entre + lots.reduce((s, l) => s + l.volume, 0) };
+  }
+
+  // D-0216 P2 : le parc plein de la scierie d'un scénario. Son ancien exploitant est parti avec son bois. Un
+  // lot par jour de consommation, dans les qualités de l'essence du scénario.
+  function remettreLeStock(etat: EtatDesStocks, { jourDeJeu }: ContexteDePas): EtatDesStocks {
+    const remise = scierieRemiseCeSoir(monde(), jourDeJeu);
+    if (remise === null) return etat;
+    const { joueur, essences, scenario } = monde();
+    const essence = scenario!.fichier.essenceDeReference;
+    const nombre = Math.round(remise.stockM3 / versM3(monde().scieries[remise.rang].consommationJour));
+    const { Q1, Q2, Q3 } = essences[essence].qualites;
+    const sciable = Q1 + Q2 + Q3;
+    const arrivages = Array.from({ length: nombre }, () => Object.entries({ Q1, Q2, Q3 }).map(([qualite, part]) =>
+      ({ proprietaire: joueur, essence, qualite: qualite as ClasseQualite, volume: depuisM3((remise.stockM3 * part) / sciable / nombre), coutM3: remise.prixGrumesM3 }))).flat();
+    return entrerAuParc(etat, remise.rang, arrivages.filter(({ volume }) => volume > 0), jourDeJeu);
+  }
+
   function executer(etat: EtatDesStocks, ordre: OrdreDesStocks, contexte: ContexteDePas): EtatDesStocks {
     if (ordre.type === 'deposer_au_bord_de_route') {
       const poser = creerDepose(etat.lots, monde(), contexte.lire<EtatDesDepots>(MODULE_DU_DEPOT), contexte.jourDeJeu);
       const nouveaux = ordre.arrivages.map((a, i) => poser(lotArrive(etat.prochainLot + i, a, contexte)));
       return { ...etat, prochainLot: etat.prochainLot + nouveaux.length, lots: [...etat.lots, ...nouveaux] };
     }
-    // Le camion vient de loin et va droit au parc ; la flotte du bassin n'y est pour rien.
-    if (ordre.type === 'livrer_de_l_exterieur') {
-      const lots = ordre.arrivages.map((arrivage, i): LotDeBois => ({
-        ...nouveauLot(etat.prochainLot + i, { ...arrivage, unite: HORS_DU_BASSIN }, contexte.jourDeJeu), emplacement: { type: 'stock_entree', scierie: ordre.scierie }, venuDehors: true,
-      }));
-      return { ...etat, prochainLot: etat.prochainLot + lots.length, lots: [...etat.lots, ...lots], entre: etat.entre + lots.reduce((s, l) => s + l.volume, 0) };
-    }
+    if (ordre.type === 'livrer_de_l_exterieur') return entrerAuParc(etat, ordre.scierie, ordre.arrivages, contexte.jourDeJeu);
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.emplacement.type === 'stock_entree' && l.emplacement.scierie === ordre.scierie ? { ...sansTransfert(l), proprietaire: ordre.vers } : l)) };
     }
@@ -412,7 +425,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     etape: 'transport_et_stocks',
     etatInitial: stocksDeDepart,
-    agir: (etat, contexte) => livrer(degrader(etat as EtatDesStocks, contexte), contexte),
+    agir: (etat, contexte) => remettreLeStock(livrer(degrader(etat as EtatDesStocks, contexte), contexte), contexte),
     // Le contenu a été lu à la réception (lireCommandeDeTransfert).
     appliquerCommande(recu, commandeRecue: CommandeDatee, contexte) {
       const etat = recu as EtatDesStocks;

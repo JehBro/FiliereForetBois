@@ -1,16 +1,16 @@
-// « Après Klaus » dans la partie complète (U-0088, U-0161, D-0174, D-0214). Tests du développeur : le
-// territoire réel des Landes n'existe pas encore, on joue sur un bassin d'essai de la région.
+// « Après Klaus » dans la partie complète (U-0088, U-0161, D-0174, D-0214). Tests du développeur, sur
+// un bassin d'essai de la région ; le vrai territoire a les siens (territoire-reel.test.ts).
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
-import type { EtatDuSuivi } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
+import type { SuiviApresKlaus, VueApresKlaus } from '../../../noyau/src/partie-assemblee/suivi-apres-klaus';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import { MODULE_DU_PARC, type EtatDuParc } from '../../../noyau/src/partie-assemblee/exploitants';
-import { fichierDuScenario } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
+import { fichierDuScenario, type DepartApresKlaus } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
-import { sc1 } from '../../../noyau/src/scenarios/scenarios';
+import { sc1, type FichierDeScenario } from '../../../noyau/src/scenarios/scenarios';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
@@ -26,7 +26,8 @@ const commencer = (graine: number) => partie.nouvellePartie(graine, PREMIER_OCTO
 // Le jour demandé n'est pas encore joué : l'état est celui de son matin.
 const jusquA = (etat: EtatPartie, jour: number, commandes: object[] = []) =>
   avancer(partie.modules(), etat, commandes.map((c, i) => ({ ...c, id: i + 1, acteur: 'joueur', jourDeJeu: etat.jourCourant }) as unknown as CommandeDatee), jour, p).etat;
-const suivi = (etat: EtatPartie) => etat.modules.scenario as EtatDuSuivi;
+const suivi = (etat: EtatPartie) => etat.modules.scenario as SuiviApresKlaus;
+const vue = (etat: EtatPartie) => partie.vueDuScenario(etat) as VueApresKlaus | null;
 const abattu = (etat: EtatPartie, rang: number) => ((etat.modules.croissance as EtatDeLaForet).unites[rang].chablis ?? []).some((c) => c.cause === 'tempete');
 
 function rienNeSePerd(etat: EtatPartie) {
@@ -38,13 +39,13 @@ function rienNeSePerd(etat: EtatPartie) {
 }
 
 it('se propose dès que le fichier donne la surface du joueur (D-0370 P3)', () => {
-  expect(fichierDuScenario('klaus', COMPLETS)?.joueur.surfaceHa).toBe(150);
+  expect((fichierDuScenario('klaus', COMPLETS) as FichierDeScenario).joueur.surfaceHa).toBe(150);
   const { surface_joueur_sc1: _, ...sansSurface } = COMPLETS.valeurs as Record<string, unknown>;
   expect(fichierDuScenario('klaus', { ...COMPLETS, valeurs: sansSurface })).toBeNull();
 });
 
 describe('« Après Klaus »', () => {
-  const { ouvertureLe, tempete, finLe, foretsDuJoueur } = partie.monde().scenario!;
+  const { ouvertureLe, tempete, finLe, foretsDuJoueur } = partie.monde().scenario as DepartApresKlaus;
   const siennes = foretsDuJoueur.map(({ unite }) => unite);
   let ouverture: EtatPartie;
   let veille: EtatPartie;
@@ -62,7 +63,7 @@ describe('« Après Klaus »', () => {
     expect(p.valeurs.annee_affichee_depart).toBe(2008);
     expect((p.valeurs.prix_reference_sur_pied as Record<string, number>).pin_maritime).toBeCloseTo(25, 6);
     // La fiche montre le prix du jour, pas celui d'où les bots sont partis (D-0369 P1).
-    expect(partie.vueDuScenario(ouverture)!.ouverture.prixDuPinM3).toBe((ouverture.modules.marche as EtatDuMarche).indices.pin_maritime);
+    expect(vue(ouverture)!.ouverture.prixDuPinM3).toBe((ouverture.modules.marche as EtatDuMarche).indices.pin_maritime);
   });
 
   it('garde ses scieries jusqu\'à la tempête : leurs coûts ont baissé avec leurs prix (D-0369 P1)', () => {
@@ -107,16 +108,16 @@ describe('« Après Klaus »', () => {
   });
 
   it('ne dit rien de la tempête avant qu\'elle passe', () => {
-    expect(partie.vueDuScenario(ouverture)).not.toBeNull();
-    expect(partie.vueDuScenario(veille)).toMatchObject({ id: 'klaus', tempete: null, bilan: null });
+    expect(vue(ouverture)).not.toBeNull();
+    expect(vue(veille)).toMatchObject({ id: 'klaus', tempete: null, bilan: null });
     expect(siennes.some((rang) => abattu(veille, rang))).toBe(false);
   });
 
   it('touche toutes les forêts du joueur, une partie lourdement', () => {
     expect(siennes.every((rang) => abattu(lendemain, rang))).toBe(true);
-    const vue = partie.vueDuScenario(lendemain)!;
-    expect(vue.tempete!.abattusDuJoueurM3).toBeGreaterThan(0);
-    expect(vue.tempete!.abattusDuBassinM3).toBeGreaterThan(vue.tempete!.abattusDuJoueurM3);
+    const { tempete: passee } = vue(lendemain)!;
+    expect(passee!.abattusDuJoueurM3).toBeGreaterThan(0);
+    expect(passee!.abattusDuBassinM3).toBeGreaterThan(passee!.abattusDuJoueurM3);
   });
 
   it('frappe le même jour, aux mêmes endroits, quelle que soit la graine', () => {
@@ -132,9 +133,9 @@ describe('« Après Klaus »', () => {
     expect(vendus.length).toBeGreaterThan(0);
     expect(suivi(etat).valorisesM3).toBeGreaterThan(0);
     etat = jusquA(etat, finLe);
-    expect(partie.vueDuScenario(etat)!.bilan).toBeNull();
+    expect(vue(etat)!.bilan).toBeNull();
     etat = jusquA(etat, finLe + 1);
-    const { bilan } = partie.vueDuScenario(etat)!;
+    const { bilan } = vue(etat)!;
     expect(bilan!.partValorisee).toBeGreaterThanOrEqual(0);
     expect(bilan!.partValorisee).toBeLessThanOrEqual(1);
     expect(bilan!.baisseDuPrixDuPin).toBeGreaterThanOrEqual(0);

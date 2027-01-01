@@ -217,7 +217,20 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
     return accepterCeQueLaScieriePeutTenir(totalM3(memes), { volumeM3: commande.volumeM3, sorte: 'sec', sechagePossibleAvantLaLivraison }, deLaLigneM3, { vertM3: 0, secM3: enStock + secsATempsM3 });
   }
 
+  const commande = (id: number, { prixM3, ...produit }: Produit & { prixM3: number }, jour: number): CommandeDeSciages =>
+    ({ id, ...produit, volumeM3: taille, prixM3: prixDUneCommande(Math.round(prixM3), prime), proposeeLe: jour, echeance: echeanceDUneCommande(jour, delai), pretM3: 0 });
+
   return {
+    // D-0216 P2 : des commandes déjà fermes, réparties sur `mois` mois, au délai ordinaire.
+    carnetDejaPlein(production: ProductionDeSciages, mois: number, jour: number): EtatDuCarnet {
+      const acceptees = produits(production).flatMap(({ famille, essence, certifie, prixM3, volumeM3 }) => {
+        const nombre = Math.round(volumeM3 / taille);
+        const pas = (mois * JOURS_PAR_AN) / MOIS_PAR_AN / nombre;
+        return Array.from({ length: nombre }, (_, n) => commande(0, { famille, essence, certifie, prixM3 }, jour + Math.floor(n * pas)));
+      }).sort((a, b) => a.echeance - b.echeance).map((c, rang) => ({ ...c, id: rang + 1 }));
+      return { ...CARNET_VIDE, prochaine: acceptees.length + 1, acceptees };
+    },
+
     // Les commandes acceptées prennent d'abord ce qui attend en stock et ce qui sort ce matin du séchoir.
     // Le reste se range si le joueur le garde et s'il y a de la place, ou part au comptant.
     servirDepuisLeStock(depart: EtatDuCarnet, jour: number, capaciteM3: number): { carnet: EtatDuCarnet; valeur: number; auComptant: TasDeSciages[] } {
@@ -259,7 +272,7 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
         const nombre = Math.floor(proposeM3 / taille);
         reliquatsM3[cle] = proposeM3 - nombre * taille;
         for (let n = 0; n < nombre; n++) {
-          propositions.push({ id: prochaine, famille, essence, certifie, volumeM3: taille, prixM3: prixDUneCommande(Math.round(prixM3), prime), proposeeLe: jour, echeance: echeanceDUneCommande(jour, delai), pretM3: 0 });
+          propositions.push(commande(prochaine, { famille, essence, certifie, prixM3 }, jour));
           prochaine += 1;
         }
       }

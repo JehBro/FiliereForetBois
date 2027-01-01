@@ -1,122 +1,78 @@
-// D'où part un scénario daté dans la partie complète (U-0088, U-0161, D-0174, D-0214) : ses dates, ses
-// prix, les forêts du joueur et le passage de la tempête. Tout découle du fichier du scénario et du
-// bassin, jamais du hasard de la partie : la même situation pour tous les joueurs.
+// D'où part un scénario daté dans la partie complète (U-0088, D-0174) : ses dates, ce que le joueur
+// possède et l'événement. Tout découle du fichier du scénario et du bassin, jamais du hasard de la
+// partie : la même situation pour tous les joueurs.
 
 import type { Centimes } from '../argent/argent';
-import { foretDeDepart, type UniteForestiere } from '../foret/module-croissance';
-import { lireNombre, type Parametres } from '../parametres';
-import { premiereAnnee, sc1, tresorerieDeDepart, type DateCivile, type FichierDeScenario } from '../scenarios/scenarios';
-import { joursParAnnee, longueurDuMois } from '../temps/calendrier';
-import { chargesDUneForet, creerMonde, sePeutCouper, type BassinDeLaPartie, type Monde } from './monde';
-import { creerCouloir, type AxeDeTempete } from './couloir-de-tempete';
-import { indicesDeDepart } from './marche-du-bois';
-import { creerValeurDesForets } from './valeur-des-forets';
-import { proprietaireDuJoueur } from './unites-du-monde';
+import { foretDeDepart } from '../foret/module-croissance';
+import { lireNombre, lireValeur, type Parametres } from '../parametres';
+import { sc1, sc2, type FichierDePartie, type FichierDeScenario, type FichierScolytes } from '../scenarios/scenarios';
+import type { AxeDeTempete } from './couloir-de-tempete';
+import { creerDepartApresKlaus, tresorerieApresKlaus } from './depart-apres-klaus';
+import { creerDepartDesScolytes, type ScierieDuScenario } from './depart-des-scolytes';
+import { creerMonde, type BassinDeLaPartie, type Monde } from './monde';
 
-export interface DepartDuScenario {
-  nom: NomDeScenario;
-  fichier: FichierDeScenario;
+interface DepartCommun {
   // `valeur` : au premier jour, elle tient lieu de prix d'achat.
   foretsDuJoueur: { unite: number; valeur: Centimes }[];
-  tempete: AxeDeTempete & { le: number };
   // Le joueur arrive ce jour-là, après l'année des bots seuls (D-0290 P4).
   ouvertureLe: number;
   finLe: number;
-  // Les aides au transport et au stockage du bois couché.
+  // Les aides de l'État au bois de la crise.
   aidesLe: number;
 }
 
-const NOMBRE_DE_PARCELLES = 10; // constante : D-0214 K2, « une dizaine de parcelles »
-const MOITIE = 0.5; // constante : D-0214 K4, « environ la moitié lourdement » ; et essence principale d'une forêt
-const DIRECTION_MEDIANE = 0.5; // constante : milieu des directions de D-0230 T2, faute de précision dans D-0214
-const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
-const MOIS_PAR_AN = 12; // constante : calendrier
-const M2_PAR_HA = 10_000; // constante : unité de surface
-
-export function jourDeJeuDe({ annee, mois, jour }: DateCivile, fichier: FichierDeScenario): number {
-  let rang = (annee - premiereAnnee(fichier)) * joursParAnnee() + jour - 1;
-  for (let m = 1; m < mois; m++) rang += longueurDuMois(m);
-  return rang;
+export interface DepartApresKlaus extends DepartCommun {
+  nom: 'klaus';
+  fichier: FichierDeScenario;
+  tempete: AxeDeTempete & { le: number };
 }
 
-// D-0214 K5, D-0370 P5 : au début du 2e mois après la tempête. En 2009, les circulaires sont du 5 mars.
-export function ouvertureDesAides({ evenement: { date }, aides }: FichierDeScenario): DateCivile {
-  const { ouvertureMoisApres } = aides.find(({ sorte }) => sorte === 'transport_chablis')!;
-  const mois = date.mois - 1 + ouvertureMoisApres;
-  return { annee: date.annee + Math.floor(mois / MOIS_PAR_AN), mois: (mois % MOIS_PAR_AN) + 1, jour: 1 };
+export interface DepartDesScolytes extends DepartCommun {
+  nom: 'scolytes';
+  fichier: FichierScolytes;
+  // Une par an : la part de l'épicéa du bassin que les scolytes tuent ce jour-là.
+  vagues: { le: number; part: number }[];
+  scierie: ScierieDuScenario;
 }
 
-export function mondeDuScenario(fichier: FichierDeScenario, bassin: BassinDeLaPartie, p: Parametres): Monde {
-  const monde = creerMonde(bassin, p);
-  monde.scenario = creerDepartDuScenario(fichier, monde, foretDeDepart(bassin.paquet, bassin.region, p).unites, p);
-  monde.tresoreriesDeDepart[monde.joueur] = tresorerieDuJoueur(monde.scenario, monde, p);
-  return monde;
-}
-
-function creerDepartDuScenario(fichier: FichierDeScenario, monde: Monde, unites: UniteForestiere[], p: Parametres): DepartDuScenario {
-  const couloir = creerCouloir(monde, p);
-  const axe = couloir.axeAuMilieuDuBassin(DIRECTION_MEDIANE);
-  const { valeurDeLaForet } = creerValeurDesForets(() => monde, p);
-  const indices = indicesDeDepart(p);
-  return {
-    nom: 'klaus',
-    fichier,
-    foretsDuJoueur: choisirLesForets(fichier, monde, unites, couloir, axe).map((unite) => ({ unite, valeur: valeurDeLaForet(unites[unite], unite, indices, 'joueur') })),
-    tempete: { ...axe, le: jourDeJeuDe(fichier.evenement.date, fichier) },
-    ouvertureLe: jourDeJeuDe(fichier.ouverture, fichier),
-    finLe: jourDeJeuDe(fichier.fin, fichier),
-    aidesLe: jourDeJeuDe(ouvertureDesAides(fichier), fichier),
-  };
-}
-
-// D-0214 K2 et K4 : une dizaine de forêts privées de l'essence du scénario, d'âges étagés, toutes dans
-// le couloir, la moitié en dégâts lourds. Les plus vieilles, plus hautes, sont les plus touchées.
-function choisirLesForets({ joueur, evenement }: FichierDeScenario, monde: Monde, unites: UniteForestiere[], couloir: ReturnType<typeof creerCouloir>, axe: AxeDeTempete): number[] {
-  const [ageMin, ageMax] = joueur.agesMinMax;
-  const pasDAge = (ageMax - ageMin) / NOMBRE_DE_PARCELLES;
-  const surfaceViseeM2 = (joueur.surfaceHa * M2_PAR_HA) / NOMBRE_DE_PARCELLES;
-  const candidates = couloir.unitesTouchees(axe).flatMap(({ unite: rang, auCoeur }) => {
-    const { peuplement, essences } = unites[rang];
-    if (peuplement.traitement === 'irregulier' || monde.unites[rang].proprietaire.archetype === 'publique' || !sePeutCouper(monde, rang)) return [];
-    if ((essences.find(({ essence }) => essence === joueur.essence)?.dixMilliemes ?? 0) < MOITIE * TOUT_LE_VOLUME) return [];
-    const lourd = couloir.partsAbattues(unites[rang], rang, auCoeur)[joueur.essence] > evenement.seuilDegatLourd;
-    // L'âge à l'ouverture.
-    return [{ rang, lourd, age: peuplement.ageJours / JOURS_PAR_AN + 1, ecart: Math.abs(unites[rang].surfaceM2 - surfaceViseeM2) }];
-  }).sort((a, b) => a.ecart - b.ecart || a.rang - b.rang);
-
-  const choisies: number[] = [];
-  let lourdes = 0;
-  for (let k = NOMBRE_DE_PARCELLES - 1; k >= 0; k--) {
-    const debut = ageMin + k * pasDAge;
-    const duMemeAge = candidates.filter(({ age }) => age >= debut && age < debut + pasDAge);
-    const veutLourde = lourdes < NOMBRE_DE_PARCELLES * MOITIE;
-    const choisie = duMemeAge.find(({ lourd }) => lourd === veutLourde) ?? duMemeAge[0];
-    if (choisie === undefined) throw new Error(`scénario : aucune forêt de « ${joueur.essence} » de ${debut} ans dans ce bassin`);
-    if (choisie.lourd) lourdes += 1;
-    choisies.push(choisie.rang);
-  }
-  return choisies;
-}
-
-const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
-
-// D-0214 K2 : un an de frais à l'ouverture. L'année des bots seuls coûte la même somme avant.
-function tresorerieDuJoueur({ foretsDuJoueur }: DepartDuScenario, { unites, joueur }: Monde, p: Parametres): Centimes {
-  const surfaceHa = foretsDuJoueur.reduce((s, { unite }) => s + unites[unite].surfaceM2, 0) / M2_PAR_HA;
-  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(joueur), surfaceHa }, p) * MOIS_PAR_AN;
-  return fraisDUnAn + tresorerieDeDepart(fraisDUnAn);
-}
+export type DepartDuScenario = DepartApresKlaus | DepartDesScolytes;
 
 // Les scénarios jouables, la région dont ils suivent les paramètres et le vrai territoire où ils
 // se jouent (D-0173, D-0196).
-export type NomDeScenario = 'klaus';
-export const REGION_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'nouvelle_aquitaine' };
-export const TERRITOIRE_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'landes' };
-const SURFACES: Record<NomDeScenario, string> = { klaus: 'surface_joueur_sc1' };
+export type NomDeScenario = DepartDuScenario['nom'];
+export const REGION_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'nouvelle_aquitaine', scolytes: 'grand_est' };
+export const TERRITOIRE_DU_SCENARIO: Record<NomDeScenario, string> = { klaus: 'landes', scolytes: 'vosges' };
+// Tant que le fichier de paramètres n'a pas tout cela, le scénario ne se joue pas.
+const PARAMETRES_ATTENDUS: Record<NomDeScenario, string[]> = { klaus: ['surface_joueur_sc1'], scolytes: ['serie_prix_epicea_sc2', 'catalogue_lignes'] };
+const FICHIERS: Record<NomDeScenario, (p: Parametres) => FichierDePartie> = {
+  klaus: (p) => sc1(lireNombre(p, 'surface_joueur_sc1')),
+  scolytes: (p) => sc2(consommationDeLaLigneMoyenneM3(p)),
+};
 
-// La surface du joueur est un paramètre du fichier : tant qu'il ne la donne pas, le scénario ne se joue pas.
-export const fichierDuScenario = (nom: NomDeScenario, p: Parametres): FichierDeScenario | null =>
-  SURFACES[nom] in p.valeurs ? sc1(lireNombre(p, SURFACES[nom])) : null;
+// D-0375 P3 : ce que la ligne moyenne du jeu scie dans l'année.
+function consommationDeLaLigneMoyenneM3(p: Parametres): number {
+  const { moyenne } = lireValeur(p, 'catalogue_lignes') as { moyenne: { debit_ligne_m3_jour: number } };
+  return moyenne.debit_ligne_m3_jour * lireNombre(p, 'jours_travailles_an');
+}
+
+export const fichierDuScenario = (nom: NomDeScenario, p: Parametres): FichierDePartie | null =>
+  (PARAMETRES_ATTENDUS[nom].every((attendu) => attendu in p.valeurs) ? FICHIERS[nom](p) : null);
 
 export const scenariosJouables = (p: Parametres): NomDeScenario[] =>
-  (Object.keys(SURFACES) as NomDeScenario[]).filter((nom) => fichierDuScenario(nom, p) !== null);
+  (Object.keys(FICHIERS) as NomDeScenario[]).filter((nom) => fichierDuScenario(nom, p) !== null);
+
+export function mondeDuScenario(fichier: FichierDePartie, bassin: BassinDeLaPartie, p: Parametres): Monde {
+  const monde = creerMonde(bassin, p);
+  const { unites } = foretDeDepart(bassin.paquet, bassin.region, p);
+  if (fichier.id === 'klaus') {
+    const depart = creerDepartApresKlaus(fichier, monde, unites, p);
+    monde.scenario = depart;
+    monde.tresoreriesDeDepart[monde.joueur] = tresorerieApresKlaus(depart, monde, p);
+    return monde;
+  }
+  const { depart, scierie } = creerDepartDesScolytes(fichier, monde, unites, p);
+  monde.scenario = depart;
+  monde.scieries[scierie.rang] = scierie;
+  monde.tresoreriesDeDepart[monde.joueur] = depart.scierie.tresorerie;
+  return monde;
+}

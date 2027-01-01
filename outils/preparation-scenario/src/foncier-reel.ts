@@ -67,6 +67,13 @@ export function foncierDuCadastre(g: Grille, numeros: Int32Array, p: ParametresD
     const voulue = morceaux.reduce((s, taille) => s + taille, 0);
     let pose = 0;
     for (const taille of morceaux) if (pose < voulue) pose += poserUnMorceau(pr, Math.min(taille, voulue - pose));
+    // D-0371 P5 : une forêt publique arrêtée au bord de son massif se complète dans un autre, tant
+    // qu'il y manque de quoi faire une unité.
+    while (archetype === null && voulue - pose > cellulesPourHa(gc, p.surfaceUniteHa.min)) {
+      const dePlus = poserUnMorceau(pr, voulue - pose);
+      if (dePlus === 0) break;
+      pose += dePlus;
+    }
     if (pose > 0) proprietes.push(pr);
     return pose;
   }

@@ -18,3 +18,16 @@ describe('Classes QUALITE de l’IGN [D-0373 P1, P3]', () => {
     expect(QualiteIGN.qualiteJugee(0.7)).toBe(false);
   });
 });
+
+describe('Répartition des qualités par région [D-0377]', () => {
+  const region = { Q1: 0.1, Q2: 0.5, Q3: 0.2, bois_industrie: 0.2 };
+  const france = { Q1: 0.05, Q2: 0.45, Q3: 0.3, bois_industrie: 0.2 };
+
+  it('40 placettes et plus : la répartition de la région', () => {
+    expect(QualiteIGN.repartitionRetenue(40, region, france, 40)).toEqual(region);
+  });
+
+  it('moins de 40 placettes : la répartition de la France', () => {
+    expect(QualiteIGN.repartitionRetenue(39, region, france, 40)).toEqual(france);
+  });
+});

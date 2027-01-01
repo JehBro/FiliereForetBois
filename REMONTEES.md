@@ -6,94 +6,55 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-94 : « Scolytes dans l'Est », la commune proposée
-Où : U-0162, U-0165, D-0375 P2
-Constat : j'ai compté, autour de chacune des 2 702 communes des cinq départements, la surface de sapin et d'épicéa purs de la carte forestière de l'IGN dans un rayon de 24 km, taille voisine de celle du territoire à bâtir. L'épicéa est vérifié sur les placettes relevées de 2005 à 2017, avant la crise :
+### Remontée R-96 : « Scolytes dans l'Est » se joue, mais ses forêts ont trop peu d'épicéa ; lectures à confirmer
+Où : U-0162, D-0379 (sa condition de réouverture), D-0175, D-0216, D-0375
+Constat : le scénario est construit sur le vrai territoire autour de Saulcy-sur-Meurthe (99 387 ha de forêt, dont 59 % publique). Deux décisions se contredisent sur ses forêts. D-0379 a choisi ce lieu parce que l'épicéa y fait 34 % du volume. D-0175 tire les peuplements des placettes de **cinq départements entiers** : l'épicéa n'y fait que 13 % du volume, et le sapin 21 %.
+J'ai joué les trois ans en pilotage automatique, une partie par cas, avec et sans épidémie. L'essai « locale » ne prend que les placettes à moins de 24 km du centre du territoire ; il n'est pas dans le jeu.
 
-| Commune (Vosges) | Sapin et épicéa purs | Part de l'épicéa dans le volume | Part du sapin | Placettes boisées |
+| | Cinq départements, sans | Cinq départements, avec | Locale, sans | Locale, avec |
 | --- | --- | --- | --- | --- |
-| Le Vermont | 65 200 ha | 26 % | 40 % | 755 |
-| Belval | 64 300 ha | 24 % | 41 % | 755 |
-| **Saulcy-sur-Meurthe** | 62 800 ha | **34 %** | 37 % | 694 |
-| Sainte-Marguerite | 61 400 ha | 30 % | 39 % | 708 |
+| Épicéa dans le volume | 13 % | 13 % | 25 % | 25 % |
+| Marche de la scierie du joueur | 84 % | 78 % | 93 % | 78 % |
+| Jours sans bois en trois ans | 94 | 119 | 14 | 140 |
+| Marge sur trois ans | perte | perte | bénéfice | perte |
 
-Le Vermont est la plus entourée, au sens strict de D-0375. Saulcy-sur-Meurthe, près de Saint-Dié, a 4 % de résineux purs en moins et nettement plus d'épicéa. Partout, le sapin domine : les scolytes de l'épicéa y toucheront un tiers du bois au plus.
-Ce qui est bloqué : l'extraction du territoire, puis U-0162.
-Options vues :
-A. Saulcy-sur-Meurthe : le plus d'épicéa parmi les communes les mieux placées.
-B. Le Vermont : la règle à la lettre, avec moins d'épicéa.
-Recommandation du développeur : A, non décidée.
-
-### Remontée R-93 : la qualité des bois suit les classes de l'IGN ; le chêne, le frêne et les pins restent trop chers
-Où : D-0373 (et sa condition de réouverture), R-70, `correspondance_essences`
-Constat : les classes de l'IGN sont construites, région par région. Le bois classé « industrie » ne se vend plus en bois d'œuvre.
-
-| Part de chaque classe, France | Q1 | Q2 | Q3 | Bois d'industrie |
-| --- | --- | --- | --- | --- |
-| Chêne pédonculé | 5,9 % | 17,9 % | 50,3 % | 26,0 % |
-| Chêne rouvre | 6,3 % | 22,7 % | 51,3 % | 19,8 % |
-| Frêne | 6,5 % | 22,4 % | 44,3 % | 26,9 % |
-| Pin sylvestre | 7,0 % | 22,8 % | 53,8 % | 16,3 % |
-| Pin maritime | 16,4 % | 24,7 % | 49,9 % | 9,0 % |
-| Sapin | 6,8 % | 40,8 % | 45,4 % | 7,0 % |
-| Épicéa | 7,8 % | 33,5 % | 51,5 % | 7,3 % |
-| Douglas | 18,5 % | 40,8 % | 37,6 % | 3,1 % |
-
-Les régions diffèrent beaucoup : le bois d'industrie fait 40 % du frêne en Nouvelle-Aquitaine et 18 % dans le Grand Est. Les effectifs de chaque région et de chaque essence sont dans `outils/preparation-scenario/donnees/qualite-ign.json`.
-
-**Prix sur pied, deuxième année sans tempête**, écart au prix de référence, quatre parties par région (moyennes de R-89 entre parenthèses) :
-
-| Essence | Nouvelle-Aquitaine | Auvergne-Rhône-Alpes |
-| --- | --- | --- |
-| Chêne | +44, +26, +50, +48 % (+25) | +54, +51, +40, +49 % (+34) |
-| Frêne | +6, -14, +23, +27 % (+15) | +32, +29, +48, +31 % (+23) |
-| Pin sylvestre | +84, +71, +29, +82 % (+54) | +64, +62, +51, +56 % (+46) |
-| Pin laricio | +55, +42, +36, +42 % (+43) | +44, +76, +71, +70 % (+56) |
-| Pin maritime | +32, +30, +35, +48 % (+38) | +6, +15, +1, -7 % (+20) |
-| Douglas | +23, +39, +40, +23 % (+18) | +30, +43, +40, +38 % (+28) |
-| Sapin | -7, +45, +23, -13 % (+5) | +11, +40, +8, +23 % (+37) |
-| Épicéa | -33, -27, +48, +64 % (-16) | -9, -23, -24, -26 % (-7) |
-| Hêtre | -3, -2, +22, +35 % (+3) | -2, +23, +8, +16 % (+4) |
-| Peuplier | +34, -16, -29, -12 % (+4) | +10, -2, -1, +1 % (-6) |
-
-- **Le chêne s'éloigne au lieu de se rapprocher.** Sa qualité baisse, mais son prix de référence sur pied baisse avec elle, et plus vite que la valeur de ses sciages. Il est hors tolérance dans les huit parties. Le frêne l'est aussi en Auvergne-Rhône-Alpes : la condition de réouverture de D-0373 est remplie. Le remède n'est donc pas dans la qualité.
-- Le sapin d'Auvergne-Rhône-Alpes rentre dans la tolérance, sauf une partie. Le douglas en sort un peu plus.
-- **Le peuplier : trop peu de ventes.** Il s'en conclut deux à sept en deux ans, de 38 % sous le prix de référence à 79 % au-dessus, et le prix affiché suit chacune d'elles. Je n'ai rien réglé.
-- L'essai avec le coût de sciage plus haut, et les prix payables, sont remis au fondateur hors du dépôt public.
+Avec les cinq départements, la scierie manque de résineux même sans épidémie, et la crise y change peu. Avec la forêt locale, c'est la crise qui fait basculer la scierie.
+Le reste suit le réel dans les deux cas : le prix de l'épicéa sain baisse d'environ 20 à 23 % (réel : 22 %), l'épicéa mort se vend 17 à 18 % moins cher, et il part presque en entier hors du bassin.
 **Lectures à confirmer** :
-   a. une essence présente sur moins de 40 placettes d'une région prend la répartition de la France. C'est le seuil déjà utilisé pour l'état des forêts ;
-   b. « Après Klaus » prend la répartition de la Nouvelle-Aquitaine relevée de 2014 à 2019, parce que cette donnée n'existe pas avant ;
-   c. **les classes changent en cours de relevé** : la meilleure (S+) passe d'environ 13 % des arbres en 2015 et 2016 à 2 à 4 % de 2017 à 2019. C'est sans doute un changement de consigne à l'IGN. J'ai gardé toutes les années.
-Ce qui est bloqué : la correction du chêne, du frêne et des pins (R-70).
+   1. les scolytes tuent l'épicéa en une fois, le 1er juillet de chaque année (2, 7, puis 9 % du bassin). Après le scénario, l'épidémie suit les règles ordinaires ;
+   2. l'aide de 15 €/m³ s'ouvre le 1er avril 2019 et dure jusqu'à la fin. Seuls les négociants la touchent : le prix de la grande scierie du dehors ne retire déjà plus le transport (D-0378) ;
+   3. la ligne moyenne du joueur ne scie que des résineux, comme le demande D-0216 P2, alors que les autres lignes moyennes scient aussi des feuillus. C'est la scierie moyenne la plus proche de l'épicéa ;
+   4. ses contrats sont signés avec les forêts publiques, l'épicéa d'abord, pour un an. Ils ne se renouvellent pas seuls ;
+   5. les trois mois de commandes fermes se livrent sur trois mois, au prix du jour de l'ouverture ;
+   6. les deux mois d'achats en caisse se comptent au prix sur pied plus les travaux ;
+   7. aucune grande tempête ne passe pendant les trois ans ;
+   8. la carte est celle d'aujourd'hui, pas de 2018. La fiche d'ouverture le dit.
+Ce qui est bloqué : rien. Le scénario se joue avec les cinq départements, comme le demande D-0175.
 Options vues :
-A. Suivre l'ordre de D-0373 : passer aux prix des sciages des pins, et chercher pour le chêne et le frêne une source sur le rendement et le coût de sciage des feuillus.
-B. Ne garder que les années 2017 à 2019 : une qualité plus basse, sans effet attendu sur l'écart du chêne, pour la raison ci-dessus.
+A. Prendre les placettes proches du territoire. La crise pèse sur le joueur, et la forêt ressemble à celle du lieu. Il y a moins de placettes, donc une composition moins sûre.
+B. Garder les cinq départements. La scierie souffre surtout d'un bassin pauvre en résineux.
 Recommandation du développeur : A, non décidée.
 
-### Remontée R-92 : le creux du prix vient plus tôt, mais encore en retard, parce que la limite du vendeur oublie le transport
-Où : D-0374 (ses deux conditions de réouverture), D-0337 P2, D-0360 P2
-**Réponse à D-0374 P1.** D-0337 P2 (la limite du bois menacé) et P4 (la part que le vendeur espère, d'après les offres reçues) sont construites et s'appliquent au bois couché. La baisse du prix demandé à chaque séance (D-0307 P2) est construite, mais ne s'applique pas au bois couché : la limite du bois menacé la remplace.
-Constat : le vendeur juge maintenant son bois au prix du dehors, s'il est plus bas que le prix affiché, et les ventes aberrantes se jugent en m³. Le creux vient plus tôt, mais pas en 2009 :
-
-| Pin, prix affiché en €/m³ | Avant la tempête | 1er trimestre | 2e | 4e | 5e | 6e | 8e | 12e |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Landes, partie 1 | 32 | 31 | 31 | 29 | 17 | 15 | 15 | 17 |
-| Landes, partie 2 | 31 | 30 | 29 | 29 | 30 | 31 | 14 | non mesuré |
-| Nouvelle-Aquitaine, partie 1 | 33 | 31 | 31 | 28 | 29 | 18 | 15 | 28 |
-| Nouvelle-Aquitaine, partie 2 | 30 | 29 | 29 | 31 | 31 | 17 | 15 | 24 |
-| **Essai**, Landes, partie 1 : transport déduit de la limite | 32 | **7** | 8 | 6 | 19 | 19 | 23 | 33 |
-| **Essai**, Nouvelle-Aquitaine, partie 1 : idem | 33 | **13** | 12 | 10 | 20 | 21 | 22 | 30 |
-
-Le creux arrive entre le 7e et le 10e trimestre selon la partie, donc à partir de l'automne 2010 : la première condition de réouverture est remplie. La cause est trouvée. La limite du vendeur vaut le prix du dehors sur pied, alors que l'offre du dehors est ce même prix **moins le transport**. L'offre reste donc presque toujours sous la limite tant que le bois n'est pas abîmé. L'essai déduit le même transport de la limite : 95 % du bois vendu part au dehors dès le premier trimestre, et le prix tombe aussitôt. Il tombe même très bas, avec des ventes vers 2 €/m³ en moyenne. Cet essai n'est pas dans le jeu.
-**Parties ordinaires (seconde condition).** Juger les ventes aberrantes en m³ change peu la moyenne : 0 à 12 points d'écart en deuxième année selon l'essence, sur quatre parties par région, sans sens commun, sauf pour le chêne et le châtaignier (6 et 12 points de plus). C'est moins que l'écart entre deux parties. Je n'y vois pas d'effet fort.
-Ce qui est bloqué : rien dans la construction. Le prix du pin baisse avec plus d'un an de retard dans « Après Klaus ».
+### Remontée R-95 : aucune source ne donne un prix de sciage pour le pin sylvestre et le pin laricio
+Où : D-0377, R-93, R-70, `prix_reference_sciages`
+Constat : D-0377 demande de passer aux prix des sciages des pins. J'ai relu les sources du registre : aucune ne donne un prix en euros pour des sciages de pin sylvestre ou de pin laricio. Aujourd'hui, les deux prennent le prix des sciages de pin maritime. La seule donnée propre au pin sylvestre est un indice de l'INSEE (S-0405), sans niveau en euros.
+Or, sur pied, ils se vendent moins cher que le pin maritime : 44 et 45 €/m³, contre 53 (S-0151). Le même prix de sciage pour un bois moins cher sur pied explique au moins une partie de leur écart (R-93).
+Ce qui est bloqué : la correction des deux pins. Le pin maritime a son propre prix : rien à y changer sans autre source.
 Options vues :
-A. La limite du vendeur déduit le transport, comme l'offre du dehors. Le bois part dès 2009, mais à très bas prix : le joueur a peu de temps pour vendre mieux.
-B. Comme A, avec un prix plancher sous lequel un propriétaire préfère laisser pourrir. Il faut une source, ou l'avis de terrain que D-0374 P5 laisse ouvert.
-C. Laisser ainsi : le propriétaire tient environ un an, puis cède.
-Recommandation du développeur : A pour la cohérence du calcul, avec B dès qu'une source existe, non décidée.
+A. Comme pour le frêne (D-0355 P2) : prix des sciages de pin maritime, multiplié par le rapport des prix sur pied, soit 0,83 pour le pin sylvestre et 0,85 pour le laricio. Les scieries paient alors ces pins moins cher, sans rien chercher de plus.
+B. Chercher un vrai prix, puis corriger. Les deux pins restent trop chers d'ici là.
+Recommandation du développeur : A pour janvier, puis B quand une source existe, non décidée.
 
 ## Closes
+
+### Remontée R-94 : « Scolytes dans l'Est », la commune proposée
+Close par D-0379 (2026-12-31) : le territoire est bâti autour de Saulcy-sur-Meurthe. Le scénario est construit, avec une contradiction sur la part d'épicéa et des lectures dans R-96.
+
+### Remontée R-93 : la qualité des bois suit les classes de l'IGN ; le chêne, le frêne et les pins restent trop chers
+Close par D-0377 (2026-12-31) : les lectures a et b sont confirmées, et toutes les années de relevé sont gardées. Le prix des sciages des pins manque de source : R-95. Le chêne et le frêne attendent un rendement et un coût de sciage, cherchés côté spécification. Le peuplier reste tel quel.
+
+### Remontée R-92 : le creux du prix vient plus tôt, mais encore en retard, parce que la limite du vendeur oublie le transport
+Close par D-0378 (2026-12-31), construite : dans un scénario historique, le dehors paie en forêt le prix de la série, sans en retirer le transport. Dans « Après Klaus », le pin passe d'environ 30 €/m³ à 14 à 17 €/m³ dès le premier trimestre, touche son plus bas fin 2009 (11,5 à 12 €/m³), puis remonte en 2010, sur deux parties dans les Landes et deux en Nouvelle-Aquitaine.
 
 ### Remontée R-91 : deux données manquent pour construire « Scolytes dans l'Est »
 Close par D-0375 (2026-12-31) : la série de prix de l'épicéa est au fichier, et la scierie du joueur prend la ligne moyenne. La commune proposée est dans R-94.

@@ -77,7 +77,10 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
   // Un départ se compte ici en conteneurs pleins : la capacité de chacun vaut 1.
   const departCharge = (conteneurs: number, jour: number): DepartDeConteneurs => repartirAchat(reserver(PORT, jour, 1, reglage), conteneurs).depart;
 
-  // `aideM3` : ce que l'État paie du trajet, pour le bois d'une tempête (D-0369 P3).
+  // Le bois d'un arbre mort compte son âge depuis sa mort.
+  const boisDeLaCrise = ({ essence, jourAbattage, attaque }: LotDeBois) => ({ essence, mortLe: jourAbattage, attaque });
+
+  // `aideM3` : ce que l'État paie du trajet, pour le bois d'une crise (D-0369 P3, D-0216 P5).
   function limiteM3(essence: string, qualite: QualiteSciable, presse: number, aideM3: Centimes, jour: number): Centimes {
     const prix = prixAuPortM3(essence, qualite, jour);
     return limiteNegociant(prix, exterieur.transportAuPortM3(essence) - aideM3, empotageAuM3(capaciteM3(essence), reglage), prix * margeCible, presse);
@@ -88,7 +91,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
       const { prixIndustrieM3, qualites: moyennes } = monde().essences[c.essence];
       if (c.usage === 'industrie') return s + versM3(c.volume) * prixIndustrieM3;
       const qualites = c.qualites ?? moyennes;
-      const aideM3 = exterieur.aideJusquAuPortM3(c.essence, c.mortLe, jour);
+      const aideM3 = exterieur.aideJusquAuPortM3(c, jour);
       return s + versM3(c.volume) * (QUALITES.reduce((m, q) => m + qualites[q] * limiteM3(c.essence, q, presse, aideM3, jour), 0) + qualites.rebut * prixIndustrieM3);
     }, 0);
     return Math.round(total / versM3(volumeTotal(lot.composants))) - lot.exploitationM3;
@@ -115,7 +118,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
         const estAuJoueur = lot.proprietaire === monde().joueur;
         if (!debouches.negociantPeutAcheter(lot.essence, LETTRES[lot.qualite], estAuJoueur ? 'joueur' : 'publique')) return null;
         const conteneurs = enConteneurs([lot]);
-        const aideM3 = exterieur.aideJusquAuPortM3(lot.essence, lot.jourAbattage, contexte.jourDeJeu);
+        const aideM3 = exterieur.aideJusquAuPortM3(boisDeLaCrise(lot), contexte.jourDeJeu);
         const preneur = candidats.find((c) => c.resteConteneurs >= conteneurs && c.caisse >= prix && limiteM3(lot.essence, lot.qualite as QualiteSciable, c.presse, aideM3, contexte.jourDeJeu) * versM3(lot.volume) >= prix);
         if (preneur === undefined) return null;
         preneur.resteConteneurs -= conteneurs;
@@ -185,7 +188,7 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
       prises.push({ lot: lot.id, volume });
       recette += versM3(volume) * prixAuPortM3(lot.essence, lot.qualite, contexte.jourDeJeu);
       transport += versM3(volume) * exterieur.transportAuPortM3(lot.essence);
-      aide += versM3(volume) * exterieur.aideJusquAuPortM3(lot.essence, lot.jourAbattage, contexte.jourDeJeu);
+      aide += versM3(volume) * exterieur.aideJusquAuPortM3(boisDeLaCrise(lot), contexte.jourDeJeu);
     }
     if (prises.length > 0) contexte.ordonner('stocks', { type: 'expedier', prises });
     payer(contexte, { de: EXTERIEUR, vers: negociant, montant: Math.round(recette) + Math.round(aide) });

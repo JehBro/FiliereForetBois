@@ -34,6 +34,8 @@ export interface Scierie {
   id: string;
   rang: number;
   ligne: TailleDeLigne;
+  // Ne scie que des résineux, quelle que soit sa ligne (D-0216 P2).
+  resineuse?: true;
   capaciteJour: Volume; // un jour de sciage à plein régime
   capaciteParc: Volume;
   consommationJour: Volume; // moyenne sur l'année, tous jours comptés

@@ -4,11 +4,12 @@
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { distanceAuPortDExport } from '../bots/departs';
 import { versM3 } from '../foret/grandeurs';
-import { lotsAchetesDehors, prixDAchatALExterieur, rachatParLaGrandeLigneExterieure, volumeAchetableALExterieur } from '../marche/exterieur';
+import { lotsAchetesDehors, offreDuDehorsSurPied, prixDAchatALExterieur, volumeAchetableALExterieur } from '../marche/exterieur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { qualiteDuComposant, type Composant } from './coupes';
-import { creerAidesAuxChablis } from './aides-aux-chablis';
-import { creerPrixSurPiedDuDehors } from './prix-du-dehors';
+import { creerAidesAuxChablis, type BoisDeLaCrise } from './aides-aux-chablis';
+import { scieCetteEssence } from './exploitants';
+import { creerPrixSurPiedDuDehors, suitLaSerie } from './prix-du-dehors';
 import { coutDuTrajet, type Monde, type Scierie } from './monde';
 import type { ClasseQualite } from '../supply/stocks';
 import type { QualiteSciable } from './valeurs';
@@ -53,18 +54,18 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     return (travaux ??= depuisEuros(unites.reduce((s, { terrain, desserte }) => s + recolte.coutAbattageDebardageM3(terrain, MILIEU_DE_LA_PLAGE, desserte), 0) / unites.length));
   }
 
-  // Par type de ligne, la part de chaque essence et qualité dans ce qu'elle peut scier.
+  // La part de chaque essence et qualité dans ce qu'une scierie peut scier.
   const melanges = new Map<string, Record<string, number>>();
-  function melangeDe({ ligne }: Scierie): Record<string, number> {
-    const connu = melanges.get(ligne);
+  function melangeDe(scierie: Scierie): Record<string, number> {
+    const sorteDeScierie = `${scierie.ligne}:${scierie.resineuse === true}`;
+    const connu = melanges.get(sorteDeScierie);
     if (connu !== undefined) return connu;
     const { essences, partsDesEssences } = monde();
-    // D-0243 P1 : la grande ligne ne scie que des résineux.
-    const sciees = Object.entries(partsDesEssences).filter(([e]) => essences[e].scie !== undefined && (ligne !== 'grande_canter' || essences[e].groupe === 'resineux'));
+    const sciees = Object.entries(partsDesEssences).filter(([e]) => scieCetteEssence(scierie, e, monde()));
     const sortes = sciees.flatMap(([e, part]) => QUALITES.map((q) => ({ sorte: `${e}/${q}`, part: part * essences[e].qualites[q] }))).filter(({ part }) => part > 0);
     const total = sortes.reduce((s, { part }) => s + part, 0);
     const melange = Object.fromEntries(sortes.map(({ sorte, part }) => [sorte, part / total]));
-    melanges.set(ligne, melange);
+    melanges.set(sorteDeScierie, melange);
     return melange;
   }
 
@@ -93,7 +94,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     prixAuPortM3: (essence: string, qualite: ClasseQualite, jour: number): Centimes => prixDe(essence, qualite, jour) + travauxM3(),
     // D-0351 P1.
     transportAuPortM3: (essence: string): Centimes => transportM3(essence, distanceAuPortKm()),
-    aideJusquAuPortM3: (essence: string, mortLe: number | undefined, jour: number): Centimes => aides.jusquAuPortM3(essence, mortLe, distanceAuPortKm(), jour),
+    aideJusquAuPortM3: (bois: BoisDeLaCrise, jour: number): Centimes => aides.jusquAuPortM3(bois, distanceAuPortKm(), jour),
 
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 
@@ -111,8 +112,14 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
           continue;
         }
         const prixMoyen = appliquerTaux(prixSurPiedDehors(essence, jour), tauxEnDixMilliemes(qualiteDuComposant(composant, monde())));
-        const prixM3 = rachatParLaGrandeLigneExterieure({ invendu: true, sciable: true }, prixMoyen, transportM3(essence, distanceDeLaGrandeLigneKm));
-        total += versM3(volume) * Math.max(0, prixM3 ?? 0);
+        const prixM3 = offreDuDehorsSurPied({
+          scenarioHistorique: monde().scenario !== undefined,
+          essenceDeLaSerie: suitLaSerie(monde(), monde().essences[essence].scie!.prixSurPied),
+          valeurDeLaSerie: prixMoyen,
+          prixExterieur: prixMoyen,
+          transportExterieur: transportM3(essence, distanceDeLaGrandeLigneKm),
+        });
+        total += versM3(volume) * Math.max(0, prixM3);
       }
       return composants.some((c) => c.usage === 'sciage') ? Math.round(total) : null;
     },

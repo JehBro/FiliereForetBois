@@ -41,7 +41,7 @@ import { creerMonde, JOUEUR, type BassinDeLaPartie, type Monde } from './monde';
 import { parametresDuScenario } from './argent-du-scenario';
 import { mondeDuScenario } from './depart-du-scenario';
 import { creerSuiviDuScenario, MODULE_DU_SCENARIO, vueDuScenario, type EtatDuSuivi, type VueDuScenario } from './suivi-du-scenario';
-import type { FichierDeScenario } from '../scenarios/scenarios';
+import type { FichierDePartie } from '../scenarios/scenarios';
 import { creerNegociants } from './negociants';
 import type { EtatDeLEconomie } from './ordres';
 import { creerParcDesScieries } from './parc-des-scieries';
@@ -77,7 +77,7 @@ export interface BilanArgent {
   fluxExterieurs: Centimes;
 }
 
-export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Parametres, notions: () => Notion[] = () => [], scenario: FichierDeScenario | null = null) {
+export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Parametres, notions: () => Notion[] = () => [], scenario: FichierDePartie | null = null) {
   const parametres = scenario === null ? duJeu : parametresDuScenario(scenario, duJeu);
   let construit: Monde | undefined;
   const monde = (): Monde => {
@@ -126,7 +126,7 @@ export function assemblerLaPartie(bassin: () => BassinDeLaPartie, duJeu: Paramet
     creerEmprunts(monde, parametres),
     creerImpots(monde, negociants.valeurAuDepart, parametres),
     creerJournalDuMois(monde, finances.valeurNette),
-    ...(scenario === null ? [] : [creerSuiviDuScenario(monde, finances.valeurNette)]),
+    ...(scenario === null ? [] : [creerSuiviDuScenario(scenario.id, monde, finances.valeurNette, parametres)]),
   ];
 
   const lecteur = (etat: EtatPartie): LireModule => <T>(module: string) => etat.modules[module] as T;

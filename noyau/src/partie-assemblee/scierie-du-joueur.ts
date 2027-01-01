@@ -14,6 +14,7 @@ import { jourDeLaSemaine } from '../temps/calendrier';
 import { cleDuBois, lignesDAchat, resteAAcheter } from './achats-du-scieur';
 import { chantierDeLigne, creerChangementDeLigne } from './changement-de-ligne';
 import type { LireModule } from './commandes-de-foret';
+import { scierieRemiseCeSoir } from './depart-des-scolytes';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
 import { enchereDe, estSaisie, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, scierieActuelle, scieriesDuJoueur, scieriesOuvertes, type EtatDeLaScierieDuJoueur, type NegociationDeScierie } from './exploitants';
 import type { EtatDuMarche } from './marche-du-bois';
@@ -160,6 +161,12 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     return { ...etat, resteAAcheterM3: Object.fromEntries(scieriesDuJoueur(contexte.lire, monde()).map((s) => [s.id, deLaSemaine(s)])) };
   }
 
+  // D-0216 P2 : la scierie d'un scénario est au joueur sans qu'il l'ait achetée.
+  function recevoirCelleDuScenario(etat: EtatDeLaScierieDuJoueur, jour: number): EtatDeLaScierieDuJoueur {
+    const remise = scierieRemiseCeSoir(monde(), jour);
+    return remise === null ? etat : { ...etat, possedees: [{ scierie: monde().scieries[remise.rang].id, acheteeLe: jour, prix: 0 }] };
+  }
+
   function executer(etat: EtatDeLaScierieDuJoueur, ordre: Ordre, contexte: ContexteDePas): EtatDeLaScierieDuJoueur {
     if (ordre.type === 'ceder') return { ...etat, possedees: etat.possedees.filter((s) => s.scierie !== ordre.scierie) };
     // Il a remporté une enchère.
@@ -176,7 +183,7 @@ export function creerScierieDuJoueur(monde: () => Monde, p: Parametres, refus: R
     // Avant que les bots décident : les achats de la scierie partent avec les leurs.
     etape: 'bots',
     etatInitial: (): EtatDeLaScierieDuJoueur => ({ possedees: [], negociations: [], resteAAcheterM3: {}, aideAuDepartRecue: false }),
-    agir: (etat, contexte) => ajouterLaSemaine(etat as EtatDeLaScierieDuJoueur, contexte),
+    agir: (etat, contexte) => recevoirCelleDuScenario(ajouterLaSemaine(etat as EtatDeLaScierieDuJoueur, contexte), contexte.jourDeJeu),
     // Le contenu a été lu à la réception (lireCommandeDeScierie).
     appliquerCommande(recu, commande: CommandeDatee, contexte) {
       const etat = recu as EtatDeLaScierieDuJoueur;

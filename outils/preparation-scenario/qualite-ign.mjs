@@ -11,4 +11,8 @@ export function classeDuJeu(qualite) {
   return classe;
 }
 
+// D-0377 P1 : trop peu de placettes dans la région ne disent rien d'elle, la France en tient lieu.
+export const repartitionRetenue = (placettesDansLaRegion, repartitionRegion, repartitionFrance, seuilPlacettes) =>
+  (placettesDansLaRegion >= seuilPlacettes ? repartitionRegion : repartitionFrance);
+
 export const qualiteJugee = (circonferenceM) => circonferenceM >= TOUR_MIN_M;

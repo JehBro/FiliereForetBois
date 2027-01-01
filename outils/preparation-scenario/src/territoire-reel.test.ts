@@ -4,7 +4,9 @@
 import { describe, expect, it } from 'vitest';
 import { defauts } from '../../../noyau/src/bassin/format';
 import { avancer } from '../../../noyau/src/ordonnanceur/ordonnanceur';
+import type { DepartApresKlaus } from '../../../noyau/src/partie-assemblee/depart-du-scenario';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import type { VueApresKlaus } from '../../../noyau/src/partie-assemblee/suivi-apres-klaus';
 import { sc1 } from '../../../noyau/src/scenarios/scenarios';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinReelEtSonDessin, parametresComplets } from './bassin-d-essai';
@@ -63,9 +65,9 @@ describe('le territoire réel des Landes', () => {
 
   it('porte « Après Klaus » jusqu\'au lendemain de la tempête : près de trois ans de récolte au sol', () => {
     const partie = assemblerLaPartie(() => pourLaPartie, parametresComplets(PARAMETRES_DU_JEU), () => [], sc1(150));
-    const { tempete } = partie.monde().scenario!;
+    const { tempete } = partie.monde().scenario as DepartApresKlaus;
     const { etat } = avancer(partie.modules(), partie.nouvellePartie(1, PREMIER_OCTOBRE), [], tempete.le + 1, partie.parametres);
-    const vue = partie.vueDuScenario(etat)!;
+    const vue = partie.vueDuScenario(etat) as VueApresKlaus;
     expect(vue.surfaceDuJoueurHa).toBeGreaterThan(130);
     expect(vue.tempete!.anneesDeRecolte).toBeGreaterThan(2);
     expect(vue.tempete!.anneesDeRecolte).toBeLessThan(4);

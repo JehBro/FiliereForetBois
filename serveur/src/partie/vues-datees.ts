@@ -26,6 +26,10 @@ type Dater = (jour: number) => DateDuJoueur;
 
 export function daterLeScenario(vue: VueDuScenario | null, dater: Dater): VueDuScenario<DateDuJoueur> | null {
   if (vue === null) return null;
+  if (vue.id === 'scolytes') {
+    const { epidemie } = vue;
+    return { ...vue, finLe: dater(vue.finLe), epidemie: epidemie && { ...epidemie, depuisLe: dater(epidemie.depuisLe), aidesLe: dater(epidemie.aidesLe) } };
+  }
   return { ...vue, tempete: vue.tempete && { ...vue.tempete, le: dater(vue.tempete.le), aidesLe: dater(vue.tempete.aidesLe), finLe: dater(vue.tempete.finLe) } };
 }
 

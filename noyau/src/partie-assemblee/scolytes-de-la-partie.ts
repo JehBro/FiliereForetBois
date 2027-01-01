@@ -1,6 +1,9 @@
 // Les scolytes, massif par massif (D-0231, D-0291 P1). L'épicéa est leur premier hôte ; le sapin
 // n'est attaqué que les années sèches ; un pin, seulement quand il est déjà au sol.
 //
+// Pendant « Scolytes dans l'Est », l'épidémie est imposée : les mêmes parts et les mêmes dates pour tous
+// (D-0174 G1, D-0216 P3 et P4).
+//
 // Le 1er mai, on relève les épicéas au sol ou morts que personne n'a sortis avant l'envol. À la
 // fin de l'été, une épidémie commence, dure ou retombe, et tue sa part des arbres hôtes du massif.
 
@@ -14,6 +17,7 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDuMois, positionDansLAnnee } from '../temps/calendrier';
 import { creerDegatsEnForet, type Coup } from './degats-en-foret';
+import type { DepartDesScolytes } from './depart-du-scenario';
 import type { Monde } from './monde';
 import { uniformePour } from './ordres';
 
@@ -138,8 +142,22 @@ export function creerScolytes(monde: () => Monde, p: Parametres) {
     return { ...etat, epidemies };
   }
 
+  // Une part de tout l'épicéa du bassin, près des foyers de l'an dernier. Ensuite, le jeu libre reprend
+  // l'épidémie où elle en est.
+  function imposer(etat: EtatDesScolytes, { vagues }: DepartDesScolytes, contexte: ContexteDePas): EtatDesScolytes {
+    const annee = vagues.findIndex(({ le }) => le === contexte.jourDeJeu) + 1;
+    if (annee === 0) return etat;
+    const { part } = vagues[annee - 1];
+    const coups = foyers([...monde().unites.keys()], EPICEA, part, voisinageDes(etat.sources), contexte);
+    abattreDesArbres('scolytes', coups, contexte);
+    const touches = new Set(coups.map(({ unite }) => monde().unites[unite].massif));
+    return { epidemies: { ...etat.epidemies, ...Object.fromEntries([...touches].map((massif) => [massif, { annee, etesCalmes: 0 }])) }, sources: coups.map(({ unite }) => unite), massifsCharges: [] };
+  }
+
   return {
     suivre(etat: EtatDesScolytes, contexte: ContexteDePas): EtatDesScolytes {
+      const { scenario } = monde();
+      if (scenario?.nom === 'scolytes' && contexte.jourDeJeu <= scenario.finLe) return imposer(etat, scenario, contexte);
       if (!estPremierJourDuMois(contexte.jourDeJeu)) return etat;
       const { mois } = positionDansLAnnee(contexte.jourDeJeu);
       if (mois === MAI) return releverLePrintemps(etat, contexte);

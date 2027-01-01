@@ -30,7 +30,7 @@ export function bassinEtSonDessin(p: Parametres, region: string, surfaceHa: numb
 }
 
 // Territoires réels des scénarios, et la région dont ils suivent les paramètres.
-export const REGION_DU_TERRITOIRE: Record<string, string> = { landes: 'nouvelle_aquitaine' };
+export const REGION_DU_TERRITOIRE: Record<string, string> = { landes: 'nouvelle_aquitaine', vosges: 'grand_est' };
 
 // U-0165 : le vrai terrain d'un scénario. Les peuplements suivent les placettes relevées dans la
 // région du territoire avant l'événement (D-0175).
