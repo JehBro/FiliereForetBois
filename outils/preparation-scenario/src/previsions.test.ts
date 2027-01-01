@@ -29,6 +29,13 @@ const demander = (etat: EtatPartie, module: string, commande: object) =>
 const marche = (etat: EtatPartie) => etat.modules.marche as EtatDuMarche;
 const somme = <T>(liste: T[], valeur: (x: T) => number) => liste.reduce((s, x) => s + valeur(x), 0);
 
+// Le rythme des ventes dépend des valeurs privées : on avance jusqu'à trouver ce qu'on cherche.
+const ATTENTE_MAX = 200;
+function avancerJusqua(etat: EtatPartie, convient: (e: EtatPartie) => boolean): EtatPartie {
+  for (let e = etat; e.jourCourant < etat.jourCourant + ATTENTE_MAX; e = avancer(partie.modules(), e, [], e.jourCourant + 1, P).etat) if (convient(e)) return e;
+  throw new Error('rien ne convient dans les jours qui suivent');
+}
+
 let depart: EtatPartie;
 let scieur: EtatPartie;
 beforeAll(() => {
@@ -122,13 +129,14 @@ describe('le bois d’une scierie du joueur (U-0131)', () => {
   });
 
   it('le bois coupé par les forêts publiques se voit avec son mois de coupe', () => {
-    const { abattu, essences } = partie.vueDesPrevisions(scieur).scieries[0];
-    const aVendre = abattu.filter((b) => !b.aMoi);
-    expect(aVendre.length).toBeGreaterThan(0);
+    const duPublic = (e: EtatPartie) => partie.vueDesPrevisions(e).scieries[0].abattu.filter((b) => !b.aMoi);
+    const etat = avancerJusqua(scieur, (e) => duPublic(e).length > 0);
+    const { essences } = partie.vueDesPrevisions(etat).scieries[0];
+    const aVendre = duPublic(etat);
     for (const b of aVendre) {
       expect(essences).toContain(b.essence);
       expect(premierJourDuMois(b.coupeEn)).toBe(b.coupeEn);
-      expect(b.coupeEn).toBeLessThanOrEqual(scieur.jourCourant);
+      expect(b.coupeEn).toBeLessThanOrEqual(etat.jourCourant);
     }
   });
 });
@@ -136,12 +144,14 @@ describe('le bois d’une scierie du joueur (U-0131)', () => {
 describe('les transports des six prochains mois (U-0130)', () => {
   // Un chantier ouvert passe au joueur : il en est l'acheteur.
   const avecUnChantier = () => {
-    const exploitation = scieur.modules.exploitation as EtatDeLExploitation;
-    const ouvert = exploitation.bois.find((b) => !b.enVente && b.composants.some((c) => c.usage === 'sciage'))!;
+    const aScierOuvert = (e: EtatPartie) => (e.modules.exploitation as EtatDeLExploitation).bois.find((b) => !b.enVente && b.composants.some((c) => c.usage === 'sciage'));
+    const avant = avancerJusqua(scieur, (e) => aScierOuvert(e) !== undefined);
+    const exploitation = avant.modules.exploitation as EtatDeLExploitation;
+    const ouvert = aScierOuvert(avant)!;
     const volume = (retenus: typeof ouvert.composants) => somme(retenus, (c) => c.volume);
     const { volumeRestant } = exploitation.chantiers.chantiers.find((c) => c.id === ouvert.id)!;
     const aScier = (versM3(volumeRestant) * volume(ouvert.composants.filter((c) => c.usage === 'sciage'))) / volume(ouvert.composants);
-    return { ouvert, aScier, etat: changer<EtatDeLExploitation>(scieur, 'exploitation', { bois: exploitation.bois.map((b) => (b === ouvert ? { ...b, acheteur: 'joueur', pour: SCIERIE } : b)) }) };
+    return { ouvert, aScier, etat: changer<EtatDeLExploitation>(avant, 'exploitation', { bois: exploitation.bois.map((b) => (b === ouvert ? { ...b, acheteur: 'joueur', pour: SCIERIE } : b)) }) };
   };
 
   it('le mien est exact, part de la zone de sa forêt, et arrive à ma scierie', () => {
