@@ -4,8 +4,8 @@ import type { CommandeDEquipe, MontageDEquipe } from '../../../noyau/src/partie-
 import type { CommandeDeChantier } from '../../../noyau/src/partie-assemblee/chantiers';
 import type { OrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import {
-  AUCUN_CHANTIER, chargesDuModele, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, POURQUOI_TOUT_EST_ARRETE, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
-  offreDAvance, ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, type Chantier, type Equipe, type Equipes,
+  AUCUN_CHANTIER, chargesDuModele, commencerAvant, COMMENT_CA_MARCHE, coutAPleinTravail, coutDuModele, descriptionDeLaChaine, etatDeLEquipe, POURQUOI_TOUT_EST_ARRETE, lignesDeLaRevente, lignesDeLEquipe, lignesDuMateriel, MACHINES_NEUVES, machinesDuModele, nomDeLaChaine, nomDeLEquipe,
+  offreDAvance, ouEnEst, phraseDuPret, phraseDuRecrutement, quiFait, REVENDRE_AU_TRAVAIL, semainesDesEquipes, SI_RIEN_NE_S_ARRETE, type Chantier, type Equipe, type Equipes,
 } from '../vues/equipes';
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
@@ -168,11 +168,13 @@ function mesChantiers(lues: Equipes, commander: AccesAuxEquipes['commander'], vo
     ...(peutEtreDecale ? [demander('Décaler d’un mois', { type: 'decaler_un_chantier', chantier: id })] : []),
     ...(avance === null ? [] : [demander(offreDAvance(avance), { type: 'avancer_un_chantier', chantier: id })]),
   ]));
+  const semaines = semainesDesEquipes(lues);
   return [
     ...(arret === null ? [] : [element('p', { class: 'message' }, POURQUOI_TOUT_EST_ARRETE[arret])]),
-    table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), choix(c)]), 5),
+    table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', 'À commencer avant le', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), commencerAvant(c), choix(c)]), 6),
     reponse,
     aide(COMMENT_CA_MARCHE),
+    ...(arret !== null || semaines.lignes.length === 0 ? [] : [element('section', {}, element('h2', {}, 'Vos équipes, semaine par semaine'), table(semaines.entetes, semaines.lignes, semaines.entetes.length), aide(SI_RIEN_NE_S_ARRETE))]),
     ...planDesChantiers(lues, commander),
   ];
 }

@@ -141,8 +141,8 @@ export function daterLesEquipes(vue: VueDesEquipes, dater: Dater): VueDesEquipes
   return {
     ...vue,
     equipes: vue.equipes.map((e) => ({ ...e, materiel: e.materiel.map((m) => ({ ...m, acheteLe: dater(m.acheteLe) })) })),
-    chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe), avance: c.avance && { ...c.avance, debut: dater(c.avance.debut) } })),
-    planDesChantiers: daterLePlanAFixer(vue.planDesChantiers, dater),
+    chantiers: vue.chantiers.map((c) => ({ ...c, debutPrevuLe: siConnu(c.debutPrevuLe), finPrevueLe: siConnu(c.finPrevueLe), avance: c.avance && { ...c.avance, debut: dater(c.avance.debut) }, limite: c.limite && { ...c.limite, le: dater(c.limite.le) } })),
+    planDesChantiers: { ...vue.planDesChantiers, semaines: vue.planDesChantiers.semaines.map((s) => ({ ...s, du: dater(s.du) })) },
   };
 }
 

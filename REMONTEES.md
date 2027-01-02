@@ -49,6 +49,22 @@ Ce qui est bloqué : rien.
 Options vues : A. garder la prévision ainsi, et instruire à part la faible vente en séance, comme le prévoit D-0356 P2 : pour le joueur, trouver preneur en séance reste difficile tant que ce n'est pas corrigé ; B. affiner encore la prévision d'abord : elle serait à refaire si les séances changent ; C. accepter 32 % comme une différence connue avec le réel, et changer le repère.
 Recommandation du développeur : A, non décidée. La prévision suit d'elle-même les séances, puisqu'elle mesure chaque partie. Le vrai écart avec le réel est dans les séances.
 
+### Remontée R-112 : carnet de chantiers, la date promise et lectures à confirmer
+Où : U-0149, D-0160 S9, D-0154, D-0235 E4, D-0293 P7, U-0071, U-0147
+Constat : U-0149 demande un carnet avec « volume, lieu, date promise », mais aucune règle ne dit à qui l'exploitant promet une date, ni ce que coûte une date manquée. La seule date que le registre impose est le délai pour exploiter une coupe achetée (D-0293 P7). Construit ainsi :
+
+1. Le carnet affiche, comme date promise, le dernier jour pour commencer la coupe. Après ce jour, il dit ce qui attend le joueur : une pénalité, puis la perte de la coupe.
+2. Pour chacune des quatre semaines à venir, le joueur choisit les chantiers qui peuvent commencer et l'équipe qui fera chacun. Le jeu montre le temps qu'il faut à chaque équipe (volume divisé par son rendement journalier).
+3. Les machines suivent leur équipe : elles ne s'affectent pas à part.
+4. Une équipe finit d'abord le chantier commencé, puis prend celui qu'on lui a donné avant les autres. Le chantier l'attend toute la semaine, même si une autre équipe est libre. La semaine finie, il va à la première équipe libre.
+5. Une équipe ne reçoit que les chantiers que le joueur garde pour ses équipes, et seulement si elle est au complet et sait travailler sur ce terrain.
+6. Un tableau montre où chaque équipe travaillera dans les quatre semaines. Pendant un arrêt (sol humide, danger de feu), il disparaît avec les autres dates, car personne ne sait quand l'arrêt finira. Hors arrêt, il suppose que rien n'arrêtera les chantiers.
+Ce qui est bloqué : rien pour le carnet tel que construit. Une promesse faite à un client attend une réponse.
+Options vues :
+A. La date limite de la coupe suffit. Le joueur ne s'engage qu'envers le vendeur du bois, et un chantier en retard ne lui coûte rien avant cette date.
+B. L'exploitant promet une date de livraison à ses clients, avec une pénalité de retard. L'hiver et les sols pèsent alors sur ses engagements, mais il faut fixer qui demande la date, le délai et la pénalité. Cela suppose aussi que l'exploitant vende son bois au bord de la route ou rendu usine (U-0071) ; aujourd'hui, seule la scierie du joueur lui donne des chantiers.
+Recommandation du développeur : A pour la version publique de fin janvier, B quand l'exploitant vendra son bois à des clients ; non décidée.
+
 ## Closes
 
 ### Remontée R-109 : plans d'achats, de chantiers et de camions, lectures à confirmer

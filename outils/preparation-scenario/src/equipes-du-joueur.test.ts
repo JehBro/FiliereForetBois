@@ -6,6 +6,7 @@ import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src
 import { lireCommandeDeChantier, type EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import { lireCommandeDEquipe, type MontageDEquipe } from '../../../noyau/src/partie-assemblee/equipes-du-joueur';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
+import { jourDeLaSemaine } from '../../../noyau/src/temps/calendrier';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
@@ -209,6 +210,62 @@ describe('les chantiers du joueur', () => {
     const commence = jusquA(deuxFois, (e) => suivre(e, id)?.etat === 'au_travail');
     expect(partie.refusDeChantier(commence, commande)).toBe('chantier_commence');
   }, 100_000);
+
+  describe('le carnet de chantiers (U-0149)', () => {
+    const vue = (etat: EtatPartie) => partie.vueDesEquipes(etat);
+    const equipeDuChantier = (etat: EtatPartie, id: number) => (etat.modules.exploitation as EtatDeLExploitation).chantiers.chantiers.find((c) => c.id === id)?.equipe;
+    let vendredi: EtatPartie;
+    let lundi: number;
+    let chantier: number;
+    beforeAll(() => {
+      const montees = demander(demander(scieur, 'materiel_du_joueur', monter('manuelle')), 'materiel_du_joueur', monter('cheval'));
+      const prete = completer(completer(montees, 1), 2);
+      // Une semaine où l'équipe 1 commencerait ce chantier, alors que la 2 sait aussi le faire.
+      const propose = (e: EtatPartie) => vue(e).planDesChantiers.semaines[0].proposition.find((l) => l.equipe === 1 && vue(e).chantiers.find((c) => c.id === l.chantier)!.equipesPossibles.length === 2);
+      vendredi = jusquA(prete, (e) => jourDeLaSemaine(e.jourCourant, P) === 4 && propose(e) !== undefined, 1_500);
+      lundi = vue(vendredi).planDesChantiers.semaines[0].lundi;
+      chantier = propose(vendredi)!.chantier;
+    }, 300_000);
+    const affecter = (equipe: number | null) => {
+      const ordre = { type: 'planifier_les_chantiers' as const, lundi, lignes: [{ chantier, equipe }] };
+      expect(partie.refusDePlan(vendredi, ordre)).toBeNull();
+      return demander(vendredi, 'plans', ordre);
+    };
+    const finDeSemaine = (etat: EtatPartie) => attendre(etat, lundi + 7 - etat.jourCourant);
+
+    it('donné à une équipe, le chantier est fait par elle ou l\'attend', () => {
+      const affecte = affecter(2);
+      expect(vue(affecte).planDesChantiers.semaines[0].lignes).toEqual([{ chantier, equipe: 2 }]);
+      // Une autre équipe libre ne le prend pas cette semaine-là.
+      for (let etat = affecte; etat.jourCourant < lundi + 7; etat = attendre(etat, 1)) expect([undefined, -2]).toContain(equipeDuChantier(etat, chantier));
+      expect(vue(affecte).planDesChantiers.semaines[0].travaux.filter((t) => t.equipe === 1 && t.unite === vue(vendredi).chantiers.find((c) => c.id === chantier)!.unite)).toEqual([]);
+      rienNeSePerd(finDeSemaine(affecte));
+    }, 60_000);
+
+    it('le carnet annonce ce que chaque équipe fera dans la semaine', () => {
+      const { unite } = vue(vendredi).chantiers.find((c) => c.id === chantier)!;
+      const prevu = vue(vendredi).planDesChantiers.semaines[0].travaux.find((t) => t.equipe === 1 && t.unite === unite)!;
+      expect(prevu.jours >= 1 && prevu.jours <= 7).toBe(true);
+      const reste = (etat: EtatPartie) => vue(etat).chantiers.find((c) => c.id === chantier)?.volumeM3 ?? 0;
+      const sansArret = finDeSemaine(vendredi);
+      if (vue(sansArret).arret === null) expect(reste(vendredi) - reste(sansArret)).toBeCloseTo(prevu.volumeM3, 3);
+    }, 60_000);
+
+    it('la durée est le volume divisé par le rendement journalier (D-0154)', () => {
+      const { volumeM3, equipesPossibles } = vue(vendredi).chantiers.find((c) => c.id === chantier)!;
+      for (const { equipe, jours } of equipesPossibles) {
+        const parJour = (vue(vendredi).equipes[equipe - 1].capaciteM3ParMois * 12) / 365;
+        expect(jours).toBe(Math.ceil(volumeM3 / parJour));
+      }
+    });
+
+    it('une équipe inconnue se refuse ; la date limite suit le délai d\'exploitation (D-0293 P7)', () => {
+      expect(partie.refusDePlan(vendredi, { type: 'planifier_les_chantiers', lundi, lignes: [{ chantier, equipe: 9 }] })).toBe('pas_d_equipe');
+      const { vente } = (vendredi.modules.exploitation as EtatDeLExploitation).bois.find((b) => b.id === chantier)!;
+      const delai = P.valeurs.delai_exploitation_mois as number;
+      expect(vue(vendredi).chantiers.find((c) => c.id === chantier)!.limite).toEqual({ le: vente.jour + Math.floor((delai * 365) / 12), ensuite: 'penalite' });
+    });
+  });
 
   it('un chantier avancé commence après le délai des renforts, plus cher, sans retarder les autres (D-0385)', () => {
     const suivre = (e: EtatPartie, id: number) => chantiers(e).find((c) => c.id === id)!;
