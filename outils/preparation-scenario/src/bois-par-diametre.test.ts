@@ -11,7 +11,11 @@ import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/propriet
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
-const P = parametresComplets(PARAMETRES_DU_JEU);
+// Une limite d'essai, assez basse pour que le petit bassin ait du bois qui la dépasse.
+const LIMITE_CM = 50;
+const complets = parametresComplets(PARAMETRES_DU_JEU);
+const lignes = complets.valeurs.catalogue_lignes as unknown as Record<string, object>;
+const P = { ...complets, valeurs: { ...complets.valeurs, catalogue_lignes: { ...lignes, moyenne: { ...lignes.moyenne, seuil_diametre_scierie_cm: LIMITE_CM } } } } as unknown as typeof complets;
 const bassin = bassinDEssai(PARAMETRES_DU_JEU, 'nouvelle_aquitaine', 25_000);
 const partie = assemblerLaPartie(() => bassin, P);
 const LARGEUR_D_UNE_CLASSE_CM = 10;
@@ -48,6 +52,7 @@ describe('une coupe à vendre', () => {
     expect(vues.length).toBeLessThan(coupes(scieur).length);
     for (const { parDiametre } of vues) {
       const [{ limiteCm, classes, volumeM3 }] = parDiametre!.tropGros;
+      expect(limiteCm).toBe(LIMITE_CM);
       // Un arbre est plus gros à 1,30 m qu'au petit bout de sa bille : sa classe dépasse la limite elle aussi.
       for (const classe of classes) expect(Number(classe) + LARGEUR_D_UNE_CLASSE_CM).toBeGreaterThan(limiteCm);
       const desClasses = classes.reduce((s, classe) => s + parDiametre!.volumesM3[classesDeDiametre.indexOf(classe)], 0);
