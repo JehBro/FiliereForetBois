@@ -11,8 +11,9 @@ import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance'
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { partDesLotsPresentesQuiSeVend } from '../marche/part-vendue-en-seance';
 import { creerEstimation, volumeAnnonce } from '../recolte/estimation';
-import { departsParMois, partQuiPartEnUnMois, type SuiviDeLAttente } from '../supply/attente';
+import { departsParMois, partQuiPartEnUnMois, partRetireeEnUnMois, type SuiviDeLAttente } from '../supply/attente';
 import type { ClasseQualite } from '../supply/stocks';
 import { debutDeLAnnee, moisPlusTard, positionDansLAnnee, premierJourDuMois } from '../temps/calendrier';
 import type { EtatDesAutorisations } from './autorisations';
@@ -106,10 +107,12 @@ export const margeMesuree = (quoi: 'ventes' | 'transports', p: Parametres): Marg
 
 // D-0392 P3 : quand part un bois qui commence à attendre, d'après les mois passés de la partie.
 export function creerDeparts(attente: SuiviDeLAttente | undefined, jour: number, nombreDeMois: number) {
-  const partParMois = partQuiPartEnUnMois(attente?.passes ?? []);
+  const passes = attente?.passes ?? [];
+  const partParMois = partQuiPartEnUnMois(passes);
+  const partRetiree = partRetireeEnUnMois(passes);
   const fin = moisPlusTard(premierJourDuMois(jour), 1);
   const partDuMoisEnCours = (fin - jour) / (fin - premierJourDuMois(jour));
-  return (entreeAuRang: number) => departsParMois(entreeAuRang, nombreDeMois, partParMois, partDuMoisEnCours);
+  return (entreeAuRang: number) => departsParMois(entreeAuRang, nombreDeMois, partParMois, partDuMoisEnCours, partRetiree);
 }
 
 // D-0304 P4 : le flou d'une estimation est l'erreur du niveau succinct, sans expertise de ces forêts.
@@ -179,7 +182,7 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
     const { lire, jourDeJeu: jour } = contexte;
     const { unites } = lire<EtatDeLaForet>('croissance');
     const forets = lire<EtatDesForets>('forets');
-    const { lots, retires, attente } = lire<EtatDuMarche>('marche');
+    const { lots, retires, attente, seances } = lire<EtatDuMarche>('marche');
     const reponses = new Map(lire<EtatDesAutorisations>('reglementation').demandes.map((d) => [d.lot, d.reponseLe]));
     const secteurDe = creerSecteurs(monde());
     const mois = moisAVenir(jour, MOIS_PREVUS);
@@ -187,15 +190,18 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
     const rangDuMois = (le: number): number | null => (le >= finDuDernier ? null : mois.filter((debut) => debut <= le).length - 1);
     const prevus = new Map<string, BoisPrevu>();
     const departs = creerDeparts(attente, jour, MOIS_PREVUS);
+    const vendueEnSeance = partDesLotsPresentesQuiSeVend(seances?.passes ?? []);
 
-    // La part qui se vend chaque mois. À une séance, tout part le même jour ; de gré à gré, le bois attend son acheteur.
+    // La part qui se vend chaque mois. De gré à gré, le bois attend son acheteur. Une séance en vend la part
+    // ordinaire (D-0393 P2) ; l'invendu rejoint le bois en attente au début du mois suivant.
     function partsParMois(mises: MiseEnVente[]): number[] {
       const parts = mois.map(() => 0);
       for (const { le, part, enSeance } of mises) {
         const rang = rangDuMois(le);
         if (rang === null) continue;
-        if (enSeance) parts[rang] += part;
-        else for (const depart of departs(rang)) parts[depart.rang] += part * depart.part;
+        const vendue = enSeance ? part * vendueEnSeance : 0;
+        parts[rang] += vendue;
+        for (const depart of departs(enSeance ? rang + 1 : rang)) parts[depart.rang] += (part - vendue) * depart.part;
       }
       return parts;
     }

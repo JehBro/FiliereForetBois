@@ -40,7 +40,7 @@ export const previsionsDuMarche = (lire: LirePrevisions): HTMLElement[] => quand
     const parMois = ventesParMois(ventes, filtre);
     resultat.replaceChildren(
       table(['Mois', 'Au catalogue', 'Estimation'], parMois.map(ligneDuMois), 1),
-      histogramme('Bois mis en vente en m³, catalogue et estimation ensemble', 'mois', parMois.map(({ mois, auCatalogueM3, estimeM3 }) => ({ repere: repereDuMois(mois), valeur: auCatalogueM3 + estimeM3, texte: volumeEstime(auCatalogueM3 + estimeM3).replace(' m³', '') }))));
+      histogramme('Bois qui se vendra, en m³, catalogue et estimation ensemble', 'mois', parMois.map(({ mois, auCatalogueM3, estimeM3 }) => ({ repere: repereDuMois(mois), valeur: auCatalogueM3 + estimeM3, texte: volumeEstime(auCatalogueM3 + estimeM3).replace(' m³', '') }))));
   };
   const retenir = <N extends keyof FiltreDeVentes>(nom: N) => (valeur: FiltreDeVentes[N]) => {
     filtre[nom] = valeur;

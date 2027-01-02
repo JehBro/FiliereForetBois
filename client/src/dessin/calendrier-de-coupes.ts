@@ -22,7 +22,7 @@ export function calendrierDeCoupes(previsions: Previsions, commander: CommanderU
   return [
     element('section', {}, element('h2', {}, 'Les douze prochains mois'),
       element('p', {}, phraseDeLaFile(calendrier)),
-      table(['Mois', 'Vos coupes', 'Chantiers en file', 'À livrer par contrat', 'À recevoir par contrat', 'Mis en vente'], lignesDesMois(previsions), 2),
+      table(['Mois', 'Vos coupes', 'Chantiers en file', 'À livrer par contrat', 'À recevoir par contrat', 'Ventes du bassin'], lignesDesMois(previsions), 2),
       aide(COMMENT_LIRE_LES_MOIS)),
     element('section', {}, element('h2', {}, 'Vos coupes au calendrier'),
       ...(calendrier.coupes.length === 0 ? [element('p', {}, CALENDRIER_VIDE)] : [mesCoupes(calendrier.coupes, commander, voir)]),

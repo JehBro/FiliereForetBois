@@ -57,7 +57,8 @@ describe('les ventes des douze prochains mois (U-0129)', () => {
   });
 
   it('le catalogue est repris tel qu’il est publié ; le reste s’estime', () => {
-    const { bois } = partie.vueDesPrevisions(depart).ventes;
+    // Sans mois mesuré, tout lot présenté compte (D-0393, précision).
+    const { bois } = partie.vueDesPrevisions(changer<EtatDuMarche>(depart, 'marche', { seances: undefined, attente: undefined })).ventes;
     const publie = somme(marche(depart).lots.filter((l) => l.enVenteDepuis !== null), (l) => versM3(l.volumeAnnonce));
     const auCatalogue = bois.filter((b) => b.auCatalogue);
     // Arrondi au mètre cube près par ligne.
@@ -65,6 +66,16 @@ describe('les ventes des douze prochains mois (U-0129)', () => {
     const estimes = bois.filter((b) => !b.auCatalogue);
     expect(new Set(estimes.map((b) => b.mois)).size).toBeGreaterThan(10);
     expect(Math.max(...bois.map((b) => b.mois))).toBe(11);
+  });
+
+  it('une fois les séances mesurées, seule compte la part des lots qui trouve preneur (D-0393 P2)', () => {
+    const mois = (venduM3: number) => ({ seances: { passes: [{ presenteM3: 100, venduM3 }], enCours: { presenteM3: 0, venduM3: 0 } }, attente: { passes: [{ enAttenteAuDebutM3: 100, partiDansLeMoisM3: 0, retireDansLeMoisM3: 100 }], lots: [], volume: 0 } });
+    const enSeance = marche(depart).lots.filter((l) => l.enVenteDepuis !== null && l.enSeance && l.seancesPassees === 0);
+    const attendu = (etat: EtatPartie) => somme(partie.vueDesPrevisions(etat).ventes.bois.filter((b) => b.auCatalogue), (b) => b.aScierM3 + b.industrieM3);
+    const presente = somme(enSeance, (l) => versM3(l.volumeAnnonce));
+    expect(presente).toBeGreaterThan(0);
+    // L'invendu est retiré, et le bois déjà en attente ne part pas : seule reste la séance.
+    for (const part of [40, 80]) expect(attendu(changer<EtatDuMarche>(depart, 'marche', mois(part))) / presente).toBeCloseTo(part / 100, 1);
   });
 
   it('le diamètre partage le bois à scier, sans rien ajouter', () => {

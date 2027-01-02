@@ -21,7 +21,7 @@ export const ZONES: Record<Secteur, string> = { nord_ouest: 'Nord-ouest', nord_e
 export const QUALITES: ClasseDeQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
 export const nomDeLaQualite = (qualite: ClasseDeQualite): string => indicationDeClasseDeQualite(qualite).libelle;
 
-export const CE_QUI_EST_PREVU = 'Le bois déjà au catalogue et celui que les autres propriétaires vendront sans doute, d’après leurs forêts et leurs habitudes. Vos propres coupes sont à part, plus bas.';
+export const CE_QUI_EST_PREVU = 'Le bois déjà au catalogue et celui que les autres propriétaires vendront sans doute, d’après leurs forêts et leurs habitudes. Une coupe présentée en séance ne trouve pas toujours preneur : seule compte la part qui se vend d’ordinaire. Vos propres coupes sont à part, plus bas.';
 export const AUCUNE_COUPE_PREVUE = 'Aucune de vos coupes n’est en vente, ni inscrite à votre calendrier ou à votre plan de gestion pour ces douze mois.';
 export const CE_QUI_SE_TRANSPORTE = 'Le bois à scier qui part du bord des routes. Le vôtre est exact : il sort de vos chantiers ouverts. Celui des autres est une estimation.';
 export const COMMENT_LIRE_LES_ZONES = 'Le bassin est découpé en quatre zones. « À connaître » : le bois n’est pas encore vendu.';

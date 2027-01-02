@@ -15,6 +15,7 @@ import { grandeLigneOffreALaSeanceSurUnGreAGre, rachatAccepteParLeProprietaire }
 import { prixDemandeApresInvendus } from '../marche/invendus';
 import { commencerLeMois, type SuiviDeLAttente } from '../supply/attente';
 import { indice, type Transaction as Cotation } from '../marche/indice';
+import { fermerLeMoisDesSeances, noterUneSeance, type SuiviDesSeances } from '../marche/part-vendue-en-seance';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, estimer, partEgale, volumeTotal, type Composant } from './coupes';
@@ -87,6 +88,8 @@ export interface Vente {
   acheteur: string;
   prix: Centimes;
   aScierM3: number;
+  // Tout le bois du lot, tel qu'annoncé.
+  volumeAnnonce: Volume;
   // Rang de la scierie à laquelle l'acheteur destine ce bois.
   pour?: number;
 }
@@ -126,6 +129,8 @@ export interface EtatDuMarche {
   ventes: Vente[];
   // Les coupes des autres en attente d'un acheteur, mois après mois (D-0392 P3).
   attente?: SuiviDeLAttente;
+  // Ce que les autres ont présenté et vendu en séance, mois après mois (D-0393 P2).
+  seances?: SuiviDesSeances;
 }
 
 // De gré à gré, ou resté invendu à une séance : il part quand un acheteur se présente.
@@ -319,7 +324,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return {
       ...etat,
       lots: etat.lots.filter((l) => l.id !== lot.id),
-      ventes: [...etat.ventes, { jour, lot: lot.id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix, aScierM3, ...pour(achat) }],
+      ventes: [...etat.ventes, { jour, lot: lot.id, unite: lot.unite, vendeur: lot.vendeur, acheteur, prix, aScierM3, volumeAnnonce: lot.volumeAnnonce, ...pour(achat) }],
       cotations: [...etat.cotations, ...cotations],
       prochaineCotation: etat.prochaineCotation + cotations.length,
     };
@@ -450,7 +455,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const suivantLot = { ...l, enGreAGre: true };
       return montants.length === 0 ? suivantLot : refuserUneOffre(suivantLot, Math.max(...montants), etat.indices, contexte.jourDeJeu);
     });
-    return retirerLesInvendus({ ...suivant, derniereSeance, lots: lotsRestants }, contexte);
+    const forets = contexte.lire<EtatDesForets>('forets');
+    const desAutres = catalogue.filter((l) => !leJoueurVend(monde(), forets, l));
+    const m3 = (presentes: LotSurPied[]) => versM3(presentes.reduce((s, l) => s + l.volumeAnnonce, 0));
+    const seances = noterUneSeance(etat.seances ?? fermerLeMoisDesSeances(undefined), { presenteM3: m3(desAutres), venduM3: m3(desAutres.filter((l) => vendus.has(l.id))) });
+    return retirerLesInvendus({ ...suivant, derniereSeance, lots: lotsRestants, seances }, contexte);
   }
 
   // D-0289 P5 : après plusieurs séances sans acheteur, le lot est retiré et revient plus tard.
@@ -556,11 +565,15 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }),
     agir(etat, contexte) {
       const { jourDeJeu } = contexte;
-      const apresLaSeance = estJourDeSeance(jourDeJeu, monde(), p) ? tenirLaSeance(etat as EtatDuMarche, contexte) : (etat as EtatDuMarche);
+      const marche = etat as EtatDuMarche;
+      const duJour = estPremierJourDuMois(jourDeJeu) ? { ...marche, seances: fermerLeMoisDesSeances(marche.seances) } : marche;
+      const apresLaSeance = estJourDeSeance(jourDeJeu, monde(), p) ? tenirLaSeance(duJour, contexte) : duJour;
       if (!estPremierJourDuMois(jourDeJeu)) return apresLaSeance;
       const forets = contexte.lire<EtatDesForets>('forets');
       const enAttente = apresLaSeance.lots.filter((l) => attendUnAcheteur(l) && !leJoueurVend(monde(), forets, l)).map(({ id, volumeAnnonce }) => ({ id, volume: volumeAnnonce }));
-      return { ...mettreAJourLesIndices(apresLaSeance, jourDeJeu), attente: commencerLeMois(apresLaSeance.attente, enAttente) };
+      // Un lot retiré sans acheteur n'est pas vendu : il reviendra (D-0289 P5).
+      const vendus = apresLaSeance.ventes.map(({ lot, volumeAnnonce }) => ({ id: lot, volume: volumeAnnonce }));
+      return { ...mettreAJourLesIndices(apresLaSeance, jourDeJeu), attente: commencerLeMois(apresLaSeance.attente, enAttente, vendus) };
     },
     executerOrdre: (etat, ordre: Ordre, contexte) => executer(etat as EtatDuMarche, ordre as unknown as OrdreDuMarche, contexte),
   };

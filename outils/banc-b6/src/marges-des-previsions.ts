@@ -30,7 +30,7 @@ const vendus = new Map<number, number>();
 const transportes = new Map<number, number>();
 const noter = (mois: Map<number, number>, jour: number, m3: number) => mois.set(premierJourDuMois(jour), (mois.get(premierJourDuMois(jour)) ?? 0) + m3);
 
-// Un lot se compte le jour où il quitte le catalogue, vendu ou retiré : la prévision ne dit pas s'il trouvera preneur.
+// Un lot se compte le jour où il se vend : la prévision ne compte que la part qui trouve preneur (D-0393 P2).
 const catalogue = (etat: EtatPartie) => new Map((etat.modules.marche as EtatDuMarche).lots.filter((l) => l.enVenteDepuis !== null).map((l) => [l.id, versM3(l.volumeAnnonce)]));
 // Un lot coupé le matin peut partir le jour même : on compare le bord des routes juste avant et juste après les camions.
 const auBord = (stocks: unknown) => (stocks as EtatDesStocks).lots.reduce((s, l) => s + (l.emplacement.type === 'bord_de_route' && l.unite >= 0 ? versM3(l.volume) : 0), 0);
@@ -53,7 +53,8 @@ while (etat.jourCourant < fin) {
   if (jour >= PREMIERE_PREVISION && jour === premierJourDuMois(jour) && moisVus++ % MOIS_ENTRE_PREVISIONS === 0) faites.push({ jour, vue: partie.vueDesPrevisions(etat) });
   etat = avancer(modules, etat, [], jour + 1, parametres).etat;
   const lotsDuSoir = catalogue(etat);
-  for (const [id, m3] of lots) if (!lotsDuSoir.has(id)) noter(vendus, jour, m3);
+  const vendusCeJour = new Set((etat.modules.marche as EtatDuMarche).ventes.filter((v) => v.jour === jour).map((v) => v.lot));
+  for (const [id, m3] of lots) if (!lotsDuSoir.has(id) && vendusCeJour.has(id)) noter(vendus, jour, m3);
   lots = lotsDuSoir;
 }
 

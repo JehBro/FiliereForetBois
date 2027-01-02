@@ -122,7 +122,7 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
     const aVenir = siensDe(lire).map((b) => b.id).filter((chantier) => regles.refus({ type: 'decaler_un_chantier', chantier }, lire) === null);
     return {
       niveau: (programme ?? AUTOMATIQUE).niveau,
-      semaines: lundisAPlanifier(jour, p).map((lundi) => ({
+      semaines: lundisAPlanifier('chantiers', jour, p).map((lundi) => ({
         du: lundi, lundi, lignes: lignesDeLaSemaine(programme, lundi),
         proposition: aVenir.filter((id) => {
           const debut = previsions.get(id)?.debut;

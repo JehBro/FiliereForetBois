@@ -16,7 +16,7 @@ export type ForetDuCalendrier = Calendrier['forets'][number];
 export type SorteDuCalendrier = 'entretien' | 'finale';
 
 export const COMMENT_MARCHE_LE_CALENDRIER = 'Le premier du mois choisi, le jeu met votre coupe en vente, comme si vous le demandiez ce jour-là. D’ici là, vous pouvez la déplacer ou la retirer. Rien ne se coupe sans votre accord.';
-export const COMMENT_LIRE_LES_MOIS = 'Chantiers en file : le bois que les entreprises du bassin ont déjà à couper, au rythme d’aujourd’hui. Mis en vente : le bois des autres propriétaires, catalogue et estimation ensemble. Plus il y en a, plus les acheteurs ont le choix.';
+export const COMMENT_LIRE_LES_MOIS = 'Chantiers en file : le bois que les entreprises du bassin ont déjà à couper, au rythme d’aujourd’hui. Ventes du bassin : le bois que les autres propriétaires vendront sans doute. Plus il y en a, plus les acheteurs ont le choix.';
 export const CALENDRIER_VIDE = 'Aucune coupe à votre calendrier.';
 export const RIEN_A_PROPOSER = 'Le jeu n’a aucune coupe à vous proposer pour les mois qui viennent.';
 export const COMMENT_SONT_CHOISIES = 'Ces coupes viennent de votre plan de gestion ou, si vous n’en avez pas, de celui qu’un professionnel vous proposerait. Le mois est celui où il se vendra le moins de bois dans le bassin. Changez ce que vous voulez, puis validez.';

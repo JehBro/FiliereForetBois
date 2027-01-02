@@ -37,6 +37,7 @@ export type OrdreDePlan =
 export type RefusDOrdreDePlan = 'scierie_inconnue' | 'semaine_commencee' | 'commande_refusee' | RefusDeChantier | RefusDeVoyage;
 
 const TYPES: string[] = ['choisir_le_niveau_des_achats', 'choisir_le_niveau_des_chantiers', 'choisir_le_niveau_des_camions', 'planifier_les_achats', 'planifier_les_chantiers', 'planifier_les_camions'] satisfies OrdreDePlan['type'][];
+const PLAN_DE_LA_SEMAINE = { planifier_les_achats: 'achats', planifier_les_chantiers: 'chantiers', planifier_les_camions: 'camions' } as const;
 const LIGNES_AU_PLUS = 300; // constante : technique, un mois de chantiers ou de camions d'un très gros joueur
 
 export const estUnOrdreDePlan = <O extends { type: string }>(ordre: O | OrdreDePlan): ordre is OrdreDePlan => TYPES.includes(ordre.type);
@@ -93,7 +94,7 @@ export function creerPlansDuJoueur(monde: () => Monde, p: Parametres) {
     }
     if ('niveau' in ordre) return null;
     if (ordre.lundi < jour) return 'semaine_commencee';
-    if (!lundisAPlanifier(jour, p).includes(ordre.lundi)) return 'commande_refusee';
+    if (!lundisAPlanifier(PLAN_DE_LA_SEMAINE[ordre.type], jour, p).includes(ordre.lundi)) return 'commande_refusee';
     if (ordre.lignes === null || ordre.type === 'planifier_les_achats') return null;
     if (ordre.type === 'planifier_les_camions') return creerReglesDeVoyage(monde, p).refusDeLaSemaine(ordre.lundi, ordre.lignes, jour, lire);
     // Un chantier qui a commencé continue, quel que soit le plan.

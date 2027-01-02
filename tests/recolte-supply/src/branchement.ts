@@ -37,6 +37,10 @@ import { delaiAvantPerte } from '../../../noyau/src/supply/delai-avant-perte';
 import { parametresDeDegradation } from '../../../noyau/src/supply/degradation';
 import * as consignes from '../../../noyau/src/supply/consignes';
 import * as transformation from '../../../noyau/src/scierie/transformation';
+import { partDesLotsPresentesQuiSeVend } from '../../../noyau/src/marche/part-vendue-en-seance';
+import { avecLOrdreDePlan, type PlansDuJoueur } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
+import { AUTOMATIQUE, fixerLaSemaine, lignesDeLaSemaine, semainePeutEtreFixee, type Programme } from '../../../noyau/src/partie-assemblee/programme';
+import { dansLOrdreDeLaFile } from '../../../noyau/src/recolte/exploitation';
 import { partQuiPartEnUnMois } from '../../../noyau/src/supply/attente';
 import * as pilotage from '../../../noyau/src/supply/pilotage';
 import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
@@ -88,6 +92,7 @@ const DELAIS_ICPE = lireTable(PARAMETRES_DU_JEU, 'delai_mise_en_service_icpe_moi
 export const Transformation: ModuleTransformation = {
   ...transformation,
   partQuiPartEnUnMois,
+  partDesLotsPresentesQuiSeVend,
   delaiICPEMois: (regime, tirage, chanceCoderst) =>
     transformation.delaiICPEMois(regime, tirage, chanceCoderst, {
       declaration: DELAIS_ICPE.declaration,
@@ -98,5 +103,20 @@ export const Transformation: ModuleTransformation = {
 // Prix d'essai : le vrai n'est pas publié (D-0355 P5).
 const AVEC_UN_PRIX_DESSAI = { ...PARAMETRES_DU_JEU, valeurs: { ...PARAMETRES_DU_JEU.valeurs, prix_bois_industrie_t: 40 } };
 export const Recolte: ModuleRecolte = { ...creerRecolte(AVEC_UN_PRIX_DESSAI), ...creerEquipes(PARAMETRES_DU_JEU), lotsBordDeRouteDeLExploitant };
-export const Pilotage: ModulePilotage = pilotage;
+export const Pilotage: ModulePilotage = {
+  ...pilotage,
+  semainePeutEtreFixee,
+  // La semaine d'avant a demandé ce qu'elle n'a pas trouvé : elle ne change rien à celle-ci.
+  achatsVoulusDeLaSemaine(semaineFixeeM3, volumeSelonC2M3, nonTrouvesM3) {
+    const avant = fixerLaSemaine(AUTOMATIQUE as Programme<number>, 0, [nonTrouvesM3]);
+    const programme = semaineFixeeM3 === null ? avant : fixerLaSemaine(avant, 7, [semaineFixeeM3]);
+    return lignesDeLaSemaine(programme, 7)?.reduce((s, m3) => s + m3, 0) ?? volumeSelonC2M3;
+  },
+  // Comme dans la journée : ceux qui ne sont pas cochés sont mis de côté, puis remis dans la file.
+  ordreDeLaFileDesChantiers(file) {
+    const chantiers = file.map((c, rang) => ({ ...c, id: rang, nom: c.id, entreEnFile: rang }));
+    return dansLOrdreDeLaFile([...chantiers.filter((c) => c.coche), ...chantiers.filter((c) => !c.coche)]).map((c) => c.nom);
+  },
+  camionsApresRetourEnAutomatique: (reservations) => avecLOrdreDePlan<PlansDuJoueur & { reservations: typeof reservations }>({ reservations }, { type: 'choisir_le_niveau_des_camions', niveau: 'automatique' }).reservations,
+};
 export const Carnet: ModuleCarnet = carnet;
