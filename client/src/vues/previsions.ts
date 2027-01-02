@@ -21,8 +21,8 @@ export const ZONES: Record<Secteur, string> = { nord_ouest: 'Nord-ouest', nord_e
 export const QUALITES: ClasseDeQualite[] = ['Q1', 'Q2', 'Q3', 'rebut'];
 export const nomDeLaQualite = (qualite: ClasseDeQualite): string => indicationDeClasseDeQualite(qualite).libelle;
 
-export const CE_QUI_EST_PREVU = 'Le bois déjà au catalogue et celui que les autres propriétaires vendront sans doute, d’après leurs forêts et leurs habitudes. Vos propres coupes sont à part, plus bas.';
-export const AUCUNE_COUPE_PREVUE = 'Aucune de vos coupes n’est en vente ni inscrite à votre plan de gestion pour ces douze mois.';
+export const CE_QUI_EST_PREVU = 'Le bois déjà au catalogue et celui que les autres propriétaires vendront sans doute, d’après leurs forêts et leurs habitudes. Une coupe présentée en séance ne trouve pas toujours preneur : seule compte la part qui se vend d’ordinaire. Vos propres coupes sont à part, plus bas.';
+export const AUCUNE_COUPE_PREVUE = 'Aucune de vos coupes n’est en vente, ni inscrite à votre calendrier ou à votre plan de gestion pour ces douze mois.';
 export const CE_QUI_SE_TRANSPORTE = 'Le bois à scier qui part du bord des routes. Le vôtre est exact : il sort de vos chantiers ouverts. Celui des autres est une estimation.';
 export const COMMENT_LIRE_LES_ZONES = 'Le bassin est découpé en quatre zones. « À connaître » : le bois n’est pas encore vendu.';
 export const COMMENT_LIRE_MA_SCIERIE = 'À gauche, ce que vos coupes et vos contrats doivent apporter, toutes essences et toutes zones ensemble. À droite, le bois sur pied que vous pourriez acheter, selon vos choix.';
@@ -81,11 +81,12 @@ export const ligneDuMois = ({ mois, auCatalogueM3, estimeM3 }: VentesDuMois): st
 const parNom = (a: string, b: string) => nomDeLEssence(a).localeCompare(nomDeLEssence(b));
 export const essencesPrevues = ({ bois }: Previsions['ventes']): string[] => [...new Set(bois.map((b) => b.essence))].sort(parNom);
 
-const ETATS: Record<MaCoupePrevue['etat'], string> = { en_vente: 'En vente', attend_l_autorisation: 'Attend l’autorisation', au_plan: 'Au plan de gestion' };
+const ETATS: Record<MaCoupePrevue['etat'], string> = { en_vente: 'En vente', attend_l_autorisation: 'Attend l’autorisation', au_calendrier: 'À votre calendrier', au_plan: 'Au plan de gestion' };
 
 function quand({ etat, le }: MaCoupePrevue<DateDeJeu>): string {
   if (le === null) return 'Dès maintenant';
   if (etat === 'au_plan') return `Année ${le.annee}`;
+  if (etat === 'au_calendrier') return nomCourtDuMois(le);
   return etat === 'en_vente' ? `Séance du ${dateEnClair(le)}` : `Réponse le ${dateEnClair(le)}`;
 }
 

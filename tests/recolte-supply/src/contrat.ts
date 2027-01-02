@@ -601,6 +601,12 @@ export interface ModuleTransformation {
    * Sans aucun mois passé, rend 1 (tout le bois en attente compte, comme avant). Les mois sont donnés du plus ancien au plus récent.
    */
   partQuiPartEnUnMois(moisPasses: { enAttenteAuDebutM3: number; partiDansLeMoisM3: number }[]): number;
+  /**
+   * D-0393 P2 (option C) : part des lots présentés qui se vend, appliquée à la prévision des ventes. Rapport des sommes
+   * sur les 6 derniers mois de la partie (les mois disponibles s'il y en a moins), comme D-0392 P3 : volume vendu ÷ volume présenté.
+   * Mois donnés du plus ancien au plus récent. D-0393 (précision) : sans aucun mois passé, rend 1.
+   */
+  partDesLotsPresentesQuiSeVend(moisPasses: { presenteM3: number; venduM3: number }[]): number;
 }
 
 // ---------------------------------------------------------------- pilotage de la supply à la semaine (D-0160, I-0048)
@@ -644,6 +650,20 @@ export interface ModulePilotage {
   semaineDuPlan(jourDuPlan: Jour, jourSemaineDepart: number): { premierJour: Jour; dernierJour: Jour };
   /** D-0215 J3 : le préavis d'annulation se compte depuis le jour du plan. */
   preavisJours(jourDuPlan: Jour, jourDuCamion: Jour): number;
+  /**
+   * D-0394 P1 : une semaine se fixe au plus quatre semaines à l'avance (trois pour les camions) ; non fixée, elle se joue en automatique.
+   * [CONTRAT PROPOSÉ] semainesDAvance = 1 pour la semaine suivante.
+   */
+  semainePeutEtreFixee(plan: 'achats' | 'chantiers' | 'camions', semainesDAvance: number): boolean;
+  /**
+   * D-0394 P2 : volume d'achats voulu pour une semaine. Fixée, elle remplace la consigne C2 ; non fixée (null), C2 s'applique.
+   * Les achats non trouvés ne passent pas à la semaine suivante. [CONTRAT PROPOSÉ] pour la forme.
+   */
+  achatsVoulusDeLaSemaine(semaineFixeeM3: number | null, volumeSelonC2M3: number, nonTrouvesSemainePrecedenteM3: number): number;
+  /** D-0394 P1 : cocher un chantier ne le fait pas passer devant les autres dans la file. Rend les identifiants dans l'ordre de la file. */
+  ordreDeLaFileDesChantiers(file: { id: string; coche: boolean }[]): string[];
+  /** D-0394 P1 : repasser en automatique garde les camions déjà réservés. [CONTRAT PROPOSÉ] pour la forme. */
+  camionsApresRetourEnAutomatique(reservations: { semaine: number; voyages: number }[]): { semaine: number; voyages: number }[];
 }
 
 // ---------------------------------------------------------------- récolte : valeurs et règles de D-0247

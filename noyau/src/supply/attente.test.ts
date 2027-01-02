@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { depuisM3 } from '../foret/grandeurs';
-import { commencerLeMois, departsParMois, partQuiPartEnUnMois, type SuiviDeLAttente } from './attente';
+import { commencerLeMois, departsParMois, partQuiPartEnUnMois, partRetireeEnUnMois, type SuiviDeLAttente } from './attente';
 
 const lot = (id: number, m3: number) => ({ id, volume: depuisM3(m3) });
 
@@ -13,6 +13,12 @@ describe('le suivi, mois après mois', () => {
     const fevrier = commencerLeMois(janvier, [lot(2, 40), lot(3, 500)]);
     expect(fevrier.passes).toEqual([{ enAttenteAuDebutM3: 160, partiDansLeMoisM3: 120 }]);
     expect(partQuiPartEnUnMois(fevrier.passes)).toBeCloseTo(0.75, 9);
+  });
+
+  it('un bois retiré de la vente ne compte pas comme vendu', () => {
+    const fevrier = commencerLeMois(commencerLeMois(undefined, [lot(1, 100), lot(2, 60)]), [], [lot(2, 60), lot(9, 500)]);
+    expect(fevrier.passes).toEqual([{ enAttenteAuDebutM3: 160, partiDansLeMoisM3: 60, retireDansLeMoisM3: 100 }]);
+    expect(partRetireeEnUnMois(fevrier.passes)).toBeCloseTo(0.625, 9);
   });
 
   it('les six derniers mois seulement', () => {
@@ -29,6 +35,10 @@ describe('les départs à venir', () => {
 
   it('le mois en cours ne compte que pour ses jours restants', () => {
     expect(departsParMois(0, 2, 0.5, 0.5).map((d) => d.part)).toEqual([0.25, 0.375]);
+  });
+
+  it('ce qui se retire chaque mois ne part plus ensuite', () => {
+    expect(departsParMois(1, 4, 0.5, 0.1, 0.3).map((d) => d.part)).toEqual([0.5, expect.closeTo(0.1, 9), expect.closeTo(0.02, 9)]);
   });
 
   it('sans mois passé, tout part le mois où il arrive', () => {

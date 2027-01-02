@@ -277,6 +277,12 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect(corps.transports.mois).toHaveLength(6);
     expect(corps.ventes.bois.length).toBeGreaterThan(0);
     expect(corps.scieries).toEqual([]);
+    // U-0150 : sans forêt, rien à programmer.
+    expect(corps.calendrier).toMatchObject({ coupes: [], proposees: [], forets: [] });
+    expect(corps.calendrier.moisPossibles[0].le).toHaveProperty('annee');
+    const demande = { type: 'programmer_une_coupe', unite: 0, mois: corps.calendrier.moisPossibles[0].numero, demande: { type: 'vendre_une_coupe', unite: 0, coupe: 'finale', enSeance: true, prixMinimum: 100_000 } };
+    expect((await appeler('POST', '/api/partie/commandes', session, demande)).corps).toEqual({ erreur: 'pas_a_vous' });
+    expect((await appeler('POST', '/api/partie/commandes', session, { ...demande, demande: null })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
   it('V7 : un contrat que personne ne propose est refusé', async () => {

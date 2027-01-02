@@ -6,45 +6,56 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-108 : parc à grumes, pannes, prévisions et négoce de sciages, lectures à confirmer
-Où : U-0028, D-0013, D-0243 P3 ; U-0146, R06-21 ; D-0392 P2 à P4, D-0390
+### Remontée R-110 : calendrier de coupes, niveau automatique à trancher et lectures à confirmer
+Où : U-0150, D-0160 S7 et S10 ; R05-01, U-0128, U-0147
+Constat : U-0150 demande trois niveaux d'automatisation pour le calendrier de coupes, et D-0160 S7 fait de l'automatique le niveau par défaut, qui joue aussi pendant l'absence. Mais R05-01 dit que « les décisions forestières restent prises une à une par le joueur », et aucune consigne n'existe pour vendre du bois sur pied. Un automatique par défaut vendrait donc les arbres du joueur sans le lui demander.
+
+1. Construits : le niveau à la main (le joueur choisit le mois de chaque coupe) et l'assisté (le jeu propose des coupes, le joueur corrige et valide une par une). L'automatique n'est pas construit : une coupe que le joueur n'a pas inscrite ne part pas.
+
+2. Lectures des deux niveaux construits :
+a. Une coupe se programme forêt par forêt, une seule à la fois par forêt, pour l'un des onze mois qui suivent le mois en cours.
+b. Le premier du mois choisi, la demande part aux mêmes règles que si le joueur la faisait ce jour-là. Hors du plan de gestion, l'autorisation se demande donc ce jour-là. Si la coupe n'est plus possible, elle quitte le calendrier et le journal le dit.
+c. Les propositions suivent le plan de gestion, avec sa tolérance pour une coupe en retard. Sans plan, elles suivent le programme qu'un professionnel proposerait.
+d. Le mois proposé est celui, dans l'année prévue, où il se vendra le moins de bois dans le bassin, les coupes déjà au calendrier comprises. La file des entreprises et les contrats sont affichés, mais ne changent pas ce choix.
+e. Une forêt rattachée à une scierie du joueur lui est proposée en livraison. Les autres passent en séance, au prix minimum habituel quand la forêt est expertisée ; sinon le joueur fixe le prix.
+f. Les forêts gérées pour d'autres se programment aussi.
+
+Ce qui est bloqué : le niveau automatique de U-0150.
+Options vues : A. un automatique que le joueur choisit lui-même, désactivé au départ : il met en vente, l'année prévue, les seules coupes de son plan de gestion agréé ; B. le même, actif par défaut comme le veut D-0160 S7 : rien ne se perd pendant une longue absence, mais un joueur peut découvrir des forêts coupées ; C. pas d'automatique pour les coupes : R05-01 reste entière, mais un joueur absent longtemps laisse passer les coupes de son plan.
+Recommandation du développeur : A, non décidée. Le joueur a déjà choisi ces coupes une à une dans son plan, et rien ne part sans qu'il l'ait demandé.
+
+### Remontée R-111 : la prévision corrigée, et les séances qui vendent trop peu de lots
+Où : D-0393 P2 et sa condition de réouverture, D-0392 P3, D-0356 P1 et P2, D-0343 P4, D-0289 P5
 Constat :
 
-1. Le parc à grumes (U-0028) est construit pour toutes les scieries, celles des bots comprises. Voici comment le registre est lu :
-a. D-0243 P3 répartit les boxes « selon le mix de diamètres », mais le fichier de paramètres ne donne pas ce mix. Il se calcule au départ de la partie : le bois à scier des forêts du bassin, pour les essences que la scierie peut scier, rangé selon le diamètre moyen de chaque forêt. Il ne change plus ensuite.
-b. Les camions déchargent au stock d'entrée, et le tri se fait le soir. Ce qui ne tient pas dans son box reste à l'entrée, et la ligne peut le scier.
-c. Un camion ne décharge pas si le box de son bois est plein, ou si l'entrée n'a plus de place. Un lot plus gros que l'entrée passe quand elle est vide, sinon il attendrait toujours.
-d. Le bois du premier jour et celui acheté hors du bassin n'ont pas de diamètre connu : ils se partagent entre les boxes selon le mix, et seul le stock d'entrée peut les refuser.
-e. Sur deux ans, en Nouvelle-Aquitaine, les scieries des bots scient autant qu'avant, à 2 % près, et aucune ne ferme de plus. Leurs parcs sont un peu moins remplis, et un peu plus de bois attend au bord des routes.
+1. **J'ai donné une mesure fausse dans R-108.** « Il se vend d'ordinaire 84 % de ce qui est prévu » comptait tous les bois qui quittaient le catalogue, ceux retirés sans acheteur compris. En ne comptant que le bois vendu, c'était environ 51 %. D-0393 a donc rapproché ces 84 % de la part des lots vendus par séance à tort.
 
-2. Les pannes de ligne (D-0392 P2) tombent au hasard, indépendamment d'une scierie et d'un jour à l'autre. Leur nombre varie donc d'une année à l'autre, autour de la moyenne. Le joueur l'apprend le jour même, dans son journal. Avec un plan de production, le retard se rattrape les jours suivants de la semaine.
+2. **Une séance du jeu vend 32 % des lots présentés**, et 29 % de ceux présentés pour la première fois (six parties de cinq ans, avec les bots seuls, de 24 à 40 % selon la partie). Le repère est de 84 %, avec une tolérance de 63 à 100 % (D-0356). La moitié des lots invendus à leur première séance n'ont reçu aucune offre. R-70 donnait déjà 20 à 44 %.
 
-3. La prévision (D-0392 P3) lit « parti dans le mois » comme ce qui est parti du bois déjà en attente au début du mois. Le mois en cours compte pour ses jours restants. Une coupe qui attend sa séance compte entière à cette séance ; invendue, elle rejoint le bois en attente. Le bois et les coupes du joueur restent exacts.
+3. **La prévision est corrigée avec ce qui se mesure dans la partie**, sur six mois et par un rapport des sommes : la part des lots présentés qui se vend (D-0393 P2), la part du bois en attente qui se vend en un mois (D-0392 P3), et la part de ce bois qui est retirée de la vente, qui ne compte plus. C'est cette troisième part qui manquait. Un lot invendu en séance rejoint le bois en attente au début du mois suivant.
 
-4. La marge est remesurée sur les six mêmes parties. Ventes : 20 % sur douze mois (25 % avant), 39 % pour un mois seul (44 %). Transports : 47 % sur six mois (70 %), 48 % pour un mois seul (70 %). Ces valeurs sont à inscrire au fichier de paramètres du registre. D'ici là, elles vivent dans `parametres/parametres-mesures.json` et passent devant les anciennes.
-   L'écart reste du même côté, ce que D-0392 donne comme condition de réouverture : il se vend d'ordinaire 84 % de ce qui est prévu, et il se transporte 61 % du volume prévu.
-   Options vues : A. garder la prévision et sa marge ; B. corriger chaque prévision par le rapport entre le réel et le prévu des mois passés de la partie, ce qui retire le penchant sans en chercher la cause ; C. chercher d'abord la cause, qui peut aussi venir des ventes prévues, d'où découlent une partie des transports.
-   Recommandation du développeur : C, puis B si rien ne s'explique ; non décidée. En attendant, A est construite.
+| Six parties de cinq ans | Avant | Maintenant |
+| --- | --- | --- |
+| Ventes : bois vendu, rapporté au bois prévu | 51 % | 88 % |
+| Ventes : marge sur douze mois, et pour un mois | 20 % et 39 % (retraits comptés comme des ventes) | 21 % et 55 % |
+| Transports : bois parti, rapporté au bois prévu | 60 % | 87 % |
+| Transports : marge sur six mois, et pour un mois | 47 % et 48 % | 23 % et 32 % |
 
-5. L'achat de sciages (U-0146) se fait depuis le carnet. Lectures : le joueur achète d'un coup tout ce qui manque à une commande acceptée, et rien d'autre ; le négociant a toujours ce qu'il faut et livre le jour même ; il se paie au même délai que les ventes de sciages ; quand un produit mêle deux qualités, le prix du marché est leur moyenne. Aucune scierie de bot ne vend ses sciages au joueur : seul le négociant est construit.
+   Le penchant des transports venait donc surtout des ventes. Les deux prévisions annoncent encore un peu trop, de 12 à 13 % : la condition de réouverture de D-0393 reste remplie.
 
-Ce qui est bloqué : rien.
-
-### Remontée R-109 : plans d'achats, de chantiers et de camions, lectures à confirmer
-Où : U-0147, D-0160 S4 et S7, R05-01 bis ; D-0326 P6, D-0222, D-0392
-Constat : D-0160 S7 donne trois niveaux à chaque plan, mais ne dit pas ce qu'une semaine contient pour les achats, les chantiers et les camions. Les trois plans sont construits sur le modèle du plan de production. Voici les lectures :
-
-1. Une semaine que le joueur n'a pas fixée se joue en automatique, comme D-0392 l'a confirmé pour la production. Les semaines se fixent jusqu'à quatre à l'avance, trois pour les camions, qui se réservent au plus 28 jours avant.
-2. Achats, scierie par scierie : une semaine fixée remplace la consigne C2, avec les mêmes lignes (essence, diamètre, volume, prix maximal). La scierie ne cherche que ces bois et n'en fait pas venir de l'extérieur. Ce qu'elle n'a pas trouvé ne se reporte pas à la semaine suivante. Une semaine vide n'achète rien. La proposition suit ce que la scierie ferait seule, d'après les lots en vente aujourd'hui.
-3. Chantiers : le joueur coche ceux qui peuvent commencer dans la semaine. Les autres attendent et gardent leur place dans la file ; un chantier commencé continue. Cocher ne fait pas passer devant les autres : le chantier commence si son tour vient. Un chantier né après coup, dans une semaine déjà fixée, attend lui aussi la semaine suivante. La proposition coche ceux qui commenceraient d'eux-mêmes.
-4. Camions : fixer une semaine, c'est réserver ses voyages auprès du transporteur, aux règles des réservations. Corriger une semaine annule ce qui change, et le transporteur s'en souvient (D-0222). Cette semaine-là, il ne vient chercher en forêt que le bois réservé. Les camions du joueur roulent toujours selon la consigne C4, et les transferts entre ses sites ne changent pas.
-5. Repasser en automatique oublie les semaines fixées, mais garde les camions déjà réservés.
+4. La marge remesurée vit dans `parametres/parametres-mesures.json`. Elle est à inscrire au fichier de paramètres du registre : ventes 0,21 et 0,55, transports 0,23 et 0,32.
 
 Ce qui est bloqué : rien.
-Options vues : A. garder ces lectures ; B. reporter à la semaine suivante les achats manqués, ce qui suit mieux un volume visé mais peut faire acheter beaucoup d'un coup ; C. faire planifier aussi les camions du joueur, ce qui donne plus de contrôle mais laisse des chauffeurs payés à l'arrêt si la semaine est mal remplie.
-Recommandation du développeur : A, non décidée.
+Options vues : A. garder la prévision ainsi, et instruire à part la faible vente en séance, comme le prévoit D-0356 P2 : pour le joueur, trouver preneur en séance reste difficile tant que ce n'est pas corrigé ; B. affiner encore la prévision d'abord : elle serait à refaire si les séances changent ; C. accepter 32 % comme une différence connue avec le réel, et changer le repère.
+Recommandation du développeur : A, non décidée. La prévision suit d'elle-même les séances, puisqu'elle mesure chaque partie. Le vrai écart avec le réel est dans les séances.
 
 ## Closes
+
+### Remontée R-109 : plans d'achats, de chantiers et de camions, lectures à confirmer
+Close par D-0394 (2027-01-02) : toutes les lectures sont confirmées, les achats manqués ne se reportent pas et les camions du joueur gardent la consigne C4. Une semaine de camions se fixe au plus trois semaines à l'avance, quel que soit le jour.
+
+### Remontée R-108 : parc à grumes, pannes, prévisions et négoce de sciages, lectures à confirmer
+Close par D-0393 (2027-01-02), construite : les lectures sont confirmées, et la prévision ne compte que la part des lots présentés qui se vend. La nouvelle mesure corrige un chiffre faux de cette remontée : voir R-111.
 
 ### Remontée R-107 : plan de production, lectures à confirmer ; marge mesurée des prévisions
 Close par D-0392 (2027-01-01), construite. Les lectures 1a à 1g sont confirmées ; les lignes ont de grosses pannes, à débit moyen égal ; chaque mois, les prévisions ne comptent que la part du bois en attente qui part d'ordinaire en un mois. La marge remesurée et le penchant qui reste sont dans R-108.

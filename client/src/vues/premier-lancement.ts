@@ -247,6 +247,8 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   pas_d_aide: 'Aucune aide n’est à demander pour cette forêt.',
   rien_a_degager: 'Aucune jeune plantation n’attend votre réponse ici.',
   rien_a_couper: 'Il n’y a rien à couper ainsi pour l’instant.',
+  mois_impossible: 'Ce mois ne se choisit plus : rouvrez votre calendrier.',
+  pas_au_calendrier: 'Cette coupe n’est plus à votre calendrier.',
   pas_en_vente: 'Aucune coupe n’est en vente ici.',
   plafond_emprunt_depasse: 'La banque ne prête pas autant : vos biens ne garantissent pas ce montant.',
   echeance_impayee: 'La banque ne prête plus tant qu’une échéance est en retard.',

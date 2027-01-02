@@ -160,8 +160,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
 
   function planDeCamions(jour: number, lire: LireModule): VueDesVoyages['plan'] {
     const programme = lire<EtatDesPlans>('plans').camions;
-    const dernier = voyages.joursPossibles(jour).at(-1)!;
-    const semaines = lundisAPlanifier(jour, p).filter((lundi) => lundi + JOURS_PAR_SEMAINE - 1 <= dernier).map((lundi) => ({ lundi, fixee: lignesDeLaSemaine(programme, lundi) !== null }));
+    const semaines = lundisAPlanifier('camions', jour, p).map((lundi) => ({ lundi, fixee: lignesDeLaSemaine(programme, lundi) !== null }));
     const propositions = proposerDesCamions(semaines.filter((s) => !s.fixee).map((s) => s.lundi), jour, lire);
     const { reservations } = lire<EtatDesVoyages>(MODULE_DES_VOYAGES);
     return {

@@ -27,6 +27,7 @@ const PREVISIONS: Previsions = {
     abattu: [{ coupeEn: le(3, 10), secteur: 'nord_est', essence: 'epicea', qualite: 'Q2', volumeM3: 40, aMoi: true }],
   }],
   budgetCentimes: 5_000_000,
+  calendrier: { parMois: [{ enFileM3: 0, aLivrerM3: 0, aRecevoirM3: 0 }, { enFileM3: 0, aLivrerM3: 0, aRecevoirM3: 0 }], attenteMois: 0, coupes: [], proposees: [], forets: [], scieries: [], moisPossibles: [] },
 };
 const { ventes, transports, scieries: [scierie] } = PREVISIONS;
 

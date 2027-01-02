@@ -59,7 +59,7 @@ export function creerVueDuPlanDeProduction(monde: () => Monde, p: Parametres) {
       commandes.set(cle, { ...connue, boisM3: connue.boisM3 + (volumeM3 - pretM3) / monde().essences[essence].scie!.partSciee, echeanceLe: Math.min(connue.echeanceLe, echeance) });
     }
 
-    const aRemplir = lundisAPlanifier(jour, p).map((lundi) => ({ lundi, capacite: capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire }), lignes: lignesDeLaSemaine(programmes?.[scierie.rang], lundi) }));
+    const aRemplir = lundisAPlanifier('production', jour, p).map((lundi) => ({ lundi, capacite: capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire }), lignes: lignesDeLaSemaine(programmes?.[scierie.rang], lundi) }));
     const propositions = proposerLesSemaines(lots, aRemplir, monde());
     const ordre = (sorte: SorteDeGrumes) => [...bois.keys()].indexOf(cleDeLaSorte(sorte));
     const gardees = (semainesPlanifiees?.[scierie.rang] ?? []).filter((s) => s.lundi + SEMAINES_A_PLANIFIER * JOURS_PAR_SEMAINE > jour);

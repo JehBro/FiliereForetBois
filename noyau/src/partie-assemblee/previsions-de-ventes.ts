@@ -11,13 +11,15 @@ import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance'
 import { creerHasard, deriverGraine, tirerEntier } from '../hasard/hasard';
 import { NOMBRE_DE_MOTS_32 } from '../hasard/mots32';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { partDesLotsPresentesQuiSeVend } from '../marche/part-vendue-en-seance';
 import { creerEstimation, volumeAnnonce } from '../recolte/estimation';
-import { departsParMois, partQuiPartEnUnMois, type SuiviDeLAttente } from '../supply/attente';
+import { departsParMois, partQuiPartEnUnMois, partRetireeEnUnMois, type SuiviDeLAttente } from '../supply/attente';
 import type { ClasseQualite } from '../supply/stocks';
 import { debutDeLAnnee, moisPlusTard, positionDansLAnnee, premierJourDuMois } from '../temps/calendrier';
 import type { EtatDesAutorisations } from './autorisations';
 import { boisDuLot } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
+import { calendrierDuJoueur } from './calendrier-de-coupes';
 import type { LireModule } from './commandes-de-foret';
 import { boisDeLaCoupe, COUPE_DES_CHABLIS, coupePossible, sciagesParClasse, volumeTotal, type Composant, type Coupe } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
@@ -48,7 +50,8 @@ export interface MaCoupePrevue<Date = number> {
   unite: number;
   sorte: SorteDeCoupe;
   // `au_plan` : inscrite au plan de gestion, pas encore mise en vente.
-  etat: 'en_vente' | 'attend_l_autorisation' | 'au_plan';
+  // `au_calendrier` : le joueur a choisi son mois.
+  etat: 'en_vente' | 'attend_l_autorisation' | 'au_calendrier' | 'au_plan';
   // Jour de la séance ou de la réponse ; pour une coupe du plan, le début de son année. null : elle se vend dès aujourd'hui.
   le: Date | null;
   // null : la forêt n'est pas expertisée.
@@ -104,10 +107,12 @@ export const margeMesuree = (quoi: 'ventes' | 'transports', p: Parametres): Marg
 
 // D-0392 P3 : quand part un bois qui commence à attendre, d'après les mois passés de la partie.
 export function creerDeparts(attente: SuiviDeLAttente | undefined, jour: number, nombreDeMois: number) {
-  const partParMois = partQuiPartEnUnMois(attente?.passes ?? []);
+  const passes = attente?.passes ?? [];
+  const partParMois = partQuiPartEnUnMois(passes);
+  const partRetiree = partRetireeEnUnMois(passes);
   const fin = moisPlusTard(premierJourDuMois(jour), 1);
   const partDuMoisEnCours = (fin - jour) / (fin - premierJourDuMois(jour));
-  return (entreeAuRang: number) => departsParMois(entreeAuRang, nombreDeMois, partParMois, partDuMoisEnCours);
+  return (entreeAuRang: number) => departsParMois(entreeAuRang, nombreDeMois, partParMois, partDuMoisEnCours, partRetiree);
 }
 
 // D-0304 P4 : le flou d'une estimation est l'erreur du niveau succinct, sans expertise de ces forêts.
@@ -161,13 +166,15 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
       const le = attend ? (reponses.get(lot.id) ?? jour) : lot.enSeance ? seVendLe(lot, lot.enVenteDepuis!, jour) : null;
       parCoupe.set(cle, { unite: lot.unite, sorte, etat: attend ? 'attend_l_autorisation' : 'en_vente', le, volumeM3: (parCoupe.get(cle)?.volumeM3 ?? 0) + versM3(lot.volumeAnnonce) });
     }
-    for (const { unite, sorte, annee } of plan.programmeActuel(forets, jour)) {
+    const annoncer = (unite: number, sorte: SorteDeCoupe, etat: MaCoupePrevue['etat'], le: number): void => {
       const cle = `${unite}:${sorte}`;
-      if (debutDeLAnnee(annee) >= avant || parCoupe.has(cle)) continue;
+      if (le >= avant || parCoupe.has(cle)) return;
       const connue = uniteExpertisee(unites[unite], forets, unite);
       const coupe = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
-      parCoupe.set(cle, { unite, sorte, etat: 'au_plan', le: debutDeLAnnee(annee), volumeM3: coupe === null ? null : versM3(volumeTotal(boisDeLaCoupe(coupe, connue!, monde()))) });
-    }
+      parCoupe.set(cle, { unite, sorte, etat, le, volumeM3: coupe === null ? null : versM3(volumeTotal(boisDeLaCoupe(coupe, connue!, monde()))) });
+    };
+    for (const { mois, demande } of calendrierDuJoueur(forets)) annoncer(demande.unite, demande.coupe, 'au_calendrier', mois);
+    for (const { unite, sorte, annee } of plan.programmeActuel(forets, jour)) annoncer(unite, sorte, 'au_plan', debutDeLAnnee(annee));
     return [...parCoupe.values()].sort((a, b) => (a.le ?? jour) - (b.le ?? jour) || a.unite - b.unite);
   }
 
@@ -175,7 +182,7 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
     const { lire, jourDeJeu: jour } = contexte;
     const { unites } = lire<EtatDeLaForet>('croissance');
     const forets = lire<EtatDesForets>('forets');
-    const { lots, retires, attente } = lire<EtatDuMarche>('marche');
+    const { lots, retires, attente, seances } = lire<EtatDuMarche>('marche');
     const reponses = new Map(lire<EtatDesAutorisations>('reglementation').demandes.map((d) => [d.lot, d.reponseLe]));
     const secteurDe = creerSecteurs(monde());
     const mois = moisAVenir(jour, MOIS_PREVUS);
@@ -183,15 +190,18 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
     const rangDuMois = (le: number): number | null => (le >= finDuDernier ? null : mois.filter((debut) => debut <= le).length - 1);
     const prevus = new Map<string, BoisPrevu>();
     const departs = creerDeparts(attente, jour, MOIS_PREVUS);
+    const vendueEnSeance = partDesLotsPresentesQuiSeVend(seances?.passes ?? []);
 
-    // La part qui se vend chaque mois. À une séance, tout part le même jour ; de gré à gré, le bois attend son acheteur.
+    // La part qui se vend chaque mois. De gré à gré, le bois attend son acheteur. Une séance en vend la part
+    // ordinaire (D-0393 P2) ; l'invendu rejoint le bois en attente au début du mois suivant.
     function partsParMois(mises: MiseEnVente[]): number[] {
       const parts = mois.map(() => 0);
       for (const { le, part, enSeance } of mises) {
         const rang = rangDuMois(le);
         if (rang === null) continue;
-        if (enSeance) parts[rang] += part;
-        else for (const depart of departs(rang)) parts[depart.rang] += part * depart.part;
+        const vendue = enSeance ? part * vendueEnSeance : 0;
+        parts[rang] += vendue;
+        for (const depart of departs(enSeance ? rang + 1 : rang)) parts[depart.rang] += (part - vendue) * depart.part;
       }
       return parts;
     }

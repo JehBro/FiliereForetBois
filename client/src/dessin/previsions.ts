@@ -5,6 +5,7 @@ import {
   nomDeLaQualite, phraseDeLaMarge, QUALITES, repereDuMois, trajets, transportsParMois, ventesParMois, ZONES, type Arrivee, type FiltreDeTransports, type FiltreDeVentes, type Previsions,
 } from '../vues/previsions';
 import { nomDeLEssence, volumeEstime } from '../vues/fiche-de-parcelle';
+import { calendrierDeCoupes, type CommanderUneCoupe } from './calendrier-de-coupes';
 import { aide, lignes } from './champs';
 import { element } from './elements';
 import { table } from './finances';
@@ -30,6 +31,8 @@ function choix<C extends string>(intitule: string, tout: string, possibles: [C, 
 const entrees = <C extends string>(noms: Record<C, string>) => Object.entries(noms) as [C, string][];
 const filtres = (...champs: HTMLElement[]) => element('div', { class: 'consigne-reglages ventes-filtres' }, ...champs);
 
+export const calendrierDuMarche = (lire: LirePrevisions, commander: CommanderUneCoupe, voir: (unite: number) => void): HTMLElement[] => quandCEstLu(lire, (previsions) => calendrierDeCoupes(previsions, commander, voir));
+
 export const previsionsDuMarche = (lire: LirePrevisions): HTMLElement[] => quandCEstLu(lire, ({ ventes }) => {
   const filtre: FiltreDeVentes = { essence: null, secteur: null, qualite: null, classe: null };
   const resultat = element('div', { class: 'previsions', 'aria-live': 'polite' });
@@ -37,7 +40,7 @@ export const previsionsDuMarche = (lire: LirePrevisions): HTMLElement[] => quand
     const parMois = ventesParMois(ventes, filtre);
     resultat.replaceChildren(
       table(['Mois', 'Au catalogue', 'Estimation'], parMois.map(ligneDuMois), 1),
-      histogramme('Bois mis en vente en m³, catalogue et estimation ensemble', 'mois', parMois.map(({ mois, auCatalogueM3, estimeM3 }) => ({ repere: repereDuMois(mois), valeur: auCatalogueM3 + estimeM3, texte: volumeEstime(auCatalogueM3 + estimeM3).replace(' m³', '') }))));
+      histogramme('Bois qui se vendra, en m³, catalogue et estimation ensemble', 'mois', parMois.map(({ mois, auCatalogueM3, estimeM3 }) => ({ repere: repereDuMois(mois), valeur: auCatalogueM3 + estimeM3, texte: volumeEstime(auCatalogueM3 + estimeM3).replace(' m³', '') }))));
   };
   const retenir = <N extends keyof FiltreDeVentes>(nom: N) => (valeur: FiltreDeVentes[N]) => {
     filtre[nom] = valeur;

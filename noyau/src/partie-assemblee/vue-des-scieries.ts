@@ -344,7 +344,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres, proposerL
 
   function planDAchats(scierie: Scierie, { graine, jourCourant: jour }: EtatPartie, lire: LireModule): MaScierie['planDAchats'] {
     const programme = lire<EtatDesPlans>('plans').achats?.[scierie.rang];
-    const fixees = lundisAPlanifier(jour, p).map((lundi) => ({ lundi, lignes: lignesDeLaSemaine(programme, lundi) }));
+    const fixees = lundisAPlanifier('achats', jour, p).map((lundi) => ({ lundi, lignes: lignesDeLaSemaine(programme, lundi) }));
     const propositions = proposerLesAchats(scierie, fixees.map((s) => s.lignes), { lire, jourDeJeu: jour, graine });
     return { niveau: (programme ?? AUTOMATIQUE).niveau, semaines: fixees.map((s, rang) => ({ ...s, du: s.lundi, proposition: propositions[rang] })) };
   }

@@ -15,6 +15,7 @@ import { annonceRetiree, droitsDePriorite, titulaireTireAuSort, type TitulaireDe
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
+import { avecLaCoupe, calendrierDuJoueur, sansLaForet } from './calendrier-de-coupes';
 import { creerAssurances } from './assurances-des-forets';
 import { creerDebroussaillement } from './debroussaillement-des-forets';
 import { creerVerification, type CommandeDeForet } from './commandes-de-foret';
@@ -304,6 +305,20 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return noter(noter(suivant, { jour, unite, nom: 'foret_decoupee' }), { jour, unite: nouvelle, nom: 'foret_detachee' });
   }
 
+  // ---------------------------------------------------------------- calendrier de coupes (U-0150)
+
+  // Une forêt qui n'est plus à lui, ni à gérer, quitte le calendrier sans bruit.
+  function faireLesCoupesDuMois(etat: EtatDesForets, contexte: ContexteDePas): EtatDesForets {
+    const { jourDeJeu: jour, lire } = contexte;
+    return calendrierDuJoueur(etat).filter((c) => c.mois <= jour).reduce((suivant, { demande }) => {
+      const { unite } = demande;
+      const refus = verification.refus(demande, jour, lire);
+      if (refus === null) return appliquer(suivant, demande, contexte);
+      const sansElle = sansLaForet(suivant, unite);
+      return refus === 'pas_a_vous' || refus === 'parcelle_inconnue' ? sansElle : noter(sansElle, { jour, unite, nom: 'coupe_du_calendrier_impossible' });
+    }, etat);
+  }
+
   // ---------------------------------------------------------------- commandes du joueur
 
   function appliquer(etat: EtatDesForets, commande: CommandeDeForet, contexte: ContexteDePas): EtatDesForets {
@@ -321,13 +336,17 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
         const { enSeance, prixMinimum, sansAutorisation } = commande;
         const nombreDeLots = mettreEnVente({ unite, vendeur: contratDeGestionSur(monde(), etat, unite)?.proprietaire ?? joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
-        return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
+        return noter(sansLaForet(etat, unite), { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
       case 'livrer_une_coupe': {
         const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
         const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance: false, livreeA: commande.scierie }, contexte);
-        return noter(etat, { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'livraison_demandee' });
+        return noter(sansLaForet(etat, unite), { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'livraison_demandee' });
       }
+      case 'programmer_une_coupe':
+        return noter(avecLaCoupe(etat, { mois: commande.mois, demande: commande.demande }), { jour, unite, nom: 'coupe_au_calendrier' });
+      case 'deprogrammer_la_coupe':
+        return sansLaForet(etat, unite);
       case 'rattacher_la_foret': {
         const { [unite]: _, ...autres } = etat.rattachements;
         return { ...etat, rattachements: commande.scierie === null ? autres : { ...autres, [unite]: commande.scierie } };
@@ -440,7 +459,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles, ...entretenues.nouvelles, ...gerees.nouvelles].reduce(noter, { ...gerees.etat, assurances: renouvelees.assurances, certifications: certifiees.certifications, debroussaillees: entretenues.debroussaillees });
       const planifie = suivreLePlan(assure, contexte);
       if (!estPremierJourDuMois(jourDeJeu)) return planifie;
-      const suivant = vendreAuxBots(retirerLesAnciennes(planifie, jourDeJeu), contexte);
+      const suivant = vendreAuxBots(retirerLesAnciennes(faireLesCoupesDuMois(planifie, contexte), jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
     },
     // Le contenu a été lu à la réception (lireCommandeDeForet).

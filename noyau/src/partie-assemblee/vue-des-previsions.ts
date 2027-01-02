@@ -19,6 +19,7 @@ import { creerPrevisionsDeVentes, margeMesuree, type ContexteDePrevision, type M
 import { creerSecteurs, type Secteur } from './secteurs';
 import { lotsDuParc, type EtatDesStocks, type LotDeBois } from './stocks-et-transport';
 import { creerValeurDesScieries } from './valeur-des-scieries';
+import { creerVueDuCalendrier, type VueDuCalendrier } from './vue-du-calendrier-de-coupes';
 
 export interface BoisAbattu<Date = number> {
   // Le premier jour du mois de sa coupe.
@@ -51,6 +52,7 @@ export interface VueDesPrevisions<Date = number> {
   scieries: PrevisionsDUneScierie<Date>[];
   // Ce qu'il peut dépenser aujourd'hui en coupes, toutes scieries ensemble.
   budgetCentimes: Centimes;
+  calendrier: VueDuCalendrier<Date>;
 }
 
 const MOIS_PAR_AN = 12; // constante : calendrier
@@ -59,6 +61,7 @@ export function creerVueDesPrevisions(monde: () => Monde, p: Parametres) {
   const transports = creerPrevisionsDeTransport(monde, p);
   const chantiers = creerReglesDeChantier(monde, p);
   const valeurs = creerValeurDesScieries(p);
+  const calendrier = creerVueDuCalendrier(monde, p);
   const faconne = creerBoisFaconne(monde, p);
 
   // Ce que les chantiers du joueur amèneront au bord des routes, pour chaque scierie et chaque mois.
@@ -118,6 +121,7 @@ export function creerVueDesPrevisions(monde: () => Monde, p: Parametres) {
       ventes: desVentes,
       transports: { mois: desVentes.mois.slice(0, MOIS_DE_TRANSPORT), prevus: transports(contexte, desVentes.bois), marge: margeMesuree('transports', p) },
       scieries: siennes.map((s) => uneScierie(s, sorties.get(s.rang)!, desVentes.mois, contexte, secteurDe)),
+      calendrier: calendrier(desVentes, contexte),
       budgetCentimes: disponiblePourUneCoupe(lire, etat.jourCourant, monde()),
     };
   };

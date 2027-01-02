@@ -103,6 +103,10 @@
   margin-top: 1rem;
 }
 
+.consigne-reglages > .bouton {
+  align-self: end;
+}
+
 .consigne-reglages[hidden],
 .consigne-actions [hidden] {
   display: none;
