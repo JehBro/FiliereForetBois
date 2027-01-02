@@ -1,6 +1,8 @@
-// L'impôt forfaitaire d'une forêt, et la part de taxe foncière que ne paie pas un jeune peuplement (D-0246 P4, D-0403 P3).
+// L'impôt forfaitaire d'une forêt, et la part de taxe foncière que ne paie pas un jeune peuplement ou une futaie
+// irrégulière (D-0246 P4, D-0403 P3, D-0405 P2 et P3).
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
+import { partExonereeDeLaTaxeFonciere, type GroupePlante, type PeuplementImpose } from '../etat/taxes';
 import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { LireModule } from './commandes-de-foret';
@@ -14,17 +16,22 @@ const TOUT_LE_VOLUME = 10_000; // constante : parts d'essence en dix-millièmes
 export function creerTaxeFonciere(monde: () => Monde, p: Parametres) {
   const impotParHa = depuisEuros(lireNombre(p, 'impot_forfaitaire_ha'));
   const taxeParHa = appliquerTaux(impotParHa, tauxEnDixMilliemes(lireNombre(p, 'part_taxe_fonciere_impot_forfaitaire')));
-  const dureesAns = lireTable(p, 'exoneration_taxe_fonciere_ans');
+  const durees = lireTable(p, 'exoneration_taxe_fonciere_ans');
+  const dureeDe = (groupe: GroupePlante) => valeurDeLaTable(durees, groupe, 'exoneration_taxe_fonciere_ans');
+  const dureesAns: Record<GroupePlante, number> = { peuplier: dureeDe('peuplier'), resineux: dureeDe('resineux'), feuillus: dureeDe('feuillus') };
 
-  const dureeAns = (essence: string): number =>
-    valeurDeLaTable(dureesAns, essence === 'peuplier' ? essence : monde().essences[essence].groupe, 'exoneration_taxe_fonciere_ans');
+  const irreguliere = { part: valeurDeLaTable(lireTable(p, 'exoneration_futaie_irreguliere'), 'part', 'exoneration_futaie_irreguliere') };
 
-  // Chaque essence pour sa part de la surface, comme le coût de plantation (D-0288 P3). Un taillis repart de ses
-  // souches et une futaie irrégulière se renouvelle sans cesse : ni l'un ni l'autre n'est reboisé.
-  function partExoneree({ peuplement, essences }: UniteForestiere): number {
-    if (peuplement.traitement !== 'regulier') return 0;
-    return essences.reduce((s, { essence, dixMilliemes }) => s + (peuplement.ageJours < dureeAns(essence) * JOURS_PAR_AN ? dixMilliemes : 0), 0) / TOUT_LE_VOLUME;
+  const groupeDe = (essence: string): GroupePlante => (essence === 'peuplier' ? essence : monde().essences[essence].groupe);
+
+  // Chaque essence pour sa part de la surface, comme le coût de plantation (D-0288 P3).
+  function imposer({ peuplement, essences }: UniteForestiere): PeuplementImpose {
+    if (peuplement.traitement === 'taillis') return { traitement: 'taillis' };
+    if (peuplement.traitement === 'irregulier') return { traitement: 'futaie_irreguliere' };
+    const ageAns = peuplement.ageJours / JOURS_PAR_AN;
+    return { traitement: 'futaie_reguliere', essences: essences.map(({ essence, dixMilliemes }) => ({ groupe: groupeDe(essence), partSurface: dixMilliemes / TOUT_LE_VOLUME, ageAns })) };
   }
+  const partExoneree = (unite: UniteForestiere): number => partExonereeDeLaTaxeFonciere(imposer(unite), dureesAns, irreguliere);
 
   const surfaceHa = (rang: number): number => monde().unites[rang].surfaceM2 / M2_PAR_HA;
 

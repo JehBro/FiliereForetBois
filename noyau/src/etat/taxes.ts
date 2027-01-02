@@ -55,6 +55,19 @@ export function impotForfaitaireDu(
   return impot - taxeFonciere + taxeFonciereDue(jour, plantation, exonerationAnnees, taxeFonciere);
 }
 
+export type PeuplementImpose =
+  | { traitement: 'futaie_reguliere'; essences: { groupe: GroupePlante; partSurface: number; ageAns: number }[] }
+  | { traitement: 'taillis' }
+  | { traitement: 'futaie_irreguliere' };
+
+// D-0405 P2 et P3 : l'exonération suit l'âge du peuplement, planté ou régénéré, essence par essence. En futaie
+// irrégulière, sa période se renouvelle d'elle-même (D-0406) : elle ne finit qu'avec ce traitement.
+export function partExonereeDeLaTaxeFonciere(peuplement: PeuplementImpose, exonerationAnnees: Record<GroupePlante, number>, irreguliere: { part: number }): number {
+  if (peuplement.traitement === 'taillis') return 0;
+  if (peuplement.traitement === 'futaie_irreguliere') return irreguliere.part;
+  return peuplement.essences.reduce((s, { groupe, partSurface, ageAns }) => (ageAns < exonerationAnnees[groupe] ? s + partSurface : s), 0);
+}
+
 export interface ComptesDeLAnnee {
   recettes: number;
   depenses: number;

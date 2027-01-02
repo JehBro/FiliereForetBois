@@ -10,7 +10,7 @@ type SerieDeLaParcelle = NonNullable<VueDeParcelle['serie']>;
 export type SerieDuJoueur = NonNullable<SerieDeLaParcelle['actuelle']>;
 
 export const A_QUOI_SERT_UNE_SERIE = 'Une série réunit des forêts que vous gérez de la même façon, même éloignées. Un seul ordre suffit alors pour vendre leurs coupes, les assurer ou les débroussailler. Chaque forêt garde son âge et son bois.';
-export const COMMENT_SE_VEND_UNE_SERIE = 'Chaque coupe est vendue à part, avec un prix minimum tiré de son expertise. Une forêt sans expertise, déjà en vente ou en chantier reste de côté. Si une autorisation est nécessaire, elle est demandée, et la vente attend la réponse.';
+export const COMMENT_SE_VEND_UNE_SERIE = 'Chaque coupe est vendue à part, avec un prix minimum tiré de son expertise. Une forêt sans expertise, déjà en vente ou en chantier reste de côté. Si une autorisation est nécessaire, elle est demandée, et la vente attend la réponse. Une coupe qui ne donne que du bois d’industrie se vend toujours de gré à gré.';
 export const SERIE_A_COMPLETER = 'Cochez au moins une autre forêt.';
 
 const nombreDeForets = (n: number) => `${n} forêt${n > 1 ? 's' : ''}`;

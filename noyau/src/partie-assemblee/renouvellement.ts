@@ -5,7 +5,7 @@
 // oui, ses jeunes arbres prennent le retard d'une plantation que personne ne dégage.
 
 import { payeLeDegagement } from '../bots/coupes';
-import { retardDeLaRegenerationNaturelle, retardDeRegeneration } from '../economie/gestion';
+import { retardDeRegenerationNaturelle } from '../economie/gestion';
 import { aideAuRenouvellement, reconstitutionApres } from '../etat/aides-et-cotisations';
 import { estUnPin, type CauseDeChablis } from '../foret/chablis';
 import type { UniteForestiere } from '../foret/module-croissance';
@@ -48,11 +48,14 @@ export function creerRenouvellement(monde: () => Monde, p: Parametres) {
 
   return {
     // Le jour où les jeunes arbres se mettront à pousser ; absent quand ils n'ont pas de retard.
-    // Les deux retards s'ajoutent : des plants apparus plus tard sont étouffés aussi.
     reprise(proprietaire: Proprietaire, unite: UniteForestiere, jour: number, pinRessemeSeul = false): { repriseLe?: number } {
-      // Un taillis repart de ses souches.
-      if (unite.peuplement.traitement === 'taillis') return {};
-      const retard = retardDeRegeneration(degageLuiMeme(proprietaire), retardAns) + retardDeLaRegenerationNaturelle(partNaturelle(unite, monde(), pinRessemeSeul), retardNaturelAns);
+      const retard = retardDeRegenerationNaturelle({
+        peuplement: unite.peuplement.traitement === 'taillis' ? 'taillis' : 'melange',
+        partFeuillus: partNaturelle(unite, monde(), pinRessemeSeul),
+        degagementFait: degageLuiMeme(proprietaire),
+        retardNaturelAns,
+        retardSansDegagementAns: retardAns,
+      });
       return retard === 0 ? {} : { repriseLe: jour + Math.round(retard * JOURS_PAR_AN) };
     },
 

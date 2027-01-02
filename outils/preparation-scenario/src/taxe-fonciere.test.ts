@@ -41,6 +41,12 @@ describe('l’exonération de taxe foncière', () => {
     expect(exonere(agee(durees.resineux + 1, melange))).toBe(Math.round(surfaceHa * 0.6 * taxeParHa));
   });
 
+  it('un quart en futaie irrégulière, rien dans un taillis (D-0405 P3)', () => {
+    const conduite = (traitement: string) => exonere({ ...unites[rang], peuplement: { ...unites[rang].peuplement, traitement, ageJours: 0 } as UniteForestiere['peuplement'] });
+    expect(conduite('irregulier')).toBe(Math.round(surfaceHa * 0.25 * taxeParHa));
+    expect(conduite('taillis')).toBe(0);
+  });
+
   it('allège ce que le joueur paie le premier du mois, et sa fiche le dit', () => {
     const chezMoi = (ageAns: number): EtatPartie => {
       const croissance = depart.modules.croissance as EtatDeLaForet;

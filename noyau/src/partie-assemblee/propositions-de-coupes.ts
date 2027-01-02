@@ -7,7 +7,7 @@ import type { Parametres } from '../parametres';
 import { anneeDe } from '../temps/calendrier';
 import { automatiqueEstActif, avecLaCoupe, calendrierDuJoueur, coupeProgrammee, moisPropose, sortDeLaCoupe, voieProposee, type CoupeAuCalendrier, type DemandeDeCoupe } from './calendrier-de-coupes';
 import type { creerVerification, LireModule } from './commandes-de-foret';
-import { boisDeLaCoupe, volumeTotal, type ChoixDEclaircie } from './coupes';
+import { boisDeLaCoupe, peutPasserEnSeance, volumeTotal, type ChoixDEclaircie, type Composant } from './coupes';
 import { coupeDuJoueur, type SorteDeCoupe } from './coupes-du-joueur';
 import { uniteExpertisee } from './expertises';
 import type { Monde } from './monde';
@@ -34,13 +34,25 @@ export type CoupeProposee = CoupeDuCalendrier & { anneePrevue: number };
 export function creerPropositionsDeCoupes(monde: () => Monde, p: Parametres, verification: ReturnType<typeof creerVerification>) {
   const { plan } = verification;
 
-  function volumeM3(unite: number, sorte: SorteDeCoupe, lire: LireModule, eclaircie?: ChoixDEclaircie): number | null {
+  // null : la forêt n'est pas expertisée, ou il n'y a rien à couper.
+  function boisConnu(unite: number, sorte: SorteDeCoupe, lire: LireModule, eclaircie?: ChoixDEclaircie): Composant[] | null {
     const connue = uniteExpertisee(lire<EtatDeLaForet>('croissance').unites[unite], lire<EtatDesForets>('forets'), unite);
     const coupe = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p, eclaircie);
-    return coupe === null ? null : versM3(volumeTotal(boisDeLaCoupe(coupe, connue!, monde())));
+    return coupe === null ? null : boisDeLaCoupe(coupe, connue!, monde());
   }
 
-  return { volumeM3, proposer, inscrireLePlan };
+  function volumeM3(...coupe: Parameters<typeof boisConnu>): number | null {
+    const bois = boisConnu(...coupe);
+    return bois === null ? null : versM3(volumeTotal(bois));
+  }
+
+  // D-0407 P2. Sans expertise, le joueur ne sait pas encore s'il y a du bois à scier.
+  function seanceOuverte(...coupe: Parameters<typeof boisConnu>): boolean {
+    const bois = boisConnu(...coupe);
+    return bois === null || peutPasserEnSeance(bois);
+  }
+
+  return { volumeM3, seanceOuverte, proposer, inscrireLePlan };
 
   // D-0160 S7, en assisté : le programme de son plan ou, s'il n'en a pas, celui que proposerait un professionnel.
   function proposer(ventes: PrevisionsDeVentes, { lire, jourDeJeu: jour }: ContexteDePrevision): CoupeProposee[] {
@@ -55,14 +67,15 @@ export function creerPropositionsDeCoupes(monde: () => Monde, p: Parametres, ver
       if (mois === null || vues.has(unite) || coupeProgrammee(forets, unite) !== null) return [];
       const scierie = forets.rattachements[unite];
       const prixMinimumCentimes = verification.series.prixMinimumPropose(unite, sorte, lire);
-      const vendre: DemandeDeCoupe = { type: 'vendre_une_coupe', unite, coupe: sorte, enSeance: true, prixMinimum: prixMinimumCentimes ?? 1 };
+      const enSeance = seanceOuverte(unite, sorte, lire);
+      const vendre: DemandeDeCoupe = { type: 'vendre_une_coupe', unite, coupe: sorte, enSeance, prixMinimum: prixMinimumCentimes ?? 1 };
       // Une forêt déjà en vente ou en chantier attend l'an prochain. Une éclaircie peut mûrir d'ici au mois choisi.
       if (!['rien_a_couper', null].includes(verification.refus(vendre, jour, lire)) || verification.refus({ type: 'programmer_une_coupe', unite, mois, demande: vendre }, jour, lire) !== null) return [];
       const livrable = scierie !== undefined && ['rien_a_couper', null].includes(verification.refus({ type: 'livrer_une_coupe', unite, coupe: sorte, scierie }, jour, lire));
       vues.add(unite);
       const volume = volumeM3(unite, sorte, lire);
       compter(mois, volume);
-      return [{ unite, sorte, eclaircie: null, mois: { numero: mois, le: mois }, vente: voieProposee(livrable) === 'livraison' ? { scierie } : { enSeance: true, prixMinimumCentimes }, auPlan: enVigueur !== null, anneePrevue: annee, volumeM3: volume }];
+      return [{ unite, sorte, eclaircie: null, mois: { numero: mois, le: mois }, vente: voieProposee(livrable) === 'livraison' ? { scierie } : { enSeance, prixMinimumCentimes }, auPlan: enVigueur !== null, anneePrevue: annee, volumeM3: volume }];
     });
   }
 

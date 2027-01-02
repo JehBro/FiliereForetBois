@@ -304,9 +304,21 @@ export interface ModuleMarche {
   ): number;
   /**
    * D-0404 P1 : un vendeur ne baisse pas son prix (D-0307 P2) après une offre suffisante tombée faute de place ou d'argent :
-   * la séance ne compte comme « sans acheteur » que si aucune offre n'atteignait le prix. [CONTRAT PROPOSÉ] pour la forme.
+   * la séance ne compte comme « sans acheteur » que si aucune offre n'atteignait le prix. D-0407 P1 : une telle séance ne compte
+   * ni pour la baisse du prix, ni pour le retrait du lot. [CONTRAT PROPOSÉ] pour la forme.
    */
   seanceSansAcheteur(offres: { atteintLePrix: boolean; tombeeFauteDePlaceOuDArgent: boolean }[]): boolean;
+  /** D-0405 P1 : saison du séchage à l'air selon le mois de mise à l'air (1 à 12) : été d'avril à septembre, hiver d'octobre à mars. */
+  saisonDuSechageALAir(moisDeMiseALAir: number): 'ete' | 'hiver';
+  /** D-0405 P1 : la consigne de séchage à l'air est désactivée au départ. */
+  sechageALAirActifAuDepart(): boolean;
+  /**
+   * D-0405 P1 : où va un sciage à sécher. Séchoir s'il a la place ; sinon, consigne active et stock de sciages non plein : à l'air
+   * (sans énergie, vendu au prix du sec) ; sinon chez un sécheur du dehors, vert. [CONTRAT PROPOSÉ] pour la forme.
+   */
+  destinationDUnSciageASecher(p: { sechoirPlein: boolean; consigneAirActive: boolean; stockDeSciagesPlein: boolean }): 'sechoir' | 'air' | 'secheur_du_dehors';
+  /** D-0407 P2 : un lot de bois d'industrie ne passe plus en séance ; il se vend de gré à gré, à l'industrie ou à un exploitant. */
+  voieDeVenteDUnLot(lotDeBoisDIndustrie: boolean): 'seance' | 'gre_a_gre';
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -523,6 +535,20 @@ export interface ModuleTaxes {
     exonerationAnnees: Record<GroupePlante, number>,
     p: { impotForfaitaireHaCentimes: Centimes; surfaceHa: number; partTaxeFonciere: number },
   ): Centimes;
+  /**
+   * D-0405 P2, P3 : part de la taxe foncière exonérée. L'exonération suit l'âge du peuplement, planté ou régénéré, pour tout
+   * propriétaire, essence par essence dans une forêt mélangée (part de surface de chaque essence dont l'âge est sous la durée de
+   * son groupe). Taillis : 0. Futaie irrégulière : exoneration_futaie_irreguliere.part, par périodes de duree_ans qui se
+   * renouvellent d'elles-mêmes tant que la forêt reste en irrégulier (précision de D-0406).
+   */
+  partExonereeDeLaTaxeFonciere(
+    peuplement:
+      | { traitement: 'futaie_reguliere'; essences: { groupe: GroupePlante; partSurface: number; ageAns: number }[] }
+      | { traitement: 'taillis' }
+      | { traitement: 'futaie_irreguliere'; anneesEnIrregulier: number },
+    exonerationAnnees: Record<GroupePlante, number>,
+    irreguliere: { part: number; duree_ans: number },
+  ): number;
 }
 
 // ---------------------------------------------------------------- règles publiques (D-0161, D-0169, D-0066, D-0189 N3)
@@ -761,6 +787,19 @@ export interface ModuleForets {
   eclaircieDesSeriesEtDuGestionnaire(): { type: 'par_le_bas'; intensite: number };
   /** D-0403 P1, D-0249 : part du volume restant qui gagne une classe après l'éclaircie, lue dans effet_qualite_eclaircie selon le type. */
   partQuiGagneUneClasse(type: 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte', table: Record<string, number>): number;
+  /** D-0405 P1 : une éclaircie prévue quitte le calendrier si la forêt est mûre entre-temps. */
+  eclairciePrevueMaintenue(foretMure: boolean): boolean;
+  /**
+   * D-0406 P1, P2 : années écoulées pour la rotation (éclaircie en régulier, coupe d'entretien en irrégulier) : depuis la dernière
+   * intervention, ou depuis le premier jour de la partie s'il n'y en a pas eu. Jours comptés en jours de jeu.
+   */
+  anneesDepuisLaDerniereIntervention(jour: Jour, derniereIntervention: Jour | null, premierJour: Jour, joursParAn: number): number;
+  /** D-0406 P1 : réglage par défaut de la futaie irrégulière : rotation 10 ans, part enlevée 25 %. */
+  reglageIrregulierParDefaut(): { rotationAns: number; partEnlevee: number };
+  /** D-0406 P1 : réglage admis : rotation de 8 à 15 ans, part enlevée de 1 à 25 %. */
+  reglageIrregulierAdmis(rotationAns: number, partEnlevee: number): boolean;
+  /** D-0406 P1 (D-0131 P1) : la rotation est un repère, pas une interdiction : la coupe reste permise avant son terme. */
+  coupeIrregulierePermise(anneesDepuisLaDerniere: number, rotationAns: number): boolean;
 }
 
 export interface ModuleAssurance {
@@ -814,6 +853,18 @@ export interface ModuleGestion {
   horizonsDeProjection(): number[];
   /** D-0331 P7 : à la plantation, on demande au joueur s'il fait le dégagement ; s'il refuse, la régénération prend `retard_sans_degagement_ans` (5) de retard. */
   retardDeRegeneration(degagementAccepte: boolean, retardSansDegagementAns: number): number;
+  /**
+   * D-0407 P1 : retard de régénération. Régénération naturelle : 3 ans, à proportion de la part de feuillus dans une forêt mélangée
+   * (un pin ressemé après un feu le prend aussi, un taillis non), qui s'ajoutent aux 5 ans sans dégagement ; dégager ne rattrape
+   * que ces 5 ans, qui comptent en entier même dans une forêt mélangée (précision de D-0407). [CONTRAT PROPOSÉ] pour la forme.
+   */
+  retardDeRegenerationNaturelle(p: {
+    peuplement: 'feuillus' | 'melange' | 'pin_ressemé_apres_feu' | 'taillis';
+    partFeuillus: number;
+    degagementFait: boolean;
+    retardNaturelAns: number;
+    retardSansDegagementAns: number;
+  }): number;
 }
 
 export interface VenteGeree {
@@ -1094,6 +1145,11 @@ export interface ModuleActifs {
   ): Centimes;
   /** D-0320 P8 : âge du site d'une scierie, tiré dans `age_site_scierie_ans` comme l'âge des lignes, jamais plus jeune que sa ligne. */
   ageDeDepartDuSite(tranches: [number, number, number][], tirageTranche: number, tirageAge: number, ageDeLaLigneAnnees: number): number;
+  /**
+   * D-0407 P1 : entretien d'une desserte renforcée : 2 % par an de ce que le joueur a payé, un douzième chaque mois.
+   * La desserte déjà là au départ (payee = 0) ne coûte rien.
+   */
+  entretienMensuelDeLaDesserte(payeCentimes: Centimes, tauxAnnuel: number): Centimes;
 }
 
 /** D-0246, D-0258 : catégories d'entretien en part du prix. */

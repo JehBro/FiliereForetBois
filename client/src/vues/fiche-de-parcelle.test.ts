@@ -67,7 +67,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null, prevueAuPlanPour: null, eclaircies: [] };
+    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, seanceOuverte: true, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null, prevueAuPlanPour: null, eclaircies: [] };
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 
@@ -97,7 +97,7 @@ describe('la fiche d\'une parcelle', () => {
     expect(foncier({ ...PARCELLE, proprietaire: 'moi', traitement: cas[0] }, 'Piste')).toContainEqual(['Traitement', 'Futaie régulière']);
     expect(foncier(PARCELLE, 'Piste').map(([nom]) => nom)).not.toContain('Traitement');
     const impots = { parAnCentimes: 6_000, exonereCentimes: 4_000 };
-    expect(foncier({ ...PARCELLE, impots }, 'Piste').at(-1)![1].replace(/\s/g, ' ')).toBe('60 € par an, après 40 € d’exonération pour jeune peuplement');
+    expect(foncier({ ...PARCELLE, impots }, 'Piste').at(-1)![1].replace(/\s/g, ' ')).toBe('60 € par an, après 40 € d’exonération');
   });
 
   it('couper sans autorisation : la règle et l’amende sont dites avant (U-0152)', () => {

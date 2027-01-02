@@ -33,8 +33,9 @@ export interface VueDuCalendrier<Date = number> {
   proposees: CoupeDuCalendrier<Date>[];
   // D-0397 : `unite`, l'une de ses forêts, sert à le régler ; null s'il n'a pas de plan agréé à suivre.
   automatique: { actif: boolean; unite: number | null };
+  // `seanceOuverte` : faux quand il n'y a que du bois d'industrie (D-0407 P2).
   // `eclaircies` : celles de sa prochaine coupe d'entretien ; vide si ce n'est pas une éclaircie (D-0403 P2).
-  forets: { unite: number; aMoi: boolean; eclaircies: EclaircieAuChoix[]; prixMinimumCentimes: Record<SortePrevue, Centimes | null> }[];
+  forets: { unite: number; aMoi: boolean; eclaircies: EclaircieAuChoix[]; seanceOuverte: Record<SortePrevue, boolean>; prixMinimumCentimes: Record<SortePrevue, Centimes | null> }[];
   scieries: number[];
   moisPossibles: { numero: number; le: Date }[];
 }
@@ -70,7 +71,8 @@ export function creerVueDuCalendrier(monde: () => Monde, p: Parametres) {
     return eclairciesDe(unite, uniteExpertisee(vraie, lire<EtatDesForets>('forets'), unite), lire<EtatDuMarche>('marche').indices);
   }
 
-  const venteDe = (demande: DemandeDeCoupe): CoupeDuCalendrier['vente'] => (demande.type === 'livrer_une_coupe' ? { scierie: demande.scierie } : { enSeance: demande.enSeance, prixMinimumCentimes: demande.prixMinimum });
+  const venteDe = (demande: DemandeDeCoupe, lire: LireModule): CoupeDuCalendrier['vente'] =>
+    (demande.type === 'livrer_une_coupe' ? { scierie: demande.scierie } : { enSeance: demande.enSeance && propositions.seanceOuverte(demande.unite, demande.coupe, lire, demande.eclaircie), prixMinimumCentimes: demande.prixMinimum });
 
   return function vueDuCalendrier(ventes: PrevisionsDeVentes, contexte: ContexteDePrevision): VueDuCalendrier {
     const { lire, jourDeJeu: jour } = contexte;
@@ -85,12 +87,12 @@ export function creerVueDuCalendrier(monde: () => Monde, p: Parametres) {
       parMois: ventes.mois.map((_, rang) => ({ enFileM3: file[rang], aLivrerM3: aLivrer[rang], aRecevoirM3: aRecevoir[rang] })),
       attenteMois: fileDesETF(lire<EtatDeLExploitation>('exploitation'), p).mois,
       coupes: calendrierDuJoueur(forets).filter((c) => siennes.has(c.demande.unite)).map(({ mois, demande }) => ({
-        unite: demande.unite, sorte: demande.coupe, eclaircie: demande.eclaircie ?? null, mois: { numero: mois, le: mois }, vente: venteDe(demande),
+        unite: demande.unite, sorte: demande.coupe, eclaircie: demande.eclaircie ?? null, mois: { numero: mois, le: mois }, vente: venteDe(demande, lire),
         auPlan: plan.coupePrevue(forets, demande.unite, demande.coupe, mois) !== null, volumeM3: propositions.volumeM3(demande.unite, demande.coupe, lire, demande.eclaircie),
       })),
       proposees: forets.gestion.confiee === null ? propositions.proposer(ventes, contexte).map(({ anneePrevue: _, ...coupe }) => coupe) : [],
       automatique: { actif: automatiqueEstActif(forets), unite: plan.enVigueur(forets, jour) === null ? null : ([...siennes].find(([, aMoi]) => aMoi)?.[0] ?? null) },
-      forets: proposables.map(([unite, aMoi]) => ({ unite, aMoi, eclaircies: eclairciesDeLaForet(unite, lire), prixMinimumCentimes: { entretien: verification.series.prixMinimumPropose(unite, 'entretien', lire), finale: verification.series.prixMinimumPropose(unite, 'finale', lire) } })),
+      forets: proposables.map(([unite, aMoi]) => ({ unite, aMoi, eclaircies: eclairciesDeLaForet(unite, lire), seanceOuverte: { entretien: propositions.seanceOuverte(unite, 'entretien', lire), finale: propositions.seanceOuverte(unite, 'finale', lire) }, prixMinimumCentimes: { entretien: verification.series.prixMinimumPropose(unite, 'entretien', lire), finale: verification.series.prixMinimumPropose(unite, 'finale', lire) } })),
       scieries: scieriesDuJoueur(lire, monde()).filter((s) => !estSaisie(lire, s.id)).map((s) => s.rang),
       moisPossibles: moisDuCalendrier(jour).map((m) => ({ numero: m, le: m })),
     };

@@ -3,6 +3,8 @@
 import { appliquerTaux, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
 import { lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 
+const MOIS_PAR_AN = 12; // constante : calendrier
+
 export type CategorieDActif =
   | 'camion'
   | 'ligne_scierie'
@@ -149,3 +151,6 @@ export function dureesDepuis(parametres: Parametres): DureesDAmortissement {
     atelier: equipement('atelier'),
   };
 }
+
+// D-0246 P7, D-0407 P1 : une desserte déjà là au départ n'a rien coûté au joueur.
+export const entretienMensuelDeLaDesserte = (paye: Centimes, tauxAnnuel: number): Centimes => Math.round((paye * tauxAnnuel) / MOIS_PAR_AN);

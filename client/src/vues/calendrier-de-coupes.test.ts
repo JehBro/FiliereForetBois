@@ -30,7 +30,8 @@ describe('le calendrier de coupes (U-0150)', () => {
     expect(demandeDeCoupe(11, 'entretien', 425, 'seance', '9 000', { eclaircie: { mode: 'par_le_haut', taux: 0.2 } })).toMatchObject({ demande: { eclaircie: { mode: 'par_le_haut', taux: 0.2 } } });
     expect(demandeDeCoupe(11, 'finale', 425, 'seance', '')).toBeNull();
     // Chez un autre, le bois ne va pas à sa scierie.
-    expect(choixDeVente([0], false).map(([v]) => v)).toEqual(['seance', 'gre']);
+    expect(choixDeVente([0], false, true).map(([v]) => v)).toEqual(['seance', 'gre']);
+    expect(choixDeVente([0], true, false).map(([v]) => v)).toEqual(['gre', '0']);
     expect(venteChoisie({ scierie: 0 })).toBe('0');
   });
 });

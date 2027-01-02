@@ -59,8 +59,9 @@ export const nomDeLaCoupePrevue = ({ sorte, eclaircie }: Pick<CoupeAuCalendrier,
 export const ligneDuCalendrier = (c: CoupeAuCalendrier): string[] => [nomDeLaParcelle(c.unite), nomDeLaCoupePrevue(c), nomCourtDuMois(c.mois.le), nomDeLaVente(c.vente), nomDeLaDemarche(c), volumeDeLaCoupe(c)];
 
 // Les façons de vendre : 'seance', 'gre', ou le rang de sa scierie.
-export function choixDeVente(scieries: number[], aMoi: boolean): [valeur: string, nom: string][] {
-  return [['seance', 'En séance, aux enchères'], ['gre', 'De gré à gré'], ...(aMoi ? scieries.map((rang): [string, string] => [String(rang), `Pour la ${nomDeLaScierie(rang).toLowerCase()}`]) : [])];
+// Du bois d'industrie ne passe pas en séance.
+export function choixDeVente(scieries: number[], aMoi: boolean, seanceOuverte: boolean): [valeur: string, nom: string][] {
+  return [...(seanceOuverte ? [['seance', 'En séance, aux enchères'] as [string, string]] : []), ['gre', 'De gré à gré'], ...(aMoi ? scieries.map((rang): [string, string] => [String(rang), `Pour la ${nomDeLaScierie(rang).toLowerCase()}`]) : [])];
 }
 
 export const venteChoisie = (vente: CoupeAuCalendrier['vente']): string => ('scierie' in vente ? String(vente.scierie) : vente.enSeance ? 'seance' : 'gre');

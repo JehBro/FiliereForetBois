@@ -13,6 +13,9 @@ export type QualiteDeGrume = 'A' | 'B' | 'C' | 'D';
 const estDuChene = (essence: string) => essence.startsWith('chene');
 const estDeQualite = (qualite: QualiteDeGrume) => qualite === 'A' || qualite === 'B';
 
+// D-0407 P4 : dehors, transport payé, ou à l'industrie du bassin.
+export const meilleureRevente = (recetteDehorsM3: number, prixIndustrieM3: number): number => Math.max(recetteDehorsM3, prixIndustrieM3);
+
 export function creerDebouchesExterieurs(parametres: Parametres) {
   const saison = lireTable(parametres, 'saison_chauffe_energie');
   const nombreDAcheteurs = Object.values(lireTable(parametres, 'autres_acheteurs_par_bassin')).reduce((s, n) => s + n, 0);
@@ -40,9 +43,9 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
     offreIndustrielleSurPied: (partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes }): Centimes | null =>
       (partBoisDOeuvre > partMax ? null : prixBoisIndustrieM3 - couts.abattageM3 - couts.debardageM3),
 
-    // D-0404 P2 : ce qu'une scierie ne scie pas vaut sa revente au bord de la route ; le reste, sa valeur d'usage.
-    valeurDUnLotMixteM3: (parts: { partVolume: number; sciee: boolean; prixDuDehorsM3: Centimes; transportM3: Centimes }[], valeurDUsageM3: Centimes): number =>
-      parts.reduce((s, { partVolume, sciee, prixDuDehorsM3, transportM3 }) => s + partVolume * (sciee ? valeurDUsageM3 : prixDuDehorsM3 - transportM3), 0),
+    // D-0404 P2, D-0407 P4 : ce qu'une scierie ne scie pas vaut sa revente au bord de la route ; le reste, sa valeur d'usage.
+    valeurDUnLotMixteM3: (parts: { partVolume: number; sciee: boolean; prixDuDehorsM3: Centimes; transportM3: Centimes; prixIndustrieM3: Centimes }[], valeurDUsageM3: Centimes): number =>
+      parts.reduce((s, { partVolume, sciee, prixDuDehorsM3, transportM3, prixIndustrieM3 }) => s + partVolume * (sciee ? valeurDUsageM3 : meilleureRevente(prixDuDehorsM3 - transportM3, prixIndustrieM3)), 0),
 
     partVenteFaconnee: (proprietaire: 'publique' | 'prive', table: { publique: number }): number => (proprietaire === 'publique' ? table.publique : 0),
 

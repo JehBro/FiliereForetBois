@@ -18,7 +18,7 @@ import { indice, type Transaction as Cotation } from '../marche/indice';
 import { fermerLeMoisDesSeances, noterUneSeance, type SuiviDesSeances } from '../marche/part-vendue-en-seance';
 import { depouiller, type OffreSousPli, type PlafondDeDepense } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { aScierM3, aVendreEntier, composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, estimer, partEgale, prixAuBordM3, volumeTotal, type Composant, type Eclaircie } from './coupes';
+import { aScierM3, aVendreEntier, composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, estimer, partEgale, peutPasserEnSeance, prixAuBordM3, volumeTotal, type Composant, type Eclaircie } from './coupes';
 import { boisDuLot } from './achats-du-scieur';
 import { creerBoisMenace } from './bois-menace';
 import type { BoisDuChantier } from './chantiers';
@@ -533,9 +533,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   }
 
   function remettreEnVente(etat: EtatDuMarche, { id, unite, acheteur, composants, coutM3 }: BoisDuChantier, rendu: true | undefined, jour: number): EtatDuMarche {
+    const aVendre = composants.map(aVendreEntier);
+    const enSeance = peutPasserEnSeance(aVendre);
     const lot: LotSurPied = {
-      id: etat.prochainLot, unite, vendeur: acheteur, partDeLaCoupe: 1, prelevement: [], repartDeZero: false, composants: composants.map(aVendreEntier), volumeAnnonce: volumeTotal(composants), exploitationM3: coutM3,
-      creeLe: jour, enVenteDepuis: jour, enSeance: true, enGreAGre: false, revente: { chantier: id, ...(rendu === undefined ? {} : { rendu }) }, seancesPassees: 0,
+      id: etat.prochainLot, unite, vendeur: acheteur, partDeLaCoupe: 1, prelevement: [], repartDeZero: false, composants: aVendre, volumeAnnonce: volumeTotal(composants), exploitationM3: coutM3,
+      creeLe: jour, enVenteDepuis: jour, enSeance, enGreAGre: !enSeance, revente: { chantier: id, ...(rendu === undefined ? {} : { rendu }) }, seancesPassees: 0,
     };
     return { ...etat, prochainLot: etat.prochainLot + 1, lots: [...etat.lots, lot] };
   }

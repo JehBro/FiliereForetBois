@@ -71,9 +71,9 @@ const liste = (choix: [valeur: string, nom: string][], valeur?: string): HTMLSel
 const champ = (intitule: string, controle: HTMLElement) => element('label', { class: 'consigne-champ' }, element('span', {}, intitule), element('span', { class: 'consigne-saisie' }, controle));
 
 // Le mois, la vente et le prix d'une coupe, avec son bouton.
-function reglages(calendrier: Calendrier, bouton: string, depart: { mois?: number; vente?: string; prix: number | null }, { foret: { unite, aMoi, eclaircies }, sorte }: { foret: ForetDuCalendrier; sorte: SorteDuCalendrier }, commander: CommanderUneCoupe) {
+function reglages(calendrier: Calendrier, bouton: string, depart: { mois?: number; vente?: string; prix: number | null }, { foret: { unite, aMoi, eclaircies, seanceOuverte }, sorte }: { foret: ForetDuCalendrier; sorte: SorteDuCalendrier }, commander: CommanderUneCoupe) {
   const mois = liste(calendrier.moisPossibles.map(({ numero, le }) => [String(numero), nomCourtDuMois(le)]), depart.mois === undefined ? undefined : String(depart.mois));
-  const vente = liste(choixDeVente(calendrier.scieries, aMoi), depart.vente);
+  const vente = liste(choixDeVente(calendrier.scieries, aMoi, seanceOuverte[sorte]), depart.vente);
   const prix = champDeMontant('Prix minimum', depart.prix);
   const choix = sorte === 'entretien' && eclaircies.length > 0 ? choisirUneEclaircie(eclaircies) : null;
   choix?.suivre(({ estimation }) => { prix.saisie.value = prixAuChamp(estimation); });

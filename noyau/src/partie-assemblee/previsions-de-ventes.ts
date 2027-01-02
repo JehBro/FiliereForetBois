@@ -21,7 +21,7 @@ import { boisDuLot } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
 import { calendrierDuJoueur } from './calendrier-de-coupes';
 import type { LireModule } from './commandes-de-foret';
-import { boisDeLaCoupe, COUPE_DES_CHABLIS, coupePossible, sciagesParClasse, volumeTotal, type Composant, type Coupe, type ChoixDEclaircie } from './coupes';
+import { boisDeLaCoupe, COUPE_DES_CHABLIS, coupePossible, peutPasserEnSeance, sciagesParClasse, volumeTotal, type Composant, type Coupe, type ChoixDEclaircie } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { coupeDuJoueur, sorteDeLaCoupe, type SorteDeCoupe } from './coupes-du-joueur';
 import { uniteExpertisee } from './expertises';
@@ -251,36 +251,44 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
 
     // D-0337 P5 : une forêt dont la coupe est en vente, ou qui change de mains, n'en prépare pas d'autre.
     const occupees = new Set([...lots, ...retires, ...forets.annonces, ...forets.promesses].map((l) => l.unite));
-    const ceQueFerait = (archetype: Archetype, premierDuMois: number): MiseEnVente[] => {
+    // `aScier` : sans rien à scier, tout part de gré à gré (D-0407 P2).
+    const ceQueFerait = (archetype: Archetype, premierDuMois: number, aScier: boolean): MiseEnVente[] => {
       const publique = archetype === 'publique';
       const abattue = publique ? partFaconnee : 0;
-      const enSeance = (1 - abattue) * monde().ventes.partVendueEnSeance(archetype);
+      const enSeance = !aScier ? 0 : (1 - abattue) * monde().ventes.partVendueEnSeance(archetype);
       return [{ le: premierDuMois, part: 1 - enSeance, enSeance: false }, { le: seanceApres(premierDuMois, publique), part: enSeance, enSeance: true }];
     };
     const chances = proprietaires.chancesDeCouper(lire<EtatDesBots>('bots').rythmeDesCoupes ?? 1, { lire });
-    const decisions = new Map([...new Set(chances.map((c) => c.archetype))].map((archetype) => [archetype, {
-      prochaine: partsParMois(ceQueFerait(archetype, mois[1])),
-      toutes: partsParMois(mois.slice(1).flatMap((debut) => ceQueFerait(archetype, debut))),
-    }]));
+    const decisionsDe = (archetype: Archetype, aScier: boolean) => ({
+      prochaine: partsParMois(ceQueFerait(archetype, mois[1], aScier)),
+      toutes: partsParMois(mois.slice(1).flatMap((debut) => ceQueFerait(archetype, debut, aScier))),
+    });
+    const decisions = new Map([...new Set(chances.map((c) => c.archetype))].map((archetype) => [archetype, { aScier: decisionsDe(archetype, true), industrie: decisionsDe(archetype, false) }]));
+    const voie = ({ composants }: BoisDUneCoupe) => (peutPasserEnSeance(composants) ? 'aScier' : 'industrie');
     const archetypes = new Map(chances.map((c) => [c.rang, c.archetype]));
 
     for (const { rang, archetype, chanceParMois } of chances) {
       if (occupees.has(rang)) continue;
       const unite = unites[rang];
-      const { prochaine, toutes } = decisions.get(archetype)!;
+      const sesDecisions = decisions.get(archetype)!;
       // I-0061 B1 : un bois menacé se vend dès le mois suivant.
       if (chablisAVendre(unite).length > 0) {
-        ajouter(prochaine, rang, false, 1, boisDe(COUPE_DES_CHABLIS, unite));
+        const bois = boisDe(COUPE_DES_CHABLIS, unite);
+        ajouter(sesDecisions[voie(bois)].prochaine, rang, false, 1, bois);
         continue;
       }
       const coupe = prochaineCoupe(unite);
-      if (coupe !== null) ajouter(toutes, rang, false, chanceParMois, boisDe(coupe, unite));
+      if (coupe === null) continue;
+      const bois = boisDe(coupe, unite);
+      ajouter(sesDecisions[voie(bois)].toutes, rang, false, chanceParMois, bois);
     }
     // Un lot retiré sans acheteur revient quelques mois plus tard (D-0289 P5).
     for (const { unite, partDeLaCoupe, retourLe } of retires) {
       const archetype = archetypes.get(unite);
       const coupe = archetype === undefined ? null : prochaineCoupe(unites[unite]);
-      if (coupe !== null) ajouter(partsParMois(ceQueFerait(archetype!, Math.max(retourLe, mois[1]))), unite, false, partDeLaCoupe, boisDe(coupe, unites[unite]));
+      if (coupe === null) continue;
+      const bois = boisDe(coupe, unites[unite]);
+      ajouter(partsParMois(ceQueFerait(archetype!, Math.max(retourLe, mois[1]), peutPasserEnSeance(bois.composants))), unite, false, partDeLaCoupe, bois);
     }
 
     const flouter = (bois: BoisPrevu): BoisPrevu => {
