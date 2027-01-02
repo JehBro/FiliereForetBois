@@ -3,7 +3,7 @@
  *
  * Les règles sont déjà testées une à une ; ici on vérifie qu'elles sont bien
  * assemblées : mêmes entrées, mêmes commandes ; jamais au-delà de la limite ;
- * rien au-delà du disponible ; sous le plancher de trésorerie, plus d'achat.
+ * pas d'offre sur un lot qui dépasse à lui seul le disponible ou la place (D-0404) ; sous le plancher de trésorerie, plus d'achat.
  *
  * Comptes de la scierie de référence, au m³ (nombres ronds) :
  * - valeur d'usage V = 0,5 × 40 000 + 0,5 × 2 000 − 5 000 − 1 500 − 2 500 = 12 000 ;
@@ -92,31 +92,31 @@ describe('Decider d’une scierie : assemblage des règles (D-0184)', () => {
     expect(offres(c)).toEqual([{ type: 'offre_sous_pli', acteur: 7, lot: 1, prixM3: 15_500 }]);
   });
 
-  it('dans la limite du disponible, le lot à la plus forte marge espérée d’abord', () => {
-    // Lot 1 : offre 12 375, marge 1 125 × 100 ; lot 2 : offre 12 875, marge 625 × 100.
-    // Disponible 1 500 000 : un seul lot de 100 m³ tient.
+  it('pas de réservation entre ses offres d’une séance : il offre sur chaque lot qui tient seul dans le disponible [D-0401 P1, D-0404 P1]', () => {
+    // Lot 1 : 12 375 × 100 ; lot 2 : 12 875 × 100. Disponible 1 500 000 : chaque lot tient seul, pas les deux ensemble.
     const v = vue({ tresorerie: 2_500_000, plancherTresorerie: 1_000_000, lotsEnSeance: [lotEnSeance(2, 11_000), lotEnSeance(1, 9_000)] });
-    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot)).toEqual([1]);
+    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot).sort()).toEqual([1, 2]);
   });
 
-  it('le budget va d’abord aux lots où son offre atteint le prix demandé, même à moindre marge [D-0349 P2]', () => {
-    // Lot 1 : offre 12 375 sous le prix demandé de 13 000 ; lot 2 : offre 12 875 au-dessus du prix demandé de 12 000.
-    // Disponible 1 500 000 : un seul lot tient, c'est le lot 2.
+  it('la priorité aux lots où l’offre atteint le prix demandé ne joue plus en séance [D-0404 P1, remplace D-0349 P2]', () => {
     const v = vue({
       tresorerie: 2_500_000,
       plancherTresorerie: 1_000_000,
       lotsEnSeance: [lotEnSeance(1, 9_000, { prixDemandeM3: 13_000 }), lotEnSeance(2, 11_000, { prixDemandeM3: 12_000 })],
     });
-    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot)).toEqual([2]);
+    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot).sort()).toEqual([1, 2]);
   });
 
-  it('avec ce qui reste, il dépose aussi ses offres basses [D-0349 P2]', () => {
-    const v = vue({
-      tresorerie: 4_000_000,
-      plancherTresorerie: 1_000_000,
-      lotsEnSeance: [lotEnSeance(1, 9_000, { prixDemandeM3: 13_000 }), lotEnSeance(2, 11_000, { prixDemandeM3: 12_000 })],
-    });
-    expect(offres(Decider.scierie(v, REGLE, tirageFixe())).map((o) => o.type === 'offre_sous_pli' && o.lot).sort()).toEqual([1, 2]);
+  it('pas d’offre sur un lot qui dépasse à lui seul son argent disponible [D-0404 P1]', () => {
+    // Disponible 1 200 000 < 12 375 × 100.
+    const v = vue({ tresorerie: 2_200_000, plancherTresorerie: 1_000_000, lotsEnSeance: [lotEnSeance(1, 9_000)] });
+    expect(offres(Decider.scierie(v, REGLE, tirageFixe()))).toEqual([]);
+  });
+
+  it('pas d’offre sur un lot qui dépasse à lui seul la place libre du mois [D-0404 P1]', () => {
+    const lots = [lotEnSeance(1, 9_000, { volumeEstimeM3: 100 }), lotEnSeance(2, 9_000, { volumeEstimeM3: 50 })];
+    const c = Decider.scierie(vue({ placeLibreM3: 80, lotsEnSeance: lots }), REGLE, tirageFixe());
+    expect(offres(c).map((o) => o.type === 'offre_sous_pli' && o.lot)).toEqual([2]);
   });
 
   it('les engagements déjà réservés réduisent le disponible', () => {

@@ -29,7 +29,7 @@ export function creerDegatsEnForet(monde: () => Monde, p: Parametres) {
     if (coups.length === 0) return;
     const { de } = proprietesActuelles(monde(), contexte.lire<EtatDesForets>('forets'));
     const avant = contexte.lire<EtatDeLaForet>('croissance').unites;
-    contexte.ordonner('croissance', { type: 'abattre', cause, coups: coups.map((c) => ({ ...c, ...renouvellement.reprise(de(c.unite), avant[c.unite], contexte.jourDeJeu) })) });
+    contexte.ordonner('croissance', { type: 'abattre', cause, coups: coups.map((c) => ({ ...c, ...renouvellement.reprise(de(c.unite), avant[c.unite], contexte.jourDeJeu, renouvellement.pinRessemeSeul(cause, c.unite, avant[c.unite], contexte)) })) });
     contexte.ordonner('marche', { type: 'retirer_apres_un_sinistre', unites: coups.map((c) => c.unite) });
     const apres = contexte.lire<EtatDeLaForet>('croissance').unites;
     for (const { unite, parts } of coups) {

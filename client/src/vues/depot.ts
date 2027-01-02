@@ -113,7 +113,8 @@ export function phraseDuBoisSurPiste({ surPiste: { volumeM3, unites, pistesFerme
 
 export const POURQUOI_RENFORCER = 'Quand la route empierrée est trop loin d’une parcelle, ou que la place au bord de la route est pleine, le bois coupé attend sur une piste. Changer la piste en route règle la distance : les camions y passent toute l’année. Quand c’est la place qui est pleine, il vous faut un dépôt.';
 export const DESSERTE_BONNE = 'Aucune de vos parcelles n’a besoin d’une route plus proche.';
-export const ligneDeLaDesserte = ({ unite, metres, prixCentimes }: Depot['dessertes'][number]): string[] => [nomDeLaParcelle(unite), `${entier(metres)} m`, montantExact(prixCentimes)];
+export const ligneDeLaDesserte = ({ unite, metres, prixCentimes, entretienParAnCentimes }: Depot['dessertes'][number]): string[] =>
+  [nomDeLaParcelle(unite), `${entier(metres)} m`, montantExact(prixCentimes), montantExact(entretienParAnCentimes)];
 
 export const DEPOT_VIDE = 'Vos dépôts sont vides.';
 export const AUCUN_DEPOT = 'Vous n’avez pas de dépôt.';

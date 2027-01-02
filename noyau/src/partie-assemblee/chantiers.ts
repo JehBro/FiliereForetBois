@@ -64,7 +64,7 @@ export type OrdreDExploitation =
   | { type: 'remettre_en_vente'; id: number }
   | { type: 'reprendre'; id: number }
   | { type: 'proposer_a_l_industrie'; bois: BoisEnAttente[] }
-  | { type: 'ceder'; id: number; acheteur: string; pour?: number; prix: Centimes; prixDuBoisM3?: Centimes; certifie: boolean };
+  | { type: 'ceder'; id: number; acheteur: string; pour?: number; composants: Composant[]; prix: Centimes; prixDuBoisM3?: Centimes; certifie: boolean };
 
 // Du bois d'industrie déjà sorti, que personne ne prend encore.
 export interface BoisEnAttente {
@@ -396,6 +396,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     const parId = new Map(etat.bois.map((b) => [b.id, b]));
     const { chantiers, sorties } = journeeDeChantier(etat, contexte);
     const arrivages: Arrivage[] = [];
+    const aRevendre: Arrivage[] = [];
     let { abattu } = etat;
     const { industriels } = monde();
     const pourLIndustrie: (BoisEnAttente & { prefere: number })[] = etat.enAttente.map((b) => ({ ...b, prefere: 0 }));
@@ -408,10 +409,10 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       // Les travaux d'un bot sont payés à leur coût (D-0131 point 4).
       payerLesTravaux(contexte, bois, equipe, Math.round(versM3(volume) * bois.coutM3));
       for (const c of sorti) {
-        const qualite = c.usage === 'sciage' ? qualiteTiree(c, contexte) : 'rebut';
+        const qualite = c.usage === 'industrie' ? 'rebut' : qualiteTiree(c, contexte);
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
         if (qualite !== 'rebut') {
-          arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.diametreCm === undefined ? {} : { diametreCm: bois.diametreCm }), ...(bois.certifie ? { certifie: true } : {}), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
+          (c.usage === 'revente' ? aRevendre : arrivages).push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.diametreCm === undefined ? {} : { diametreCm: bois.diametreCm }), ...(bois.certifie ? { certifie: true } : {}), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });
           continue;
         }
         const sien = industriels.indexOf(bois.acheteur);
@@ -419,6 +420,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       }
     }
     if (arrivages.length > 0) contexte.ordonner('stocks', { type: 'deposer_au_bord_de_route', arrivages });
+    if (aRevendre.length > 0) contexte.ordonner('stocks', { type: 'revendre_hors_du_bassin', arrivages: aRevendre });
     const { pris, debouches, enAttente } = vendreALIndustrie(pourLIndustrie, debouchesDuJour(etat, contexte.jourDeJeu), contexte);
     return { ...etat, chantiers, bois: [...parId.values()].filter((b) => b.composants.length > 0), abattu, consommeParLIndustrie: etat.consommeParLIndustrie + pris, debouches, enAttente };
   }
@@ -439,9 +441,8 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       if (ordre.type === 'remettre_en_vente') return { ...bois, enVente: true };
       const { enVente: _, ...repris } = bois;
       if (ordre.type === 'reprendre') return repris;
-      const { prixDuBoisM3: __, pour: ___, certifie: ____, avance: _____, ...cede } = confier({ ...repris, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
-      // Un industriel ne scie pas.
-      if (ordre.prixDuBoisM3 === undefined) return { ...cede, composants: cede.composants.map((c) => ({ ...c, usage: 'industrie' })) };
+      const { prixDuBoisM3: __, pour: ___, certifie: ____, avance: _____, ...cede } = confier({ ...repris, composants: ordre.composants, acheteur: ordre.acheteur, vente: { jour: contexte.jourDeJeu, vendeur: bois.acheteur, prix: ordre.prix } }, contexte.lire);
+      if (ordre.prixDuBoisM3 === undefined) return cede;
       return { ...cede, prixDuBoisM3: ordre.prixDuBoisM3, ...(ordre.certifie ? { certifie: true } : {}), ...(ordre.pour === undefined ? {} : { pour: ordre.pour }) };
     };
     return { ...etat, bois: etat.bois.map(changer) };

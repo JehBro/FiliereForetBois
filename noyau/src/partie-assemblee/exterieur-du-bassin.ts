@@ -7,7 +7,7 @@ import { distanceAuPortDExport } from '../bots/departs';
 import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, offreDuDehorsSurPied, prixDAchatALExterieur, volumeAchetableALExterieur } from '../marche/exterieur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
-import { qualiteDuComposant, type Composant } from './coupes';
+import { qualiteDuComposant, qualitesSurPied, type Composant } from './coupes';
 import { creerAidesAuxChablis, type BoisDeLaCrise } from './aides-aux-chablis';
 import { scieCetteEssence } from './exploitants';
 import { creerPrixSurPiedDuDehors, suitLaSerie } from './prix-du-dehors';
@@ -87,6 +87,17 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     return melange;
   }
 
+  function recetteM3(bois: BoisDeLaCrise, qualite: ClasseQualite, jour: number): number {
+    const aide = aideJusquAuPortM3(bois, jour);
+    return debouches.recetteDeVenteHorsDuBassin(prixAuPortM3(bois.essence, qualite, jour), transportAuPortM3(bois.essence), aide > 0, aide);
+  }
+
+  // Son rebut part avec le bois d'industrie.
+  function reventeM3(c: Composant, jour: number): Centimes {
+    const qualites = c.qualites ?? qualitesSurPied(c, monde());
+    return Math.round(QUALITES.reduce((s, q) => s + qualites[q] * recetteM3(c, q, jour), 0) + qualites.rebut * monde().essences[c.essence].prixIndustrieM3);
+  }
+
   return {
     // D-0322 P1 : le mélange des forêts du bassin, sans tri. null si le lot entier ne vaut pas son
     // prix, ou si aucun camion ne se remplit.
@@ -113,10 +124,11 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     aideJusquAuPortM3,
     partLeJourMeme: debouches.partLeJourMeme,
     // D-0382 P3.
-    recetteDuJoueurM3(lot: LotDeBois, jour: number): number {
-      const aide = aideJusquAuPortM3(boisDeLaCrise(lot), jour);
-      return debouches.recetteDeVenteHorsDuBassin(prixAuPortM3(lot.essence, lot.qualite, jour), transportAuPortM3(lot.essence), aide > 0, aide);
-    },
+    recetteM3: (lot: LotDeBois, jour: number): number => recetteM3(boisDeLaCrise(lot), lot.qualite, jour),
+
+    // D-0404 P2 : ce que cette scierie fera de ce bois. Elle revend hors du bassin les essences qu'elle ne scie pas.
+    boisPour: (scierie: Scierie, composants: Composant[], jour: number): Composant[] =>
+      composants.map((c) => (c.usage !== 'sciage' || scieCetteEssence(scierie, c.essence, monde()) ? c : { ...c, usage: 'revente', reventeM3: reventeM3(c, jour) })),
 
     maximumParAnM3: (consommationJourM3: number): number => volumeAchetableALExterieur(consommationJourM3 * JOURS_PAR_AN, 0, partMax),
 

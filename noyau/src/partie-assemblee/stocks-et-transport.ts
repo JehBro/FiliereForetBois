@@ -23,6 +23,7 @@ import { coutDuTrajet, distanceDeLaForetM, enKm, profilHebdomadaire, type Monde,
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
 import { creerParcAGrumes } from './parc-a-grumes';
 import { creerEnlevements } from './enlevements';
+import { creerExterieurDuBassin } from './exterieur-du-bassin';
 import { lignesDeLaSemaine, lundiDe } from './programme';
 import { creerDepose } from './places-de-depot';
 import { JOURS_OUVRES, volumeParJour, type EtatDesPlans } from './sciage';
@@ -94,6 +95,8 @@ export interface Arrivage {
 
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
+  // D-0404 P2 : le bois qu'une scierie ne scie pas repart dès qu'il sort de forêt.
+  | { type: 'revendre_hors_du_bassin'; arrivages: Arrivage[] }
   | { type: 'livrer_de_l_exterieur'; scierie: number; arrivages: Omit<Arrivage, 'unite'>[] }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; scierie: number; vers: string }
@@ -136,6 +139,7 @@ function vendu({ certifie: _, ...lot }: LotDeBois, { vers, pour, coutM3, certifi
 export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   let lois: ParametresDegradation | undefined;
   const parcs = creerParcAGrumes(monde, p);
+  const exterieur = creerExterieurDuBassin(monde, p);
   const { lesDepots, lotsPromis, lotsReserves, ordreDesEnlevements } = creerEnlevements(monde, p);
   const degradation = () => (lois ??= degradationDuMonde(monde(), p));
 
@@ -373,12 +377,25 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return entrerAuParc(etat, remise.rang, arrivages.filter(({ volume }) => volume > 0), jourDeJeu);
   }
 
+  // Un arbre mort depuis longtemps ne donne parfois plus que du rebut, perdu comme au bord de la route.
+  function revendre(etat: EtatDesStocks, arrivages: Arrivage[], contexte: ContexteDePas): EtatDesStocks {
+    const volume = (lots: LotDeBois[]) => lots.reduce((s, l) => s + l.volume, 0);
+    const lots = arrivages.map((a, i) => lotArrive(etat.prochainLot + i, a, contexte));
+    const vendus = lots.filter((l) => l.qualite !== 'rebut');
+    for (const lot of vendus) {
+      const montant = Math.round(versM3(lot.volume) * exterieur.recetteM3(lot, contexte.jourDeJeu));
+      payer(contexte, { de: EXTERIEUR, vers: lot.proprietaire, montant, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
+    }
+    return { ...etat, prochainLot: etat.prochainLot + lots.length, sorti: etat.sorti + volume(vendus), perdu: etat.perdu + volume(lots) - volume(vendus) };
+  }
+
   function executer(etat: EtatDesStocks, ordre: OrdreDesStocks, contexte: ContexteDePas): EtatDesStocks {
     if (ordre.type === 'deposer_au_bord_de_route') {
       const poser = creerDepose(etat.lots, monde(), contexte.lire<EtatDesDepots>(MODULE_DU_DEPOT), contexte.jourDeJeu);
       const nouveaux = ordre.arrivages.map((a, i) => poser(lotArrive(etat.prochainLot + i, a, contexte)));
       return { ...etat, prochainLot: etat.prochainLot + nouveaux.length, lots: [...etat.lots, ...nouveaux] };
     }
+    if (ordre.type === 'revendre_hors_du_bassin') return revendre(etat, ordre.arrivages, contexte);
     if (ordre.type === 'livrer_de_l_exterieur') return entrerAuParc(etat, ordre.scierie, ordre.arrivages, contexte.jourDeJeu);
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.emplacement.type === 'stock_entree' && l.emplacement.scierie === ordre.scierie ? { ...sansTransfert(l), proprietaire: ordre.vers } : l)) };

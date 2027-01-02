@@ -18,6 +18,7 @@ import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur'
 import { lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { anneeDe, estPremierJourDeLAnnee } from '../temps/calendrier';
 import type { EtatDesEmprunts } from './emprunts';
+import { prixAuBordM3 } from './coupes';
 import { scierieNommee, MODULE_DE_LA_SCIERIE, MODULE_DU_PARC, type EtatDeLaScierieDuJoueur, type EtatDuParc } from './exploitants';
 import type { EtatDeLExploitation } from './chantiers';
 import type { Monde } from './monde';
@@ -113,7 +114,7 @@ export function creerImpots(monde: () => Monde, valeurAuDepart: (lot: LotDeBois,
   function boisDuNegociant(negociant: string, { lire, jourDeJeu }: ContexteDePas): Centimes {
     const coupe = lire<EtatDesStocks>('stocks').lots.reduce((s, l) => (l.proprietaire === negociant ? s + valeurDuStockPourLImpot(Math.round(versM3(l.volume) * (l.coutM3 ?? 0)), valeurAuDepart(l, jourDeJeu)) : s), 0);
     const surPied = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === negociant).reduce((s, b) =>
-      s + b.composants.reduce((t, c) => t + versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : monde().essences[c.essence].prixIndustrieM3 - b.coutM3), 0), 0);
+      s + b.composants.reduce((t, c) => t + versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : prixAuBordM3(c, monde()) - b.coutM3), 0), 0);
     const aPayer = lire<EtatDesContrats>('contrats').echeances.reduce((s, e) => (e.de === negociant ? s + e.montant : s), 0);
     return Math.round(coupe + surPied) - aPayer;
   }

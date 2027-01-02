@@ -23,7 +23,7 @@ import * as greAGre from '../../../noyau/src/marche/gre-a-gre';
 import * as exterieur from '../../../noyau/src/marche/exterieur';
 import { creerCalendrierDesVentes } from '../../../noyau/src/marche/calendrier-des-ventes';
 import { lotsDUneCoupe } from '../../../noyau/src/marche/lots-d-une-coupe';
-import { prixDemandeApresInvendus, prixMinimumParDefaut } from '../../../noyau/src/marche/invendus';
+import { prixDemandeApresInvendus, prixMinimumParDefaut, seanceSansAcheteur } from '../../../noyau/src/marche/invendus';
 import * as contrats from '../../../noyau/src/marche/contrats';
 import * as reservation from '../../../noyau/src/marche/reservation';
 import { creerCoupeNonExploitee } from '../../../noyau/src/marche/coupe-non-exploitee';
@@ -59,6 +59,7 @@ import { coutDuScenarioHistorique, jourDeJeuDe, sc1 } from '../../../noyau/src/s
 import { ouvertureDesAides } from '../../../noyau/src/partie-assemblee/depart-apres-klaus';
 import { creerReglesDuDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { prixDeLaSerie } from '../../../noyau/src/partie-assemblee/prix-du-dehors';
+import * as coupes from '../../../noyau/src/partie-assemblee/coupes';
 import * as calendrier from '../../../noyau/src/partie-assemblee/calendrier-de-coupes';
 import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
 import { anneeDe, moisPlusTard } from '../../../noyau/src/temps/calendrier';
@@ -83,6 +84,7 @@ export const Marche: ModuleMarche = {
   lotsDUneCoupe,
   prixDemandeApresInvendus,
   prixMinimumParDefaut,
+  seanceSansAcheteur,
   ouvrirGreAGre: greAGre.ouvrirGreAGre,
   repondre: greAGre.repondre,
   indice: indice.indice,
@@ -180,6 +182,14 @@ const auCalendrier = (mois: number): calendrier.CoupeAuCalendrier => ({ mois, de
 
 export const Forets: ModuleForets = {
   ...forets,
+  intensitesDEclaircie: () => coupes.intensitesDEclaircie(PARAMETRES_DU_JEU),
+  // Tous les types se choisissent, à l'une des trois intensités.
+  eclaircieProgrammable: (type, intensite) => coupes.eclairciesAuChoix(PARAMETRES_DU_JEU).some(({ mode, taux }) => mode === type && taux === intensite),
+  eclaircieDesSeriesEtDuGestionnaire() {
+    const { mode, taux } = coupes.eclaircieParDefaut(PARAMETRES_DU_JEU);
+    return { type: mode as 'par_le_bas', intensite: taux };
+  },
+  partQuiGagneUneClasse: (type, table) => coupes.gainDeQualite(type, { ...PARAMETRES_DU_JEU, valeurs: { ...PARAMETRES_DU_JEU.valeurs, effet_qualite_eclaircie: table } }),
   usageDuBoisPourLaValeur,
   diametreMinDeSciage: creerDiametreMinDeSciage(PARAMETRES_DU_JEU),
   // Une coupe de plus sur la même forêt remplace l'ancienne : elle ne s'ajoute pas.

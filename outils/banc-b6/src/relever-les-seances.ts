@@ -7,15 +7,16 @@ import { gunzipSync } from 'node:zlib';
 import { versM3 } from '../../../noyau/src/foret/grandeurs';
 import { avancer, type ContexteDePas } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { creerBoisMenace } from '../../../noyau/src/partie-assemblee/bois-menace';
-import { creerBots, peutScier, type ExamenDUneScierie } from '../../../noyau/src/partie-assemblee/bots';
-import { essenceDominante, estimer, volumeTotal } from '../../../noyau/src/partie-assemblee/coupes';
+import { creerBots, peutAcheterLeLot, type ExamenDUneScierie } from '../../../noyau/src/partie-assemblee/bots';
+import { aScierM3, essenceDominante, estimer, volumeTotal } from '../../../noyau/src/partie-assemblee/coupes';
 import { estJourDeSeance, lotsDeLaSeance, partAttendue, prixDemande, type EtatDuMarche, type LotSurPied } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import { coutDuTrajet, distanceDeLaForetM } from '../../../noyau/src/partie-assemblee/monde';
+import type { EtatDeLExploitation } from '../../../noyau/src/partie-assemblee/chantiers';
 import { creerNegociants } from '../../../noyau/src/partie-assemblee/negociants';
 import { assemblerLaPartie, type BassinDeLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { parametresComplets } from '../../preparation-scenario/src/bassin-d-essai';
-import type { Cause, LotReleve, SeanceRelevee } from './seances-relevees';
+import type { Cause, LotReleve, RefusDeLIndustrie, SeanceRelevee } from './seances-relevees';
 
 const ARGUMENTS_DE_VITE_NODE = 2;
 const [chemin = '', graine, annees] = process.argv.slice(ARGUMENTS_DE_VITE_NODE);
@@ -33,7 +34,8 @@ function causeDe(lot: LotSurPied, examen: ExamenDUneScierie): Cause | null {
   const { scierie, sansArgent, regardes, choisis, budget, resteM3 } = examen;
   if (choisis.includes(lot.id)) return null;
   const monde = partie.monde();
-  if (!peutScier(scierie, lot, monde)) return 'ne_le_scie_pas';
+  if (aScierM3(lot.composants) === 0) return 'rien_a_scier';
+  if (!peutAcheterLeLot(scierie, lot, monde)) return 'ne_le_scie_pas';
   if (sansArgent) return 'sans_argent';
   const vu = regardes.find((l) => l.lot === lot.id);
   if (vu === undefined) return 'pas_certifie';
@@ -94,6 +96,7 @@ function relever(avant: EtatDuMarche, apres: EtatDuMarche, contexte: ContexteDeP
       essence: essenceDominante(lot.composants), volumeM3: Math.round(versM3(lot.volumeAnnonce)), premiereFois: lot.seancesPassees === 0, vendu: vendus.has(lot.id), offres: offres.length,
       partDeLaLimite: offres.length === 0 ? null : Math.max(...offres) / limiteDuVendeur(lot, avant, contexte),
       causes: offres.length > 0 ? null : compterLesCauses(lot),
+      industrie: offres.length > 0 || aScierM3(lot.composants) > 0 ? null : refusDeLIndustrie(lot, contexte),
     };
   });
   const scieries = examens!.map(({ acheteur, regardes, choisis }) => {
@@ -103,6 +106,14 @@ function relever(avant: EtatDuMarche, apres: EtatDuMarche, contexte: ContexteDeP
     return { offres: offerts.length, gagnees: gagnes.length, demandeM3: volumeM3(offerts), gagneM3: volumeM3(gagnes) };
   });
   console.log(JSON.stringify({ jour: contexte.jourDeJeu, lots, scieries } satisfies SeanceRelevee));
+}
+
+function refusDeLIndustrie(lot: LotSurPied, { lire }: ContexteDePas): RefusDeLIndustrie {
+  const { essences } = partie.monde();
+  const auBordM3 = lot.composants.reduce((s, c) => s + versM3(c.volume) * essences[c.essence].prixIndustrieM3, 0) / versM3(volumeTotal(lot.composants));
+  if (auBordM3 <= lot.exploitationM3) return 'trop_cher_a_sortir';
+  if (lire<EtatDeLExploitation>('exploitation').enAttente.length === 0) throw new Error(`lot ${lot.id} : l'industrie aurait dû offrir`);
+  return 'pleine';
 }
 
 function compterLesCauses(lot: LotSurPied): Partial<Record<Cause, number>> {

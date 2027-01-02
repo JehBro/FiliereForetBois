@@ -41,6 +41,7 @@ const POSTES: Record<Poste, string> = {
   vente_de_depot: 'Vente de l’équipement d’un dépôt',
   aide_au_stockage: 'Aide au stockage du bois tombé',
   renforcement_de_desserte: 'Pistes changées en routes',
+  entretien_de_la_desserte: 'Entretien des routes forestières',
   depot: 'Garde et manutention au dépôt',
   vente_de_voyages: 'Voyages vendus',
   frais_des_camions: 'Frais de route de mes camions',

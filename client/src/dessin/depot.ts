@@ -208,7 +208,7 @@ function desserte(lu: Depot, commander: Commander): HTMLElement[] {
   return [
     ...(surPiste === null ? [] : [element('p', { class: 'message' }, surPiste)]),
     aide(POURQUOI_RENFORCER),
-    ...(lu.dessertes.length === 0 ? [element('p', {}, DESSERTE_BONNE)] : [table(['Parcelle', 'Piste à changer en route', 'Prix', ''], lu.dessertes.map((d) => [...ligneDeLaDesserte(d), renforcer(d.unite)]), 1)]),
+    ...(lu.dessertes.length === 0 ? [element('p', {}, DESSERTE_BONNE)] : [table(['Parcelle', 'Piste à changer en route', 'Prix', 'Entretien par an', ''], lu.dessertes.map((d) => [...ligneDeLaDesserte(d), renforcer(d.unite)]), 1)]),
     reponse,
   ];
 }

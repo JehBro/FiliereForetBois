@@ -11,5 +11,8 @@ export function prixDemandeApresInvendus(prixInitial: Centimes, seancesSansAchet
   return Math.max(prix, limiteDuVendeur);
 }
 
+// D-0404 P1 : une offre suffisante tombée faute de place ou d'argent dit que le prix était bon.
+export const seanceSansAcheteur = (offres: { atteintLePrix: boolean }[]): boolean => !offres.some((o) => o.atteintLePrix);
+
 // D-0308 P9.
 export const prixMinimumParDefaut = (estimation: Centimes, part: number): Centimes => appliquerTaux(estimation, tauxEnDixMilliemes(part));

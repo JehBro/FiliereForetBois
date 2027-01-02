@@ -1,6 +1,6 @@
 // Ce qu'une unité donne si on la coupe aujourd'hui, et ce que ce bois vaut.
 
-import { chablisAVendre, estAttaque } from '../foret/chablis';
+import { chablisAVendre, estAttaque, estUnPin } from '../foret/chablis';
 import { diametreMoyen, exploitable, groupeDePlantation, taillisACouper } from '../foret/coupe-finale';
 import { eclaircir, MODES_D_ECLAIRCIE, type ModeEclaircie } from '../foret/eclaircie';
 import { avecLeGain, type ClassesGagnees } from '../foret/gain-de-qualite';
@@ -37,7 +37,8 @@ export interface Eclaircie extends ChoixDEclaircie {
   cibleManquee: boolean;
 }
 
-export type Usage = 'sciage' | 'industrie';
+// `revente` : du bois d'œuvre que sa scierie ne scie pas ; elle le revend au bord de la route (D-0404 P2).
+export type Usage = 'sciage' | 'industrie' | 'revente';
 
 // Part d'un lot quand la coupe se vend en plusieurs lots égaux (D-0295 P1).
 export function partEgale(volumes: VolumeParHa[], nombre: number): VolumeParHa[] {
@@ -57,7 +58,18 @@ export interface Composant {
   qualites?: Record<ClasseQualite, number>;
   // Tués par les scolytes (D-0231 S6).
   attaque?: true;
+  // Pour du bois à revendre : ce qu'elle en attendait le jour de l'achat, transport payé, travaux non déduits.
+  reventeM3?: Centimes;
 }
+
+// Remis en vente, le bois à revendre redevient du bois d'œuvre : son prochain acheteur peut le scier.
+export function aVendreEntier(composant: Composant): Composant {
+  const { reventeM3: _, ...c } = composant;
+  return c.usage === 'revente' ? { ...c, usage: 'sciage' } : c;
+}
+
+// Ce que rapporte sans passer par la scie le bois d'un chantier acheté, au bord de la route.
+export const prixAuBordM3 = ({ essence, reventeM3 }: Composant, monde: Monde): Centimes => reventeM3 ?? monde.essences[essence].prixIndustrieM3;
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const M2_PAR_HA = 10_000; // constante : unité de surface
@@ -104,9 +116,12 @@ export const eclaircieParDefaut = (p: Parametres): ChoixDEclaircie => ({ mode: '
 
 // Ce que l'écran propose au joueur, du plus léger au plus fort pour chaque type.
 export const eclairciesAuChoix = (p: Parametres): ChoixDEclaircie[] =>
-  MODES_D_ECLAIRCIE.flatMap((mode) => (['minimum', 'defaut', 'maximum'] as const).map((lequel) => ({ mode, taux: tauxDePrelevement(p, lequel) })));
+  MODES_D_ECLAIRCIE.flatMap((mode) => intensitesDEclaircie(p).map((taux) => ({ mode, taux })));
 
-export const intensitePermise = (taux: number, p: Parametres): boolean => taux >= tauxDePrelevement(p, 'minimum') && taux <= tauxDePrelevement(p, 'maximum');
+// D-0403 P1 : trois intensités, aucune entre elles.
+export const intensitesDEclaircie = (p: Parametres): number[] => (['minimum', 'defaut', 'maximum'] as const).map((lequel) => tauxDePrelevement(p, lequel));
+
+export const intensitePermise = (taux: number, p: Parametres): boolean => intensitesDEclaircie(p).includes(taux);
 
 // Part du volume restant qui gagne une classe de qualité (D-0202 E6, D-0249).
 export const gainDeQualite = (mode: ModeEclaircie, p: Parametres): number => valeurDeLaTable(lireTable(p, 'effet_qualite_eclaircie'), mode, 'effet_qualite_eclaircie');
@@ -146,6 +161,12 @@ function coupeJardinee(type: TypeDePeuplement, peuplement: EtatParcelleIrregulie
   return preleveParClasse.some((v) => v > 0) ? { prelevement: preleveParClasse, repartDeZero: false } : null;
 }
 
+// D-0288 P3 : les feuillus se régénèrent seuls, sauf le peuplier ; et, après un feu, parfois le pin.
+export function partNaturelle({ essences }: UniteForestiere, monde: Monde, pinRessemeSeul: boolean): number {
+  const seule = (essence: string) => groupeDePlantation(essence, monde.essences[essence].groupe) === 'feuillus' || (pinRessemeSeul && estUnPin(essence));
+  return essences.reduce((s, { essence, dixMilliemes }) => (seule(essence) ? s + dixMilliemes : s), 0) / TOUT_LE_VOLUME;
+}
+
 // D-0288 P3 : ce que coûte le renouvellement après une coupe finale, chaque essence pour sa
 // part de la surface. Un taillis repart de ses souches.
 export function coutDeRenouvellement(unite: UniteForestiere, monde: Monde): Centimes {
@@ -178,7 +199,7 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
     const seScie = !taillis && monde.essences[essence].scie !== undefined;
     const total = prelevement.reduce((s, v) => s + v, 0);
     const sciage = seScie ? prelevement.reduce((s, v, classe) => s + v * monde.partsSciables[essence][classe], 0) : 0;
-    const volumes: Record<Usage, number> = { sciage, industrie: total - sciage };
+    const volumes: Record<'sciage' | 'industrie', number> = { sciage, industrie: total - sciage };
     for (const usage of ['sciage', 'industrie'] as const) {
       const volume = Math.round(((volumes[usage] * dixMilliemes) / TOUT_LE_VOLUME) * (unite.surfaceM2 / M2_PAR_HA));
       if (volume > 0) composants.push({ essence, usage, volume, ...(usage === 'sciage' ? qualiteGagnee(essence, unite, monde) : {}) });

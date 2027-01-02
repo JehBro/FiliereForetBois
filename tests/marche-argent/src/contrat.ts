@@ -292,6 +292,21 @@ export interface ModuleMarche {
   volumeSecheParCelluleParAn(capaciteSechoirM3: number, dureeCycleJours: number): number;
   /** D-0352 P1 : cellules de séchoir au premier jour : volume séché de l'année ÷ volume d'une cellule par an, arrondi au-dessus (précision) ; aucune pour une ligne d'emballage. */
   cellulesDeSechoirAuDepart(volumeSecheParAnM3: number, volumeSecheParCelluleParAnM3: number): number;
+  /**
+   * D-0403 P4 (corrige D-0362 P5) : le séchage à l'air dure duree_sechage_air_semaines (S-0187) selon le groupe et la saison ;
+   * il n'attend ni les cellules du séchoir ni la chaudière.
+   */
+  dureeDuSechageALAir(
+    groupe: 'resineux' | 'feuillus',
+    saison: 'ete' | 'hiver',
+    table: Record<string, number>,
+    etatDuSechoir: { cellulesLibres: number; chaudiereEnMarche: boolean },
+  ): number;
+  /**
+   * D-0404 P1 : un vendeur ne baisse pas son prix (D-0307 P2) après une offre suffisante tombée faute de place ou d'argent :
+   * la séance ne compte comme « sans acheteur » que si aucune offre n'atteignait le prix. [CONTRAT PROPOSÉ] pour la forme.
+   */
+  seanceSansAcheteur(offres: { atteintLePrix: boolean; tombeeFauteDePlaceOuDArgent: boolean }[]): boolean;
 }
 
 // ---------------------------------------------------------------- économie (D-0026, D-0063, D-0064, D-0091)
@@ -498,6 +513,16 @@ export interface ModuleTaxes {
   ): { deduction: Centimes; resteAReporter: Centimes };
   /** D-0331 P6 : une entreprise de travaux ou un transporteur amortit son matériel sur valeur neuve ÷ durée d'amortissement (D-0258), quel que soit son âge. */
   amortissementDuMaterielDUnPrestataire(valeurNeuve: Centimes, dureeAnnees: number, ageAnnees: number): Centimes;
+  /**
+   * D-0403 P3 : impôt forfaitaire annuel d'une propriété = impot_forfaitaire_ha × surface. La taxe foncière en est la part
+   * part_taxe_fonciere_impot_forfaitaire (0,5) ; l'exonération après plantation (taxeFonciereDue) ne porte que sur cette part.
+   */
+  impotForfaitaireDu(
+    jour: Jour,
+    plantation: { jour: Jour; groupe: GroupePlante } | null,
+    exonerationAnnees: Record<GroupePlante, number>,
+    p: { impotForfaitaireHaCentimes: Centimes; surfaceHa: number; partTaxeFonciere: number },
+  ): Centimes;
 }
 
 // ---------------------------------------------------------------- règles publiques (D-0161, D-0169, D-0066, D-0189 N3)
@@ -728,6 +753,14 @@ export interface ModuleForets {
       foretConfieeAUnGestionnaire: boolean;
     }[];
   }): { inscrites: string[]; enAttenteDUnPrix: string[] };
+  /** D-0403 P1 : les trois intensités d'éclaircie, en part du volume : 10, 15 et 20 %. */
+  intensitesDEclaircie(): number[];
+  /** D-0403 P2 : au calendrier de coupes, on choisit aussi le type (D-0202) et l'intensité de l'éclaircie. */
+  eclaircieProgrammable(type: 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte', intensite: number): boolean;
+  /** D-0403 P2 : les séries et le gestionnaire éclaircissent par le bas, à 15 %. */
+  eclaircieDesSeriesEtDuGestionnaire(): { type: 'par_le_bas'; intensite: number };
+  /** D-0403 P1, D-0249 : part du volume restant qui gagne une classe après l'éclaircie, lue dans effet_qualite_eclaircie selon le type. */
+  partQuiGagneUneClasse(type: 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte', table: Record<string, number>): number;
 }
 
 export interface ModuleAssurance {

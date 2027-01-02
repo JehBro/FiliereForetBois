@@ -26,7 +26,7 @@ import type { creerReglementation } from './autorisations';
 import { creerBoisCertifie } from './bois-certifie';
 import { creerCertifications, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
-import { peutScier } from './bots';
+import { peutToutScier } from './bots';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
 import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal, type Eclaircie } from './coupes';
@@ -359,7 +359,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         eclaircies: possible.eclaircie === undefined ? [] : eclairciesDe(rang, connue, indices),
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimum(valeurCentimes),
-        scieriesPossibles: siennes.filter((s) => peutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),
+        scieriesPossibles: siennes.filter((s) => peutToutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),
       }];
     });
   }

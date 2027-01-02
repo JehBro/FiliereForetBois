@@ -158,7 +158,8 @@ export type OrdreALaForet =
   // si tout est tombé.
   | { type: 'abattre'; cause: CauseDeChablis; coups: { unite: number; parts: Record<string, number>; repriseLe?: number }[] }
   | { type: 'attaquer_les_pins_au_sol'; unites: number[] }
-  | { type: 'degager'; unite: number }
+  // `joursGagnes` : le retard que prenaient les jeunes plants étouffés.
+  | { type: 'degager'; unite: number; joursGagnes: number }
   | { type: 'changer_de_traitement'; unite: number }
   // null : revenir à la conduite par défaut.
   | { type: 'regler_le_jardinage'; unite: number; reglage: ReglageDuJardinage | null }
@@ -177,8 +178,9 @@ function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour,
   else if (ordre.type === 'attaquer_les_pins_au_sol') {
     for (const unite of ordre.unites) unites[unite] = { ...unites[unite], chablis: unites[unite].chablis!.map((c) => ({ ...c, pinsAttaques: true })) };
   } else if (ordre.type === 'degager') {
-    const { repriseLe: _, ...degagee } = unites[ordre.unite];
-    unites[ordre.unite] = degagee;
+    const { repriseLe, ...degagee } = unites[ordre.unite];
+    const suivante = repriseLe === undefined ? jour : repriseLe - ordre.joursGagnes;
+    unites[ordre.unite] = suivante <= jour ? degagee : { ...degagee, repriseLe: suivante };
   } else if (ordre.type === 'regler_le_jardinage') {
     const { jardinage: _avant, ...sansReglage } = unites[ordre.unite];
     unites[ordre.unite] = ordre.reglage === null ? sansReglage : { ...sansReglage, jardinage: ordre.reglage };

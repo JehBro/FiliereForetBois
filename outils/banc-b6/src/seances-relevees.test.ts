@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { resumerLesSeances, type LotReleve } from './seances-relevees';
 
-const lot = (valeurs: Partial<LotReleve>): LotReleve => ({ essence: 'epicea', volumeM3: 100, premiereFois: true, vendu: false, offres: 0, partDeLaLimite: null, causes: null, ...valeurs });
+const lot = (valeurs: Partial<LotReleve>): LotReleve => ({ essence: 'epicea', volumeM3: 100, premiereFois: true, vendu: false, offres: 0, partDeLaLimite: null, causes: null, industrie: null, ...valeurs });
 
 describe('le résumé des séances (D-0398 P2)', () => {
   const resume = resumerLesSeances([{
@@ -18,6 +18,12 @@ describe('le résumé des séances (D-0398 P2)', () => {
 
   it('un lot sans offre compte pour la scierie la plus proche d’offrir', () => {
     expect(resume).toMatchObject({ lots: 5, vendus: 1, invendusOffresTropBasses: 1, invendusAcheteurPlein: 1, invendusSansOffre: 2, derniereCause: { ne_le_scie_pas: 0, limite_nulle: 1, budget_trop_petit: 1 }, refus: { ne_le_scie_pas: 6, limite_nulle: 1, budget_trop_petit: 1 } });
+  });
+
+  it('un lot sans rien à scier attend que l’industrie ait de la place', () => {
+    const { derniereCause, refusDeLIndustrie } = resumerLesSeances([{ jour: 400, lots: [lot({ causes: { rien_a_scier: 5 }, industrie: 'pleine' }), lot({ causes: { rien_a_scier: 5 }, industrie: 'trop_cher_a_sortir' })], scieries: [] }]);
+    expect(derniereCause).toMatchObject({ rien_a_scier: 2, ne_le_scie_pas: 0 });
+    expect(refusDeLIndustrie).toEqual({ pleine: 1, trop_cher_a_sortir: 1 });
   });
 
   it('l’écart à la limite du vendeur ne compte que les invendus', () => {

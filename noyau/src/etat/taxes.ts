@@ -43,6 +43,18 @@ export function taxeFonciereDue(
   return jour < finExoneration ? 0 : montantAnnuelCentimes;
 }
 
+// D-0403 P3 : la taxe foncière n'est qu'une part de l'impôt forfaitaire ; l'exonération ne porte que sur elle.
+export function impotForfaitaireDu(
+  jour: number,
+  plantation: { jour: number; groupe: GroupePlante } | null,
+  exonerationAnnees: Record<GroupePlante, number>,
+  p: { impotForfaitaireHaCentimes: Centimes; surfaceHa: number; partTaxeFonciere: number },
+): Centimes {
+  const impot = Math.round(p.impotForfaitaireHaCentimes * p.surfaceHa);
+  const taxeFonciere = appliquerTaux(impot, tauxEnDixMilliemes(p.partTaxeFonciere));
+  return impot - taxeFonciere + taxeFonciereDue(jour, plantation, exonerationAnnees, taxeFonciere);
+}
+
 export interface ComptesDeLAnnee {
   recettes: number;
   depenses: number;
