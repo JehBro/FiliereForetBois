@@ -79,7 +79,7 @@ describe('« Après Klaus »', () => {
   }, 100_000);
 
   it('aide un dépôt arrosé, une fois les aides ouvertes (D-0370 P2 et P5)', () => {
-    const construire = { module: 'depot_du_joueur', type: 'construire_un_depot', sorte: 'arrose', lieu: { site: 0 }, surfaceM2: 10, terrainM2: 10, pret: null };
+    const construire = { module: 'depot_du_joueur', type: 'construire_un_depot', sorte: 'arrose', lieu: { site: 0 }, surfaceM2: 5, terrainM2: 5, pret: null }; // à la portée d'un an de frais
     const aide = (etat: EtatPartie) => (etat.modules.economie as EtatDeLEconomie).mouvements.parMois.filter((m) => m.poste === 'aide_au_stockage').reduce((s, m) => s + m.montant, 0);
     const depense = (etat: EtatPartie) => -(etat.modules.economie as EtatDeLEconomie).mouvements.parMois.filter((m) => m.poste === 'achat_de_depot').reduce((s, m) => s + m.montant, 0);
     const tropTot = jusquA(lendemain, tempete.le + 2, [construire]);

@@ -32,6 +32,10 @@ export function creerTaxeFonciere(monde: () => Monde, p: Parametres) {
     parAn: (rang: number, unite: UniteForestiere): { impotCentimes: Centimes; exonereCentimes: Centimes } =>
       ({ impotCentimes: Math.round(surfaceHa(rang) * impotParHa), exonereCentimes: Math.round(surfaceHa(rang) * partExoneree(unite) * taxeParHa) }),
 
+    // Ce que ces forêts ne paient pas, par an, tant qu'aucun peuplement ne change d'âge d'exonération.
+    exonereParAn: (rangs: number[], unites: UniteForestiere[]): Centimes =>
+      Math.round(rangs.reduce((s, rang) => s + surfaceHa(rang) * partExoneree(unites[rang]), 0) * taxeParHa),
+
     // Ce que chaque propriétaire ne paie pas, par an.
     exonerations(lire: LireModule): Map<string, number> {
       const { de } = proprietesActuelles(monde(), lire<EtatDesForets>('forets'));

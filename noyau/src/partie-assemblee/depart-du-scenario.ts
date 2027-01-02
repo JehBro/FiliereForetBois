@@ -86,7 +86,7 @@ export function mondeDuScenario(fichier: FichierDePartie, bassin: BassinDeLaPart
   if (fichier.id === 'klaus') {
     const depart = creerDepartApresKlaus(fichier, monde, unites, p);
     monde.scenario = depart;
-    monde.tresoreriesDeDepart[monde.joueur] = tresorerieApresKlaus(depart, monde, p);
+    monde.tresoreriesDeDepart[monde.joueur] = tresorerieApresKlaus(depart, monde, unites, p);
     return monde;
   }
   if (fichier.id === 'corbieres') {
