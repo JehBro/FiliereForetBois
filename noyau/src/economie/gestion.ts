@@ -77,10 +77,23 @@ export function reprisALaFin(proprietaire: number, _gestionnaire: number): { lot
 }
 
 // D-0331 P7 : de jeunes plants que personne ne dégage poussent plus tard. En années.
-// D-0292 P1 : une régénération naturelle démarre après une plantation ; un peuplement mélangé, à proportion.
-export const retardDeLaRegenerationNaturelle = (partNaturelle: number, retardAns: number): number => partNaturelle * retardAns;
-
 export const retardDeRegeneration = (degagementAccepte: boolean, retardSansDegagementAns: number): number => (degagementAccepte ? 0 : retardSansDegagementAns);
+
+export interface JeunePeuplement {
+  peuplement: 'feuillus' | 'melange' | 'pin_ressemé_apres_feu' | 'taillis';
+  // Dans un mélange : la part de la surface qui se régénère seule.
+  partFeuillus: number;
+  degagementFait: boolean;
+  retardNaturelAns: number;
+  retardSansDegagementAns: number;
+}
+
+// D-0292 P1, D-0407 P1 : une régénération naturelle démarre après une plantation. Les deux retards s'ajoutent : des plants apparus plus tard sont étouffés aussi. L'absence de dégagement
+// touche tout le peuplement ; un taillis repart de ses souches.
+export function retardDeRegenerationNaturelle({ peuplement, partFeuillus, degagementFait, retardNaturelAns, retardSansDegagementAns }: JeunePeuplement): number {
+  if (peuplement === 'taillis') return 0;
+  return (peuplement === 'melange' ? partFeuillus : 1) * retardNaturelAns + retardDeRegeneration(degagementFait, retardSansDegagementAns);
+}
 
 // D-0302 : l'expertise d'une parcelle, payée à un prestataire et rendue après un délai.
 export function creerExpertise(p: Parametres) {

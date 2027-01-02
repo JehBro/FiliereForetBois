@@ -14,6 +14,9 @@ export const SORTES_DE_COUPE: SorteDeCoupe[] = ['chablis', 'entretien', 'finale'
 
 export const sorteDeLaCoupe = ({ chablis, repartDeZero }: Pick<Coupe, 'chablis' | 'repartDeZero'>): SorteDeCoupe => (chablis ? 'chablis' : repartDeZero ? 'finale' : 'entretien');
 
+// D-0405 P1 : une forêt mûre n'a plus que sa coupe finale.
+export const estUneCoupeDEntretien = (coupe: Pick<Coupe, 'repartDeZero'>): boolean => !coupe.repartDeZero;
+
 // null : rien à couper ainsi. Une futaie irrégulière n'a pas de coupe finale (R03-09), sauf celle
 // qui la fait passer en régulier (D-0233 X2).
 export function coupeDuJoueur(sorte: SorteDeCoupe, unite: UniteForestiere, monde: Monde, p: Parametres, eclaircie?: ChoixDEclaircie): Coupe | null {
@@ -25,5 +28,5 @@ export function coupeDuJoueur(sorte: SorteDeCoupe, unite: UniteForestiere, monde
     return { prelevement: [...peuplement.volumeParClasse], repartDeZero: true };
   }
   const coupe = coupePossible(unite, monde, p, eclaircie);
-  return coupe === null || coupe.repartDeZero ? null : coupe;
+  return coupe !== null && estUneCoupeDEntretien(coupe) ? coupe : null;
 }

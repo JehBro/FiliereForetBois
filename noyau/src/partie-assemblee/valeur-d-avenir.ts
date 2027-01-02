@@ -22,13 +22,15 @@ const MOIS = Array.from({ length: 12 }, (_, i) => i + 1); // constante : calendr
 
 type Valoriser = (prelevement: VolumeParHa[], onReplante: boolean) => Centimes;
 
+// D-0308 P5 : le rythme des propriétaires qui suivent un plan, « 80 % des unités coupées en 5 ans », tient lieu de
+// rotation d'éclaircie.
+export const rotationDesEclaircies = (p: Parametres): number => ANNEES_DU_RYTHME / lireTable(p, 'rythme_coupe_unites_5_ans').A3;
+
 // Les coupes que ferait un propriétaire qui suit un plan, jusqu'à la coupe finale ou `horizonAnnees`.
 export function creerCoupesAVenir(monde: () => Monde, p: Parametres) {
   const lois = lectureEnMemoire(p);
   const rotationParDefaut = jardinageParDefaut(p).rotationAnnees;
-  // D-0308 P5 : le rythme des propriétaires qui suivent un plan, « 80 % des unités coupées
-  // en 5 ans », tient lieu de rotation d'éclaircie.
-  const rotationEclaircie = ANNEES_DU_RYTHME / lireTable(p, 'rythme_coupe_unites_5_ans').A3;
+  const rotationEclaircie = rotationDesEclaircies(p);
 
   function uneAnneeMoyenne(unite: UniteForestiere): UniteForestiere {
     const loi = lois(unite.type, unite.peuplement.traitement === 'irregulier');

@@ -1,6 +1,7 @@
 // Le sec et le vert sont deux produits (D-0348 P2, D-0182).
 
 import type { Centimes } from '../argent/argent';
+import { estUnMoisDeChauffe } from '../bots/debouches-exterieurs';
 import { valeurDeLaTable } from '../parametres';
 
 export const partDemandeSechee = (famille: string, table: Record<string, number>): number => valeurDeLaTable(table, famille, 'part_demande_sechee');
@@ -12,6 +13,9 @@ export function voiesPourDesSciages(famille: string, table: Record<string, numbe
   if (partDemandeSechee(famille, table) === 0) return ['vert', 'air'];
   return placeAuSechoir ? ['sechoir', 'air'] : ['secheur_du_dehors', 'air'];
 }
+
+// D-0405 P1 : la saison de chauffe, selon le mois où le bois est mis à l'air.
+export const saisonDuSechageALAir = (mois: number): 'ete' | 'hiver' => (estUnMoisDeChauffe(mois) ? 'hiver' : 'ete');
 
 // D-0403 P4 : en semaines, selon la saison où le bois est mis à sécher. Dehors, il n'attend ni cellule ni chaudière.
 export const dureeDuSechageALAir = (groupe: 'resineux' | 'feuillus', saison: 'ete' | 'hiver', table: Record<string, number>): number =>

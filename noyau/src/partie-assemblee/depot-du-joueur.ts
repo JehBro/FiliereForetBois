@@ -8,7 +8,7 @@
 // Dans les deux cas un grumier y accède toute l'année. Le bois est tenu par le module des stocks.
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
-import { dureesDepuis, prixDOccasion, valeurComptable } from '../economie/actifs';
+import { dureesDepuis, entretienMensuelDeLaDesserte, prixDOccasion, valeurComptable } from '../economie/actifs';
 import { capaciteDUnePlaceSelonSaSurface, coutDUnDepot, prixDuTerrain, type TerrainDeDepot } from '../economie/depot';
 import type { Volume } from '../foret/grandeurs';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
@@ -102,7 +102,7 @@ export function creerReglesDuDepot(p: Parametres) {
   const stockParM2 = lireNombre(p, 'stock_par_m2_place_depot');
   const capaciteM3 = (surfaceM2: number) => capaciteDUnePlaceSelonSaSurface(surfaceM2, stockParM2);
   const dureeAnnees = dureesDepuis(p).desserte;
-  const entretienDesserte = tauxEnDixMilliemes(lireNombre(p, 'entretien_desserte'));
+  const tauxEntretienDesserte = lireNombre(p, 'entretien_desserte');
   const decoteOccasion = lireNombre(p, 'decote_occasion');
   const age = (jour: number, achete: number) => (jour - achete) / JOURS_PAR_AN;
   const comptableDe = (achete: Renforcement['achete'], jour: number): Centimes => valeurComptable(achete.prix, dureeAnnees, age(jour, achete.jour));
@@ -139,7 +139,8 @@ export function creerReglesDuDepot(p: Parametres) {
     // Ce que donne l'acheteur d'occasion (D-0326 P5).
     reventeDeLEquipement: (depot: DepotDuJoueur, jour: number): Centimes => prixDOccasion(equipement(depot, jour), decoteOccasion),
     // D-0246 P7, D-0247 P6 : une part de ce qu'elle a coûté.
-    entretienDeLaDesserteParAn: (prix: Centimes): Centimes => appliquerTaux(prix, entretienDesserte),
+    entretienMensuelDeLaDesserte: (prix: Centimes): Centimes => entretienMensuelDeLaDesserte(prix, tauxEntretienDesserte),
+    entretienDeLaDesserteParAn: (prix: Centimes): Centimes => appliquerTaux(prix, tauxEnDixMilliemes(tauxEntretienDesserte)),
     renforcementComptable: ({ achete }: Renforcement, jour: number): Centimes => comptableDe(achete, jour),
   };
 }

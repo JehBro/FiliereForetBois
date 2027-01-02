@@ -420,7 +420,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       }
     }
     if (arrivages.length > 0) contexte.ordonner('stocks', { type: 'deposer_au_bord_de_route', arrivages });
-    if (aRevendre.length > 0) contexte.ordonner('stocks', { type: 'revendre_hors_du_bassin', arrivages: aRevendre });
+    if (aRevendre.length > 0) contexte.ordonner('stocks', { type: 'revendre', arrivages: aRevendre });
     const { pris, debouches, enAttente } = vendreALIndustrie(pourLIndustrie, debouchesDuJour(etat, contexte.jourDeJeu), contexte);
     return { ...etat, chantiers, bois: [...parId.values()].filter((b) => b.composants.length > 0), abattu, consommeParLIndustrie: etat.consommeParLIndustrie + pris, debouches, enAttente };
   }

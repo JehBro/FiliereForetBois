@@ -29,7 +29,7 @@ import type { EtatDeLExploitation } from './chantiers';
 import { peutToutScier } from './bots';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
-import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal, type Eclaircie } from './coupes';
+import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, peutPasserEnSeance, volumeTotal, type Eclaircie } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import { creerEclairciesAuChoix, type EclaircieAuChoix } from './eclaircies-au-choix';
 import type { EtatDesEmprunts } from './emprunts';
@@ -82,6 +82,8 @@ export interface CoupeProposee<Date = number> {
   // null sans expertise : le joueur vend alors sans connaître son bois.
   volumeM3: number | null;
   valeurCentimes: Centimes | null;
+  // Faux quand elle ne donne que du bois d'industrie, vendu de gré à gré (D-0407 P2) ; vrai tant que le joueur ne sait pas.
+  seanceOuverte: boolean;
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
   autorisationMois: number;
   // Le plus que coûterait un contrôle à qui coupe sans l'attendre (D-0161) ; null si elle est permise.
@@ -351,6 +353,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         sorte,
         volumeM3: bois === null ? null : versM3(volumeTotal(bois)),
         valeurCentimes,
+        seanceOuverte: bois === null || peutPasserEnSeance(bois),
         autorisationMois: verdict.statut === 'permise' ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         amendeEncourueCentimes: verdict.statut === 'permise' ? null : verdict.amendeEncourueCentimes,
         prevueAuPlanPour: prevue === null ? null : debutDeLAnnee(prevue.annee),

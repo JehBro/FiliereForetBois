@@ -59,6 +59,10 @@ import { coutDuScenarioHistorique, jourDeJeuDe, sc1 } from '../../../noyau/src/s
 import { ouvertureDesAides } from '../../../noyau/src/partie-assemblee/depart-apres-klaus';
 import { creerReglesDuDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { prixDeLaSerie } from '../../../noyau/src/partie-assemblee/prix-du-dehors';
+import * as carnet from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import { estUneCoupeDEntretien } from '../../../noyau/src/partie-assemblee/coupes-du-joueur';
+import * as jardinage from '../../../noyau/src/foret/jardinage';
+import { voieDeVenteDUnLot } from '../../../noyau/src/marche/voie-de-vente';
 import * as coupes from '../../../noyau/src/partie-assemblee/coupes';
 import * as calendrier from '../../../noyau/src/partie-assemblee/calendrier-de-coupes';
 import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
@@ -116,6 +120,17 @@ export const Marche: ModuleMarche = {
   volumeSurMesureVendu,
   volumeSurMesureDuBassin,
   ...sechage,
+  sechageALAirActifAuDepart: () => carnet.CARNET_VIDE.reglages.secherALAir,
+  // Un m³ à sécher, et la place d'un m³ ou rien.
+  destinationDUnSciageASecher({ sechoirPlein, consigneAirActive, stockDeSciagesPlein }) {
+    const tas = { essence: 'epicea', qualite: 'Q2' as const, certifie: false, volumeM3: 1 };
+    const place = (plein: boolean) => (plein ? 0 : 1);
+    const depart = { ...carnet.CARNET_VIDE, reglages: { ...carnet.CARNET_VIDE.reglages, secherALAir: consigneAirActive } };
+    const auSechoir = carnet.mettreAuSechoir(depart, tas, 1, place(sechoirPlein));
+    if (auSechoir.entreM3 > 0) return 'sechoir';
+    return carnet.mettreALAir(auSechoir.carnet, tas, 1, place(stockDeSciagesPlein)).entreM3 > 0 ? 'air' : 'secheur_du_dehors';
+  },
+  voieDeVenteDUnLot,
   ...exterieur,
   coutDuScenarioHistorique,
   ...creerPrixDesProduits(PARAMETRES_DU_JEU),
@@ -159,7 +174,11 @@ export const Economie: ModuleEconomie = {
   ...dette.creerFinances(PARAMETRES_DU_JEU),
 };
 
-export const Taxes: ModuleTaxes = taxes;
+export const Taxes: ModuleTaxes = {
+  ...taxes,
+  // La période se renouvelle d'elle-même : le noyau n'en lit que la part.
+  partExonereeDeLaTaxeFonciere: (peuplement, exonerationAnnees, irreguliere) => taxes.partExonereeDeLaTaxeFonciere(peuplement, exonerationAnnees, irreguliere),
+};
 
 export const Reglementation: ModuleReglementation = {
   verifierCoupe: (coupe, seuils) => reglementation.verifierCoupe(coupe, seuils, valeursDeLEtat.amendeDepuis(PARAMETRES_DU_JEU)),
@@ -210,6 +229,16 @@ export const Forets: ModuleForets = {
       .map((c) => c.id);
     return { inscrites: avecLeSort('inscrite'), enAttenteDUnPrix: avecLeSort('attend_un_prix') };
   },
+  eclairciePrevueMaintenue: (foretMure) => estUneCoupeDEntretien({ repartDeZero: foretMure }),
+  // Le noyau compte en jour du prochain passage : ici, celui d'une rotation nulle.
+  anneesDepuisLaDerniereIntervention: (jour, derniere, premierJour, joursParAn) => (jour - jardinage.prochainPassageLe(derniere ?? premierJour, 0)) / joursParAn,
+  reglageIrregulierParDefaut() {
+    const { rotationAnnees, prelevementMax } = jardinage.jardinageParDefaut(PARAMETRES_DU_JEU);
+    return { rotationAns: rotationAnnees, partEnlevee: prelevementMax };
+  },
+  reglageIrregulierAdmis: (rotationAnnees, prelevementMax) => jardinage.reglageDuJardinagePermis({ rotationAnnees, prelevementMax, ordre: 'gros_d_abord' }, PARAMETRES_DU_JEU),
+  // Aucun refus du noyau ne lit la rotation : vérifié dans la partie, par outils/preparation-scenario (conduite-des-forets).
+  coupeIrregulierePermise: () => true,
   voieDeLaCoupeProgrammee: ({ rattacheeAUneScierieDuJoueur }) => calendrier.voieProposee(rattacheeAUneScierieDuJoueur),
   automatiqueDesCoupesAuDepart: () => calendrier.automatiqueEstActif({}),
   coupesMisesEnVenteParLAutomatique: (actif, coupes, annee) => coupes.filter((c) => calendrier.inscriteParLAutomatique(actif, { auPlan: c.duPlanAgree, anneePrevue: c.anneePrevue }, annee)).map((c) => c.id),
@@ -227,6 +256,7 @@ const PROTECTION: protection.ParametresProtection = { prelevementMaxJardinage: l
 export const Actifs: ModuleActifs = {
   departDuJoueur: actifs.departDuJoueur,
   entretienDeLaPeriode: actifs.entretienDeLaPeriode,
+  entretienMensuelDeLaDesserte: actifs.entretienMensuelDeLaDesserte,
   ...actifs.creerAmortissement(actifs.dureesDepuis(PARAMETRES_DU_JEU)),
   ...actifs.creerEntretien(PARAMETRES_DU_JEU),
   ...creerCatalogue(PARAMETRES_DU_JEU),

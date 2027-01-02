@@ -4,7 +4,7 @@
 import type { CommandeDeForet, DemandeDeDecoupe } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  ORDRES_DE_JARDINAGE, PHRASE_DU_JARDINAGE, coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  ORDRES_DE_JARDINAGE, PHRASE_DU_JARDINAGE, SEULEMENT_DU_BOIS_D_INDUSTRIE, coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, PHRASE_DE_LA_LIVRAISON, PHRASE_DU_RATTACHEMENT, scierieProposee, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
@@ -234,7 +234,7 @@ function faireUneOffre(p: VueDeParcelle, vente: NonNullable<VueDeParcelle['aVend
 }
 
 function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number], choix: ChoixALEcran | null, commander: Commander): HTMLElement[] {
-  const canal = element('select', {}, element('option', { value: 'seance' }, 'En séance, aux enchères'), element('option', { value: 'gre' }, 'De gré à gré, dès que possible'));
+  const canal = element('select', {}, ...(coupe.seanceOuverte ? [element('option', { value: 'seance' }, 'En séance, aux enchères')] : []), element('option', { value: 'gre' }, 'De gré à gré, dès que possible'));
   const minimum = champDeMontant('Prix minimum', coupe.prixMinimumCentimes);
   choix?.suivre(({ estimation }) => { minimum.saisie.value = prixAuChamp(estimation); });
   const demande = (enPlus: { sansAutorisation?: true; auDelaDuVolume?: true }) => (): CommandeDeForet | null => {
@@ -248,6 +248,7 @@ function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number]
     lignes(lignesDeLaCoupe(coupe)),
     ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]),
     element('label', { class: 'consigne-champ' }, element('span', {}, 'Vente'), element('span', { class: 'consigne-saisie' }, canal)),
+    ...(coupe.seanceOuverte ? [] : [aide(SEULEMENT_DU_BOIS_D_INDUSTRIE)]),
     minimum.bloc,
     aide('Un expert compte et marque les arbres avant la vente. Sous votre minimum, la coupe reste invendue.'),
   ], coupe.amendeEncourueCentimes === null ? 'Mettre en vente' : 'Demander l’autorisation, puis vendre', commander, demande({}));

@@ -1074,13 +1074,20 @@ export interface ModuleDebouchesExterieurs {
   offreIndustrielleSurPied(partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes }): Centimes | null;
   /**
    * D-0404 P2 (lots mixtes, extension de D-0359 P3) : valeur au m³ d'un lot dont la scierie ne scie pas toutes les essences.
-   * Les essences sciées comptent à sa valeur d'usage ; les autres à leur revente au bord de la route : prix du dehors − transport.
-   * Moyenne pondérée par la part de volume. [CONTRAT PROPOSÉ] pour la forme.
+   * Les essences sciées comptent à sa valeur d'usage ; les autres au meilleur des deux prix de revente (D-0407 P4, corrige D-0404 P2) :
+   * prix du dehors − transport, ou prix de l'industrie. Moyenne pondérée par la part de volume. [CONTRAT PROPOSÉ] pour la forme.
    */
   valeurDUnLotMixteM3(
-    parts: { partVolume: number; sciee: boolean; prixDuDehorsM3: Centimes; transportM3: Centimes }[],
+    parts: { partVolume: number; sciee: boolean; prixDuDehorsM3: Centimes; transportM3: Centimes; prixIndustrieM3: Centimes }[],
     valeurDUsageM3: Centimes,
   ): Centimes;
+  /**
+   * D-0407 P1 : le bois non scié d'un lot mixte part le jour où il sort de forêt, sans passer par le parc : seules les essences
+   * sciées comptent dans la place du mois (vaut aussi pour les scieries du joueur).
+   */
+  volumeQuiCompteDansLaPlaceM3(parts: { volumeM3: number; sciee: boolean }[]): number;
+  /** D-0407 P1 : quand le joueur fixe lui-même ses prix d'achat, le bois que sa scierie ne scie pas compte au prix de l'industrie. */
+  valeurDuNonScieQuandLeJoueurFixeSesPrix(prixIndustrieM3: Centimes, prixDuDehorsM3: Centimes, transportM3: Centimes): Centimes;
 }
 
 // ─── Banc B6 : réglages et simulations (D-0294) ─────────────────────────────

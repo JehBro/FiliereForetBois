@@ -34,17 +34,18 @@ beforeAll(() => {
 }, 60_000);
 
 describe('un lot dont la scierie ne scie pas toutes les essences', () => {
-  it('elle l’achète, et compte les autres essences au prix du dehors moins le transport', () => {
+  it('elle l’achète, et compte les autres essences au meilleur des deux prix, dehors moins le transport ou industrie (D-0407 P4)', () => {
     expect(coupe.composants.some((c) => c.usage === 'sciage')).toBe(true);
     for (const c of coupe.composants) if (c.usage !== 'industrie') expect(c.usage).toBe(estResineux(c.essence) ? 'sciage' : 'revente');
     const exterieur = creerExterieurDuBassin(partie.monde, P);
     const { essence, reventeM3 } = aRevendre(coupe)[0];
     const net = (qualite: 'Q1' | 'Q3') => exterieur.prixAuPortM3(essence, qualite, coupe.vente!.jour) - exterieur.transportAuPortM3(essence);
     expect(reventeM3).toBeLessThan(net('Q1'));
-    expect(reventeM3).toBeGreaterThan(Math.min(net('Q3'), partie.monde().essences[essence].prixIndustrieM3));
+    expect(reventeM3).toBeGreaterThan(net('Q3'));
+    expect(reventeM3).toBeGreaterThanOrEqual(partie.monde().essences[essence].prixIndustrieM3);
   });
 
-  it('coupées, elles quittent le bassin et n’attendent jamais un camion pour la scierie ; rien ne se perd', () => {
+  it('coupées, elles sont revendues et n’attendent jamais un camion pour la scierie ; rien ne se perd', () => {
     let etat = achete;
     while (chantiers(etat).some((b) => b.id === coupe.id) && etat.jourCourant < achete.jourCourant + TROIS_ANS) etat = attendre(etat, PAS);
     const dAUneScierie = (etat.modules.stocks as EtatDesStocks).lots.filter((l) => partie.monde().scieries.some((s) => s.id === l.proprietaire));

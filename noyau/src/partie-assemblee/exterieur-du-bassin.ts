@@ -2,7 +2,7 @@
 // au prix du premier jour. Q-0334 réexamine ces règles : elles tiennent toutes à des paramètres.
 
 import { appliquerTaux, depuisEuros, tauxEnDixMilliemes, type Centimes } from '../argent/argent';
-import { creerDebouchesExterieurs, type QualiteDeGrume } from '../bots/debouches-exterieurs';
+import { creerDebouchesExterieurs, meilleureRevente, type QualiteDeGrume } from '../bots/debouches-exterieurs';
 import { distanceAuPortDExport } from '../bots/departs';
 import { versM3 } from '../foret/grandeurs';
 import { lotsAchetesDehors, offreDuDehorsSurPied, prixDAchatALExterieur, volumeAchetableALExterieur } from '../marche/exterieur';
@@ -92,10 +92,11 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     return debouches.recetteDeVenteHorsDuBassin(prixAuPortM3(bois.essence, qualite, jour), transportAuPortM3(bois.essence), aide > 0, aide);
   }
 
-  // Son rebut part avec le bois d'industrie.
+  // Chaque qualité au meilleur des deux prix (D-0407 P4). Son rebut part avec le bois d'industrie.
   function reventeM3(c: Composant, jour: number): Centimes {
     const qualites = c.qualites ?? qualitesSurPied(c, monde());
-    return Math.round(QUALITES.reduce((s, q) => s + qualites[q] * recetteM3(c, q, jour), 0) + qualites.rebut * monde().essences[c.essence].prixIndustrieM3);
+    const { prixIndustrieM3 } = monde().essences[c.essence];
+    return Math.round(QUALITES.reduce((s, q) => s + qualites[q] * meilleureRevente(recetteM3(c, q, jour), prixIndustrieM3), 0) + qualites.rebut * prixIndustrieM3);
   }
 
   return {
@@ -126,7 +127,7 @@ export function creerExterieurDuBassin(monde: () => Monde, p: Parametres) {
     // D-0382 P3.
     recetteM3: (lot: LotDeBois, jour: number): number => recetteM3(boisDeLaCrise(lot), lot.qualite, jour),
 
-    // D-0404 P2 : ce que cette scierie fera de ce bois. Elle revend hors du bassin les essences qu'elle ne scie pas.
+    // D-0404 P2 : ce que cette scierie fera de ce bois. Elle revend les essences qu'elle ne scie pas.
     boisPour: (scierie: Scierie, composants: Composant[], jour: number): Composant[] =>
       composants.map((c) => (c.usage !== 'sciage' || scieCetteEssence(scierie, c.essence, monde()) ? c : { ...c, usage: 'revente', reventeM3: reventeM3(c, jour) })),
 

@@ -132,6 +132,10 @@ describe('régler les coupes d’une futaie irrégulière (U-0020, D-0227 F3)', 
     expect(partie.vueDeLaParcelle(courte, rang).jardinage!.prochainPassageLe).toBe(8 * 365);
     expect(partie.vueDeLaParcelle(longue, rang).jardinage!.prochainPassageLe).toBe(15 * 365);
     expect(premiere(longue) - premiere(courte)).toBe(7);
+    // Un repère, pas une interdiction (D-0406) : coupée ce matin, la forêt peut l'être encore.
+    const vendre: CommandeDeForet = { type: 'vendre_une_coupe', unite: rang, coupe: 'entretien', enSeance: false, prixMinimum: 1 };
+    expect(partie.refus(coupeIci(etat.jourCourant), vendre)).toBe(partie.refus(coupeIci(-20 * 365), vendre));
+    expect(partie.refus(coupeIci(etat.jourCourant), vendre)).toBeNull();
   });
 
   it('refuse hors des bornes, en futaie régulière, chez un autre, et une demande illisible', () => {

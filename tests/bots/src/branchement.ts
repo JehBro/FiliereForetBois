@@ -51,6 +51,10 @@ import * as marcheDesForets from '../../../noyau/src/bots/marche-des-forets';
 import * as reinvestissement from '../../../noyau/src/bots/reinvestissement';
 import * as plateforme from '../../../noyau/src/bots/plateforme';
 import { capaciteDeSciageMaxDuBassin, creerDepartDuBassin, grandeLigneDansLeBassin, nombreDeScieriesDuBassin } from '../../../noyau/src/bots/depart-du-bassin';
+import { depuisM3 } from '../../../noyau/src/foret/grandeurs';
+import { auPrixDeLIndustrieM3 } from '../../../noyau/src/partie-assemblee/achats-du-scieur';
+import { aScierM3 } from '../../../noyau/src/partie-assemblee/coupes';
+import type { Monde } from '../../../noyau/src/partie-assemblee/monde';
 import { creerDebouchesExterieurs } from '../../../noyau/src/bots/debouches-exterieurs';
 import * as vieDesScieries from '../../../noyau/src/bots/vie-des-scieries';
 import * as chantiersETF from '../../../noyau/src/bots/chantiers-etf';
@@ -79,6 +83,12 @@ export const MarcheDesForetsBot: ModuleMarcheDesForetsBot = marcheDesForets;
 export const Reinvestissement: ModuleReinvestissement = { ...reinvestissement, investit: reinvestissement.achatRentable };
 export const Plateforme: ModulePlateforme = plateforme;
 export const ChantiersETF: ModuleChantiersETF = { ...chantiersETF, ...chantiersETF.creerCable(PARAMETRES_DU_JEU) };
-export const DebouchesExterieurs: ModuleDebouchesExterieurs = creerDebouchesExterieurs(PARAMETRES_DU_JEU);
+export const DebouchesExterieurs: ModuleDebouchesExterieurs = {
+  ...creerDebouchesExterieurs(PARAMETRES_DU_JEU),
+  volumeQuiCompteDansLaPlaceM3: (parts) => aScierM3(parts.map(({ volumeM3, sciee }) => ({ essence: 'epicea', usage: sciee ? 'sciage' : 'revente', volume: depuisM3(volumeM3) }))),
+  // Le dehors n'y entre pas.
+  valeurDuNonScieQuandLeJoueurFixeSesPrix: (prixIndustrieM3) =>
+    auPrixDeLIndustrieM3({ composants: [{ essence: 'epicea', usage: 'sciage', volume: depuisM3(1) }], exploitationM3: 0 }, { essences: { epicea: { prixIndustrieM3 } } } as unknown as Monde),
+};
 export const DepartDuBassin: ModuleDepartDuBassin = { ...creerDepartDuBassin(PARAMETRES_DU_JEU), capaciteDeSciageMaxDuBassin, grandeLigneDansLeBassin, nombreDeScieriesDuBassin };
 export const VieDesScieriesBots: ModuleVieDesScieriesBots = vieDesScieries;

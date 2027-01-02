@@ -12,6 +12,7 @@ import { commencerLeMois, type SuiviDeLAttente } from '../supply/attente';
 import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDegradation } from '../supply/stocks';
 import { camionsDuJour, enlevementParGrumierPossible, voyagesParJour } from '../supply/transport';
 import { enPeriodeHumide } from './arrets-de-chantier';
+import type { BoisEnAttente } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, estAuDepot, MODULE_DU_DEPOT, type EtatDesDepots } from './depot-du-joueur';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
@@ -60,6 +61,8 @@ export interface EtatDesStocks {
   perdu: Volume;
   // Bois parti du bassin avec le vendeur d'une scierie, exporté ou volé.
   sorti: Volume;
+  // Le bois d'un chantier que l'industrie paie mieux que le dehors : il lui est proposé le jour même.
+  pourLIndustrie?: BoisEnAttente[];
   // Bois rond venu d'ailleurs depuis le début de la partie.
   entre: Volume;
   // Livré aujourd'hui aux scieries du joueur, par rang.
@@ -96,7 +99,7 @@ export interface Arrivage {
 export type OrdreDesStocks =
   | { type: 'deposer_au_bord_de_route'; arrivages: Arrivage[] }
   // D-0404 P2 : le bois qu'une scierie ne scie pas repart dès qu'il sort de forêt.
-  | { type: 'revendre_hors_du_bassin'; arrivages: Arrivage[] }
+  | { type: 'revendre'; arrivages: Arrivage[] }
   | { type: 'livrer_de_l_exterieur'; scierie: number; arrivages: Omit<Arrivage, 'unite'>[] }
   | { type: 'scier'; prises: { lot: number; volume: Volume }[] }
   | { type: 'ceder_le_parc'; scierie: number; vers: string }
@@ -377,16 +380,28 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return entrerAuParc(etat, remise.rang, arrivages.filter(({ volume }) => volume > 0), jourDeJeu);
   }
 
-  // Un arbre mort depuis longtemps ne donne parfois plus que du rebut, perdu comme au bord de la route.
+  // D-0407 P4 : au meilleur des deux prix. Un arbre mort depuis longtemps ne donne parfois plus que du rebut, perdu comme
+  // au bord de la route.
   function revendre(etat: EtatDesStocks, arrivages: Arrivage[], contexte: ContexteDePas): EtatDesStocks {
     const volume = (lots: LotDeBois[]) => lots.reduce((s, l) => s + l.volume, 0);
     const lots = arrivages.map((a, i) => lotArrive(etat.prochainLot + i, a, contexte));
     const vendus = lots.filter((l) => l.qualite !== 'rebut');
-    for (const lot of vendus) {
+    const pourLIndustrie = vendus.filter((l) => exterieur.recetteM3(l, contexte.jourDeJeu) < monde().essences[l.essence].prixIndustrieM3);
+    const dehors = vendus.filter((l) => !pourLIndustrie.includes(l));
+    for (const lot of dehors) {
       const montant = Math.round(versM3(lot.volume) * exterieur.recetteM3(lot, contexte.jourDeJeu));
       payer(contexte, { de: EXTERIEUR, vers: lot.proprietaire, montant, motif: { poste: 'vente_de_bois_abattu', unite: lot.unite } });
     }
-    return { ...etat, prochainLot: etat.prochainLot + lots.length, sorti: etat.sorti + volume(vendus), perdu: etat.perdu + volume(lots) - volume(vendus) };
+    const proposes = pourLIndustrie.map(({ proprietaire, essence, volume: m3 }) => ({ proprietaire, essence, volume: m3 }));
+    return { ...etat, ...(proposes.length > 0 ? { pourLIndustrie: [...(etat.pourLIndustrie ?? []), ...proposes] } : {}), prochainLot: etat.prochainLot + lots.length, sorti: etat.sorti + volume(dehors), perdu: etat.perdu + volume(lots) - volume(vendus) };
+  }
+
+  // L'ordre de revendre vient des chantiers, qui ne peuvent rien recevoir tant qu'ils agissent : on leur répond à notre tour.
+  function proposerALIndustrie(etat: EtatDesStocks, contexte: ContexteDePas): EtatDesStocks {
+    const { pourLIndustrie: bois, ...reste } = etat;
+    if (bois === undefined) return etat;
+    contexte.ordonner('exploitation', { type: 'proposer_a_l_industrie', bois });
+    return reste;
   }
 
   function executer(etat: EtatDesStocks, ordre: OrdreDesStocks, contexte: ContexteDePas): EtatDesStocks {
@@ -395,7 +410,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const nouveaux = ordre.arrivages.map((a, i) => poser(lotArrive(etat.prochainLot + i, a, contexte)));
       return { ...etat, prochainLot: etat.prochainLot + nouveaux.length, lots: [...etat.lots, ...nouveaux] };
     }
-    if (ordre.type === 'revendre_hors_du_bassin') return revendre(etat, ordre.arrivages, contexte);
+    if (ordre.type === 'revendre') return revendre(etat, ordre.arrivages, contexte);
     if (ordre.type === 'livrer_de_l_exterieur') return entrerAuParc(etat, ordre.scierie, ordre.arrivages, contexte.jourDeJeu);
     if (ordre.type === 'ceder_le_parc') {
       return { ...etat, lots: etat.lots.map((l) => (l.emplacement.type === 'stock_entree' && l.emplacement.scierie === ordre.scierie ? { ...sansTransfert(l), proprietaire: ordre.vers } : l)) };
@@ -421,7 +436,7 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     rythme: 'jour',
     etape: 'transport_et_stocks',
     etatInitial: stocksDeDepart,
-    agir: (etat, contexte) => remettreLeStock(livrer(degrader(suivreLAttente(etat as EtatDesStocks, contexte), contexte), contexte), contexte),
+    agir: (etat, contexte) => remettreLeStock(livrer(degrader(suivreLAttente(proposerALIndustrie(etat as EtatDesStocks, contexte), contexte), contexte), contexte), contexte),
     // Le contenu a été lu à la réception (lireCommandeDeTransfert).
     appliquerCommande(recu, commandeRecue: CommandeDatee, contexte) {
       const etat = recu as EtatDesStocks;

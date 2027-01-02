@@ -11,6 +11,7 @@ import { lireLoisDePeuplement, type GroupeDEssences, type TypeDePeuplement } fro
 import type { UniteForestiere } from '../foret/module-croissance';
 import { lireNombre, lireTable, lireValeur, valeurDeLaTable, type Parametres } from '../parametres';
 import { depuisEuros, type Centimes } from '../argent/argent';
+import { voieDeVenteDUnLot } from '../marche/voie-de-vente';
 import type { ClasseQualite } from '../supply/stocks';
 import { facteurDeQualite } from './bois-du-bassin';
 import type { Monde } from './monde';
@@ -249,6 +250,9 @@ export function essenceDominante(composants: Composant[]): string {
   for (const { essence, volume } of composants) volumes.set(essence, (volumes.get(essence) ?? 0) + volume);
   return [...volumes].reduce((tete, suivante) => (suivante[1] > tete[1] ? suivante : tete))[0];
 }
+
+// D-0407 P2 : sans rien à scier, ce bois ne se présente pas en séance.
+export const peutPasserEnSeance = (composants: Composant[]): boolean => voieDeVenteDUnLot(composants.every((c) => c.usage === 'industrie')) === 'seance';
 
 // Le bois qui passera par le parc d'une scierie.
 export const aScierM3 = (composants: Composant[]): number => versM3(volumeTotal(composants.filter((c) => c.usage === 'sciage')));

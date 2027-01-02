@@ -63,7 +63,8 @@ export function limiteDeLaConsigneM3(lot: LotSurPied, scierie: Scierie, lignes: 
   return Math.round((valeurVoulue + Math.max(0, totalM3 - vouluM3) * auPrixDeLIndustrieM3(lot, monde)) / totalM3);
 }
 
-const auPrixDeLIndustrieM3 = (lot: LotSurPied, monde: Monde): number =>
+// D-0407 P1 : quand le joueur fixe ses prix, tout ce que sa scierie ne scie pas compte au prix de l'industrie.
+export const auPrixDeLIndustrieM3 = (lot: Pick<LotSurPied, 'composants' | 'exploitationM3'>, monde: Pick<Monde, 'essences'>): number =>
   lot.composants.reduce((s, c) => s + versM3(c.volume) * Math.max(0, monde.essences[c.essence].prixIndustrieM3 - lot.exploitationM3), 0) / versM3(volumeTotal(lot.composants));
 
 // L'inverse : le prix maximal à écrire pour ses bois à scier, si elle peut payer `limiteM3` pour tout le lot.

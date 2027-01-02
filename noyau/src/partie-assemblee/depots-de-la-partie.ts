@@ -232,7 +232,7 @@ export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: Re
   }
 
   function entretenirLesDessertes({ renforcements }: EtatDesDepots, contexte: ContexteDePas): void {
-    for (const { unite, achete } of renforcements) depenser(contexte, Math.round(regles.entretienDeLaDesserteParAn(achete.prix) / MOIS_PAR_AN), 'entretien_de_la_desserte', unite);
+    for (const { unite, achete } of renforcements) depenser(contexte, regles.entretienMensuelDeLaDesserte(achete.prix), 'entretien_de_la_desserte', unite);
   }
 
   // D-0332 P2 : le joueur sait que du bois à lui est bloqué, dès que les pistes se ferment.

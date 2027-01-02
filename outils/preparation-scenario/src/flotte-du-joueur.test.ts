@@ -129,9 +129,11 @@ describe('vendre des voyages (U-0047, consigne C5)', () => {
   });
 
   it('la part offerte se compte sur la semaine : un cinquième, c\'est un jour sur cinq', () => {
+    // Deux mois plus tard, assez de bois attend un camion pour que la part offerte compte.
+    const occupe = attendre(routier, 60);
     const parSemaine = (part: number) => {
       const semaines = new Map<number, number>();
-      for (const { jour, journee } of flotte(attendre(offrir(routier, part), 80)).courses) {
+      for (const { jour, journee } of flotte(attendre(offrir(occupe, part), 80)).courses) {
         const lundi = jour - jourDeLaSemaine(jour, P);
         semaines.set(lundi, (semaines.get(lundi) ?? 0) + journee);
       }

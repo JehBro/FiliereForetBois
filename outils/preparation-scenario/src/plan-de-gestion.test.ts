@@ -11,6 +11,7 @@ import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { CoupePrevue, EtatDuPlan } from '../../../noyau/src/partie-assemblee/plan-de-gestion';
 import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
+import { rotationDesEclaircies } from '../../../noyau/src/partie-assemblee/valeur-d-avenir';
 import { moisPlusTard } from '../../../noyau/src/temps/calendrier';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
@@ -81,6 +82,18 @@ describe('faire un plan', () => {
     expect(plan(accepte).enVigueur!.coupes).toHaveLength(coupes.length);
     expect(nouvelles(accepte)).toEqual(expect.arrayContaining(['plan_depose', 'plan_agree']));
     expect(partie.vueDeLaParcelle(accepte, a).documentDeGestion).toBe('plan_agree');
+  });
+
+  it('une futaie régulière repasse en éclaircie une rotation après la dernière (D-0406 P1)', () => {
+    const premiere = (eclaircieLe: number) => {
+      const etat = changer<EtatDeLaForet>(aMoi, 'croissance', { unites: unites(aMoi).map((u, rang) => (miennes.includes(rang) ? { ...u, eclaircieLe } : u)) });
+      const annees = partie.vueDeLaParcelle(etat, a).plan!.nouveau!.programme.filter((c) => c.sorte === 'entretien').map((c) => c.annee);
+      expect(annees.length).toBeGreaterThan(0);
+      return Math.min(...annees);
+    };
+    const rotation = rotationDesEclaircies(P);
+    const longtempsAvant = aMoi.jourCourant - 2 * rotation * 365;
+    expect(premiere(aMoi.jourCourant) - premiere(longtempsAvant)).toBeGreaterThanOrEqual(Math.floor(rotation));
   });
 
   it('refuse la forêt d’un autre, une année hors du plan, une seconde demande et un changement sans plan', () => {

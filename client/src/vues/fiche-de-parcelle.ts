@@ -84,7 +84,7 @@ export function apercu(p: VueDeParcelle): Ligne[] {
 
 // D-0246 P4, D-0403 P3.
 export const impotsEnClair = ({ parAnCentimes, exonereCentimes }: NonNullable<VueDuNoyau['impots']>): string =>
-  `${montantExact(parAnCentimes)} par an${exonereCentimes === 0 ? '' : `, après ${montantExact(exonereCentimes)} d’exonération pour jeune peuplement`}`;
+  `${montantExact(parAnCentimes)} par an${exonereCentimes === 0 ? '' : `, après ${montantExact(exonereCentimes)} d’exonération`}`;
 
 export function foncier(p: VueDeParcelle, nomDeLaDesserte: string): Ligne[] {
   return [
@@ -145,6 +145,8 @@ export const nomDuChangement = ({ autre, conversion }: Traitement) =>
   (autre === 'regulier' ? 'Passer en futaie régulière' : conversion === 'regulier' ? 'Garder en futaie irrégulière' : 'Passer en futaie irrégulière');
 
 export const PHRASE_DU_JARDINAGE = 'Chaque passage enlève des arbres dans les grosseurs trop nombreuses, sans dépasser la part choisie. Ce réglage sert à vos prochaines coupes d’entretien et aux programmes que le jeu propose. Vous pouvez toujours couper plus tôt ou plus tard.';
+
+export const SEULEMENT_DU_BOIS_D_INDUSTRIE = 'Cette coupe ne donne que du bois d’industrie. Elle ne passe pas en séance : les usines l’achètent de gré à gré.';
 
 export const ORDRES_DE_JARDINAGE: Record<NonNullable<VueDeParcelle['jardinage']>['reglage']['ordre'], string> = { gros_d_abord: 'Les gros arbres d’abord', petits_d_abord: 'Les petits arbres d’abord' };
 

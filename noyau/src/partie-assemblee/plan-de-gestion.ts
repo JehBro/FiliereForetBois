@@ -16,7 +16,7 @@ import type { SorteDeCoupe } from './coupes-du-joueur';
 import { sePeutCouper, type Monde } from './monde';
 import { EXTERIEUR, payer } from './ordres';
 import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
-import { creerCoupesAVenir } from './valeur-d-avenir';
+import { creerCoupesAVenir, rotationDesEclaircies } from './valeur-d-avenir';
 
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
@@ -128,10 +128,10 @@ export function creerPlanDeGestion(monde: () => Monde, p: Parametres) {
     return faite === null || plan.enVigueur === null ? forets : { ...forets, plan: { ...plan, enVigueur: { ...plan.enVigueur, coupes: plan.enVigueur.coupes.filter((c) => c !== faite) } } };
   }
 
-  // U-0020 : une futaie irrégulière repasse en coupe une rotation après la dernière.
-  function anneesAvantLePassage({ peuplement, jardinage, eclaircieLe }: UniteForestiere, jour: number): number | undefined {
-    if (peuplement.traitement !== 'irregulier') return undefined;
-    return Math.max(0, prochainPassageLe(eclaircieLe, (jardinage ?? jardinageParDefaut(p)).rotationAnnees) - jour) / JOURS_PAR_AN;
+  // D-0406 P1 et P2 : une futaie repasse en coupe une rotation après la dernière, irrégulière ou non.
+  function anneesAvantLePassage({ peuplement, jardinage, eclaircieLe }: UniteForestiere, jour: number): number {
+    const rotationAnnees = peuplement.traitement === 'irregulier' ? (jardinage ?? jardinageParDefaut(p)).rotationAnnees : rotationDesEclaircies(p);
+    return Math.max(0, prochainPassageLe(eclaircieLe, rotationAnnees) - jour) / JOURS_PAR_AN;
   }
 
   // Ce que propose le professionnel : les coupes d'un propriétaire qui suit un plan, sur des années moyennes.
