@@ -17,11 +17,15 @@ export interface BarreDeDiametre {
 // La dernière classe réunit aussi les arbres plus gros.
 const nomDeLaClasse = (classe: string, classes: string[]): string => (classe === classes.at(-1) ? `${classe} et +` : classe);
 
-export function barresDeDiametre({ classes, volumesM3, tropGros }: BoisParDiametre): BarreDeDiametre[] {
-  const signalees = new Set(tropGros.flatMap((t) => t.classes));
+// Sous un mètre cube, autant dire rien.
+const aSignaler = ({ tropGros }: BoisParDiametre) => tropGros.filter(({ volumeM3 }) => volumeM3 >= 1);
+
+export function barresDeDiametre(bois: BoisParDiametre): BarreDeDiametre[] {
+  const { classes, volumesM3 } = bois;
+  const signalees = new Set(aSignaler(bois).flatMap((t) => t.classes));
   return classes.map((classe, rang) => ({ repere: nomDeLaClasse(classe, classes), valeur: volumesM3[rang], texte: volumeEstime(volumesM3[rang]), signalee: signalees.has(classe) }));
 }
 
-export const phrasesDesTropGros = ({ classes, tropGros }: BoisParDiametre): string[] =>
-  tropGros.map(({ scierie, limiteCm, classes: grosses, volumeM3 }) =>
-    `Au-delà de la limite de votre ${nomDeLaScierie(scierie).toLowerCase()}, ${limiteCm} cm au petit bout : ${volumeEstime(volumeM3)}, dans les arbres de ${grosses.join(', ')} cm${grosses.at(-1) === classes.at(-1) ? ' et plus' : ''}.`);
+export const phrasesDesTropGros = (bois: BoisParDiametre): string[] =>
+  aSignaler(bois).map(({ scierie, limiteCm, classes: grosses, volumeM3 }) =>
+    `Au-delà de la limite de votre ${nomDeLaScierie(scierie).toLowerCase()}, ${limiteCm} cm au petit bout : ${volumeEstime(volumeM3)}, dans les arbres de ${grosses[0]} cm et plus.`);

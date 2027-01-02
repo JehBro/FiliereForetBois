@@ -11,5 +11,6 @@ describe('le bois d’une coupe par diamètre (U-0022)', () => {
   it('une phrase par scierie dit la limite et le volume', () => {
     expect(phrasesDesTropGros(BOIS).map((t) => t.replace(/\s/g, ' '))).toEqual(['Au-delà de la limite de votre scierie 5, 30 cm au petit bout : 24 m³, dans les arbres de 40 cm et plus.']);
     expect(phrasesDesTropGros({ ...BOIS, tropGros: [] })).toEqual([]);
+    expect(phrasesDesTropGros({ ...BOIS, tropGros: [{ ...BOIS.tropGros[0], volumeM3: 0.4 }] })).toEqual([]);
   });
 });
