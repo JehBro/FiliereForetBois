@@ -17,3 +17,6 @@ export function arretDesChantiers(lire: LireModule, monde: Monde, jour: number):
   if (chantiersPossibles(humide, lire<EtatDesAleas>('aleas').dangerDeFeuExtreme)) return null;
   return humide ? 'sol_humide' : 'danger_de_feu';
 }
+
+// D-0400 P1 : pendant un arrêt, personne ne sait quand il finira.
+export const datesAffichees = (enArret: boolean): boolean => !enArret;

@@ -25,6 +25,8 @@ export interface LotEnSeance {
   vendeur: IdActeur;
   /** Prix de retrait, caché aux acheteurs (I-0043 P7) ; une offre doit le dépasser strictement (D-0207 M6). */
   prixRetraitCentimes: Centimes;
+  /** D-0401 P1 : volume du lot, pour le plafond en place du parc. Absent : le lot ne compte pas pour la place. */
+  volumeM3?: number;
 }
 
 /** Offre sous pli : un montant pour le lot entier (lot indivisible). */
@@ -38,6 +40,8 @@ export interface OffreSousPli {
 export interface PlafondDeDepense {
   acheteur: IdActeur;
   montantCentimes: Centimes;
+  /** D-0401 P1 : place libre du parc de l'acheteur, plafond au dépouillement comme l'argent (D-0207 M5). Absente : pas de plafond en place. */
+  placeLibreM3?: number;
 }
 
 export interface Attribution {
@@ -705,6 +709,25 @@ export interface ModuleForets {
     coupes: { id: string; anneePrevue: number; duPlanAgree: boolean }[],
     annee: number,
   ): string[];
+  /**
+   * D-0401 P3 : ce que l'automatique des coupes inscrit. Il lit le plan à l'activation puis le premier de chaque mois,
+   * et seulement ces jours-là ; il n'inscrit que les coupes du plan agréé de l'année prévue (pas de rattrapage) ; une coupe
+   * retirée par le joueur n'est pas réinscrite ; une forêt sans expertise attend que le joueur fixe son prix ; rien pour
+   * une forêt confiée à un gestionnaire. [CONTRAT PROPOSÉ] pour la forme.
+   */
+  coupesInscritesParLAutomatique(p: {
+    actif: boolean;
+    jour: 'activation' | 'premier_du_mois' | 'autre';
+    annee: number;
+    coupes: {
+      id: string;
+      anneePrevue: number;
+      duPlanAgree: boolean;
+      retireeParLeJoueur: boolean;
+      foretAvecExpertise: boolean;
+      foretConfieeAUnGestionnaire: boolean;
+    }[];
+  }): { inscrites: string[]; enAttenteDUnPrix: string[] };
 }
 
 export interface ModuleAssurance {

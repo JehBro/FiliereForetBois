@@ -229,6 +229,9 @@ export function essenceDominante(composants: Composant[]): string {
   return [...volumes].reduce((tete, suivante) => (suivante[1] > tete[1] ? suivante : tete))[0];
 }
 
+// Le bois qui passera par le parc d'une scierie.
+export const aScierM3 = (composants: Composant[]): number => versM3(volumeTotal(composants.filter((c) => c.usage === 'sciage')));
+
 export function volumeTotal(composants: { volume: Volume }[]): Volume {
   return composants.reduce((total, c) => total + c.volume, 0);
 }

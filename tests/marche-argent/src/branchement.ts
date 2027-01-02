@@ -192,6 +192,14 @@ export const Forets: ModuleForets = {
     const volumes = new Map(MOIS_DU_CALENDRIER.map((mois, rang) => [mois, ventesM3[rang]]));
     return MOIS_DU_CALENDRIER.indexOf(calendrier.moisPropose({ annee: anneeDe(0) }, volumes, 0, PARAMETRES_DU_JEU)!);
   },
+  coupesInscritesParLAutomatique({ actif, jour, annee, coupes }) {
+    // Le module des forêts n'appelle l'automatique que ces jours-là (marche-des-forets.ts).
+    const lit = jour !== 'autre';
+    const avecLeSort = (voulu: 'inscrite' | 'attend_un_prix') => coupes
+      .filter((c) => lit && calendrier.sortDeLaCoupe(actif, { auPlan: c.duPlanAgree, anneePrevue: c.anneePrevue, retireeParLeJoueur: c.retireeParLeJoueur, foretExpertisee: c.foretAvecExpertise, foretConfiee: c.foretConfieeAUnGestionnaire }, annee) === voulu)
+      .map((c) => c.id);
+    return { inscrites: avecLeSort('inscrite'), enAttenteDUnPrix: avecLeSort('attend_un_prix') };
+  },
   voieDeLaCoupeProgrammee: ({ rattacheeAUneScierieDuJoueur }) => calendrier.voieProposee(rattacheeAUneScierieDuJoueur),
   automatiqueDesCoupesAuDepart: () => calendrier.automatiqueEstActif({}),
   coupesMisesEnVenteParLAutomatique: (actif, coupes, annee) => coupes.filter((c) => calendrier.inscriteParLAutomatique(actif, { auPlan: c.duPlanAgree, anneePrevue: c.anneePrevue }, annee)).map((c) => c.id),

@@ -6,7 +6,7 @@ import { versM3, type Volume } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { TypeDEquipe } from '../recolte/equipes';
-import { arretDesChantiers, type ArretDesChantiers } from './arrets-de-chantier';
+import { arretDesChantiers, datesAffichees, type ArretDesChantiers } from './arrets-de-chantier';
 import { creerCoupeNonExploitee } from '../marche/coupe-non-exploitee';
 import { creerReglesDeChantier, type BoisDuChantier, type ChantierDuPlan, type EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
@@ -187,7 +187,7 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
     const exploitation = lire<EtatDeLExploitation>('exploitation');
     // Personne ne sait quand l'arrêt finira.
     const arret = arretDesChantiers(lire, monde(), jour);
-    const previsions = arret === null ? auRythmeDAujourdhui : new Map<number, Prevision>();
+    const previsions = datesAffichees(arret !== null) ? auRythmeDAujourdhui : new Map<number, Prevision>();
     return siensDe(lire).map((b): ChantierDuJoueur => {
       const chantier = exploitation.chantiers.chantiers.find((c) => c.id === b.id)!;
       const prevision = previsions.get(b.id);

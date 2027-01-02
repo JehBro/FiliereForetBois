@@ -10,12 +10,12 @@ import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { coutArretEvite, limiteScierie, urgenceStock } from '../bots/limites';
 import { reactionAuStock } from '../bots/vie-des-scieries';
 import { espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
-import { choisirLots, offreSousPli, type LotCandidat } from '../bots/seance';
+import { offreSousPli } from '../bots/seance';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois, premierJourDuMois } from '../temps/calendrier';
-import { volumeTotal, type Composant } from './coupes';
+import { aScierM3, volumeTotal, type Composant } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import { achatsDeLaConsigne, boisDuLot, lignesDAchat, limiteDeLaConsigneM3, prixDesBoisAScierM3, proposerDesAchats, type LigneDAchat } from './achats-du-scieur';
@@ -64,11 +64,15 @@ export interface EtatDesBots {
 type CeQuOnVoit = Pick<ContexteDePas, 'lire' | 'jourDeJeu' | 'graine'>;
 
 // Un lot que la scierie sait scier. Au m³, puis pour tout le lot, avec ce que l'achat coûtera ensuite.
-interface LotRegarde extends LotCandidat {
+interface LotRegarde {
+  lot: number;
   limiteDuM3: number;
   offreDuM3: number;
-  // Ce qu'elle écrit sur son pli.
+  // Ce qu'elle écrit sur son pli, et ce que l'achat lui coûterait en tout.
   montant: Centimes;
+  offre: Centimes;
+  // Ce que le lot prendrait à son parc.
+  volumeM3: number;
 }
 
 export interface ExamenDUneScierie {
@@ -77,7 +81,7 @@ export interface ExamenDUneScierie {
   // Sous son plancher de trésorerie et sans risque d'arrêt, elle n'achète rien.
   sansArgent: boolean;
   regardes: LotRegarde[];
-  // Les lots sur lesquels elle offre.
+  // Les lots sur lesquels elle offre : tous ceux qu'elle pourrait payer et recevoir s'ils étaient seuls (D-0401 P1).
   choisis: number[];
   budget: Centimes;
   // Ce qu'elle peut encore acheter ce mois-ci.
@@ -189,8 +193,6 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     const r = reactionAuStock(stock, cible, parAn / MOIS_PAR_AN, parAn, intactes.map((b) => ({ id: String(b.id), ou: 'coupe_en_foret' })));
     return { plafondDuMoisM3: stock > cible ? r.achatsMensuelsM3 : Infinity, previsionA12MoisM3: r.previsionA12MoisM3, enForet, revendables: new Set(r.lotsRevendables) };
   }
-
-  const aScierM3 = (composants: Composant[]) => versM3(volumeTotal(composants.filter((c) => c.usage === 'sciage')));
 
   function revendreDesCoupes(scierie: Scierie, contexte: ContexteDePas): void {
     // Le joueur décide lui-même de son bois.
@@ -314,30 +316,30 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
         const offreDuM3 = offreSousPli(limiteDuM3, plancherObserveM3(lot, marche, contexte.jourDeJeu), nombre('concurrents_depart'));
         const suites = suitesDeLAchat(lot, scierie, contexte);
         const offre = auLot(offreDuM3, lot);
-        return { lot: lot.id, limiteDuM3, offreDuM3, montant: offre, limite: auLot(limiteDuM3, lot) + suites, offre: offre + suites, offreBasse: offreDuM3 < vendeurs.prixAfficheM3(lot, contexte), volumeM3: aScierM3(lot.composants) };
+        return { lot: lot.id, limiteDuM3, offreDuM3, montant: offre, offre: offre + suites, volumeM3: aScierM3(lot.composants) };
       });
       const budget = disponible(tresorerieLibre(contexte, monde(), acheteur, horizonDesEngagements(acheteur)), plancher, 0);
       const deCeMois = achetesCeMoisM3(scierie, contexte);
       // Une consigne dit déjà combien acheter.
       const resteM3 = consigneDe(scierie, contexte) === null ? reaction(scierie, contexte).plafondDuMoisM3 - deCeMois : Infinity;
-      return { scierie, acheteur, sansArgent: false, regardes, choisis: choisirLots(regardes.filter((l) => l.offreDuM3 > 0), budget, resteM3), budget, resteM3 };
+      return { scierie, acheteur, sansArgent: false, regardes, choisis: regardes.filter((l) => l.offreDuM3 > 0 && l.offre <= budget && l.volumeM3 <= resteM3).map((l) => l.lot), budget, resteM3 };
     });
   }
 
   function offrirEnSeance(contexte: ContexteDePas): void {
     const marche = contexte.lire<EtatDuMarche>('marche');
     const catalogue = lotsDeLaSeance(marche, contexte.jourDeJeu, monde());
-    const affiches = new Map(catalogue.map((lot) => [lot.id, vendeurs.prixAfficheM3(lot, contexte)]));
-    const offrir = (acheteur: string, lot: number, montantCentimes: Centimes, pour?: number) =>
-      contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: acheteurs(monde()).indexOf(acheteur), lot, montantCentimes, ...(pour === undefined ? {} : { pour }) } });
-
-    for (const { scierie, acheteur, regardes, choisis } of examinerLaSeance(contexte)) {
-      for (const id of choisis) offrir(acheteur, id, regardes.find((l) => l.lot === id)!.montant, scierie.rang);
+    const rangs = acheteurs(monde());
+    for (const { scierie: { rang: pour }, acheteur: nom, regardes, choisis, budget, resteM3 } of examinerLaSeance(contexte)) {
+      if (choisis.length === 0) continue;
+      const acheteur = rangs.indexOf(nom);
+      contexte.ordonner('marche', { type: 'plafonner', plafond: { acheteur, pour, montantCentimes: budget, ...(resteM3 === Infinity ? {} : { placeLibreM3: resteM3 }) } });
+      for (const { lot, montant, offre } of regardes.filter((l) => choisis.includes(l.lot))) contexte.ordonner('marche', { type: 'offrir', offre: { acheteur, lot, montantCentimes: montant, engageCentimes: offre, pour } });
     }
-    negociants.offrirEnSeance(catalogue, { plancherObserveM3: (lot) => plancherObserveM3(lot, marche, contexte.jourDeJeu), affiches }, contexte);
+    negociants.offrirEnSeance(catalogue, { plancherObserveM3: (lot) => plancherObserveM3(lot, marche, contexte.jourDeJeu) }, contexte);
     for (const lot of industriePleine(contexte) ? [] : catalogue) {
       const montant = auLot(offreDeLIndustrieM3(lot) ?? 0, lot);
-      if (montant > 0) offrir(industrielDuLot(lot), lot.id, montant);
+      if (montant > 0) contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: rangs.indexOf(industrielDuLot(lot)), lot: lot.id, montantCentimes: montant } });
     }
   }
 

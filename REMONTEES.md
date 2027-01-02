@@ -6,42 +6,6 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-113 : pourquoi des lots restent invendus en séance, mesure demandée par D-0398, et automatique des coupes
-Où : D-0398 P2, D-0356 P2, D-0349 P2, D-0207 M6, D-0397, U-0150
-Constat : six parties de cinq ans, avec les bots seuls. Un lot invendu revient en séance, et compte alors à nouveau.
-
-1. **Sur 100 lots présentés, 32 se vendent, 24 reçoivent des offres toutes trop basses et 45 n'en reçoivent aucune.** À la première présentation, 29 se vendent et 37 n'ont aucune offre.
-
-2. **Pour chaque lot sans offre, ce qui a arrêté la scierie la plus proche d'offrir :**
-
-| Cause | Part des lots sans offre |
-| --- | --- |
-| Elle voulait le lot, mais ses offres de la même séance avaient déjà pris toute sa place au parc | 50 % |
-| La même chose avec son argent | 6 % |
-| Aucune scierie du bassin ne scie toutes les essences du lot | 26 % |
-| Son parc est trop plein pour ce lot, même sans autre offre | 11 % |
-| Elle n'y gagnerait rien (limite nulle) | 6 % |
-| Trop loin | 0,2 % |
-
-   Le diamètre n'arrête personne : aucune règle du jeu ne fait refuser un lot par une scierie pour cette raison.
-
-3. **Le mécanisme en cause est donc surtout la réservation.** Une scierie garde de la place et de l'argent pour chaque offre, comme si elle allait toutes les gagner. Or elle n'en gagne que 22 %, et 31 % du volume réservé. Les scieries classent aussi les lots presque de la même façon : un lot qui reçoit des offres en reçoit trois en moyenne, pendant que d'autres n'en ont aucune.
-
-4. **L'exigence de bois certifié écarte beaucoup d'acheteurs** : c'est le refus le plus fréquent sur ces lots, 30 % de tous ceux relevés. La moitié des scieries l'ont (`part_scieries_bots_certifie`, sans source). Elle n'explique à elle seule aucun lot sans offre, mais réduit la concurrence.
-
-5. **Lots invendus malgré des offres** : la meilleure est, au milieu de la série, 20 % sous la limite du vendeur, et de 13 à 40 % selon l'essence. Trois sur dix échouent à moins de 10 %. Le tableau par essence est dans les rapports du projet, qui ne sont pas publics.
-
-6. Corriger la réservation ne suffira sans doute pas. Si les lots privés d'offre par cette cause se vendaient aussi souvent que ceux qui en reçoivent, une séance vendrait environ 46 % des lots, contre 84 % au repère. C'est un calcul, pas une mesure.
-
-7. **Automatique des coupes (D-0397), lectures à confirmer.** Il regarde le plan au moment où le joueur l'active, puis chaque premier du mois. Il n'inscrit une coupe que l'année prévue au plan, sans rattraper les années passées. Une coupe retirée par le joueur n'est pas réinscrite. Une forêt sans expertise attend que le joueur fixe son prix. Rien ne s'inscrit quand les forêts sont confiées à un gestionnaire.
-
-Ce qui est bloqué : rien. Les séances restent telles quelles en attendant.
-Options vues, pour la réservation :
-A. Les lots s'attribuent l'un après l'autre. Une scierie offre sur tous ceux qui l'intéressent, et ses offres suivantes tombent dès que son parc ou son budget est plein. Aucun chiffre nouveau, et aucune scierie n'achète plus qu'elle ne peut prendre. Il faut dire dans quel ordre passent les lots.
-B. Une scierie offre au-delà de sa place, selon la part de ses offres qu'elle gagne d'ordinaire. Un mois de chance, elle achète trop : son parc déborde ou sa trésorerie souffre.
-C. Garder la réservation, et chercher d'abord du côté des prix et des essences que personne ne scie.
-Recommandation du développeur : A, puis une nouvelle mesure avant de toucher aux prix ; non décidée. Il serait utile de vérifier si, dans une vraie vente, l'acheteur peut limiter ce qu'il emporte.
-
 ### Remontée R-114 : choix d'une éclaircie, lectures à confirmer ; deux règles auxquelles il manque une réponse
 Où : U-0019, D-0202, D-0203 F4 et F5, D-0249, D-0246 P4, D-0362 P5, D-0243
 Constat : U-0019 est construite. Dans une futaie régulière, le joueur choisit le type d'éclaircie et son intensité, et voit avant de décider le volume, la valeur et la grosseur des arbres enlevés. Lectures faites :
@@ -65,7 +29,42 @@ Options vues :
 - Point 8 : A. prendre la durée déjà au fichier. B. Attendre l'achat de cellules et la chaudière, comme l'écrit D-0362.
 Recommandation du développeur : point 6 B, point 7 A si une source donne la part, sinon B, point 8 A ; non décidée.
 
+### Remontée R-115 : séances remesurées sans réservation, et lectures de D-0401
+Où : D-0401 P1, D-0207 M5, D-0356 P2, D-0349 P2, D-0177, D-0390
+Constat : la réservation a disparu. Une scierie offre sur tous les lots qui l'intéressent, et perd au dépouillement ceux qui dépassent son argent ou sa place. Mêmes six parties de cinq ans qu'en R-113, avec les bots seuls :
+
+| Sur 100 lots présentés | Avant | Maintenant | Repère |
+| --- | --- | --- | --- |
+| Vendus | 32 | 37 | 84 |
+| Offres toutes sous la limite du vendeur | 24 | 33 | |
+| Une offre suffisait, mais l'acheteur n'avait plus de place ou d'argent | | 8 | |
+| Aucune offre | 45 | 22 | |
+
+1. **Les lots sans offre ont diminué de moitié, mais peu de lots se vendent en plus** : les offres nouvelles sont souvent trop basses. Un lot qui intéresse quelqu'un reçoit maintenant 6,4 offres, contre 4,2 au repère (D-0177). Les acheteurs ne manquent donc plus : c'est le prix et la place qui arrêtent les ventes. **La condition de réouverture de D-0401 est remplie.**
+2. **Pour les lots encore sans offre**, ce qui arrête la scierie la plus proche d'offrir : aucune scierie ne scie toutes les essences du lot (62 %), son parc est trop plein (24 %), elle n'y gagnerait rien (12 %), l'argent (2 %). La certification ne laisse toujours aucun lot sans offre à elle seule.
+3. **Les offres trop basses** sont, au milieu de la série, 16 % sous la limite du vendeur (20 % avant). Une sur trois échoue à moins de 10 %. L'écart va de 10 % pour le frêne à 27 % pour le sapin.
+4. **Santé des scieries**, trois parties comparées avant et après : autant de scieries encore ouvertes après cinq ans, mais un peu moins d'argent en caisse dans deux parties sur trois.
+5. **Marge des prévisions, à inscrire au fichier** : ventes 0,17 sur douze mois et 0,53 pour un mois ; transports 0,29 sur six mois et 0,35 pour un mois. Elle vit dans `parametres/parametres-mesures.json` en attendant.
+
+Lectures à confirmer :
+
+6. « Place libre du parc » : c'est ce que la scierie peut encore acheter ce mois-ci, comme dans R-113 (D-0317 P4), et non les m³ vides du parc ce jour-là. Le bois d'une coupe sur pied arrive des mois plus tard. Sous sa cible de stock, une scierie n'a donc pas de plafond en place, seulement en argent.
+7. Une scierie n'offre pas sur un lot qui, à lui seul, dépasse son argent ou sa place : elle le perdrait à coup sûr.
+8. Un vendeur n'abaisse pas son prix après une offre suffisante tombée faute de place ou d'argent : cette offre ne dit pas que son prix est trop haut.
+9. Le négociant suit la même règle, avec sa place comptée en conteneurs. Le joueur aussi, pour les achats automatiques de ses scieries : chacune a son parc, et toutes puisent dans une seule caisse. L'argent des offres qu'il dépose lui-même reste mis de côté.
+10. La priorité des offres qui atteignent le prix affiché (D-0349 P2) n'a plus d'effet en séance : l'ordre du catalogue décide.
+
+Ce qui est bloqué : rien. Les séances tournent avec la nouvelle règle.
+Options vues, pour la suite :
+A. Regarder d'abord les lots que personne ne scie en entier. Un propriétaire pourrait séparer en lots distincts les essences qu'aucune scierie ne prend ensemble. Cela vise 14 % des lots présentés, et aucun prix ne change. Il faut dire comment un vendeur compose ses lots.
+B. Regarder d'abord les prix : ce que le vendeur demande, et ce que l'acheteur peut payer. Cela vise 33 % des lots, mais touche à l'équilibre de tout le bassin.
+C. Accepter l'écart pour la version de fin janvier. Le joueur vend alors difficilement en séance, et passe davantage par le gré à gré.
+Recommandation du développeur : A, puis B avec une source sur les prix de retrait réels ; non décidée.
+
 ## Closes
+
+### Remontée R-113 : pourquoi des lots restent invendus en séance, mesure demandée par D-0398, et automatique des coupes
+Close par D-0401 (2027-01-02), construite : plus de réservation, un plafond en argent et en place au dépouillement. Les lectures sur l'automatique des coupes sont confirmées. La nouvelle mesure est dans R-115.
 
 ### Remontée R-112 : carnet de chantiers, la date promise et lectures à confirmer
 Close par D-0400 (2027-01-02) : toutes les lectures sont confirmées. Le joueur ne s'engage qu'envers le vendeur du bois ; des dates promises à des clients attendront qu'il leur vende son bois.
