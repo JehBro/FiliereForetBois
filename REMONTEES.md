@@ -6,77 +6,46 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-116 : éclaircie au calendrier, taxe foncière et séchage à l'air, lectures à confirmer ; séances avec 41 % de scieries certifiées
-Où : D-0403 P2 à P4, D-0246 P4, D-0362 P5, D-0354 P1, D-0288 P3, D-0402
-Constat : les trois règles de D-0403 sont construites. Lectures faites :
+### Remontée R-119 : séances remesurées avec D-0407 ; la moitié des lots de bois d'industrie ne trouve pas preneur ; lectures à confirmer
+Où : D-0407 P2 à P4, D-0293 P4, D-0359 P2, D-0406 P2, D-0356
+Constat : D-0405, D-0406 et D-0407 sont construites. Mêmes six parties de cinq ans qu'en R-118, avec les bots seuls :
 
-1. **Éclaircie prévue.** Le type et l'intensité choisis valent pour le mois venu, sur les arbres de ce jour-là. Si la forêt est mûre entre-temps, l'éclaircie n'a plus lieu d'être : la coupe quitte le calendrier et le joueur l'apprend. Une coupe que l'automatique inscrit se fait par le bas, à 15 %.
-2. **« Après plantation ».** Dans le jeu, les feuillus se régénèrent toujours seuls (D-0288 P3). Si seule une plantation payée comptait, les 50 ans des feuillus ne serviraient jamais. L'exonération suit donc l'âge du peuplement, planté ou régénéré, y compris pour les jeunes forêts du premier jour. Elle vaut pour tous les propriétaires.
-3. **Forêt mélangée** : chaque essence est exonérée pour sa part et sa durée. Un taillis, qui repart de ses souches, et une futaie irrégulière, qui n'a pas d'âge, ne sont pas exonérés.
-4. **Séchage à l'air.** C'est une consigne du joueur, désactivée au départ : « quand le séchoir est plein, sécher à l'air au lieu de vendre vert ». Le bois occupe le stock de sciages, ne coûte pas d'énergie, puis se vend au prix du sec. Quand le stock est plein, le surplus part vert chez un sécheur.
-5. **Été ou hiver** : d'avril à septembre, ou d'octobre à mars, comme la saison de chauffe (D-0290 P1). La saison est celle du jour où le bois est mis à sécher.
-6. **Emballage et palette** : leur sec et leur vert sont un seul produit, au même prix (D-0348 P2). Les sécher à l'air ne rapporterait rien, donc rien ne change pour eux.
-
-Mesure : avec 41 % de scieries qui n'achètent que du certifié au lieu de 50 %, les séances vendent toujours 37 lots sur 100 (mêmes six parties qu'en R-115). La certification n'explique pas les invendus.
-
-Ce qui est bloqué : rien.
-Options vues, pour le point 2 : A. garder l'âge du peuplement ; laisser une forêt se régénérer donne le même avantage que planter. B. N'exonérer que les plantations payées ; seuls les résineux et le peuplier en profitent.
-Recommandation du développeur : confirmer les points 1 et 3 à 6, et A pour le point 2 ; non décidée.
-
-### Remontée R-117 : rythme des coupes en futaie irrégulière, lectures à confirmer ; camions proposés qui repartent vides
-Où : U-0020, D-0227 F3, D-0131 P1, D-0224 V1, D-0308 P5, U-0147
-Constat : le joueur règle, forêt par forêt, la rotation, la part du bois enlevée et l'ordre (gros ou petits arbres d'abord). Lectures faites :
-
-1. **D-0227 F3 l'emporte sur les repères d'U-0020.** La rotation va de 8 à 15 ans, 10 par défaut, pour les feuillus comme pour les résineux. La part enlevée va de 1 à 25 %, 25 % par défaut. Une coupe ne prend que l'excédent des grosseurs trop nombreuses : elle peut donc enlever moins que la part choisie.
-2. **La rotation est un repère, pas une interdiction** (D-0131 P1). Elle date les coupes du programme proposé pour le plan de gestion et le calendrier. Le joueur peut couper plus tôt ou plus tard.
-3. **Point de départ** : la dernière coupe d'entretien. Une forêt jamais coupée dans la partie compte depuis le premier jour.
-4. **Vie du réglage** : il reste quand la forêt est découpée ou confiée à un gestionnaire ; deux forêts réunies gardent celui de la plus grande. Il s'efface quand elle est vendue ou passe en régulier.
-5. **Prix des forêts** : le réglage n'y change rien. La valeur se calcule toujours sur la conduite par défaut (D-0224 V1).
-6. **Futaie régulière, question ouverte.** Le programme proposé compte sa rotation d'éclaircie à partir d'aujourd'hui, pas de la dernière éclaircie. Sans plan de gestion, le calendrier assisté ne propose donc jamais d'éclaircie.
-7. **Camions proposés (U-0147).** La proposition ignorait les livraisons de la semaine en cours et l'ordre de sciage : 30 à 47 % des réservations proposées repartaient vides, à la charge du joueur. Corrigée, il en reste environ 20 %, mesurés sur 400 jours ; une partie vient des pannes de la ligne, que le jeu ne peut pas prévoir.
-
-Ce qui est bloqué : rien.
-Options vues, pour le point 6 : A. compter depuis la dernière éclaircie, comme en irrégulier ; le calendrier en propose alors. B. Laisser ainsi ; l'éclaircie reste une initiative du joueur.
-Options vues, pour le point 7 : A. laisser ces 20 % ; réserver garde un risque. B. Ne proposer un camion que s'il reste une marge de place au parc ; moins de camions vides, mais du bois attend plus longtemps en forêt. Il faudrait un chiffre pour la marge.
-Recommandation du développeur : confirmer les points 1 à 5, A pour le point 6, A pour le point 7 ; non décidée.
-
-### Remontée R-118 : séances remesurées avec D-0404, erreur de diagnostic dans R-115 ; lectures à confirmer
-Où : D-0404 P2, D-0359 P1, D-0293 P4, D-0292 P1, D-0288 P3, D-0246 P7
-Constat : D-0404 est construite, mais les séances ne vendent pas plus. Mêmes six parties de cinq ans qu'en R-115, avec les bots seuls :
-
-| Sur 100 lots présentés | R-115 | Maintenant | Repère |
+| Sur 100 lots présentés en séance | R-118 | Maintenant | Repère |
 | --- | --- | --- | --- |
-| Vendus | 37 | 35 | 84 |
-| Offres toutes sous la limite du vendeur | 32 | 31 | |
-| Une offre suffisait, mais l'acheteur n'avait plus de place ou d'argent | 10 | 12 | |
-| Aucune offre | 21 | 22 | |
+| Vendus | 35 | 42 | 84 |
+| Offres toutes sous la limite du vendeur | 31 | 36 | |
+| Une offre suffisait, mais l'acheteur n'avait plus de place ou d'argent | 12 | 12 | |
+| Aucune offre | 22 | 10 | |
 
-1. **R-115 se trompait, et c'est mon erreur.** J'y écrivais que 62 % des lots sans offre mêlaient des essences qu'aucune scierie ne scie ensemble. Mon relevé confondait deux cas. En réalité, ces lots n'ont **rien à scier** : ce sont des lots de bois d'industrie. Dans ces six parties, toutes les scieries scient toutes les essences. La revente de D-0404 P2 ne change donc rien aux séances des bots. Elle sert au joueur qui achète pour une grande ligne ou une scierie qui ne scie que des résineux.
-2. **Les lots sans rien à scier** font 14 lots présentés sur 100. Pour 11 d'entre eux, l'industrie est pleine : elle n'achète plus aucune coupe tant que du bois l'attend au bord des routes (D-0293 P4). Pour les 3 autres, sortir le bois coûte plus que son prix.
-3. **Les autres lots sans offre** (8 sur 100) : parc trop plein (5), la scierie n'y gagnerait rien (2), argent (1).
-4. **Les offres trop basses** sont, au milieu de la série, 17 % sous la limite du vendeur. Une sur trois échoue à moins de 10 %.
-5. **Pourquoi 35 au lieu de 37** : le nombre de lots vendus n'a pas baissé (8 697 contre 8 617). Mais un lot dont une offre suffisante est tombée garde son prix et revient à la séance suivante, sans être compté comme invendu. Plus de lots sont donc présentés plusieurs fois (25 169 contre 23 379).
-
-La condition de réouverture de D-0404 est remplie.
+1. **Le gain vient du tri, pas des ventes.** Il y a moins de lots présentés (19 834 contre 25 169), et à peu près autant de vendus (8 367 contre 8 697). D'une partie à l'autre, la part vendue va de 35 à 54 lots sur 100.
+2. **Les prix sont maintenant la première cause d'invendu.** La meilleure offre est, au milieu de la série, 16 % sous la limite du vendeur. Une sur trois échoue à moins de 10 %. C'est le point que D-0407 P3 fait instruire à part.
+3. **Les lots de bois d'industrie, de gré à gré** : sur 3 920 lots, 49 % se vendent, tous à l'industrie, et 44 % sont retirés sans acheteur. Les autres attendent encore à la fin des parties. D'après R-118, la cause principale est que l'industrie n'achète plus de coupe tant que du bois l'attend au bord des routes (D-0293 P4). Je n'ai pas remesuré ce point pour le gré à gré.
 
 Lectures à confirmer :
 
-6. **Lot mixte, qui revend quoi** : le bois non scié part le jour où il sort de forêt, sans passer par le parc ni compter dans la place du mois. Cela vaut aussi pour les scieries du joueur. Il ne peut toujours pas livrer à sa scierie une de ses propres coupes si elle n'en scie pas toutes les essences.
-7. **Prix de revente à la lettre** : le prix du dehors moins le transport. Pour certaines essences et certains bassins, c'est moins que le prix de l'industrie. La scierie le revend quand même dehors, comme l'écrit la décision.
-8. **Consigne d'achat du joueur** : quand il a fixé ses prix lui-même, le bois que sa scierie ne scie pas compte toujours au prix de l'industrie.
-9. **Séance sans acheteur** : une séance où une offre suffisante est tombée ne compte ni pour la baisse du prix, ni pour le retrait du lot après plusieurs séances.
-10. **Régénération naturelle, 3 ans de retard** : ce retard s'ajoute aux 5 ans d'une forêt que personne ne dégage, donc 8 ans en tout. Une forêt mélangée le prend à proportion de ses feuillus. Un pin qui se ressème seul après un feu le prend aussi, un taillis non. Dégager ne rattrape que les 5 ans.
-11. **Entretien d'une desserte renforcée** : 2 % par an de ce que le joueur a payé, un douzième chaque mois, tant que la forêt est à lui. Le montant s'affiche avant l'achat. Les pistes et routes déjà là au départ ne coûtent rien.
+4. **Ce qu'est un lot de bois d'industrie** : un lot sans rien à scier. Un lot où il reste un peu de bois d'œuvre passe toujours en séance, et l'industrie peut y offrir s'il en a moins de la moitié (D-0359 P1).
+5. **Les coupes du joueur suivent la même règle**, y compris celles de ses séries, de son calendrier, de son gestionnaire et celles qu'il remet en vente. L'écran ne lui propose plus la séance. Sans expertise, il ne sait pas d'avance qu'il n'y a rien à scier : s'il demande la séance, la coupe part de gré à gré.
+6. **Qui achète ces lots** : les industriels et le joueur exploitant. Les négociants n'en veulent pas.
+7. **Meilleur des deux prix** : il se compare pour chaque qualité de bois. Le bois que l'industrie paie mieux passe par ses usines, et attend son tour si elles sont pleines.
+8. **Éclaircie en futaie régulière** : la rotation est celle du rythme de coupe déjà au fichier (`rythme_coupe_unites_5_ans`), environ 6 ans. Elle se compte depuis la dernière éclaircie ou depuis le premier jour. Elle date les propositions, sans rien interdire, et ne change pas le prix des forêts.
 
 Ce qui est bloqué : rien.
-Options vues, pour la suite des séances :
-A. Les lots de bois d'industrie. Ils ne passeraient plus en séance, mais seulement de gré à gré avec les usines, puisque c'est par là qu'elles achètent (D-0359 P2). Cela vise 14 lots présentés sur 100, sans toucher aux prix. Il faudrait vérifier si les vrais catalogues en présentent.
-B. Les prix : ce que le vendeur demande, et ce que l'acheteur peut payer. Cela vise 31 lots sur 100, et demande une source sur les prix de retrait réels.
-C. Accepter l'écart pour la version de fin janvier.
-Options vues, pour le point 7 : D. revendre au meilleur des deux prix, dehors ou industrie ; c'est ce que ferait un vrai acheteur. E. Garder la règle à la lettre.
-Recommandation du développeur : A et B ensemble, D pour le point 7, et confirmer les points 6 et 8 à 11 ; non décidée.
+Options vues, pour le point 3 :
+A. Laisser ainsi pour la version de fin janvier. Une éclaircie de petits bois ne se vend alors qu'une fois sur deux, et le joueur doit la représenter plus tard.
+B. Laisser l'industrie acheter sur pied d'avance, dans une limite à fixer, même quand du bois l'attend. Plus de coupes se vendent, mais le bois attend plus longtemps au bord des routes. Il faudrait un chiffre pour la limite.
+C. Baisser la récolte de petits bois des bots quand l'industrie est pleine. Le vendeur attend au lieu de présenter en vain, mais les éclaircies prennent du retard.
+Recommandation du développeur : A, et confirmer les points 4 à 8. Le plus gros écart reste celui des prix, déjà en instruction ; non décidée.
 
 ## Closes
+
+### Remontée R-118 : séances remesurées avec D-0404, erreur de diagnostic dans R-115 ; lectures à confirmer
+Close par D-0407 (2027-01-02), construite : les lectures 6 et 8 à 11 sont confirmées, les lots de bois d'industrie ne passent plus en séance, et le bois non scié se revend au meilleur des deux prix. Les offres trop basses seront instruites à part. Nouvelle mesure dans R-119.
+
+### Remontée R-117 : rythme des coupes en futaie irrégulière, lectures à confirmer ; camions proposés qui repartent vides
+Close par D-0406 (2027-01-02), construite : les lectures 1 à 5 sont confirmées, l'éclaircie en futaie régulière se compte depuis la dernière, et la proposition de camions reste telle quelle.
+
+### Remontée R-116 : éclaircie au calendrier, taxe foncière et séchage à l'air, lectures à confirmer ; séances avec 41 % de scieries certifiées
+Close par D-0405 (2027-01-02), construite : les lectures 1, 4, 5 et 6 sont confirmées, l'exonération de taxe foncière suit l'âge du peuplement, essence par essence, et la futaie irrégulière est exonérée à 25 %.
 
 ### Remontée R-115 : séances remesurées sans réservation, et lectures de D-0401
 Close par D-0404 (2027-01-02), construite : les lectures 6 à 10 sont confirmées, une scierie offre aussi sur un lot dont elle ne scie pas toutes les essences, et la marge des prévisions est au fichier. Le point 2 de cette remontée était faux : voir R-118, avec la nouvelle mesure.
