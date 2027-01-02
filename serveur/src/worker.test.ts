@@ -307,6 +307,22 @@ describe('premier lancement (V16), de bout en bout', () => {
     expect((await commander({ type: 'planifier_la_production', scierie: 0, lundi: 7, lignes: 'tout' })).corps).toEqual({ erreur: 'commande_refusee' });
   }, 30_000);
 
+  it('U-0147 : le niveau choisi se voit tout de suite, avant que le jour ne passe', async () => {
+    const session = await connecter('nina@exemple.fr', 'Nina');
+    await appeler('POST', '/api/depart', session, { entree: 'carte_libre', region: 'grand_est' });
+    const commander = (commande: unknown) => appeler('POST', '/api/partie/commandes', session, commande);
+    expect((await appeler('GET', '/api/equipes', session)).corps.planDesChantiers.niveau).toBe('automatique');
+    expect((await commander({ type: 'choisir_le_niveau_des_chantiers', niveau: 'assiste' })).statut).toBe(202);
+    const { planDesChantiers } = (await appeler('GET', '/api/equipes', session)).corps;
+    expect(planDesChantiers).toMatchObject({ niveau: 'assiste', semaines: [{ lignes: null, proposition: [], du: { jourDuMois: expect.any(Number) } }, {}, {}, {}] });
+    const [{ lundi }] = planDesChantiers.semaines;
+    expect((await commander({ type: 'planifier_les_camions', lundi, lignes: [] })).statut).toBe(202);
+    expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ voyageEnAttente: true, voyages: { plan: { niveau: 'manuel' } } });
+    expect((await commander({ type: 'planifier_les_chantiers', lundi, lignes: [1, 'deux'] })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'planifier_les_achats', scierie: 0, lundi, lignes: [] })).corps).toEqual({ erreur: 'scierie_inconnue' });
+    expect((await appeler('GET', '/api/scieries', session)).corps.bois.classesDeDiametre.length).toBeGreaterThan(0);
+  }, 30_000);
+
   it('V13 : une fiche lue attend sa carte, sans bloquer les autres demandes', async () => {
     const session = await connecter('gael@exemple.fr', 'Gael');
     expect((await appeler('GET', '/api/cartes', session)).statut).toBe(409);

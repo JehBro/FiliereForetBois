@@ -3,6 +3,7 @@
 import type { SorteDeDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import type { CommandeDeDepot } from '../../../noyau/src/partie-assemblee/depots-de-la-partie';
 import type { CommandeDeVoyage } from '../../../noyau/src/partie-assemblee/voyages-reserves';
+import type { OrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import type { CommandeDeVente } from '../../../noyau/src/partie-assemblee/ventes-au-bord-de-la-route';
 import {
   ANNULER_A_TEMPS, AUCUN_BOIS_A_TRANSPORTER, AUCUN_DEPOT, COMMENT_SE_VEND_LE_DEPOT, coutDuProjet, DEPOT_VIDE, DESSERTE_BONNE, EN_RESERVE, ligneDeLaDesserte, lignesDeMonDepot, lignesDuProjet, lireLaSurface, NOM_DE_LA_SORTE, NOM_DU_TERRAIN, nomDuDepot, OU_LE_POSER,
@@ -18,8 +19,9 @@ import { element } from './elements';
 import { table } from './finances';
 import { tableDeMonBois } from './marche';
 import { onglets } from './onglets';
+import { planDesCamions } from './plans-du-joueur';
 
-type Commander = (commande: CommandeDeDepot | CommandeDeVente | CommandeDeVoyage | ReturnType<typeof reglageDesCamions>) => Promise<string | null>;
+type Commander = (commande: CommandeDeDepot | CommandeDeVente | CommandeDeVoyage | OrdreDePlan | ReturnType<typeof reglageDesCamions>) => Promise<string | null>;
 
 export interface AccesAuDepot {
   lire(): Promise<Depot>;
@@ -218,6 +220,7 @@ function reserver({ voyages, voyageEnAttente }: Depot, commander: Commander): HT
     element('p', {}, POURQUOI_RESERVER), aide(ANNULER_A_TEMPS), ...(annulations === null ? [] : [element('p', { class: 'message' }, annulations)]),
     voyageEnAttente ? aide(EN_ATTENTE) : voyages.parcelles.length === 0 ? element('p', {}, AUCUN_BOIS_A_TRANSPORTER) : nouvelleReservation(voyages, commander),
     ...(voyages.reservations.length === 0 ? [] : [mesReservations(voyages, voyageEnAttente, commander)]),
+    ...(voyageEnAttente ? [] : planDesCamions(voyages, commander)),
   ];
 }
 

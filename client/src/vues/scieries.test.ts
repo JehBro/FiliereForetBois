@@ -33,7 +33,8 @@ const SCIERIE: MaScierie = {
     stock: [{ famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 20 }],
     acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true, achatCentimes: 475_200 }],
   },
-  achats: { lignes: null, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
+  planDAchats: { niveau: 'automatique', semaines: [] },
+  achats: { lignes: null, semaineFixee: false, boisAPayerCentimes: 0, horsDuBassin: { acheteM3: 120, maximumM3: 4_000 } },
   plan: { niveau: 'automatique', bois: [], commandes: [], semaines: [], realise: [] },
   chaine: {
     etages: [], stockEntree: { volumeM3: 0, capaciteM3: 100 }, boxes: [], diametreInconnuM3: 0, plan: { cetteSemaineM3: 0, pleineCadenceM3: 150 }, commandes: { nombre: 0, aScierM3: 0, joursDeSciage: 0, menacees: 0 },
@@ -91,6 +92,12 @@ describe('l\'écran de la scierie (V4, D-0271)', () => {
     expect(espacesSimples(phraseDuBoisDuDehors(SCIERIE))).toContain('de l’extérieur, transport compris dans le prix. Depuis le 1er janvier : 120 m³, sur 4 000 m³ au plus');
     expect(phraseDuBoisDuDehors(reglee)).toContain('que dans le bassin');
     expect(lignesDesAchats(reglee)[0].slice(1).map(espacesSimples)).toEqual(['30 cm', '40 m³', '90 €', '0 m³']);
+  });
+
+  it('une semaine d\'achats fixée se dit, même quand elle n\'achète rien (U-0147)', () => {
+    const fixee = { ...SCIERIE, achats: { ...SCIERIE.achats, semaineFixee: true, lignes: [] } };
+    expect(phraseDesAchats(fixee)).toBe('Vous avez fixé les achats de cette semaine. Votre scierie n’achète rien.');
+    expect(phraseDuBoisDuDehors(fixee)).toContain('Avec votre plan');
   });
 
   it('la réponse du vendeur, et une phrase pour chaque refus', () => {

@@ -10,13 +10,10 @@ import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { parametresDeDegradation } from '../supply/degradation';
 import { commencerLeMois, type SuiviDeLAttente } from '../supply/attente';
 import { degraderUnJour, type ClasseQualite, type LotEnStock, type ParametresDegradation } from '../supply/stocks';
-import { camionsDuJour, choisirLesEnlevements, type PrioriteEnlevement, enlevementParGrumierPossible, voyagesParJour } from '../supply/transport';
+import { camionsDuJour, enlevementParGrumierPossible, voyagesParJour } from '../supply/transport';
 import { enPeriodeHumide } from './arrets-de-chantier';
 import type { LireModule } from './commandes-de-foret';
-import { consignesDuJoueur, type EtatDesConsignes } from './consignes-du-joueur';
-import {
-  capaciteOuverteM3, creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, enlevementsDeLaConsigne, estAuDepot, MODULE_DU_DEPOT, parcelleDuDepot, volumeAuDepot, type DepotDuJoueur, type EtatDesDepots,
-} from './depot-du-joueur';
+import { creerReglesDuDepot, depotDuLot, depotsDuJoueur, distanceVersLaScierieM, estAuDepot, MODULE_DU_DEPOT, type EtatDesDepots } from './depot-du-joueur';
 import { creerDepartDuBassin } from '../bots/depart-du-bassin';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
 import { scierieActuelle, estPourLaScierie, exploitantDe, scieCetteEssence, scierieDestinataire, scieriesDuJoueur, scieriesOuvertes } from './exploitants';
@@ -25,13 +22,13 @@ import { scierieRemiseCeSoir } from './depart-des-scolytes';
 import { coutDuTrajet, distanceDeLaForetM, enKm, profilHebdomadaire, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, tirage } from './ordres';
 import { creerParcAGrumes } from './parc-a-grumes';
+import { creerEnlevements } from './enlevements';
+import { lignesDeLaSemaine, lundiDe } from './programme';
 import { creerDepose } from './places-de-depot';
-import { carnetDe } from './carnet-de-commandes';
-import { JOURS_OUVRES, volumeParJour, type EtatDesPlans, type EtatDesScieries } from './sciage';
+import { JOURS_OUVRES, volumeParJour, type EtatDesPlans } from './sciage';
 import { distanceDuTransfertM, refusDeTransfert, sansTransfert, transferer, type CommandeDeTransfert } from './transferts-entre-parcs';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
-import type { QualiteSciable } from './valeurs';
-import { MODULE_DES_VOYAGES, reservationsAVenir, reservationsDuJour, voyagesDuLot, type Reservation } from './voyages-reserves';
+import { MODULE_DES_VOYAGES, reservationsAVenir, reservationsDuJour, voyagesDuLot } from './voyages-reserves';
 
 export interface LotDeBois extends LotEnStock {
   proprietaire: string;
@@ -139,6 +136,7 @@ function vendu({ certifie: _, ...lot }: LotDeBois, { vers, pour, coutM3, certifi
 export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   let lois: ParametresDegradation | undefined;
   const parcs = creerParcAGrumes(monde, p);
+  const { lesDepots, lotsPromis, lotsReserves, ordreDesEnlevements } = creerEnlevements(monde, p);
   const degradation = () => (lois ??= degradationDuMonde(monde(), p));
 
   function nouveauLot(id: number, arrivage: Arrivage, jourAbattage: number): LotDeBois {
@@ -226,47 +224,6 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     return { ...etat, attente: commencerLeMois(etat.attente, enAttente) };
   }
 
-  // Les dépôts du joueur, avec la place qui y reste ce matin.
-  function lesDepots({ lots }: EtatDesStocks, { lire, jourDeJeu }: ContexteDePas) {
-    const regles = creerReglesDuDepot(p);
-    const parId = new Map(depotsDuJoueur(lire).map((depot) => [depot.id, {
-      depot,
-      arrose: depot.sorte === 'arrose',
-      place: depuisM3(capaciteOuverteM3(depot, jourDeJeu, monde().stockParM2DeDepot)) - volumeAuDepot(lots, depot.id),
-      parM3: regles.parM3(depot.sorte, parcelleDuDepot(depot) !== null),
-    }]));
-    const recoivent = parId.size > 0 && enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p)).destination === 'depot';
-    return {
-      parId,
-      // D-0333 P1 : les camions vont au dépôt hors forêt le plus proche qui a de la place.
-      lePlusProche({ unite, volume }: LotDeBois) {
-        const possibles = (recoivent ? [...parId.values()] : []).filter(({ depot, place }) => 'site' in depot.lieu && volume <= place);
-        const distanceM = ({ lieu }: DepotDuJoueur) => monde().distancesDuSite((lieu as { site: number }).site).unitesM[monde().unites[unite].acces];
-        return possibles.map((d) => ({ ...d, vers: d, distanceM: distanceM(d.depot) })).sort((a, b) => a.distanceM - b.distanceM || a.depot.id - b.depot.id)[0] ?? null;
-      },
-    };
-  }
-
-  // Les plus anciens d'abord. Entre ses propres lots, le joueur choisit l'ordre (C4).
-  function ordreDesEnlevements({ lots }: EtatDesStocks, { lire }: ContexteDePas): number[] {
-    const { joueur } = monde();
-    const siennes = scieriesDuJoueur(lire, monde());
-    const attente = lots.filter((l) => l.emplacement.type !== 'stock_entree' || l.transfertVers !== undefined).map((l) => ({ id: l.id, jourAbattage: l.jourAbattage, distanceKm: 0 }));
-    const rangs = choisirLesEnlevements(attente, 'plus_anciens', attente.length);
-    const siens = new Map(lots.filter((l) => l.proprietaire === joueur).map((l) => [l.id, l]));
-    const { active, parametres } = consignesDuJoueur(lire<EtatDesConsignes>('consignes'), joueur, p).find((c) => c.code === 'C4')!;
-    if (siens.size === 0 || !active || parametres.priorite === 'plus_anciens' || siennes.length === 0) return rangs;
-    const { carnets } = lire<EtatDesScieries>('scierie');
-    const sertUneCommandeFerme = (l: LotDeBois) => {
-      const scie = monde().essences[l.essence].scie;
-      const carnet = carnetDe({ carnets }, l.transfertVers ?? scierieDestinataire(siennes, l, monde())!.rang);
-      return scie !== undefined && l.qualite !== 'rebut' && carnet.acceptees.some((c) => c.essence === l.essence && c.famille === scie.familles[l.qualite as QualiteSciable]);
-    };
-    const distanceKm = (l: LotDeBois) => (l.transfertVers !== undefined ? enKm(distanceDuTransfertM(l, monde())) : estAuDepot(l) ? 0 : enKm(distanceDeLaForetM(monde(), scierieDestinataire(siennes, l, monde())!, l.unite)));
-    const choisis = choisirLesEnlevements(attente.filter((l) => siens.has(l.id)).map((l) => ({ ...l, distanceKm: distanceKm(siens.get(l.id)!), sertUneCommandeFerme: sertUneCommandeFerme(siens.get(l.id)!) })), parametres.priorite as PrioriteEnlevement, siens.size);
-    return rangs.map((id) => (siens.has(id) ? choisis.shift()! : id));
-  }
-
   let flotte: ReturnType<typeof creerJourneeDeLaFlotte> | undefined;
 
   // Un lot part avec les camions du joueur ou avec ceux du transporteur du bassin. Le tarif est le même :
@@ -291,6 +248,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const reservations = reservationsDuJour(contexte.lire, contexte.jourDeJeu).map((r) => ({ ...r, vides: r.voyages }));
     const partis = new Set<number>();
     const ordre = ordreDesEnlevements(etat, contexte);
+    // U-0147 : une semaine que le joueur a fixée, le transporteur ne vient prendre en forêt que ce qui est réservé.
+    const semaineFixee = lignesDeLaSemaine(contexte.lire<EtatDesPlans>('plans').camions, lundiDe(contexte.jourDeJeu, p)) !== null;
     const enAttenteDeSesCamions = lotsPromis(reservationsAVenir(contexte.lire, contexte.jourDeJeu), ordre, parId);
     for (const { id, reservation } of [...lotsReserves(reservations, ordre, parId), ...ordre.map((id) => ({ id, reservation: null }))]) {
       if (camions <= 0 && flotteDuJoueur.partLibre() === 0) break;
@@ -312,7 +271,8 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       // Un lot voyage entier (A-0003) : il attend s'il manque de la place ou des camions.
       if (arrivee === null && parcs.refus(lot, parcDe.get(scierie!)!) !== null) continue;
       const aTransporter = { client: proprietaire, voyages, toursParJour, tarifDuVoyage };
-      const parLeService = reservation !== null || (joursDeCamion <= camions && !(proprietaire === joueur && flotteDuJoueur.attendSesCamions(aTransporter)));
+      const horsDuPlan = semaineFixee && proprietaire === joueur && lot.emplacement.type === 'bord_de_route';
+      const parLeService = reservation !== null || (!horsDuPlan && joursDeCamion <= camions && !(proprietaire === joueur && flotteDuJoueur.attendSesCamions(aTransporter)));
       const chezLeJoueur = reservation === null && (proprietaire === joueur || !parLeService || flotteDuJoueur.partLibre() > camions / camionsLeMatin);
       const courses = chezLeJoueur ? flotteDuJoueur.prendre(aTransporter) : null;
       if (courses === null && !parLeService) continue;
@@ -367,25 +327,6 @@ export function creerStocks(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const aScier = (volumeParJour(lire<EtatDesPlans>('plans'), scierie, jourDeJeu) ?? 0) * Math.max(0, JOURS_OUVRES - rangDuJour);
     const place = scierie.capaciteParc - lotsDuParc(matin, scierie).reduce((v, l) => v + l.volume, 0);
     return [...connues, { lundi, prevu: Math.min(attendent, Math.max(0, place + aScier)), recu }].slice(-SEMAINES_GARDEES);
-  }
-
-  // D-0326 P6 : le bois des parcelles réservées passe avant tous les autres.
-  function lotsReserves<R extends { unite: number }>(reservations: R[], ordre: number[], parId: Map<number, LotDeBois>): { id: number; reservation: R }[] {
-    const attend = (l: LotDeBois, unite: number) => l.proprietaire === monde().joueur && l.emplacement.type === 'bord_de_route' && l.unite === unite;
-    return reservations.flatMap((reservation) => ordre.filter((id) => attend(parId.get(id)!, reservation.unite)).map((id) => ({ id, reservation })));
-  }
-
-  // Le bois pour lequel des camions viendront un autre jour les attend, sinon ils repartiraient vides.
-  function lotsPromis(aVenir: Reservation[], ordre: number[], parId: Map<number, LotDeBois>): Set<number> {
-    const promis = new Set<number>();
-    const reste = new Map(aVenir.map((r) => [r.id, r.voyages]));
-    for (const { id, reservation } of lotsReserves(aVenir, ordre, parId)) {
-      const voyages = voyagesDuLot(parId.get(id)!, monde());
-      if (promis.has(id) || voyages > reste.get(reservation.id)!) continue;
-      promis.add(id);
-      reste.set(reservation.id, reste.get(reservation.id)! - voyages);
-    }
-    return promis;
   }
 
   // Le client paie au tarif du service (U-0047) ; les frais de route sont au joueur (D-0259).

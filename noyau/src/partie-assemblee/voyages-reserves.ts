@@ -29,6 +29,9 @@ export interface Reservation {
   tarif: Centimes;
 }
 
+// Ce qu'une semaine de camions contient (U-0147).
+export type VoyagePlanifie = Pick<Reservation, 'unite' | 'jour' | 'voyages'>;
+
 export interface EtatDesVoyages {
   // Numéro de la dernière réservation : un numéro ne sert qu'une fois.
   derniere: number;
@@ -110,6 +113,19 @@ export function creerReglesDeVoyage(monde: () => Monde, p: Parametres) {
       if (!datePossible(jour, aujourdhui)) return 'date_de_voyage_impossible';
       return voyages > placesLe(jour, aujourdhui, lire) ? 'camions_pas_assez' : null;
     },
+
+    // Une semaine entière se réserve d'un coup, à la place de ce qui y était déjà réservé.
+    refusDeLaSemaine(lundi: number, voyages: VoyagePlanifie[], aujourdhui: number, lire: LireModule): RefusDeVoyage | 'commande_refusee' | null {
+      if (new Set(voyages.map((v) => `${v.unite}|${v.jour}`)).size < voyages.length) return 'commande_refusee';
+      for (const { unite, jour } of voyages) {
+        if (!boisCoupe(lire).some((l) => l.unite === unite)) return 'aucun_bois_a_transporter';
+        if (distanceM(unite, lire) === null) return 'voyage_sans_destination';
+        if (jour < lundi || jour >= lundi + JOURS_PAR_SEMAINE || !datePossible(jour, aujourdhui)) return 'date_de_voyage_impossible';
+      }
+      const compter = (liste: VoyagePlanifie[], jour: number) => liste.filter((v) => v.jour === jour).reduce((s, v) => s + v.voyages, 0);
+      const tropPlein = [...new Set(voyages.map((v) => v.jour))].some((jour) => compter(voyages, jour) > placesLe(jour, aujourdhui, lire) + compter(reservationsDuJour(lire, jour), jour));
+      return tropPlein ? 'camions_pas_assez' : null;
+    },
   };
 }
 
@@ -127,6 +143,26 @@ export function creerVoyagesReserves(monde: () => Monde, p: Parametres): ModuleD
       annoncer(contexte, { unite, nom: 'camion_reparti_vide', montant });
     }
     return { ...etat, reservations: etat.reservations.filter((r) => !duJour.includes(r)), annulations: [...etat.annulations, ...perdues.map(() => contexte.jourDeJeu)] };
+  }
+
+  function reserver(etat: EtatDesVoyages, { unite, jour, voyages }: VoyagePlanifie, contexte: ContexteDePas): EtatDesVoyages {
+    const reservation = { id: etat.derniere + 1, unite, jour, voyages, tarif: regles().tarifDepuis(unite, contexte.lire)! };
+    annoncer(contexte, { unite, nom: 'camions_reserves', montant: voyages * reservation.tarif });
+    return { ...etat, derniere: reservation.id, reservations: [...etat.reservations, reservation] };
+  }
+
+  function annuler(etat: EtatDesVoyages, annulee: Reservation, contexte: ContexteDePas): EtatDesVoyages {
+    annoncer(contexte, { unite: annulee.unite, nom: 'reservation_annulee' });
+    return { ...etat, reservations: etat.reservations.filter((r) => r !== annulee), annulations: [...etat.annulations, contexte.jourDeJeu] };
+  }
+
+  // Une réservation que le plan reprend telle quelle reste ; les autres de la semaine s'annulent.
+  function suivreLePlan(etat: EtatDesVoyages, lundi: number, voyages: VoyagePlanifie[], contexte: ContexteDePas): EtatDesVoyages {
+    const pareils = (a: VoyagePlanifie, b: VoyagePlanifie) => a.unite === b.unite && a.jour === b.jour && a.voyages === b.voyages;
+    const deLaSemaine = etat.reservations.filter((r) => r.jour >= lundi && r.jour < lundi + JOURS_PAR_SEMAINE && r.jour > contexte.jourDeJeu);
+    const gardees = voyages.flatMap((v) => deLaSemaine.find((r) => pareils(r, v)) ?? []);
+    const annulees = deLaSemaine.filter((r) => !gardees.includes(r)).reduce((e, r) => annuler(e, r, contexte), etat);
+    return voyages.filter((v) => !gardees.some((r) => pareils(r, v))).reduce((e, v) => reserver(e, v, contexte), annulees);
   }
 
   return {
@@ -148,17 +184,13 @@ export function creerVoyagesReserves(monde: () => Monde, p: Parametres): ModuleD
         annoncer(contexte, { unite: null, nom: 'commande_sans_effet' });
         return recu;
       }
-      if (demande.type === 'annuler_une_reservation') {
-        const annulee = etat.reservations.find((r) => r.id === demande.reservation)!;
-        annoncer(contexte, { unite: annulee.unite, nom: 'reservation_annulee' });
-        return { ...etat, reservations: etat.reservations.filter((r) => r !== annulee), annulations: [...etat.annulations, jourDeJeu] };
-      }
-      const { unite, jour, voyages } = demande;
-      const reservation = { id: etat.derniere + 1, unite, jour, voyages, tarif: regles().tarifDepuis(unite, lire)! };
-      annoncer(contexte, { unite, nom: 'camions_reserves', montant: voyages * reservation.tarif });
-      return { ...etat, derniere: reservation.id, reservations: [...etat.reservations, reservation] };
+      if (demande.type === 'annuler_une_reservation') return annuler(etat, etat.reservations.find((r) => r.id === demande.reservation)!, contexte);
+      return reserver(etat, demande, contexte);
     },
-    // Reçu du module « stocks », qui fait partir les camions.
-    executerOrdre: (recu, ordre: Ordre, contexte) => solder(recu as EtatDesVoyages, ordre.vides as Record<number, number>, contexte),
+    // Du module « plans », qui a vérifié la semaine, ou du module « stocks », qui fait partir les camions.
+    executerOrdre: (recu, ordre: Ordre, contexte) =>
+      (ordre.type === 'suivre_le_plan'
+        ? suivreLePlan(recu as EtatDesVoyages, ordre.lundi as number, ordre.voyages as VoyagePlanifie[], contexte)
+        : solder(recu as EtatDesVoyages, ordre.vides as Record<number, number>, contexte)),
   };
 }

@@ -1,6 +1,7 @@
 // Les achats d'une scierie du joueur quand il a réglé sa consigne C2 (D-0037, U-0029) : un
 // volume par semaine et un prix maximal, bois par bois. Sans réglage, la scierie achète comme
-// le ferait un bot (D-0160 S7 : l'automatique est le réglage par défaut).
+// le ferait un bot (D-0160 S7 : l'automatique est le réglage par défaut). Une semaine fixée par le joueur
+// prend la place de la consigne (U-0147).
 
 import type { Centimes } from '../argent/argent';
 import { versM3 } from '../foret/grandeurs';
@@ -13,6 +14,8 @@ import { sciagesParClasse, volumeTotal } from './coupes';
 import { MODULE_DE_LA_SCIERIE, type EtatDeLaScierieDuJoueur } from './exploitants';
 import type { LotSurPied } from './marche-du-bois';
 import type { Monde, Scierie } from './monde';
+import { lignesDeLaSemaine, lundiDe } from './programme';
+import type { EtatDesPlans } from './sciage';
 
 export interface LigneDAchat {
   essence: string;
@@ -23,8 +26,13 @@ export interface LigneDAchat {
 
 export const cleDuBois = ({ essence, classe }: Pick<LigneDAchat, 'essence' | 'classe'>): string => `${essence}|${classe}`;
 
+// U-0147 : ce que le joueur a fixé pour la semaine de ce jour ; null : elle se joue en automatique.
+export const achatsFixes = (lire: LireModule, { rang }: Scierie, jour: number, p: Parametres): LigneDAchat[] | null => lignesDeLaSemaine(lire<EtatDesPlans>('plans').achats?.[rang], lundiDe(jour, p));
+
 // null : le joueur laisse sa scierie acheter seule.
-export function lignesDAchat(lire: LireModule, monde: Monde, scierie: Scierie, p: Parametres): LigneDAchat[] | null {
+export const lignesDAchat = (lire: LireModule, monde: Monde, scierie: Scierie, jour: number, p: Parametres): LigneDAchat[] | null => achatsFixes(lire, scierie, jour, p) ?? achatsDeLaConsigne(lire, monde, scierie, p);
+
+export function achatsDeLaConsigne(lire: LireModule, monde: Monde, scierie: Scierie, p: Parametres): LigneDAchat[] | null {
   const c2 = consignesDeLaScierie(lire<EtatDesConsignes>('consignes'), monde.joueur, scierie, p).find((c) => c.code === 'C2')!;
   return c2.active ? (c2.parametres.lignes as LigneDAchat[]) : null;
 }
@@ -51,6 +59,42 @@ export function limiteDeLaConsigneM3(lot: LotSurPied, scierie: Scierie, lignes: 
   const totalM3 = versM3(volumeTotal(lot.composants));
   const vouluM3 = voulues.reduce((s, l) => s + bois[cleDuBois(l)], 0);
   const valeurVoulue = voulues.reduce((s, l) => s + bois[cleDuBois(l)] * l.prixMaximalCentimesM3, 0);
-  const industrieM3 = lot.composants.reduce((s, c) => s + versM3(c.volume) * Math.max(0, monde.essences[c.essence].prixIndustrieM3 - lot.exploitationM3), 0) / totalM3;
-  return Math.round((valeurVoulue + Math.max(0, totalM3 - vouluM3) * industrieM3) / totalM3);
+  return Math.round((valeurVoulue + Math.max(0, totalM3 - vouluM3) * auPrixDeLIndustrieM3(lot, monde)) / totalM3);
+}
+
+const auPrixDeLIndustrieM3 = (lot: LotSurPied, monde: Monde): number =>
+  lot.composants.reduce((s, c) => s + versM3(c.volume) * Math.max(0, monde.essences[c.essence].prixIndustrieM3 - lot.exploitationM3), 0) / versM3(volumeTotal(lot.composants));
+
+// L'inverse : le prix maximal à écrire pour ses bois à scier, si elle peut payer `limiteM3` pour tout le lot.
+export function prixDesBoisAScierM3(lot: LotSurPied, limiteM3: Centimes, boisM3: number, monde: Monde): number {
+  const totalM3 = versM3(volumeTotal(lot.composants));
+  return (limiteM3 * totalM3 - Math.max(0, totalM3 - boisM3) * auPrixDeLIndustrieM3(lot, monde)) / boisM3;
+}
+
+// Un lot que l'automatique pourrait acheter, et ce qu'il contient à scier.
+export interface LotPropose {
+  bois: Record<string, number>;
+  prixM3: number;
+}
+
+// Mode assisté (D-0160 S7) : assez de ces lots pour `manqueM3`, les premiers d'abord, ramenés à ce volume.
+// Chaque bois prend le prix moyen des lots où il se trouve.
+export function proposerDesAchats(lots: LotPropose[], manqueM3: number): LigneDAchat[] {
+  const retenus: LotPropose[] = [];
+  let trouveM3 = 0;
+  for (const lot of lots) {
+    if (trouveM3 >= manqueM3) break;
+    retenus.push(lot);
+    trouveM3 += Object.values(lot.bois).reduce((s, m3) => s + m3, 0);
+  }
+  const part = trouveM3 === 0 ? 0 : Math.min(1, manqueM3 / trouveM3);
+  const cles = [...new Set(retenus.flatMap((lot) => Object.keys(lot.bois)))].sort();
+  return cles.flatMap((cle) => {
+    const avec = retenus.filter((lot) => (lot.bois[cle] ?? 0) > 0);
+    const m3 = avec.reduce((s, lot) => s + lot.bois[cle], 0);
+    const volumeM3ParSemaine = Math.round(m3 * part);
+    const prixMaximalCentimesM3 = Math.round(avec.reduce((s, lot) => s + lot.bois[cle] * lot.prixM3, 0) / m3);
+    const [essence, classe] = cle.split('|');
+    return volumeM3ParSemaine < 1 || prixMaximalCentimesM3 < 1 ? [] : [{ essence, classe, volumeM3ParSemaine, prixMaximalCentimesM3 }];
+  });
 }

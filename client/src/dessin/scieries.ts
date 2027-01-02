@@ -4,7 +4,9 @@ import goulot from 'lucide-static/icons/triangle-alert.svg';
 import type { CommandeDeScierie, RemplacementDeLigne } from '../../../noyau/src/partie-assemblee/scierie-du-joueur';
 import type { OrdreDuCarnet } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
 import type { OrdreDeProduction } from '../../../noyau/src/partie-assemblee/plan-de-production';
+import type { OrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import type { CommandeDeTransfert } from '../../../noyau/src/partie-assemblee/transferts-entre-parcs';
+import type { BoisDuBassin } from '../../../noyau/src/supply/consignes';
 import { nomDeLaScierie } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
@@ -20,6 +22,7 @@ import { dessin, element } from './elements';
 import { table } from './finances';
 import { onglets } from './onglets';
 import { planDeProduction } from './plan-de-production';
+import { planDAchats } from './plans-du-joueur';
 import { previsionsDeMaScierie, type LirePrevisions } from './previsions';
 
 export type OffreDeScierie = Omit<CommandeDeScierie, 'scieurDeDepart'>;
@@ -32,7 +35,7 @@ export interface AccesAuxScieries {
   transferer(commande: CommandeDeTransfert): Promise<string | null>;
   ordonner(ordre: OrdreDuCarnet): Promise<string | null>;
   remplacerLaLigne(commande: RemplacementDeLigne): Promise<string | null>;
-  planifier(ordre: OrdreDeProduction): Promise<string | null>;
+  planifier(ordre: OrdreDeProduction | OrdreDePlan): Promise<string | null>;
 }
 
 export interface LiensDesScieries {
@@ -65,7 +68,7 @@ export function ouvrirLesScieries(acces: AccesAuxScieries, liens: LiensDesScieri
       });
       page.replaceChildren(
         element('nav', { class: 'mes-scieries', 'aria-label': 'Mes scieries' }, ...(miennes.length > 1 ? choix : []), bouton('Toutes les scieries du bassin', montrerLesAutres)),
-        ...maScierie(choisie, voir, puis(liens.voirLesConsignes), acces));
+        ...maScierie(choisie, lues.bois, voir, puis(liens.voirLesConsignes), acces));
     }
   });
 }
@@ -142,7 +145,7 @@ function lesScieries({ scieries, miennes, demandeEnAttente }: Scieries, rang: nu
 
 // ---------------------------------------------------------------- la sienne
 
-function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'previsions' | 'transferer' | 'ordonner' | 'remplacerLaLigne' | 'planifier'>): HTMLElement[] {
+function maScierie(scierie: MaScierie, bois: BoisDuBassin, voir: (rang: number) => void, consignes: () => void, ordres: Pick<AccesAuxScieries, 'previsions' | 'transferer' | 'ordonner' | 'remplacerLaLigne' | 'planifier'>): HTMLElement[] {
   const saisie = alerteDeSaisie(scierie);
   return [
     ...(saisie === null ? [] : [element('p', { class: 'message', role: 'alert' }, saisie)]),
@@ -155,7 +158,7 @@ function maScierie(scierie: MaScierie, voir: (rang: number) => void, consignes: 
       { nom: 'Parc', contenu: () => parc(scierie, ordres.transferer) },
       { nom: 'Carnet', contenu: () => carnet(scierie, ordres.ordonner) },
       { nom: 'Production', contenu: () => production(scierie) },
-      { nom: 'Achats de bois', contenu: () => achats(scierie, consignes) },
+      { nom: 'Achats de bois', contenu: () => achats(scierie, bois, consignes, ordres.planifier) },
       { nom: 'Bois à venir', contenu: () => previsionsDeMaScierie(ordres.previsions, scierie.rang) },
     ]),
   ];
@@ -309,7 +312,7 @@ function production(scierie: MaScierie): HTMLElement[] {
   ];
 }
 
-function achats(scierie: MaScierie, consignes: () => void): HTMLElement[] {
+function achats(scierie: MaScierie, bois: BoisDuBassin, consignes: () => void, planifier: AccesAuxScieries['planifier']): HTMLElement[] {
   const demandes = lignesDesAchats(scierie);
   return [
     element('p', {}, phraseDesAchats(scierie)),
@@ -319,5 +322,6 @@ function achats(scierie: MaScierie, consignes: () => void): HTMLElement[] {
     element('p', {}, phraseDuBoisAPayer(scierie)),
     aide('Le bois certifié que vous achetez garde son label si votre entreprise est certifiée : écran Marché, onglet Certification.'),
     bouton('Régler les achats dans mes consignes', consignes),
+    ...(scierie.saisieVendueLe !== null ? [] : planDAchats(scierie, bois, planifier)),
   ];
 }

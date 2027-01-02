@@ -119,9 +119,11 @@ export function ouEnEst({ etat, debutPrevuLe, finPrevueLe }: Chantier): string {
     case 'sol_humide': return 'Arrêté : le sol est trop humide pour les engins';
     case 'danger_de_feu': return 'Arrêté : danger de feu extrême, la forêt est interdite aux engins';
     case 'en_vente': return 'Arrêté : la coupe est remise en vente';
-    case 'en_attente': return debutPrevuLe === null ? 'En attente, pas avant un an' : `Début vers le ${dateEnClair(debutPrevuLe)}${fin}`;
+    case 'en_attente': return `${debutPrevu({ debutPrevuLe })}${fin}`;
   }
 }
+
+export const debutPrevu = ({ debutPrevuLe }: Pick<Chantier, 'debutPrevuLe'>): string => (debutPrevuLe === null ? 'En attente, pas avant un an' : `Début vers le ${dateEnClair(debutPrevuLe)}`);
 
 export const AUCUN_CHANTIER = 'Aucun chantier pour l’instant. Vos équipes travaillent sur les coupes que vous achetez, et aujourd’hui seule votre scierie en achète. Le bois de vos forêts se vend sur pied : son acheteur s’occupe du chantier.';
 export const COMMENT_CA_MARCHE = 'Vos équipes prennent d’abord vos chantiers les plus anciens, un à la fois, sans attendre leur tour derrière les autres. Une coupe confiée à une entreprise entre dans la file du bassin. Décalé, un chantier laisse passer ceux qui arrivent avant sa nouvelle date. Pour l’avancer, une équipe vient exprès d’une autre région : elle coûte plus cher, et les autres chantiers du bassin gardent leur tour. Ne décalez pas un chantier sans fin : une coupe achetée et jamais commencée revient à son vendeur. Les dates supposent que rien n’arrête les chantiers d’ici là.';

@@ -1,7 +1,6 @@
 // Dessin de V6 : l'écran des consignes, un onglet par métier (U-0101, D-0267).
 // La semaine en cours et la prévision à 4 semaines viendront avec les actifs du joueur.
 
-import retirer from 'lucide-static/icons/trash-2.svg';
 import bouclier from 'lucide-static/icons/shield-check.svg';
 import { champsUtiles, formeDeLaConsigne, lireConsigne, type Champ, type Consigne } from '../../../noyau/src/supply/consignes';
 import {
@@ -10,6 +9,7 @@ import {
 } from '../vues/consignes';
 import { ouvrirEcran } from './ecran';
 import { dessin, element } from './elements';
+import { champASaisir, lignesARemplir } from './lignes-a-remplir';
 import { onglets } from './onglets';
 
 export interface AccesAuxConsignes {
@@ -126,38 +126,15 @@ function ficheDeConsigne(depart: Consigne, { bois, parDefaut, delaisDeVente }: C
 
   function lignes(): HTMLElement[] {
     if (forme.lignes === undefined) return [];
-    const champs = [...forme.lignes.cles, ...forme.lignes.valeurs];
-    const ajouter = element('button', { class: 'bouton-retour', type: 'button' }, 'Ajouter une ligne');
-    ajouter.addEventListener('click', () => {
-      brouillon.lignes.push({});
-      dessiner();
-    });
-    return [
-      ...brouillon.lignes.map((ligne, rang) => {
-        const oter = element('button', { class: 'consigne-retirer', type: 'button', 'aria-label': `Retirer la ligne ${rang + 1}`, title: 'Retirer la ligne' }, dessin(retirer, 'icone'));
-        oter.addEventListener('click', () => {
-          brouillon.lignes.splice(rang, 1);
-          dessiner();
-        });
-        return element('div', { class: 'consigne-ligne', role: 'group', 'aria-label': `Ligne ${rang + 1}` }, ...champs.map((c) => saisir(c, ligne)), oter);
-      }),
-      ajouter,
-    ];
+    return [lignesARemplir([...forme.lignes.cles, ...forme.lignes.valeurs].map((c) => champAffiche(c, bois)), brouillon.lignes, noterUnChangement)];
   }
 
   function saisir(champ: Champ, saisie: Saisie): HTMLElement {
-    const { nom, intitule, unite, choix } = champAffiche(champ, bois);
-    const valeur = saisie[nom] ?? '';
-    const controle = choix === undefined
-      ? element('input', { type: 'text', inputmode: 'decimal', size: '6', value: valeur })
-      : element('select', {}, ...(valeur === '' ? [element('option', { value: '' }, 'À choisir')] : []), ...choix.map((c) => element('option', { value: c.valeur, ...(c.valeur === valeur ? { selected: '' } : {}) }, c.libelle)));
-    // Une liste peut faire apparaître d'autres champs ; un nombre se tape sans redessiner.
-    controle.addEventListener(choix === undefined ? 'input' : 'change', () => {
-      saisie[nom] = controle.value;
-      if (!forme.champs.some((c) => c.si?.nom === nom)) return noterUnChangement();
+    return champASaisir(champAffiche(champ, bois), saisie, () => {
+      // Une liste peut faire apparaître d'autres champs ; un nombre se tape sans redessiner.
+      if (!forme.champs.some((c) => c.si?.nom === champ.nom)) return noterUnChangement();
       dessiner();
       reglages.querySelector('select')?.focus();
     });
-    return element('label', { class: 'consigne-champ' }, element('span', {}, intitule), element('span', { class: 'consigne-saisie' }, controle, unite));
   }
 }

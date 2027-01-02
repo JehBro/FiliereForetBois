@@ -13,6 +13,8 @@ import type { EtatDesEmprunts } from './emprunts';
 import { CHAINES_DU_JOUEUR, creerMateriel, equipesDuJoueur, type Machine } from './materiel-du-joueur';
 import type { Monde } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
+import { AUTOMATIQUE, JOURS_PAR_SEMAINE, lignesDeLaSemaine, lundisAPlanifier, type PlanAFixer } from './programme';
+import type { EtatDesPlans } from './sciage';
 
 export interface EquipeVue<Date = number> {
   id: number;
@@ -67,6 +69,8 @@ export interface VueDesEquipes<Date = number> {
   dureeDuPretAnnees: [min: number, max: number];
   chanceDeRecruterParMois: number;
   chantiers: ChantierDuJoueur<Date>[];
+  // U-0147 : par semaine, les chantiers qui peuvent commencer.
+  planDesChantiers: PlanAFixer<number, Date>;
   // Pourquoi aucun engin n'entre en forêt aujourd'hui ; null un jour ordinaire.
   arret: ArretDesChantiers | null;
 }
@@ -110,15 +114,31 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
     return debutPrevu !== null && debutPrevu <= debut ? null : { debut, prixCentimes: prix, auLieuDeCentimes: auLieuDe };
   }
 
-  function chantiersDuJoueur(lire: LireModule, jour: number): ChantierDuJoueur[] {
+  const siensDe = (lire: LireModule): BoisDuChantier[] => lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === monde().joueur);
+
+  // Mode assisté : les chantiers que les entreprises et ses équipes commenceraient d'elles-mêmes cette semaine-là.
+  function planDesChantiers(lire: LireModule, jour: number, previsions: Map<number, Prevision>): VueDesEquipes['planDesChantiers'] {
+    const programme = lire<EtatDesPlans>('plans').chantiers;
+    const aVenir = siensDe(lire).map((b) => b.id).filter((chantier) => regles.refus({ type: 'decaler_un_chantier', chantier }, lire) === null);
+    return {
+      niveau: (programme ?? AUTOMATIQUE).niveau,
+      semaines: lundisAPlanifier(jour, p).map((lundi) => ({
+        du: lundi, lundi, lignes: lignesDeLaSemaine(programme, lundi),
+        proposition: aVenir.filter((id) => {
+          const debut = previsions.get(id)?.debut;
+          // Le début prévu se voit le lendemain du premier jour de travail.
+          return debut !== undefined && debut > lundi && debut <= lundi + JOURS_PAR_SEMAINE;
+        }),
+      })),
+    };
+  }
+
+  function chantiersDuJoueur(lire: LireModule, jour: number, auRythmeDAujourdhui: Map<number, Prevision>): ChantierDuJoueur[] {
     const exploitation = lire<EtatDeLExploitation>('exploitation');
-    const siens = exploitation.bois.filter((b) => b.acheteur === monde().joueur);
-    if (siens.length === 0) return [];
-    const suivis = new Set(siens.map((b) => b.id));
     // Personne ne sait quand l'arrêt finira.
     const arret = arretDesChantiers(lire, monde(), jour);
-    const previsions = arret === null ? prevoir(lire, jour, suivis) : new Map<number, Prevision>();
-    return siens.map((b): ChantierDuJoueur => {
+    const previsions = arret === null ? auRythmeDAujourdhui : new Map<number, Prevision>();
+    return siensDe(lire).map((b): ChantierDuJoueur => {
       const chantier = exploitation.chantiers.chantiers.find((c) => c.id === b.id)!;
       const prevision = previsions.get(b.id);
       const enCours = chantier.equipe !== undefined;
@@ -182,12 +202,14 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
   return function vueDesEquipes(etat: EtatPartie): VueDesEquipes {
     const lire: LireModule = <T>(module: string) => etat.modules[module] as T;
     const jour = etat.jourCourant;
+    const previsions = prevoir(lire, jour, new Set(siensDe(lire).map((b) => b.id)));
     return {
       equipes: equipes(lire, jour),
       modeles: CHAINES_DU_JOUEUR.map((chaine) => modele(chaine, lire, jour)),
       dureeDuPretAnnees: laBanque(p).duree_ans,
       chanceDeRecruterParMois: lireNombre(p, 'difficulte_recrutement'),
-      chantiers: chantiersDuJoueur(lire, jour),
+      chantiers: chantiersDuJoueur(lire, jour, previsions),
+      planDesChantiers: planDesChantiers(lire, jour, previsions),
       arret: arretDesChantiers(lire, monde(), jour),
     };
   };

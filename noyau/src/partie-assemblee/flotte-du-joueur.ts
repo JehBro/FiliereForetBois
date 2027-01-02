@@ -115,6 +115,13 @@ export interface LotATransporter {
   tarifDuVoyage: Centimes;
 }
 
+// Ce que ses camions peuvent rouler ce jour-là pour ses propres bois, en journées de camion.
+export function journeesPourSesBois(lire: LireModule, jour: number, joueur: string, p: Parametres): number {
+  const { partPourCent } = offreDeCapacite(lire, joueur, p);
+  const auTravail = camionsDuJour(jourDeLaSemaine(jour, p), { camionsParJour: camionsDuJoueur(lire).length, profilHebdomadaire: profilHebdomadaire(p) });
+  return (auTravail * (TOUT - partPourCent)) / TOUT;
+}
+
 // La journée des camions du joueur : ce qui leur reste, et ce qu'ils prennent.
 export function creerJourneeDeLaFlotte(monde: () => Monde, p: Parametres) {
   const profil = profilHebdomadaire(p);

@@ -27,7 +27,9 @@ import { creerCalculDeLImpot } from './impots-de-la-partie';
 import { sciagesParSemaineM3, type Monde, type Scierie } from './monde';
 import { annoncer, EXTERIEUR, payer, payerPlusTard, tirage } from './ordres';
 import { lotsDeLaScierie, lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
-import { aScierAujourdhui, AUTOMATIQUE, lignesDeLaSemaine, noterLesPrises, prendre, prendreSelonLePlan, refusDePlan, sansLesSemainesFinies, suivreLOrdre, type LigneDuPlan, type OrdreDeProduction, type Prise, type ProgrammeDeProduction, type RefusDePlan, type SemaineSciee } from './plan-de-production';
+import { aScierAujourdhui, noterLesPrises, prendre, prendreSelonLePlan, refusDePlan, suivreLOrdre, type OrdreDeProduction, type Prise, type ProgrammeDeProduction, type RefusDePlan, type SemaineSciee } from './plan-de-production';
+import { avecLOrdreDePlan, creerPlansDuJoueur, estUnOrdreDePlan, type OrdreDePlan, type PlansDuJoueur, type RefusDOrdreDePlan } from './plans-du-joueur';
+import { AUTOMATIQUE, JOURS_PAR_SEMAINE, lignesDeLaSemaine, prochainLundi, sansLesSemainesFinies } from './programme';
 import type { QualiteSciable, TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 
@@ -41,7 +43,7 @@ export interface PlanDeSciage {
   ecart?: number;
 }
 
-export interface EtatDesPlans {
+export interface EtatDesPlans extends PlansDuJoueur {
   plans: PlanDeSciage[];
   // Par rang de scierie, ce que le joueur a réglé (U-0141).
   programmes?: Record<number, ProgrammeDeProduction>;
@@ -94,7 +96,6 @@ export interface JourDeSciage {
 }
 
 export const JOURS_OUVRES = 5; // constante : du lundi au vendredi
-const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 const MOIS_PAR_AN = 12; // constante : calendrier
 const SEMAINES_GARDEES = 4; // constante : technique, un mois de production à comparer au plan
@@ -103,11 +104,9 @@ const SEMAINES_GARDEES = 4; // constante : technique, un mois de production à c
 export function volumeParJour({ plans, programmes }: EtatDesPlans, { id, rang }: Pick<Scierie, 'id' | 'rang'>, jour: number): Volume | null {
   const plan = plans.find((pl) => pl.scierie === id && pl.premierJour <= jour && jour <= pl.dernierJour);
   if (plan === undefined) return null;
-  const lignes = lignesDeLaSemaine(programmes, rang, plan.premierJour);
+  const lignes = lignesDeLaSemaine(programmes?.[rang], plan.premierJour);
   return lignes === null ? plan.volumeParJour : Math.round((lignes.reduce((s, l) => s + depuisM3(l.volumeM3), 0) * (1 + (plan.ecart ?? 0))) / JOURS_OUVRES);
 }
-
-export const prochainLundi = (jour: number, p: Parametres): number => jour + ((JOURS_PAR_SEMAINE - jourDeLaSemaine(jour, p)) % JOURS_PAR_SEMAINE);
 
 // Une nouvelle ligne qui entre en service dans la semaine tourne dès ce jour-là (D-0364 P3).
 export function capaciteDeLaSemaine(scierie: Scierie, dernierJour: number, monde: Monde, valeurs: ReturnType<typeof creerValeurDesScieries>, { jourDeJeu, lire }: Pick<ContexteDePas, 'jourDeJeu' | 'lire'>): Volume {
@@ -115,19 +114,21 @@ export function capaciteDeLaSemaine(scierie: Scierie, dernierJour: number, monde
   return JOURS_OUVRES * (chantier !== null && chantier.enServiceLe <= dernierJour ? monde.avecLaLigne(scierie, chantier.ligne).capaciteJour : valeurs.capaciteJour(scierie, jourDeJeu, lire));
 }
 
-export const avecLOrdre = (etat: EtatDesPlans, ordre: OrdreDeProduction): EtatDesPlans =>
-  ({ ...etat, programmes: { ...etat.programmes, [ordre.scierie]: suivreLOrdre(etat.programmes?.[ordre.scierie] ?? AUTOMATIQUE, ordre) } });
+export const avecLOrdre = (etat: EtatDesPlans, ordre: OrdreDeProduction | OrdreDePlan): EtatDesPlans =>
+  (estUnOrdreDePlan(ordre) ? avecLOrdreDePlan(etat, ordre) : { ...etat, programmes: { ...etat.programmes, [ordre.scierie]: suivreLOrdre(etat.programmes?.[ordre.scierie] ?? AUTOMATIQUE, ordre) } });
 
 // Rend null si l'ordre peut être suivi.
 export function creerVerificationDesPlans(monde: () => Monde, p: Parametres) {
   const valeurs = creerValeurDesScieries(p);
-  return (ordre: OrdreDeProduction, jour: number, lire: LireModule): RefusDePlan | null =>
-    refusDePlan(ordre, jour, prochainLundi(jour, p), (scierie, lundi) => versM3(capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire })), lire, monde());
+  const autres = creerPlansDuJoueur(monde, p);
+  return (ordre: OrdreDeProduction | OrdreDePlan, jour: number, lire: LireModule): RefusDePlan | RefusDOrdreDePlan | null =>
+    (estUnOrdreDePlan(ordre) ? autres.refus(ordre, jour, lire) : refusDePlan(ordre, jour, prochainLundi(jour, p), (scierie, lundi) => versM3(capaciteDeLaSemaine(scierie, lundi + JOURS_PAR_SEMAINE - 1, monde(), valeurs, { jourDeJeu: jour, lire })), lire, monde()));
 }
 
 export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const valeurs = creerValeurDesScieries(p);
   const refus = creerVerificationDesPlans(monde, p);
+  const autres = creerPlansDuJoueur(monde, p);
 
   // Volume voulu : tout le bois que la scierie possède ; le débit réel s'écarte un peu du plan.
   function planifier(scierie: Scierie, contexte: ContexteDePas): PlanDeSciage {
@@ -152,14 +153,14 @@ export function creerPlans(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const enCours = plans.filter((plan) => plan.dernierJour >= jourDeJeu);
       // Une scierie perdue laisse son programme.
       const gardes = scieriesDuJoueur(contexte.lire, monde()).filter((s) => programmes[s.rang] !== undefined).map((s) => [s.rang, sansLesSemainesFinies(programmes[s.rang], jourDeJeu)]);
-      return { plans: [...enCours, ...scieriesOuvertes(contexte.lire, monde()).map((s) => planifier(s, contexte))], programmes: Object.fromEntries(gardes) };
+      return { plans: [...enCours, ...scieriesOuvertes(contexte.lire, monde()).map((s) => planifier(s, contexte))], programmes: Object.fromEntries(gardes), ...autres.ranger(etat as EtatDesPlans, jourDeJeu, contexte.lire) };
     },
-    // Le contenu a été lu à la réception (lireOrdreDeProduction).
+    // Le contenu a été lu à la réception (lireOrdreDeProduction, lireOrdreDePlan).
     appliquerCommande(recu, commande, contexte) {
       const etat = recu as EtatDesPlans;
-      const ordre = commande as unknown as OrdreDeProduction;
-      if (refus(ordre, contexte.jourDeJeu, contexte.lire) === null) return avecLOrdre(etat, ordre);
-      annoncer(contexte, { unite: null, scierie: ordre.scierie, nom: 'commande_sans_effet' });
+      const ordre = commande as unknown as OrdreDeProduction | OrdreDePlan;
+      if (refus(ordre, contexte.jourDeJeu, contexte.lire) === null) return estUnOrdreDePlan(ordre) ? autres.suivre(etat, ordre, contexte) : avecLOrdre(etat, ordre);
+      annoncer(contexte, { unite: null, ...('scierie' in ordre ? { scierie: ordre.scierie } : {}), nom: 'commande_sans_effet' });
       return etat;
     },
   };
@@ -229,7 +230,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
 
   // La semaine que le joueur a remplie, avec ce qui en est déjà scié ; null : elle se scie en automatique.
   function semaineDuJoueur({ rang }: Scierie, lundi: number, dejaSciees: SemaineSciee[], { lire }: ContexteDePas): SemaineSciee | null {
-    const lignes = lignesDeLaSemaine(lire<EtatDesPlans>('plans').programmes, rang, lundi);
+    const lignes = lignesDeLaSemaine(lire<EtatDesPlans>('plans').programmes?.[rang], lundi);
     return lignes && { lundi, lignes, scie: dejaSciees.find((s) => s.lundi === lundi)?.scie ?? {} };
   }
 

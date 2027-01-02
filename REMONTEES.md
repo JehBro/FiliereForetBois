@@ -30,6 +30,20 @@ e. Sur deux ans, en Nouvelle-Aquitaine, les scieries des bots scient autant qu'a
 
 Ce qui est bloqué : rien.
 
+### Remontée R-109 : plans d'achats, de chantiers et de camions, lectures à confirmer
+Où : U-0147, D-0160 S4 et S7, R05-01 bis ; D-0326 P6, D-0222, D-0392
+Constat : D-0160 S7 donne trois niveaux à chaque plan, mais ne dit pas ce qu'une semaine contient pour les achats, les chantiers et les camions. Les trois plans sont construits sur le modèle du plan de production. Voici les lectures :
+
+1. Une semaine que le joueur n'a pas fixée se joue en automatique, comme D-0392 l'a confirmé pour la production. Les semaines se fixent jusqu'à quatre à l'avance, trois pour les camions, qui se réservent au plus 28 jours avant.
+2. Achats, scierie par scierie : une semaine fixée remplace la consigne C2, avec les mêmes lignes (essence, diamètre, volume, prix maximal). La scierie ne cherche que ces bois et n'en fait pas venir de l'extérieur. Ce qu'elle n'a pas trouvé ne se reporte pas à la semaine suivante. Une semaine vide n'achète rien. La proposition suit ce que la scierie ferait seule, d'après les lots en vente aujourd'hui.
+3. Chantiers : le joueur coche ceux qui peuvent commencer dans la semaine. Les autres attendent et gardent leur place dans la file ; un chantier commencé continue. Cocher ne fait pas passer devant les autres : le chantier commence si son tour vient. Un chantier né après coup, dans une semaine déjà fixée, attend lui aussi la semaine suivante. La proposition coche ceux qui commenceraient d'eux-mêmes.
+4. Camions : fixer une semaine, c'est réserver ses voyages auprès du transporteur, aux règles des réservations. Corriger une semaine annule ce qui change, et le transporteur s'en souvient (D-0222). Cette semaine-là, il ne vient chercher en forêt que le bois réservé. Les camions du joueur roulent toujours selon la consigne C4, et les transferts entre ses sites ne changent pas.
+5. Repasser en automatique oublie les semaines fixées, mais garde les camions déjà réservés.
+
+Ce qui est bloqué : rien.
+Options vues : A. garder ces lectures ; B. reporter à la semaine suivante les achats manqués, ce qui suit mieux un volume visé mais peut faire acheter beaucoup d'un coup ; C. faire planifier aussi les camions du joueur, ce qui donne plus de contrôle mais laisse des chauffeurs payés à l'arrêt si la semaine est mal remplie.
+Recommandation du développeur : A, non décidée.
+
 ## Closes
 
 ### Remontée R-107 : plan de production, lectures à confirmer ; marge mesurée des prévisions
