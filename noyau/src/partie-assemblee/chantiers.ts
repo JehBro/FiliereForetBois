@@ -107,7 +107,7 @@ export function lireCommandeDeChantier(recu: unknown): CommandeDeChantier | null
 }
 
 // Combien de mois de travail attendent les équipes mécanisées des ETF.
-function fileDesETF({ bois, chantiers: { equipes, chantiers } }: EtatDeLExploitation, p: Parametres): { mecanisees: number; mois: number } {
+export function fileDesETF({ bois, chantiers: { equipes, chantiers } }: EtatDeLExploitation, p: Parametres): { mecanisees: number; mois: number } {
   const mecanisees = equipes.filter((e) => e.chaine === 'mecanisee').length;
   const horsDeLaFile = new Set(bois.filter((b) => b.enPropre || b.avance).map((b) => b.id));
   const enFileM3 = versM3(chantiers.filter((c) => c.chaine === 'mecanisee' && !horsDeLaFile.has(c.id)).reduce((s, c) => s + c.volumeRestant, 0));

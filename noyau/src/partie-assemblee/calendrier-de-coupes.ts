@@ -1,0 +1,45 @@
+// Le calendrier de coupes du joueur (U-0150, D-0160 S10) : une coupe, un mois, et comment elle se vendra.
+//
+// R05-01 : les décisions forestières se prennent une à une. Rien n'entre ici sans le joueur. Le premier du mois
+// choisi, sa demande part comme s'il la faisait ce jour-là, aux mêmes règles : une coupe hors de son plan de
+// gestion attend son autorisation (D-0154 A1 à A4).
+
+import { lireNombre, type Parametres } from '../parametres';
+import { anneeDe, moisPlusTard, premierJourDuMois } from '../temps/calendrier';
+import type { LivrerUneCoupe, RefusDeForet, VendreUneCoupe } from './commandes-de-foret';
+import type { CoupePrevue } from './plan-de-gestion';
+import { MOIS_PREVUS } from './previsions-de-ventes';
+import type { EtatDesForets } from './proprietes';
+
+export type DemandeDeCoupe = VendreUneCoupe | LivrerUneCoupe;
+
+export interface CoupeAuCalendrier {
+  // Le premier jour du mois.
+  mois: number;
+  demande: DemandeDeCoupe;
+}
+
+export const calendrierDuJoueur = ({ calendrier }: Pick<EtatDesForets, 'calendrier'>): CoupeAuCalendrier[] => calendrier ?? [];
+
+export const coupeProgrammee = (forets: EtatDesForets, unite: number): CoupeAuCalendrier | null => calendrierDuJoueur(forets).find((c) => c.demande.unite === unite) ?? null;
+
+// Les mois où une coupe peut s'inscrire : ceux des prévisions, sans le mois commencé.
+export const moisDuCalendrier = (jour: number): number[] => Array.from({ length: MOIS_PREVUS - 1 }, (_, rang) => moisPlusTard(premierJourDuMois(jour), rang + 1));
+
+export const refusDuMois = (mois: number, jour: number): RefusDeForet | null => (moisDuCalendrier(jour).includes(mois) ? null : 'mois_impossible');
+
+export const sansLaForet = (forets: EtatDesForets, unite: number): EtatDesForets =>
+  (coupeProgrammee(forets, unite) === null ? forets : { ...forets, calendrier: calendrierDuJoueur(forets).filter((c) => c.demande.unite !== unite) });
+
+// Une seule coupe par forêt : la nouvelle remplace l'ancienne.
+export const avecLaCoupe = (forets: EtatDesForets, coupe: CoupeAuCalendrier): EtatDesForets =>
+  ({ ...forets, calendrier: [...calendrierDuJoueur(sansLaForet(forets, coupe.demande.unite)), coupe].sort((a, b) => a.mois - b.mois || a.demande.unite - b.demande.unite) });
+
+// Mode assisté : le mois de l'année du programme où il se vendra le moins de bois, le calendrier du joueur compris.
+// Une coupe en retard se fait à la première occasion de l'année qui reste, dans la tolérance du plan.
+export function moisPropose({ annee }: Pick<CoupePrevue, 'annee'>, volumesM3: Map<number, number>, jour: number, p: Parametres): number | null {
+  const dansLesDelais = moisDuCalendrier(jour).filter((m) => anneeDe(m) >= annee && anneeDe(m) - annee <= lireNombre(p, 'tolerance_programme_ans'));
+  const deSonAnnee = dansLesDelais.filter((m) => anneeDe(m) === annee);
+  const possibles = deSonAnnee.length > 0 ? deSonAnnee : dansLesDelais;
+  return possibles.reduce<number | null>((choisi, m) => (choisi === null || volumesM3.get(m)! < volumesM3.get(choisi)! ? m : choisi), null);
+}

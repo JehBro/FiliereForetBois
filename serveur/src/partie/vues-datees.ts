@@ -8,6 +8,7 @@ import type { ChaineDeLaScierie } from '../../../noyau/src/partie-assemblee/chai
 import type { PlanAFixer } from '../../../noyau/src/partie-assemblee/programme';
 import type { PlanDeMaScierie } from '../../../noyau/src/partie-assemblee/vue-du-plan-de-production';
 import type { VueDesPrevisions } from '../../../noyau/src/partie-assemblee/vue-des-previsions';
+import type { CoupeDuCalendrier } from '../../../noyau/src/partie-assemblee/vue-du-calendrier-de-coupes';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';
@@ -186,9 +187,12 @@ export function daterLeMarche(vue: VueDuMarche, dater: Dater): VueDuMarche<DateD
 }
 
 export function daterLesPrevisions(vue: VueDesPrevisions, dater: Dater): VueDesPrevisions<DateDuJoueur> {
-  const { ventes, transports, scieries } = vue;
+  const { ventes, transports, scieries, calendrier } = vue;
+  const daterLeMois = ({ numero, le }: { numero: number; le: number }) => ({ numero, le: dater(le) });
+  const daterLaCoupe = (c: CoupeDuCalendrier): CoupeDuCalendrier<DateDuJoueur> => ({ ...c, mois: daterLeMois(c.mois) });
   return {
     ...vue,
+    calendrier: { ...calendrier, coupes: calendrier.coupes.map(daterLaCoupe), proposees: calendrier.proposees.map(daterLaCoupe), moisPossibles: calendrier.moisPossibles.map(daterLeMois) },
     ventes: { ...ventes, mois: ventes.mois.map(dater), mesCoupes: ventes.mesCoupes.map((c) => ({ ...c, le: c.le === null ? null : dater(c.le) })) },
     transports: { ...transports, mois: transports.mois.map(dater) },
     scieries: scieries.map((s) => ({ ...s, abattu: s.abattu.map((b) => ({ ...b, coupeEn: dater(b.coupeEn) })) })),

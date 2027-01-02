@@ -5,6 +5,7 @@ import {
   nomDeLaQualite, phraseDeLaMarge, QUALITES, repereDuMois, trajets, transportsParMois, ventesParMois, ZONES, type Arrivee, type FiltreDeTransports, type FiltreDeVentes, type Previsions,
 } from '../vues/previsions';
 import { nomDeLEssence, volumeEstime } from '../vues/fiche-de-parcelle';
+import { calendrierDeCoupes, type CommanderUneCoupe } from './calendrier-de-coupes';
 import { aide, lignes } from './champs';
 import { element } from './elements';
 import { table } from './finances';
@@ -29,6 +30,8 @@ function choix<C extends string>(intitule: string, tout: string, possibles: [C, 
 
 const entrees = <C extends string>(noms: Record<C, string>) => Object.entries(noms) as [C, string][];
 const filtres = (...champs: HTMLElement[]) => element('div', { class: 'consigne-reglages ventes-filtres' }, ...champs);
+
+export const calendrierDuMarche = (lire: LirePrevisions, commander: CommanderUneCoupe, voir: (unite: number) => void): HTMLElement[] => quandCEstLu(lire, (previsions) => calendrierDeCoupes(previsions, commander, voir));
 
 export const previsionsDuMarche = (lire: LirePrevisions): HTMLElement[] => quandCEstLu(lire, ({ ventes }) => {
   const filtre: FiltreDeVentes = { essence: null, secteur: null, qualite: null, classe: null };

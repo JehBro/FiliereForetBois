@@ -1,0 +1,105 @@
+// Dessin du calendrier de coupes (U-0150), dans l'écran Marché.
+
+import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import {
+  aUnPrixMinimum, AUCUNE_FORET_A_COUPER, CALENDRIER_VIDE, choixDeVente, COMMENT_LIRE_LES_MOIS, COMMENT_MARCHE_LE_CALENDRIER, COMMENT_SONT_CHOISIES, demandeDeCoupe, ligneDuCalendrier, lignesDesMois, nomDeLaDemarche, phraseDeLaFile, PRIX_MINIMUM_ILLISIBLE, RIEN_A_PROPOSER, SANS_EXPERTISE, venteChoisie, volumeDeLaCoupe,
+  type Calendrier, type CoupeAuCalendrier, type SorteDuCalendrier,
+} from '../vues/calendrier-de-coupes';
+import { nomDeLaParcelle } from '../vues/evenements';
+import { nomDeLaCoupe } from '../vues/fiche-de-parcelle';
+import { nomCourtDuMois, type Previsions } from '../vues/previsions';
+import { aide, champDeMontant, EN_ATTENTE } from './champs';
+import { element } from './elements';
+import { table } from './finances';
+
+// Rend null si la demande est reçue, sinon la phrase à montrer.
+export type CommanderUneCoupe = (commande: CommandeDeForet) => Promise<string | null>;
+
+const SORTES: SorteDuCalendrier[] = ['entretien', 'finale'];
+
+export function calendrierDeCoupes(previsions: Previsions, commander: CommanderUneCoupe, voir: (unite: number) => void): HTMLElement[] {
+  const { calendrier } = previsions;
+  return [
+    element('section', {}, element('h2', {}, 'Les douze prochains mois'),
+      element('p', {}, phraseDeLaFile(calendrier)),
+      table(['Mois', 'Vos coupes', 'Chantiers en file', 'À livrer par contrat', 'À recevoir par contrat', 'Mis en vente'], lignesDesMois(previsions), 2),
+      aide(COMMENT_LIRE_LES_MOIS)),
+    element('section', {}, element('h2', {}, 'Vos coupes au calendrier'),
+      ...(calendrier.coupes.length === 0 ? [element('p', {}, CALENDRIER_VIDE)] : [mesCoupes(calendrier.coupes, commander, voir)]),
+      aide(COMMENT_MARCHE_LE_CALENDRIER)),
+    element('section', {}, element('h2', {}, 'Ce que le jeu vous propose'),
+      ...(calendrier.proposees.length === 0 ? [element('p', {}, RIEN_A_PROPOSER)] : [aide(COMMENT_SONT_CHOISIES), ...calendrier.proposees.map((c) => proposition(c, calendrier, commander, voir))])),
+    element('section', {}, element('h2', {}, 'Ajouter une coupe'),
+      ...(calendrier.forets.length === 0 ? [element('p', {}, AUCUNE_FORET_A_COUPER)] : ajouter(calendrier, commander))),
+  ];
+}
+
+function lien(texte: string, action: () => void): HTMLElement {
+  const bouton = element('button', { class: 'ventes-voir', type: 'button' }, texte);
+  bouton.addEventListener('click', action);
+  return bouton;
+}
+
+function mesCoupes(coupes: CoupeAuCalendrier[], commander: CommanderUneCoupe, voir: (unite: number) => void): HTMLElement {
+  return table(['Parcelle', 'Coupe', 'Mois', 'Vente', 'Démarche', 'Volume', ''], coupes.map((c) => {
+    const [parcelle, ...reste] = ligneDuCalendrier(c);
+    const retirer = element('span', { role: 'status' });
+    retirer.append(lien('Retirer', () => void commander({ type: 'deprogrammer_la_coupe', unite: c.unite }).then((refus) => { retirer.textContent = refus ?? EN_ATTENTE; })));
+    return [lien(parcelle, () => voir(c.unite)), ...reste, retirer];
+  }), 5);
+}
+
+const liste = (choix: [valeur: string, nom: string][], valeur?: string): HTMLSelectElement => {
+  const select = element('select', {}, ...choix.map(([v, nom]) => element('option', { value: v }, nom)));
+  if (valeur !== undefined) select.value = valeur;
+  return select;
+};
+const champ = (intitule: string, controle: HTMLElement) => element('label', { class: 'consigne-champ' }, element('span', {}, intitule), element('span', { class: 'consigne-saisie' }, controle));
+
+// Le mois, la vente et le prix d'une coupe, avec son bouton.
+function reglages(calendrier: Calendrier, bouton: string, depart: { mois?: number; vente?: string; aMoi: boolean; prix: number | null }, quelleCoupe: () => { unite: number; sorte: SorteDuCalendrier }, commander: CommanderUneCoupe) {
+  const mois = liste(calendrier.moisPossibles.map(({ numero, le }) => [String(numero), nomCourtDuMois(le)]), depart.mois === undefined ? undefined : String(depart.mois));
+  const vente = liste(choixDeVente(calendrier.scieries, depart.aMoi), depart.vente);
+  const prix = champDeMontant('Prix minimum', depart.prix);
+  const montrerLePrix = () => { prix.bloc.hidden = !aUnPrixMinimum(vente.value); };
+  vente.addEventListener('change', montrerLePrix);
+  montrerLePrix();
+  const reponse = element('p', { role: 'status' });
+  const envoyer = element('button', { type: 'button', class: 'bouton' }, bouton);
+  envoyer.addEventListener('click', () => {
+    const { unite, sorte } = quelleCoupe();
+    const demande = demandeDeCoupe(unite, sorte, Number(mois.value), vente.value, prix.saisie.value);
+    if (demande === null) reponse.textContent = PRIX_MINIMUM_ILLISIBLE;
+    else void commander(demande).then((refus) => { reponse.textContent = refus ?? EN_ATTENTE; });
+  });
+  return { champs: [champ('Mois', mois), champ('Vente', vente), prix.bloc], envoyer, reponse };
+}
+
+function proposition(c: CoupeAuCalendrier, calendrier: Calendrier, commander: CommanderUneCoupe, voir: (unite: number) => void): HTMLElement {
+  const prix = 'scierie' in c.vente ? null : c.vente.prixMinimumCentimes;
+  const aMoi = calendrier.forets.find((f) => f.unite === c.unite)?.aMoi ?? true;
+  const r = reglages(calendrier, 'Valider', { mois: c.mois.numero, vente: venteChoisie(c.vente), aMoi, prix }, () => ({ unite: c.unite, sorte: c.sorte as SorteDuCalendrier }), commander);
+  return element('div', { class: 'coupe-proposee', role: 'group', 'aria-label': `${nomDeLaCoupe(c.sorte)}, ${nomDeLaParcelle(c.unite)}` },
+    element('p', {}, lien(nomDeLaParcelle(c.unite), () => voir(c.unite)), ` : ${nomDeLaCoupe(c.sorte)}. Volume : ${volumeDeLaCoupe(c).toLowerCase()}. ${nomDeLaDemarche(c)}.`),
+    ...(c.volumeM3 === null ? [aide(SANS_EXPERTISE)] : []),
+    element('div', { class: 'consigne-reglages' }, ...r.champs, r.envoyer), r.reponse);
+}
+
+function ajouter(calendrier: Calendrier, commander: CommanderUneCoupe): HTMLElement[] {
+  const foret = liste(calendrier.forets.map(({ unite }) => [String(unite), nomDeLaParcelle(unite)]));
+  const sorte = liste(SORTES.map((s) => [s, nomDeLaCoupe(s)]));
+  const reglage = element('div', { class: 'consigne-reglages' });
+  const suite = element('div', {});
+  const choisie = () => calendrier.forets.find((f) => f.unite === Number(foret.value))!;
+  const montrer = () => {
+    const { unite, aMoi, prixMinimumCentimes } = choisie();
+    const coupe = sorte.value as SorteDuCalendrier;
+    const r = reglages(calendrier, 'Inscrire au calendrier', { aMoi, prix: prixMinimumCentimes[coupe] }, () => ({ unite, sorte: coupe }), commander);
+    reglage.replaceChildren(champ('Parcelle', foret), champ('Coupe', sorte), ...r.champs, r.envoyer);
+    suite.replaceChildren(r.reponse);
+  };
+  foret.addEventListener('change', montrer);
+  sorte.addEventListener('change', montrer);
+  montrer();
+  return [reglage, suite];
+}

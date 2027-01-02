@@ -44,6 +44,24 @@ Ce qui est bloqué : rien.
 Options vues : A. garder ces lectures ; B. reporter à la semaine suivante les achats manqués, ce qui suit mieux un volume visé mais peut faire acheter beaucoup d'un coup ; C. faire planifier aussi les camions du joueur, ce qui donne plus de contrôle mais laisse des chauffeurs payés à l'arrêt si la semaine est mal remplie.
 Recommandation du développeur : A, non décidée.
 
+### Remontée R-110 : calendrier de coupes, niveau automatique à trancher et lectures à confirmer
+Où : U-0150, D-0160 S7 et S10 ; R05-01, U-0128, U-0147
+Constat : U-0150 demande trois niveaux d'automatisation pour le calendrier de coupes, et D-0160 S7 fait de l'automatique le niveau par défaut, qui joue aussi pendant l'absence. Mais R05-01 dit que « les décisions forestières restent prises une à une par le joueur », et aucune consigne n'existe pour vendre du bois sur pied. Un automatique par défaut vendrait donc les arbres du joueur sans le lui demander.
+
+1. Construits : le niveau à la main (le joueur choisit le mois de chaque coupe) et l'assisté (le jeu propose des coupes, le joueur corrige et valide une par une). L'automatique n'est pas construit : une coupe que le joueur n'a pas inscrite ne part pas.
+
+2. Lectures des deux niveaux construits :
+a. Une coupe se programme forêt par forêt, une seule à la fois par forêt, pour l'un des onze mois qui suivent le mois en cours.
+b. Le premier du mois choisi, la demande part aux mêmes règles que si le joueur la faisait ce jour-là. Hors du plan de gestion, l'autorisation se demande donc ce jour-là. Si la coupe n'est plus possible, elle quitte le calendrier et le journal le dit.
+c. Les propositions suivent le plan de gestion, avec sa tolérance pour une coupe en retard. Sans plan, elles suivent le programme qu'un professionnel proposerait.
+d. Le mois proposé est celui, dans l'année prévue, où il se vendra le moins de bois dans le bassin, les coupes déjà au calendrier comprises. La file des entreprises et les contrats sont affichés, mais ne changent pas ce choix.
+e. Une forêt rattachée à une scierie du joueur lui est proposée en livraison. Les autres passent en séance, au prix minimum habituel quand la forêt est expertisée ; sinon le joueur fixe le prix.
+f. Les forêts gérées pour d'autres se programment aussi.
+
+Ce qui est bloqué : le niveau automatique de U-0150.
+Options vues : A. un automatique que le joueur choisit lui-même, désactivé au départ : il met en vente, l'année prévue, les seules coupes de son plan de gestion agréé ; B. le même, actif par défaut comme le veut D-0160 S7 : rien ne se perd pendant une longue absence, mais un joueur peut découvrir des forêts coupées ; C. pas d'automatique pour les coupes : R05-01 reste entière, mais un joueur absent longtemps laisse passer les coupes de son plan.
+Recommandation du développeur : A, non décidée. Le joueur a déjà choisi ces coupes une à une dans son plan, et rien ne part sans qu'il l'ait demandé.
+
 ## Closes
 
 ### Remontée R-107 : plan de production, lectures à confirmer ; marge mesurée des prévisions

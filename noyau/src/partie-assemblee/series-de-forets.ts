@@ -83,6 +83,7 @@ export function creerSeriesDeForets(
 
   return {
     commandesDeLaSerie,
+    prixMinimumPropose,
 
     refusDeFormer(unites: number[], lire: LireModule): RefusDeForet | null {
       const forets = lire<EtatDesForets>('forets');

@@ -2,6 +2,7 @@
 // l'autre. Le bassin donne les propriétaires du départ ; la partie ne garde que les
 // unités qui ont changé de main.
 
+import type { CoupeAuCalendrier } from './calendrier-de-coupes';
 import type { CertificationDeForet } from './certifications-des-forets';
 import type { AssuranceDeForet } from './assurances-des-forets';
 import type { ForetDebroussaillee } from './debroussaillement-des-forets';
@@ -66,7 +67,7 @@ export interface Expertise {
 
 export type NomDeNouvelle =
   | 'expertise_rendue' | 'offre_acceptee' | 'offre_refusee' | 'contre_proposition' | 'foret_achetee'
-  | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_autorisation_refusee'
+  | 'priorite_exercee' | 'signature_impossible' | 'coupe_mise_en_vente' | 'coupe_au_calendrier' | 'coupe_du_calendrier_impossible' | 'coupe_autorisation_refusee'
   | 'coupe_vendue' | 'coupe_invendue' | 'contrat_signe' | 'contrat_mal_livre' | 'contrat_rompu' | 'contrat_termine' | 'carte_gagnee' | 'collection_complete' | 'commande_sans_effet' | 'commande_en_retard' | 'foret_vendue_a_un_autre' | 'annonce_retiree'
   | 'foret_mise_en_vente' | 'foret_retiree_de_la_vente' | 'acheteur_de_foret_trouve' | 'foret_vendue' | 'vente_de_foret_annulee'
   | 'versement_recu' | 'replantation_payee' | 'pret_signe' | 'pret_rembourse' | 'echeance_impayee' | 'foret_saisie'
@@ -184,6 +185,8 @@ export interface EtatDesForets {
   series: Serie[];
   // Son plan simple de gestion (U-0128) ; absent s'il n'en a jamais demandé.
   plan?: EtatDuPlan;
+  // Ses coupes à venir, mois par mois (U-0150).
+  calendrier?: CoupeAuCalendrier[];
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }
