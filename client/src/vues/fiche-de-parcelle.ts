@@ -82,6 +82,10 @@ export function apercu(p: VueDeParcelle): Ligne[] {
   return [['Essence principale', nomDeLEssence(p.essencePrincipale)], classeEnClair(p.classe), ['Exploitation', EXPLOITABILITES[p.exploitabilite]]];
 }
 
+// D-0246 P4, D-0403 P3.
+export const impotsEnClair = ({ parAnCentimes, exonereCentimes }: NonNullable<VueDuNoyau['impots']>): string =>
+  `${montantExact(parAnCentimes)} par an${exonereCentimes === 0 ? '' : `, après ${montantExact(exonereCentimes)} d’exonération pour jeune peuplement`}`;
+
 export function foncier(p: VueDeParcelle, nomDeLaDesserte: string): Ligne[] {
   return [
     ['Surface', nombreHa(p.surfaceHa)],
@@ -90,6 +94,7 @@ export function foncier(p: VueDeParcelle, nomDeLaDesserte: string): Ligne[] {
     ['Desserte', nomDeLaDesserte],
     ['Exploitation', EXPLOITABILITES[p.exploitabilite]],
     ['Document de gestion', DOCUMENTS[p.documentDeGestion]],
+    ...(p.impots === null ? [] : [['Impôt et taxe foncière', impotsEnClair(p.impots)] as Ligne]),
   ];
 }
 

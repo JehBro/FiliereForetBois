@@ -23,7 +23,9 @@ const estPrivee = (e) => SOURCES_PRIVEES.some((s) => JSON.stringify(e).includes(
 const mesures = JSON.parse(readFileSync(join(sortie, 'parametres-mesures.json'), 'utf8')).entrees;
 const estRemesuree = (e) => mesures.some((m) => m.nom === e.nom);
 const publique = { version: fichier.version, entrees: [...fichier.entrees.filter((e) => !estPrivee(e) && !estRemesuree(e)), ...mesures] };
-const privee = { version: fichier.version, entrees: fichier.entrees.filter(estPrivee) };
+// Après l'unité, le registre explique parfois d'où vient la valeur, avec le nom d'une entreprise : le jeu n'en a pas besoin.
+const sansLOrigine = (e) => ({ ...e, unite: e.unite.split(/ ;| \(/)[0] });
+const privee = { version: fichier.version, entrees: fichier.entrees.filter(estPrivee).map(sansLOrigine) };
 writeFileSync(join(sortie, 'parametres-foretbois.json'), JSON.stringify(publique, null, 1) + '\n');
 writeFileSync(join(sortie, 'parametres-prives.json'), JSON.stringify(privee, null, 1) + '\n');
 console.log(`${publique.entrees.length} entrées publiques, ${privee.entrees.length} privées : ${privee.entrees.map((e) => e.nom).join(', ')}`);

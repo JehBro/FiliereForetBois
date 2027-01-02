@@ -14,7 +14,7 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import { capaciteDuStockDeSciages, clotureALEcheance, prixAuComptant } from '../scierie/carnet';
 import { estLeJourDuPlan, planDeLaSemaine, semaineDuPlan } from '../supply/pilotage';
 import { estPremierJourDuMois, jourDeLaSemaine, premierJourDuMois } from '../temps/calendrier';
-import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreAuSechoir, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type AchatDeSciages, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type ProductionDeSciages, type TasDeSciages } from './carnet-de-commandes';
+import { ajouter, carnetDe, creerCarnetDeCommandes, estPrete, mettreALAir, mettreAuSechoir, mettreDeCote, noterLaProduction, obeir, ranger, refusDeReponse, type AchatDeSciages, type CommandeDeSciages, type EtatDuCarnet, type OrdreDuCarnet, type ProductionDeSciages, type TasDeSciages } from './carnet-de-commandes';
 import { chantierDeLigne, estALArret } from './changement-de-ligne';
 import { creerAchatDeSciages } from './achat-de-sciages';
 import { disponibleDuJoueur, type LireModule } from './commandes-de-foret';
@@ -32,6 +32,7 @@ import { avecLOrdreDePlan, creerPlansDuJoueur, estUnOrdreDePlan, type OrdreDePla
 import { AUTOMATIQUE, JOURS_PAR_SEMAINE, lignesDeLaSemaine, prochainLundi, sansLesSemainesFinies } from './programme';
 import type { QualiteSciable, TailleDeLigne } from './valeurs';
 import { creerValeurDesScieries } from './valeur-des-scieries';
+import { creerReglesDeSechage } from './sechage-des-scieries';
 
 export interface PlanDeSciage {
   scierie: string;
@@ -223,6 +224,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
   const reglesDuCarnet = (sciages: EtatDesSciages) => creerCarnetDeCommandes(monde, p, prixDuSciage(sciages));
   const capaciteEnSciagesM3 = (scierie: Scierie) => capaciteDuStockDeSciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_stock_sciages_semaines'));
 
+  const sechoirs = creerReglesDeSechage(p);
   const capaciteDesSechoirsM3 = ({ cellulesDeSechoir }: Scierie) => cellulesDeSechoir * lireNombre(p, 'capacite_sechoir_m3');
 
   // Une grume promise à une autre de ses scieries attend son camion.
@@ -265,7 +267,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
     let comptantM3 = 0;
     let auComptant = 0;
     let enCommande = 0;
-    // Sciages verts qu'un sécheur du dehors prend faute de place au séchoir (D-0352 P3).
+    // Sciages verts qu'un sécheur du dehors prend faute de place ici (D-0352 P3).
     let auSecheur = 0;
     let energie = 0;
     const vendreAuComptant = (tas: TasDeSciages) => {
@@ -290,10 +292,13 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       auDepart += sciagesM3 * prixDeReferenceDuProduit(scie, qualite);
       let libreM3 = sciagesM3;
       let vertsM3 = 0;
+      // Sécher à l'air ne coûte pas d'énergie.
+      let aLAirM3 = 0;
       if (carnet !== null && scie.seVendSec[qualite]) {
         const auSechoir = mettreAuSechoir(noterLaProduction(carnet, tas), tas, jourDeJeu + scie.sechage.cycleJours, capaciteDesSechoirsM3(scierie));
-        carnet = auSechoir.carnet;
-        vertsM3 = sciagesM3 - auSechoir.entreM3;
+        const dehors = mettreALAir(auSechoir.carnet, { ...tas, volumeM3: sciagesM3 - auSechoir.entreM3 }, jourDeJeu + sechoirs.dureeALAirJours(monde().essences[lot.essence].groupe, jourDeJeu), capaciteEnSciagesM3(scierie));
+        ({ carnet, entreM3: aLAirM3 } = dehors);
+        vertsM3 = sciagesM3 - auSechoir.entreM3 - aLAirM3;
         auSecheur += vertsM3 * prixM3;
         libreM3 = 0;
       } else if (carnet !== null) {
@@ -304,7 +309,7 @@ export function creerScieries(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       }
       vendreAuComptant({ ...tas, volumeM3: libreM3 });
       // Un bot a les séchoirs qu'il lui faut : il encaisse ses sciages secs le jour du sciage.
-      if (scie.seVendSec[qualite]) energie += (sciagesM3 - vertsM3) * scie.sechage.energieM3;
+      if (scie.seVendSec[qualite]) energie += (sciagesM3 - vertsM3 - aLAirM3) * scie.sechage.energieM3;
       const dansLeBassinM3 = horsDuBassin ? 0 : sciagesM3 - vertsM3;
       if (dansLeBassinM3 < sciagesM3) exportes = ajouterALaFamille(exportes, scie.familles[qualite], sciagesM3 - dansLeBassinM3);
       if (dansLeBassinM3 > 0) produitCeMois = ajouterALaFamille(produitCeMois, scie.familles[qualite], dansLeBassinM3);

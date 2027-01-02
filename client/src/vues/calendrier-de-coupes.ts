@@ -7,7 +7,7 @@ import type { VueDuCalendrier } from '../../../noyau/src/partie-assemblee/vue-du
 import type { DateDeJeu } from './bassin';
 import { m3 } from './depot';
 import { nomDeLaParcelle, nomDeLaScierie } from './evenements';
-import { lireMontant, nomDeLaCoupe, volumeEstime } from './fiche-de-parcelle';
+import { enPourCent, lireMontant, nomDeLaCoupe, nomDeLEclaircie, volumeEstime } from './fiche-de-parcelle';
 import { montantExact } from './montants';
 import { nomCourtDuMois, type Previsions } from './previsions';
 
@@ -53,7 +53,10 @@ function nomDeLaVente(vente: CoupeAuCalendrier['vente']): string {
 
 export const volumeDeLaCoupe = ({ volumeM3 }: Pick<CoupeAuCalendrier, 'volumeM3'>): string => (volumeM3 === null ? 'Inconnu sans expertise' : m3(volumeM3));
 
-export const ligneDuCalendrier = (c: CoupeAuCalendrier): string[] => [nomDeLaParcelle(c.unite), nomDeLaCoupe(c.sorte), nomCourtDuMois(c.mois.le), nomDeLaVente(c.vente), nomDeLaDemarche(c), volumeDeLaCoupe(c)];
+export const nomDeLaCoupePrevue = ({ sorte, eclaircie }: Pick<CoupeAuCalendrier, 'sorte' | 'eclaircie'>): string =>
+  (eclaircie === null ? nomDeLaCoupe(sorte) : `Éclaircie ${nomDeLEclaircie(eclaircie.mode).toLowerCase()}, ${enPourCent(eclaircie.taux)}`);
+
+export const ligneDuCalendrier = (c: CoupeAuCalendrier): string[] => [nomDeLaParcelle(c.unite), nomDeLaCoupePrevue(c), nomCourtDuMois(c.mois.le), nomDeLaVente(c.vente), nomDeLaDemarche(c), volumeDeLaCoupe(c)];
 
 // Les façons de vendre : 'seance', 'gre', ou le rang de sa scierie.
 export function choixDeVente(scieries: number[], aMoi: boolean): [valeur: string, nom: string][] {
@@ -64,8 +67,8 @@ export const venteChoisie = (vente: CoupeAuCalendrier['vente']): string => ('sci
 export const aUnPrixMinimum = (vente: string): boolean => vente === 'seance' || vente === 'gre';
 
 // null : le prix minimum est illisible.
-export function demandeDeCoupe(unite: number, coupe: SorteDuCalendrier, mois: number, vente: string, prix: string): Extract<CommandeDeForet, { type: 'programmer_une_coupe' }> | null {
-  if (!aUnPrixMinimum(vente)) return { type: 'programmer_une_coupe', unite, mois, demande: { type: 'livrer_une_coupe', unite, coupe, scierie: Number(vente) } };
+export function demandeDeCoupe(unite: number, coupe: SorteDuCalendrier, mois: number, vente: string, prix: string, choix: { eclaircie?: NonNullable<CoupeAuCalendrier['eclaircie']> } = {}): Extract<CommandeDeForet, { type: 'programmer_une_coupe' }> | null {
+  if (!aUnPrixMinimum(vente)) return { type: 'programmer_une_coupe', unite, mois, demande: { type: 'livrer_une_coupe', unite, coupe, scierie: Number(vente), ...choix } };
   const prixMinimum = lireMontant(prix);
-  return prixMinimum === null ? null : { type: 'programmer_une_coupe', unite, mois, demande: { type: 'vendre_une_coupe', unite, coupe, enSeance: vente === 'seance', prixMinimum } };
+  return prixMinimum === null ? null : { type: 'programmer_une_coupe', unite, mois, demande: { type: 'vendre_une_coupe', unite, coupe, enSeance: vente === 'seance', prixMinimum, ...choix } };
 }

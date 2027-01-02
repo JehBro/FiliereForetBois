@@ -6,29 +6,6 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-114 : choix d'une éclaircie, lectures à confirmer ; deux règles auxquelles il manque une réponse
-Où : U-0019, D-0202, D-0203 F4 et F5, D-0249, D-0246 P4, D-0362 P5, D-0243
-Constat : U-0019 est construite. Dans une futaie régulière, le joueur choisit le type d'éclaircie et son intensité, et voit avant de décider le volume, la valeur et la grosseur des arbres enlevés. Lectures faites :
-
-1. Trois intensités au choix : le minimum, le défaut et le maximum de `taux_prelevement` (10, 15 et 20 % du volume sur pied).
-2. « Gagne une classe » : cette part du bois passe de Q3 à Q2, ou de Q2 à Q1. Le bois déjà en Q1 y reste. Le bois d'industrie reste du bois d'industrie.
-3. Les éclaircies se cumulent : chacune fait gagner une classe à une part du bois qui reste, y compris celui qui en avait déjà gagné une. L'effet disparaît quand le peuplement repart de zéro. Un arbre renversé par une tempête garde la qualité gagnée, puis se dégrade comme les autres.
-4. L'effet vaut pour tous les propriétaires. Les bots éclaircissent toujours par le bas, et à chaque passage, 5 % du bois qui reste gagne une classe.
-5. Le rapport Ve/V s'affiche sous le nom « grosseur des arbres enlevés », par exemple « 0,6 fois l'arbre moyen » : avant la vente d'après l'expertise, puis sur la coupe mise en vente d'après les arbres marqués.
-6. Une éclaircie inscrite au calendrier de coupes, décidée pour une série ou faite par un gestionnaire reste par le bas, à 15 %.
-
-Deux règles décidées ne sont pas construites, car il leur manque une réponse :
-
-7. **Exonération de taxe foncière après plantation (D-0246 P4).** Les durées sont au fichier. Mais l'impôt de 10 €/ha réunit l'impôt sur le revenu et la taxe foncière, et rien ne dit quelle part est la taxe foncière.
-8. **Séchage à l'air (D-0362 P5).** La décision dit que la durée « sera fixée plus tard ». Or `duree_sechage_air_semaines` est déjà au fichier (D-0243).
-
-Ce qui est bloqué : l'exonération de taxe foncière et le séchage à l'air. Rien pour U-0019.
-Options vues :
-- Point 6 : A. garder l'éclaircie par défaut au calendrier, dans les séries et pour le gestionnaire ; planifier reste simple, mais une éclaircie par le haut se décide le jour même. B. Ouvrir le choix au calendrier seulement ; le joueur prépare tout à l'avance, avec deux réglages de plus à l'écran.
-- Point 7 : A. fixer la part de la taxe foncière dans les 10 €/ha ; planter allège alors un peu l'impôt pendant des années. B. Abandonner l'exonération ; un impôt unique, plus simple, et une incitation à planter en moins.
-- Point 8 : A. prendre la durée déjà au fichier. B. Attendre l'achat de cellules et la chaudière, comme l'écrit D-0362.
-Recommandation du développeur : point 6 B, point 7 A si une source donne la part, sinon B, point 8 A ; non décidée.
-
 ### Remontée R-115 : séances remesurées sans réservation, et lectures de D-0401
 Où : D-0401 P1, D-0207 M5, D-0356 P2, D-0349 P2, D-0177, D-0390
 Constat : la réservation a disparu. Une scierie offre sur tous les lots qui l'intéressent, et perd au dépouillement ceux qui dépassent son argent ou sa place. Mêmes six parties de cinq ans qu'en R-113, avec les bots seuls :
@@ -61,7 +38,27 @@ B. Regarder d'abord les prix : ce que le vendeur demande, et ce que l'acheteur p
 C. Accepter l'écart pour la version de fin janvier. Le joueur vend alors difficilement en séance, et passe davantage par le gré à gré.
 Recommandation du développeur : A, puis B avec une source sur les prix de retrait réels ; non décidée.
 
+### Remontée R-116 : éclaircie au calendrier, taxe foncière et séchage à l'air, lectures à confirmer ; séances avec 41 % de scieries certifiées
+Où : D-0403 P2 à P4, D-0246 P4, D-0362 P5, D-0354 P1, D-0288 P3, D-0402
+Constat : les trois règles de D-0403 sont construites. Lectures faites :
+
+1. **Éclaircie prévue.** Le type et l'intensité choisis valent pour le mois venu, sur les arbres de ce jour-là. Si la forêt est mûre entre-temps, l'éclaircie n'a plus lieu d'être : la coupe quitte le calendrier et le joueur l'apprend. Une coupe que l'automatique inscrit se fait par le bas, à 15 %.
+2. **« Après plantation ».** Dans le jeu, les feuillus se régénèrent toujours seuls (D-0288 P3). Si seule une plantation payée comptait, les 50 ans des feuillus ne serviraient jamais. L'exonération suit donc l'âge du peuplement, planté ou régénéré, y compris pour les jeunes forêts du premier jour. Elle vaut pour tous les propriétaires.
+3. **Forêt mélangée** : chaque essence est exonérée pour sa part et sa durée. Un taillis, qui repart de ses souches, et une futaie irrégulière, qui n'a pas d'âge, ne sont pas exonérés.
+4. **Séchage à l'air.** C'est une consigne du joueur, désactivée au départ : « quand le séchoir est plein, sécher à l'air au lieu de vendre vert ». Le bois occupe le stock de sciages, ne coûte pas d'énergie, puis se vend au prix du sec. Quand le stock est plein, le surplus part vert chez un sécheur.
+5. **Été ou hiver** : d'avril à septembre, ou d'octobre à mars, comme la saison de chauffe (D-0290 P1). La saison est celle du jour où le bois est mis à sécher.
+6. **Emballage et palette** : leur sec et leur vert sont un seul produit, au même prix (D-0348 P2). Les sécher à l'air ne rapporterait rien, donc rien ne change pour eux.
+
+Mesure : avec 41 % de scieries qui n'achètent que du certifié au lieu de 50 %, les séances vendent toujours 37 lots sur 100 (mêmes six parties qu'en R-115). La certification n'explique pas les invendus.
+
+Ce qui est bloqué : rien.
+Options vues, pour le point 2 : A. garder l'âge du peuplement ; laisser une forêt se régénérer donne le même avantage que planter. B. N'exonérer que les plantations payées ; seuls les résineux et le peuplier en profitent.
+Recommandation du développeur : confirmer les points 1 et 3 à 6, et A pour le point 2 ; non décidée.
+
 ## Closes
+
+### Remontée R-114 : choix d'une éclaircie, lectures à confirmer ; deux règles auxquelles il manque une réponse
+Close par D-0403 (2027-01-02), construite : les lectures 1 à 5 sont confirmées, l'éclaircie se choisit aussi au calendrier de coupes, la taxe foncière compte pour la moitié de l'impôt forfaitaire et un jeune peuplement en est exonéré, et le séchage à l'air prend la durée du fichier. Lectures dans R-116.
 
 ### Remontée R-113 : pourquoi des lots restent invendus en séance, mesure demandée par D-0398, et automatique des coupes
 Close par D-0401 (2027-01-02), construite : plus de réservation, un plafond en argent et en place au dépouillement. Les lectures sur l'automatique des coupes sont confirmées. La nouvelle mesure est dans R-115.

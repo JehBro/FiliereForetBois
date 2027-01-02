@@ -143,11 +143,11 @@ function lireProgramme(recu: unknown): CoupePrevue[] | null {
   return coupes.every((c) => c !== null) ? coupes : null;
 }
 
-// Des arbres tombés ne se prévoient pas ; une éclaircie prévue se fait par défaut. Passer outre une autorisation ou un contrat se décide le jour même.
+// Des arbres tombés ne se prévoient pas. Passer outre une autorisation ou un contrat se décide le jour même.
 function lireDemandeProgrammee(recu: unknown, unite: number): DemandeDeCoupe | null {
   const type = (recu as { type?: unknown } | null)?.type;
   const lue = type === 'vendre_une_coupe' || type === 'livrer_une_coupe' ? lireCommandeDeForet(recu) : null;
-  if (lue === null || (lue.type !== 'vendre_une_coupe' && lue.type !== 'livrer_une_coupe') || lue.unite !== unite || lue.coupe === 'chablis' || lue.eclaircie !== undefined) return null;
+  if (lue === null || (lue.type !== 'vendre_une_coupe' && lue.type !== 'livrer_une_coupe') || lue.unite !== unite || lue.coupe === 'chablis') return null;
   return lue.type === 'vendre_une_coupe' && (lue.sansAutorisation || lue.auDelaDuVolume) ? null : lue;
 }
 
@@ -258,6 +258,10 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       return eclaircie === undefined || (coupe.eclaircie !== undefined && intensitePermise(eclaircie.taux, p)) ? null : 'eclaircie_impossible';
     }
 
+    // D-0403 P2 : le volume et la grosseur des arbres se jugeront le mois venu.
+    const eclairciePrevisible = ({ coupe, eclaircie }: VendreUneCoupe | LivrerUneCoupe, rang: number): boolean =>
+      coupe === 'entretien' && lire<EtatDeLaForet>('croissance').unites[rang].peuplement.traitement === 'regulier' && intensitePermise(eclaircie!.taux, p);
+
     switch (commande.type) {
       case 'commander_une_expertise':
         if (forets.expertisesCommandees.some((e) => e.unite === unite)) return 'expertise_en_cours';
@@ -309,6 +313,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (foretEnVente) return 'foret_en_vente';
         if (!sePeutCouper(monde(), unite)) return 'inexploitable';
         if (demande.coupe === 'finale' && coupeDuJoueur('finale', lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null) return 'rien_a_couper';
+        if (demande.eclaircie !== undefined && !eclairciePrevisible(demande, unite)) return 'eclaircie_impossible';
         if (demande.type === 'livrer_une_coupe' && !scieriesDuJoueur(lire, monde()).some((s) => s.rang === demande.scierie)) return 'scierie_a_choisir';
         return refusDuMois(mois, jour);
       }

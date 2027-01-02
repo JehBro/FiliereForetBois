@@ -15,10 +15,14 @@ import { camionsDuJoueur } from './flotte-du-joueur';
 import { creerMateriel, equipesDuJoueur } from './materiel-du-joueur';
 import { creerValeurDesScieries } from './valeur-des-scieries';
 import { proprietesActuelles, type EtatDesForets } from './proprietes';
+import { creerTaxeFonciere } from './taxe-fonciere';
+
+const MOIS_PAR_AN = 12; // constante : calendrier
 
 export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const scieries = creerValeurDesScieries(p);
   const materiel = creerMateriel(p);
+  const taxeFonciere = creerTaxeFonciere(monde, p);
 
   // Les acheteurs d'industrie sont la porte du marché national (D-0131 point 28) : leur
   // argent vient de l'extérieur, leur trésorerie ne bouge pas.
@@ -68,8 +72,8 @@ export function creerEconomie(monde: () => Monde, p: Parametres): ModuleDuNoyau 
       const { rachat } = lignes[s.rang];
       charges[s.id] = scieries.chargesFixesDuMois(s, jour, lire) + (rachat !== null && jour < rachat.jusquAu ? rachat.mensualite : 0);
     }
-    if (Object.keys(forets.acquises).length === 0) return charges;
-    for (const proprietaire of proprietesActuelles(monde(), forets).proprietaires) charges[proprietaire.id] = chargesDUneForet(proprietaire, monde(), p);
+    if (Object.keys(forets.acquises).length > 0) for (const proprietaire of proprietesActuelles(monde(), forets).proprietaires) charges[proprietaire.id] = chargesDUneForet(proprietaire, monde(), p);
+    for (const [id, parAn] of taxeFonciere.exonerations(lire)) charges[id] -= Math.round(parAn / MOIS_PAR_AN);
     return charges;
   }
 

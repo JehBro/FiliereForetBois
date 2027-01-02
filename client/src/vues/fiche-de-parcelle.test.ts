@@ -19,7 +19,7 @@ const EXPERTISE: VueDExpertise = {
 };
 const PARCELLE: VueDeParcelle = {
   unite: 1, type: '4', surfaceHa: 5, essencePrincipale: 'douglas', classe: { sorte: 'age', min: 40, max: 60 }, exploitabilite: 'moyenne',
-  proprietaire: 'prive', desserte: 'piste', documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, aide: null, prixDUneExpertiseCentimes: 60_000,
+  proprietaire: 'prive', desserte: 'piste', impots: null, documentDeGestion: 'aucun', expertise: null, expertiseRendueLe: null, degagement: null, aide: null, prixDUneExpertiseCentimes: 60_000,
   delaiDUneExpertiseJours: 15, aVendre: null, negociation: null, achat: null, coupes: [], empechement: null, enVente: null, chantier: false, ventes: [], nouvelles: [],
   demandeEnAttente: null, gestion: null, gestionnaire: null, mesScieries: [], rattacheeA: null, saisie: false, serie: null, redessin: null, plan: null, certification: null, venteDeMaForet: null, assurance: null, debroussaillement: null, garantiesProposees: [], traitement: null,
 };
@@ -96,6 +96,8 @@ describe('la fiche d\'une parcelle', () => {
     expect(nomDuTraitement(cas[2])).toBe('Futaie irrégulière, en conversion vers le régulier');
     expect(foncier({ ...PARCELLE, proprietaire: 'moi', traitement: cas[0] }, 'Piste')).toContainEqual(['Traitement', 'Futaie régulière']);
     expect(foncier(PARCELLE, 'Piste').map(([nom]) => nom)).not.toContain('Traitement');
+    const impots = { parAnCentimes: 6_000, exonereCentimes: 4_000 };
+    expect(foncier({ ...PARCELLE, impots }, 'Piste').at(-1)![1].replace(/\s/g, ' ')).toBe('60 € par an, après 40 € d’exonération pour jeune peuplement');
   });
 
   it('couper sans autorisation : la règle et l’amende sont dites avant (U-0152)', () => {

@@ -28,8 +28,9 @@ import type { EtatDeLExploitation } from './chantiers';
 import { peutScier } from './bots';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
-import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, eclaircieParDefaut, eclairciesAuChoix, gainDeQualite, volumeTotal, type ChoixDEclaircie, type Eclaircie } from './coupes';
+import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal, type Eclaircie } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
+import { creerEclairciesAuChoix, type EclaircieAuChoix } from './eclaircies-au-choix';
 import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
 import { contratDeGestionSur, creerGestionPourAutrui, estConfiee, offreDeGestionSur } from './gestion-pour-autrui';
@@ -42,6 +43,7 @@ import { estSaisie, exploitantDe, scieriesDuJoueur, scieriesOuvertes } from './e
 import { lotsDuParc, type EtatDesStocks } from './stocks-et-transport';
 import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { serieDe, type VueDeLaSerie } from './series-de-forets';
+import { creerTaxeFonciere } from './taxe-fonciere';
 import { creerValeurDesForets } from './valeur-des-forets';
 
 // Les vues sont datées en jours de jeu ; le serveur les rend dans le calendrier du joueur.
@@ -72,14 +74,6 @@ export interface VueDeVente {
   // Le plus que la banque prêterait pour l'acheter au prix demandé (D-0256).
   pretMaximumCentimes: Centimes;
   dureeDuPretAnnees: [min: number, max: number];
-}
-
-export interface EclaircieAuChoix extends ChoixDEclaircie {
-  parDefaut: boolean;
-  // Part du volume restant qui gagne une classe de qualité (D-0202 E6).
-  gainDeQualite: number;
-  // null sans expertise.
-  estimation: { volumeM3: number; valeurCentimes: Centimes; prixMinimumCentimes: Centimes; rapportObtenu: number; cibleManquee: boolean } | null;
 }
 
 export interface CoupeProposee<Date = number> {
@@ -116,6 +110,8 @@ export interface VueDeParcelle<Date = number> {
   exploitabilite: ClasseDExploitabilite;
   proprietaire: 'moi' | 'public' | 'prive';
   desserte: string;
+  // Impôt forfaitaire et taxe foncière d'une année, et ce qu'un jeune peuplement en est dispensé (D-0246 P4). Seulement chez le joueur.
+  impots: { parAnCentimes: Centimes; exonereCentimes: Centimes } | null;
   documentDeGestion: 'amenagement' | 'psg' | 'aucun' | 'a_faire' | 'plan_agree';
   // Le plan simple de gestion de toutes ses forêts (U-0128). Seulement chez le joueur.
   plan: VueDuPlan<Date> | null;
@@ -324,22 +320,9 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     };
   }
 
+  const eclairciesDe = creerEclairciesAuChoix(monde, p, valeurs);
+  const taxeFonciere = creerTaxeFonciere(monde, p);
   const prixMinimum = (valeurCentimes: Centimes): Centimes => prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut'));
-
-  function eclairciesDe(rang: number, connue: UniteForestiere | null, indices: EtatDuMarche['indices']): EclaircieAuChoix[] {
-    const defaut = eclaircieParDefaut(p);
-    return eclairciesAuChoix(p).map((choix) => {
-      const coupe = connue === null ? null : coupeDuJoueur('entretien', connue, monde(), p, choix);
-      const bois = coupe === null ? [] : boisDeLaCoupe(coupe, connue!, monde());
-      const valeurCentimes = valeurs.valeurDesComposants(bois, rang, indices);
-      return {
-        ...choix,
-        parDefaut: choix.mode === defaut.mode && choix.taux === defaut.taux,
-        gainDeQualite: gainDeQualite(choix.mode, p),
-        estimation: coupe?.eclaircie === undefined ? null : { volumeM3: versM3(volumeTotal(bois)), valeurCentimes, prixMinimumCentimes: prixMinimum(valeurCentimes), rapportObtenu: coupe.eclaircie.rapportObtenu, cibleManquee: coupe.eclaircie.cibleManquee },
-      };
-    });
-  }
 
   // Les volumes et les montants viennent de l'expertise, jamais du peuplement vrai.
   function coupesProposees(etat: EtatPartie, rang: number, connue: UniteForestiere | null): CoupeProposee[] {
@@ -375,6 +358,11 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         scieriesPossibles: siennes.filter((s) => peutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),
       }];
     });
+  }
+
+  function impotsDe(rang: number, unite: UniteForestiere): NonNullable<VueDeParcelle['impots']> {
+    const { impotCentimes, exonereCentimes } = taxeFonciere.parAn(rang, unite);
+    return { parAnCentimes: impotCentimes - exonereCentimes, exonereCentimes };
   }
 
   function debroussaillementDe({ debroussaillees }: EtatDesForets, rang: number): NonNullable<VueDeParcelle['debroussaillement']> {
@@ -558,6 +546,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       exploitabilite,
       proprietaire: aMoi ? 'moi' : archetype === 'publique' ? 'public' : 'prive',
       desserte,
+      impots: aMoi ? impotsDe(rang, unite) : null,
       documentDeGestion: documentDeGestion(etat, rang),
       plan: aMoi && !forets.saisies.includes(rang) ? planDesForets(etat, rang) : null,
       expertise: connue === null ? null : vueDExpertise(etat, rang, connue),

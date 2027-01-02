@@ -13,7 +13,7 @@ import { montantExact } from '../vues/montants';
 import {
   alerteDeSaisie, alerteDuParc, avisSurUneProposition, boisAuParc, CE_QU_EST_LE_CARNET, CE_QUE_FAIT_LE_NEGOCIANT, CE_QUE_COUTE_UN_ENVOI, CE_QUE_LA_SCIERIE_GARDE, CE_QUI_VIENT_AVEC, dernierMoisDeSciage, detailDuCout, etatDeLaCommande, etatDeLaScierie, grumesAEnvoyer, intituleDeLaLigneNeuve, intituleDuCredit, ligneDeLaCommande, lignesDeLaLigneNeuve, lignesDeLOffre, lignesDesAchats, moisDeProduction, nomDeLaLigne, phraseDeLaDestination, phraseDeLaReponse,
   phraseDesAchats, phraseDesEncheres, phraseDuBesoinDeTresorerie, phraseDuChantier, phrasesDeLInstallation, phraseDuBoisAPayer, phraseDuBoisDuDehors, phraseDuGoulot, phraseDuPretPourLaScierie, reglagesDeLaLigne, remplissageDuParc, rendementsEnClair, schemaDuFlux, sortiesDeLaLigne, volume,
-  CE_QUE_FAIT_LE_STOCK, lignesDuStock, offreDuNegociant, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
+  CE_QUE_FAIT_LE_SECHAGE_A_L_AIR, CE_QUE_FAIT_LE_STOCK, lignesDuStock, offreDuNegociant, phraseDesRetards, phraseDesSechoirs, phraseDuStockDeSciages, type Commande, type Etape, type MaScierie, type ScierieDuBassin, type Scieries,
 } from '../vues/scieries';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { maChaine } from './chaine';
@@ -289,7 +289,7 @@ function carnet(scierie: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTM
 }
 
 // D-0344 : ce que la scierie fait sans attendre le joueur.
-function reglerLeCarnet({ rang, carnet: { reglages, decoteComptant } }: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTMLElement {
+function reglerLeCarnet({ rang, carnet: { reglages, decoteComptant, sechageALAir } }: MaScierie, ordonner: AccesAuxScieries['ordonner']): HTMLElement {
   const caseACocher = (intitule: string, cochee: boolean) => {
     const saisie = element('input', { type: 'checkbox' });
     saisie.checked = cochee;
@@ -297,8 +297,9 @@ function reglerLeCarnet({ rang, carnet: { reglages, decoteComptant } }: MaScieri
   };
   const accepter = caseACocher('Accepter chaque semaine les commandes que ma scierie peut tenir, avec les grumes de son parc et son stock de sciages', reglages.accepterCeQuiTient);
   const garder = caseACocher('Garder en stock les sciages sans commande', reglages.garderEnStock);
-  return bloc<OrdreDuCarnet>('Vos consignes', [accepter.bloc, garder.bloc, aide(CE_QUE_FAIT_LE_STOCK(decoteComptant))], 'Appliquer', async (ordre) => (await ordonner(ordre)) ?? EN_ATTENTE,
-    () => ({ type: 'regler_le_carnet', scierie: rang, accepterCeQuiTient: accepter.saisie.checked, garderEnStock: garder.saisie.checked }));
+  const secher = caseACocher('Quand le séchoir est plein, sécher à l’air au lieu de vendre vert', reglages.secherALAir);
+  return bloc<OrdreDuCarnet>('Vos consignes', [accepter.bloc, garder.bloc, aide(CE_QUE_FAIT_LE_STOCK(decoteComptant)), secher.bloc, aide(CE_QUE_FAIT_LE_SECHAGE_A_L_AIR(sechageALAir.semaines))], 'Appliquer', async (ordre) => (await ordonner(ordre)) ?? EN_ATTENTE,
+    () => ({ type: 'regler_le_carnet', scierie: rang, accepterCeQuiTient: accepter.saisie.checked, garderEnStock: garder.saisie.checked, secherALAir: secher.saisie.checked }));
 }
 
 function production(scierie: MaScierie): HTMLElement[] {

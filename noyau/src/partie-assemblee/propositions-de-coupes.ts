@@ -7,7 +7,7 @@ import type { Parametres } from '../parametres';
 import { anneeDe } from '../temps/calendrier';
 import { automatiqueEstActif, avecLaCoupe, calendrierDuJoueur, coupeProgrammee, moisPropose, sortDeLaCoupe, voieProposee, type CoupeAuCalendrier, type DemandeDeCoupe } from './calendrier-de-coupes';
 import type { creerVerification, LireModule } from './commandes-de-foret';
-import { boisDeLaCoupe, volumeTotal } from './coupes';
+import { boisDeLaCoupe, volumeTotal, type ChoixDEclaircie } from './coupes';
 import { coupeDuJoueur, type SorteDeCoupe } from './coupes-du-joueur';
 import { uniteExpertisee } from './expertises';
 import type { Monde } from './monde';
@@ -19,6 +19,8 @@ export interface CoupeDuCalendrier<Date = number> {
   sorte: SorteDeCoupe;
   // `numero` : ce que le serveur attend pour ce mois.
   mois: { numero: number; le: Date };
+  // Le type et l'intensité que le joueur a choisis ; null : l'éclaircie par défaut, ou une autre coupe.
+  eclaircie: ChoixDEclaircie | null;
   vente: { enSeance: boolean; prixMinimumCentimes: Centimes | null } | { scierie: number };
   // Inscrite au plan de gestion : elle se fait sans demander.
   auPlan: boolean;
@@ -32,9 +34,9 @@ export type CoupeProposee = CoupeDuCalendrier & { anneePrevue: number };
 export function creerPropositionsDeCoupes(monde: () => Monde, p: Parametres, verification: ReturnType<typeof creerVerification>) {
   const { plan } = verification;
 
-  function volumeM3(unite: number, sorte: SorteDeCoupe, lire: LireModule): number | null {
+  function volumeM3(unite: number, sorte: SorteDeCoupe, lire: LireModule, eclaircie?: ChoixDEclaircie): number | null {
     const connue = uniteExpertisee(lire<EtatDeLaForet>('croissance').unites[unite], lire<EtatDesForets>('forets'), unite);
-    const coupe = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
+    const coupe = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p, eclaircie);
     return coupe === null ? null : versM3(volumeTotal(boisDeLaCoupe(coupe, connue!, monde())));
   }
 
@@ -46,7 +48,7 @@ export function creerPropositionsDeCoupes(monde: () => Monde, p: Parametres, ver
     const enVigueur = plan.enVigueur(forets, jour);
     const attendus = new Map(ventes.mois.map((m, rang) => [m, ventes.bois.filter((b) => b.mois === rang).reduce((s, b) => s + b.aScierM3 + b.industrieM3, 0)]));
     const compter = (m: number, m3: number | null) => attendus.set(m, (attendus.get(m) ?? 0) + (m3 ?? 0));
-    for (const { mois, demande } of calendrierDuJoueur(forets)) compter(mois, volumeM3(demande.unite, demande.coupe, lire));
+    for (const { mois, demande } of calendrierDuJoueur(forets)) compter(mois, volumeM3(demande.unite, demande.coupe, lire, demande.eclaircie));
     const vues = new Set<number>();
     return (enVigueur?.coupes ?? plan.programmePropose(jour, lire)).flatMap(({ unite, sorte, annee }): CoupeProposee[] => {
       const mois = moisPropose({ annee }, attendus, jour, p);
@@ -60,7 +62,7 @@ export function creerPropositionsDeCoupes(monde: () => Monde, p: Parametres, ver
       vues.add(unite);
       const volume = volumeM3(unite, sorte, lire);
       compter(mois, volume);
-      return [{ unite, sorte, mois: { numero: mois, le: mois }, vente: voieProposee(livrable) === 'livraison' ? { scierie } : { enSeance: true, prixMinimumCentimes }, auPlan: enVigueur !== null, anneePrevue: annee, volumeM3: volume }];
+      return [{ unite, sorte, eclaircie: null, mois: { numero: mois, le: mois }, vente: voieProposee(livrable) === 'livraison' ? { scierie } : { enSeance: true, prixMinimumCentimes }, auPlan: enVigueur !== null, anneePrevue: annee, volumeM3: volume }];
     });
   }
 

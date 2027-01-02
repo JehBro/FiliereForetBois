@@ -21,7 +21,7 @@ import { boisDuLot } from './achats-du-scieur';
 import type { EtatDesBots } from './bots';
 import { calendrierDuJoueur } from './calendrier-de-coupes';
 import type { LireModule } from './commandes-de-foret';
-import { boisDeLaCoupe, COUPE_DES_CHABLIS, coupePossible, sciagesParClasse, volumeTotal, type Composant, type Coupe } from './coupes';
+import { boisDeLaCoupe, COUPE_DES_CHABLIS, coupePossible, sciagesParClasse, volumeTotal, type Composant, type Coupe, type ChoixDEclaircie } from './coupes';
 import { creerCoupesDesProprietaires } from './coupes-des-proprietaires';
 import { coupeDuJoueur, sorteDeLaCoupe, type SorteDeCoupe } from './coupes-du-joueur';
 import { uniteExpertisee } from './expertises';
@@ -166,14 +166,14 @@ export function creerPrevisionsDeVentes(monde: () => Monde, p: Parametres) {
       const le = attend ? (reponses.get(lot.id) ?? jour) : lot.enSeance ? seVendLe(lot, lot.enVenteDepuis!, jour) : null;
       parCoupe.set(cle, { unite: lot.unite, sorte, etat: attend ? 'attend_l_autorisation' : 'en_vente', le, volumeM3: (parCoupe.get(cle)?.volumeM3 ?? 0) + versM3(lot.volumeAnnonce) });
     }
-    const annoncer = (unite: number, sorte: SorteDeCoupe, etat: MaCoupePrevue['etat'], le: number): void => {
+    const annoncer = (unite: number, sorte: SorteDeCoupe, etat: MaCoupePrevue['etat'], le: number, eclaircie?: ChoixDEclaircie): void => {
       const cle = `${unite}:${sorte}`;
       if (le >= avant || parCoupe.has(cle)) return;
       const connue = uniteExpertisee(unites[unite], forets, unite);
-      const coupe = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p);
+      const coupe = connue === null ? null : coupeDuJoueur(sorte, connue, monde(), p, eclaircie);
       parCoupe.set(cle, { unite, sorte, etat, le, volumeM3: coupe === null ? null : versM3(volumeTotal(boisDeLaCoupe(coupe, connue!, monde()))) });
     };
-    for (const { mois, demande } of calendrierDuJoueur(forets)) annoncer(demande.unite, demande.coupe, 'au_calendrier', mois);
+    for (const { mois, demande } of calendrierDuJoueur(forets)) annoncer(demande.unite, demande.coupe, 'au_calendrier', mois, demande.eclaircie);
     for (const { unite, sorte, annee } of plan.programmeActuel(forets, jour)) annoncer(unite, sorte, 'au_plan', debutDeLAnnee(annee));
     return [...parCoupe.values()].sort((a, b) => (a.le ?? jour) - (b.le ?? jour) || a.unite - b.unite);
   }
