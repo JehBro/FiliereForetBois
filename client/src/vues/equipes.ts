@@ -3,6 +3,7 @@
 
 import type { ChantierDuJoueur, EquipeVue as EquipeDuNoyau, ModeleDEquipe, VueDesEquipes } from '../../../noyau/src/partie-assemblee/vue-des-equipes';
 import { dateEnClair, type DateDeJeu } from './bassin';
+import { nomDeLaParcelle } from './evenements';
 import type { Ligne } from './fiche-de-parcelle';
 import { montantExact } from './montants';
 import { volume } from './scieries';
@@ -125,6 +126,33 @@ export function ouEnEst({ etat, debutPrevuLe, finPrevueLe }: Chantier): string {
 
 export const debutPrevu = ({ debutPrevuLe }: Pick<Chantier, 'debutPrevuLe'>): string => (debutPrevuLe === null ? 'En attente, pas avant un an' : `Début vers le ${dateEnClair(debutPrevuLe)}`);
 
+export const commencerAvant = ({ limite }: Pick<Chantier, 'limite'>): string =>
+  limite === null ? '' : `${dateEnClair(limite.le)}, sinon ${limite.ensuite === 'penalite' ? 'une pénalité' : 'la coupe est perdue'}`;
+
+const dureeEnJours = (jours: number) => (jours <= 1 ? '1 jour' : `${jours} jours`);
+
+export const PREMIERE_LIBRE = 'La première équipe libre';
+
+// Les équipes à qui donner ce chantier, avec le temps qu'il leur faut.
+export const choixDeLEquipe = ({ equipesPossibles }: Pick<Chantier, 'equipesPossibles'>, equipes: Pick<Equipe, 'id' | 'chaine'>[]): { valeur: string; libelle: string }[] => [
+  { valeur: '', libelle: PREMIERE_LIBRE },
+  ...equipesPossibles.map(({ equipe, jours }) => {
+    const { chaine } = equipes.find((e) => e.id === equipe)!;
+    return { valeur: String(equipe), libelle: `${nomDeLEquipe(equipe)}, ${nomDeLaChaine(chaine).toLowerCase()}, environ ${dureeEnJours(jours)}` };
+  }),
+];
+
+// Qui travaille où, semaine par semaine : une ligne par équipe au complet.
+export function semainesDesEquipes({ equipes, planDesChantiers: { semaines } }: Pick<Equipes, 'equipes' | 'planDesChantiers'>): { entetes: string[]; lignes: string[][] } {
+  const travail = (equipe: number) => semaines.map(({ travaux }) =>
+    travaux.filter((t) => t.equipe === equipe).map((t) => `${nomDeLaParcelle(t.unite)}, ${dureeEnJours(t.jours)}, ${volume(t.volumeM3)}`).join(' ; ') || 'Rien de prévu');
+  return {
+    entetes: ['Équipe', ...semaines.map((s) => `Semaine du ${dateEnClair(s.du)}`)],
+    lignes: equipes.filter((e) => e.etat !== 'incomplete').map(({ id }) => [nomDeLEquipe(id), ...travail(id)]),
+  };
+}
+
+export const SI_RIEN_NE_S_ARRETE = 'Ce que vos équipes feront si rien n’arrête les chantiers : un sol trop humide ou un danger de feu extrême décale tout.';
 export const AUCUN_CHANTIER = 'Aucun chantier pour l’instant. Vos équipes travaillent sur les coupes que vous achetez, et aujourd’hui seule votre scierie en achète. Le bois de vos forêts se vend sur pied : son acheteur s’occupe du chantier.';
 export const COMMENT_CA_MARCHE = 'Vos équipes prennent d’abord vos chantiers les plus anciens, un à la fois, sans attendre leur tour derrière les autres. Une coupe confiée à une entreprise entre dans la file du bassin. Décalé, un chantier laisse passer ceux qui arrivent avant sa nouvelle date. Pour l’avancer, une équipe vient exprès d’une autre région : elle coûte plus cher, et les autres chantiers du bassin gardent leur tour. Ne décalez pas un chantier sans fin : une coupe achetée et jamais commencée revient à son vendeur. Les dates supposent que rien n’arrête les chantiers d’ici là.';
 export const POURQUOI_TOUT_EST_ARRETE: Record<NonNullable<Equipes['arret']>, string> = {

@@ -34,7 +34,7 @@ export function lireLesAchats(saisies: Saisie[], bois: BoisDuBassin): LigneDAcha
 
 // ---------------------------------------------------------------- chantiers
 
-export const COMMENT_COMMENCER = 'Un chantier coché commence quand son tour vient, s’il vient cette semaine-là. Un chantier qui n’est pas coché attend, et garde sa place dans la file. Ceux qui ont commencé continuent.';
+export const COMMENT_COMMENCER = 'Un chantier coché commence quand son tour vient, s’il vient cette semaine-là. Un chantier qui n’est pas coché attend, et garde sa place dans la file. Ceux qui ont commencé continuent. Donné à une de vos équipes, un chantier l’attend toute la semaine, même si une autre est libre ; elle finit d’abord celui qu’elle a commencé, puis le prend avant les autres.';
 export const AUCUN_CHANTIER_A_COMMENCER = 'Aucun de vos chantiers n’attend de commencer.';
 
 // Ceux qui n'ont pas commencé, et qu'aucune équipe ne vient faire exprès.

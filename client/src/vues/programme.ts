@@ -19,7 +19,7 @@ const MANUEL = 'Vous remplissez chaque semaine vous-même.';
 export const TEXTES_DES_PLANS = {
   production: { question: 'Qui décide de ce que la ligne scie ?', titre: 'Ce que la ligne sciera', automatique: 'La ligne scie tout votre bois, du plus ancien au plus récent.', assiste: ASSISTE, manuel: MANUEL },
   achats: { question: 'Qui choisit les bois à acheter ?', titre: 'Les bois à acheter', automatique: 'La scierie suit votre consigne d’achat ; sans consigne, elle achète de quoi tourner.', assiste: ASSISTE, manuel: MANUEL },
-  chantiers: { question: 'Qui décide des chantiers à commencer ?', titre: 'Les chantiers qui peuvent commencer', automatique: 'Chaque chantier commence dès que son tour vient.', assiste: ASSISTE, manuel: MANUEL },
+  chantiers: { question: 'Qui décide des chantiers à commencer ?', titre: 'Les chantiers qui peuvent commencer, et qui les fait', automatique: 'Chaque chantier commence dès que son tour vient.', assiste: ASSISTE, manuel: MANUEL },
   camions: { question: 'Qui fait venir les camions ?', titre: 'Les camions à réserver', automatique: 'Les camions viennent prendre votre bois dès qu’ils peuvent, dans l’ordre de votre consigne.', assiste: ASSISTE, manuel: MANUEL },
 } satisfies Record<string, TextesDuPlan>;
 

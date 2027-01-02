@@ -3,6 +3,7 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
+import type { ChantierDuPlan } from '../../../noyau/src/partie-assemblee/chantiers';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import { lireOrdreDePlan, type OrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
@@ -102,7 +103,7 @@ describe('les semaines de chantiers', () => {
     });
     lundi = mesEquipes(depart).planDesChantiers.semaines[0].lundi;
   }, 120_000);
-  const commences = (etat: EtatPartie, ids: number[]) => ids.filter((id) => !mesEquipes(etat).chantiers.some((c) => c.id === id && c.peutEtreDecale));
+  const commences = (etat: EtatPartie, lignes: ChantierDuPlan[]) => lignes.filter((l) => !mesEquipes(etat).chantiers.some((c) => c.id === l.chantier && c.peutEtreDecale));
 
   it('le chantier proposé commence cette semaine-là ; hors du plan, il attend, puis commence après', () => {
     const { proposition } = mesEquipes(depart).planDesChantiers.semaines[0];
@@ -111,13 +112,13 @@ describe('les semaines de chantiers', () => {
     const retenue = planifier(depart, { type: 'planifier_les_chantiers', lundi, lignes: [] });
     expect(mesEquipes(retenue).planDesChantiers.niveau).toBe('manuel');
     // La prévision connaît le plan : ces chantiers ne s'annoncent plus avant la fin de la semaine.
-    expect(mesEquipes(retenue).chantiers.filter((c) => proposition.includes(c.id)).every((c) => c.debutPrevuLe! > lundi + 7)).toBe(true);
+    expect(mesEquipes(retenue).chantiers.filter((c) => proposition.some((l) => l.chantier === c.id)).every((c) => c.debutPrevuLe! > lundi + 7)).toBe(true);
     expect(commences(jusquA(retenue, lundi + 7), proposition)).toEqual([]);
     expect(commences(jusquA(retenue, lundi + 60), proposition)).toEqual(proposition);
   }, 60_000);
 
   it('un chantier inconnu se refuse', () => {
-    expect(partie.refusDePlan(depart, { type: 'planifier_les_chantiers', lundi, lignes: [999_999] })).toBe('chantier_inconnu');
+    expect(partie.refusDePlan(depart, { type: 'planifier_les_chantiers', lundi, lignes: [{ chantier: 999_999, equipe: null }] })).toBe('chantier_inconnu');
   });
 });
 

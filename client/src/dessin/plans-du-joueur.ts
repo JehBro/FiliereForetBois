@@ -1,11 +1,13 @@
 // Dessin des semaines d'achats, de chantiers et de camions (U-0147).
 
 import type { LigneDAchat } from '../../../noyau/src/partie-assemblee/achats-du-scieur';
+import type { ChantierDuPlan } from '../../../noyau/src/partie-assemblee/chantiers';
 import type { OrdreDePlan } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import type { VoyagePlanifie } from '../../../noyau/src/partie-assemblee/voyages-reserves';
 import type { BoisDuBassin } from '../../../noyau/src/supply/consignes';
 import type { Voyages } from '../vues/depot';
-import type { Equipes } from '../vues/equipes';
+import { choixDeLEquipe, type Equipes } from '../vues/equipes';
+import { nomDeLaParcelle } from '../vues/evenements';
 import {
   AUCUN_CAMION_A_RESERVER, AUCUN_CHANTIER_A_COMMENCER, boisARetirer, champsDesAchats, champsDesCamions, chantiersACommencer, COMMENT_ACHETER, COMMENT_COMMENCER, COMMENT_ENLEVER, intituleDuChantier, lireLesAchats, lireLesCamions, prixDeLaSemaine, RIEN_A_ACHETER, saisiesDesAchats, saisiesDesCamions,
 } from '../vues/plans-du-joueur';
@@ -33,7 +35,7 @@ export const planDAchats = ({ rang: scierie, planDAchats: plan }: MaScierie, boi
   },
 });
 
-export const planDesChantiers = ({ chantiers, planDesChantiers: plan }: Equipes, planifier: Planifier): HTMLElement[] => planParSemaine<number, Equipes['planDesChantiers']['semaines'][number]>({
+export const planDesChantiers = ({ chantiers, equipes, planDesChantiers: plan }: Equipes, planifier: Planifier): HTMLElement[] => planParSemaine<ChantierDuPlan, Equipes['planDesChantiers']['semaines'][number]>({
   ...plan,
   textes: TEXTES_DES_PLANS.chantiers,
   choisir: (niveau) => planifier({ type: 'choisir_le_niveau_des_chantiers', niveau }),
@@ -41,13 +43,18 @@ export const planDesChantiers = ({ chantiers, planDesChantiers: plan }: Equipes,
   remplir(niveau, semaine) {
     const possibles = chantiersACommencer(chantiers);
     if (possibles.length === 0) return AUCUN_CHANTIER_A_COMMENCER;
-    const inscrits = new Set(lignesInscrites(niveau, semaine));
+    const inscrits = new Map(lignesInscrites(niveau, semaine).map((l) => [l.chantier, l.equipe]));
     const cases = possibles.map((chantier) => {
       const coche = element('input', { type: 'checkbox' });
       coche.checked = inscrits.has(chantier.id);
-      return { id: chantier.id, coche, ligne: element('label', { class: 'case-a-cocher' }, coche, element('span', {}, intituleDuChantier(chantier))) };
+      const equipe = element('select', { 'aria-label': `Équipe pour ${nomDeLaParcelle(chantier.unite)}` }, ...choixDeLEquipe(chantier, equipes).map((c) => element('option', { value: c.valeur }, c.libelle)));
+      equipe.value = String(inscrits.get(chantier.id) ?? '');
+      // L'équipe inscrite a été vendue, ou le chantier confié à une entreprise.
+      if (equipe.selectedIndex < 0) equipe.value = '';
+      const intitule = element('label', { class: 'case-a-cocher' }, coche, element('span', {}, intituleDuChantier(chantier)));
+      return { id: chantier.id, coche, equipe, ligne: element('div', { class: 'chantier-a-commencer' }, intitule, ...(chantier.equipesPossibles.length === 0 ? [] : [element('span', { class: 'consigne-saisie' }, equipe)])) };
     });
-    return { contenu: [...cases.map((c) => c.ligne), aide(COMMENT_COMMENCER)], lire: () => cases.filter((c) => c.coche.checked).map((c) => c.id) };
+    return { contenu: [...cases.map((c) => c.ligne), aide(COMMENT_COMMENCER)], lire: () => cases.filter((c) => c.coche.checked).map((c) => ({ chantier: c.id, equipe: c.equipe.value === '' ? null : Number(c.equipe.value) })) };
   },
 });
 

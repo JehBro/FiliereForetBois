@@ -123,6 +123,15 @@
   align-items: baseline;
 }
 
+.chantier-a-commencer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+}
+
 .mes-scieries {
   display: flex;
   flex-wrap: wrap;

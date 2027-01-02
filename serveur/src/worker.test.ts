@@ -324,7 +324,7 @@ describe('premier lancement (V16), de bout en bout', () => {
     const [{ lundi }] = planDesChantiers.semaines;
     expect((await commander({ type: 'planifier_les_camions', lundi, lignes: [] })).statut).toBe(202);
     expect((await appeler('GET', '/api/depot', session)).corps).toMatchObject({ voyageEnAttente: true, voyages: { plan: { niveau: 'manuel' } } });
-    expect((await commander({ type: 'planifier_les_chantiers', lundi, lignes: [1, 'deux'] })).corps).toEqual({ erreur: 'commande_refusee' });
+    expect((await commander({ type: 'planifier_les_chantiers', lundi, lignes: [{ chantier: 1, equipe: 'deux' }] })).corps).toEqual({ erreur: 'commande_refusee' });
     expect((await commander({ type: 'planifier_les_achats', scierie: 0, lundi, lignes: [] })).corps).toEqual({ erreur: 'scierie_inconnue' });
     expect((await appeler('GET', '/api/scieries', session)).corps.bois.classesDeDiametre.length).toBeGreaterThan(0);
   }, 30_000);

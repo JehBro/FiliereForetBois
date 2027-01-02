@@ -52,6 +52,13 @@ export interface BoisDuChantier {
   enVente?: true;
 }
 
+// Une ligne du carnet de chantiers (U-0147, U-0149) : ce chantier peut commencer cette semaine-là.
+export interface ChantierDuPlan {
+  chantier: number;
+  // Celle de ses équipes qui le fera ; null : la première libre, ou les ETF s'il leur est confié.
+  equipe: number | null;
+}
+
 export type OrdreDExploitation =
   | { type: 'ouvrir_un_chantier'; chantier: BoisDuChantier }
   | { type: 'remettre_en_vente'; id: number }
@@ -132,23 +139,32 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
   // D-0293 P2 : gazole, assurance et transferts de machines.
   const annexes = (montant: Centimes): Centimes => Math.round(monde().recolte.chargesAnnexesETF(montant));
 
+  const rendementDe = (chaine: NomDeChaine): number => chaines.find((c) => c.nom === chaine)!.rendementM3ParJour;
+
+  // Ses équipes au complet qui savent travailler sur cette parcelle, et le temps qu'il leur faut (D-0154).
+  const equipesPour = ({ unite }: Pick<BoisDuChantier, 'unite'>, volume: Volume, lire: LireModule): { equipe: number; jours: number }[] =>
+    equipesDuJoueur(lire)
+      .filter((e) => estComplete(e) && peutTravailler(e.chaine, monde().unites[unite].terrain))
+      .map(({ id, chaine }) => ({ equipe: id, jours: Math.ceil(versM3(volume) / rendementDe(chaine)) }));
+
   // U-0147 : une semaine que le joueur a fixée, seuls ses chantiers du plan commencent. Celui d'une équipe venue exprès est déjà payé.
-  function horsDuPlan(bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): (c: Chantier) => boolean {
-    const lignes = lignesDeLaSemaine(lire<EtatDesPlans>('plans').chantiers, lundiDe(jour, p));
+  function horsDuPlan(bois: Map<number, BoisDuChantier>, lignes: ChantierDuPlan[] | null): (c: Chantier) => boolean {
     return (c) => {
       const { acheteur, entame, avance } = bois.get(c.id)!;
-      return lignes !== null && acheteur === monde().joueur && !entame && !avance && c.equipe === undefined && !lignes.includes(c.id);
+      return lignes !== null && acheteur === monde().joueur && !entame && !avance && c.equipe === undefined && !lignes.some((l) => l.chantier === c.id);
     };
   }
 
   function journee({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour, jourDuPlan: Jour = jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
-    const retenu = horsDuPlan(bois, lire, jourDuPlan);
-    const { etat, sorties } = journeeDesEquipes({ equipes, chantiers: tous.filter((c) => !retenu(c)) }, bois, lire, jour);
+    const lignes = lignesDeLaSemaine(lire<EtatDesPlans>('plans').chantiers, lundiDe(jourDuPlan, p));
+    const retenu = horsDuPlan(bois, lignes);
+    const reserves = new Map((lignes ?? []).flatMap((l) => (l.equipe === null ? [] : [[l.chantier, -l.equipe]])));
+    const { etat, sorties } = journeeDesEquipes({ equipes, chantiers: tous.filter((c) => !retenu(c)) }, bois, lire, jour, reserves);
     return { etat: { ...etat, chantiers: [...etat.chantiers, ...tous.filter(retenu)] }, sorties };
   }
 
   // Les ETF d'un côté, les équipes du joueur de l'autre, et à part chaque équipe venue pour un seul chantier.
-  function journeeDesEquipes({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour): { etat: EtatExploitation; sorties: SortieDuJour[] } {
+  function journeeDesEquipes({ equipes, chantiers: tous }: EtatExploitation, bois: Map<number, BoisDuChantier>, lire: LireModule, jour: Jour, reserves: ReadonlyMap<number, number>): { etat: EtatExploitation; sorties: SortieDuJour[] } {
     const avances = tous
       .filter((c) => bois.get(c.id)!.avance)
       .map((c) => avancerUnJour({ equipes: [{ id: EQUIPE_VENUE_EXPRES, chaine: c.chaine, region: c.region }], chantiers: [c] }, jour, chaines, 1));
@@ -170,7 +186,7 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
     const equipesPresentes = mesEquipes(lire);
     // Une équipe revendue ou saisie laisse son chantier à la suivante.
     const attribues = siens.map(({ equipe, ...c }): Chantier => (equipesPresentes.some((e) => e.id === equipe) ? { ...c, equipe } : c));
-    const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain));
+    const affectes = affecterMesEquipes(attribues, equipesPresentes, (chaine, c) => peutTravailler(chaine, monde().unites[bois.get(c.id)!.unite].terrain), reserves);
     const joueur = avancerUnJour({ equipes: [], chantiers: affectes }, jour, chaines, 1);
     return avecLesAvances({ equipes, chantiers: [...etf.etat.chantiers, ...joueur.etat.chantiers, ...decales] }, [...etf.sorties, ...joueur.sorties]);
   }
@@ -189,8 +205,20 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
     }
   }
 
+  function refus(commande: CommandeDeChantier, lire: LireModule): RefusDeChantier | null {
+    const { chantier } = commande;
+    const { bois, chantiers } = lire<EtatDeLExploitation>('exploitation');
+    const vise = bois.find((b) => b.id === chantier && b.acheteur === monde().joueur);
+    if (vise === undefined) return 'chantier_inconnu';
+    if (vise.enVente) return 'chantier_en_vente';
+    if (vise.entame || chantiers.chantiers.some((c) => c.id === chantier && c.equipe !== undefined)) return 'chantier_commence';
+    if (!peutEtreAvance(vise.avance === true)) return 'chantier_deja_avance';
+    return commande.type === 'confier_un_chantier' && commande.aMesEquipes && !jeSaisFaire(lire, vise.unite) ? 'pas_d_equipe' : null;
+  }
+
   return {
     jeSaisFaire,
+    equipesPour,
     chaineDesETF,
     annexes,
     journeesAVenir,
@@ -211,15 +239,14 @@ export function creerReglesDeChantier(monde: () => Monde, p: Parametres) {
 
     journee,
 
-    refus(commande: CommandeDeChantier, lire: LireModule): RefusDeChantier | null {
-      const { chantier } = commande;
-      const { bois, chantiers } = lire<EtatDeLExploitation>('exploitation');
-      const vise = bois.find((b) => b.id === chantier && b.acheteur === monde().joueur);
-      if (vise === undefined) return 'chantier_inconnu';
-      if (vise.enVente) return 'chantier_en_vente';
-      if (vise.entame || chantiers.chantiers.some((c) => c.id === chantier && c.equipe !== undefined)) return 'chantier_commence';
-      if (!peutEtreAvance(vise.avance === true)) return 'chantier_deja_avance';
-      return commande.type === 'confier_un_chantier' && commande.aMesEquipes && !jeSaisFaire(lire, vise.unite) ? 'pas_d_equipe' : null;
+    refus,
+
+    // Un chantier qui a commencé continue, quel que soit le plan ; seule une équipe qui sait le faire peut le recevoir.
+    refusDAffecter({ chantier, equipe }: ChantierDuPlan, lire: LireModule): RefusDeChantier | null {
+      const refuse = refus({ type: 'decaler_un_chantier', chantier }, lire);
+      if (refuse !== null || equipe === null) return refuse;
+      const bois = lire<EtatDeLExploitation>('exploitation').bois.find((b) => b.id === chantier)!;
+      return bois.enPropre && equipesPour(bois, 0, lire).some((e) => e.equipe === equipe) ? null : 'pas_d_equipe';
     },
   };
 }
