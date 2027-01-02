@@ -237,7 +237,7 @@ export const Forets: ModuleForets = {
     return { rotationAns: rotationAnnees, partEnlevee: prelevementMax };
   },
   reglageIrregulierAdmis: (rotationAnnees, prelevementMax) => jardinage.reglageDuJardinagePermis({ rotationAnnees, prelevementMax, ordre: 'gros_d_abord' }, PARAMETRES_DU_JEU),
-  // Aucun refus du noyau ne lit la rotation (commandes-de-foret.ts).
+  // Aucun refus du noyau ne lit la rotation : vérifié dans la partie, par outils/preparation-scenario (conduite-des-forets).
   coupeIrregulierePermise: () => true,
   voieDeLaCoupeProgrammee: ({ rattacheeAUneScierieDuJoueur }) => calendrier.voieProposee(rattacheeAUneScierieDuJoueur),
   automatiqueDesCoupesAuDepart: () => calendrier.automatiqueEstActif({}),
