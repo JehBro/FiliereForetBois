@@ -26,6 +26,7 @@ import { listeDesForetsAGerer } from './gestion';
 import { listeDesForetsAVendre } from './forets-a-vendre';
 import { courbeDansLeTemps, DEMI_ECRAN } from './graphiques';
 import { onglets } from './onglets';
+import { dessinerLesDiametres } from './bois-par-diametre';
 import { calendrierDuMarche, previsionsDuMarche, type LirePrevisions } from './previsions';
 
 export interface AccesAuMarche {
@@ -132,6 +133,7 @@ function coupes(marche: Marche, offrir: AccesAuMarche['offrir'], voir: (unite: n
         element('h2', { tabindex: '-1' }, `${nomDeLaCoupe(coupe, toutes)} : coupe à vendre`),
         lignes(detailDeLaCoupe(coupe)),
         table(['Essence', 'Bois à scier', 'Bois d’industrie'], boisDeLaCoupe(coupe), 1),
+        ...dessinerLesDiametres(coupe.parDiametre),
         aide(commentElleSeVend(coupe)),
         faireUneOffre(coupe),
         bouton('Voir sur la carte', 'bouton-retour', () => voir(coupe.unite))));

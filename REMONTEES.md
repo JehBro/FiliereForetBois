@@ -36,6 +36,31 @@ B. Laisser l'industrie acheter sur pied d'avance, dans une limite à fixer, mêm
 C. Baisser la récolte de petits bois des bots quand l'industrie est pleine. Le vendeur attend au lieu de présenter en vain, mais les éclaircies prennent du retard.
 Recommandation du développeur : A, et confirmer les points 4 à 8. Le plus gros écart reste celui des prix, déjà en instruction ; non décidée.
 
+### Remontée R-120 : les bois trop gros pour une ligne sont sciés quand même ; quelle règle appliquer
+Où : U-0031 (Must), D-0005 à D-0007, D-0131 P2, D-0243 P4, D-0308 P6, D-0404 P2, D-0407 P4, U-0022
+Constat : en construisant U-0022, j'ai vérifié ce que devient un bois au-delà de la limite de diamètre d'une ligne. **Aucune règle ne s'applique dans la partie.** Le bois trop gros pour toutes les lignes du bassin part à l'industrie. Mais une scierie scie tout ce que n'importe quelle autre ligne du bassin pourrait scier, même au-delà de sa propre limite. Le prix et le délai de revente de D-0243 P4 sont écrits et testés, sans être branchés. La limite ne sert qu'à choisir entre les scieries du joueur (D-0341 P1).
+
+Deux règles se contredisent sur la suite :
+
+1. **D-0006, D-0007 et D-0243 P4** : le gros bois vient à la scierie, n'est pas payé au vendeur, attend sur le parc de 2 à 12 semaines en se dégradant, puis se revend à 50 % du prix du lot.
+2. **D-0404 P2 et D-0407 P4**, plus récentes : le bois qu'une scierie ne scie pas repart dès la forêt, sans passer par le parc, au meilleur prix entre le dehors et l'industrie. Elles parlent des essences, pas des diamètres.
+
+Il manque aussi un point pour appliquer la première : une coupe s'achète sur pied, à un prix pour le lot entier. « Pas payé au vendeur » peut vouloir dire que l'acheteur offre moins, ou que le vendeur est payé moins à la réception.
+
+La part de bois concernée dépend des limites des lignes, qui sont privées : je l'ai mesurée, elle est dans `rapports/rapports.md`, hors du dépôt.
+
+Lectures à confirmer, pour U-0022 :
+
+3. **Où se lit la répartition par diamètre** : sur chaque coupe de ses forêts une fois expertisée, sur chaque éclaircie au choix, sur chaque coupe à vendre, et sur ses chantiers pour ce qu'il reste à couper. Au catalogue, elle suit le volume annoncé, avec son erreur. Une fois au bord de la route, un lot ne garde que le diamètre moyen de ses arbres.
+4. **Ce qui est signalé** : le volume dont le petit bout, sous écorce, dépasse la limite de chaque scierie du joueur. L'écran dit « au-delà de la limite », sans annoncer de perte, puisque rien ne s'applique encore.
+
+Ce qui est bloqué : U-0031.
+Options vues :
+A. Traiter le gros bois comme les autres bois non sciés (règle 2). L'acheteur en tient compte dans son offre. Une seule règle pour tout le bois non scié, mais le gros bois ne pèse plus sur le parc.
+B. Appliquer la règle 1 à la lettre, l'acheteur comptant ce bois pour zéro dans son offre. Le parc s'encombre, et le vendeur perd à laisser trop grossir ses arbres. Deux règles à expliquer au joueur.
+C. Règle 2, mais avec la décote de 50 % sur le prix du dehors. Le vendeur perd à trop laisser grossir, sans file d'attente au parc.
+Recommandation du développeur : C, non décidée. Elle garde l'effet voulu par D-0005, un risque à couper trop tard, et n'ajoute qu'un cas à une règle déjà en place.
+
 ## Closes
 
 ### Remontée R-118 : séances remesurées avec D-0404, erreur de diagnostic dans R-115 ; lectures à confirmer

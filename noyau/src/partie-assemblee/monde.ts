@@ -24,13 +24,13 @@ import { creerAttenteEnForet, type AttenteEnForet } from '../supply/attente-en-f
 import { degradationDesEssences } from '../supply/degradation';
 import type { ClasseQualite } from '../supply/stocks';
 import { diametreMoyen } from '../foret/coupe-finale';
-import { bornesDeSciage, finBoutDesBilles, facteurDeQualite, partsSciables, type PartsSciables } from './bois-du-bassin';
+import { bornesDeSciage, finBoutDesBilles, facteurDeQualite, partsSciables, partsTropGrosses, type PartsSciables } from './bois-du-bassin';
 import { chargeParCamionM3, coutDuVoyage, journeeDeCamionDepuis, voyagesParJour, type ParametresCoutVoyage, type ParametresJourneeDeCamion } from '../supply/transport';
 import { lesPlacesDeDepot, lesProprietaires, lesUnites, type Proprietaire, type UniteDuMonde } from './unites-du-monde';
 import { creerReglesDeSechage, type Sechage } from './sechage-des-scieries';
 import { MILIEU_DE_LA_PLAGE } from './valeur-des-forets';
 import type { DepartDuScenario } from './depart-du-scenario';
-import { lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
+import { TAILLES_DE_LIGNE, lireValeursDeLaPartie, type CorrespondanceDEssence, type QualiteSciable, type TailleDeLigne, type ValeursDeLaPartie } from './valeurs';
 
 export interface Scierie {
   id: string;
@@ -140,6 +140,8 @@ export interface Monde {
   partsDesEssences: Record<string, number>;
   // Par essence, part de chaque classe de diamètre qui se vend comme bois d'œuvre dans le bassin.
   partsSciables: PartsSciables;
+  // Par ligne puis par essence, part de chaque classe trop grosse pour elle (D-0005).
+  partsTropGrosses: Record<TailleDeLigne, PartsSciables>;
   // Par essence, le bois à scier des forêts du premier jour, rangé selon le diamètre moyen de leurs arbres.
   volumesParDiametre: Record<string, number[]>;
   // CVO des scieries et des ETF, en dix-millièmes de leur chiffre d'affaires.
@@ -249,6 +251,7 @@ export function creerMonde({ paquet: bassin, region, qualites, hauteurs }: Bassi
     diametresCm,
     partsDesEssences,
     partsSciables: partsDuBoisDOeuvre(partsSciables(Object.keys(essences), scieries.map((s) => s.ligne), diametresCm, p), essences),
+    partsTropGrosses: partsTropGrosses(Object.keys(essences), [...TAILLES_DE_LIGNE], diametresCm, p),
     tauxCvo: { scierie: tauxEnDixMilliemes(cvo.exploitation_sciage_connexes), etf: tauxEnDixMilliemes(cvo.etf) },
     chargesMensuelles: {},
     tresoreriesDeDepart: {},

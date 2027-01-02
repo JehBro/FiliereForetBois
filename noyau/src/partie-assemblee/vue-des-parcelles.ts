@@ -20,6 +20,7 @@ import { lireListe, lireNombre, lireTable, type Parametres } from '../parametres
 import { debutDeLAnnee } from '../temps/calendrier';
 import { avecLeGain } from '../foret/gain-de-qualite';
 import type { ClasseQualite } from '../supply/stocks';
+import { arbresDeLaCoupe, boisParDiametre, type BoisParDiametre } from './bois-par-diametre';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
 import { creerDebroussaillement } from './debroussaillement-des-forets';
 import type { creerReglementation } from './autorisations';
@@ -82,6 +83,8 @@ export interface CoupeProposee<Date = number> {
   // null sans expertise : le joueur vend alors sans connaître son bois.
   volumeM3: number | null;
   valeurCentimes: Centimes | null;
+  // null aussi sans expertise (U-0022).
+  parDiametre: BoisParDiametre | null;
   // Faux quand elle ne donne que du bois d'industrie, vendu de gré à gré (D-0407 P2) ; vrai tant que le joueur ne sait pas.
   seanceOuverte: boolean;
   // Attente d'une autorisation avant la mise en vente ; 0 si elle est permise d'office.
@@ -353,13 +356,14 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         sorte,
         volumeM3: bois === null ? null : versM3(volumeTotal(bois)),
         valeurCentimes,
+        parDiametre: bois === null ? null : boisParDiametre(arbresDeLaCoupe(estimee!, connue!), bois, siennes, monde()),
         seanceOuverte: bois === null || peutPasserEnSeance(bois),
         autorisationMois: verdict.statut === 'permise' ? 0 : lireNombre(p, 'delai_autorisation_coupe_mois'),
         amendeEncourueCentimes: verdict.statut === 'permise' ? null : verdict.amendeEncourueCentimes,
         prevueAuPlanPour: prevue === null ? null : debutDeLAnnee(prevue.annee),
         surfaceDUnSeulTenantHa: seulTenantHa === null || seulTenantHa === surfaceHa(rang) ? null : seulTenantHa,
         limiteDeCertificationHa: repartDeZero && estCertifiee && certifications.depasseLaLimite(rang, vraie) ? certifications.limiteDeCoupeRaseHa(rang, vraie) : null,
-        eclaircies: possible.eclaircie === undefined ? [] : eclairciesDe(rang, connue, indices),
+        eclaircies: possible.eclaircie === undefined ? [] : eclairciesDe(rang, connue, indices, siennes),
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
         prixMinimumCentimes: valeurCentimes === null ? null : prixMinimum(valeurCentimes),
         scieriesPossibles: siennes.filter((s) => peutToutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),

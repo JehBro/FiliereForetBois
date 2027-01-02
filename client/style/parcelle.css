@@ -119,6 +119,12 @@
   fill: var(--foret);
 }
 
+.graphique-barre-signalee {
+  fill: var(--fond);
+  stroke: var(--refus);
+  stroke-width: 2;
+}
+
 .graphique-ligne {
   fill: none;
   stroke: var(--foret);

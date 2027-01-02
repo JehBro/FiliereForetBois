@@ -67,7 +67,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, seanceOuverte: true, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null, prevueAuPlanPour: null, eclaircies: [] };
+    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, parDiametre: null, seanceOuverte: true, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null, prevueAuPlanPour: null, eclaircies: [] };
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 
@@ -127,7 +127,7 @@ describe('la fiche d\'une parcelle', () => {
 
   it('choisir une éclaircie change le volume, la valeur et la grosseur des arbres enlevés (U-0019)', () => {
     const choix = (mode: 'par_le_bas' | 'systematique', taux: number, gainDeQualite: number, cibleManquee = false) =>
-      ({ mode, taux, gainDeQualite, parDefaut: false, estimation: { volumeM3: 100 * taux, valeurCentimes: 100_000 * taux, prixMinimumCentimes: 90_000 * taux, rapportObtenu: 0.6, cibleManquee } });
+      ({ mode, taux, gainDeQualite, parDefaut: false, estimation: { volumeM3: 100 * taux, valeurCentimes: 100_000 * taux, prixMinimumCentimes: 90_000 * taux, rapportObtenu: 0.6, cibleManquee, parDiametre: null } });
     const liste = [choix('par_le_bas', 0.1, 0.05), { ...choix('par_le_bas', 0.15, 0.05), parDefaut: true }, choix('systematique', 0.1, 0, true)];
     expect(eclaircieChoisie(liste, 'systematique', 0.1)).toBe(liste[2]);
     expect(lignesDeLEclaircie(liste[1]).map(([, valeur]) => espacesSimples(valeur))).toEqual(['15 m³', '150 €', '0,6 fois l’arbre moyen']);

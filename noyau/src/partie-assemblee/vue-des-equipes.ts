@@ -6,11 +6,13 @@ import { versM3, type Volume } from '../foret/grandeurs';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import type { TypeDEquipe } from '../recolte/equipes';
+import { boisParDiametre, type BoisParDiametre } from './bois-par-diametre';
 import { arretDesChantiers, datesAffichees, type ArretDesChantiers } from './arrets-de-chantier';
 import { creerCoupeNonExploitee } from '../marche/coupe-non-exploitee';
 import { creerReglesDeChantier, type BoisDuChantier, type ChantierDuPlan, type EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import type { EtatDesEmprunts } from './emprunts';
+import { scieriesDuJoueur } from './exploitants';
 import { CHAINES_DU_JOUEUR, creerMateriel, equipesDuJoueur, type Machine } from './materiel-du-joueur';
 import type { Monde } from './monde';
 import { creerPatrimoineDuJoueur } from './patrimoine-du-joueur';
@@ -49,7 +51,9 @@ export interface ModeleDEquipe {
 export interface ChantierDuJoueur<Date = number> {
   id: number;
   unite: number;
+  // Ce qu'il reste à couper.
   volumeM3: number;
+  parDiametre: BoisParDiametre | null;
   aMesEquipes: boolean;
   etat: 'au_travail' | 'en_attente' | 'en_vente' | ArretDesChantiers;
   // Au rythme d'aujourd'hui ; null au-delà de l'horizon, ou quand le chantier est arrêté.
@@ -188,6 +192,7 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
     // Personne ne sait quand l'arrêt finira.
     const arret = arretDesChantiers(lire, monde(), jour);
     const previsions = datesAffichees(arret !== null) ? auRythmeDAujourdhui : new Map<number, Prevision>();
+    const siennes = scieriesDuJoueur(lire, monde());
     return siensDe(lire).map((b): ChantierDuJoueur => {
       const chantier = exploitation.chantiers.chantiers.find((c) => c.id === b.id)!;
       const prevision = previsions.get(b.id);
@@ -198,6 +203,7 @@ export function creerVueDesEquipes(monde: () => Monde, p: Parametres) {
         id: b.id,
         unite: b.unite,
         volumeM3: versM3(chantier.volumeRestant),
+        parDiametre: boisParDiametre(b.arbres ?? [], b.composants, siennes, monde(), versM3(chantier.volumeRestant)),
         aMesEquipes,
         etat: b.enVente ? 'en_vente' : (arret ?? (enCours ? 'au_travail' : 'en_attente')),
         debutPrevuLe: enCours ? null : (prevision?.debut ?? null),

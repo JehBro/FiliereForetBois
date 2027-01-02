@@ -6,11 +6,14 @@
 
 import type { Centimes } from '../argent/argent';
 import { versM3 } from '../foret/grandeurs';
+import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { positionDansLAnnee } from '../temps/calendrier';
 import type { EtatDuJournal } from './bilan-du-mois';
+import { arbresDeLaCoupe, boisParDiametre, type BoisParDiametre } from './bois-par-diametre';
+import type { EtatDeLExploitation } from './chantiers';
 import type { LireModule } from './commandes-de-foret';
 import { creerVerificationDesCoupes, disponiblePourUneCoupe, type RefusDeCoupe } from './coupes-achetees-par-le-joueur';
 import { contratsDuJoueur, creerReglesDesContrats, dureesDesContrats, finDuContrat, finDeLAnnee } from './contrats-d-appro';
@@ -34,6 +37,8 @@ export interface CoupeEnVente<Date = number> {
   // Volume annoncé, avec son erreur d'estimation (D-0176).
   volumeM3: number;
   bois: { essence: string; aScierM3: number; industrieM3: number }[];
+  // Ce même volume par classe de diamètre (U-0022) ; null s'il n'est pas connu.
+  parDiametre: BoisParDiametre | null;
   foretPublique: boolean;
   // Arbres déjà morts, par une tempête ou des scolytes : le jour des plus anciens. null : arbres vivants.
   mortsLe: Date | null;
@@ -184,6 +189,12 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
     const seanceDe = (lot: LotSurPied) =>
       seances.find((j) => j - lot.enVenteDepuis! >= ventes.joursDePublication && (estGrande(j) || !estPublic(lot, monde()))) ?? null;
 
+    // Une coupe remise en vente n'est plus en forêt : son chantier la connaît.
+    const arbresDe = (lot: LotSurPied) =>
+      (lot.revente === undefined
+        ? arbresDeLaCoupe(lot, lire<EtatDeLaForet>('croissance').unites[lot.unite])
+        : (lire<EtatDeLExploitation>('exploitation').bois.find((b) => b.id === lot.revente!.chantier)?.arbres ?? []));
+
     function coupe(lot: LotSurPied): CoupeEnVente {
       const m3 = versM3(lot.volumeAnnonce);
       const negociation = negociations.find((n) => n.lot === lot.id);
@@ -194,6 +205,7 @@ export function creerVueDuMarche(monde: () => Monde, p: Parametres) {
         essencePrincipale: essenceDominante(lot.composants),
         volumeM3: m3,
         bois: boisAnnonce(lot),
+        parDiametre: boisParDiametre(arbresDe(lot), lot.composants, siennes, monde(), m3),
         foretPublique: estPublic(lot, monde()),
         mortsLe: lot.chablis ? Math.min(...lot.composants.map((c) => c.mortLe!)) : null,
         exploitationM3Centimes: lot.exploitationM3,
