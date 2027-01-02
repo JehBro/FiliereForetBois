@@ -17,7 +17,7 @@ import { joueurPeutLivrerSaScierie, joueurPeutVendreLuiMeme } from '../marche/fo
 import { coupeProgrammee, refusDuMois, type DemandeDeCoupe } from './calendrier-de-coupes';
 import { creerCertifications, REFERENTIELS, type Referentiel } from './certifications-des-forets';
 import type { EtatDeLExploitation } from './chantiers';
-import { peutScier } from './bots';
+import { peutToutScier } from './bots';
 import { boisDeLaCoupe, intensitePermise, type ChoixDEclaircie } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import { creerVerificationDesPrets, lirePretDemande, type RefusDePret } from './emprunts';
@@ -315,7 +315,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (estSaisie(lire, scierie.id)) return 'scierie_saisie';
         const foret = lire<EtatDeLaForet>('croissance').unites[unite];
         const composants = boisDeLaCoupe(coupeDuJoueur(commande.coupe, foret, monde(), p, commande.eclaircie)!, foret, monde());
-        return peutScier(scierie, { composants }, monde()) ? null : 'bois_inadapte';
+        return peutToutScier(scierie, { composants }, monde()) ? null : 'bois_inadapte';
       }
       // Le reste se vérifie le mois venu : d'ici là, la forêt aura poussé et le chantier en cours sera fini.
       case 'programmer_une_coupe': {

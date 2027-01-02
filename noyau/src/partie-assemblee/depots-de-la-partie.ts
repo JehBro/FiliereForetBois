@@ -151,7 +151,7 @@ export const prixDuRenforcement = (metres: number, monde: Monde): Centimes => de
 export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: ReturnType<typeof creerVerificationDuDepot>['refus']): ModuleDuNoyau {
   const regles = creerReglesDuDepot(p);
   const aides = creerAidesAuxChablis(monde, p);
-  const depenser = (contexte: ContexteDePas, montant: Centimes, poste: 'achat_de_terrain' | 'achat_de_depot' | 'depot' | 'renforcement_de_desserte', unite: number | null = null) => {
+  const depenser = (contexte: ContexteDePas, montant: Centimes, poste: 'achat_de_terrain' | 'achat_de_depot' | 'depot' | 'renforcement_de_desserte' | 'entretien_de_la_desserte', unite: number | null = null) => {
     if (montant > 0) payer(contexte, { de: monde().joueur, vers: EXTERIEUR, montant, motif: { poste, ...(unite === null ? {} : { unite }) } });
   };
 
@@ -231,6 +231,10 @@ export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: Re
     depenser(contexte, Math.round(parAn / MOIS_PAR_AN), 'depot');
   }
 
+  function entretenirLesDessertes({ renforcements }: EtatDesDepots, contexte: ContexteDePas): void {
+    for (const { unite, achete } of renforcements) depenser(contexte, Math.round(regles.entretienDeLaDesserteParAn(achete.prix) / MOIS_PAR_AN), 'entretien_de_la_desserte', unite);
+  }
+
   // D-0332 P2 : le joueur sait que du bois à lui est bloqué, dès que les pistes se ferment.
   function direCeQuiEstBloque(contexte: ContexteDePas): void {
     const { lire, jourDeJeu } = contexte;
@@ -251,7 +255,10 @@ export function creerDepotsDuJoueur(monde: () => Monde, p: Parametres, refus: Re
         // Un aménagement sans autorisation à attendre a déjà été annoncé.
         if (amenagements.some((a) => a.ouvreLe === contexte.jourDeJeu && a.ouvreLe > a.achete.jour)) annoncer(contexte, { unite: null, nom: 'depot_ouvert' });
       }
-      if (estPremierJourDuMois(contexte.jourDeJeu)) payerLaGarde(etat.depots, contexte);
+      if (estPremierJourDuMois(contexte.jourDeJeu)) {
+        payerLaGarde(etat.depots, contexte);
+        entretenirLesDessertes(etat, contexte);
+      }
       return etat;
     },
     // Le contenu a été lu à la réception (lireCommandeDeDepot).

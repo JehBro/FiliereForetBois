@@ -191,12 +191,15 @@ describe('les places de dépôt du bassin (D-0332 P1 et P2)', () => {
     const lot = { ...stocks(ete).lots[0], unite: loin, volume: 10_000 };
     expect(creerDepose([], monde(), rien, 0)(lot).surPiste).toBe(true);
     const aMoi = possede(ete, loin);
-    const [{ metres, prixCentimes }] = partie.vueDuDepot(aMoi).dessertes;
+    const [{ metres, prixCentimes, entretienParAnCentimes }] = partie.vueDuDepot(aMoi).dessertes;
     expect(metres).toBe(Math.ceil(monde().unites[loin].distanceARouteM - 500));
     // 50 € le mètre (D-0247).
     expect(prixCentimes).toBe(metres * 5000);
     const renforcee = demander(aMoi, 'depot_du_joueur', { type: 'renforcer_la_desserte', unite: loin });
     expect(paye(renforcee, 'renforcement_de_desserte')).toBe(prixCentimes);
+    // 2 % de son prix par an, un douzième chaque mois (D-0246 P7, D-0247 P6).
+    expect(entretienParAnCentimes).toBe(prixCentimes * 0.02);
+    expect(paye(attendre(renforcee, 31), 'entretien_de_la_desserte')).toBe(Math.round(entretienParAnCentimes / 12));
     expect(creerDepose([], monde(), renforcee.modules.depot_du_joueur as EtatDesDepots, 0)(lot).surPiste).toBeUndefined();
     expect(partie.refusDeDepot(renforcee, { type: 'renforcer_la_desserte', unite: loin })).toBe('desserte_deja_bonne');
     expect(partie.refusDeDepot(ete, { type: 'renforcer_la_desserte', unite: loin })).toBe('pas_a_vous');

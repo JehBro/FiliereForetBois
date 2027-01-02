@@ -25,6 +25,7 @@ export interface LigneDAchat {
 }
 
 export const cleDuBois = ({ essence, classe }: Pick<LigneDAchat, 'essence' | 'classe'>): string => `${essence}|${classe}`;
+export const essenceDuBois = (cle: string): string => cle.split('|')[0];
 
 // U-0147 : ce que le joueur a fixé pour la semaine de ce jour ; null : elle se joue en automatique.
 export const achatsFixes = (lire: LireModule, { rang }: Scierie, jour: number, p: Parametres): LigneDAchat[] | null => lignesDeLaSemaine(lire<EtatDesPlans>('plans').achats?.[rang], lundiDe(jour, p));

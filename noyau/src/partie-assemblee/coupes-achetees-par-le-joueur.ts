@@ -10,7 +10,7 @@ import type { Reponse } from '../bots/moule';
 import { versM3 } from '../foret/grandeurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
-import { peutScier } from './bots';
+import { peutAcheterLeLot } from './bots';
 import { promisParLeJoueur, type LireModule } from './commandes-de-foret';
 import { estSaisie, scieriesDuJoueur } from './exploitants';
 import { acheteurs, estJourDeSeance, lotsDeLaSeance, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
@@ -50,7 +50,7 @@ export function creerVerificationDesCoupes(monde: () => Monde, p: Parametres) {
   // Pourquoi cette scierie ne peut pas recevoir ce lot, quel que soit le prix.
   function empechementDeLaScierie(lot: LotSurPied, scierie: Scierie, lire: LireModule): RefusDeCoupe | null {
     if (estSaisie(lire, scierie.id)) return 'scierie_saisie';
-    return peutScier(scierie, lot, monde()) ? null : 'bois_inadapte';
+    return peutAcheterLeLot(scierie, lot, monde()) ? null : 'bois_inadapte';
   }
 
   // Pourquoi il ne peut faire aucune offre sur ce lot. D-0326 P4 : sans scierie, il revend le bois au

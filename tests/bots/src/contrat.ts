@@ -458,7 +458,7 @@ export interface LotVuEnSeance extends LotVu {
   /** P0 : prix gagnant le plus bas observé sur des lots semblables, au m³. */
   plancherObserveM3: Centimes;
   concurrentsAttendus: number;
-  /** D-0349 P2 (précision) : prix affiché pour la séance (D-0307 P2), au m³ ; à ne pas confondre avec le prix de retrait, caché (D-0143). */
+  /** D-0349 P2 (précision ; la priorité de D-0349 P2 ne joue plus en séance, D-0404 P1) : prix affiché pour la séance (D-0307 P2), au m³ ; à ne pas confondre avec le prix de retrait, caché (D-0143). */
   prixDemandeM3?: Centimes;
 }
 
@@ -474,6 +474,11 @@ export interface VueDeScierie {
   tresorerie: Centimes;
   plancherTresorerie: Centimes;
   engagementsReserves: Centimes;
+  /**
+   * D-0404 P1 : place libre du parc = ce que la scierie peut encore acheter ce mois-ci (D-0317 P4). Elle n'offre pas sur un lot
+   * qui, à lui seul, la dépasse. Absente : pas de limite de place.
+   */
+  placeLibreM3?: number;
   /** Tiré une fois à la création du bot. */
   caractere: number;
   couverture: Couverture;
@@ -1067,6 +1072,15 @@ export interface ModuleDebouchesExterieurs {
    * pas le transport (D-0360 P3). Le lot part tout entier à l'industrie. null sinon.
    */
   offreIndustrielleSurPied(partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes }): Centimes | null;
+  /**
+   * D-0404 P2 (lots mixtes, extension de D-0359 P3) : valeur au m³ d'un lot dont la scierie ne scie pas toutes les essences.
+   * Les essences sciées comptent à sa valeur d'usage ; les autres à leur revente au bord de la route : prix du dehors − transport.
+   * Moyenne pondérée par la part de volume. [CONTRAT PROPOSÉ] pour la forme.
+   */
+  valeurDUnLotMixteM3(
+    parts: { partVolume: number; sciee: boolean; prixDuDehorsM3: Centimes; transportM3: Centimes }[],
+    valeurDUsageM3: Centimes,
+  ): Centimes;
 }
 
 // ─── Banc B6 : réglages et simulations (D-0294) ─────────────────────────────

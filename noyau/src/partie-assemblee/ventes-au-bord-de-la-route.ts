@@ -68,7 +68,7 @@ export function creerVentesAuBordDeLaRoute(monde: () => Monde, p: Parametres) {
   const deLaSorte = ({ essence, qualite, lieu }: CommandeDeVente, lire: LireModule): LotDeBois[] => lotsAVendre(lieu, lire).filter((l) => l.essence === essence && l.qualite === qualite);
 
   const exterieur = creerExterieurDuBassin(monde, p);
-  const recetteHorsDuBassin = (lot: LotDeBois, jour: number): number => versM3(lot.volume) * exterieur.recetteDuJoueurM3(lot, jour);
+  const recetteHorsDuBassin = (lot: LotDeBois, jour: number): number => versM3(lot.volume) * exterieur.recetteM3(lot, jour);
   const peutPartir = ({ surPiste }: LotDeBois, jour: number, lire: LireModule): boolean => exterieur.partLeJourMeme(surPiste === true && enPeriodeHumide(lire, monde(), jour));
 
   function prixDuJour({ essence, qualite, unite, volume }: LotDeBois, lire: LireModule): Centimes {

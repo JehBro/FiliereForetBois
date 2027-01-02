@@ -158,17 +158,23 @@ describe('une coupe jamais commencée (D-0290 P9, D-0293 P7)', () => {
 });
 
 describe('le dégagement des jeunes plants (D-0292 P1, D-0293 P11)', () => {
-  it('sans lui, chez les petits propriétaires, la forêt repart cinq ans plus tard', () => {
+  it('sans lui, chez les petits propriétaires, la forêt repart cinq ans plus tard ; une forêt qui se régénère seule, trois ans de plus', () => {
     const { partie, jusquA } = monter({});
-    const etat = jusquA(partie.nouvellePartie(1), 2 * UN_AN);
-    const { unites } = etat.modules.croissance as EtatDeLaForet;
-    const enRetard = unites.flatMap((u, rang) => (u.repriseLe === undefined ? [] : [{ u, rang }]));
-    expect(enRetard.length).toBeGreaterThan(0);
-    for (const { u, rang } of enRetard) {
-      expect(['A1', 'A2']).toContain(partie.monde().unites[rang].proprietaire.archetype);
-      expect(u.repriseLe! - etat.jourCourant).toBeLessThanOrEqual(5 * UN_AN);
-      expect(u.repriseLe! - etat.jourCourant).toBeGreaterThan(3 * UN_AN);
-    }
+    const depart = partie.nouvellePartie(1);
+    const etat = jusquA(depart, 2 * UN_AN);
+    const unites = (e: EtatPartie) => (e.modules.croissance as EtatDeLaForet).unites;
+    const seRegenereSeule = (essence: string) => essence !== 'peuplier' && partie.monde().essences[essence].groupe === 'feuillus';
+    const enRetard = unites(etat).flatMap((u, rang) => (u.repriseLe === undefined ? [] : [{ u, rang }]));
+    const attendus = enRetard.map(({ u, rang }) => {
+      const petit = ['A1', 'A2'].includes(partie.monde().unites[rang].proprietaire.archetype);
+      const naturelle = u.essences.reduce((s, e) => s + (seRegenereSeule(e.essence) ? e.dixMilliemes : 0), 0) / 10_000;
+      const ans = (petit ? 5 : 0) + 3 * naturelle;
+      expect(u.repriseLe! - etat.jourCourant).toBeLessThanOrEqual(Math.round(ans * UN_AN));
+      expect(u.repriseLe! - etat.jourCourant).toBeGreaterThan((ans - 2) * UN_AN - 1);
+      return { petit, naturelle };
+    });
+    expect(attendus.some((a) => a.petit)).toBe(true);
+    expect(attendus.some((a) => !a.petit && a.naturelle > 0)).toBe(true);
   }, 60_000);
 });
 

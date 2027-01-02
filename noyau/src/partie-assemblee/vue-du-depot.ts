@@ -79,7 +79,7 @@ export interface VueDuDepot<Date = number> {
   // D-0332 P2 : son bois coupé qui attend sur une piste, et si les camions y passent aujourd'hui.
   surPiste: { volumeM3: number; unites: number[]; pistesFermees: boolean };
   // Ses parcelles trop loin d'une route empierrée.
-  dessertes: { unite: number; metres: number; prixCentimes: Centimes }[];
+  dessertes: { unite: number; metres: number; prixCentimes: Centimes; entretienParAnCentimes: Centimes }[];
   // Ce que dit la consigne C4.
   enlevements: Enlevements;
   aUneScierie: boolean;
@@ -210,7 +210,7 @@ export function creerVueDuDepot(monde: () => Monde, p: Parametres) {
       },
       dessertes: siennes.flatMap((unite) => {
         const metres = metresARenforcer(unite, monde(), renforcementsDuJoueur(lire));
-        return metres === 0 ? [] : [{ unite, metres, prixCentimes: prixDuRenforcement(metres, monde()) }];
+        return metres === 0 ? [] : [{ unite, metres, prixCentimes: prixDuRenforcement(metres, monde()), entretienParAnCentimes: regles.entretienDeLaDesserteParAn(prixDuRenforcement(metres, monde())) }];
       }),
       enlevements: enlevementsDeLaConsigne(consignesDuJoueur(lire<EtatDesConsignes>('consignes'), monde().joueur, p)),
       aUneScierie: scieriesDuJoueur(lire, monde()).length > 0,

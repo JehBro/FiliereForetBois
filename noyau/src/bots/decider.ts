@@ -24,7 +24,7 @@ import {
   type ComptesDeSciage,
   type Couverture,
 } from './limites';
-import { choisirLots, offreSousPli, prixDeRetrait, type LotCandidat } from './seance';
+import { offreSousPli, prixDeRetrait } from './seance';
 import { disponible, peutAcheter } from './comptes';
 import {
   capaciteDuDepartM3,
@@ -63,6 +63,8 @@ export interface VueDeScierie {
   tresorerie: number;
   plancherTresorerie: number;
   engagementsReserves: number;
+  // Ce qu'elle peut encore acheter ce mois-ci ; absente : pas de limite.
+  placeLibreM3?: number;
   caractere: number;
   couverture: Couverture;
   sciage: Pick<ComptesDeSciage, 'rendementSciage' | 'prixSciagesM3' | 'valeurConnexesM3' | 'coutSciageM3'>;
@@ -177,7 +179,7 @@ export function scierie(vue: VueDeScierie, regle: RegleDeScierie, _tirage: Tirag
 // Ce que les acheteurs de bois rond (scierie, industrie, énergie) lisent pour acheter.
 type VueDAcheteur = Pick<
   VueDeScierie,
-  'acteur' | 'tresorerie' | 'plancherTresorerie' | 'engagementsReserves' | 'caractere' | 'prixDeDepartM3' | 'lotsEnSeance' | 'propositionsRecues'
+  'acteur' | 'tresorerie' | 'plancherTresorerie' | 'engagementsReserves' | 'placeLibreM3' | 'caractere' | 'prixDeDepartM3' | 'lotsEnSeance' | 'propositionsRecues'
 > & { indiceM3: number | null };
 
 function acheter(vue: VueDAcheteur, regle: RegleDeScierie, limiteDuLot: (lot: LotVu) => number, urgence: number): CommandeDeJoueur[] {
@@ -185,20 +187,15 @@ function acheter(vue: VueDAcheteur, regle: RegleDeScierie, limiteDuLot: (lot: Lo
   return [...offresEnSeance(vue, limiteDuLot, achatPermis), ...reponsesAuGreAGre(vue, regle, limiteDuLot, urgence, achatPermis)];
 }
 
+// D-0404 P1 : chaque lot est jugé seul. Le dépouillement, lui, suit l'ordre du catalogue et laisse tomber ce qui ne tient plus.
 function offresEnSeance(vue: VueDAcheteur, limiteDuLot: (lot: LotVu) => number, achatPermis: boolean): CommandeDeJoueur[] {
   if (!achatPermis) return [];
-  const offresAuM3 = new Map<number, number>();
-  const candidats: LotCandidat[] = [];
-  for (const lot of vue.lotsEnSeance) {
-    const limite = limiteDuLot(lot);
-    const offre = offreSousPli(limite, lot.plancherObserveM3, lot.concurrentsAttendus);
-    if (offre <= 0) continue;
-    offresAuM3.set(lot.lot, offre);
-    // Montants du lot entier : le disponible se compare à ce qu'on paierait.
-    candidats.push({ lot: lot.lot, limite: auCentime(limite * lot.volumeEstimeM3), offre: auCentime(offre * lot.volumeEstimeM3), offreBasse: offre < (lot.prixDemandeM3 ?? 0) });
-  }
-  const choisis = choisirLots(candidats, disponible(vue.tresorerie, vue.plancherTresorerie, vue.engagementsReserves));
-  return choisis.map((lot) => ({ type: 'offre_sous_pli', acteur: vue.acteur, lot, prixM3: offresAuM3.get(lot)! }));
+  const argent = disponible(vue.tresorerie, vue.plancherTresorerie, vue.engagementsReserves);
+  return vue.lotsEnSeance.flatMap((lot): CommandeDeJoueur[] => {
+    const prixM3 = offreSousPli(limiteDuLot(lot), lot.plancherObserveM3, lot.concurrentsAttendus);
+    const tientSeul = auCentime(prixM3 * lot.volumeEstimeM3) <= argent && lot.volumeEstimeM3 <= (vue.placeLibreM3 ?? Infinity);
+    return prixM3 > 0 && tientSeul ? [{ type: 'offre_sous_pli', acteur: vue.acteur, lot: lot.lot, prixM3 }] : [];
+  });
 }
 
 // Sous le plancher, sans urgence d'arrêt, le bot refuse toute proposition.

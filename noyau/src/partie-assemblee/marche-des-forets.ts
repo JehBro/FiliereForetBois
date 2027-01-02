@@ -383,7 +383,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const { cout, jusquAu } = etat.degagements.find((d) => d.unite === unite)!;
         const suivant = { ...etat, degagements: etat.degagements.filter((d) => d.unite !== unite) };
         if (!commande.accepte) return suivant;
-        contexte.ordonner('croissance', { type: 'degager', unite });
+        contexte.ordonner('croissance', { type: 'degager', unite, joursGagnes: lireNombre(p, 'retard_sans_degagement_ans') * JOURS_PAR_AN });
         payerPlusTard(contexte, jusquAu - jour, { de: joueur, vers: EXTERIEUR, montant: cout, motif: { poste: 'degagement', unite } });
         return noter(suivant, { jour, unite, nom: 'degagement_commande', montant: cout });
       }

@@ -23,6 +23,7 @@ import { rangDuCompte, type EtatDeLEconomie, type EtatDesContrats, type Poste } 
 import type { EtatDesForets } from './proprietes';
 import type { EtatDeLExploitation } from './chantiers';
 import { creerReglesDuDepot, depotsDuJoueur, renforcementsDuJoueur } from './depot-du-joueur';
+import { prixAuBordM3 } from './coupes';
 import { scierieActuelle, estSaisie, scieriesDuJoueur } from './exploitants';
 import type { EtatDesStocks, LotDeBois } from './stocks-et-transport';
 import { creerValeurDuBoisAuParc } from './valeur-du-bois-au-parc';
@@ -121,7 +122,7 @@ export function creerPatrimoineDuJoueur(monde: () => Monde, p: Parametres) {
     const siens = lire<EtatDesStocks>('stocks').lots.filter((l) => l.proprietaire === joueur);
     const stock = siens.reduce((s, l) => s + valeurDuBoisCoupeInvendu(Math.round(versM3(l.volume) * (l.coutM3 ?? 0)), valeurDeVente(l, lire)), 0);
     const surPied = lire<EtatDeLExploitation>('exploitation').bois.filter((b) => b.acheteur === joueur).flatMap((b) =>
-      b.composants.map((c) => versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : essences[c.essence].prixIndustrieM3 - b.coutM3)));
+      b.composants.map((c) => versM3(c.volume) * (c.usage === 'sciage' ? b.prixDuBoisM3! : prixAuBordM3(c, monde()) - b.coutM3)));
     return Math.round(surPied.reduce((s, v) => s + v, stock));
   }
 

@@ -13,6 +13,10 @@ export function voiesPourDesSciages(famille: string, table: Record<string, numbe
   return placeAuSechoir ? ['sechoir', 'air'] : ['secheur_du_dehors', 'air'];
 }
 
+// D-0403 P4 : en semaines, selon la saison où le bois est mis à sécher. Dehors, il n'attend ni cellule ni chaudière.
+export const dureeDuSechageALAir = (groupe: 'resineux' | 'feuillus', saison: 'ete' | 'hiver', table: Record<string, number>): number =>
+  valeurDeLaTable(table, `${groupe}_${saison}`, 'duree_sechage_air_semaines');
+
 const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // D-0352 P2 : au départ, sécher ne rapporte que ce que l'énergie et le séchoir coûtent ; ensuite, chaque

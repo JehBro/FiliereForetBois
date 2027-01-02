@@ -5,14 +5,14 @@
 // oui, ses jeunes arbres prennent le retard d'une plantation que personne ne dégage.
 
 import { payeLeDegagement } from '../bots/coupes';
-import { retardDeRegeneration } from '../economie/gestion';
+import { retardDeLaRegenerationNaturelle, retardDeRegeneration } from '../economie/gestion';
 import { aideAuRenouvellement, reconstitutionApres } from '../etat/aides-et-cotisations';
 import { estUnPin, type CauseDeChablis } from '../foret/chablis';
 import type { UniteForestiere } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, type Parametres } from '../parametres';
 import { creerCertifications } from './certifications-des-forets';
-import { coutDeRenouvellement, coutDuDegagement } from './coupes';
+import { coutDeRenouvellement, coutDuDegagement, partNaturelle } from './coupes';
 import type { Monde } from './monde';
 import type { Proprietaire } from './unites-du-monde';
 import { annoncer, EXTERIEUR, payerPlusTard, uniformePour } from './ordres';
@@ -26,6 +26,7 @@ export function creerRenouvellement(monde: () => Monde, p: Parametres) {
   const aide = { tauxAide: lireNombre(p, 'taux_aide_renouvellement'), bonusCertification: lireNombre(p, 'bonus_certification'), delaiAnnees: DELAI_DE_L_AIDE_ANS };
   const certifications = creerCertifications(monde, p);
   const retardAns = lireNombre(p, 'retard_sans_degagement_ans');
+  const retardNaturelAns = lireNombre(p, 'retard_regeneration_naturelle_ans');
 
   const degageLuiMeme = ({ archetype }: Proprietaire): boolean => archetype !== 'joueur' && payeLeDegagement(archetype);
 
@@ -36,6 +37,10 @@ export function creerRenouvellement(monde: () => Monde, p: Parametres) {
     return Math.round((nombre * intervalleMois * JOURS_PAR_AN) / MOIS_PAR_AN);
   }
 
+  // D-0217 C5, D-0289 P8 : après un feu, le pin se ressème souvent seul. Le tirage est le même toute la journée.
+  const pinRessemeSeul = (cause: 'coupe_finale' | CauseDeChablis, rang: number, { essences }: UniteForestiere, contexte: ContexteDePas): boolean =>
+    cause === 'feu' && essences.some(({ essence }) => estUnPin(essence)) && uniformePour(contexte, `ressemis:${rang}`) < lireNombre(p, 'probabilite_regeneration_apres_feu');
+
   function ouvrirUnDossier(dossier: DossierDAide, contexte: ContexteDePas): void {
     contexte.ordonner('forets', { type: 'ouvrir_un_dossier_d_aide', dossier });
     annoncer(contexte, { unite: dossier.unite, nom: 'aide_a_demander', montant: dossier.montant });
@@ -43,19 +48,21 @@ export function creerRenouvellement(monde: () => Monde, p: Parametres) {
 
   return {
     // Le jour où les jeunes arbres se mettront à pousser ; absent quand ils n'ont pas de retard.
-    reprise(proprietaire: Proprietaire, unite: UniteForestiere, jour: number): { repriseLe?: number } {
+    // Les deux retards s'ajoutent : des plants apparus plus tard sont étouffés aussi.
+    reprise(proprietaire: Proprietaire, unite: UniteForestiere, jour: number, pinRessemeSeul = false): { repriseLe?: number } {
       // Un taillis repart de ses souches.
-      const retard = unite.peuplement.traitement === 'taillis' ? 0 : retardDeRegeneration(degageLuiMeme(proprietaire), retardAns);
-      return retard === 0 ? {} : { repriseLe: jour + retard * JOURS_PAR_AN };
+      if (unite.peuplement.traitement === 'taillis') return {};
+      const retard = retardDeRegeneration(degageLuiMeme(proprietaire), retardAns) + retardDeLaRegenerationNaturelle(partNaturelle(unite, monde(), pinRessemeSeul), retardNaturelAns);
+      return retard === 0 ? {} : { repriseLe: jour + Math.round(retard * JOURS_PAR_AN) };
     },
+
+    pinRessemeSeul,
 
     // `unite` : la forêt avant la coupe ou le sinistre.
     replanter(cause: 'coupe_finale' | CauseDeChablis, proprietaire: Proprietaire, rang: number, unite: UniteForestiere, contexte: ContexteDePas): void {
       const dansJours = delaiDePaiementJours();
       const { id } = proprietaire;
-      // D-0217 C5, D-0289 P8 : après un feu, le pin se ressème souvent seul.
-      const pinRessemeSeul = cause === 'feu' && unite.essences.some(({ essence }) => estUnPin(essence)) && uniformePour(contexte, `ressemis:${rang}`) < lireNombre(p, 'probabilite_regeneration_apres_feu');
-      const plantation = coutDeRenouvellement(pinRessemeSeul ? { ...unite, essences: unite.essences.filter(({ essence }) => !estUnPin(essence)) } : unite, monde());
+      const plantation = coutDeRenouvellement(pinRessemeSeul(cause, rang, unite, contexte) ? { ...unite, essences: unite.essences.filter(({ essence }) => !estUnPin(essence)) } : unite, monde());
       payerPlusTard(contexte, dansJours, { de: id, vers: EXTERIEUR, montant: plantation, motif: { poste: 'replantation', unite: rang } });
       // Une forêt qui se ressème seule ne coûte rien à replanter : il n'y a rien à aider.
       if (plantation > 0 && reconstitutionApres(cause).dossierDAideOuvert) {

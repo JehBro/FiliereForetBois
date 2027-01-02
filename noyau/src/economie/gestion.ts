@@ -77,6 +77,9 @@ export function reprisALaFin(proprietaire: number, _gestionnaire: number): { lot
 }
 
 // D-0331 P7 : de jeunes plants que personne ne dégage poussent plus tard. En années.
+// D-0292 P1 : une régénération naturelle démarre après une plantation ; un peuplement mélangé, à proportion.
+export const retardDeLaRegenerationNaturelle = (partNaturelle: number, retardAns: number): number => partNaturelle * retardAns;
+
 export const retardDeRegeneration = (degagementAccepte: boolean, retardSansDegagementAns: number): number => (degagementAccepte ? 0 : retardSansDegagementAns);
 
 // D-0302 : l'expertise d'une parcelle, payée à un prestataire et rendue après un délai.

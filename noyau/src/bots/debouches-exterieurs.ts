@@ -40,6 +40,10 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
     offreIndustrielleSurPied: (partBoisDOeuvre: number, partMax: number, prixBoisIndustrieM3: Centimes, couts: { abattageM3: Centimes; debardageM3: Centimes }): Centimes | null =>
       (partBoisDOeuvre > partMax ? null : prixBoisIndustrieM3 - couts.abattageM3 - couts.debardageM3),
 
+    // D-0404 P2 : ce qu'une scierie ne scie pas vaut sa revente au bord de la route ; le reste, sa valeur d'usage.
+    valeurDUnLotMixteM3: (parts: { partVolume: number; sciee: boolean; prixDuDehorsM3: Centimes; transportM3: Centimes }[], valeurDUsageM3: Centimes): number =>
+      parts.reduce((s, { partVolume, sciee, prixDuDehorsM3, transportM3 }) => s + partVolume * (sciee ? valeurDUsageM3 : prixDuDehorsM3 - transportM3), 0),
+
     partVenteFaconnee: (proprietaire: 'publique' | 'prive', table: { publique: number }): number => (proprietaire === 'publique' ? table.publique : 0),
 
     // D-0382 P3 : ce que touche le joueur, sans la marge du négociant ni ses conteneurs.
