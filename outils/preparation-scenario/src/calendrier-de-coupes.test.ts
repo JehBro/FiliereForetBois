@@ -90,6 +90,26 @@ describe('choisir le mois d’une coupe', () => {
     expect(refus({ type: 'deprogrammer_la_coupe', unite: maForet })).toBe('pas_au_calendrier');
   });
 
+  it('une éclaircie se prévoit avec son type et son intensité, et se marque ainsi le mois venu (D-0403 P2)', () => {
+    const jeune = partie.monde().unites.findIndex((u, rang) => {
+      const etat = changer<EtatDesForets>(depart, 'forets', { acquises: { [rang]: 'joueur' } });
+      const lesCoupes = u.exploitable && lots(depart, rang).length === 0 ? partie.vueDeLaParcelle(etat, rang).coupes.filter((c) => c.sorte === 'entretien') : [];
+      return lesCoupes.some((c) => c.eclaircies.length > 0 && c.autorisationMois === 0);
+    });
+    const aMoi = changer<EtatDesForets>(depart, 'forets', { acquises: { [jeune]: 'joueur' }, achetees: { [jeune]: { jour: DEPART, prix: 1_000_000, erreur: 1 } } });
+    const choix = calendrier(aMoi).forets.find((f) => f.unite === jeune)!.eclaircies;
+    expect(choix.map(({ mode, taux }) => ({ mode, taux }))).toEqual(partie.vueDeLaParcelle(aMoi, jeune).coupes.find((c) => c.sorte === 'entretien')!.eclaircies.map(({ mode, taux }) => ({ mode, taux })));
+    const { mode, taux } = choix.find((c) => c.mode === 'par_le_haut' && !c.parDefaut)!;
+    const prevoir = (valeurs: object) => programmer(jeune, MOIS, { coupe: 'entretien', ...valeurs });
+    expect(partie.refus(aMoi, prevoir({ eclaircie: { mode, taux: 0.9 } }))).toBe('eclaircie_impossible');
+    expect(partie.refus(aMoi, programmer(jeune, MOIS, { eclaircie: { mode, taux } }))).toBe('eclaircie_impossible');
+    const commande = prevoir({ eclaircie: { mode, taux } });
+    expect(lireCommandeDeForet(commande)).toEqual(commande);
+    const inscrite = demander(aMoi, commande);
+    expect(calendrier(inscrite).coupes).toMatchObject([{ unite: jeune, eclaircie: { mode, taux } }]);
+    expect(lots(jusquA(inscrite, MOIS + 1), jeune)[0].eclaircie).toMatchObject({ mode, taux });
+  }, 60_000);
+
   it('une demande illisible se rejette à la réception', () => {
     expect(lireCommandeDeForet(programmer(maForet))).toEqual(programmer(maForet));
     for (const valeurs of [{ coupe: 'chablis' }, { unite: autre }, { sansAutorisation: true }, { type: 'retirer_la_coupe' }, { type: 'programmer_une_coupe', demande: null }]) expect(lireCommandeDeForet(programmer(maForet, MOIS, valeurs))).toBeNull();

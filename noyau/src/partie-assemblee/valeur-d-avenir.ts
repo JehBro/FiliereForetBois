@@ -7,9 +7,10 @@
 import type { Centimes } from '../argent/argent';
 import { HORIZON_IRREGULIER_ANNEES, valeurDAvenir } from '../bots/marche-des-forets';
 import { mortaliteDeFond } from '../foret/croissance';
+import { jardinageParDefaut } from '../foret/jardinage';
 import type { VolumeParHa } from '../foret/grandeurs';
 import { lectureEnMemoire, pousser, type UniteForestiere } from '../foret/module-croissance';
-import { lireNombre, lireTable, type Parametres } from '../parametres';
+import { lireTable, type Parametres } from '../parametres';
 import { longueurDuMois } from '../temps/calendrier';
 import { coupePossible, estMure, type Coupe } from './coupes';
 import type { Monde } from './monde';
@@ -24,7 +25,7 @@ type Valoriser = (prelevement: VolumeParHa[], onReplante: boolean) => Centimes;
 // Les coupes que ferait un propriétaire qui suit un plan, jusqu'à la coupe finale ou `horizonAnnees`.
 export function creerCoupesAVenir(monde: () => Monde, p: Parametres) {
   const lois = lectureEnMemoire(p);
-  const rotationJardinage = lireNombre(p, 'rotation_jardinage');
+  const rotationParDefaut = jardinageParDefaut(p).rotationAnnees;
   // D-0308 P5 : le rythme des propriétaires qui suivent un plan, « 80 % des unités coupées
   // en 5 ans », tient lieu de rotation d'éclaircie.
   const rotationEclaircie = ANNEES_DU_RYTHME / lireTable(p, 'rythme_coupe_unites_5_ans').A3;
@@ -41,13 +42,14 @@ export function creerCoupesAVenir(monde: () => Monde, p: Parametres) {
     return { ...unite, peuplement: mortaliteDeFond(peuplement, loi.tauxDeMortalite, morts).etat };
   }
 
-  return function coupesAVenir(depart: UniteForestiere, horizonAnnees = HORIZON_MAX_ANNEES): { dansAnnees: number; coupe: Coupe }[] {
+  // `premiereDans` : les années d'ici à la première coupe d'entretien, quand on sait de quand date la dernière.
+  return function coupesAVenir(depart: UniteForestiere, horizonAnnees = HORIZON_MAX_ANNEES, premiereDans?: number): { dansAnnees: number; coupe: Coupe }[] {
     const irregulier = depart.peuplement.traitement === 'irregulier';
     const horizon = Math.min(horizonAnnees, irregulier ? HORIZON_IRREGULIER_ANNEES : HORIZON_MAX_ANNEES);
-    const rotation = irregulier ? rotationJardinage : rotationEclaircie;
+    const rotation = irregulier ? depart.jardinage?.rotationAnnees ?? rotationParDefaut : rotationEclaircie;
     const coupes: { dansAnnees: number; coupe: Coupe }[] = [];
     let unite = depart;
-    let prochaine = rotation;
+    let prochaine = premiereDans ?? rotation;
     for (let dansAnnees = 0; dansAnnees <= horizon; dansAnnees++) {
       const { peuplement } = unite;
       const tour = dansAnnees >= prochaine;
@@ -65,6 +67,7 @@ export function creerCoupesAVenir(monde: () => Monde, p: Parametres) {
 
 export function creerValeurDAvenir(monde: () => Monde, p: Parametres) {
   const coupesAVenir = creerCoupesAVenir(monde, p);
-  return (unite: UniteForestiere, taux: number, valoriser: Valoriser): Centimes =>
+  // D-0224 V1 : le traitement par défaut. Ce qu'un propriétaire a réglé ne vaut que pour lui.
+  return ({ jardinage: _reglage, ...unite }: UniteForestiere, taux: number, valoriser: Valoriser): Centimes =>
     valeurDAvenir(coupesAVenir(unite).map(({ dansAnnees, coupe }) => ({ dansAnnees, montant: valoriser(coupe.prelevement, coupe.repartDeZero) })), taux, unite.peuplement.traitement === 'irregulier');
 }

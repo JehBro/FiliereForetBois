@@ -29,7 +29,7 @@ const SCIERIE: MaScierie = {
   ],
   carnet: {
     propositions: [], retardsRecents: 1, penaliteEnPart: 0.1, memoireDesRetardsMois: 6,
-    reglages: { accepterCeQuiTient: false, garderEnStock: true }, enStockM3: 32, capaciteM3: 400, sechoirs: { cellules: 1, capaciteM3: 250, occupeM3: 40 }, decoteComptant: 0.05,
+    reglages: { accepterCeQuiTient: false, garderEnStock: true, secherALAir: false }, enStockM3: 32, capaciteM3: 400, sechoirs: { cellules: 1, capaciteM3: 250, occupeM3: 40 }, sechageALAir: { occupeM3: 0, semaines: { resineux_ete: 1, resineux_hiver: 2, feuillus_ete: 3, feuillus_hiver: 4 } }, decoteComptant: 0.05,
     stock: [{ famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 20 }],
     acceptees: [{ id: 1, famille: 'construction', essence: 'pin_maritime', certifie: false, volumeM3: 30, pretM3: 12, prixM3Centimes: 24_000, echeanceLe: date(7), retardPossible: true, achatCentimes: 475_200 }],
   },

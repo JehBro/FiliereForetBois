@@ -12,6 +12,7 @@ import { creerDebroussaillement } from './debroussaillement-des-forets';
 import type { DepartDesCorbieres } from './depart-du-scenario';
 import { indicesDeDepart } from './marche-du-bois';
 import { chargesDUneForet, type Monde } from './monde';
+import { creerTaxeFonciere } from './taxe-fonciere';
 import { proprietaireDuJoueur } from './unites-du-monde';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -47,7 +48,7 @@ export function creerDepartDesCorbieres(fichier: FichierCorbieres, monde: Monde,
       ouvertureLe,
       finLe: jourDeJeuDe(fichier.fin, fichier),
     },
-    tresorerie: tresorerieAuDepart(siennes, ouvertureLe, monde, p),
+    tresorerie: tresorerieAuDepart(siennes, ouvertureLe, monde, unites, p),
   };
 }
 
@@ -94,9 +95,9 @@ function choisirLesForets({ joueur }: FichierCorbieres, traversees: number[], mo
 
 // D-0217 C2 : un an de frais, et de quoi payer le débroussaillement de toutes ses forêts ou leur
 // assurance. S'y ajoutent les frais des mois joués par les bots seuls, avant son arrivée.
-function tresorerieAuDepart(siennes: number[], ouvertureLe: number, monde: Monde, p: Parametres): Centimes {
+function tresorerieAuDepart(siennes: number[], ouvertureLe: number, monde: Monde, unites: UniteForestiere[], p: Parametres): Centimes {
   const surfaceHa = siennes.reduce((s, rang) => s + monde.unites[rang].surfaceM2, 0) / M2_PAR_HA;
-  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(monde.joueur), unites: siennes, surfaceHa }, monde, p) * MOIS_PAR_AN;
+  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(monde.joueur), unites: siennes, surfaceHa }, monde, p) * MOIS_PAR_AN - creerTaxeFonciere(() => monde, p).exonereParAn(siennes, unites);
   const debroussaillement = creerDebroussaillement(() => monde, p);
   const assurances = creerAssurances(() => monde, p);
   const pourToutes = (cout: (unite: number) => Centimes) => siennes.reduce((s, unite) => s + cout(unite), 0);

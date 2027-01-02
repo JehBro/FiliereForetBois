@@ -3,15 +3,19 @@
 
 import type { Centimes } from '../argent/argent';
 import { versM3 } from '../foret/grandeurs';
+import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { Parametres } from '../parametres';
 import { moisPlusTard } from '../temps/calendrier';
 import { automatiqueEstActif, calendrierDuJoueur, moisDuCalendrier, type DemandeDeCoupe } from './calendrier-de-coupes';
 import { creerReglesDeChantier, fileDesETF, type EtatDeLExploitation } from './chantiers';
 import { creerVerification, type LireModule } from './commandes-de-foret';
 import { contratsDuJoueur, livraisonsPrevues } from './contrats-d-appro';
-import { creerExpertises } from './expertises';
+import { coupeDuJoueur } from './coupes-du-joueur';
+import { creerEclairciesAuChoix, type EclaircieAuChoix } from './eclaircies-au-choix';
+import { creerExpertises, uniteExpertisee } from './expertises';
 import { estConfiee } from './gestion-pour-autrui';
 import { estSaisie, scieriesDuJoueur } from './exploitants';
+import type { EtatDuMarche } from './marche-du-bois';
 import type { Monde } from './monde';
 import type { SortePrevue } from './plan-de-gestion';
 import type { ContexteDePrevision, PrevisionsDeVentes } from './previsions-de-ventes';
@@ -29,7 +33,8 @@ export interface VueDuCalendrier<Date = number> {
   proposees: CoupeDuCalendrier<Date>[];
   // D-0397 : `unite`, l'une de ses forêts, sert à le régler ; null s'il n'a pas de plan agréé à suivre.
   automatique: { actif: boolean; unite: number | null };
-  forets: { unite: number; aMoi: boolean; prixMinimumCentimes: Record<SortePrevue, Centimes | null> }[];
+  // `eclaircies` : celles de sa prochaine coupe d'entretien ; vide si ce n'est pas une éclaircie (D-0403 P2).
+  forets: { unite: number; aMoi: boolean; eclaircies: EclaircieAuChoix[]; prixMinimumCentimes: Record<SortePrevue, Centimes | null> }[];
   scieries: number[];
   moisPossibles: { numero: number; le: Date }[];
 }
@@ -40,6 +45,7 @@ export function creerVueDuCalendrier(monde: () => Monde, p: Parametres) {
   const { plan } = verification;
   const propositions = creerPropositionsDeCoupes(monde, p, verification);
   const chantiers = creerReglesDeChantier(monde, p);
+  const eclairciesDe = creerEclairciesAuChoix(monde, p, valeurs);
 
   // Les chantiers des entreprises du bassin, tels que la file avance aujourd'hui.
   function fileParMois(mois: number[], fin: number, { lire, jourDeJeu: jour }: ContexteDePrevision): number[] {
@@ -58,6 +64,12 @@ export function creerVueDuCalendrier(monde: () => Monde, p: Parametres) {
     return { aLivrer: total(contrats.filter((c) => c.vendeur === monde().joueur)), aRecevoir: total(contrats.filter((c) => c.vendeur !== monde().joueur)) };
   }
 
+  function eclairciesDeLaForet(unite: number, lire: LireModule): EclaircieAuChoix[] {
+    const vraie = lire<EtatDeLaForet>('croissance').unites[unite];
+    if (coupeDuJoueur('entretien', vraie, monde(), p)?.eclaircie === undefined) return [];
+    return eclairciesDe(unite, uniteExpertisee(vraie, lire<EtatDesForets>('forets'), unite), lire<EtatDuMarche>('marche').indices);
+  }
+
   const venteDe = (demande: DemandeDeCoupe): CoupeDuCalendrier['vente'] => (demande.type === 'livrer_une_coupe' ? { scierie: demande.scierie } : { enSeance: demande.enSeance, prixMinimumCentimes: demande.prixMinimum });
 
   return function vueDuCalendrier(ventes: PrevisionsDeVentes, contexte: ContexteDePrevision): VueDuCalendrier {
@@ -73,12 +85,12 @@ export function creerVueDuCalendrier(monde: () => Monde, p: Parametres) {
       parMois: ventes.mois.map((_, rang) => ({ enFileM3: file[rang], aLivrerM3: aLivrer[rang], aRecevoirM3: aRecevoir[rang] })),
       attenteMois: fileDesETF(lire<EtatDeLExploitation>('exploitation'), p).mois,
       coupes: calendrierDuJoueur(forets).filter((c) => siennes.has(c.demande.unite)).map(({ mois, demande }) => ({
-        unite: demande.unite, sorte: demande.coupe, mois: { numero: mois, le: mois }, vente: venteDe(demande),
-        auPlan: plan.coupePrevue(forets, demande.unite, demande.coupe, mois) !== null, volumeM3: propositions.volumeM3(demande.unite, demande.coupe, lire),
+        unite: demande.unite, sorte: demande.coupe, eclaircie: demande.eclaircie ?? null, mois: { numero: mois, le: mois }, vente: venteDe(demande),
+        auPlan: plan.coupePrevue(forets, demande.unite, demande.coupe, mois) !== null, volumeM3: propositions.volumeM3(demande.unite, demande.coupe, lire, demande.eclaircie),
       })),
       proposees: forets.gestion.confiee === null ? propositions.proposer(ventes, contexte).map(({ anneePrevue: _, ...coupe }) => coupe) : [],
       automatique: { actif: automatiqueEstActif(forets), unite: plan.enVigueur(forets, jour) === null ? null : ([...siennes].find(([, aMoi]) => aMoi)?.[0] ?? null) },
-      forets: proposables.map(([unite, aMoi]) => ({ unite, aMoi, prixMinimumCentimes: { entretien: verification.series.prixMinimumPropose(unite, 'entretien', lire), finale: verification.series.prixMinimumPropose(unite, 'finale', lire) } })),
+      forets: proposables.map(([unite, aMoi]) => ({ unite, aMoi, eclaircies: eclairciesDeLaForet(unite, lire), prixMinimumCentimes: { entretien: verification.series.prixMinimumPropose(unite, 'entretien', lire), finale: verification.series.prixMinimumPropose(unite, 'finale', lire) } })),
       scieries: scieriesDuJoueur(lire, monde()).filter((s) => !estSaisie(lire, s.id)).map((s) => s.rang),
       moisPossibles: moisDuCalendrier(jour).map((m) => ({ numero: m, le: m })),
     };

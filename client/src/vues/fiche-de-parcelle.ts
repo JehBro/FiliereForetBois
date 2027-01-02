@@ -82,6 +82,10 @@ export function apercu(p: VueDeParcelle): Ligne[] {
   return [['Essence principale', nomDeLEssence(p.essencePrincipale)], classeEnClair(p.classe), ['Exploitation', EXPLOITABILITES[p.exploitabilite]]];
 }
 
+// D-0246 P4, D-0403 P3.
+export const impotsEnClair = ({ parAnCentimes, exonereCentimes }: NonNullable<VueDuNoyau['impots']>): string =>
+  `${montantExact(parAnCentimes)} par an${exonereCentimes === 0 ? '' : `, après ${montantExact(exonereCentimes)} d’exonération pour jeune peuplement`}`;
+
 export function foncier(p: VueDeParcelle, nomDeLaDesserte: string): Ligne[] {
   return [
     ['Surface', nombreHa(p.surfaceHa)],
@@ -90,6 +94,7 @@ export function foncier(p: VueDeParcelle, nomDeLaDesserte: string): Ligne[] {
     ['Desserte', nomDeLaDesserte],
     ['Exploitation', EXPLOITABILITES[p.exploitabilite]],
     ['Document de gestion', DOCUMENTS[p.documentDeGestion]],
+    ...(p.impots === null ? [] : [['Impôt et taxe foncière', impotsEnClair(p.impots)] as Ligne]),
   ];
 }
 
@@ -138,6 +143,10 @@ export function phraseDuChangement({ autre, conversion }: Traitement): string {
 
 export const nomDuChangement = ({ autre, conversion }: Traitement) =>
   (autre === 'regulier' ? 'Passer en futaie régulière' : conversion === 'regulier' ? 'Garder en futaie irrégulière' : 'Passer en futaie irrégulière');
+
+export const PHRASE_DU_JARDINAGE = 'Chaque passage enlève des arbres dans les grosseurs trop nombreuses, sans dépasser la part choisie. Ce réglage sert à vos prochaines coupes d’entretien et aux programmes que le jeu propose. Vous pouvez toujours couper plus tôt ou plus tard.';
+
+export const ORDRES_DE_JARDINAGE: Record<NonNullable<VueDeParcelle['jardinage']>['reglage']['ordre'], string> = { gros_d_abord: 'Les gros arbres d’abord', petits_d_abord: 'Les petits arbres d’abord' };
 
 export const fenetreDeLaCoupeSansAutorisation = (amendeEncourueCentimes: number) => fenetreDAvertissement({
   motif: 'reglementation',

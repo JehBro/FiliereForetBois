@@ -7,6 +7,7 @@ import type { Centimes } from '../argent/argent';
 import type { ParcelleCadastrale } from '../bassin/redessins';
 import { peutRelancer } from '../bots/gre-a-gre';
 import { autreTraitement, type TraitementChoisi } from '../foret/changement-de-traitement';
+import { reglageDuJardinagePermis, type ReglageDuJardinage } from '../foret/jardinage';
 import { MODES_D_ECLAIRCIE, type ModeEclaircie } from '../foret/eclaircie';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import { lireNombre, type Parametres } from '../parametres';
@@ -74,6 +75,8 @@ export type CommandeDeForet =
   | { type: 'garder_la_foret'; unite: number }
   // U-0038.
   | { type: 'changer_de_traitement'; unite: number; vers: TraitementChoisi }
+  // U-0020 : la rotation, le prélèvement et l'ordre des coupes d'une futaie irrégulière.
+  | { type: 'regler_le_jardinage'; unite: number; reglage: ReglageDuJardinage }
   // D-0331 P7 : dégager ou non les jeunes plants de sa plantation.
   | { type: 'decider_du_degagement'; unite: number; accepte: boolean }
   // U-0154.
@@ -109,7 +112,7 @@ export type RefusDeForet =
   | 'vendeur_a_relancer' | 'pas_a_vous' | 'chantier_en_cours' | 'deja_en_vente' | 'inexploitable' | 'rien_a_couper' | 'eclaircie_impossible' | 'pas_en_vente' | 'rien_a_degager' | 'pas_d_aide'
   | 'foret_en_vente' | 'foret_pas_en_vente' | 'vente_de_foret_promise'
   | 'pas_a_gerer' | 'pas_en_gestion' | 'preavis_deja_donne' | 'deja_confiee' | 'pas_confiee' | 'foret_confiee' | 'gestionnaire_introuvable' | 'volume_de_gestion_depasse'
-  | 'traitement_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_debroussaillee' | 'pas_debroussaillee' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
+  | 'traitement_impossible' | 'rythme_impossible' | 'deja_assuree' | 'pas_assuree' | 'deja_debroussaillee' | 'pas_debroussaillee' | 'deja_certifiee' | 'pas_certifiee' | 'garantie_inconnue'
   | 'forets_pas_voisines' | 'types_differents' | 'traitements_differents' | 'terrains_differents' | 'contrats_differents' | 'depot_sur_la_plus_petite'
   | 'foret_gagee' | 'replantation_a_decider' | 'scenario_en_cours' | 'decoupe_impossible' | 'foret_redessinee_depuis'
   | 'plan_en_instruction' | 'pas_de_plan' | 'programme_impossible'
@@ -143,17 +146,23 @@ function lireProgramme(recu: unknown): CoupePrevue[] | null {
   return coupes.every((c) => c !== null) ? coupes : null;
 }
 
-// Des arbres tombés ne se prévoient pas ; une éclaircie prévue se fait par défaut. Passer outre une autorisation ou un contrat se décide le jour même.
+// Des arbres tombés ne se prévoient pas. Passer outre une autorisation ou un contrat se décide le jour même.
 function lireDemandeProgrammee(recu: unknown, unite: number): DemandeDeCoupe | null {
   const type = (recu as { type?: unknown } | null)?.type;
   const lue = type === 'vendre_une_coupe' || type === 'livrer_une_coupe' ? lireCommandeDeForet(recu) : null;
-  if (lue === null || (lue.type !== 'vendre_une_coupe' && lue.type !== 'livrer_une_coupe') || lue.unite !== unite || lue.coupe === 'chablis' || lue.eclaircie !== undefined) return null;
+  if (lue === null || (lue.type !== 'vendre_une_coupe' && lue.type !== 'livrer_une_coupe') || lue.unite !== unite || lue.coupe === 'chablis') return null;
   return lue.type === 'vendre_une_coupe' && (lue.sansAutorisation || lue.auDelaDuVolume) ? null : lue;
+}
+
+function lireReglageDuJardinage(recu: unknown): ReglageDuJardinage | null {
+  const { rotationAnnees, prelevementMax, ordre } = (recu ?? {}) as Record<string, unknown>;
+  if (!Number.isSafeInteger(rotationAnnees) || typeof prelevementMax !== 'number' || !Number.isFinite(prelevementMax) || (ordre !== 'gros_d_abord' && ordre !== 'petits_d_abord')) return null;
+  return { rotationAnnees: rotationAnnees as number, prelevementMax, ordre };
 }
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, active, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie, avec, ordre, coupes, mois, demande, eclaircie } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, active, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie, avec, ordre, coupes, mois, demande, eclaircie, reglage } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
   if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'debroussailler_une_foret' || type === 'arreter_le_debroussaillement' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion' || type === 'reprendre_la_gestion' || type === 'defaire_la_serie' || type === 'deprogrammer_la_coupe') return { type, unite: rang };
@@ -161,6 +170,10 @@ export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
   if (type === 'confier_la_gestion' && Number.isSafeInteger(volumeMaxM3) && (volumeMaxM3 as number) > 0 && typeof taux === 'number' && taux >= 0 && taux <= 1) return { type, unite: rang, volumeMaxM3: volumeMaxM3 as number, taux };
   if (type === 'automatiser_les_coupes' && typeof active === 'boolean') return { type, unite: rang, active };
   if (type === 'changer_de_traitement' && (vers === 'regulier' || vers === 'irregulier')) return { type, unite: rang, vers };
+  if (type === 'regler_le_jardinage') {
+    const lu = lireReglageDuJardinage(reglage);
+    return lu === null ? null : { type, unite: rang, reglage: lu };
+  }
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
   if (type === 'certifier_la_foret' && REFERENTIELS.includes(referentiel as Referentiel)) return { type, unite: rang, referentiel: referentiel as Referentiel };
   if (type === 'faire_un_plan' || type === 'modifier_le_plan') {
@@ -258,6 +271,10 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       return eclaircie === undefined || (coupe.eclaircie !== undefined && intensitePermise(eclaircie.taux, p)) ? null : 'eclaircie_impossible';
     }
 
+    // D-0403 P2 : le volume et la grosseur des arbres se jugeront le mois venu.
+    const eclairciePrevisible = ({ coupe, eclaircie }: VendreUneCoupe | LivrerUneCoupe, rang: number): boolean =>
+      coupe === 'entretien' && lire<EtatDeLaForet>('croissance').unites[rang].peuplement.traitement === 'regulier' && intensitePermise(eclaircie!.taux, p);
+
     switch (commande.type) {
       case 'commander_une_expertise':
         if (forets.expertisesCommandees.some((e) => e.unite === unite)) return 'expertise_en_cours';
@@ -309,6 +326,7 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (foretEnVente) return 'foret_en_vente';
         if (!sePeutCouper(monde(), unite)) return 'inexploitable';
         if (demande.coupe === 'finale' && coupeDuJoueur('finale', lire<EtatDeLaForet>('croissance').unites[unite], monde(), p) === null) return 'rien_a_couper';
+        if (demande.eclaircie !== undefined && !eclairciePrevisible(demande, unite)) return 'eclaircie_impossible';
         if (demande.type === 'livrer_une_coupe' && !scieriesDuJoueur(lire, monde()).some((s) => s.rang === demande.scierie)) return 'scierie_a_choisir';
         return refusDuMois(mois, jour);
       }
@@ -339,6 +357,10 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
         if (lots.some((l) => l.unite === unite)) return 'deja_en_vente';
         if (enChantier()) return 'chantier_en_cours';
         return autreTraitement(lire<EtatDeLaForet>('croissance').unites[unite]) === commande.vers ? null : 'traitement_impossible';
+      case 'regler_le_jardinage':
+        if (!estAMoi) return 'pas_a_vous';
+        if (lire<EtatDeLaForet>('croissance').unites[unite].peuplement.traitement !== 'irregulier') return 'traitement_impossible';
+        return reglageDuJardinagePermis(commande.reglage, p) ? null : 'rythme_impossible';
       // Payé avec la plantation, plus tard : la trésorerie d'aujourd'hui n'y change rien.
       case 'decider_du_degagement':
         if (!estAMoi) return 'pas_a_vous';

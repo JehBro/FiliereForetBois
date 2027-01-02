@@ -246,6 +246,8 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
         const vente = { jour, unite, vendeur, acheteur: nouveau, prix, surfaceM2: monde().unites[unite].surfaceM2, categorie: valeurs.categorie(contexte.lire<EtatDeLaForet>('croissance').unites[unite], unite) };
         const recentes = suivant.ventes.filter((v) => v.jour > jour - valeurs.dureeMoyenneJours);
         suivant = { ...suivant, acquises: { ...suivant.acquises, [unite]: nouveau }, ventes: [...recentes, vente] };
+        // U-0020 : le suivant conduit la forêt à sa façon.
+        if (vendeur === monde().joueur) contexte.ordonner('croissance', { type: 'regler_le_jardinage', unite, reglage: null });
         if (vendeur === monde().joueur) suivant = noter({ ...suivant, saisies: suivant.saisies.filter((u) => u !== unite), sansOffre: suivant.sansOffre.filter((u) => u !== unite) }, { jour, unite, nom: saisie ? 'foret_saisie_vendue' : 'foret_vendue', montant: prix });
       };
       const prise = priorite !== null && priorite.jour <= jour;
@@ -374,6 +376,9 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       case 'changer_de_traitement':
         contexte.ordonner('croissance', { type: 'changer_de_traitement', unite });
         return noter(etat, { jour, unite, nom: commande.vers === 'irregulier' ? 'passage_en_irregulier' : 'passage_en_regulier' });
+      case 'regler_le_jardinage':
+        contexte.ordonner('croissance', { type: 'regler_le_jardinage', unite, reglage: commande.reglage });
+        return etat;
       case 'decider_du_degagement': {
         const { cout, jusquAu } = etat.degagements.find((d) => d.unite === unite)!;
         const suivant = { ...etat, degagements: etat.degagements.filter((d) => d.unite !== unite) };

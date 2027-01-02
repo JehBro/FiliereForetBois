@@ -130,8 +130,26 @@ describe('les semaines de camions', () => {
   const fixer = (lignes: VoyagePlanifie[] | null): OrdreDePlan => ({ type: 'planifier_les_camions', lundi, lignes });
   beforeAll(() => {
     // Le bois qui arrive au bord de la route le vendredi y est encore le lundi si le parc ou les camions manquent.
-    depart = chercher(scieur, (etat) => voyages(etat).plan.semaines[0].proposition.length > 0);
+    // Une panne de la ligne peut laisser le parc plein : on prend une semaine où le plan tient.
+    depart = chercher(scieur, (etat) => {
+      const [semaine] = voyages(etat).plan.semaines;
+      return semaine.proposition.length > 0 && repartisVides(jusquA(planifier(etat, { type: 'planifier_les_camions', lundi: semaine.lundi, lignes: semaine.proposition }), semaine.lundi + 7), semaine.lundi) === 0;
+    });
     ({ lundi, proposition } = voyages(depart).plan.semaines[0]);
+  }, 120_000);
+  const repartisVides = (etat: EtatPartie, depuis: number) => partie.journalDuJoueur(etat).evenements.filter((e) => e.nom === 'camion_reparti_vide' && e.jour >= depuis).length;
+
+  it('les camions que le jeu propose repartent rarement vides, même avec des pannes', () => {
+    let reserves = 0;
+    let vides = 0;
+    for (let etat = scieur, semaine = 0; semaine < 25; semaine++, etat = attendre(etat, 7)) {
+      const [{ lundi: duPlan, proposition: lignes }] = voyages(etat).plan.semaines;
+      if (lignes.length === 0) continue;
+      reserves += lignes.length;
+      vides += repartisVides(jusquA(planifier(etat, { type: 'planifier_les_camions', lundi: duPlan, lignes }), duPlan + 7), duPlan);
+    }
+    expect(reserves).toBeGreaterThan(20);
+    expect(vides / reserves).toBeLessThan(0.3);
   }, 120_000);
 
   it('valider la proposition réserve ses camions, et le bois part', () => {
@@ -139,8 +157,9 @@ describe('les semaines de camions', () => {
     expect(voyages(validee).reservations.map(({ unite, jour, voyages: n }) => ({ unite, jour, voyages: n }))).toEqual(proposition);
     expect(voyages(validee).plan).toMatchObject({ niveau: 'manuel', semaines: [{ lignes: proposition }, { lignes: null }, { lignes: null }] });
     const unites = new Set(proposition.map((v) => v.unite));
-    const lots = (etat: EtatPartie) => (etat.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur' && l.emplacement.type === 'bord_de_route' && unites.has(l.unite) && auBord(validee).includes(l.id)).length;
-    expect(lots(jusquA(validee, lundi + 7))).toBeLessThan(lots(validee));
+    // En volume : un camion peut n'emporter qu'une partie d'un lot.
+    const auBordM3 = (etat: EtatPartie) => (etat.modules.stocks as EtatDesStocks).lots.filter((l) => l.proprietaire === 'joueur' && l.emplacement.type === 'bord_de_route' && unites.has(l.unite) && auBord(validee).includes(l.id)).reduce((s, l) => s + l.volume, 0);
+    expect(auBordM3(jusquA(validee, lundi + 7))).toBeLessThan(auBordM3(validee) * 0.99); // un peu de bois s'abîme aussi sur place
   }, 60_000);
 
   it('une semaine sans camion laisse le bois au bord de la route ; il part après', () => {

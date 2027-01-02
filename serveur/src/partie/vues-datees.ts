@@ -41,7 +41,7 @@ export function daterLeScenario(vue: VueDuScenario | null, dater: Dater): VueDuS
 
 export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle<DateDuJoueur> {
   const siConnu = (jour: number | null) => (jour === null ? null : dater(jour));
-  const { expertise, negociation, achat, degagement, aide, assurance, debroussaillement, certification, gestion, gestionnaire, plan, venteDeMaForet: vente } = vue;
+  const { expertise, negociation, achat, degagement, aide, jardinage, assurance, debroussaillement, certification, gestion, gestionnaire, plan, venteDeMaForet: vente } = vue;
   const daterLeDepot = (depot: DepotDePlan | null) => depot && { ...depot, annees: depot.annees.map(({ annee, debutLe }) => ({ annee, debutLe: dater(debutLe) })) };
   return {
     ...vue,
@@ -49,6 +49,7 @@ export function daterLaParcelle(vue: VueDeParcelle, dater: Dater): VueDeParcelle
     expertiseRendueLe: siConnu(vue.expertiseRendueLe),
     negociation: negociation && { ...negociation, relancePossibleLe: siConnu(negociation.relancePossibleLe) },
     achat: achat && { ...achat, signatureLe: dater(achat.signatureLe) },
+    jardinage: jardinage && { ...jardinage, prochainPassageLe: dater(jardinage.prochainPassageLe) },
     assurance: assurance && { ...assurance, echeanceLe: dater(assurance.echeanceLe) },
     debroussaillement: debroussaillement && { ...debroussaillement, entretien: debroussaillement.entretien && { ...debroussaillement.entretien, echeanceLe: dater(debroussaillement.entretien.echeanceLe) } },
     certification: certification && {

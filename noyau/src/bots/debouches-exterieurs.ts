@@ -7,6 +7,8 @@ import { lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 const PREMIER_MOIS_DE_CHAUFFE = 10; // constante : D-0290 P1, d'octobre…
 const DERNIER_MOIS_DE_CHAUFFE = 3; // constante : …à mars
 
+export const estUnMoisDeChauffe = (mois: number): boolean => mois >= PREMIER_MOIS_DE_CHAUFFE || mois <= DERNIER_MOIS_DE_CHAUFFE;
+
 export type QualiteDeGrume = 'A' | 'B' | 'C' | 'D';
 const estDuChene = (essence: string) => essence.startsWith('chene');
 const estDeQualite = (qualite: QualiteDeGrume) => qualite === 'A' || qualite === 'B';
@@ -21,8 +23,7 @@ export function creerDebouchesExterieurs(parametres: Parametres) {
       (volumeNonSciableDeReferenceM3 / nombreDAcheteurs) * (1 + marge),
 
     facteurSaisonEnergie(mois: number): number {
-      const chauffe = mois >= PREMIER_MOIS_DE_CHAUFFE || mois <= DERNIER_MOIS_DE_CHAUFFE;
-      return valeurDeLaTable(saison, chauffe ? 'octobre_mars' : 'avril_septembre', 'saison_chauffe_energie');
+      return valeurDeLaTable(saison, estUnMoisDeChauffe(mois) ? 'octobre_mars' : 'avril_septembre', 'saison_chauffe_energie');
     },
 
     // D-0345 P3 : en attendant la série du scénario du dehors, seul le chêne C et D se paie autrement au

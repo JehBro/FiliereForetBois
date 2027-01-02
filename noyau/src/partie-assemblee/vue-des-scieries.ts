@@ -7,11 +7,11 @@ import { laBanque } from '../economie/preteurs';
 import { versM3 } from '../foret/grandeurs';
 import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
-import { lireNombre, lireValeur, type Parametres } from '../parametres';
+import { lireNombre, lireTable, lireValeur, type Parametres } from '../parametres';
 import { creerAchatDeSciages } from './achat-de-sciages';
 import { achatsFixes, cleDuBois, lignesDAchat, resteAAcheter, type LigneDAchat } from './achats-du-scieur';
 import type { creerBots, EtatDesBots } from './bots';
-import { carnetDe, cleDuProduit, enStockM3, estPrete, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
+import { aLAirM3, auSechoirM3, carnetDe, cleDuProduit, enStockM3, estPrete, type CommandeDeSciages, type EtatDuCarnet, type Produit, type ReglagesDuCarnet } from './carnet-de-commandes';
 import { creerChaineDeLaScierie, type ChaineDeLaScierie } from './chaine-de-la-scierie';
 import type { EtatDeLExploitation } from './chantiers';
 import { chantierDeLigne, creerChangementDeLigne } from './changement-de-ligne';
@@ -147,6 +147,8 @@ export interface MaScierie<Date = number> {
     stock: (Produit & { volumeM3: number })[];
     // D-0352 : une famille qui se vend sèche passe au séchoir ; ce qui n'y tient pas part vert, moins cher.
     sechoirs: { cellules: number; capaciteM3: number; occupeM3: number };
+    // D-0362 P5 : dans le stock de sciages, le temps que dit la table selon le bois et la saison.
+    sechageALAir: { occupeM3: number; semaines: Record<string, number> };
     decoteComptant: number;
   };
   // `semaineFixee` : ces lignes viennent du plan d'achats (U-0147), pas de la consigne C2.
@@ -367,7 +369,7 @@ export function creerVueDesScieries(monde: () => Monde, p: Parametres, proposerL
     };
     return {
       acceptees: acceptees.map(voir), propositions: propositions.map(voir), retardsRecents: retards.length, penaliteEnPart: lireNombre(p, 'penalite_retard'), memoireDesRetardsMois: lireNombre(p, 'duree_memoire_retards_mois'),
-      reglages: carnet.reglages, enStockM3: enStockM3(carnet), stock: stockParProduit(carnet), sechoirs: { cellules: scierie.cellulesDeSechoir, capaciteM3: scierie.cellulesDeSechoir * lireNombre(p, 'capacite_sechoir_m3'), occupeM3: carnet.enSechage.reduce((s, l) => s + l.volumeM3, 0) }, decoteComptant: lireNombre(p, 'decote_comptant'),
+      reglages: carnet.reglages, enStockM3: enStockM3(carnet), stock: stockParProduit(carnet), sechoirs: { cellules: scierie.cellulesDeSechoir, capaciteM3: scierie.cellulesDeSechoir * lireNombre(p, 'capacite_sechoir_m3'), occupeM3: auSechoirM3(carnet) }, sechageALAir: { occupeM3: aLAirM3(carnet), semaines: lireTable(p, 'duree_sechage_air_semaines') }, decoteComptant: lireNombre(p, 'decote_comptant'),
       capaciteM3: capaciteDuStockDeSciages(sciagesParSemaineM3(monde(), scierie), lireNombre(p, 'capacite_stock_sciages_semaines')),
     };
   }

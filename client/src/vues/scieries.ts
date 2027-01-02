@@ -239,9 +239,16 @@ export const phraseDuStockDeSciages = ({ carnet: { enStockM3, capaciteM3 } }: Ma
 const nombreDeCellules = (n: number): string => (n === 0 ? 'aucun' : `${n} cellule${n > 1 ? 's' : ''}`);
 
 // D-0352.
-export const phraseDesSechoirs = ({ carnet: { sechoirs: { cellules, capaciteM3, occupeM3 } } }: MaScierie): string => (cellules === 0
-  ? 'Pas de séchoir : les sciages que les clients veulent secs partent verts, moins cher, chez un sécheur.'
-  : `Séchoir (${nombreDeCellules(cellules)}) : ${volume(occupeM3)} de sciages y sèchent, pour ${volume(capaciteM3)} de place. Ce qui n’y tient pas part vert, moins cher, chez un sécheur.`);
+export function phraseDesSechoirs({ carnet: { sechoirs: { cellules, capaciteM3, occupeM3 }, sechageALAir, reglages } }: MaScierie): string {
+  const suite = reglages.secherALAir ? 'sèche à l’air, dans le stock, tant qu’il y a de la place' : 'part vert, moins cher, chez un sécheur';
+  const aLAir = sechageALAir.occupeM3 === 0 ? '' : ` ${volume(sechageALAir.occupeM3)} de sciages sèchent à l’air.`;
+  if (cellules === 0) return `Pas de séchoir : ce que les clients veulent sec ${suite}.${aLAir}`;
+  return `Séchoir (${nombreDeCellules(cellules)}) : ${volume(occupeM3)} de sciages y sèchent, pour ${volume(capaciteM3)} de place. Ce qui n’y tient pas ${suite}.${aLAir}`;
+}
+
+// D-0362 P5, D-0403 P4.
+export const CE_QUE_FAIT_LE_SECHAGE_A_L_AIR = ({ resineux_ete, resineux_hiver, feuillus_ete, feuillus_hiver }: Record<string, number>): string =>
+  `Sécher à l’air ne coûte pas d’énergie, mais prend du temps et de la place dans votre stock. Un résineux met ${resineux_ete} semaines s’il y entre d’avril à septembre, ${resineux_hiver} le reste de l’année ; un feuillu, ${feuillus_ete} ou ${feuillus_hiver}. Quand le stock est plein, le surplus part vert chez un sécheur.`;
 
 export const lignesDuStock = ({ carnet: { stock } }: MaScierie): string[][] => stock.map((tas) => [nomDuProduit(tas), volume(tas.volumeM3)]);
 

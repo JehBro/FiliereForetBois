@@ -72,8 +72,10 @@ describe('choisir son éclaircie', () => {
   it('une demande mal formée n\'est pas lue', () => {
     expect(lireCommandeDeForet(vendre({ eclaircie: { mode: 'mixte', taux: 0.1 } }))).toMatchObject({ eclaircie: { mode: 'mixte', taux: 0.1 } });
     for (const eclaircie of [{ mode: 'au_hasard', taux: 0.1 }, { mode: 'mixte' }, 'mixte', null]) expect(lireCommandeDeForet({ ...vendre(), eclaircie })).toBeNull();
-    const demande = vendre({ eclaircie: { mode: 'mixte', taux: 0.1 } });
-    expect(lireCommandeDeForet({ type: 'programmer_une_coupe', unite, mois: 20, demande })).toBeNull();
+    // D-0403 P2 : une coupe du calendrier choisit aussi la sienne.
+    const programmer = (eclaircie: unknown) => lireCommandeDeForet({ type: 'programmer_une_coupe', unite, mois: 20, demande: { ...vendre(), eclaircie } });
+    expect(programmer({ mode: 'mixte', taux: 0.1 })).toMatchObject({ demande: { eclaircie: { mode: 'mixte', taux: 0.1 } } });
+    expect(programmer({ mode: 'mixte' })).toBeNull();
   });
 
   it('le lot suit le type choisi, et la qualité monte une fois la coupe vendue', () => {

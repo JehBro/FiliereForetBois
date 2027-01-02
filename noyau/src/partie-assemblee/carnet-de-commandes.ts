@@ -41,7 +41,7 @@ export interface EtatDuCarnet {
   semainePassee: ProductionDeSciages;
   // Sciages en stock sans commande, en m³.
   stock: ProductionDeSciages;
-  // Dans les séchoirs, du premier entré au dernier (D-0352 P4).
+  // Au séchoir ou à l'air, du premier entré au dernier (D-0352 P4).
   enSechage: LotEnSechage[];
   reglages: ReglagesDuCarnet;
   // Ce qui n'a pas rempli une commande entière compte pour la semaine d'après, par famille, essence et mention.
@@ -49,17 +49,21 @@ export interface EtatDuCarnet {
 }
 export interface LotEnSechage extends TasDeSciages {
   sortLe: number;
+  // Dehors, dans le stock de sciages, et non au séchoir (D-0354 P1).
+  aLAir?: true;
 }
 export interface ReglagesDuCarnet {
   // Chaque semaine, prend les commandes que la scierie peut tenir (D-0344 P3).
   accepterCeQuiTient: boolean;
   // Ce qui n'est pas commandé attend en stock au lieu de partir au comptant (D-0338 P3).
   garderEnStock: boolean;
+  // Ce que le séchoir ne prend pas sèche à l'air au lieu de partir vert chez un sécheur (D-0362 P5).
+  secherALAir: boolean;
 }
 // Un tas par essence, qualité et mention.
 export type ProductionDeSciages = TasDeSciages[];
 
-export const CARNET_VIDE: EtatDuCarnet = { prochaine: 1, propositions: [], acceptees: [], retards: [], enCours: [], semainePassee: [], stock: [], enSechage: [], reglages: { accepterCeQuiTient: false, garderEnStock: false }, reliquatsM3: {} };
+export const CARNET_VIDE: EtatDuCarnet = { prochaine: 1, propositions: [], acceptees: [], retards: [], enCours: [], semainePassee: [], stock: [], enSechage: [], reglages: { accepterCeQuiTient: false, garderEnStock: false, secherALAir: false }, reliquatsM3: {} };
 
 export interface ReponseAUneCommande {
   type: 'repondre_a_une_commande';
@@ -85,10 +89,10 @@ const MOIS_PAR_AN = 12; // constante : calendrier
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireOrdreDuCarnet(recu: unknown): OrdreDuCarnet | null {
-  const { type, scierie, commande, accepter, accepterCeQuiTient, garderEnStock } = (recu ?? {}) as Record<string, unknown>;
+  const { type, scierie, commande, accepter, accepterCeQuiTient, garderEnStock, secherALAir } = (recu ?? {}) as Record<string, unknown>;
   if (type === 'regler_le_carnet') {
-    const lisible = Number.isSafeInteger(scierie) && typeof accepterCeQuiTient === 'boolean' && typeof garderEnStock === 'boolean';
-    return lisible ? { type, scierie: scierie as number, accepterCeQuiTient, garderEnStock } : null;
+    const lisible = Number.isSafeInteger(scierie) && typeof accepterCeQuiTient === 'boolean' && typeof garderEnStock === 'boolean' && typeof secherALAir === 'boolean';
+    return lisible ? { type, scierie: scierie as number, accepterCeQuiTient, garderEnStock, secherALAir } : null;
   }
   if (type === 'acheter_des_sciages') return Number.isSafeInteger(scierie) && Number.isSafeInteger(commande) ? { type, scierie: scierie as number, commande: commande as number } : null;
   if (type !== 'repondre_a_une_commande' || typeof accepter !== 'boolean') return null;
@@ -110,8 +114,8 @@ export function refusDeReponse(ordre: OrdreDuCarnet, lire: LireModule, monde: Mo
 export function obeir(carnet: EtatDuCarnet, ordre: OrdreDuCarnet): EtatDuCarnet {
   if (ordre.type === 'repondre_a_une_commande') return repondre(carnet, ordre);
   if (ordre.type === 'acheter_des_sciages') return { ...carnet, acceptees: carnet.acceptees.map((c) => (c.id === ordre.commande ? { ...c, pretM3: c.volumeM3 } : c)) };
-  const { accepterCeQuiTient, garderEnStock } = ordre;
-  return { ...carnet, reglages: { accepterCeQuiTient, garderEnStock } };
+  const { accepterCeQuiTient, garderEnStock, secherALAir } = ordre;
+  return { ...carnet, reglages: { accepterCeQuiTient, garderEnStock, secherALAir } };
 }
 
 function repondre(carnet: EtatDuCarnet, { commande: id, accepter }: Pick<ReponseAUneCommande, 'commande' | 'accepter'>): EtatDuCarnet {
@@ -137,13 +141,26 @@ export const noterLaProduction = (carnet: EtatDuCarnet, tas: TasDeSciages): Etat
 
 const totalM3 = (tas: { volumeM3: number }[]): number => tas.reduce((s, { volumeM3 }) => s + volumeM3, 0);
 
-// Tout ce qui occupe le stock de sciages : ce qui est libre, et ce qui est prêt pour une commande.
-export const enStockM3 = ({ stock, acceptees }: EtatDuCarnet): number => totalM3(stock) + acceptees.reduce((s, c) => s + c.pretM3, 0);
+export const auSechoirM3 = ({ enSechage }: EtatDuCarnet): number => totalM3(enSechage.filter((l) => !l.aLAir));
+export const aLAirM3 = ({ enSechage }: EtatDuCarnet): number => totalM3(enSechage.filter((l) => l.aLAir));
+
+// Tout ce qui occupe le stock de sciages : ce qui est libre, ce qui y sèche, et ce qui est prêt pour une commande.
+export const enStockM3 = (carnet: EtatDuCarnet): number => totalM3(carnet.stock) + aLAirM3(carnet) + carnet.acceptees.reduce((s, c) => s + c.pretM3, 0);
 
 // Le séchoir prend ce que ses cellules peuvent encore contenir. Rend ce qui reste dehors, encore vert.
 export function mettreAuSechoir(carnet: EtatDuCarnet, tas: TasDeSciages, sortLe: number, capaciteM3: number): { carnet: EtatDuCarnet; entreM3: number } {
-  const entreM3 = Math.min(tas.volumeM3, Math.max(0, capaciteM3 - totalM3(carnet.enSechage)));
+  const entreM3 = Math.min(tas.volumeM3, Math.max(0, capaciteM3 - auSechoirM3(carnet)));
   return { carnet: entreM3 === 0 ? carnet : { ...carnet, enSechage: [...carnet.enSechage, { ...tas, volumeM3: entreM3, sortLe }] }, entreM3 };
+}
+
+// Ce qui tient encore dans le stock y sèche. Les sciages d'un même jour font un seul tas : il y reste des mois.
+export function mettreALAir(carnet: EtatDuCarnet, tas: TasDeSciages, sortLe: number, capaciteM3: number): { carnet: EtatDuCarnet; entreM3: number } {
+  const entreM3 = carnet.reglages.secherALAir ? Math.min(tas.volumeM3, Math.max(0, capaciteM3 - enStockM3(carnet))) : 0;
+  if (entreM3 === 0) return { carnet, entreM3 };
+  const estLeMeme = (l: LotEnSechage) => l.aLAir === true && l.sortLe === sortLe && l.essence === tas.essence && l.qualite === tas.qualite && l.certifie === tas.certifie;
+  const dejaLa = carnet.enSechage.find(estLeMeme);
+  const lot: LotEnSechage = { ...tas, volumeM3: entreM3 + (dejaLa?.volumeM3 ?? 0), sortLe, aLAir: true };
+  return { carnet: { ...carnet, enSechage: [...carnet.enSechage.filter((l) => l !== dejaLa), lot] }, entreM3 };
 }
 
 // Range ce qui n'est pas commandé, si le joueur le garde et s'il reste de la place. Rend ce qui
@@ -241,7 +258,7 @@ export function creerCarnetDeCommandes(monde: () => Monde, p: Parametres, prixDu
       return { ...CARNET_VIDE, prochaine: acceptees.length + 1, acceptees };
     },
 
-    // Les commandes acceptées prennent d'abord ce qui attend en stock et ce qui sort ce matin du séchoir.
+    // Les commandes acceptées prennent d'abord ce qui attend en stock et ce qui a fini de sécher.
     // Le reste se range si le joueur le garde et s'il y a de la place, ou part au comptant.
     servirDepuisLeStock(depart: EtatDuCarnet, jour: number, capaciteM3: number): { carnet: EtatDuCarnet; valeur: number; auComptant: TasDeSciages[] } {
       let carnet: EtatDuCarnet = { ...depart, stock: [], enSechage: depart.enSechage.filter((l) => l.sortLe > jour) };

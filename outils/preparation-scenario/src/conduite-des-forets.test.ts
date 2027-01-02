@@ -7,6 +7,7 @@ import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src
 import { lireNombre, lireTable } from '../../../noyau/src/parametres';
 import type { EtatDesAutorisations } from '../../../noyau/src/partie-assemblee/autorisations';
 import { lireCommandeDeForet, type CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
+import { coupeDuJoueur } from '../../../noyau/src/partie-assemblee/coupes-du-joueur';
 import type { EtatDuMarche } from '../../../noyau/src/partie-assemblee/marche-du-bois';
 import type { EtatDeLEconomie } from '../../../noyau/src/partie-assemblee/ordres';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
@@ -88,6 +89,59 @@ describe('changer de traitement (U-0038, D-0233)', () => {
     expect(partie.refus(plantation.etat, changer(plantation.rang, 'irregulier'))).toBe('traitement_impossible');
     expect(lireCommandeDeForet({ type: 'changer_de_traitement', unite: 0, vers: 'taillis' })).toBeNull();
     expect(partie.vueDeLaParcelle(depart, rang).traitement).toBeNull();
+  });
+});
+
+describe('régler les coupes d’une futaie irrégulière (U-0020, D-0227 F3)', () => {
+  const chezMoi = () => chercher(depart, (u, rang) => {
+    const { peuplement } = u;
+    return peuplement.traitement === 'irregulier' && volume(u) > 1_500_000 && partie.monde().unites[rang].exploitable && partie.vueDeLaParcelle(chezLeJoueur(depart, rang), rang).coupes.some((c) => c.sorte === 'entretien');
+  });
+  const regler = (unite: number, rotationAnnees: number, prelevementMax: number, ordre: 'gros_d_abord' | 'petits_d_abord' = 'gros_d_abord'): CommandeDeForet =>
+    ({ type: 'regler_le_jardinage', unite, reglage: { rotationAnnees, prelevementMax, ordre } });
+  const entretien = (etat: EtatPartie, rang: number) => coupeDuJoueur('entretien', unites(etat)[rang], partie.monde(), P)!.prelevement;
+  const total = (volumes: number[]) => volumes.reduce((s, v) => s + v, 0);
+
+  it('sans réglage : tous les 10 ans, 25 % au plus, les gros d’abord', () => {
+    const { rang, etat } = chezMoi();
+    expect(partie.vueDeLaParcelle(etat, rang).jardinage).toEqual({
+      reglage: { rotationAnnees: 10, prelevementMax: 0.25, ordre: 'gros_d_abord' }, rotation: { min: 8, max: 15 }, prelevementMax: 0.25, prochainPassageLe: 10 * 365,
+    });
+    expect(partie.vueDeLaParcelle(depart, rang).jardinage).toBeNull();
+  });
+
+  it('la part choisie plafonne la coupe, et l’ordre change les arbres pris', () => {
+    const { rang, etat } = chezMoi();
+    const gros = demander(etat, regler(rang, 10, 0.02));
+    const petits = demander(etat, regler(rang, 10, 0.02, 'petits_d_abord'));
+    for (const choisi of [gros, petits]) expect(total(entretien(choisi, rang))).toBeLessThanOrEqual(Math.ceil(volume(unites(choisi)[rang]) * 0.02));
+    expect(total(entretien(gros, rang))).toBeLessThan(total(entretien(etat, rang)));
+    const grosseur = (volumes: number[]) => volumes.reduce((s, v, classe) => s + v * classe, 0) / total(volumes);
+    expect(grosseur(entretien(petits, rang))).toBeLessThan(grosseur(entretien(gros, rang)));
+  });
+
+  it('la rotation compte depuis la dernière coupe, et le programme proposé la suit', () => {
+    const { rang, etat } = chezMoi();
+    const coupeIci = (le: number): EtatPartie => {
+      const foret = etat.modules.croissance as EtatDeLaForet;
+      return { ...etat, modules: { ...etat.modules, croissance: { ...foret, unites: foret.unites.map((u, r) => (r === rang ? { ...u, eclaircieLe: le } : u)) } } };
+    };
+    const premiere = (apres: EtatPartie) => partie.vueDeLaParcelle(apres, rang).plan!.nouveau!.programme.filter((c) => c.unite === rang).map((c) => c.annee)[0];
+    const courte = demander(coupeIci(0), regler(rang, 8, 0.2));
+    const longue = demander(coupeIci(0), regler(rang, 15, 0.2));
+    expect(partie.vueDeLaParcelle(courte, rang).jardinage!.prochainPassageLe).toBe(8 * 365);
+    expect(partie.vueDeLaParcelle(longue, rang).jardinage!.prochainPassageLe).toBe(15 * 365);
+    expect(premiere(longue) - premiere(courte)).toBe(7);
+  });
+
+  it('refuse hors des bornes, en futaie régulière, chez un autre, et une demande illisible', () => {
+    const { rang, etat } = chezMoi();
+    for (const [rotation, taux] of [[7, 0.2], [16, 0.2], [10, 0], [10, 0.26]]) expect(partie.refus(etat, regler(rang, rotation, taux))).toBe('rythme_impossible');
+    expect(partie.refus(depart, regler(rang, 10, 0.2))).toBe('pas_a_vous');
+    const reguliere = chercher(depart, (u) => u.peuplement.traitement === 'regulier');
+    expect(partie.refus(reguliere.etat, regler(reguliere.rang, 10, 0.2))).toBe('traitement_impossible');
+    expect(lireCommandeDeForet({ type: 'regler_le_jardinage', unite: 0, reglage: { rotationAnnees: 9.5, prelevementMax: 0.2, ordre: 'gros_d_abord' } })).toBeNull();
+    expect(lireCommandeDeForet({ type: 'regler_le_jardinage', unite: 0 })).toBeNull();
   });
 });
 

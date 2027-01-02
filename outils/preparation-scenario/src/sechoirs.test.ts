@@ -3,12 +3,12 @@
 
 import { beforeAll, describe, expect, it } from 'vitest';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
-import { CARNET_VIDE, mettreAuSechoir } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
+import { aLAirM3, CARNET_VIDE, enStockM3, mettreALAir, mettreAuSechoir, type EtatDuCarnet } from '../../../noyau/src/partie-assemblee/carnet-de-commandes';
 import { AUCUN_SCIAGE, creerMarcheDesSciages, prixDeReferenceDuProduit } from '../../../noyau/src/partie-assemblee/marche-des-sciages';
 import { assemblerLaPartie } from '../../../noyau/src/partie-assemblee/partie-assemblee';
 import type { EtatDesScieries } from '../../../noyau/src/partie-assemblee/sciage';
-import { coutCompletM3 } from '../../../noyau/src/partie-assemblee/sechage-des-scieries';
-import { lireNombre } from '../../../noyau/src/parametres';
+import { coutCompletM3, creerReglesDeSechage } from '../../../noyau/src/partie-assemblee/sechage-des-scieries';
+import { lireNombre, lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../../tests/commun/parametres-du-jeu';
 import { bassinDEssai, parametresComplets } from './bassin-d-essai';
 
@@ -99,4 +99,49 @@ describe('le séchoir', () => {
     const patrimoine = (e: EtatPartie) => JSON.stringify(partie.finances(e));
     expect(patrimoine(vide)).not.toBe(patrimoine(auTravail));
   });
+});
+
+describe('le séchage à l’air (D-0362 P5, D-0403 P4)', () => {
+  const tas = { essence: 'epicea', qualite: 'Q1' as const, certifie: false, volumeM3: 70 };
+  const consigne: EtatDuCarnet = { ...CARNET_VIDE, reglages: { ...CARNET_VIDE.reglages, secherALAir: true } };
+
+  it('seulement si le joueur le demande, et tant que le stock a de la place', () => {
+    expect(mettreALAir(CARNET_VIDE, tas, 10, 100).entreM3).toBe(0);
+    const premier = mettreALAir(consigne, tas, 10, 100);
+    const second = mettreALAir(premier.carnet, tas, 10, 100);
+    expect([premier.entreM3, second.entreM3, enStockM3(second.carnet)]).toEqual([70, 30, 100]);
+    // Le même jour, un seul tas ; et le séchoir garde toute sa place.
+    expect(second.carnet.enSechage).toHaveLength(1);
+    expect(mettreAuSechoir(second.carnet, tas, 11, 70).entreM3).toBe(70);
+  });
+
+  it('dure selon le bois et la saison', () => {
+    const regles = creerReglesDeSechage(P);
+    const semaines = lireTable(P, 'duree_sechage_air_semaines');
+    const [janvier, juillet] = [0, 190];
+    for (const groupe of ['resineux', 'feuillus'] as const) {
+      expect(regles.dureeALAirJours(groupe, janvier)).toBe(semaines[`${groupe}_hiver`] * 7);
+      expect(regles.dureeALAirJours(groupe, juillet)).toBe(semaines[`${groupe}_ete`] * 7);
+    }
+  });
+
+  it('dans la partie : séchoir plein, le bois sèche dehors sans énergie, puis se vend sec', () => {
+    // Les cellules sont pleines : tout passe dehors.
+    const plein = (etat: EtatPartie, secherALAir: boolean): EtatPartie => {
+      const scierie = etat.modules.scierie as EtatDesScieries;
+      const bouchon = { ...tas, volumeM3: partie.monde().scieries[0].cellulesDeSechoir * lireNombre(P, 'capacite_sechoir_m3'), sortLe: etat.jourCourant + 10_000 };
+      const sien = { ...scierie.carnets[0], enSechage: [bouchon], reglages: { ...CARNET_VIDE.reglages, secherALAir } };
+      return { ...etat, modules: { ...etat.modules, scierie: { ...scierie, carnets: { ...scierie.carnets, 0: sien } } } };
+    };
+    const [dehors, vert] = [true, false].map((air) => attendre(plein(auTravail, air), 28));
+    expect(aLAirM3(carnet(dehors))).toBeGreaterThan(0);
+    expect(aLAirM3(carnet(vert))).toBe(0);
+    expect(depenses(dehors, 'sechage')).toBe(depenses(auTravail, 'sechage'));
+    const vue = partie.mesScieries(dehors)[0].carnet;
+    expect(vue.sechageALAir.occupeM3).toBeLessThanOrEqual(vue.enStockM3);
+    expect(vue.enStockM3).toBeLessThanOrEqual(vue.capaciteM3 + 1e-6);
+    const [premier] = carnet(dehors).enSechage.filter((l) => l.aLAir);
+    const sorti = attendre(dehors, premier.sortLe - dehors.jourCourant + 3);
+    expect(carnet(sorti).enSechage.filter((l) => l.aLAir).every((l) => l.sortLe > premier.sortLe)).toBe(true);
+  }, 120_000);
 });

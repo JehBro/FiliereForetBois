@@ -9,6 +9,7 @@ import { creerCouloir, type AxeDeTempete } from './couloir-de-tempete';
 import type { DepartApresKlaus } from './depart-du-scenario';
 import { indicesDeDepart } from './marche-du-bois';
 import { chargesDUneForet, sePeutCouper, type Monde } from './monde';
+import { creerTaxeFonciere } from './taxe-fonciere';
 import { proprietaireDuJoueur } from './unites-du-monde';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -72,9 +73,11 @@ function choisirLesForets({ joueur, evenement }: FichierDeScenario, monde: Monde
   return choisies;
 }
 
-// D-0214 K2 : un an de frais à l'ouverture. L'année des bots seuls coûte la même somme avant.
-export function tresorerieApresKlaus({ foretsDuJoueur }: DepartApresKlaus, monde: Monde, p: Parametres): Centimes {
-  const surfaceHa = foretsDuJoueur.reduce((s, { unite }) => s + monde.unites[unite].surfaceM2, 0) / M2_PAR_HA;
-  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(monde.joueur), unites: foretsDuJoueur.map(({ unite }) => unite), surfaceHa }, monde, p) * MOIS_PAR_AN;
+// D-0214 K2 : un an de frais à l'ouverture, moins la taxe foncière dont ses jeunes peuplements sont
+// exonérés (D-0403 P3). L'année des bots seuls coûte la même somme avant.
+export function tresorerieApresKlaus({ foretsDuJoueur }: DepartApresKlaus, monde: Monde, etats: UniteForestiere[], p: Parametres): Centimes {
+  const unites = foretsDuJoueur.map(({ unite }) => unite);
+  const surfaceHa = unites.reduce((s, rang) => s + monde.unites[rang].surfaceM2, 0) / M2_PAR_HA;
+  const fraisDUnAn = chargesDUneForet({ ...proprietaireDuJoueur(monde.joueur), unites, surfaceHa }, monde, p) * MOIS_PAR_AN - creerTaxeFonciere(() => monde, p).exonereParAn(unites, etats);
   return fraisDUnAn + tresorerieDeDepart(fraisDUnAn);
 }

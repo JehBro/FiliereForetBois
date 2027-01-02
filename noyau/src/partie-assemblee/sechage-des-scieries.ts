@@ -1,9 +1,13 @@
 // Ce que sécher demande et coûte, et les séchoirs des scieries au premier jour (D-0348 P2, D-0352).
 
 import { depuisEuros, type Centimes } from '../argent/argent';
+import { estUnMoisDeChauffe } from '../bots/debouches-exterieurs';
 import type { FamilleDeSciage } from '../marche/prix-des-produits';
 import { cellulesDeSechoirAuDepart, coutDuSechoirAuM3, partDemandeSechee, volumeSecheParCelluleParAn } from '../marche/sechage';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
+import { positionDansLAnnee } from '../temps/calendrier';
+
+const JOURS_PAR_SEMAINE = 7; // constante : calendrier
 
 type Groupe = 'feuillus' | 'resineux';
 
@@ -37,6 +41,12 @@ export function creerReglesDeSechage(p: Parametres) {
       const part = partDemandeSechee(famille, lireTable(p, 'part_demande_sechee'));
       if (part !== 0 && part !== 1) throw new Error(`paramètre « part_demande_sechee » : « ${famille} » doit valoir 0 ou 1, lu ${part}`);
       return part === 1;
+    },
+
+    // D-0403 P4 : selon la saison où le bois est mis à sécher, d'avril à septembre ou d'octobre à mars.
+    dureeALAirJours(groupe: Groupe, jour: number): number {
+      const cle = `${groupe}_${estUnMoisDeChauffe(positionDansLAnnee(jour).mois) ? 'hiver' : 'ete'}`;
+      return valeurDeLaTable(lireTable(p, 'duree_sechage_air_semaines'), cle, 'duree_sechage_air_semaines') * JOURS_PAR_SEMAINE;
     },
 
     sechage: (groupe: Groupe): Sechage => ({ cycleJours: cycleJours(groupe), energieM3, sechoirM3: coutDuSechoirAuM3(prixNeuf, dureeAns, entretien, parCelluleM3(groupe)) }),

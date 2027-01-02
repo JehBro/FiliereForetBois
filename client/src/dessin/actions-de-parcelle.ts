@@ -4,7 +4,7 @@
 import type { CommandeDeForet, DemandeDeDecoupe } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  avertissementDEclaircie, coutDeLAchat, eclaircieChoisie, lignesDeLEclaircie, nomDeLEclaircie, phraseDeLEclaircie, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  ORDRES_DE_JARDINAGE, PHRASE_DU_JARDINAGE, coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, PHRASE_DE_LA_LIVRAISON, PHRASE_DU_RATTACHEMENT, scierieProposee, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
@@ -13,6 +13,7 @@ import { avertissementDeVolume, type VueDeGestion } from '../vues/gestion';
 import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
+import { choisirUneEclaircie, eclaircieDemandee, prixAuChamp, type ChoixALEcran } from './choix-d-eclaircie';
 import { element } from './elements';
 import { decouperLaForet, reunirLaForet, type LireLePlan } from './redessin';
 import { gererEnSerie } from './series';
@@ -40,7 +41,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander, lire
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...(p.plan === null ? [] : planDeMesForets(p.unite, p.plan, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...(p.plan === null ? [] : planDeMesForets(p.unite, p.plan, commander)), ...changerLeTraitement(p, commander), ...reglerLesCoupes(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -54,40 +55,6 @@ function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] 
     return [...vendreUneCoupe(p, c, choix, commander), ...livrerASaScierie(p, c, choix, commander)];
   });
 }
-
-type EclaircieAuChoix = VueDeParcelle['coupes'][number]['eclaircies'][number];
-
-interface ChoixALEcran {
-  bloc: HTMLElement;
-  choisie: () => EclaircieAuChoix;
-  // À chaque changement de type ou d'intensité.
-  suivre: (faire: (choisie: EclaircieAuChoix) => void) => void;
-}
-
-// U-0019 : le même choix sert à vendre la coupe ou à la livrer.
-function choisirUneEclaircie(liste: EclaircieAuChoix[]): ChoixALEcran {
-  const defaut = liste.find((e) => e.parDefaut) ?? liste[0];
-  const option = (valeur: string, texte: string, retenue: boolean) => element('option', { value: valeur, ...(retenue ? { selected: '' } : {}) }, texte);
-  const mode = element('select', {}, ...[...new Set(liste.map((e) => e.mode))].map((m) => option(m, nomDeLEclaircie(m), m === defaut.mode)));
-  const taux = element('select', {}, ...[...new Set(liste.map((e) => e.taux))].map((t) => option(String(t), `${enPourCent(t)} du volume sur pied`, t === defaut.taux)));
-  const choisie = () => eclaircieChoisie(liste, mode.value as EclaircieAuChoix['mode'], Number(taux.value));
-  const detail = element('div', { class: 'fiche-choix' });
-  const montrer = (e: EclaircieAuChoix) => {
-    const avertissement = avertissementDEclaircie(e.estimation);
-    detail.replaceChildren(aide(phraseDeLEclaircie(e)), lignes(lignesDeLEclaircie(e)), ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]));
-  };
-  const suivre: ChoixALEcran['suivre'] = (faire) => [mode, taux].forEach((champ) => champ.addEventListener('change', () => faire(choisie())));
-  suivre(montrer);
-  montrer(defaut);
-  const champ = (nom: string, saisie: HTMLElement) => element('label', { class: 'consigne-champ' }, element('span', {}, nom), element('span', { class: 'consigne-saisie' }, saisie));
-  return { bloc: element('div', { class: 'fiche-choix' }, champ('Éclaircie', mode), champ('Intensité', taux), detail), choisie, suivre };
-}
-
-const eclaircieDemandee = (choix: ChoixALEcran | null) => {
-  if (choix === null) return {};
-  const { mode, taux } = choix.choisie();
-  return { eclaircie: { mode, taux } };
-};
 
 const choixDeScierie = (rangs: number[], choisie: number | null): HTMLOptionElement[] =>
   rangs.map((rang) => element('option', { value: String(rang), ...(rang === choisie ? { selected: '' } : {}) }, nomDeLaScierie(rang)));
@@ -129,6 +96,26 @@ function changerLeTraitement({ unite, traitement, enVente, chantier }: VueDeParc
     lignes([['Aujourd’hui', nomDuTraitement(traitement)]]),
     element('p', {}, phraseDuChangement(traitement)),
   ], nomDuChangement(traitement), commander, () => ({ type: 'changer_de_traitement', unite, vers }))];
+}
+
+// U-0020 : sans objet dans une futaie régulière, qui s'éclaircit puis se coupe.
+function reglerLesCoupes({ unite, jardinage }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (jardinage === null) return [];
+  const { reglage, rotation, prelevementMax, prochainPassageLe } = jardinage;
+  const annees = Array.from({ length: rotation.max - rotation.min + 1 }, (_, i) => rotation.min + i);
+  const choixDe = <T extends string | number>(valeurs: [T, string][], actuel: T) =>
+    element('select', {}, ...valeurs.map(([value, nom]) => element('option', { value: String(value), ...(value === actuel ? { selected: '' } : {}) }, nom)));
+  const tousLes = choixDe(annees.map((n) => [n, `${n} ans`]), reglage.rotationAnnees);
+  const ordre = choixDe(Object.entries(ORDRES_DE_JARDINAGE) as [typeof reglage.ordre, string][], reglage.ordre);
+  const taux = element('input', { type: 'number', min: '1', max: String(Math.round(prelevementMax * 100)), step: '1', value: String(Math.round(reglage.prelevementMax * 100)) });
+  const champ = (nom: string, ...saisie: (Node | string)[]) => element('label', { class: 'consigne-champ' }, element('span', {}, nom), element('span', { class: 'consigne-saisie' }, ...saisie));
+  return [bloc<CommandeDeForet>('Rythme des coupes', [
+    lignes([['Prochain passage', `vers le ${dateEnClair(prochainPassageLe)}`]]),
+    champ('Une coupe tous les', tousLes),
+    champ(`Part du bois enlevée, ${enPourCent(prelevementMax)} au plus`, taux, ' %'),
+    champ('Arbres choisis', ordre),
+    aide(PHRASE_DU_JARDINAGE),
+  ], 'Enregistrer', commander, () => ({ type: 'regler_le_jardinage', unite, reglage: { rotationAnnees: Number(tousLes.value), prelevementMax: Number(taux.value) / 100, ordre: ordre.value as typeof reglage.ordre } }))];
 }
 
 // U-0078.
@@ -249,7 +236,7 @@ function faireUneOffre(p: VueDeParcelle, vente: NonNullable<VueDeParcelle['aVend
 function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number], choix: ChoixALEcran | null, commander: Commander): HTMLElement[] {
   const canal = element('select', {}, element('option', { value: 'seance' }, 'En séance, aux enchères'), element('option', { value: 'gre' }, 'De gré à gré, dès que possible'));
   const minimum = champDeMontant('Prix minimum', coupe.prixMinimumCentimes);
-  choix?.suivre(({ estimation }) => { minimum.saisie.value = estimation === null ? '' : montantExact(estimation.prixMinimumCentimes).replace(/\s?€/, ''); });
+  choix?.suivre(({ estimation }) => { minimum.saisie.value = prixAuChamp(estimation); });
   const demande = (enPlus: { sansAutorisation?: true; auDelaDuVolume?: true }) => (): CommandeDeForet | null => {
     const prixMinimum = lireMontant(minimum.saisie.value);
     return prixMinimum === null ? null : { type: 'vendre_une_coupe', unite: p.unite, coupe: coupe.sorte, enSeance: canal.value === 'seance', prixMinimum, ...eclaircieDemandee(choix), ...enPlus };
