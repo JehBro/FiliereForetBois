@@ -2,7 +2,8 @@
 
 import { chablisAVendre, estAttaque } from '../foret/chablis';
 import { diametreMoyen, exploitable, groupeDePlantation, taillisACouper } from '../foret/coupe-finale';
-import { eclaircir } from '../foret/eclaircie';
+import { eclaircir, MODES_D_ECLAIRCIE, type ModeEclaircie } from '../foret/eclaircie';
+import { avecLeGain, type ClassesGagnees } from '../foret/gain-de-qualite';
 import { couperEnJardinant } from '../foret/jardinage';
 import { repartitionA, volumeSurPied, type EtatParcelleIrreguliere, type EtatParcelleReguliere } from '../foret/croissance';
 import { versM3, versM3ParHa, type Volume, type VolumeParHa } from '../foret/grandeurs';
@@ -17,8 +18,23 @@ import type { Monde } from './monde';
 export interface Coupe {
   prelevement: VolumeParHa[];
   repartDeZero: boolean;
+  // Comment elle choisit les arbres ; absent pour une coupe finale ou une futaie irrégulière.
+  eclaircie?: Eclaircie;
   // Les arbres déjà au sol ou morts, sans toucher aux autres ; `prelevement` est alors vide.
   chablis?: true;
+}
+
+// U-0019, D-0202 E1 : le type d'éclaircie et la part du volume sur pied qu'elle enlève.
+export interface ChoixDEclaircie {
+  mode: ModeEclaircie;
+  taux: number;
+}
+
+export interface Eclaircie extends ChoixDEclaircie {
+  // Volume moyen d'un arbre enlevé, sur celui d'un arbre d'avant l'éclaircie (D-0203 F5).
+  rapportObtenu: number;
+  // D-0203 F4 : trop peu de petits ou de gros arbres pour tenir le rapport que vise ce type.
+  cibleManquee: boolean;
 }
 
 export type Usage = 'sciage' | 'industrie';
@@ -35,7 +51,9 @@ export interface Composant {
   volume: Volume;
   // Arbres morts avant la coupe : leur bois se dégrade depuis ce jour (D-0206).
   mortLe?: number;
-  // Ce qu'il en restera à l'arrivée, classe par classe, tel qu'on l'estime avant de l'acheter (D-0331 P2).
+  // Ce que les éclaircies passées ont fait à la qualité de ce bois (D-0202 E6).
+  classesGagnees?: ClassesGagnees;
+  // Sa qualité, quand ce n'est pas celle de son essence. Pour un arbre mort : ce qu'il en restera à l'arrivée, classe par classe, tel qu'on l'estime avant de l'acheter (D-0331 P2).
   qualites?: Record<ClasseQualite, number>;
   // Tués par les scolytes (D-0231 S6).
   attaque?: true;
@@ -51,13 +69,13 @@ function essencePrincipale(unite: UniteForestiere): string {
 }
 
 // null : rien à couper aujourd'hui.
-export function coupePossible(unite: UniteForestiere, monde: Monde, p: Parametres): Coupe | null {
+export function coupePossible(unite: UniteForestiere, monde: Monde, p: Parametres, choix?: ChoixDEclaircie): Coupe | null {
   const { peuplement } = unite;
   const surPied = volumeSurPied(peuplement);
   if (surPied === 0) return null;
   if (peuplement.traitement === 'irregulier') return coupeJardinee(unite.type, peuplement, p);
   if (estMure(unite, monde, p)) return { prelevement: [...peuplement.volumeParClasse], repartDeZero: true };
-  return peuplement.traitement === 'taillis' ? null : eclaircie(unite, peuplement, monde, p);
+  return peuplement.traitement === 'taillis' ? null : eclaircie(unite, peuplement, choix ?? eclaircieParDefaut(p), monde, p);
 }
 
 // D-0288 P2 : prête pour sa coupe finale, ou taillis assez vieux. Un taillis se juge à son
@@ -79,9 +97,21 @@ function diametresDUnJeunePeuplement({ type }: UniteForestiere, ageAnnees: numbe
   return loi.traitement === 'par_age' && ageAnnees < loi.lois.repartitionCroissance[1].reference;
 }
 
-function volumeDEclaircie(peuplement: EtatParcelleReguliere, p: Parametres): VolumeParHa {
-  return Math.round(volumeSurPied(peuplement) * valeurDeLaTable(lireTable(p, 'taux_prelevement'), 'defaut', 'taux_prelevement'));
-}
+const tauxDePrelevement = (p: Parametres, lequel: 'minimum' | 'defaut' | 'maximum'): number => valeurDeLaTable(lireTable(p, 'taux_prelevement'), lequel, 'taux_prelevement');
+
+// D-0202 E7.
+export const eclaircieParDefaut = (p: Parametres): ChoixDEclaircie => ({ mode: 'par_le_bas', taux: tauxDePrelevement(p, 'defaut') });
+
+// Ce que l'écran propose au joueur, du plus léger au plus fort pour chaque type.
+export const eclairciesAuChoix = (p: Parametres): ChoixDEclaircie[] =>
+  MODES_D_ECLAIRCIE.flatMap((mode) => (['minimum', 'defaut', 'maximum'] as const).map((lequel) => ({ mode, taux: tauxDePrelevement(p, lequel) })));
+
+export const intensitePermise = (taux: number, p: Parametres): boolean => taux >= tauxDePrelevement(p, 'minimum') && taux <= tauxDePrelevement(p, 'maximum');
+
+// Part du volume restant qui gagne une classe de qualité (D-0202 E6, D-0249).
+export const gainDeQualite = (mode: ModeEclaircie, p: Parametres): number => valeurDeLaTable(lireTable(p, 'effet_qualite_eclaircie'), mode, 'effet_qualite_eclaircie');
+
+const volumeDEclaircie = (peuplement: EtatParcelleReguliere, taux: number): VolumeParHa => Math.round(volumeSurPied(peuplement) * taux);
 
 // Volume que donnerait la coupe d'aujourd'hui, sans chercher quels arbres enlever : c'est
 // ce calcul qui coûte cher, et il ne change pas le total.
@@ -90,21 +120,20 @@ export function volumeDeLaCoupePossible(unite: UniteForestiere, monde: Monde, p:
   if (volumeSurPied(peuplement) === 0) return 0;
   const parEclaircie = peuplement.traitement === 'regulier' && !estMure(unite, monde, p);
   const parHa = parEclaircie
-    ? volumeDEclaircie(peuplement, p)
+    ? volumeDEclaircie(peuplement, eclaircieParDefaut(p).taux)
     : (coupePossible(unite, monde, p)?.prelevement ?? []).reduce((somme, v) => somme + v, 0);
   return Math.round(parHa * (unite.surfaceM2 / M2_PAR_HA));
 }
 
-// D-0202 E7 : par le bas par défaut, au taux de prélèvement par défaut.
-function eclaircie(unite: UniteForestiere, peuplement: EtatParcelleReguliere, monde: Monde, p: Parametres): Coupe | null {
-  const volume = volumeDEclaircie(peuplement, p);
+function eclaircie(unite: UniteForestiere, peuplement: EtatParcelleReguliere, { mode, taux }: ChoixDEclaircie, monde: Monde, p: Parametres): Coupe | null {
+  const volume = volumeDEclaircie(peuplement, taux);
   if (volume === 0) return null;
   const arbres = (lireValeur(p, 'volume_moyen_arbre') as Record<string, Record<string, number>>)[CLE_DU_GROUPE[monde.essences[essencePrincipale(unite)].groupe]];
-  const { preleveParClasse } = eclaircir(peuplement, volume, 'par_le_bas', {
-    rapportCible: valeurDeLaTable(lireTable(p, 'rapport_ve_v_cible'), 'par_le_bas', 'rapport_ve_v_cible'),
+  const { preleveParClasse, rapportObtenu, avertissement } = eclaircir(peuplement, volume, mode, {
+    rapportCible: valeurDeLaTable(lireTable(p, 'rapport_ve_v_cible'), mode, 'rapport_ve_v_cible'),
     volumeMoyenArbreM3: monde.classesDeDiametre.map((nom) => arbres[nom]),
   });
-  return { prelevement: preleveParClasse, repartDeZero: false };
+  return { prelevement: preleveParClasse, repartDeZero: false, eclaircie: { mode, taux, rapportObtenu, cibleManquee: avertissement !== undefined } };
 }
 
 // D-0227 F3 : l'excédent au-dessus de la répartition visée au capital actuel.
@@ -132,6 +161,13 @@ export function coutDeRenouvellement(unite: UniteForestiere, monde: Monde): Cent
 export const coutDuDegagement = (unite: UniteForestiere, monde: Monde): Centimes =>
   (unite.peuplement.traitement === 'taillis' ? 0 : Math.round(monde.valeurs.coutDeDegagementHa * (unite.surfaceM2 / M2_PAR_HA)));
 
+// Rien tant que les éclaircies n'ont rien changé : son bois a la qualité moyenne de son essence.
+const qualiteGagnee = (essence: string, { classesGagnees }: UniteForestiere, monde: Monde): Pick<Composant, 'classesGagnees' | 'qualites'> =>
+  (classesGagnees === undefined ? {} : { classesGagnees, qualites: avecLeGain(monde.essences[essence].qualites, classesGagnees) });
+
+// La qualité de ce bois sur pied, avant qu'un arbre mort ne se dégrade.
+export const qualitesSurPied = ({ essence, classesGagnees }: Pick<Composant, 'essence' | 'classesGagnees'>, monde: Monde): Record<ClasseQualite, number> => avecLeGain(monde.essences[essence].qualites, classesGagnees);
+
 // Ce que le prélèvement devient : bois de sciage ou bois d'industrie, par essence. Les
 // essences ont la même part dans chaque classe de diamètre (D-0188).
 export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, monde: Monde): Composant[] {
@@ -145,7 +181,7 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
     const volumes: Record<Usage, number> = { sciage, industrie: total - sciage };
     for (const usage of ['sciage', 'industrie'] as const) {
       const volume = Math.round(((volumes[usage] * dixMilliemes) / TOUT_LE_VOLUME) * (unite.surfaceM2 / M2_PAR_HA));
-      if (volume > 0) composants.push({ essence, usage, volume });
+      if (volume > 0) composants.push({ essence, usage, volume, ...(usage === 'sciage' ? qualiteGagnee(essence, unite, monde) : {}) });
     }
   }
   return composants;
@@ -155,10 +191,10 @@ export function composer(prelevement: VolumeParHa[], unite: UniteForestiere, mon
 // qualité s'estime pour le jour où le bois sortirait de la forêt.
 export function composerLesChablis(unite: UniteForestiere, monde: Monde, part = 1, sortieLe?: number): Composant[] {
   return chablisAVendre(unite).flatMap((chablis) => {
-    const { volumeParClasse, essences, depuis } = chablis;
-    return composer(volumeParClasse.map((v) => Math.round(v * part)), { ...unite, essences }, monde).map((c): Composant => {
+    const { volumeParClasse, essences, classesGagnees, depuis } = chablis;
+    return composer(volumeParClasse.map((v) => Math.round(v * part)), { ...unite, essences, classesGagnees }, monde).map((c): Composant => {
       const attaque = estAttaque(chablis, c.essence);
-      const estimee = sortieLe !== undefined && c.usage === 'sciage' ? { qualites: monde.attente.qualitesApres(monde.essences[c.essence].qualites, c.essence, depuis, sortieLe, attaque) } : {};
+      const estimee = sortieLe !== undefined && c.usage === 'sciage' ? { qualites: monde.attente.qualitesApres(qualitesSurPied(c, monde), c.essence, depuis, sortieLe, attaque) } : {};
       return { ...c, mortLe: depuis, ...(attaque ? { attaque: true } : {}), ...estimee };
     });
   });

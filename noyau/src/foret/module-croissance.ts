@@ -28,6 +28,7 @@ import {
   type EtatParcelleIrreguliere,
   type EtatParcelleReguliere,
 } from './croissance';
+import { apresUneEclaircie, type ClassesGagnees } from './gain-de-qualite';
 import { depuisM3ParHa, type VolumeParHa } from './grandeurs';
 import {
   groupeDeLEssence,
@@ -51,6 +52,8 @@ export interface UniteForestiere {
   repriseLe?: number;
   // Dernière coupe qui a laissé le peuplement debout : elle freine le feu (D-0241 R1).
   eclaircieLe?: number;
+  // Ce que ses éclaircies ont fait à la qualité du bois ; absent tant qu'elles n'ont rien changé (D-0202 E6).
+  classesGagnees?: ClassesGagnees;
   // Ses coupes rases pendant la partie, pour le seuil de coupe d'un seul tenant (D-0387 P4).
   coupesRases?: CoupeRaseFaite[];
   // Le traitement que son propriétaire a choisi à la place de celui du départ (D-0233).
@@ -138,6 +141,8 @@ export interface OrdreDePrelever {
   prelevement: VolumeParHa[];
   // Coupe finale ou coupe de taillis : le peuplement repart de l'âge zéro.
   repartDeZero: boolean;
+  // Pour une éclaircie : part du volume restant qui gagne une classe de qualité.
+  gainDeQualite?: number;
   // Jour où les jeunes arbres se mettent vraiment à pousser, quand personne ne les dégage.
   repriseLe?: number;
   // Pour une coupe finale : qui coupe, et quelle surface.
@@ -192,8 +197,9 @@ function redessiner(foret: EtatDeLaForet, ordre: Extract<OrdreALaForet, { type: 
 
 function prelever(foret: EtatDeLaForet, ordre: OrdreDePrelever, jour: number, parametres: Parametres): EtatDeLaForet {
   const unites = [...foret.unites];
-  const { eclaircieLe: _, ...unite } = unites[ordre.unite];
-  const eclaircie = ordre.repartDeZero ? {} : { eclaircieLe: jour };
+  const { eclaircieLe: _eclaircie, classesGagnees: avant, ...unite } = unites[ordre.unite];
+  const classesGagnees = ordre.gainDeQualite ? apresUneEclaircie(avant, ordre.gainDeQualite) : avant;
+  const eclaircie = ordre.repartDeZero ? {} : { eclaircieLe: jour, ...(classesGagnees === undefined ? {} : { classesGagnees }) };
   const retard = ordre.repartDeZero && ordre.repriseLe !== undefined ? { repriseLe: ordre.repriseLe } : {};
   // Toute la forêt est coupée : ce qui l'avait été avant est dessous.
   const coupeRase = ordre.coupeRase === undefined ? {} : { coupesRases: [{ le: jour, ...ordre.coupeRase }] };

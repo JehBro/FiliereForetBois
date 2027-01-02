@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RefusDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
-  scierieProposee, avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
+  avertissementDEclaircie, eclaircieChoisie, lignesDeLEclaircie, phraseDeLEclaircie, scierieProposee, avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement,
   fenetreDeLaCoupeSansAutorisation, foncier, nomDuChangement, nomDuTraitement, phraseDuChangement,
   additionner, apercu, chiffreEnGrand, classeEnClair, coutDeLAchat, enPourCent, historique, lignesDeLaCoupe, lireMontant, montantEstime, phraseDeLAssurance, phraseDeLEntretien, phraseDeLExpertise,
   phraseDeNegociation, phraseDuPretPourLAchat, volumeEstime, volumes, type VueDeParcelle, type VueDExpertise,
@@ -67,7 +67,7 @@ describe('la fiche d\'une parcelle', () => {
   });
 
   it('une coupe sans expertise dit que son volume est inconnu', () => {
-    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null, prevueAuPlanPour: null };
+    const coupe: VueDeParcelle['coupes'][number] = { sorte: 'finale', volumeM3: null, valeurCentimes: null, autorisationMois: 4, renouvellementCentimes: 500_000, prixMinimumCentimes: null, scieriesPossibles: [], amendeEncourueCentimes: null, limiteDeCertificationHa: null, surfaceDUnSeulTenantHa: null, prevueAuPlanPour: null, eclaircies: [] };
     expect(lignesDeLaCoupe(coupe).map(([, valeur]) => espacesSimples(valeur))).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', '5 000 €', 'À demander, réponse en 4 mois']);
   });
 
@@ -123,6 +123,18 @@ describe('la fiche d\'une parcelle', () => {
     expect(espacesSimples(phraseDeLaVenteDeForet({ ...vente, promesse: { prixCentimes: 1_300_000, signatureLe: date(6) } })!)).toMatch(/13 000 €\. Signature le 3 juin/);
   });
 
+  it('choisir une éclaircie change le volume, la valeur et la grosseur des arbres enlevés (U-0019)', () => {
+    const choix = (mode: 'par_le_bas' | 'systematique', taux: number, gainDeQualite: number, cibleManquee = false) =>
+      ({ mode, taux, gainDeQualite, parDefaut: false, estimation: { volumeM3: 100 * taux, valeurCentimes: 100_000 * taux, prixMinimumCentimes: 90_000 * taux, rapportObtenu: 0.6, cibleManquee } });
+    const liste = [choix('par_le_bas', 0.1, 0.05), { ...choix('par_le_bas', 0.15, 0.05), parDefaut: true }, choix('systematique', 0.1, 0, true)];
+    expect(eclaircieChoisie(liste, 'systematique', 0.1)).toBe(liste[2]);
+    expect(lignesDeLEclaircie(liste[1]).map(([, valeur]) => espacesSimples(valeur))).toEqual(['15 m³', '150 €', '0,6 fois l’arbre moyen']);
+    expect(lignesDeLEclaircie({ ...liste[0], estimation: null }).map(([, valeur]) => valeur)).toEqual(['Inconnu sans expertise', 'Inconnue sans expertise', 'Inconnue sans expertise']);
+    expect(espacesSimples(phraseDeLEclaircie(liste[0]))).toMatch(/petits arbres.*5 % du bois qui reste gagne une classe de qualité/);
+    expect(phraseDeLEclaircie(liste[2])).toMatch(/ne change pas la qualité/);
+    expect([liste[0], liste[2]].map(({ estimation }) => avertissementDEclaircie(estimation) === null)).toEqual([true, false]);
+  });
+
   it('livrer à sa scierie : celle que sert la forêt d’abord, si elle peut scier ce bois (U-0155)', () => {
     expect(scierieProposee({ rattacheeA: 4 }, [2, 4])).toBe(4);
     expect(scierieProposee({ rattacheeA: 4 }, [2, 3])).toBe(2);
@@ -142,7 +154,7 @@ describe('la fiche d\'une parcelle', () => {
   it('chaque refus du serveur a sa phrase', () => {
     const codes: Record<Exclude<RefusDeForet, 'parcelle_inconnue'>, true> = {
       tresorerie_insuffisante: true, expertise_en_cours: true, pas_a_vendre: true, achat_en_cours: true, vendeur_a_relancer: true, pas_a_vous: true,
-      chantier_en_cours: true, deja_en_vente: true, traitement_impossible: true, inexploitable: true, rien_a_couper: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true, mois_impossible: true, pas_au_calendrier: true,
+      chantier_en_cours: true, deja_en_vente: true, traitement_impossible: true, inexploitable: true, rien_a_couper: true, eclaircie_impossible: true, rien_a_degager: true, pas_d_aide: true, pas_en_vente: true, mois_impossible: true, pas_au_calendrier: true,
       pret_hors_bornes: true, plafond_emprunt_depasse: true, echeance_impayee: true, pas_de_saisie: true, foret_saisie: true,
       foret_en_vente: true, foret_pas_en_vente: true, vente_de_foret_promise: true, deja_certifiee: true, pas_certifiee: true, deja_assuree: true, pas_assuree: true, deja_debroussaillee: true, pas_debroussaillee: true, garantie_inconnue: true,
       pas_a_gerer: true, pas_en_gestion: true, preavis_deja_donne: true, volume_de_gestion_depasse: true, deja_confiee: true, pas_confiee: true, plan_en_instruction: true, pas_de_plan: true, programme_impossible: true, foret_confiee: true, gestionnaire_introuvable: true, forets_pas_voisines: true, types_differents: true, traitements_differents: true, terrains_differents: true, contrats_differents: true, depot_sur_la_plus_petite: true, foret_gagee: true, replantation_a_decider: true, scenario_en_cours: true, decoupe_impossible: true, foret_redessinee_depuis: true, deja_en_serie: true, pas_en_serie: true, serie_sans_foret_a_servir: true, scierie_a_choisir: true, scierie_saisie: true, bois_inadapte: true,

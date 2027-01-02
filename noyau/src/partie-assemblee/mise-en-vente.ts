@@ -9,7 +9,7 @@ import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
 import { volumeAnnonce } from '../recolte/estimation';
 import { joursDeFile } from './chantiers';
-import { boisDeLaCoupe, composer, composerLesChablis, partEgale, volumeTotal, type Coupe } from './coupes';
+import { boisDeLaCoupe, composer, composerLesChablis, gainDeQualite, partEgale, volumeTotal, type Coupe } from './coupes';
 import type { LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { tirage, uniformePour } from './ordres';
@@ -42,6 +42,7 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
     const prelevement = repartDeZero ? coupe.prelevement : coupe.prelevement.map((v) => Math.round(v * partRestante));
     const volumeM3 = versM3(volumeTotal(boisDeLaCoupe({ ...coupe, prelevement }, unite, monde())));
     const nombre = nombreDeLots(volumeM3, lireNombre(p, 'volume_max_lot_m3'));
+    const gain = coupe.eclaircie === undefined ? 0 : gainDeQualite(coupe.eclaircie.mode, p);
     const parLot = partEgale(prelevement, nombre);
     const composants = coupe.chablis ? composerLesChablis(unite, monde(), 1 / nombre, contexte.jourDeJeu + joursDeFile(contexte.lire, p)) : composer(parLot, unite, monde());
     if (composants.length === 0) return 0;
@@ -54,6 +55,8 @@ export function creerMiseEnVente(monde: () => Monde, p: Parametres) {
       partDeLaCoupe: partRestante / nombre,
       prelevement: parLot,
       repartDeZero,
+      ...(coupe.eclaircie === undefined || (vendeur !== monde().joueur && livreeA === undefined) ? {} : { eclaircie: coupe.eclaircie }),
+      ...(gain === 0 ? {} : { gainDeQualite: (gain * partRestante) / nombre }),
       ...(coupe.chablis ? { chablis: true } : {}),
       composants,
       volumeAnnonce: annonce,

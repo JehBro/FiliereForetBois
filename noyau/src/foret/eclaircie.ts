@@ -20,7 +20,9 @@ import { exponentielle } from '../calcul/fonctions';
 import { volumeSurPied, type EtatParcelleIrreguliere, type EtatParcelleReguliere } from './croissance';
 import { versM3ParHa, type VolumeParHa } from './grandeurs';
 
-export type ModeEclaircie = 'systematique' | 'par_le_bas' | 'par_le_haut' | 'mixte';
+// Par le bas d'abord : c'est l'éclaircie par défaut.
+export const MODES_D_ECLAIRCIE = ['par_le_bas', 'mixte', 'par_le_haut', 'systematique'] as const;
+export type ModeEclaircie = (typeof MODES_D_ECLAIRCIE)[number];
 
 export interface OptionsEclaircie {
   // `rapport_ve_v_cible`[type] (D-0203 F2).

@@ -17,6 +17,7 @@ import { prixMinimumParDefaut } from '../marche/invendus';
 import type { EtatPartie } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, lireTable, type Parametres } from '../parametres';
 import { debutDeLAnnee } from '../temps/calendrier';
+import { avecLeGain } from '../foret/gain-de-qualite';
 import type { ClasseQualite } from '../supply/stocks';
 import { creerAssurances, type Garantie } from './assurances-des-forets';
 import { creerDebroussaillement } from './debroussaillement-des-forets';
@@ -27,7 +28,7 @@ import type { EtatDeLExploitation } from './chantiers';
 import { peutScier } from './bots';
 import { classeDuPeuplement, type ClasseDuPeuplement } from './classe-de-foret';
 import { creerVerification, promisParLeJoueur, type LireModule, type RefusDeForet } from './commandes-de-foret';
-import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, volumeTotal } from './coupes';
+import { boisDeLaCoupe, coutDeRenouvellement, coutDuDegagement, eclaircieParDefaut, eclairciesAuChoix, gainDeQualite, volumeTotal, type ChoixDEclaircie, type Eclaircie } from './coupes';
 import { coupeDuJoueur, SORTES_DE_COUPE, type SorteDeCoupe } from './coupes-du-joueur';
 import type { EtatDesEmprunts } from './emprunts';
 import { creerExpertises, margeDUneExpertise, uniteExpertisee } from './expertises';
@@ -73,6 +74,14 @@ export interface VueDeVente {
   dureeDuPretAnnees: [min: number, max: number];
 }
 
+export interface EclaircieAuChoix extends ChoixDEclaircie {
+  parDefaut: boolean;
+  // Part du volume restant qui gagne une classe de qualité (D-0202 E6).
+  gainDeQualite: number;
+  // null sans expertise.
+  estimation: { volumeM3: number; valeurCentimes: Centimes; prixMinimumCentimes: Centimes; rapportObtenu: number; cibleManquee: boolean } | null;
+}
+
 export interface CoupeProposee<Date = number> {
   sorte: SorteDeCoupe;
   // null sans expertise : le joueur vend alors sans connaître son bois.
@@ -88,6 +97,8 @@ export interface CoupeProposee<Date = number> {
   surfaceDUnSeulTenantHa: number | null;
   // Surface permise par la certification quand cette coupe rase la dépasse (U-0136) ; null sinon.
   limiteDeCertificationHa: number | null;
+  // U-0019 : les éclaircies au choix, celle par défaut comprise ; vide pour une autre coupe.
+  eclaircies: EclaircieAuChoix[];
   // Plantation, sans aide après une coupe (D-0348 P1), et dégagement des jeunes plants (D-0292 P1).
   renouvellementCentimes: Centimes;
   // Proposé au joueur, qui le change s'il veut (D-0308 P9) ; null sans expertise.
@@ -153,7 +164,8 @@ export interface VueDeParcelle<Date = number> {
   mesScieries: number[];
   rattacheeA: number | null;
   // Ce qui se voit ou s'affiche publiquement.
-  enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean; livreeA: number | null } | null;
+  // `eclaircie` : ce que le marquage a donné, dans ses forêts seulement (D-0203 F5).
+  enVente: { volumeAnnonceM3: number; enSeance: boolean; autorisee: boolean; livreeA: number | null; eclaircie: Eclaircie | null } | null;
   chantier: boolean;
   ventes: { jour: Date }[];
   nouvelles: { jour: Date; nom: NomDeNouvelle; montant?: Centimes }[];
@@ -293,7 +305,8 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     const valeurDuBoisCentimes = valeurs.valeurDuBois(connue, rang, indices);
     // Tout le bois sur pied : ce qui part à l'industrie y est, sous le nom de rebut.
     const partDe = ({ qualites, partEnIndustrie }: EssenceDuMonde, classe: ClasseQualite) => (classe === 'rebut' ? partEnIndustrie : qualites[classe] * (1 - partEnIndustrie));
-    const qualite = (classe: ClasseQualite) => essences.reduce((somme, e) => somme + (partDe(monde().essences[e.essence], classe) * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
+    const parEssence = new Map(essences.map(({ essence }) => [essence, { ...monde().essences[essence], qualites: avecLeGain(monde().essences[essence].qualites, connue.classesGagnees) }]));
+    const qualite = (classe: ClasseQualite) => essences.reduce((somme, e) => somme + (partDe(parEssence.get(e.essence)!, classe) * e.dixMilliemes) / TOUT_LE_VOLUME, 0);
     return {
       jour,
       ageJours: etat.jourCourant - jour,
@@ -309,6 +322,23 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       valeurDuBoisCentimes,
       valeurDeLaForetCentimes: valeurs.valeurDeLaForet(connue, rang, indices, 'joueur'),
     };
+  }
+
+  const prixMinimum = (valeurCentimes: Centimes): Centimes => prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut'));
+
+  function eclairciesDe(rang: number, connue: UniteForestiere | null, indices: EtatDuMarche['indices']): EclaircieAuChoix[] {
+    const defaut = eclaircieParDefaut(p);
+    return eclairciesAuChoix(p).map((choix) => {
+      const coupe = connue === null ? null : coupeDuJoueur('entretien', connue, monde(), p, choix);
+      const bois = coupe === null ? [] : boisDeLaCoupe(coupe, connue!, monde());
+      const valeurCentimes = valeurs.valeurDesComposants(bois, rang, indices);
+      return {
+        ...choix,
+        parDefaut: choix.mode === defaut.mode && choix.taux === defaut.taux,
+        gainDeQualite: gainDeQualite(choix.mode, p),
+        estimation: coupe?.eclaircie === undefined ? null : { volumeM3: versM3(volumeTotal(bois)), valeurCentimes, prixMinimumCentimes: prixMinimum(valeurCentimes), rapportObtenu: coupe.eclaircie.rapportObtenu, cibleManquee: coupe.eclaircie.cibleManquee },
+      };
+    });
   }
 
   // Les volumes et les montants viennent de l'expertise, jamais du peuplement vrai.
@@ -339,8 +369,9 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         prevueAuPlanPour: prevue === null ? null : debutDeLAnnee(prevue.annee),
         surfaceDUnSeulTenantHa: seulTenantHa === null || seulTenantHa === surfaceHa(rang) ? null : seulTenantHa,
         limiteDeCertificationHa: repartDeZero && estCertifiee && certifications.depasseLaLimite(rang, vraie) ? certifications.limiteDeCoupeRaseHa(rang, vraie) : null,
+        eclaircies: possible.eclaircie === undefined ? [] : eclairciesDe(rang, connue, indices),
         renouvellementCentimes: repartDeZero ? coutDeRenouvellement(vraie, monde()) + coutDuDegagement(vraie, monde()) : 0,
-        prixMinimumCentimes: valeurCentimes === null ? null : prixMinimumParDefaut(Math.max(0, valeurCentimes), lireNombre(p, 'prix_minimum_defaut')),
+        prixMinimumCentimes: valeurCentimes === null ? null : prixMinimum(valeurCentimes),
         scieriesPossibles: siennes.filter((s) => peutScier(s, { composants: boisDeLaCoupe(possible, vraie, monde()) }, monde())).map((s) => s.rang),
       }];
     });
@@ -562,6 +593,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
         enSeance: lots[0].enSeance,
         autorisee: lots[0].enVenteDepuis !== null,
         livreeA: lots[0].livreeA ?? null,
+        eclaircie: aMoi ? lots[0].eclaircie ?? null : null,
       },
       chantier: (etat.modules.exploitation as EtatDeLExploitation).bois.some((b) => b.unite === rang),
       ventes: [...new Set(marche.ventes.filter((v) => v.unite === rang).map((v) => v.jour))].map((jour) => ({ jour })),

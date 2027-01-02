@@ -6,22 +6,6 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-112 : carnet de chantiers, la date promise et lectures à confirmer
-Où : U-0149, D-0160 S9, D-0154, D-0235 E4, D-0293 P7, U-0071, U-0147
-Constat : U-0149 demande un carnet avec « volume, lieu, date promise », mais aucune règle ne dit à qui l'exploitant promet une date, ni ce que coûte une date manquée. La seule date que le registre impose est le délai pour exploiter une coupe achetée (D-0293 P7). Construit ainsi :
-
-1. Le carnet affiche, comme date promise, le dernier jour pour commencer la coupe. Après ce jour, il dit ce qui attend le joueur : une pénalité, puis la perte de la coupe.
-2. Pour chacune des quatre semaines à venir, le joueur choisit les chantiers qui peuvent commencer et l'équipe qui fera chacun. Le jeu montre le temps qu'il faut à chaque équipe (volume divisé par son rendement journalier).
-3. Les machines suivent leur équipe : elles ne s'affectent pas à part.
-4. Une équipe finit d'abord le chantier commencé, puis prend celui qu'on lui a donné avant les autres. Le chantier l'attend toute la semaine, même si une autre équipe est libre. La semaine finie, il va à la première équipe libre.
-5. Une équipe ne reçoit que les chantiers que le joueur garde pour ses équipes, et seulement si elle est au complet et sait travailler sur ce terrain.
-6. Un tableau montre où chaque équipe travaillera dans les quatre semaines. Pendant un arrêt (sol humide, danger de feu), il disparaît avec les autres dates, car personne ne sait quand l'arrêt finira. Hors arrêt, il suppose que rien n'arrêtera les chantiers.
-Ce qui est bloqué : rien pour le carnet tel que construit. Une promesse faite à un client attend une réponse.
-Options vues :
-A. La date limite de la coupe suffit. Le joueur ne s'engage qu'envers le vendeur du bois, et un chantier en retard ne lui coûte rien avant cette date.
-B. L'exploitant promet une date de livraison à ses clients, avec une pénalité de retard. L'hiver et les sols pèsent alors sur ses engagements, mais il faut fixer qui demande la date, le délai et la pénalité. Cela suppose aussi que l'exploitant vende son bois au bord de la route ou rendu usine (U-0071) ; aujourd'hui, seule la scierie du joueur lui donne des chantiers.
-Recommandation du développeur : A pour la version publique de fin janvier, B quand l'exploitant vendra son bois à des clients ; non décidée.
-
 ### Remontée R-113 : pourquoi des lots restent invendus en séance, mesure demandée par D-0398, et automatique des coupes
 Où : D-0398 P2, D-0356 P2, D-0349 P2, D-0207 M6, D-0397, U-0150
 Constat : six parties de cinq ans, avec les bots seuls. Un lot invendu revient en séance, et compte alors à nouveau.
@@ -58,7 +42,33 @@ B. Une scierie offre au-delà de sa place, selon la part de ses offres qu'elle g
 C. Garder la réservation, et chercher d'abord du côté des prix et des essences que personne ne scie.
 Recommandation du développeur : A, puis une nouvelle mesure avant de toucher aux prix ; non décidée. Il serait utile de vérifier si, dans une vraie vente, l'acheteur peut limiter ce qu'il emporte.
 
+### Remontée R-114 : choix d'une éclaircie, lectures à confirmer ; deux règles auxquelles il manque une réponse
+Où : U-0019, D-0202, D-0203 F4 et F5, D-0249, D-0246 P4, D-0362 P5, D-0243
+Constat : U-0019 est construite. Dans une futaie régulière, le joueur choisit le type d'éclaircie et son intensité, et voit avant de décider le volume, la valeur et la grosseur des arbres enlevés. Lectures faites :
+
+1. Trois intensités au choix : le minimum, le défaut et le maximum de `taux_prelevement` (10, 15 et 20 % du volume sur pied).
+2. « Gagne une classe » : cette part du bois passe de Q3 à Q2, ou de Q2 à Q1. Le bois déjà en Q1 y reste. Le bois d'industrie reste du bois d'industrie.
+3. Les éclaircies se cumulent : chacune fait gagner une classe à une part du bois qui reste, y compris celui qui en avait déjà gagné une. L'effet disparaît quand le peuplement repart de zéro. Un arbre renversé par une tempête garde la qualité gagnée, puis se dégrade comme les autres.
+4. L'effet vaut pour tous les propriétaires. Les bots éclaircissent toujours par le bas, et à chaque passage, 5 % du bois qui reste gagne une classe.
+5. Le rapport Ve/V s'affiche sous le nom « grosseur des arbres enlevés », par exemple « 0,6 fois l'arbre moyen » : avant la vente d'après l'expertise, puis sur la coupe mise en vente d'après les arbres marqués.
+6. Une éclaircie inscrite au calendrier de coupes, décidée pour une série ou faite par un gestionnaire reste par le bas, à 15 %.
+
+Deux règles décidées ne sont pas construites, car il leur manque une réponse :
+
+7. **Exonération de taxe foncière après plantation (D-0246 P4).** Les durées sont au fichier. Mais l'impôt de 10 €/ha réunit l'impôt sur le revenu et la taxe foncière, et rien ne dit quelle part est la taxe foncière.
+8. **Séchage à l'air (D-0362 P5).** La décision dit que la durée « sera fixée plus tard ». Or `duree_sechage_air_semaines` est déjà au fichier (D-0243).
+
+Ce qui est bloqué : l'exonération de taxe foncière et le séchage à l'air. Rien pour U-0019.
+Options vues :
+- Point 6 : A. garder l'éclaircie par défaut au calendrier, dans les séries et pour le gestionnaire ; planifier reste simple, mais une éclaircie par le haut se décide le jour même. B. Ouvrir le choix au calendrier seulement ; le joueur prépare tout à l'avance, avec deux réglages de plus à l'écran.
+- Point 7 : A. fixer la part de la taxe foncière dans les 10 €/ha ; planter allège alors un peu l'impôt pendant des années. B. Abandonner l'exonération ; un impôt unique, plus simple, et une incitation à planter en moins.
+- Point 8 : A. prendre la durée déjà au fichier. B. Attendre l'achat de cellules et la chaudière, comme l'écrit D-0362.
+Recommandation du développeur : point 6 B, point 7 A si une source donne la part, sinon B, point 8 A ; non décidée.
+
 ## Closes
+
+### Remontée R-112 : carnet de chantiers, la date promise et lectures à confirmer
+Close par D-0400 (2027-01-02) : toutes les lectures sont confirmées. Le joueur ne s'engage qu'envers le vendeur du bois ; des dates promises à des clients attendront qu'il leur vende son bois.
 
 ### Remontée R-111 : la prévision corrigée, et les séances qui vendent trop peu de lots
 Close par D-0398 (2027-01-02), construite : la part du bois retiré de la vente entre dans la prévision, et la marge remesurée est au fichier. Le relevé demandé sur les lots invendus est dans R-113.
