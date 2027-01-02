@@ -10,7 +10,7 @@ import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { coutArretEvite, limiteScierie, urgenceStock } from '../bots/limites';
 import { reactionAuStock } from '../bots/vie-des-scieries';
 import { espoir, prixDuMoment, repondre, type Position } from '../bots/moule';
-import { choisirLots, offreSousPli } from '../bots/seance';
+import { choisirLots, offreSousPli, type LotCandidat } from '../bots/seance';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../parametres';
@@ -62,6 +62,27 @@ export interface EtatDesBots {
 
 // De quoi juger un lot sans rien décider : l'écran s'en sert aussi.
 type CeQuOnVoit = Pick<ContexteDePas, 'lire' | 'jourDeJeu' | 'graine'>;
+
+// Un lot que la scierie sait scier. Au m³, puis pour tout le lot, avec ce que l'achat coûtera ensuite.
+interface LotRegarde extends LotCandidat {
+  limiteDuM3: number;
+  offreDuM3: number;
+  // Ce qu'elle écrit sur son pli.
+  montant: Centimes;
+}
+
+export interface ExamenDUneScierie {
+  scierie: Scierie;
+  acheteur: string;
+  // Sous son plancher de trésorerie et sans risque d'arrêt, elle n'achète rien.
+  sansArgent: boolean;
+  regardes: LotRegarde[];
+  // Les lots sur lesquels elle offre.
+  choisis: number[];
+  budget: Centimes;
+  // Ce qu'elle peut encore acheter ce mois-ci.
+  resteM3: number;
+}
 
 type Negociants = Pick<ReturnType<typeof creerNegociants>, 'preneurs' | 'offrirEnSeance'>;
 
@@ -278,6 +299,31 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     return lire<EtatDuMarche>('marche').ventes.filter((v) => estPourElle(v.acheteur, v) && v.jour >= premierJourDuMois(jourDeJeu)).reduce((s, v) => s + v.aScierM3, 0);
   }
 
+  // Ce que chaque scierie pense d'une séance : les lots qu'elle regarde, ce qu'elle en offrirait, et ce qui la limite.
+  // Le banc B6 s'en sert pour dire pourquoi un lot reste sans offre (D-0398 P2).
+  function examinerLaSeance(contexte: ContexteDePas): ExamenDUneScierie[] {
+    const marche = contexte.lire<EtatDuMarche>('marche');
+    const catalogue = lotsDeLaSeance(marche, contexte.jourDeJeu, monde());
+    return quiAchetent(contexte).map((scierie) => {
+      const urgence = urgenceDeLaScierie(scierie, contexte);
+      const acheteur = exploitant(scierie, contexte);
+      const plancher = plancherDeTresorerie(scierie, contexte);
+      if (!peutAcheter(tresorerie(contexte, monde(), acheteur), plancher, urgence)) return { scierie, acheteur, sansArgent: true, regardes: [], choisis: [], budget: 0, resteM3: 0 };
+      const regardes = catalogue.filter((lot) => interesse(lot, scierie, contexte)).map((lot): LotRegarde => {
+        const limiteDuM3 = limiteM3(lot, scierie, urgence, contexte);
+        const offreDuM3 = offreSousPli(limiteDuM3, plancherObserveM3(lot, marche, contexte.jourDeJeu), nombre('concurrents_depart'));
+        const suites = suitesDeLAchat(lot, scierie, contexte);
+        const offre = auLot(offreDuM3, lot);
+        return { lot: lot.id, limiteDuM3, offreDuM3, montant: offre, limite: auLot(limiteDuM3, lot) + suites, offre: offre + suites, offreBasse: offreDuM3 < vendeurs.prixAfficheM3(lot, contexte), volumeM3: aScierM3(lot.composants) };
+      });
+      const budget = disponible(tresorerieLibre(contexte, monde(), acheteur, horizonDesEngagements(acheteur)), plancher, 0);
+      const deCeMois = achetesCeMoisM3(scierie, contexte);
+      // Une consigne dit déjà combien acheter.
+      const resteM3 = consigneDe(scierie, contexte) === null ? reaction(scierie, contexte).plafondDuMoisM3 - deCeMois : Infinity;
+      return { scierie, acheteur, sansArgent: false, regardes, choisis: choisirLots(regardes.filter((l) => l.offreDuM3 > 0), budget, resteM3), budget, resteM3 };
+    });
+  }
+
   function offrirEnSeance(contexte: ContexteDePas): void {
     const marche = contexte.lire<EtatDuMarche>('marche');
     const catalogue = lotsDeLaSeance(marche, contexte.jourDeJeu, monde());
@@ -285,26 +331,8 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     const offrir = (acheteur: string, lot: number, montantCentimes: Centimes, pour?: number) =>
       contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: acheteurs(monde()).indexOf(acheteur), lot, montantCentimes, ...(pour === undefined ? {} : { pour }) } });
 
-    for (const scierie of quiAchetent(contexte)) {
-      const urgence = urgenceDeLaScierie(scierie, contexte);
-      const acheteur = exploitant(scierie, contexte);
-      const solde = tresorerie(contexte, monde(), acheteur);
-      const plancher = plancherDeTresorerie(scierie, contexte);
-      if (!peutAcheter(solde, plancher, urgence)) continue;
-      const montants = new Map<number, Centimes>();
-      const candidats = catalogue.filter((lot) => interesse(lot, scierie, contexte)).flatMap((lot) => {
-        const limite = limiteM3(lot, scierie, urgence, contexte);
-        const offre = offreSousPli(limite, plancherObserveM3(lot, marche, contexte.jourDeJeu), nombre('concurrents_depart'));
-        if (offre <= 0) return [];
-        montants.set(lot.id, auLot(offre, lot));
-        const suites = suitesDeLAchat(lot, scierie, contexte);
-        return [{ lot: lot.id, limite: auLot(limite, lot) + suites, offre: auLot(offre, lot) + suites, offreBasse: offre < affiches.get(lot.id)!, volumeM3: aScierM3(lot.composants) }];
-      });
-      const budget = disponible(tresorerieLibre(contexte, monde(), acheteur, horizonDesEngagements(acheteur)), plancher, 0);
-      const deCeMois = achetesCeMoisM3(scierie, contexte);
-      // Une consigne dit déjà combien acheter.
-      const resteM3 = consigneDe(scierie, contexte) === null ? reaction(scierie, contexte).plafondDuMoisM3 - deCeMois : Infinity;
-      for (const id of choisirLots(candidats, budget, resteM3)) offrir(acheteur, id, montants.get(id)!, scierie.rang);
+    for (const { scierie, acheteur, regardes, choisis } of examinerLaSeance(contexte)) {
+      for (const id of choisis) offrir(acheteur, id, regardes.find((l) => l.lot === id)!.montant, scierie.rang);
     }
     negociants.offrirEnSeance(catalogue, { plancherObserveM3: (lot) => plancherObserveM3(lot, marche, contexte.jourDeJeu), affiches }, contexte);
     for (const lot of industriePleine(contexte) ? [] : catalogue) {
@@ -528,5 +556,5 @@ export function creerBots(monde: () => Monde, p: Parametres, negociants: Negocia
     },
   };
 
-  return { module, proposerLesAchats };
+  return { module, proposerLesAchats, examinerLaSeance };
 }

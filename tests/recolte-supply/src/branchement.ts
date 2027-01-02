@@ -41,7 +41,7 @@ import { partDesLotsPresentesQuiSeVend } from '../../../noyau/src/marche/part-ve
 import { avecLOrdreDePlan, type PlansDuJoueur } from '../../../noyau/src/partie-assemblee/plans-du-joueur';
 import { AUTOMATIQUE, fixerLaSemaine, lignesDeLaSemaine, semainePeutEtreFixee, type Programme } from '../../../noyau/src/partie-assemblee/programme';
 import { dansLOrdreDeLaFile } from '../../../noyau/src/recolte/exploitation';
-import { partQuiPartEnUnMois } from '../../../noyau/src/supply/attente';
+import { partQuiPartEnUnMois, partRetireeEnUnMois } from '../../../noyau/src/supply/attente';
 import * as pilotage from '../../../noyau/src/supply/pilotage';
 import { creerRecolte } from '../../../noyau/src/recolte/valeurs';
 import { creerEquipes } from '../../../noyau/src/recolte/equipes';
@@ -93,6 +93,7 @@ export const Transformation: ModuleTransformation = {
   ...transformation,
   partQuiPartEnUnMois,
   partDesLotsPresentesQuiSeVend,
+  partDuBoisRetireDeLaVente: (mois) => partRetireeEnUnMois(mois.map((m) => ({ enAttenteAuDebutM3: m.presenteM3, partiDansLeMoisM3: 0, retireDansLeMoisM3: m.retireM3 }))),
   delaiICPEMois: (regime, tirage, chanceCoderst) =>
     transformation.delaiICPEMois(regime, tirage, chanceCoderst, {
       declaration: DELAIS_ICPE.declaration,

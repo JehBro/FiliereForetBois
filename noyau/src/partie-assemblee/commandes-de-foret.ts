@@ -60,6 +60,8 @@ export type CommandeDeForet =
   // U-0150 : `mois` est le premier jour du mois où la demande partira.
   | { type: 'programmer_une_coupe'; unite: number; mois: number; demande: DemandeDeCoupe }
   | { type: 'deprogrammer_la_coupe'; unite: number }
+  // D-0397 : `unite` est l'une des siennes ; le réglage vaut pour toutes les coupes de son plan de gestion.
+  | { type: 'automatiser_les_coupes'; unite: number; active: boolean }
   // U-0155 : la scierie que cette forêt sert, proposée d'abord pour ses coupes ; null pour aucune.
   | { type: 'rattacher_la_foret'; unite: number; scierie: number | null }
   | { type: 'retirer_la_coupe'; unite: number }
@@ -142,12 +144,13 @@ function lireDemandeProgrammee(recu: unknown, unite: number): DemandeDeCoupe | n
 
 // Réduit la demande reçue à ce qui est attendu ; null si elle est illisible.
 export function lireCommandeDeForet(recu: unknown): CommandeDeForet | null {
-  const { type, unite, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie, avec, ordre, coupes, mois, demande } = (recu ?? {}) as Record<string, unknown>;
+  const { type, unite, active, prix, pret, coupe, enSeance, prixMinimum, sansAutorisation, auDelaDuVolume, vers, accepte, garantie, referentiel, volumeMaxM3, taux, scierie, avec, ordre, coupes, mois, demande } = (recu ?? {}) as Record<string, unknown>;
   if (!Number.isSafeInteger(unite) || (unite as number) < 0) return null;
   const rang = unite as number;
   if (type === 'commander_une_expertise' || type === 'retirer_la_coupe' || type === 'garder_la_foret' || type === 'arreter_la_certification' || type === 'resilier_une_assurance' || type === 'debroussailler_une_foret' || type === 'arreter_le_debroussaillement' || type === 'demander_l_aide' || type === 'prendre_en_gestion' || type === 'rendre_la_gestion' || type === 'reprendre_la_gestion' || type === 'defaire_la_serie' || type === 'deprogrammer_la_coupe') return { type, unite: rang };
   if (type === 'vendre_la_foret' && montantPermis(prixMinimum)) return { type, unite: rang, prixMinimum };
   if (type === 'confier_la_gestion' && Number.isSafeInteger(volumeMaxM3) && (volumeMaxM3 as number) > 0 && typeof taux === 'number' && taux >= 0 && taux <= 1) return { type, unite: rang, volumeMaxM3: volumeMaxM3 as number, taux };
+  if (type === 'automatiser_les_coupes' && typeof active === 'boolean') return { type, unite: rang, active };
   if (type === 'changer_de_traitement' && (vers === 'regulier' || vers === 'irregulier')) return { type, unite: rang, vers };
   if (type === 'decider_du_degagement' && typeof accepte === 'boolean') return { type, unite: rang, accepte };
   if (type === 'certifier_la_foret' && REFERENTIELS.includes(referentiel as Referentiel)) return { type, unite: rang, referentiel: referentiel as Referentiel };
@@ -297,6 +300,9 @@ export function creerVerification(monde: () => Monde, p: Parametres, expertises:
       }
       case 'deprogrammer_la_coupe':
         return coupeProgrammee(forets, unite) === null ? 'pas_au_calendrier' : null;
+      case 'automatiser_les_coupes':
+        if (!estAMoi) return 'pas_a_vous';
+        return commande.active && plan.enVigueur(forets, jour) === null ? 'pas_de_plan' : null;
       case 'rattacher_la_foret':
         if (!estAMoi) return 'pas_a_vous';
         return commande.scierie === null || scieriesDuJoueur(lire, monde()).some((s) => s.rang === commande.scierie) ? null : 'scierie_a_choisir';

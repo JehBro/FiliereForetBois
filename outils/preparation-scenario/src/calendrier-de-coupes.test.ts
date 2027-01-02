@@ -1,6 +1,7 @@
 // Le calendrier de coupes du joueur (U-0150, D-0160 S10). Tests du développeur, sur un petit bassin.
 
 import { beforeAll, describe, expect, it } from 'vitest';
+import type { EtatDeLaForet } from '../../../noyau/src/foret/module-croissance';
 import { avancer, type CommandeDatee, type EtatPartie } from '../../../noyau/src/ordonnanceur/ordonnanceur';
 import { calendrierDuJoueur } from '../../../noyau/src/partie-assemblee/calendrier-de-coupes';
 import { lireCommandeDeForet, type CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
@@ -113,6 +114,50 @@ describe('ce que le jeu montre et propose', () => {
   it('une coupe déjà inscrite ne se propose plus, et le plan la reconnaît', () => {
     const inscrite = demander(avecPlan([{ unite: maForet, annee: cetteAnnee }]), programmer(maForet));
     expect(calendrier(inscrite)).toMatchObject({ proposees: [], coupes: [{ unite: maForet, auPlan: true }] });
+  });
+
+  describe('l’automatique (D-0397)', () => {
+    const automatiser = (unite: number, active = true): CommandeDeForet => ({ type: 'automatiser_les_coupes', unite, active });
+    const prevoir = () => {
+      const etat = avecPlan([{ unite: maForet, annee: cetteAnnee }, { unite: autre, annee: cetteAnnee + 3 }]);
+      // Une expertise sans erreur : le peuplement tel qu'il est.
+      const { unites } = etat.modules.croissance as EtatDeLaForet;
+      const photo = (u: number) => ({ jour: DEPART, ageJours: unites[u].peuplement.traitement === 'irregulier' ? null : unites[u].peuplement.ageJours, volumeParClasse: unites[u].peuplement.volumeParClasse });
+      return changer<EtatDesForets>(etat, 'forets', { expertises: { [maForet]: photo(maForet), [autre]: photo(autre) } });
+    };
+
+    it('désactivé au départ : les coupes du plan ne partent pas seules', () => {
+      const etat = prevoir();
+      expect(calendrier(etat).automatique).toEqual({ actif: false, unite: expect.any(Number) });
+      expect(calendrierDuJoueur(forets(jusquA(etat, MOIS + 1)))).toEqual([]);
+    }, 60_000);
+
+    it('activé, il inscrit la coupe de l’année au mois proposé, pas celle d’une autre année ; elle se vend ce mois-là', () => {
+      const etat = prevoir();
+      const [proposee] = calendrier(etat).proposees;
+      const active = demander(etat, automatiser(autre));
+      expect(calendrier(active).automatique.actif).toBe(true);
+      expect(calendrierDuJoueur(forets(active)).map((c) => [c.demande.unite, c.mois])).toEqual([[maForet, proposee.mois.numero]]);
+      const venue = jusquA(active, proposee.mois.numero + 1);
+      expect(lots(venue, maForet).length).toBeGreaterThan(0);
+      expect(noms(venue, maForet)).toEqual(expect.arrayContaining(['coupe_au_calendrier', 'coupe_mise_en_vente']));
+    }, 60_000);
+
+    it('une coupe retirée ne revient pas ; éteint, il laisse au calendrier ce qui y est', () => {
+      const active = demander(prevoir(), automatiser(maForet));
+      const retiree = demander(active, { type: 'deprogrammer_la_coupe', unite: maForet });
+      expect(calendrierDuJoueur(forets(jusquA(retiree, MOIS + 1)))).toEqual([]);
+      const eteint = demander(active, automatiser(maForet, false));
+      expect(forets(eteint).coupesAutomatiques).toBeUndefined();
+      expect(calendrierDuJoueur(forets(eteint))).toHaveLength(1);
+    }, 60_000);
+
+    it('il lui faut un plan agréé', () => {
+      expect(partie.refus(depart, automatiser(maForet))).toBe('pas_de_plan');
+      expect(calendrier(depart).automatique).toEqual({ actif: false, unite: null });
+      expect(lireCommandeDeForet(automatiser(maForet))).toEqual(automatiser(maForet));
+      expect(lireCommandeDeForet({ ...automatiser(maForet), active: 'oui' })).toBeNull();
+    });
   });
 
   it('les chantiers déjà en file et ses contrats, mois par mois', () => {

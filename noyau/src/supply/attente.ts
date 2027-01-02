@@ -23,7 +23,8 @@ export const MOIS_REGARDES = 6; // constante : D-0392, précision
 // Rapport des sommes, moins sensible aux petits mois. Sans aucun mois passé, tout le bois compte.
 export const partQuiPartEnUnMois = (passes: MoisDAttente[]): number => partDeLAttente(passes, (m) => m.partiDansLeMoisM3) ?? 1;
 
-export const partRetireeEnUnMois = (passes: MoisDAttente[]): number => partDeLAttente(passes, (m) => m.retireDansLeMoisM3 ?? 0) ?? 0;
+// D-0398 P1 : sans aucun mois passé, 1 comme pour ce qui part ; tout est alors déjà parti.
+export const partRetireeEnUnMois = (passes: MoisDAttente[]): number => partDeLAttente(passes, (m) => m.retireDansLeMoisM3 ?? 0) ?? 1;
 
 function partDeLAttente(passes: MoisDAttente[], volumeM3: (mois: MoisDAttente) => number): number | null {
   const derniers = passes.slice(-MOIS_REGARDES);
@@ -53,7 +54,8 @@ export function departsParMois(entreeAuRang: number, nombreDeMois: number, partP
     const rang = entreeAuRang + i;
     const duree = rang === 0 && partParMois < 1 ? partDuMoisEnCours : 1;
     const part = reste * partParMois * duree;
-    reste -= part + reste * partRetiree * duree;
+    // Rien n'attend en dessous de zéro : le premier mois, tout part et les deux parts valent 1.
+    reste = Math.max(0, reste - part - reste * partRetiree * duree);
     return { rang, part };
   }).filter(({ part }) => part > 0);
 }

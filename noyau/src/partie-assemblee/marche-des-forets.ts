@@ -15,7 +15,7 @@ import { annonceRetiree, droitsDePriorite, titulaireTireAuSort, type TitulaireDe
 import type { CommandeDatee, ContexteDePas, ModuleDuNoyau, Ordre } from '../ordonnanceur/ordonnanceur';
 import { lireListe, lireNombre, type Parametres } from '../parametres';
 import { estPremierJourDeLAnnee, estPremierJourDuMois } from '../temps/calendrier';
-import { avecLaCoupe, calendrierDuJoueur, sansLaForet } from './calendrier-de-coupes';
+import { avecLaCoupe, calendrierDuJoueur, retirerLaCoupe, sansLaForet } from './calendrier-de-coupes';
 import { creerAssurances } from './assurances-des-forets';
 import { creerDebroussaillement } from './debroussaillement-des-forets';
 import { creerVerification, type CommandeDeForet } from './commandes-de-foret';
@@ -33,6 +33,8 @@ import { OBJECTIFS_ATTEINTS_PAR, proprietesActuelles, type Annonce, type Degagem
 import type { EtatDeLExploitation } from './chantiers';
 import type { SorteDeCoupe } from './coupes-du-joueur';
 import type { CommandeDeRedessin } from './plan-de-gestion';
+import { creerPrevisionsDeVentes } from './previsions-de-ventes';
+import { creerPropositionsDeCoupes } from './propositions-de-coupes';
 import { serieDe, seriesEncoreAuJoueur } from './series-de-forets';
 import { creerValeurDesForets } from './valeur-des-forets';
 
@@ -49,6 +51,8 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
   const certifications = creerCertifications(monde, p);
   const gestion = creerGestionPourAutrui(monde, p);
   const verification = creerVerification(monde, p, expertises, valeurs);
+  const propositions = creerPropositionsDeCoupes(monde, p, verification);
+  const prevoirLesVentes = creerPrevisionsDeVentes(monde, p);
   const mettreEnVente = creerMiseEnVente(monde, p);
   const achatsDesBots = creerAchatsDesBots(monde, p, valeurs);
   const dureeDesEncheres = lireNombre(p, 'duree_encheres_semaines') * JOURS_PAR_SEMAINE;
@@ -319,6 +323,12 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }, etat);
   }
 
+  // D-0397 : l'automatique inscrit les coupes du plan ; elles partent ensuite comme les autres.
+  function inscrireLePlan(etat: EtatDesForets, contexte: ContexteDePas): EtatDesForets {
+    const { etat: suivant, inscrites } = propositions.inscrireLePlan(etat, prevoirLesVentes, contexte);
+    return inscrites.reduce((s, unite) => noter(s, { jour: contexte.jourDeJeu, unite, nom: 'coupe_au_calendrier' }), suivant);
+  }
+
   // ---------------------------------------------------------------- commandes du joueur
 
   function appliquer(etat: EtatDesForets, commande: CommandeDeForet, contexte: ContexteDePas): EtatDesForets {
@@ -346,7 +356,11 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       case 'programmer_une_coupe':
         return noter(avecLaCoupe(etat, { mois: commande.mois, demande: commande.demande }), { jour, unite, nom: 'coupe_au_calendrier' });
       case 'deprogrammer_la_coupe':
-        return sansLaForet(etat, unite);
+        return retirerLaCoupe(etat, unite);
+      case 'automatiser_les_coupes': {
+        const { coupesAutomatiques: _, ...sans } = etat;
+        return commande.active ? inscrireLePlan({ ...sans, coupesAutomatiques: { retirees: [] } }, contexte) : sans;
+      }
       case 'rattacher_la_foret': {
         const { [unite]: _, ...autres } = etat.rattachements;
         return { ...etat, rattachements: commande.scierie === null ? autres : { ...autres, [unite]: commande.scierie } };
@@ -459,7 +473,7 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       const assure = [...renouvelees.nouvelles, ...certifiees.nouvelles, ...entretenues.nouvelles, ...gerees.nouvelles].reduce(noter, { ...gerees.etat, assurances: renouvelees.assurances, certifications: certifiees.certifications, debroussaillees: entretenues.debroussaillees });
       const planifie = suivreLePlan(assure, contexte);
       if (!estPremierJourDuMois(jourDeJeu)) return planifie;
-      const suivant = vendreAuxBots(retirerLesAnciennes(faireLesCoupesDuMois(planifie, contexte), jourDeJeu), contexte);
+      const suivant = vendreAuxBots(retirerLesAnciennes(inscrireLePlan(faireLesCoupesDuMois(planifie, contexte), contexte), jourDeJeu), contexte);
       return { ...suivant, annonces: [...suivant.annonces, ...nouvellesAnnonces(suivant, contexte)] };
     },
     // Le contenu a été lu à la réception (lireCommandeDeForet).

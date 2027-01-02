@@ -2,7 +2,8 @@
 // comptes et vérifie la demande.
 
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
-import type { CoupeDuCalendrier, VueDuCalendrier } from '../../../noyau/src/partie-assemblee/vue-du-calendrier-de-coupes';
+import type { CoupeDuCalendrier } from '../../../noyau/src/partie-assemblee/propositions-de-coupes';
+import type { VueDuCalendrier } from '../../../noyau/src/partie-assemblee/vue-du-calendrier-de-coupes';
 import type { DateDeJeu } from './bassin';
 import { m3 } from './depot';
 import { nomDeLaParcelle, nomDeLaScierie } from './evenements';
@@ -16,6 +17,9 @@ export type ForetDuCalendrier = Calendrier['forets'][number];
 export type SorteDuCalendrier = 'entretien' | 'finale';
 
 export const COMMENT_MARCHE_LE_CALENDRIER = 'Le premier du mois choisi, le jeu met votre coupe en vente, comme si vous le demandiez ce jour-là. D’ici là, vous pouvez la déplacer ou la retirer. Rien ne se coupe sans votre accord.';
+export const AUTOMATIQUE = 'Inscrire seul les coupes de mon plan de gestion';
+export const COMMENT_MARCHE_L_AUTOMATIQUE = 'Le jeu inscrit à votre calendrier les coupes de votre plan agréé, et elles seules : chacune se vend l’année prévue, au mois où il se vendra le moins de bois dans le bassin, même pendant votre absence. Une coupe que vous retirez ne revient pas. Une forêt sans expertise attend que vous fixiez son prix.';
+export const AUTOMATIQUE_SANS_PLAN = 'Le jeu peut inscrire seul les coupes d’un plan de gestion agréé. Vous n’en avez pas en vigueur.';
 export const COMMENT_LIRE_LES_MOIS = 'Chantiers en file : le bois que les entreprises du bassin ont déjà à couper, au rythme d’aujourd’hui. Ventes du bassin : le bois que les autres propriétaires vendront sans doute. Plus il y en a, plus les acheteurs ont le choix.';
 export const CALENDRIER_VIDE = 'Aucune coupe à votre calendrier.';
 export const RIEN_A_PROPOSER = 'Le jeu n’a aucune coupe à vous proposer pour les mois qui viennent.';

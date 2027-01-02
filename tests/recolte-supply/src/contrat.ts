@@ -607,6 +607,12 @@ export interface ModuleTransformation {
    * Mois donnés du plus ancien au plus récent. D-0393 (précision) : sans aucun mois passé, rend 1.
    */
   partDesLotsPresentesQuiSeVend(moisPasses: { presenteM3: number; venduM3: number }[]): number;
+  /**
+   * D-0398 P1 : part du bois retiré de la vente, qui entre aussi dans la prévision. Même mesure que D-0392 P3 et D-0393 :
+   * rapport des sommes sur les 6 derniers mois (les mois disponibles s'il y en a moins), volume retiré ÷ volume présenté.
+   * Sans aucun mois passé, rend 1 comme les deux autres parts.
+   */
+  partDuBoisRetireDeLaVente(moisPasses: { presenteM3: number; retireM3: number }[]): number;
 }
 
 // ---------------------------------------------------------------- pilotage de la supply à la semaine (D-0160, I-0048)

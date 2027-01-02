@@ -2,7 +2,7 @@
 
 import type { CommandeDeForet } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import {
-  aUnPrixMinimum, AUCUNE_FORET_A_COUPER, CALENDRIER_VIDE, choixDeVente, COMMENT_LIRE_LES_MOIS, COMMENT_MARCHE_LE_CALENDRIER, COMMENT_SONT_CHOISIES, demandeDeCoupe, ligneDuCalendrier, lignesDesMois, nomDeLaDemarche, phraseDeLaFile, PRIX_MINIMUM_ILLISIBLE, RIEN_A_PROPOSER, SANS_EXPERTISE, venteChoisie, volumeDeLaCoupe,
+  aUnPrixMinimum, AUCUNE_FORET_A_COUPER, AUTOMATIQUE, AUTOMATIQUE_SANS_PLAN, CALENDRIER_VIDE, choixDeVente, COMMENT_LIRE_LES_MOIS, COMMENT_MARCHE_L_AUTOMATIQUE, COMMENT_MARCHE_LE_CALENDRIER, COMMENT_SONT_CHOISIES, demandeDeCoupe, ligneDuCalendrier, lignesDesMois, nomDeLaDemarche, phraseDeLaFile, PRIX_MINIMUM_ILLISIBLE, RIEN_A_PROPOSER, SANS_EXPERTISE, venteChoisie, volumeDeLaCoupe,
   type Calendrier, type CoupeAuCalendrier, type SorteDuCalendrier,
 } from '../vues/calendrier-de-coupes';
 import { nomDeLaParcelle } from '../vues/evenements';
@@ -26,7 +26,7 @@ export function calendrierDeCoupes(previsions: Previsions, commander: CommanderU
       aide(COMMENT_LIRE_LES_MOIS)),
     element('section', {}, element('h2', {}, 'Vos coupes au calendrier'),
       ...(calendrier.coupes.length === 0 ? [element('p', {}, CALENDRIER_VIDE)] : [mesCoupes(calendrier.coupes, commander, voir)]),
-      aide(COMMENT_MARCHE_LE_CALENDRIER)),
+      aide(COMMENT_MARCHE_LE_CALENDRIER), ...automatique(calendrier.automatique, commander)),
     element('section', {}, element('h2', {}, 'Ce que le jeu vous propose'),
       ...(calendrier.proposees.length === 0 ? [element('p', {}, RIEN_A_PROPOSER)] : [aide(COMMENT_SONT_CHOISIES), ...calendrier.proposees.map((c) => proposition(c, calendrier, commander, voir))])),
     element('section', {}, element('h2', {}, 'Ajouter une coupe'),
@@ -38,6 +38,19 @@ function lien(texte: string, action: () => void): HTMLElement {
   const bouton = element('button', { class: 'ventes-voir', type: 'button' }, texte);
   bouton.addEventListener('click', action);
   return bouton;
+}
+
+// D-0397 : désactivé au départ, le joueur l'active lui-même.
+function automatique({ actif, unite }: Calendrier['automatique'], commander: CommanderUneCoupe): HTMLElement[] {
+  if (unite === null) return [aide(AUTOMATIQUE_SANS_PLAN)];
+  const coche = element('input', { type: 'checkbox' });
+  coche.checked = actif;
+  const reponse = element('p', { role: 'status' });
+  coche.addEventListener('change', () => void commander({ type: 'automatiser_les_coupes', unite, active: coche.checked }).then((refus) => {
+    reponse.textContent = refus ?? EN_ATTENTE;
+    if (refus !== null) coche.checked = actif;
+  }));
+  return [element('label', { class: 'case-a-cocher' }, coche, element('strong', {}, AUTOMATIQUE)), aide(COMMENT_MARCHE_L_AUTOMATIQUE), reponse];
 }
 
 function mesCoupes(coupes: CoupeAuCalendrier[], commander: CommanderUneCoupe, voir: (unite: number) => void): HTMLElement {

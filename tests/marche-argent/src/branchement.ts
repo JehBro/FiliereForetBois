@@ -59,6 +59,9 @@ import { coutDuScenarioHistorique, jourDeJeuDe, sc1 } from '../../../noyau/src/s
 import { ouvertureDesAides } from '../../../noyau/src/partie-assemblee/depart-apres-klaus';
 import { creerReglesDuDepot } from '../../../noyau/src/partie-assemblee/depot-du-joueur';
 import { prixDeLaSerie } from '../../../noyau/src/partie-assemblee/prix-du-dehors';
+import * as calendrier from '../../../noyau/src/partie-assemblee/calendrier-de-coupes';
+import type { EtatDesForets } from '../../../noyau/src/partie-assemblee/proprietes';
+import { anneeDe, moisPlusTard } from '../../../noyau/src/temps/calendrier';
 import { depuisEuros } from '../../../noyau/src/argent/argent';
 import { cleDuJeu, lireNombre, lireTable } from '../../../noyau/src/parametres';
 import { PARAMETRES_DU_JEU } from '../../commun/parametres-du-jeu';
@@ -170,7 +173,29 @@ export const Reglementation: ModuleReglementation = {
   titulaireTireAuSort: forets.titulaireTireAuSort,
 };
 
-export const Forets: ModuleForets = { ...forets, usageDuBoisPourLaValeur, diametreMinDeSciage: creerDiametreMinDeSciage(PARAMETRES_DU_JEU) };
+// D-0397 : le calendrier de coupes, sur une seule forêt, le premier jour de l'année 0.
+const FORET = 0;
+const MOIS_DU_CALENDRIER = calendrier.moisDuCalendrier(0);
+const auCalendrier = (mois: number): calendrier.CoupeAuCalendrier => ({ mois, demande: { type: 'vendre_une_coupe', unite: FORET, coupe: 'finale', enSeance: true, prixMinimum: 1 } });
+
+export const Forets: ModuleForets = {
+  ...forets,
+  usageDuBoisPourLaValeur,
+  diametreMinDeSciage: creerDiametreMinDeSciage(PARAMETRES_DU_JEU),
+  // Une coupe de plus sur la même forêt remplace l'ancienne : elle ne s'ajoute pas.
+  peutProgrammerUneCoupe(dejaProgrammees, moisDAvance) {
+    const avant = { calendrier: Array.from({ length: dejaProgrammees }, () => auCalendrier(MOIS_DU_CALENDRIER[0])) } as unknown as EtatDesForets;
+    const mois = moisPlusTard(0, moisDAvance);
+    return calendrier.refusDuMois(mois, 0) === null && calendrier.calendrierDuJoueur(calendrier.avecLaCoupe(avant, auCalendrier(mois))).length > dejaProgrammees;
+  },
+  moisProposePourLaCoupe(ventesM3) {
+    const volumes = new Map(MOIS_DU_CALENDRIER.map((mois, rang) => [mois, ventesM3[rang]]));
+    return MOIS_DU_CALENDRIER.indexOf(calendrier.moisPropose({ annee: anneeDe(0) }, volumes, 0, PARAMETRES_DU_JEU)!);
+  },
+  voieDeLaCoupeProgrammee: ({ rattacheeAUneScierieDuJoueur }) => calendrier.voieProposee(rattacheeAUneScierieDuJoueur),
+  automatiqueDesCoupesAuDepart: () => calendrier.automatiqueEstActif({}),
+  coupesMisesEnVenteParLAutomatique: (actif, coupes, annee) => coupes.filter((c) => calendrier.inscriteParLAutomatique(actif, { auPlan: c.duPlanAgree, anneePrevue: c.anneePrevue }, annee)).map((c) => c.id),
+};
 export const Assurance: ModuleAssurance = { ...assurance, ...assurance.creerPrimes(PARAMETRES_DU_JEU) };
 export const Gestion: ModuleGestion = { ...gestion, ...gestion.creerExpertise(PARAMETRES_DU_JEU) };
 
