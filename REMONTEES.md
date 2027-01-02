@@ -6,38 +6,6 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-115 : séances remesurées sans réservation, et lectures de D-0401
-Où : D-0401 P1, D-0207 M5, D-0356 P2, D-0349 P2, D-0177, D-0390
-Constat : la réservation a disparu. Une scierie offre sur tous les lots qui l'intéressent, et perd au dépouillement ceux qui dépassent son argent ou sa place. Mêmes six parties de cinq ans qu'en R-113, avec les bots seuls :
-
-| Sur 100 lots présentés | Avant | Maintenant | Repère |
-| --- | --- | --- | --- |
-| Vendus | 32 | 37 | 84 |
-| Offres toutes sous la limite du vendeur | 24 | 33 | |
-| Une offre suffisait, mais l'acheteur n'avait plus de place ou d'argent | | 8 | |
-| Aucune offre | 45 | 22 | |
-
-1. **Les lots sans offre ont diminué de moitié, mais peu de lots se vendent en plus** : les offres nouvelles sont souvent trop basses. Un lot qui intéresse quelqu'un reçoit maintenant 6,4 offres, contre 4,2 au repère (D-0177). Les acheteurs ne manquent donc plus : c'est le prix et la place qui arrêtent les ventes. **La condition de réouverture de D-0401 est remplie.**
-2. **Pour les lots encore sans offre**, ce qui arrête la scierie la plus proche d'offrir : aucune scierie ne scie toutes les essences du lot (62 %), son parc est trop plein (24 %), elle n'y gagnerait rien (12 %), l'argent (2 %). La certification ne laisse toujours aucun lot sans offre à elle seule.
-3. **Les offres trop basses** sont, au milieu de la série, 16 % sous la limite du vendeur (20 % avant). Une sur trois échoue à moins de 10 %. L'écart va de 10 % pour le frêne à 27 % pour le sapin.
-4. **Santé des scieries**, trois parties comparées avant et après : autant de scieries encore ouvertes après cinq ans, mais un peu moins d'argent en caisse dans deux parties sur trois.
-5. **Marge des prévisions, à inscrire au fichier** : ventes 0,17 sur douze mois et 0,53 pour un mois ; transports 0,29 sur six mois et 0,35 pour un mois. Elle vit dans `parametres/parametres-mesures.json` en attendant.
-
-Lectures à confirmer :
-
-6. « Place libre du parc » : c'est ce que la scierie peut encore acheter ce mois-ci, comme dans R-113 (D-0317 P4), et non les m³ vides du parc ce jour-là. Le bois d'une coupe sur pied arrive des mois plus tard. Sous sa cible de stock, une scierie n'a donc pas de plafond en place, seulement en argent.
-7. Une scierie n'offre pas sur un lot qui, à lui seul, dépasse son argent ou sa place : elle le perdrait à coup sûr.
-8. Un vendeur n'abaisse pas son prix après une offre suffisante tombée faute de place ou d'argent : cette offre ne dit pas que son prix est trop haut.
-9. Le négociant suit la même règle, avec sa place comptée en conteneurs. Le joueur aussi, pour les achats automatiques de ses scieries : chacune a son parc, et toutes puisent dans une seule caisse. L'argent des offres qu'il dépose lui-même reste mis de côté.
-10. La priorité des offres qui atteignent le prix affiché (D-0349 P2) n'a plus d'effet en séance : l'ordre du catalogue décide.
-
-Ce qui est bloqué : rien. Les séances tournent avec la nouvelle règle.
-Options vues, pour la suite :
-A. Regarder d'abord les lots que personne ne scie en entier. Un propriétaire pourrait séparer en lots distincts les essences qu'aucune scierie ne prend ensemble. Cela vise 14 % des lots présentés, et aucun prix ne change. Il faut dire comment un vendeur compose ses lots.
-B. Regarder d'abord les prix : ce que le vendeur demande, et ce que l'acheteur peut payer. Cela vise 33 % des lots, mais touche à l'équilibre de tout le bassin.
-C. Accepter l'écart pour la version de fin janvier. Le joueur vend alors difficilement en séance, et passe davantage par le gré à gré.
-Recommandation du développeur : A, puis B avec une source sur les prix de retrait réels ; non décidée.
-
 ### Remontée R-116 : éclaircie au calendrier, taxe foncière et séchage à l'air, lectures à confirmer ; séances avec 41 % de scieries certifiées
 Où : D-0403 P2 à P4, D-0246 P4, D-0362 P5, D-0354 P1, D-0288 P3, D-0402
 Constat : les trois règles de D-0403 sont construites. Lectures faites :
@@ -72,7 +40,46 @@ Options vues, pour le point 6 : A. compter depuis la dernière éclaircie, comme
 Options vues, pour le point 7 : A. laisser ces 20 % ; réserver garde un risque. B. Ne proposer un camion que s'il reste une marge de place au parc ; moins de camions vides, mais du bois attend plus longtemps en forêt. Il faudrait un chiffre pour la marge.
 Recommandation du développeur : confirmer les points 1 à 5, A pour le point 6, A pour le point 7 ; non décidée.
 
+### Remontée R-118 : séances remesurées avec D-0404, erreur de diagnostic dans R-115 ; lectures à confirmer
+Où : D-0404 P2, D-0359 P1, D-0293 P4, D-0292 P1, D-0288 P3, D-0246 P7
+Constat : D-0404 est construite, mais les séances ne vendent pas plus. Mêmes six parties de cinq ans qu'en R-115, avec les bots seuls :
+
+| Sur 100 lots présentés | R-115 | Maintenant | Repère |
+| --- | --- | --- | --- |
+| Vendus | 37 | 35 | 84 |
+| Offres toutes sous la limite du vendeur | 32 | 31 | |
+| Une offre suffisait, mais l'acheteur n'avait plus de place ou d'argent | 10 | 12 | |
+| Aucune offre | 21 | 22 | |
+
+1. **R-115 se trompait, et c'est mon erreur.** J'y écrivais que 62 % des lots sans offre mêlaient des essences qu'aucune scierie ne scie ensemble. Mon relevé confondait deux cas. En réalité, ces lots n'ont **rien à scier** : ce sont des lots de bois d'industrie. Dans ces six parties, toutes les scieries scient toutes les essences. La revente de D-0404 P2 ne change donc rien aux séances des bots. Elle sert au joueur qui achète pour une grande ligne ou une scierie qui ne scie que des résineux.
+2. **Les lots sans rien à scier** font 14 lots présentés sur 100. Pour 11 d'entre eux, l'industrie est pleine : elle n'achète plus aucune coupe tant que du bois l'attend au bord des routes (D-0293 P4). Pour les 3 autres, sortir le bois coûte plus que son prix.
+3. **Les autres lots sans offre** (8 sur 100) : parc trop plein (5), la scierie n'y gagnerait rien (2), argent (1).
+4. **Les offres trop basses** sont, au milieu de la série, 17 % sous la limite du vendeur. Une sur trois échoue à moins de 10 %.
+5. **Pourquoi 35 au lieu de 37** : le nombre de lots vendus n'a pas baissé (8 697 contre 8 617). Mais un lot dont une offre suffisante est tombée garde son prix et revient à la séance suivante, sans être compté comme invendu. Plus de lots sont donc présentés plusieurs fois (25 169 contre 23 379).
+
+La condition de réouverture de D-0404 est remplie.
+
+Lectures à confirmer :
+
+6. **Lot mixte, qui revend quoi** : le bois non scié part le jour où il sort de forêt, sans passer par le parc ni compter dans la place du mois. Cela vaut aussi pour les scieries du joueur. Il ne peut toujours pas livrer à sa scierie une de ses propres coupes si elle n'en scie pas toutes les essences.
+7. **Prix de revente à la lettre** : le prix du dehors moins le transport. Pour certaines essences et certains bassins, c'est moins que le prix de l'industrie. La scierie le revend quand même dehors, comme l'écrit la décision.
+8. **Consigne d'achat du joueur** : quand il a fixé ses prix lui-même, le bois que sa scierie ne scie pas compte toujours au prix de l'industrie.
+9. **Séance sans acheteur** : une séance où une offre suffisante est tombée ne compte ni pour la baisse du prix, ni pour le retrait du lot après plusieurs séances.
+10. **Régénération naturelle, 3 ans de retard** : ce retard s'ajoute aux 5 ans d'une forêt que personne ne dégage, donc 8 ans en tout. Une forêt mélangée le prend à proportion de ses feuillus. Un pin qui se ressème seul après un feu le prend aussi, un taillis non. Dégager ne rattrape que les 5 ans.
+11. **Entretien d'une desserte renforcée** : 2 % par an de ce que le joueur a payé, un douzième chaque mois, tant que la forêt est à lui. Le montant s'affiche avant l'achat. Les pistes et routes déjà là au départ ne coûtent rien.
+
+Ce qui est bloqué : rien.
+Options vues, pour la suite des séances :
+A. Les lots de bois d'industrie. Ils ne passeraient plus en séance, mais seulement de gré à gré avec les usines, puisque c'est par là qu'elles achètent (D-0359 P2). Cela vise 14 lots présentés sur 100, sans toucher aux prix. Il faudrait vérifier si les vrais catalogues en présentent.
+B. Les prix : ce que le vendeur demande, et ce que l'acheteur peut payer. Cela vise 31 lots sur 100, et demande une source sur les prix de retrait réels.
+C. Accepter l'écart pour la version de fin janvier.
+Options vues, pour le point 7 : D. revendre au meilleur des deux prix, dehors ou industrie ; c'est ce que ferait un vrai acheteur. E. Garder la règle à la lettre.
+Recommandation du développeur : A et B ensemble, D pour le point 7, et confirmer les points 6 et 8 à 11 ; non décidée.
+
 ## Closes
+
+### Remontée R-115 : séances remesurées sans réservation, et lectures de D-0401
+Close par D-0404 (2027-01-02), construite : les lectures 6 à 10 sont confirmées, une scierie offre aussi sur un lot dont elle ne scie pas toutes les essences, et la marge des prévisions est au fichier. Le point 2 de cette remontée était faux : voir R-118, avec la nouvelle mesure.
 
 ### Remontée R-114 : choix d'une éclaircie, lectures à confirmer ; deux règles auxquelles il manque une réponse
 Close par D-0403 (2027-01-02), construite : les lectures 1 à 5 sont confirmées, l'éclaircie se choisit aussi au calendrier de coupes, la taxe foncière compte pour la moitié de l'impôt forfaitaire et un jeune peuplement en est exonéré, et le séchage à l'air prend la durée du fichier. Lectures dans R-116.
