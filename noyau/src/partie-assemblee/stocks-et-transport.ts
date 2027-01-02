@@ -114,10 +114,10 @@ const SANS_DEGAT = { installe: false, intensite: 0, vitesse: 0 };
 export const estAuParc = ({ emplacement }: LotDeBois, { rang }: Scierie): boolean => emplacement.type === 'stock_entree' && emplacement.scierie === rang;
 
 export function lotsDuParc(etat: EtatDesStocks, scierie: Scierie): LotDeBois[] {
-  return etat.lots
-    .filter((l) => estAuParc(l, scierie))
-    .sort((a, b) => a.jourAbattage - b.jourAbattage || a.id - b.id);
+  return etat.lots.filter((l) => estAuParc(l, scierie)).sort(plusAncienDAbord);
 }
+
+export const plusAncienDAbord = (a: LotDeBois, b: LotDeBois): number => a.jourAbattage - b.jourAbattage || a.id - b.id;
 
 // Son bois : au parc, à un dépôt et au bord des routes.
 export function lotsDeLaScierie(lire: LireModule, monde: Monde, scierie: Scierie): LotDeBois[] {
