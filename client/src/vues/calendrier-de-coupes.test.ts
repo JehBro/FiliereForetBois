@@ -5,7 +5,7 @@ import type { Previsions } from './previsions';
 const espaces = (texte: string) => texte.replace(/\s/g, ' ');
 const le = (mois: number) => ({ annee: 2, mois, jourDuMois: 1 });
 const COUPE: CoupeAuCalendrier = { unite: 11, sorte: 'finale', mois: { numero: 425, le: le(3) }, vente: { enSeance: true, prixMinimumCentimes: 2_500_000 }, auPlan: true, volumeM3: 310 };
-const CALENDRIER: Calendrier = { parMois: [{ enFileM3: 800, aLivrerM3: 0, aRecevoirM3: 0 }, { enFileM3: 0, aLivrerM3: 40, aRecevoirM3: 25 }], attenteMois: 3.4, coupes: [COUPE], proposees: [], forets: [], scieries: [0], moisPossibles: [] };
+const CALENDRIER: Calendrier = { parMois: [{ enFileM3: 800, aLivrerM3: 0, aRecevoirM3: 0 }, { enFileM3: 0, aLivrerM3: 40, aRecevoirM3: 25 }], attenteMois: 3.4, coupes: [COUPE], proposees: [], forets: [], scieries: [0], moisPossibles: [], automatique: { actif: false, unite: null } };
 const bois = { secteur: 'nord_est', essence: 'epicea', auCatalogue: true, aScierM3: 800, industrieM3: 200, parClasseM3: {} };
 
 describe('le calendrier de coupes (U-0150)', () => {

@@ -6,49 +6,6 @@ spécification, où elles deviennent des questions du registre (CONSTRUCTION.md,
 
 ## Ouvertes
 
-### Remontée R-110 : calendrier de coupes, niveau automatique à trancher et lectures à confirmer
-Où : U-0150, D-0160 S7 et S10 ; R05-01, U-0128, U-0147
-Constat : U-0150 demande trois niveaux d'automatisation pour le calendrier de coupes, et D-0160 S7 fait de l'automatique le niveau par défaut, qui joue aussi pendant l'absence. Mais R05-01 dit que « les décisions forestières restent prises une à une par le joueur », et aucune consigne n'existe pour vendre du bois sur pied. Un automatique par défaut vendrait donc les arbres du joueur sans le lui demander.
-
-1. Construits : le niveau à la main (le joueur choisit le mois de chaque coupe) et l'assisté (le jeu propose des coupes, le joueur corrige et valide une par une). L'automatique n'est pas construit : une coupe que le joueur n'a pas inscrite ne part pas.
-
-2. Lectures des deux niveaux construits :
-a. Une coupe se programme forêt par forêt, une seule à la fois par forêt, pour l'un des onze mois qui suivent le mois en cours.
-b. Le premier du mois choisi, la demande part aux mêmes règles que si le joueur la faisait ce jour-là. Hors du plan de gestion, l'autorisation se demande donc ce jour-là. Si la coupe n'est plus possible, elle quitte le calendrier et le journal le dit.
-c. Les propositions suivent le plan de gestion, avec sa tolérance pour une coupe en retard. Sans plan, elles suivent le programme qu'un professionnel proposerait.
-d. Le mois proposé est celui, dans l'année prévue, où il se vendra le moins de bois dans le bassin, les coupes déjà au calendrier comprises. La file des entreprises et les contrats sont affichés, mais ne changent pas ce choix.
-e. Une forêt rattachée à une scierie du joueur lui est proposée en livraison. Les autres passent en séance, au prix minimum habituel quand la forêt est expertisée ; sinon le joueur fixe le prix.
-f. Les forêts gérées pour d'autres se programment aussi.
-
-Ce qui est bloqué : le niveau automatique de U-0150.
-Options vues : A. un automatique que le joueur choisit lui-même, désactivé au départ : il met en vente, l'année prévue, les seules coupes de son plan de gestion agréé ; B. le même, actif par défaut comme le veut D-0160 S7 : rien ne se perd pendant une longue absence, mais un joueur peut découvrir des forêts coupées ; C. pas d'automatique pour les coupes : R05-01 reste entière, mais un joueur absent longtemps laisse passer les coupes de son plan.
-Recommandation du développeur : A, non décidée. Le joueur a déjà choisi ces coupes une à une dans son plan, et rien ne part sans qu'il l'ait demandé.
-
-### Remontée R-111 : la prévision corrigée, et les séances qui vendent trop peu de lots
-Où : D-0393 P2 et sa condition de réouverture, D-0392 P3, D-0356 P1 et P2, D-0343 P4, D-0289 P5
-Constat :
-
-1. **J'ai donné une mesure fausse dans R-108.** « Il se vend d'ordinaire 84 % de ce qui est prévu » comptait tous les bois qui quittaient le catalogue, ceux retirés sans acheteur compris. En ne comptant que le bois vendu, c'était environ 51 %. D-0393 a donc rapproché ces 84 % de la part des lots vendus par séance à tort.
-
-2. **Une séance du jeu vend 32 % des lots présentés**, et 29 % de ceux présentés pour la première fois (six parties de cinq ans, avec les bots seuls, de 24 à 40 % selon la partie). Le repère est de 84 %, avec une tolérance de 63 à 100 % (D-0356). La moitié des lots invendus à leur première séance n'ont reçu aucune offre. R-70 donnait déjà 20 à 44 %.
-
-3. **La prévision est corrigée avec ce qui se mesure dans la partie**, sur six mois et par un rapport des sommes : la part des lots présentés qui se vend (D-0393 P2), la part du bois en attente qui se vend en un mois (D-0392 P3), et la part de ce bois qui est retirée de la vente, qui ne compte plus. C'est cette troisième part qui manquait. Un lot invendu en séance rejoint le bois en attente au début du mois suivant.
-
-| Six parties de cinq ans | Avant | Maintenant |
-| --- | --- | --- |
-| Ventes : bois vendu, rapporté au bois prévu | 51 % | 88 % |
-| Ventes : marge sur douze mois, et pour un mois | 20 % et 39 % (retraits comptés comme des ventes) | 21 % et 55 % |
-| Transports : bois parti, rapporté au bois prévu | 60 % | 87 % |
-| Transports : marge sur six mois, et pour un mois | 47 % et 48 % | 23 % et 32 % |
-
-   Le penchant des transports venait donc surtout des ventes. Les deux prévisions annoncent encore un peu trop, de 12 à 13 % : la condition de réouverture de D-0393 reste remplie.
-
-4. La marge remesurée vit dans `parametres/parametres-mesures.json`. Elle est à inscrire au fichier de paramètres du registre : ventes 0,21 et 0,55, transports 0,23 et 0,32.
-
-Ce qui est bloqué : rien.
-Options vues : A. garder la prévision ainsi, et instruire à part la faible vente en séance, comme le prévoit D-0356 P2 : pour le joueur, trouver preneur en séance reste difficile tant que ce n'est pas corrigé ; B. affiner encore la prévision d'abord : elle serait à refaire si les séances changent ; C. accepter 32 % comme une différence connue avec le réel, et changer le repère.
-Recommandation du développeur : A, non décidée. La prévision suit d'elle-même les séances, puisqu'elle mesure chaque partie. Le vrai écart avec le réel est dans les séances.
-
 ### Remontée R-112 : carnet de chantiers, la date promise et lectures à confirmer
 Où : U-0149, D-0160 S9, D-0154, D-0235 E4, D-0293 P7, U-0071, U-0147
 Constat : U-0149 demande un carnet avec « volume, lieu, date promise », mais aucune règle ne dit à qui l'exploitant promet une date, ni ce que coûte une date manquée. La seule date que le registre impose est le délai pour exploiter une coupe achetée (D-0293 P7). Construit ainsi :
@@ -65,7 +22,49 @@ A. La date limite de la coupe suffit. Le joueur ne s'engage qu'envers le vendeur
 B. L'exploitant promet une date de livraison à ses clients, avec une pénalité de retard. L'hiver et les sols pèsent alors sur ses engagements, mais il faut fixer qui demande la date, le délai et la pénalité. Cela suppose aussi que l'exploitant vende son bois au bord de la route ou rendu usine (U-0071) ; aujourd'hui, seule la scierie du joueur lui donne des chantiers.
 Recommandation du développeur : A pour la version publique de fin janvier, B quand l'exploitant vendra son bois à des clients ; non décidée.
 
+### Remontée R-113 : pourquoi des lots restent invendus en séance, mesure demandée par D-0398, et automatique des coupes
+Où : D-0398 P2, D-0356 P2, D-0349 P2, D-0207 M6, D-0397, U-0150
+Constat : six parties de cinq ans, avec les bots seuls. Un lot invendu revient en séance, et compte alors à nouveau.
+
+1. **Sur 100 lots présentés, 32 se vendent, 24 reçoivent des offres toutes trop basses et 45 n'en reçoivent aucune.** À la première présentation, 29 se vendent et 37 n'ont aucune offre.
+
+2. **Pour chaque lot sans offre, ce qui a arrêté la scierie la plus proche d'offrir :**
+
+| Cause | Part des lots sans offre |
+| --- | --- |
+| Elle voulait le lot, mais ses offres de la même séance avaient déjà pris toute sa place au parc | 50 % |
+| La même chose avec son argent | 6 % |
+| Aucune scierie du bassin ne scie toutes les essences du lot | 26 % |
+| Son parc est trop plein pour ce lot, même sans autre offre | 11 % |
+| Elle n'y gagnerait rien (limite nulle) | 6 % |
+| Trop loin | 0,2 % |
+
+   Le diamètre n'arrête personne : aucune règle du jeu ne fait refuser un lot par une scierie pour cette raison.
+
+3. **Le mécanisme en cause est donc surtout la réservation.** Une scierie garde de la place et de l'argent pour chaque offre, comme si elle allait toutes les gagner. Or elle n'en gagne que 22 %, et 31 % du volume réservé. Les scieries classent aussi les lots presque de la même façon : un lot qui reçoit des offres en reçoit trois en moyenne, pendant que d'autres n'en ont aucune.
+
+4. **L'exigence de bois certifié écarte beaucoup d'acheteurs** : c'est le refus le plus fréquent sur ces lots, 30 % de tous ceux relevés. La moitié des scieries l'ont (`part_scieries_bots_certifie`, sans source). Elle n'explique à elle seule aucun lot sans offre, mais réduit la concurrence.
+
+5. **Lots invendus malgré des offres** : la meilleure est, au milieu de la série, 20 % sous la limite du vendeur, et de 13 à 40 % selon l'essence. Trois sur dix échouent à moins de 10 %. Le tableau par essence est dans les rapports du projet, qui ne sont pas publics.
+
+6. Corriger la réservation ne suffira sans doute pas. Si les lots privés d'offre par cette cause se vendaient aussi souvent que ceux qui en reçoivent, une séance vendrait environ 46 % des lots, contre 84 % au repère. C'est un calcul, pas une mesure.
+
+7. **Automatique des coupes (D-0397), lectures à confirmer.** Il regarde le plan au moment où le joueur l'active, puis chaque premier du mois. Il n'inscrit une coupe que l'année prévue au plan, sans rattraper les années passées. Une coupe retirée par le joueur n'est pas réinscrite. Une forêt sans expertise attend que le joueur fixe son prix. Rien ne s'inscrit quand les forêts sont confiées à un gestionnaire.
+
+Ce qui est bloqué : rien. Les séances restent telles quelles en attendant.
+Options vues, pour la réservation :
+A. Les lots s'attribuent l'un après l'autre. Une scierie offre sur tous ceux qui l'intéressent, et ses offres suivantes tombent dès que son parc ou son budget est plein. Aucun chiffre nouveau, et aucune scierie n'achète plus qu'elle ne peut prendre. Il faut dire dans quel ordre passent les lots.
+B. Une scierie offre au-delà de sa place, selon la part de ses offres qu'elle gagne d'ordinaire. Un mois de chance, elle achète trop : son parc déborde ou sa trésorerie souffre.
+C. Garder la réservation, et chercher d'abord du côté des prix et des essences que personne ne scie.
+Recommandation du développeur : A, puis une nouvelle mesure avant de toucher aux prix ; non décidée. Il serait utile de vérifier si, dans une vraie vente, l'acheteur peut limiter ce qu'il emporte.
+
 ## Closes
+
+### Remontée R-111 : la prévision corrigée, et les séances qui vendent trop peu de lots
+Close par D-0398 (2027-01-02), construite : la part du bois retiré de la vente entre dans la prévision, et la marge remesurée est au fichier. Le relevé demandé sur les lots invendus est dans R-113.
+
+### Remontée R-110 : calendrier de coupes, niveau automatique à trancher et lectures à confirmer
+Close par D-0397 (2027-01-02), construite : l'automatique est désactivé au départ, et n'inscrit que les coupes du plan agréé. Ses lectures sont dans R-113, point 7.
 
 ### Remontée R-109 : plans d'achats, de chantiers et de camions, lectures à confirmer
 Close par D-0394 (2027-01-02) : toutes les lectures sont confirmées, les achats manqués ne se reportent pas et les camions du joueur gardent la consigne C4. Une semaine de camions se fixe au plus trois semaines à l'avance, quel que soit le jour.

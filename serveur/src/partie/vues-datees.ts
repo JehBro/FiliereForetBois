@@ -8,7 +8,7 @@ import type { ChaineDeLaScierie } from '../../../noyau/src/partie-assemblee/chai
 import type { PlanAFixer } from '../../../noyau/src/partie-assemblee/programme';
 import type { PlanDeMaScierie } from '../../../noyau/src/partie-assemblee/vue-du-plan-de-production';
 import type { VueDesPrevisions } from '../../../noyau/src/partie-assemblee/vue-des-previsions';
-import type { CoupeDuCalendrier } from '../../../noyau/src/partie-assemblee/vue-du-calendrier-de-coupes';
+import type { CoupeDuCalendrier } from '../../../noyau/src/partie-assemblee/propositions-de-coupes';
 import type { VueDeLaFlotte } from '../../../noyau/src/partie-assemblee/vue-de-la-flotte';
 import type { VueDuScenario } from '../../../noyau/src/partie-assemblee/suivi-du-scenario';
 import type { VueDuMarche } from '../../../noyau/src/partie-assemblee/vue-du-marche';

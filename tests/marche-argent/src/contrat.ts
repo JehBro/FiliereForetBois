@@ -685,6 +685,26 @@ export interface ModuleForets {
   executerLOrdreDeSerie(coutsParForet: Centimes[], tresorerie: Centimes): { fait: boolean; paye: Centimes };
   /** D-0353 P5, D-0384 P1 : réunir deux peuplements : même type seulement (refus sinon), quel que soit l'âge ; âge = moyenne pondérée par la surface. */
   reunirDeuxPeuplements(a: { type: string; ageAns: number; surfaceHa: number }, b: { type: string; ageAns: number; surfaceHa: number }): { type: string; ageAns: number; surfaceHa: number };
+  /**
+   * D-0397 P1 (calendrier de coupes, niveau « à la main ») : une seule coupe programmée à la fois par forêt, dans l'un des
+   * onze mois qui suivent. [CONTRAT PROPOSÉ] moisDAvance = 1 pour le mois suivant.
+   */
+  peutProgrammerUneCoupe(coupesDejaProgrammeesDansLaForet: number, moisDAvance: number): boolean;
+  /** D-0397 P1 (niveau assisté) : le mois proposé est celui où le bassin vend le moins. Rend l'indice du mois dans la liste. */
+  moisProposePourLaCoupe(ventesDuBassinParMoisM3: number[]): number;
+  /** D-0397 P1 : une forêt rattachée à une scierie du joueur passe en livraison ; les autres en séance. Vaut aussi pour les forêts gérées pour d'autres. */
+  voieDeLaCoupeProgrammee(foret: { rattacheeAUneScierieDuJoueur: boolean; gereePourUnAutre: boolean }): 'livraison' | 'seance';
+  /** D-0397 P2, P3 : le niveau automatique des coupes est désactivé au départ. */
+  automatiqueDesCoupesAuDepart(): boolean;
+  /**
+   * D-0397 P2 : activé par le joueur, l'automatique met en vente, l'année prévue, les seules coupes du plan de gestion agréé.
+   * Rend les identifiants des coupes mises en vente cette année. [CONTRAT PROPOSÉ] pour la forme.
+   */
+  coupesMisesEnVenteParLAutomatique(
+    actif: boolean,
+    coupes: { id: string; anneePrevue: number; duPlanAgree: boolean }[],
+    annee: number,
+  ): string[];
 }
 
 export interface ModuleAssurance {

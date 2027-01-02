@@ -1,6 +1,7 @@
 // Le calendrier de coupes du joueur (U-0150, D-0160 S10) : une coupe, un mois, et comment elle se vendra.
 //
-// R05-01 : les décisions forestières se prennent une à une. Rien n'entre ici sans le joueur. Le premier du mois
+// R05-01 : les décisions forestières se prennent une à une. Rien n'entre ici sans le joueur : s'il a activé
+// l'automatique, seules les coupes qu'il a choisies dans son plan agréé s'y inscrivent (D-0397). Le premier du mois
 // choisi, sa demande part comme s'il la faisait ce jour-là, aux mêmes règles : une coupe hors de son plan de
 // gestion attend son autorisation (D-0154 A1 à A4).
 
@@ -19,6 +20,20 @@ export interface CoupeAuCalendrier {
   demande: DemandeDeCoupe;
 }
 
+// D-0397 P2 : présent quand le joueur a activé l'automatique.
+export interface AutomatiqueDesCoupes {
+  // Les coupes qu'il a retirées du calendrier depuis : l'automatique n'y revient pas. `annee` : celle de la vente.
+  retirees: { unite: number; annee: number }[];
+}
+
+export const automatiqueEstActif = ({ coupesAutomatiques }: Pick<EtatDesForets, 'coupesAutomatiques'>): boolean => coupesAutomatiques !== undefined;
+
+// Les seules coupes du plan agréé, vendues l'année prévue.
+export const inscriteParLAutomatique = (actif: boolean, { auPlan, anneePrevue }: { auPlan: boolean; anneePrevue: number }, anneeDeVente: number): boolean => actif && auPlan && anneePrevue === anneeDeVente;
+
+// D-0397 P1 : le bois d'une forêt rattachée va à la scierie du joueur ; les autres passent en séance.
+export const voieProposee = (estRattachee: boolean): 'livraison' | 'seance' => (estRattachee ? 'livraison' : 'seance');
+
 export const calendrierDuJoueur = ({ calendrier }: Pick<EtatDesForets, 'calendrier'>): CoupeAuCalendrier[] => calendrier ?? [];
 
 export const coupeProgrammee = (forets: EtatDesForets, unite: number): CoupeAuCalendrier | null => calendrierDuJoueur(forets).find((c) => c.demande.unite === unite) ?? null;
@@ -30,6 +45,14 @@ export const refusDuMois = (mois: number, jour: number): RefusDeForet | null => 
 
 export const sansLaForet = (forets: EtatDesForets, unite: number): EtatDesForets =>
   (coupeProgrammee(forets, unite) === null ? forets : { ...forets, calendrier: calendrierDuJoueur(forets).filter((c) => c.demande.unite !== unite) });
+
+// Une coupe que le joueur retire n'est plus l'affaire de l'automatique.
+export const retirerLaCoupe = (forets: EtatDesForets, unite: number): EtatDesForets => {
+  const { coupesAutomatiques: automatique } = forets;
+  const coupe = coupeProgrammee(forets, unite);
+  if (coupe === null || automatique === undefined) return sansLaForet(forets, unite);
+  return { ...sansLaForet(forets, unite), coupesAutomatiques: { retirees: [...automatique.retirees, { unite, annee: anneeDe(coupe.mois) }] } };
+};
 
 // Une seule coupe par forêt : la nouvelle remplace l'ancienne.
 export const avecLaCoupe = (forets: EtatDesForets, coupe: CoupeAuCalendrier): EtatDesForets =>

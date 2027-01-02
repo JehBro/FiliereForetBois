@@ -2,7 +2,7 @@
 // l'autre. Le bassin donne les propriétaires du départ ; la partie ne garde que les
 // unités qui ont changé de main.
 
-import type { CoupeAuCalendrier } from './calendrier-de-coupes';
+import type { AutomatiqueDesCoupes, CoupeAuCalendrier } from './calendrier-de-coupes';
 import type { CertificationDeForet } from './certifications-des-forets';
 import type { AssuranceDeForet } from './assurances-des-forets';
 import type { ForetDebroussaillee } from './debroussaillement-des-forets';
@@ -187,6 +187,7 @@ export interface EtatDesForets {
   plan?: EtatDuPlan;
   // Ses coupes à venir, mois par mois (U-0150).
   calendrier?: CoupeAuCalendrier[];
+  coupesAutomatiques?: AutomatiqueDesCoupes;
   // Ventes de forêts signées, pour la valeur des forêts du joueur (D-0063).
   ventes: VenteDeForet[];
 }
