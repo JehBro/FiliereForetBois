@@ -8,6 +8,8 @@
 // fiche vide ou non publiée. U-0090 : chaque variante est sourcée.
 
 export type Niveau = 'sensibilisation' | 'college' | 'bts' | 'master';
+// D-0396 : la portée d'une fiche a deux axes, son niveau et son format de lecture.
+export type Format = 'info_bulle' | 'fiche_rapide' | 'developpement';
 export type Discipline = 'ecologie' | 'biologie' | 'economie' | 'techniques' | 'droit' | 'histoire';
 export type Statut = 'brouillon' | 'relue' | 'publiee';
 export type Relation = 'est_une_sorte_de' | 'fait_partie_de' | 'prerequis' | 'voir_aussi' | 's_oppose_a' | 'illustre';
@@ -26,6 +28,19 @@ export interface Notion {
   renvois?: { relation: Relation; vers: string }[];
   // D-0329 P3 : l'objectif du jeu dont parle la fiche ; l'atteindre donne sa carte.
   action?: string;
+}
+
+// D-0396 : une case de la matrice notion × niveau × format.
+export interface Fiche {
+  notion: string;
+  niveau: Niveau;
+  format: Format;
+  texte: string;
+}
+
+export interface LienInterne {
+  texte: string;
+  notion: string;
 }
 
 export interface Variante {
@@ -69,6 +84,7 @@ const DOMAINES = [
 
 const DISCIPLINES: Discipline[] = ['ecologie', 'biologie', 'economie', 'techniques', 'droit', 'histoire'];
 const NIVEAUX: Niveau[] = ['sensibilisation', 'college', 'bts', 'master'];
+const FORMATS: Format[] = ['info_bulle', 'fiche_rapide', 'developpement'];
 const RELATIONS: Relation[] = ['est_une_sorte_de', 'fait_partie_de', 'prerequis', 'voir_aussi', 's_oppose_a', 'illustre'];
 
 // D-0167 P1 : repère réel de chaque niveau ; la sensibilisation n'en a pas.
@@ -82,6 +98,7 @@ const REPERES: Record<Niveau, string | null> = {
 export const domaines = (): string[] => [...DOMAINES];
 export const disciplines = (): Discipline[] => [...DISCIPLINES];
 export const niveaux = (): Niveau[] => [...NIVEAUX];
+export const formats = (): Format[] => [...FORMATS];
 export const relations = (): Relation[] => [...RELATIONS];
 
 function estRempli(texte: string | undefined): boolean {
@@ -127,6 +144,20 @@ export function peutProposerUneCorrection(qui: Contributeur, phase: Phase): bool
 export function publiable(notion: Notion): boolean {
   return estRempli(notion.textes.sensibilisation) && notion.sources.length > 0;
 }
+
+// D-0396 : une case ne reçoit qu'une fiche ; la première arrivée l'occupe.
+export function fichesEnDouble(fiches: Fiche[]): Fiche[] {
+  const occupees = new Set<string>();
+  return fiches.filter(({ notion, niveau, format }) => {
+    const cle = `${notion}|${niveau}|${format}`;
+    const dejaPrise = occupees.has(cle);
+    occupees.add(cle);
+    return dejaPrise;
+  });
+}
+
+// [CONTRAT PROPOSÉ] A-0006 §3 : un lien vers une autre notion s'écrit `[texte](notion:identifiant)`.
+export const liensInternes = (texte: string): LienInterne[] => [...texte.matchAll(/\[([^\]]+)\]\(notion:([^)\s]+)\)/g)].map(([, libelle, notion]) => ({ texte: libelle, notion }));
 
 // D-0075 : filtres cumulables ; l'ordre reçu est gardé.
 export function filtrer(notions: Notion[], filtre: { domaine?: number; discipline?: Discipline; niveau?: Niveau }): Notion[] {
