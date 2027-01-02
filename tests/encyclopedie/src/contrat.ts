@@ -34,6 +34,12 @@ export interface EntreeDIndex { forme: string; renvoieA: string; estUneVariante:
 
 export type Phase = 'construction' | 'apres_lancement';
 
+/** D-0396 : deuxième axe de la portée d'une fiche, à côté du niveau. */
+export type Format = 'info_bulle' | 'fiche_rapide' | 'developpement';
+
+/** D-0396 : une fiche est une case de la matrice notion × niveau × format (A-0006 §2). [CONTRAT PROPOSÉ] autres champs omis. */
+export interface Fiche { notion: string; niveau: Niveau; format: Format; texte: string }
+
 export interface ModuleEncyclopedie {
   // D-0075 plan
   domaines(): string[];
@@ -70,4 +76,14 @@ export interface ModuleEncyclopedie {
 
   // D-0076 site public, sans compte
   pageDuSitePublic(id: string, notions: Notion[], connecte: boolean): Notion | null;
+
+  // D-0396
+  formats(): Format[];
+  /** D-0396 : fiches qui occupent une case déjà prise (même notion, même niveau, même format), dans l'ordre d'arrivée. */
+  fichesEnDouble(fiches: Fiche[]): Fiche[];
+  /**
+   * Liens internes d'un texte, écrits `[texte](notion:identifiant)`.
+   * [CONTRAT PROPOSÉ] syntaxe proposée par le fil architecture (PR 98), pas décidée par le fondateur.
+   */
+  liensInternes(texte: string): { texte: string; notion: string }[];
 }
