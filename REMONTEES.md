@@ -55,6 +55,23 @@ Ce qui est bloqué : rien.
 Options vues, pour le point 2 : A. garder l'âge du peuplement ; laisser une forêt se régénérer donne le même avantage que planter. B. N'exonérer que les plantations payées ; seuls les résineux et le peuplier en profitent.
 Recommandation du développeur : confirmer les points 1 et 3 à 6, et A pour le point 2 ; non décidée.
 
+### Remontée R-117 : rythme des coupes en futaie irrégulière, lectures à confirmer ; camions proposés qui repartent vides
+Où : U-0020, D-0227 F3, D-0131 P1, D-0224 V1, D-0308 P5, U-0147
+Constat : le joueur règle, forêt par forêt, la rotation, la part du bois enlevée et l'ordre (gros ou petits arbres d'abord). Lectures faites :
+
+1. **D-0227 F3 l'emporte sur les repères d'U-0020.** La rotation va de 8 à 15 ans, 10 par défaut, pour les feuillus comme pour les résineux. La part enlevée va de 1 à 25 %, 25 % par défaut. Une coupe ne prend que l'excédent des grosseurs trop nombreuses : elle peut donc enlever moins que la part choisie.
+2. **La rotation est un repère, pas une interdiction** (D-0131 P1). Elle date les coupes du programme proposé pour le plan de gestion et le calendrier. Le joueur peut couper plus tôt ou plus tard.
+3. **Point de départ** : la dernière coupe d'entretien. Une forêt jamais coupée dans la partie compte depuis le premier jour.
+4. **Vie du réglage** : il reste quand la forêt est découpée ou confiée à un gestionnaire ; deux forêts réunies gardent celui de la plus grande. Il s'efface quand elle est vendue ou passe en régulier.
+5. **Prix des forêts** : le réglage n'y change rien. La valeur se calcule toujours sur la conduite par défaut (D-0224 V1).
+6. **Futaie régulière, question ouverte.** Le programme proposé compte sa rotation d'éclaircie à partir d'aujourd'hui, pas de la dernière éclaircie. Sans plan de gestion, le calendrier assisté ne propose donc jamais d'éclaircie.
+7. **Camions proposés (U-0147).** La proposition ignorait les livraisons de la semaine en cours et l'ordre de sciage : 30 à 47 % des réservations proposées repartaient vides, à la charge du joueur. Corrigée, il en reste environ 20 %, mesurés sur 400 jours ; une partie vient des pannes de la ligne, que le jeu ne peut pas prévoir.
+
+Ce qui est bloqué : rien.
+Options vues, pour le point 6 : A. compter depuis la dernière éclaircie, comme en irrégulier ; le calendrier en propose alors. B. Laisser ainsi ; l'éclaircie reste une initiative du joueur.
+Options vues, pour le point 7 : A. laisser ces 20 % ; réserver garde un risque. B. Ne proposer un camion que s'il reste une marge de place au parc ; moins de camions vides, mais du bois attend plus longtemps en forêt. Il faudrait un chiffre pour la marge.
+Recommandation du développeur : confirmer les points 1 à 5, A pour le point 6, A pour le point 7 ; non décidée.
+
 ## Closes
 
 ### Remontée R-114 : choix d'une éclaircie, lectures à confirmer ; deux règles auxquelles il manque une réponse

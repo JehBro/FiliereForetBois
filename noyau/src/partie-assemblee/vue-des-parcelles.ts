@@ -7,6 +7,7 @@ import type { Redessin } from '../bassin/redessins';
 import type { Centimes } from '../argent/argent';
 import { laBanque } from '../economie/preteurs';
 import { versM3, versM3ParHa } from '../foret/grandeurs';
+import { BORNES_DE_LA_ROTATION, jardinageParDefaut, prochainPassageLe, type ReglageDuJardinage } from '../foret/jardinage';
 import { autreTraitement, conversionEnCours, type TraitementChoisi } from '../foret/changement-de-traitement';
 import { lectureEnMemoire, type EtatDeLaForet, type UniteForestiere } from '../foret/module-croissance';
 import { creerProjection } from '../foret/projection';
@@ -132,6 +133,9 @@ export interface VueDeParcelle<Date = number> {
   aide: { montantCentimes: Centimes; jusquAu: Date; travauxFinisLe: Date } | null;
   // Seulement chez le joueur : ce qu'il peut choisir à la place, et la conversion en cours (U-0038).
   traitement: { actuel: UniteForestiere['peuplement']['traitement']; autre: TraitementChoisi | null; conversion: TraitementChoisi | null } | null;
+  // Seulement chez le joueur, en futaie irrégulière : ce qu'il a réglé, et entre quelles bornes (U-0020). `prelevementMax` :
+  // le plus que le joueur puisse choisir.
+  jardinage: { reglage: ReglageDuJardinage; rotation: { min: number; max: number }; prelevementMax: number; prochainPassageLe: Date } | null;
   // Son contrat, et ce qu'il peut choisir s'il n'en a pas (U-0153).
   assurance: { garantie: Garantie; primeCentimes: Centimes; echeanceLe: Date; resiliee: boolean } | null;
   garantiesProposees: { garantie: Garantie; primeCentimes: Centimes }[];
@@ -374,6 +378,12 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
     };
   }
 
+  function jardinageDe({ jardinage, eclaircieLe }: UniteForestiere, jour: number): VueDeParcelle['jardinage'] {
+    const parDefaut = jardinageParDefaut(p);
+    const reglage = jardinage ?? parDefaut;
+    return { reglage, rotation: BORNES_DE_LA_ROTATION, prelevementMax: parDefaut.prelevementMax, prochainPassageLe: Math.max(jour, prochainPassageLe(eclaircieLe, reglage.rotationAnnees)) };
+  }
+
   function vueDeVente(etat: EtatPartie, rang: number): VueDeVente | null {
     const annonce = (etat.modules.forets as EtatDesForets).annonces.find((a) => a.unite === rang);
     if (annonce === undefined) return null;
@@ -565,6 +575,7 @@ export function creerVueDesParcelles(monde: () => Monde, p: Parametres, reglemen
       degagement: degagement === undefined ? null : { coutCentimes: degagement.cout, jusquAu: degagement.jusquAu, retardAns: lireNombre(p, 'retard_sans_degagement_ans') },
       aide: dossier === undefined ? null : { montantCentimes: dossier.montant, jusquAu: dossier.jusquAu, travauxFinisLe: dossier.travauxFinisLe },
       traitement: aMoi ? { actuel: unite.peuplement.traitement, autre: autreTraitement(unite), conversion: conversionEnCours(unite, lois, lireNombre(p, 'tolerance_structure_irreguliere')) } : null,
+      jardinage: aMoi && unite.peuplement.traitement === 'irregulier' ? jardinageDe(unite, etat.jourCourant) : null,
       assurance: contrat === undefined ? null : { garantie: { formule: contrat.formule, capitalParHa: contrat.capitalParHa }, primeCentimes: assurances.prime(rang, contrat), echeanceLe: contrat.echeanceLe, resiliee: contrat.resiliee },
       garantiesProposees: aMoi && contrat === undefined && !forets.saisies.includes(rang) ? assurances.garanties.map((garantie) => ({ garantie, primeCentimes: assurances.prime(rang, garantie) })) : [],
       debroussaillement: aMoi && !forets.saisies.includes(rang) ? debroussaillementDe(forets, rang) : null,

@@ -244,6 +244,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   volume_de_gestion_depasse: 'Cette coupe dépasse le volume que le propriétaire accepte pour ce contrat. Vous pouvez vendre quand même, plus bas.',
   pas_certifiee: 'Cette forêt n’est pas certifiée, ou ne le sera plus à l’échéance.',
   traitement_impossible: 'Cette forêt ne laisse pas ce choix.',
+  rythme_impossible: 'Ce réglage sort des limites permises.',
   pas_d_aide: 'Aucune aide n’est à demander pour cette forêt.',
   rien_a_degager: 'Aucune jeune plantation n’attend votre réponse ici.',
   eclaircie_impossible: 'Cette éclaircie n’est pas possible ici.',

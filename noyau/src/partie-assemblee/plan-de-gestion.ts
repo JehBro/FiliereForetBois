@@ -6,7 +6,8 @@
 
 import { depuisEuros, type Centimes } from '../argent/argent';
 import { creerRegleDeLEtat } from '../etat/valeurs';
-import type { EtatDeLaForet } from '../foret/module-croissance';
+import { jardinageParDefaut, prochainPassageLe } from '../foret/jardinage';
+import type { EtatDeLaForet, UniteForestiere } from '../foret/module-croissance';
 import type { ContexteDePas } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
 import { anneeDe, joursParAnnee, moisPlusTard } from '../temps/calendrier';
@@ -16,6 +17,8 @@ import { sePeutCouper, type Monde } from './monde';
 import { EXTERIEUR, payer } from './ordres';
 import { proprietesActuelles, type EtatDesForets, type NomDeNouvelle } from './proprietes';
 import { creerCoupesAVenir } from './valeur-d-avenir';
+
+const JOURS_PAR_AN = 365; // constante : année de jeu, D-0183
 
 // Des arbres tombés ne se prévoient pas.
 export type SortePrevue = Exclude<SorteDeCoupe, 'chablis'>;
@@ -125,13 +128,19 @@ export function creerPlanDeGestion(monde: () => Monde, p: Parametres) {
     return faite === null || plan.enVigueur === null ? forets : { ...forets, plan: { ...plan, enVigueur: { ...plan.enVigueur, coupes: plan.enVigueur.coupes.filter((c) => c !== faite) } } };
   }
 
+  // U-0020 : une futaie irrégulière repasse en coupe une rotation après la dernière.
+  function anneesAvantLePassage({ peuplement, jardinage, eclaircieLe }: UniteForestiere, jour: number): number | undefined {
+    if (peuplement.traitement !== 'irregulier') return undefined;
+    return Math.max(0, prochainPassageLe(eclaircieLe, (jardinage ?? jardinageParDefaut(p)).rotationAnnees) - jour) / JOURS_PAR_AN;
+  }
+
   // Ce que propose le professionnel : les coupes d'un propriétaire qui suit un plan, sur des années moyennes.
   function programmePropose(jour: number, lire: LireModule): CoupePrevue[] {
     const forets = lire<EtatDesForets>('forets');
     const [premiere, derniere] = anneesDuProgramme('plan', forets, jour);
     const { unites } = lire<EtatDeLaForet>('croissance');
     return sansDoublon(mesForets(forets).unites.filter((unite) => sePeutCouper(monde(), unite) && !forets.saisies.includes(unite)).flatMap((unite) =>
-      coupesAVenir(unites[unite], derniere - anneeDe(jour)).map(({ dansAnnees, coupe }): CoupePrevue => ({
+      coupesAVenir(unites[unite], derniere - anneeDe(jour), anneesAvantLePassage(unites[unite], jour)).map(({ dansAnnees, coupe }): CoupePrevue => ({
         unite, sorte: coupe.repartDeZero ? 'finale' : 'entretien', annee: Math.max(premiere, anneeDe(jour) + dansAnnees),
       }))));
   }

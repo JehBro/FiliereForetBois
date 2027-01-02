@@ -144,6 +144,10 @@ export function phraseDuChangement({ autre, conversion }: Traitement): string {
 export const nomDuChangement = ({ autre, conversion }: Traitement) =>
   (autre === 'regulier' ? 'Passer en futaie régulière' : conversion === 'regulier' ? 'Garder en futaie irrégulière' : 'Passer en futaie irrégulière');
 
+export const PHRASE_DU_JARDINAGE = 'Chaque passage enlève des arbres dans les grosseurs trop nombreuses, sans dépasser la part choisie. Ce réglage sert à vos prochaines coupes d’entretien et aux programmes que le jeu propose. Vous pouvez toujours couper plus tôt ou plus tard.';
+
+export const ORDRES_DE_JARDINAGE: Record<NonNullable<VueDeParcelle['jardinage']>['reglage']['ordre'], string> = { gros_d_abord: 'Les gros arbres d’abord', petits_d_abord: 'Les petits arbres d’abord' };
+
 export const fenetreDeLaCoupeSansAutorisation = (amendeEncourueCentimes: number) => fenetreDAvertissement({
   motif: 'reglementation',
   regle: 'cette coupe demande une autorisation (code forestier, L362-1).',

@@ -39,6 +39,7 @@ import {
   type LoisDePeuplement,
   type TypeDePeuplement,
 } from './lois-du-fichier';
+import type { ReglageDuJardinage } from './jardinage';
 import { detacherLePeuplement, reunirLesPeuplements, viderLUnite } from './redessin-des-peuplements';
 
 export interface UniteForestiere {
@@ -58,6 +59,8 @@ export interface UniteForestiere {
   coupesRases?: CoupeRaseFaite[];
   // Le traitement que son propriétaire a choisi à la place de celui du départ (D-0233).
   conversion?: TraitementChoisi;
+  // En futaie irrégulière, ce que son propriétaire a réglé (U-0020) ; absent tant qu'il suit la conduite par défaut.
+  jardinage?: ReglageDuJardinage;
   // Tombés ou tués d'un coup, pas encore vendus ; absent quand il n'y en a pas.
   chablis?: Chablis[];
   // Morts depuis le 1er janvier, versés au bois mort à la fin de l'année.
@@ -157,6 +160,8 @@ export type OrdreALaForet =
   | { type: 'attaquer_les_pins_au_sol'; unites: number[] }
   | { type: 'degager'; unite: number }
   | { type: 'changer_de_traitement'; unite: number }
+  // null : revenir à la conduite par défaut.
+  | { type: 'regler_le_jardinage'; unite: number; reglage: ReglageDuJardinage | null }
   // D-0333 P1 : la surface d'une place de dépôt sort de la production.
   | { type: 'sortir_de_la_production'; unite: number; surfaceM2: number }
   | { type: 'sortir_les_chablis'; unite: number; part: number }
@@ -174,6 +179,9 @@ function executer(foret: EtatDeLaForet, ordre: OrdreALaForet, { jourDeJeu: jour,
   } else if (ordre.type === 'degager') {
     const { repriseLe: _, ...degagee } = unites[ordre.unite];
     unites[ordre.unite] = degagee;
+  } else if (ordre.type === 'regler_le_jardinage') {
+    const { jardinage: _avant, ...sansReglage } = unites[ordre.unite];
+    unites[ordre.unite] = ordre.reglage === null ? sansReglage : { ...sansReglage, jardinage: ordre.reglage };
   } else if (ordre.type === 'changer_de_traitement') unites[ordre.unite] = changerDeTraitement(unites[ordre.unite], lectureEnMemoire(parametres));
   else for (const { unite, parts, repriseLe } of ordre.coups) unites[unite] = abattre(unites[unite], parts, ordre.cause, jour, repriseLe);
   return { ...foret, unites };

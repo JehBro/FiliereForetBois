@@ -44,7 +44,7 @@ export function changerDeTraitement(unite: UniteForestiere, lois: Lecture): Unit
 
 // D-0233 X2 : la coupe rase fait commencer le régime régulier, à l'âge zéro.
 export function renouvelerEnRegulier(unite: UniteForestiere, lois: Lecture): UniteForestiere {
-  const { conversion: _finie, ...reste } = unite;
+  const { conversion: _finie, jardinage: _sansObjet, ...reste } = unite;
   const { peuplement } = unite;
   if (peuplement.traitement !== 'irregulier') return unite;
   const type = unite.type === '3' ? typeRegulierDesFeuillus(unite) : unite.type;

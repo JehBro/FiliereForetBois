@@ -4,7 +4,7 @@ import { chablisAVendre, estAttaque } from '../foret/chablis';
 import { diametreMoyen, exploitable, groupeDePlantation, taillisACouper } from '../foret/coupe-finale';
 import { eclaircir, MODES_D_ECLAIRCIE, type ModeEclaircie } from '../foret/eclaircie';
 import { avecLeGain, type ClassesGagnees } from '../foret/gain-de-qualite';
-import { couperEnJardinant } from '../foret/jardinage';
+import { couperEnJardinant, jardinageParDefaut, type ReglageDuJardinage } from '../foret/jardinage';
 import { repartitionA, volumeSurPied, type EtatParcelleIrreguliere, type EtatParcelleReguliere } from '../foret/croissance';
 import { versM3, versM3ParHa, type Volume, type VolumeParHa } from '../foret/grandeurs';
 import { lireLoisDePeuplement, type GroupeDEssences, type TypeDePeuplement } from '../foret/lois-du-fichier';
@@ -73,7 +73,7 @@ export function coupePossible(unite: UniteForestiere, monde: Monde, p: Parametre
   const { peuplement } = unite;
   const surPied = volumeSurPied(peuplement);
   if (surPied === 0) return null;
-  if (peuplement.traitement === 'irregulier') return coupeJardinee(unite.type, peuplement, p);
+  if (peuplement.traitement === 'irregulier') return coupeJardinee(unite.type, peuplement, unite.jardinage ?? jardinageParDefaut(p), p);
   if (estMure(unite, monde, p)) return { prelevement: [...peuplement.volumeParClasse], repartDeZero: true };
   return peuplement.traitement === 'taillis' ? null : eclaircie(unite, peuplement, choix ?? eclaircieParDefaut(p), monde, p);
 }
@@ -137,12 +137,12 @@ function eclaircie(unite: UniteForestiere, peuplement: EtatParcelleReguliere, { 
 }
 
 // D-0227 F3 : l'excédent au-dessus de la répartition visée au capital actuel.
-function coupeJardinee(type: TypeDePeuplement, peuplement: EtatParcelleIrreguliere, p: Parametres): Coupe | null {
+function coupeJardinee(type: TypeDePeuplement, peuplement: EtatParcelleIrreguliere, reglage: ReglageDuJardinage, p: Parametres): Coupe | null {
   const loi = lireLoisDePeuplement(p, type, true);
   if (loi.traitement !== 'irregulier') return null;
   const surPied = volumeSurPied(peuplement);
   const cible = repartitionA(versM3ParHa(surPied), loi.tranches).map((part) => Math.round(part * surPied));
-  const { preleveParClasse } = couperEnJardinant(peuplement, cible, { ordre: 'gros_d_abord', prelevementMax: lireNombre(p, 'prelevement_max_jardinage') });
+  const { preleveParClasse } = couperEnJardinant(peuplement, cible, reglage);
   return preleveParClasse.some((v) => v > 0) ? { prelevement: preleveParClasse, repartDeZero: false } : null;
 }
 

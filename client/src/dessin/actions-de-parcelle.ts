@@ -4,7 +4,7 @@
 import type { CommandeDeForet, DemandeDeDecoupe } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  ORDRES_DE_JARDINAGE, PHRASE_DU_JARDINAGE, coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, PHRASE_DE_LA_LIVRAISON, PHRASE_DU_RATTACHEMENT, scierieProposee, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
@@ -41,7 +41,7 @@ export function actionsDeLaParcelle(p: VueDeParcelle, commander: Commander, lire
   // Une forêt à vendre ne change plus : seule la vente se montre.
   if (p.venteDeMaForet !== null && phraseDeLaVenteDeForet(p.venteDeMaForet) !== null) return vendreLaForet(p, commander);
   const degagement = p.degagement === null ? [] : deciderDuDegagement(p.unite, p.degagement, commander);
-  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...(p.plan === null ? [] : planDeMesForets(p.unite, p.plan, commander)), ...changerLeTraitement(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
+  return [...demanderLAide(p, commander), ...degagement, ...vendreSesCoupes(p, commander), ...rattacherLaForet(p, commander), ...(p.gestionnaire === null ? [] : confierMesForets(p.unite, p.gestionnaire, commander)), ...(p.plan === null ? [] : planDeMesForets(p.unite, p.plan, commander)), ...changerLeTraitement(p, commander), ...reglerLesCoupes(p, commander), ...debroussaillerLaForet(p, commander), ...assurerLaForet(p, commander), ...certifierLaForet(p, commander), ...gererEnSerie(p, commander), ...reunirLaForet(p, commander), ...decouperLaForet(p, commander, lireLePlan), ...vendreLaForet(p, commander)];
 }
 
 function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -96,6 +96,26 @@ function changerLeTraitement({ unite, traitement, enVente, chantier }: VueDeParc
     lignes([['Aujourd’hui', nomDuTraitement(traitement)]]),
     element('p', {}, phraseDuChangement(traitement)),
   ], nomDuChangement(traitement), commander, () => ({ type: 'changer_de_traitement', unite, vers }))];
+}
+
+// U-0020 : sans objet dans une futaie régulière, qui s'éclaircit puis se coupe.
+function reglerLesCoupes({ unite, jardinage }: VueDeParcelle, commander: Commander): HTMLElement[] {
+  if (jardinage === null) return [];
+  const { reglage, rotation, prelevementMax, prochainPassageLe } = jardinage;
+  const annees = Array.from({ length: rotation.max - rotation.min + 1 }, (_, i) => rotation.min + i);
+  const choixDe = <T extends string | number>(valeurs: [T, string][], actuel: T) =>
+    element('select', {}, ...valeurs.map(([value, nom]) => element('option', { value: String(value), ...(value === actuel ? { selected: '' } : {}) }, nom)));
+  const tousLes = choixDe(annees.map((n) => [n, `${n} ans`]), reglage.rotationAnnees);
+  const ordre = choixDe(Object.entries(ORDRES_DE_JARDINAGE) as [typeof reglage.ordre, string][], reglage.ordre);
+  const taux = element('input', { type: 'number', min: '1', max: String(Math.round(prelevementMax * 100)), step: '1', value: String(Math.round(reglage.prelevementMax * 100)) });
+  const champ = (nom: string, ...saisie: (Node | string)[]) => element('label', { class: 'consigne-champ' }, element('span', {}, nom), element('span', { class: 'consigne-saisie' }, ...saisie));
+  return [bloc<CommandeDeForet>('Rythme des coupes', [
+    lignes([['Prochain passage', `vers le ${dateEnClair(prochainPassageLe)}`]]),
+    champ('Une coupe tous les', tousLes),
+    champ(`Part du bois enlevée, ${enPourCent(prelevementMax)} au plus`, taux, ' %'),
+    champ('Arbres choisis', ordre),
+    aide(PHRASE_DU_JARDINAGE),
+  ], 'Enregistrer', commander, () => ({ type: 'regler_le_jardinage', unite, reglage: { rotationAnnees: Number(tousLes.value), prelevementMax: Number(taux.value) / 100, ordre: ordre.value as typeof reglage.ordre } }))];
 }
 
 // U-0078.
