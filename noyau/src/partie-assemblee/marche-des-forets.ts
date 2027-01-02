@@ -343,13 +343,13 @@ export function creerForets(monde: () => Monde, p: Parametres): ModuleDuNoyau {
       case 'faire_une_offre':
         return negocier(etat, commande, contexte);
       case 'vendre_une_coupe': {
-        const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
+        const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p, commande.eclaircie)!;
         const { enSeance, prixMinimum, sansAutorisation } = commande;
         const nombreDeLots = mettreEnVente({ unite, vendeur: contratDeGestionSur(monde(), etat, unite)?.proprietaire ?? joueur, coupe, partRestante: 1, enSeance, prixMinimum, ...(sansAutorisation === undefined ? {} : { sansAutorisation }) }, contexte);
         return noter(sansLaForet(etat, unite), { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'coupe_mise_en_vente', montant: prixMinimum });
       }
       case 'livrer_une_coupe': {
-        const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p)!;
+        const coupe = coupeDuJoueur(commande.coupe, contexte.lire<EtatDeLaForet>('croissance').unites[unite], monde(), p, commande.eclaircie)!;
         const nombreDeLots = mettreEnVente({ unite, vendeur: joueur, coupe, partRestante: 1, enSeance: false, livreeA: commande.scierie }, contexte);
         return noter(sansLaForet(etat, unite), { jour, unite, nom: nombreDeLots === 0 ? 'commande_sans_effet' : 'livraison_demandee' });
       }

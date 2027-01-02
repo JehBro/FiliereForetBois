@@ -4,7 +4,7 @@
 import type { CommandeDeForet, DemandeDeDecoupe } from '../../../noyau/src/partie-assemblee/commandes-de-foret';
 import { dateEnClair } from '../vues/bassin';
 import {
-  coutDeLAchat, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
+  avertissementDEclaircie, coutDeLAchat, eclaircieChoisie, lignesDeLEclaircie, nomDeLEclaircie, phraseDeLEclaircie, effetDeLaCoupe, fenetreDeLaCoupeSansAutorisation, nomDuChangement, nomDuTraitement, phraseDuChangement, enPourCent, lignesDeLaCoupe, lireMontant, montantEstime, nomDeLaCoupe, choixDeGarantie, PHRASE_DE_L_AIDE, PHRASE_DE_L_ASSURANCE, PHRASE_DU_DEBROUSSAILLEMENT, phraseDeLAssurance, phraseDeLEntretien, phraseDeLaVente, phraseDuDegagement, phraseDeNegociation,
   avertissementDeCertification, phraseDeLaCertification, phraseDeLaVenteDeForet, phraseDeLEngagement, phraseDesFraisDeVente, REFERENTIELS, type Referentiel,
   phraseDuPretPourLAchat, phraseDuPrixDUneExpertise, PHRASE_DE_LA_LIVRAISON, PHRASE_DU_RATTACHEMENT, scierieProposee, type Ligne, type VueDeParcelle,
 } from '../vues/fiche-de-parcelle';
@@ -49,20 +49,58 @@ function vendreSesCoupes(p: VueDeParcelle, commander: Commander): HTMLElement[] 
   }
   if (p.coupes.length === 0) return [aide('Il n’y a rien à couper ici pour l’instant.')];
   if (p.empechement !== null) return [aide(messageDeRefus(p.empechement))];
-  return p.coupes.flatMap((c) => [...vendreUneCoupe(p, c, commander), ...livrerASaScierie(p, c, commander)]);
+  return p.coupes.flatMap((c) => {
+    const choix = c.eclaircies.length === 0 ? null : choisirUneEclaircie(c.eclaircies);
+    return [...vendreUneCoupe(p, c, choix, commander), ...livrerASaScierie(p, c, choix, commander)];
+  });
 }
+
+type EclaircieAuChoix = VueDeParcelle['coupes'][number]['eclaircies'][number];
+
+interface ChoixALEcran {
+  bloc: HTMLElement;
+  choisie: () => EclaircieAuChoix;
+  // À chaque changement de type ou d'intensité.
+  suivre: (faire: (choisie: EclaircieAuChoix) => void) => void;
+}
+
+// U-0019 : le même choix sert à vendre la coupe ou à la livrer.
+function choisirUneEclaircie(liste: EclaircieAuChoix[]): ChoixALEcran {
+  const defaut = liste.find((e) => e.parDefaut) ?? liste[0];
+  const option = (valeur: string, texte: string, retenue: boolean) => element('option', { value: valeur, ...(retenue ? { selected: '' } : {}) }, texte);
+  const mode = element('select', {}, ...[...new Set(liste.map((e) => e.mode))].map((m) => option(m, nomDeLEclaircie(m), m === defaut.mode)));
+  const taux = element('select', {}, ...[...new Set(liste.map((e) => e.taux))].map((t) => option(String(t), `${enPourCent(t)} du volume sur pied`, t === defaut.taux)));
+  const choisie = () => eclaircieChoisie(liste, mode.value as EclaircieAuChoix['mode'], Number(taux.value));
+  const detail = element('div', { class: 'fiche-choix' });
+  const montrer = (e: EclaircieAuChoix) => {
+    const avertissement = avertissementDEclaircie(e.estimation);
+    detail.replaceChildren(aide(phraseDeLEclaircie(e)), lignes(lignesDeLEclaircie(e)), ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]));
+  };
+  const suivre: ChoixALEcran['suivre'] = (faire) => [mode, taux].forEach((champ) => champ.addEventListener('change', () => faire(choisie())));
+  suivre(montrer);
+  montrer(defaut);
+  const champ = (nom: string, saisie: HTMLElement) => element('label', { class: 'consigne-champ' }, element('span', {}, nom), element('span', { class: 'consigne-saisie' }, saisie));
+  return { bloc: element('div', { class: 'fiche-choix' }, champ('Éclaircie', mode), champ('Intensité', taux), detail), choisie, suivre };
+}
+
+const eclaircieDemandee = (choix: ChoixALEcran | null) => {
+  if (choix === null) return {};
+  const { mode, taux } = choix.choisie();
+  return { eclaircie: { mode, taux } };
+};
 
 const choixDeScierie = (rangs: number[], choisie: number | null): HTMLOptionElement[] =>
   rangs.map((rang) => element('option', { value: String(rang), ...(rang === choisie ? { selected: '' } : {}) }, nomDeLaScierie(rang)));
 
 // U-0155 : le bois de ses forêts pour ses scieries.
-function livrerASaScierie(p: VueDeParcelle, { sorte, scieriesPossibles, amendeEncourueCentimes }: VueDeParcelle['coupes'][number], commander: Commander): HTMLElement[] {
+function livrerASaScierie(p: VueDeParcelle, { sorte, scieriesPossibles, amendeEncourueCentimes }: VueDeParcelle['coupes'][number], choix: ChoixALEcran | null, commander: Commander): HTMLElement[] {
   if (scieriesPossibles.length === 0) return [];
   const scierie = element('select', {}, ...choixDeScierie(scieriesPossibles, scierieProposee(p, scieriesPossibles)));
   return [bloc<CommandeDeForet>(null, [
     aide(PHRASE_DE_LA_LIVRAISON),
+    ...(choix === null ? [] : [aide('Avec l’éclaircie choisie ci-dessus.')]),
     ...(scieriesPossibles.length === 1 ? [] : [element('label', { class: 'consigne-champ' }, element('span', {}, 'Scierie'), element('span', { class: 'consigne-saisie' }, scierie))]),
-  ], amendeEncourueCentimes === null ? 'Livrer à ma scierie' : 'Demander l’autorisation, puis livrer à ma scierie', commander, () => ({ type: 'livrer_une_coupe', unite: p.unite, coupe: sorte, scierie: Number(scierie.value) }))];
+  ], amendeEncourueCentimes === null ? 'Livrer à ma scierie' : 'Demander l’autorisation, puis livrer à ma scierie', commander, () => ({ type: 'livrer_une_coupe', unite: p.unite, coupe: sorte, scierie: Number(scierie.value), ...eclaircieDemandee(choix) }))];
 }
 
 function rattacherLaForet({ unite, mesScieries, rattacheeA }: VueDeParcelle, commander: Commander): HTMLElement[] {
@@ -208,16 +246,18 @@ function faireUneOffre(p: VueDeParcelle, vente: NonNullable<VueDeParcelle['aVend
   });
 }
 
-function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number], commander: Commander): HTMLElement[] {
+function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number], choix: ChoixALEcran | null, commander: Commander): HTMLElement[] {
   const canal = element('select', {}, element('option', { value: 'seance' }, 'En séance, aux enchères'), element('option', { value: 'gre' }, 'De gré à gré, dès que possible'));
   const minimum = champDeMontant('Prix minimum', coupe.prixMinimumCentimes);
+  choix?.suivre(({ estimation }) => { minimum.saisie.value = estimation === null ? '' : montantExact(estimation.prixMinimumCentimes).replace(/\s?€/, ''); });
   const demande = (enPlus: { sansAutorisation?: true; auDelaDuVolume?: true }) => (): CommandeDeForet | null => {
     const prixMinimum = lireMontant(minimum.saisie.value);
-    return prixMinimum === null ? null : { type: 'vendre_une_coupe', unite: p.unite, coupe: coupe.sorte, enSeance: canal.value === 'seance', prixMinimum, ...enPlus };
+    return prixMinimum === null ? null : { type: 'vendre_une_coupe', unite: p.unite, coupe: coupe.sorte, enSeance: canal.value === 'seance', prixMinimum, ...eclaircieDemandee(choix), ...enPlus };
   };
   const avertissement = avertissementDeCertification(coupe);
   const vente = bloc<CommandeDeForet>(nomDeLaCoupe(coupe.sorte), [
     element('p', {}, effetDeLaCoupe(coupe.sorte)),
+    ...(choix === null ? [] : [choix.bloc]),
     lignes(lignesDeLaCoupe(coupe)),
     ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]),
     element('label', { class: 'consigne-champ' }, element('span', {}, 'Vente'), element('span', { class: 'consigne-saisie' }, canal)),

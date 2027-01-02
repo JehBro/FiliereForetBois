@@ -246,6 +246,7 @@ export const MESSAGES_DE_REFUS: Record<string, string> = {
   traitement_impossible: 'Cette forêt ne laisse pas ce choix.',
   pas_d_aide: 'Aucune aide n’est à demander pour cette forêt.',
   rien_a_degager: 'Aucune jeune plantation n’attend votre réponse ici.',
+  eclaircie_impossible: 'Cette éclaircie n’est pas possible ici.',
   rien_a_couper: 'Il n’y a rien à couper ainsi pour l’instant.',
   mois_impossible: 'Ce mois ne se choisit plus : rouvrez votre calendrier.',
   pas_au_calendrier: 'Cette coupe n’est plus à votre calendrier.',

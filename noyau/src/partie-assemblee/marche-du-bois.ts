@@ -18,7 +18,7 @@ import { indice, type Transaction as Cotation } from '../marche/indice';
 import { fermerLeMoisDesSeances, noterUneSeance, type SuiviDesSeances } from '../marche/part-vendue-en-seance';
 import { depouiller, type OffreSousPli } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
-import { composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, estimer, partEgale, volumeTotal, type Composant } from './coupes';
+import { composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, estimer, partEgale, volumeTotal, type Composant, type Eclaircie } from './coupes';
 import { boisDuLot } from './achats-du-scieur';
 import { creerBoisMenace } from './bois-menace';
 import type { BoisDuChantier } from './chantiers';
@@ -42,6 +42,10 @@ export interface LotSurPied {
   prelevement: VolumeParHa[];
   // Coupe finale : l'unité repart de zéro quand le dernier lot est vendu.
   repartDeZero: boolean;
+  // Ce qu'a donné le marquage d'une éclaircie, pour l'afficher (D-0203 F5).
+  eclaircie?: Eclaircie;
+  // Part du volume restant qui gagne une classe de qualité quand ce lot tombe (D-0202 E6).
+  gainDeQualite?: number;
   // Des arbres déjà au sol ou morts, sans coupe d'arbres vivants.
   chablis?: true;
   composants: Composant[];
@@ -296,7 +300,7 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const proprietaire = vendeurDe(lot, contexte);
     const repartDeZero = lot.repartDeZero && lotsRestants === 1;
     const coupeRase = repartDeZero ? { coupeRase: { par: proprietaire.id, surfaceM2: monde().unites[lot.unite].surfaceM2 } } : {};
-    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero, ...coupeRase, ...renouvellement.reprise(proprietaire, unite, contexte.jourDeJeu) });
+    prelever(contexte, { unite: lot.unite, prelevement, repartDeZero, ...(lot.gainDeQualite === undefined ? {} : { gainDeQualite: lot.gainDeQualite }), ...coupeRase, ...renouvellement.reprise(proprietaire, unite, contexte.jourDeJeu) });
     return composer(prelevement, unite, monde());
   }
 

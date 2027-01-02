@@ -15,7 +15,7 @@ import type { ChaineExploitation, NomDeChaine } from '../recolte/operations';
 import type { ClasseQualite } from '../supply/stocks';
 import { arretDesChantiers } from './arrets-de-chantier';
 import type { LireModule } from './commandes-de-foret';
-import { volumeTotal, type Composant } from './coupes';
+import { qualitesSurPied, volumeTotal, type Composant } from './coupes';
 import { AUCUNE_LIMITE, creerDebouchesDeLIndustrie, type EtatDesDebouches } from './debouches-de-l-industrie';
 import { creerMateriel, equipesDuJoueur, peutTravailler } from './materiel-du-joueur';
 import { capaciteAnnuelleM3, type Monde } from './monde';
@@ -261,8 +261,8 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
     return bois.acheteur === monde().joueur && regles.jeSaisFaire(lire, bois.unite) ? { ...bois, enPropre: true } : bois;
   }
 
-  function qualiteTiree(essence: string, contexte: ContexteDePas): ClasseQualite {
-    const { qualites } = monde().essences[essence];
+  function qualiteTiree(bois: Composant, contexte: ContexteDePas): ClasseQualite {
+    const qualites = qualitesSurPied(bois, monde());
     let reste = tirage(contexte).uniforme();
     for (const classe of ['Q1', 'Q2', 'Q3'] as const) {
       if (reste < qualites[classe]) return classe;
@@ -408,7 +408,7 @@ export function creerExploitation(monde: () => Monde, p: Parametres): ModuleDuNo
       // Les travaux d'un bot sont payés à leur coût (D-0131 point 4).
       payerLesTravaux(contexte, bois, equipe, Math.round(versM3(volume) * bois.coutM3));
       for (const c of sorti) {
-        const qualite = c.usage === 'sciage' ? qualiteTiree(c.essence, contexte) : 'rebut';
+        const qualite = c.usage === 'sciage' ? qualiteTiree(c, contexte) : 'rebut';
         // Un rebut ne se scie pas : il part avec le bois d'industrie.
         if (qualite !== 'rebut') {
           arrivages.push({ proprietaire: bois.acheteur, unite: bois.unite, essence: c.essence, volume: c.volume, qualite, mortLe: c.mortLe, attaque: c.attaque, ...(bois.pour === undefined ? {} : { pour: bois.pour }), ...(bois.diametreCm === undefined ? {} : { diametreCm: bois.diametreCm }), ...(bois.certifie ? { certifie: true } : {}), ...(bois.prixDuBoisM3 === undefined ? {} : { coutM3: bois.prixDuBoisM3 + (bois.enPropre ? annexes(bois.coutM3) : bois.coutM3) }) });

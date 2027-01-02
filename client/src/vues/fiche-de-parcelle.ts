@@ -249,21 +249,57 @@ export const effetDeLaCoupe = (sorte: CoupeProposee['sorte']) => COUPES[sorte].e
 
 export function lignesDeLaCoupe(c: CoupeProposee): Ligne[] {
   return [
-    ['Volume estimé', c.volumeM3 === null ? 'Inconnu sans expertise' : volumeEstime(c.volumeM3)],
-    ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
+    ...(c.eclaircies.length > 0 ? [] : [
+      ['Volume estimé', c.volumeM3 === null ? 'Inconnu sans expertise' : volumeEstime(c.volumeM3)],
+      ['Valeur estimée', c.valeurCentimes === null ? 'Inconnue sans expertise' : montantEstime(c.valeurCentimes)],
+    ] as Ligne[]),
     ...(c.renouvellementCentimes > 0 ? [['Replantation et dégagement des jeunes plants', montantEstime(c.renouvellementCentimes)] as Ligne] : []),
     ...(c.surfaceDUnSeulTenantHa === null ? [] : [['Surface d’un seul tenant', `${nombreHa(c.surfaceDUnSeulTenantHa)}, avec vos coupes récentes dans les forêts voisines`] as Ligne]),
     ['Autorisation', c.prevueAuPlanPour !== null ? 'Pas nécessaire, prévue à votre plan de gestion' : c.sorte === 'chablis' ? 'Pas nécessaire : des arbres tombés ou morts se signalent seulement' : c.autorisationMois === 0 ? 'Pas nécessaire' : `À demander, réponse en ${c.autorisationMois} mois`],
   ];
 }
 
+// ---------------------------------------------------------------- choisir une éclaircie (U-0019)
+
+type EclaircieAuChoix = CoupeProposee['eclaircies'][number];
+type Mode = EclaircieAuChoix['mode'];
+
+const ECLAIRCIES: Record<Mode, { nom: string; effet: string }> = {
+  par_le_bas: { nom: 'Par le bas', effet: 'Surtout les petits arbres partent ; les plus gros continuent.' },
+  mixte: { nom: 'Mixte', effet: 'Des petits et des gros arbres partent, un peu plus de petits.' },
+  par_le_haut: { nom: 'Par le haut', effet: 'De gros arbres partent pour faire de la place aux meilleurs.' },
+  systematique: { nom: 'Systématique', effet: 'La même part des arbres part dans toutes les grosseurs, sans choisir.' },
+};
+
+export const nomDeLEclaircie = (mode: Mode): string => ECLAIRCIES[mode].nom;
+
+export const eclaircieChoisie = (liste: EclaircieAuChoix[], mode: Mode, taux: number): EclaircieAuChoix => liste.find((e) => e.mode === mode && e.taux === taux)!;
+
+const grosseur = (rapportObtenu: number): string => `${rapportObtenu.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} fois l’arbre moyen`;
+
+export function lignesDeLEclaircie({ estimation }: Pick<EclaircieAuChoix, 'estimation'>): Ligne[] {
+  return [
+    ['Volume estimé', estimation === null ? 'Inconnu sans expertise' : volumeEstime(estimation.volumeM3)],
+    ['Valeur estimée', estimation === null ? 'Inconnue sans expertise' : montantEstime(estimation.valeurCentimes)],
+    ['Grosseur des arbres enlevés', estimation === null ? 'Inconnue sans expertise' : grosseur(estimation.rapportObtenu)],
+  ];
+}
+
+export const phraseDeLEclaircie = ({ mode, gainDeQualite }: Pick<EclaircieAuChoix, 'mode' | 'gainDeQualite'>): string =>
+  `${ECLAIRCIES[mode].effet} ${gainDeQualite === 0 ? 'Elle ne change pas la qualité du bois qui reste.' : `À la coupe suivante, ${enPourCent(gainDeQualite)} du bois qui reste gagne une classe de qualité.`}`;
+
+// D-0203 F4.
+export const avertissementDEclaircie = (obtenue: { cibleManquee: boolean } | null): string | null =>
+  (obtenue?.cibleManquee ? 'Les arbres de cette forêt sont de grosseurs trop proches pour bien faire ce type d’éclaircie : le tri sera moins net.' : null);
+
 export function phraseDeLaVente({ enVente, proprietaire }: VueDeParcelle): string | null {
   if (enVente === null) return null;
+  const marquee = enVente.eclaircie === null ? '' : ` Éclaircie ${nomDeLEclaircie(enVente.eclaircie.mode).toLowerCase()} : arbres enlevés de ${grosseur(enVente.eclaircie.rapportObtenu)}.`;
   const ou = enVente.enSeance ? 'à la prochaine séance' : 'de gré à gré';
-  if (enVente.livreeA !== null) return `Coupe préparée pour votre ${nomDeLaScierie(enVente.livreeA).toLowerCase()} : elle attend l’autorisation de couper.`;
-  if (!enVente.autorisee) return 'Coupe préparée : vous attendez l’autorisation de couper.';
+  if (enVente.livreeA !== null) return `Coupe préparée pour votre ${nomDeLaScierie(enVente.livreeA).toLowerCase()} : elle attend l’autorisation de couper.${marquee}`;
+  if (!enVente.autorisee) return `Coupe préparée : vous attendez l’autorisation de couper.${marquee}`;
   const annonce = `Coupe en vente ${ou} : ${volumeEstime(enVente.volumeAnnonceM3)} annoncés`;
-  return proprietaire === 'moi' ? `${annonce} après le martelage.` : `${annonce}.`;
+  return proprietaire === 'moi' ? `${annonce} après le martelage.${marquee}` : `${annonce}.`;
 }
 
 // ---------------------------------------------------------------- servir sa propre scierie (U-0155)

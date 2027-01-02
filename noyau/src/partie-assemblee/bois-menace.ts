@@ -9,7 +9,7 @@ import { prixPourLaValeurDuBoisMenace } from '../marche/exterieur';
 import type { Parametres } from '../parametres';
 import { positionDansLAnnee } from '../temps/calendrier';
 import { joursDeFile } from './chantiers';
-import { composerLesChablis, estimer, volumeTotal, type Composant } from './coupes';
+import { composerLesChablis, estimer, qualitesSurPied, volumeTotal, type Composant } from './coupes';
 import { estJourDeSeance, estPublic, type EtatDuMarche, type LotSurPied } from './marche-du-bois';
 import type { Monde } from './monde';
 import { creerPrixSurPiedDuDehors } from './prix-du-dehors';
@@ -29,7 +29,7 @@ export function creerBoisMenace(monde: () => Monde, p: Parametres) {
   function vieilli(composant: Composant, jour: number): Composant {
     const { essence, usage, mortLe, attaque } = composant;
     if (usage !== 'sciage') return composant;
-    return { ...composant, qualites: monde().attente.qualitesApres(monde().essences[essence].qualites, essence, mortLe!, jour, attaque === true) };
+    return { ...composant, qualites: monde().attente.qualitesApres(qualitesSurPied(composant, monde()), essence, mortLe!, jour, attaque === true) };
   }
 
   return {

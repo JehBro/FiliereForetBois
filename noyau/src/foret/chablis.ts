@@ -3,6 +3,7 @@
 
 import type { EtatDeDepart } from '../bassin/format';
 import { volumeSurPied } from './croissance';
+import type { ClassesGagnees } from './gain-de-qualite';
 import type { VolumeParHa } from './grandeurs';
 import type { UniteForestiere } from './module-croissance';
 
@@ -14,6 +15,8 @@ export interface Chablis {
   depuis: number;
   volumeParClasse: VolumeParHa[];
   essences: EtatDeDepart['essences'];
+  // La qualité que les éclaircies lui avaient donnée sur pied.
+  classesGagnees?: ClassesGagnees;
   // Des scolytes se sont mis dans les pins au sol (D-0231 S1).
   pinsAttaques?: true;
 }
@@ -55,12 +58,13 @@ export function abattre(unite: UniteForestiere, parts: Record<string, number>, c
   const auSol = peuplement.volumeParClasse.map((v, classe) => (classe === epargnee ? 0 : Math.round(v * partTotale)));
   if (auSol.every((v) => v === 0)) return unite;
   const volumeParClasse = peuplement.volumeParClasse.map((v, classe) => v - auSol[classe]);
-  const chablis: Chablis[] = [...(unite.chablis ?? []), { cause, depuis: jour, volumeParClasse: auSol, essences: enDixMilliemes(tombees) }];
+  const chablis: Chablis[] = [...(unite.chablis ?? []), { cause, depuis: jour, volumeParClasse: auSol, essences: enDixMilliemes(tombees), ...(unite.classesGagnees === undefined ? {} : { classesGagnees: unite.classesGagnees }) }];
   const toutEstTombe = volumeSurPied({ volumeParClasse }) === 0;
   if (peuplement.traitement !== 'irregulier' && toutEstTombe) {
     // Le peuplement suivant repart de l'âge zéro, avec les mêmes essences.
     const { volumeDeDepart: _tombe, ...reste } = peuplement;
-    return { ...unite, ...(repriseLe === undefined ? {} : { repriseLe }), chablis, peuplement: { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse } };
+    const { classesGagnees: _gagnees, ...repart } = unite;
+    return { ...repart, ...(repriseLe === undefined ? {} : { repriseLe }), chablis, peuplement: { ...reste, ageJours: 0, productionTotale: 0, volumeParClasse } };
   }
   return { ...unite, chablis, peuplement: { ...peuplement, volumeParClasse }, essences: partTotale === 1 ? essences : enDixMilliemes(debout) };
 }

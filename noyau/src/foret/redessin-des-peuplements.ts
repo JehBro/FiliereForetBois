@@ -7,6 +7,7 @@
 import { reunirEssencesEtVolumes, type BoisAReunir } from '../marche/forets';
 import { enDixMilliemes, type Chablis } from './chablis';
 import { volumeSurPied } from './croissance';
+import { gainsReunis } from './gain-de-qualite';
 import { versM3ParHa } from './grandeurs';
 import type { UniteForestiere } from './module-croissance';
 
@@ -53,6 +54,12 @@ function peuplementReuni(a: UniteForestiere['peuplement'], b: UniteForestiere['p
   };
 }
 
+// La qualité suit le bois, pas la surface.
+function melangerLeBois(a: UniteForestiere, b: UniteForestiere): (a: number, b: number) => number {
+  const [boisA, boisB] = [a, b].map(({ surfaceM2, peuplement }) => surfaceM2 * volumeSurPied(peuplement));
+  return boisA + boisB === 0 ? creerMelange(a.surfaceM2, b.surfaceM2) : creerMelange(boisA, boisB);
+}
+
 // `b` rejoint `a`.
 export function reunirLesPeuplements(a: UniteForestiere, b: UniteForestiere, jour: number): UniteForestiere {
   const surfaceM2 = a.surfaceM2 + b.surfaceM2;
@@ -61,7 +68,8 @@ export function reunirLesPeuplements(a: UniteForestiere, b: UniteForestiere, jou
   const retard = Math.round(melanger(attente(a), attente(b)));
   const chablis = [...etaler(a.chablis, a.surfaceM2 / surfaceM2), ...etaler(b.chablis, b.surfaceM2 / surfaceM2)];
   const coupesRases = [...(a.coupesRases ?? []), ...(b.coupesRases ?? [])];
-  const { repriseLe: _reprise, eclaircieLe: _eclaircie, chablis: _chablis, ...commune } = a;
+  const { repriseLe: _reprise, eclaircieLe: _eclaircie, chablis: _chablis, classesGagnees: _gagnees, ...commune } = a;
+  const classesGagnees = gainsReunis(a.classesGagnees, b.classesGagnees, melangerLeBois(a, b));
   return {
     ...commune,
     surfaceM2,
@@ -72,6 +80,7 @@ export function reunirLesPeuplements(a: UniteForestiere, b: UniteForestiere, jou
     ...(retard === 0 ? {} : { repriseLe: jour + retard }),
     // Éclaircie à moitié seulement, la forêt ne freine pas le feu (D-0241 R1).
     ...(a.eclaircieLe === undefined || b.eclaircieLe === undefined ? {} : { eclaircieLe: Math.min(a.eclaircieLe, b.eclaircieLe) }),
+    ...(classesGagnees === undefined ? {} : { classesGagnees }),
     ...(chablis.length === 0 ? {} : { chablis }),
     ...(coupesRases.length === 0 ? {} : { coupesRases }),
   };
