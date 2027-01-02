@@ -26,6 +26,7 @@ import * as conversions from '../../../noyau/src/recolte/conversions';
 import * as billonnage from '../../../noyau/src/recolte/billonnage';
 import * as operations from '../../../noyau/src/recolte/operations';
 import * as exploitation from '../../../noyau/src/recolte/exploitation';
+import { datesAffichees } from '../../../noyau/src/partie-assemblee/arrets-de-chantier';
 import * as hiver from '../../../noyau/src/recolte/hiver';
 import * as estimation from '../../../noyau/src/recolte/estimation';
 import * as reception from '../../../noyau/src/scierie/reception';
@@ -104,6 +105,19 @@ export const Transformation: ModuleTransformation = {
 // Prix d'essai : le vrai n'est pas publié (D-0355 P5).
 const AVEC_UN_PRIX_DESSAI = { ...PARAMETRES_DU_JEU, valeurs: { ...PARAMETRES_DU_JEU.valeurs, prix_bois_industrie_t: 40 } };
 export const Recolte: ModuleRecolte = { ...creerRecolte(AVEC_UN_PRIX_DESSAI), ...creerEquipes(PARAMETRES_DU_JEU), lotsBordDeRouteDeLExploitant };
+// Une équipe absente de la liste travaille ailleurs : le jeu la connaît, elle n'est pas libre.
+function equipeQuiPrend(affectee: string, semaineTerminee: boolean, libres: string[]): string | null {
+  const noms = [...new Set([...libres, affectee])];
+  const equipes = noms.map((_, rang) => ({ id: rang + 1, chaine: 'mecanisee' as const }));
+  const ailleurs = { id: -1, chaine: 'mecanisee' as const, region: '', volumeRestant: 1, entreEnFile: 0 };
+  const chantiers = [{ ...ailleurs, id: 1 }, ...(libres.includes(affectee) ? [] : [{ ...ailleurs, equipe: noms.indexOf(affectee) + 1 }])] as unknown as Parameters<typeof exploitation.affecterMesEquipes>[0];
+  const reserves = semaineTerminee ? new Map<number, number>() : new Map([[1, noms.indexOf(affectee) + 1]]);
+  const { equipe } = exploitation.affecterMesEquipes(chantiers, equipes, () => true, reserves).find((c) => c.id === 1)!;
+  if (equipe !== undefined) return noms[equipe - 1];
+  // Sans équipe ce jour-là, il attend celle qui lui est réservée, ou n'importe laquelle.
+  return semaineTerminee ? null : affectee;
+}
+
 export const Pilotage: ModulePilotage = {
   ...pilotage,
   semainePeutEtreFixee,
@@ -118,6 +132,9 @@ export const Pilotage: ModulePilotage = {
     const chantiers = file.map((c, rang) => ({ ...c, id: rang, nom: c.id, entreEnFile: rang }));
     return dansLOrdreDeLaFile([...chantiers.filter((c) => c.coche), ...chantiers.filter((c) => !c.coche)]).map((c) => c.nom);
   },
+  equipeDuChantier: ({ equipeAffectee, semaineTerminee, equipesLibres }) => equipeQuiPrend(equipeAffectee, semaineTerminee, equipesLibres),
+  machinesDuChantier: (equipe, machinesParEquipe) => machinesParEquipe[equipeQuiPrend(equipe, false, Object.keys(machinesParEquipe))!],
+  tableauDesQuatreSemainesVisible: datesAffichees,
   camionsApresRetourEnAutomatique: (reservations) => avecLOrdreDePlan<PlansDuJoueur & { reservations: typeof reservations }>({ reservations }, { type: 'choisir_le_niveau_des_camions', niveau: 'automatique' }).reservations,
 };
 export const Carnet: ModuleCarnet = carnet;

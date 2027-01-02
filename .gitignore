@@ -1,5 +1,8 @@
 node_modules/
-parametres/parametres-prives.json
+# Une copie des valeurs privées, sous n'importe quel nom, ne doit jamais partir : seuls ces deux fichiers sont publics.
+parametres/*
+!parametres/parametres-foretbois.json
+!parametres/parametres-mesures.json
 client/dist/
 client/cartes/
 client/cadastre/

@@ -162,7 +162,10 @@ describe('ce que le jeu montre et propose', () => {
 
   it('les chantiers déjà en file et ses contrats, mois par mois', () => {
     const contrat: Contrat = { id: 1, vendeur: 'joueur', scierie: 0, essence: 'chene_rouvre', volumeAnnuelM3: 1_200, dureeAns: 1, signeLe: DEPART, annees: 0, livreM3: 0, prix: {} as Contrat['prix'] };
-    const etat = changer<EtatDesContratsDAppro>(depart, 'contrats_d_appro', { contrats: [contrat] });
+    // Le jour où les équipes ont du travail change avec le rythme du marché.
+    let occupees = depart;
+    for (let semaine = 0; semaine < 20 && calendrier(occupees).parMois[0].enFileM3 === 0; semaine++) occupees = jusquA(occupees, occupees.jourCourant + 7);
+    const etat = changer<EtatDesContratsDAppro>(occupees, 'contrats_d_appro', { contrats: [contrat] });
     const { parMois, attenteMois, moisPossibles, forets: possibles } = calendrier(etat);
     expect(parMois).toHaveLength(12);
     expect(parMois[0].enFileM3).toBeGreaterThan(0);

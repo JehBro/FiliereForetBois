@@ -670,6 +670,15 @@ export interface ModulePilotage {
   ordreDeLaFileDesChantiers(file: { id: string; coche: boolean }[]): string[];
   /** D-0394 P1 : repasser en automatique garde les camions déjà réservés. [CONTRAT PROPOSÉ] pour la forme. */
   camionsApresRetourEnAutomatique(reservations: { semaine: number; voyages: number }[]): { semaine: number; voyages: number }[];
+  /**
+   * D-0400 P1 : un chantier donné à une équipe l'attend toute la semaine ; s'il n'a pas commencé à la fin de la semaine,
+   * il va à la première équipe libre (null si aucune). [CONTRAT PROPOSÉ] pour la forme.
+   */
+  equipeDuChantier(p: { equipeAffectee: string; semaineTerminee: boolean; equipesLibres: string[] }): string | null;
+  /** D-0400 P1 : les machines suivent leur équipe. Rend les machines de l'équipe qui fait le chantier. */
+  machinesDuChantier(equipe: string, machinesParEquipe: Record<string, string[]>): string[];
+  /** D-0400 P1 : le tableau d'affectation des quatre semaines disparaît pendant un arrêt. */
+  tableauDesQuatreSemainesVisible(enArret: boolean): boolean;
 }
 
 // ---------------------------------------------------------------- récolte : valeurs et règles de D-0247

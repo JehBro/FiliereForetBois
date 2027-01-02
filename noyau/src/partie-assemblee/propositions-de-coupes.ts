@@ -5,7 +5,7 @@ import { versM3 } from '../foret/grandeurs';
 import type { EtatDeLaForet } from '../foret/module-croissance';
 import type { Parametres } from '../parametres';
 import { anneeDe } from '../temps/calendrier';
-import { automatiqueEstActif, avecLaCoupe, calendrierDuJoueur, coupeProgrammee, inscriteParLAutomatique, moisPropose, voieProposee, type CoupeAuCalendrier, type DemandeDeCoupe } from './calendrier-de-coupes';
+import { automatiqueEstActif, avecLaCoupe, calendrierDuJoueur, coupeProgrammee, moisPropose, sortDeLaCoupe, voieProposee, type CoupeAuCalendrier, type DemandeDeCoupe } from './calendrier-de-coupes';
 import type { creerVerification, LireModule } from './commandes-de-foret';
 import { boisDeLaCoupe, volumeTotal } from './coupes';
 import { coupeDuJoueur, type SorteDeCoupe } from './coupes-du-joueur';
@@ -75,8 +75,9 @@ export function creerPropositionsDeCoupes(monde: () => Monde, p: Parametres, ver
     const dAujourdhui: LireModule = <T>(module: string) => (module === 'forets' ? (forets as T) : contexte.lire<T>(module));
     const aJour = { ...contexte, lire: dAujourdhui };
     const coupes = proposer(prevoir(aJour), aJour)
-      .filter((c) => !aRetiree(c.unite, c.anneePrevue) && inscriteParLAutomatique(true, c, anneeDe(c.mois.numero)))
       .flatMap((c): CoupeAuCalendrier[] => {
+        const foretExpertisee = 'scierie' in c.vente || c.vente.prixMinimumCentimes !== null;
+        if (sortDeLaCoupe(true, { ...c, retireeParLeJoueur: aRetiree(c.unite, c.anneePrevue), foretExpertisee, foretConfiee: false }, anneeDe(c.mois.numero)) !== 'inscrite') return [];
         const demande = demandeProposee(c);
         return demande === null ? [] : [{ mois: c.mois.numero, demande }];
       });

@@ -42,10 +42,9 @@ function causeDe(lot: LotSurPied, examen: ExamenDUneScierie): Cause | null {
     const transportM3 = lot.composants.reduce((s, c) => s + (c.usage === 'sciage' ? (versM3(c.volume) * trajet) / monde.essences[c.essence].chargeCamionM3 : 0), 0) / versM3(volumeTotal(lot.composants));
     return vu.limiteDuM3 + transportM3 > 0 ? 'trop_loin' : 'limite_nulle';
   }
-  if ((vu.volumeM3 ?? 0) > resteM3) return 'stock_plein';
+  if (vu.volumeM3 > resteM3) return 'stock_plein';
   if (vu.offre > budget) return 'budget_trop_petit';
-  const reserveM3 = regardes.reduce((s, l) => s + (choisis.includes(l.lot) ? l.volumeM3 ?? 0 : 0), 0);
-  return reserveM3 + (vu.volumeM3 ?? 0) > resteM3 ? 'place_prise' : 'argent_pris';
+  throw new Error(`lot ${lot.id} : la scierie ${scierie.id} aurait dû offrir`);
 }
 
 // La limite d'un bot qui vend : son prix de retrait.
@@ -100,8 +99,8 @@ function relever(avant: EtatDuMarche, apres: EtatDuMarche, contexte: ContexteDeP
   const scieries = examens!.map(({ acheteur, regardes, choisis }) => {
     const offerts = regardes.filter((l) => choisis.includes(l.lot));
     const gagnes = offerts.filter((l) => ventes.some((v) => v.lot === l.lot && v.acheteur === acheteur));
-    const volumeM3 = (lus: typeof offerts) => lus.reduce((s, l) => s + (l.volumeM3 ?? 0), 0);
-    return { offres: offerts.length, gagnees: gagnes.length, reserveM3: volumeM3(offerts), gagneM3: volumeM3(gagnes) };
+    const volumeM3 = (lus: typeof offerts) => lus.reduce((s, l) => s + l.volumeM3, 0);
+    return { offres: offerts.length, gagnees: gagnes.length, demandeM3: volumeM3(offerts), gagneM3: volumeM3(gagnes) };
   });
   console.log(JSON.stringify({ jour: contexte.jourDeJeu, lots, scieries } satisfies SeanceRelevee));
 }

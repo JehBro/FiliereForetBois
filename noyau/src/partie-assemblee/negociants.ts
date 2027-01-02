@@ -10,7 +10,7 @@ import { disponible } from '../bots/comptes';
 import { creerDebouchesExterieurs } from '../bots/debouches-exterieurs';
 import { capaciteConteneurM3, empotageAuM3, parametresDesDeparts, partir, peutReserverUnDepart, repartirAchat, reserver, urgence, valeurAuM3, type DepartDeConteneurs } from '../bots/departs';
 import { limiteNegociant } from '../bots/limites';
-import { choisirLots, offreSousPli } from '../bots/seance';
+import { offreSousPli } from '../bots/seance';
 import { depuisM3, versM3, type Volume } from '../foret/grandeurs';
 import type { ContexteDePas, ModuleDuNoyau } from '../ordonnanceur/ordonnanceur';
 import { lireNombre, type Parametres } from '../parametres';
@@ -120,18 +120,17 @@ export function creerNegociants(monde: () => Monde, p: Parametres) {
       };
     },
 
-    offrirEnSeance(catalogue: LotSurPied[], { plancherObserveM3, affiches }: { plancherObserveM3: (lot: LotSurPied) => number; affiches: Map<number, number> }, contexte: ContexteDePas): void {
+    offrirEnSeance(catalogue: LotSurPied[], { plancherObserveM3 }: { plancherObserveM3: (lot: LotSurPied) => number }, contexte: ContexteDePas): void {
       const interessants = catalogue.filter(interesse);
       for (const { id, presse, resteConteneurs, caisse } of situations(contexte)) {
         const auLot = (prixM3: number, lot: LotSurPied): Centimes => Math.round(prixM3 * versM3(lot.volumeAnnonce));
-        const candidats = interessants.flatMap((lot) => {
-          const limite = limiteDuLotM3(lot, presse, contexte.jourDeJeu);
-          const offre = offreSousPli(limite, plancherObserveM3(lot), lireNombre(p, 'concurrents_depart'));
-          return offre <= 0 ? [] : [{ lot: lot.id, limite: auLot(limite, lot), offre: auLot(offre, lot), offreBasse: offre < affiches.get(lot.id)!, volumeM3: enConteneurs(aExporter(lot)) }];
-        });
-        // Sa place se compte en conteneurs.
-        for (const choisi of choisirLots(candidats, caisse, resteConteneurs)) {
-          contexte.ordonner('marche', { type: 'offrir', offre: { acheteur: acheteurs(monde()).indexOf(id), lot: choisi, montantCentimes: candidats.find((c) => c.lot === choisi)!.offre } });
+        const acheteur = acheteurs(monde()).indexOf(id);
+        // D-0401 P1 : comme une scierie, il ne réserve rien. Sa place se compte en conteneurs.
+        contexte.ordonner('marche', { type: 'plafonner', plafond: { acheteur, montantCentimes: caisse, placeLibreM3: resteConteneurs } });
+        for (const lot of interessants) {
+          const montantCentimes = auLot(offreSousPli(limiteDuLotM3(lot, presse, contexte.jourDeJeu), plancherObserveM3(lot), lireNombre(p, 'concurrents_depart')), lot);
+          const place = enConteneurs(aExporter(lot));
+          if (montantCentimes > 0 && montantCentimes <= caisse && place <= resteConteneurs) contexte.ordonner('marche', { type: 'offrir', offre: { acheteur, lot: lot.id, montantCentimes, place } });
         }
       }
     },

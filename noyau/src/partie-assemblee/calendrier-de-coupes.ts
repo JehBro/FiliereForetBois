@@ -31,6 +31,20 @@ export const automatiqueEstActif = ({ coupesAutomatiques }: Pick<EtatDesForets, 
 // Les seules coupes du plan agréé, vendues l'année prévue.
 export const inscriteParLAutomatique = (actif: boolean, { auPlan, anneePrevue }: { auPlan: boolean; anneePrevue: number }, anneeDeVente: number): boolean => actif && auPlan && anneePrevue === anneeDeVente;
 
+export interface CoupeDuPlan {
+  auPlan: boolean;
+  anneePrevue: number;
+  retireeParLeJoueur: boolean;
+  foretExpertisee: boolean;
+  foretConfiee: boolean;
+}
+
+// D-0401 P3 : une forêt sans expertise attend que le joueur fixe son prix. null : ce n'est pas l'affaire de l'automatique.
+export function sortDeLaCoupe(actif: boolean, coupe: CoupeDuPlan, anneeDeVente: number): 'inscrite' | 'attend_un_prix' | null {
+  if (coupe.retireeParLeJoueur || coupe.foretConfiee || !inscriteParLAutomatique(actif, coupe, anneeDeVente)) return null;
+  return coupe.foretExpertisee ? 'inscrite' : 'attend_un_prix';
+}
+
 // D-0397 P1 : le bois d'une forêt rattachée va à la scierie du joueur ; les autres passent en séance.
 export const voieProposee = (estRattachee: boolean): 'livraison' | 'seance' => (estRattachee ? 'livraison' : 'seance');
 

@@ -132,7 +132,8 @@ export function creerCoupesAcheteesParLeJoueur(monde: () => Monde, p: Parametres
     const acheteur = acheteurs(monde()).indexOf(monde().joueur);
     const offres = etat.offres.map((offre) => {
       if (!catalogue.has(offre.lot)) return offre;
-      contexte.ordonner('marche', { type: 'offrir', offre: { acheteur, lot: offre.lot, montantCentimes: offre.prix, ...(offre.pour === null ? {} : { pour: offre.pour }) } });
+      // Son argent est déjà mis de côté pour ce pli.
+      contexte.ordonner('marche', { type: 'offrir', offre: { acheteur, lot: offre.lot, montantCentimes: offre.prix, engageCentimes: 0, ...(offre.pour === null ? {} : { pour: offre.pour }) } });
       return { ...offre, enSeanceLe: jourDeJeu };
     });
     return { ...etat, offres };
