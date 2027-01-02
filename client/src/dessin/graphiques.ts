@@ -22,6 +22,7 @@ export interface Point {
   repere: string; // sous l'axe
   valeur: number;
   texte: string; // valeur écrite
+  signalee?: boolean; // barre à part ; un texte dit pourquoi
 }
 
 function trait(nom: string, attributs: Record<string, string | number>, texte?: string): SVGElement {
@@ -89,7 +90,7 @@ export function histogramme(titre: string, axe: string, points: Point[]): HTMLEl
       const haut = Math.min(enY(p.valeur, etendue, DANS_LA_FICHE), base - 1);
       const r = Math.min(ARRONDI, base - haut);
       const chemin = `M${gauche} ${base}V${haut + r}q0 ${-r} ${r} ${-r}H${gauche + largeur - r}q${r} 0 ${r} ${r}V${base}Z`;
-      return trait('path', { d: chemin, class: 'graphique-barre' });
+      return trait('path', { d: chemin, class: p.signalee ? 'graphique-barre graphique-barre-signalee' : 'graphique-barre' });
     });
   return graphique(titre, axe, points, marques, new Set([plusHaute]));
 }

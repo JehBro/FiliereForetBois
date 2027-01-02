@@ -13,6 +13,7 @@ import { lireNombre, lireTable, valeurDeLaTable, type Parametres } from '../para
 import { affecterMesEquipes, avancerUnJour, type Chantier, type Equipe, type EtatExploitation, type SortieDuJour } from '../recolte/exploitation';
 import type { ChaineExploitation, NomDeChaine } from '../recolte/operations';
 import type { ClasseQualite } from '../supply/stocks';
+import type { ArbresCoupes } from './bois-par-diametre';
 import { arretDesChantiers } from './arrets-de-chantier';
 import type { LireModule } from './commandes-de-foret';
 import { qualitesSurPied, volumeTotal, type Composant } from './coupes';
@@ -42,6 +43,8 @@ export interface BoisDuChantier {
   pour?: number;
   // Diamètre moyen des arbres coupés, pesé par leur volume.
   diametreCm?: number;
+  // Ces arbres, pour dire au joueur leur répartition par diamètre (U-0022).
+  arbres?: ArbresCoupes[];
   // Son bois porte la mention « certifié » (U-0137).
   certifie?: true;
   // La vente qui l'a ouvert : une coupe jamais commencée finit par revenir à son vendeur (D-0293 P7).

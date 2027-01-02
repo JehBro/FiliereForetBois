@@ -18,6 +18,7 @@ import { indice, type Transaction as Cotation } from '../marche/indice';
 import { fermerLeMoisDesSeances, noterUneSeance, type SuiviDesSeances } from '../marche/part-vendue-en-seance';
 import { depouiller, type OffreSousPli, type PlafondDeDepense } from '../marche/seances';
 import { estPremierJourDuMois, jourDeLaSemaine, positionDansLAnnee } from '../temps/calendrier';
+import { arbresDeLaCoupe, type ArbresCoupes } from './bois-par-diametre';
 import { aScierM3, aVendreEntier, composer, composerLesChablis, diametreDeLaCoupe, essenceDominante, estimer, partEgale, peutPasserEnSeance, prixAuBordM3, volumeTotal, type Composant, type Eclaircie } from './coupes';
 import { boisDuLot } from './achats-du-scieur';
 import { creerBoisMenace } from './bois-menace';
@@ -231,11 +232,11 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
 
   // D-0336 P1 : le bois reste à son propriétaire, qui paie la coupe d'avance (bois-faconne.ts).
   function faireCouper(etat: EtatDuMarche, lot: LotSurPied, contexte: ContexteDePas): EtatDuMarche {
-    const diametre = diametreDuLot(lot, contexte);
+    const arbres = arbresDuLot(lot, contexte);
     const composants = sortirDeForet(etat, lot, contexte);
     if (composants.length > 0) {
       const vente = { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix: 0 };
-      contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id: lot.id, unite: lot.unite, acheteur: lot.vendeur, composants, ...diametre, coutM3: lot.exploitationM3, vente, ...mention(lot, contexte) } });
+      contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id: lot.id, unite: lot.unite, acheteur: lot.vendeur, composants, arbres, ...diametreDesArbres(arbres), coutM3: lot.exploitationM3, vente, ...mention(lot, contexte) } });
     }
     return { ...etat, lots: etat.lots.filter((l) => l.id !== lot.id) };
   }
@@ -261,14 +262,14 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     const lot = etat.lots.find((l) => l.id === id);
     if (lot === undefined) throw new RangeError(`lot ${id} absent du marché`);
     if (lot.revente !== undefined) return cederLaCoupe(etat, lot, lot.revente, achat, contexte);
-    const diametre = diametreDuLot(lot, contexte);
+    const arbres = arbresDuLot(lot, contexte);
     const bois = sortirDeForet(etat, lot, contexte);
     // Trop vieux, les derniers chablis ont rejoint le bois mort depuis la mise en vente.
     if (lot.chablis && bois.length === 0) return { ...etat, lots: etat.lots.filter((l) => l.id !== id) };
     const pourLIndustrie = monde().industriels.includes(acheteur);
     const composants = boisDeLAcheteur(bois, achat, contexte);
     const prixDuBoisM3 = pourLIndustrie ? undefined : prixDuBoisASciageM3(prix, composants, lot.exploitationM3);
-    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, ...diametre, coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat), ...mention(lot, contexte) } });
+    contexte.ordonner('exploitation', { type: 'ouvrir_un_chantier', chantier: { id, unite: lot.unite, acheteur, composants, arbres, ...diametreDesArbres(arbres), coutM3: lot.exploitationM3, vente: { jour: contexte.jourDeJeu, vendeur: lot.vendeur, prix }, ...(pourLIndustrie ? {} : { prixDuBoisM3 }), ...pour(achat), ...mention(lot, contexte) } });
     if (acheteur === monde().joueur) raconterLAchat(lot, achat, contexte);
     payerEnEcheances(lot, acheteur, prix, contexte);
     if (lot.livreeA === undefined && vendParLeJoueur(lot, contexte)) annoncer(contexte, { unite: lot.unite, nom: 'coupe_vendue', montant: prix });
@@ -371,11 +372,10 @@ export function creerMarche(monde: () => Monde, p: Parametres): ModuleDuNoyau {
     }
   }
 
-  function diametreDuLot({ chablis, unite, prelevement }: LotSurPied, { lire }: ContexteDePas): { diametreCm?: number } {
-    if (!chablis) return diametreDeLaCoupe(prelevement, monde());
-    const auSol = chablisAVendre(lire<EtatDeLaForet>('croissance').unites[unite]).map((c) => c.volumeParClasse);
-    return diametreDeLaCoupe(monde().diametresCm.map((_, classe) => auSol.reduce((s, volumes) => s + volumes[classe], 0)), monde());
-  }
+  const arbresDuLot = (lot: LotSurPied, { lire }: ContexteDePas): ArbresCoupes[] => arbresDeLaCoupe(lot, lire<EtatDeLaForet>('croissance').unites[lot.unite]);
+
+  const diametreDesArbres = (arbres: ArbresCoupes[]): { diametreCm?: number } =>
+    diametreDeLaCoupe(monde().diametresCm.map((_, classe) => arbres.reduce((s, { volumeParClasse }) => s + volumeParClasse[classe], 0)), monde());
 
   // Un lot mêle souvent plusieurs essences : son prix se partage entre elles selon leur
   // valeur estimée, pour que chacune garde son indice (D-0207 M1, par produit fin).

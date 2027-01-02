@@ -10,6 +10,7 @@ import {
 import { nomDeLaParcelle } from '../vues/evenements';
 import { lireMontant } from '../vues/fiche-de-parcelle';
 import { volume } from '../vues/scieries';
+import { dessinerLesDiametres } from './bois-par-diametre';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { ouvrirEcran } from './ecran';
 import { element } from './elements';
@@ -173,6 +174,7 @@ function mesChantiers(lues: Equipes, commander: AccesAuxEquipes['commander'], vo
     ...(arret === null ? [] : [element('p', { class: 'message' }, POURQUOI_TOUT_EST_ARRETE[arret])]),
     table(['Parcelle', 'Reste à couper', 'Qui', 'Où en est-on', 'À commencer avant le', ''], chantiers.map((c) => [voir(c.unite), volume(c.volumeM3), quiFait(c), ouEnEst(c), commencerAvant(c), choix(c)]), 6),
     reponse,
+    ...chantiers.filter((c) => c.parDiametre !== null).map((c) => element('details', {}, element('summary', {}, `${nomDeLaParcelle(c.unite)} : le bois à couper par diamètre`), ...dessinerLesDiametres(c.parDiametre))),
     aide(COMMENT_CA_MARCHE),
     ...(arret !== null || semaines.lignes.length === 0 ? [] : [element('section', {}, element('h2', {}, 'Vos équipes, semaine par semaine'), table(semaines.entetes, semaines.lignes, semaines.entetes.length), aide(SI_RIEN_NE_S_ARRETE))]),
     ...planDesChantiers(lues, commander),

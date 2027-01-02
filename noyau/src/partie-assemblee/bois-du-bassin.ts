@@ -42,9 +42,23 @@ export function finBoutDesBilles(p: Parametres): (essence: string, diametreCm: n
   return (essence, diametreCm) => diametreFinBoutSousEcorce(diametreCm, longueurM - HAUTEUR_DE_MESURE_M, profilDe(essence, p));
 }
 
+// La part d'une classe dont les billes ont, au fin bout, un diamètre qui convient.
+function partDeLaClasse(p: Parametres): (essence: string, centreCm: number, convient: (finBoutCm: number) => boolean) => number {
+  const longueurs = Object.entries(lireTable(p, 'mix_longueur_diametre')).map(([m, part]) => ({ longueurM: Number(m), part }));
+  return (essence, centreCm, convient) => {
+    const profil = profilDe(essence, p);
+    const diametres = Array.from({ length: (2 * DEMI_CLASSE_CM) / PAS_CM }, (_, i) => centreCm - DEMI_CLASSE_CM + (i + 1 / 2) * PAS_CM); // constante : milieu de chaque pas
+    // La hauteur de souche n'est pas fixée (R-36) : la bille de pied part du sol.
+    return longueurs.reduce((total, { longueurM, part }) => {
+      const retenus = diametres.filter((d) => convient(diametreFinBoutSousEcorce(d, longueurM - HAUTEUR_DE_MESURE_M, profil)));
+      return total + (part * retenus.length) / diametres.length;
+    }, 0);
+  };
+}
+
 export function partsSciables(essences: string[], lignes: TailleDeLigne[], diametresCm: number[], p: Parametres): PartsSciables {
   const bornes = bornesDeSciage(p);
-  const longueurs = Object.entries(lireTable(p, 'mix_longueur_diametre')).map(([m, part]) => ({ longueurM: Number(m), part }));
+  const part = partDeLaClasse(p);
 
   function fourchettes(essence: string): FourchetteDeDiametre[] {
     // D-0243 P1 : la grande ligne ne scie que des résineux ; les autres scient aussi de l'emballage.
@@ -52,20 +66,20 @@ export function partsSciables(essences: string[], lignes: TailleDeLigne[], diame
     return possibles.map((ligne) => bornes(ligne, essence));
   }
 
-  function partDeLaClasse(centreCm: number, profil: ProfilDeTige, admises: FourchetteDeDiametre[]): number {
-    const diametres = Array.from({ length: (2 * DEMI_CLASSE_CM) / PAS_CM }, (_, i) => centreCm - DEMI_CLASSE_CM + (i + 1 / 2) * PAS_CM); // constante : milieu de chaque pas
-    // La hauteur de souche n'est pas fixée (R-36) : la bille de pied part du sol.
-    return longueurs.reduce((total, { longueurM, part }) => {
-      const scies = diametres.filter((d) => usageDuBoisPourLaValeur(diametreFinBoutSousEcorce(d, longueurM - HAUTEUR_DE_MESURE_M, profil), true, admises) === 'sciage');
-      return total + (part * scies.length) / diametres.length;
-    }, 0);
-  }
-
   return Object.fromEntries(essences.map((essence) => {
-    const profil = profilDe(essence, p);
     const admises = fourchettes(essence);
-    return [essence, diametresCm.map((d) => partDeLaClasse(d, profil, admises))];
+    return [essence, diametresCm.map((d) => part(essence, d, (finBoutCm) => usageDuBoisPourLaValeur(finBoutCm, true, admises) === 'sciage'))];
   }));
+}
+
+// D-0005 : par ligne, la part de chaque classe dont le fin bout dépasse ce qu'elle accepte.
+export function partsTropGrosses(essences: string[], lignes: TailleDeLigne[], diametresCm: number[], p: Parametres): Record<TailleDeLigne, PartsSciables> {
+  const bornes = bornesDeSciage(p);
+  const part = partDeLaClasse(p);
+  return Object.fromEntries(lignes.map((ligne) => [ligne, Object.fromEntries(essences.map((essence) => {
+    const { maxCm } = bornes(ligne, essence);
+    return [essence, diametresCm.map((d) => part(essence, d, (finBoutCm) => finBoutCm > maxCm))];
+  }))])) as Record<TailleDeLigne, PartsSciables>;
 }
 
 function profilDe(essence: string, p: Parametres): ProfilDeTige {

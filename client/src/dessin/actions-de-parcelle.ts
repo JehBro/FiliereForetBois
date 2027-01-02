@@ -12,6 +12,7 @@ import { nomDeLaScierie } from '../vues/evenements';
 import { avertissementDeVolume, type VueDeGestion } from '../vues/gestion';
 import { montantExact } from '../vues/montants';
 import { messageDeRefus } from '../vues/premier-lancement';
+import { dessinerLesDiametres } from './bois-par-diametre';
 import { aide, bloc, champDeMontant, choixDeLaDuree, EN_ATTENTE, lignes } from './champs';
 import { choisirUneEclaircie, eclaircieDemandee, prixAuChamp, type ChoixALEcran } from './choix-d-eclaircie';
 import { element } from './elements';
@@ -246,6 +247,8 @@ function vendreUneCoupe(p: VueDeParcelle, coupe: VueDeParcelle['coupes'][number]
     element('p', {}, effetDeLaCoupe(coupe.sorte)),
     ...(choix === null ? [] : [choix.bloc]),
     lignes(lignesDeLaCoupe(coupe)),
+    // Une éclaircie montre la sienne avec le choix de son type.
+    ...(choix === null ? dessinerLesDiametres(coupe.parDiametre) : []),
     ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]),
     element('label', { class: 'consigne-champ' }, element('span', {}, 'Vente'), element('span', { class: 'consigne-saisie' }, canal)),
     ...(coupe.seanceOuverte ? [] : [aide(SEULEMENT_DU_BOIS_D_INDUSTRIE)]),

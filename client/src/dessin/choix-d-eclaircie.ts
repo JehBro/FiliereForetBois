@@ -2,6 +2,7 @@
 
 import { avertissementDEclaircie, eclaircieChoisie, enPourCent, lignesDeLEclaircie, nomDeLEclaircie, phraseDeLEclaircie, type VueDeParcelle } from '../vues/fiche-de-parcelle';
 import { montantExact } from '../vues/montants';
+import { dessinerLesDiametres } from './bois-par-diametre';
 import { aide, lignes } from './champs';
 import { element } from './elements';
 
@@ -24,7 +25,7 @@ export function choisirUneEclaircie(liste: EclaircieAuChoix[]): ChoixALEcran {
   const detail = element('div', { class: 'fiche-choix' });
   const montrer = (e: EclaircieAuChoix) => {
     const avertissement = avertissementDEclaircie(e.estimation);
-    detail.replaceChildren(aide(phraseDeLEclaircie(e)), lignes(lignesDeLEclaircie(e)), ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]));
+    detail.replaceChildren(aide(phraseDeLEclaircie(e)), lignes(lignesDeLEclaircie(e)), ...dessinerLesDiametres(e.estimation?.parDiametre ?? null), ...(avertissement === null ? [] : [element('p', { class: 'fiche-reponse' }, avertissement)]));
   };
   const suivre: ChoixALEcran['suivre'] = (faire) => [mode, taux].forEach((champ) => champ.addEventListener('change', () => faire(choisie())));
   suivre(montrer);

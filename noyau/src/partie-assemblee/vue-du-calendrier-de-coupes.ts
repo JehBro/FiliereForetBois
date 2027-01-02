@@ -68,7 +68,7 @@ export function creerVueDuCalendrier(monde: () => Monde, p: Parametres) {
   function eclairciesDeLaForet(unite: number, lire: LireModule): EclaircieAuChoix[] {
     const vraie = lire<EtatDeLaForet>('croissance').unites[unite];
     if (coupeDuJoueur('entretien', vraie, monde(), p)?.eclaircie === undefined) return [];
-    return eclairciesDe(unite, uniteExpertisee(vraie, lire<EtatDesForets>('forets'), unite), lire<EtatDuMarche>('marche').indices);
+    return eclairciesDe(unite, uniteExpertisee(vraie, lire<EtatDesForets>('forets'), unite), lire<EtatDuMarche>('marche').indices, scieriesDuJoueur(lire, monde()));
   }
 
   const venteDe = (demande: DemandeDeCoupe, lire: LireModule): CoupeDuCalendrier['vente'] =>

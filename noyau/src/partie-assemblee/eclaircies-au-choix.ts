@@ -6,10 +6,11 @@ import { versM3 } from '../foret/grandeurs';
 import type { UniteForestiere } from '../foret/module-croissance';
 import { prixMinimumParDefaut } from '../marche/invendus';
 import { lireNombre, type Parametres } from '../parametres';
+import { arbresDeLaCoupe, boisParDiametre, type BoisParDiametre } from './bois-par-diametre';
 import { boisDeLaCoupe, eclaircieParDefaut, eclairciesAuChoix, gainDeQualite, volumeTotal, type ChoixDEclaircie } from './coupes';
 import { coupeDuJoueur } from './coupes-du-joueur';
 import type { EtatDuMarche } from './marche-du-bois';
-import type { Monde } from './monde';
+import type { Monde, Scierie } from './monde';
 import type { creerValeurDesForets } from './valeur-des-forets';
 
 export interface EclaircieAuChoix extends ChoixDEclaircie {
@@ -17,12 +18,12 @@ export interface EclaircieAuChoix extends ChoixDEclaircie {
   // Part du volume restant qui gagne une classe de qualité (D-0202 E6).
   gainDeQualite: number;
   // null sans expertise.
-  estimation: { volumeM3: number; valeurCentimes: Centimes; prixMinimumCentimes: Centimes; rapportObtenu: number; cibleManquee: boolean } | null;
+  estimation: { volumeM3: number; valeurCentimes: Centimes; prixMinimumCentimes: Centimes; rapportObtenu: number; cibleManquee: boolean; parDiametre: BoisParDiametre | null } | null;
 }
 
 export const creerEclairciesAuChoix = (monde: () => Monde, p: Parametres, valeurs: ReturnType<typeof creerValeurDesForets>) =>
   // `connue` : la forêt telle que l'expertise la montre.
-  function eclairciesDe(rang: number, connue: UniteForestiere | null, indices: EtatDuMarche['indices']): EclaircieAuChoix[] {
+  function eclairciesDe(rang: number, connue: UniteForestiere | null, indices: EtatDuMarche['indices'], scieries: Scierie[]): EclaircieAuChoix[] {
     const defaut = eclaircieParDefaut(p);
     return eclairciesAuChoix(p).map((choix) => {
       const coupe = connue === null ? null : coupeDuJoueur('entretien', connue, monde(), p, choix);
@@ -33,7 +34,7 @@ export const creerEclairciesAuChoix = (monde: () => Monde, p: Parametres, valeur
         ...choix,
         parDefaut: choix.mode === defaut.mode && choix.taux === defaut.taux,
         gainDeQualite: gainDeQualite(choix.mode, p),
-        estimation: coupe?.eclaircie === undefined ? null : { volumeM3: versM3(volumeTotal(bois)), valeurCentimes, prixMinimumCentimes, rapportObtenu: coupe.eclaircie.rapportObtenu, cibleManquee: coupe.eclaircie.cibleManquee },
+        estimation: coupe?.eclaircie === undefined ? null : { volumeM3: versM3(volumeTotal(bois)), valeurCentimes, prixMinimumCentimes, rapportObtenu: coupe.eclaircie.rapportObtenu, cibleManquee: coupe.eclaircie.cibleManquee, parDiametre: boisParDiametre(arbresDeLaCoupe(coupe, connue!), bois, scieries, monde()) },
       };
     });
   };
